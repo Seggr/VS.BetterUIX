@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BetterUIX playground</title>
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/controls.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body data-drawer="closed" data-backdrop="plain" data-dialog="fill">
+  <div class="pg-backdrop" aria-hidden="true"><div class="pg-backdrop__scene"></div></div>
+
+  <header class="pg-toolbar">
+    <span class="pg-toolbar__title">BetterUIX playground</span>
+    <span class="pg-toolbar__meta" id="toolbar-theme"></span>
+    <span class="pg-toolbar__meta" id="toolbar-scale"></span>
+    <span class="pg-toolbar__error" id="toolbar-error" role="alert"></span>
+    <span class="pg-toolbar__spacer"></span>
+    <button type="button" class="pg-btn pg-btn--accent" id="drawer-toggle" aria-controls="drawer" aria-expanded="false">Theme editor</button>
+  </header>
+
+  <!-- Everything inside the stage is GUI-scaled (--uix-gui-scale), like the in-game dialog. -->
+  <main class="pg-stage" id="stage">
+    <section class="showcase uix-card" data-elevation="4" id="showcase" aria-labelledby="showcase-title">
+      <header class="showcase__titlebar">
+        <h1 class="uix-card__title" id="showcase-title">BetterUIX showcase</h1>
+        <button type="button" class="uix-btn uix-btn--ghost uix-btn--sm" id="close-showcase">Close</button>
+      </header>
+      <div class="showcase__body">
+        <nav class="showcase__nav" id="nav" aria-label="Showcase views"></nav>
+        <div class="showcase__content" id="view" tabindex="-1" aria-live="polite"></div>
+      </div>
+      <p class="uix-card__footer showcase__footer" id="status" aria-live="polite"></p>
+    </section>
+    <button type="button" class="uix-btn uix-btn--primary uix-btn--lg" id="reopen" hidden>Open showcase</button>
+    <div class="pg-overlay-root" id="overlay-root"></div>
+  </main>
+
+  <aside class="pg-drawer" id="drawer" aria-label="Theme editor">
+    <div class="pg-drawer__head">
+      <button type="button" class="pg-btn" data-act="load" title="Load a betteruix-theme.json (or drop a file anywhere)">Load JSON…</button>
+      <button type="button" class="pg-btn" data-act="reset">Reset</button>
+      <button type="button" class="pg-btn pg-btn--accent" data-act="export" title="Download betteruix-theme.json">Export</button>
+      <button type="button" class="pg-btn" data-act="copy">Copy</button>
+      <span style="flex:1"></span>
+      <button type="button" class="pg-btn" data-act="close" aria-label="Close theme editor">✕</button>
+      <input type="file" class="pg-hidden-file" accept=".json,application/json">
+    </div>
+    <div class="pg-drawer__body"></div>
+    <div class="pg-drawer__status" role="status" aria-live="polite"></div>
+  </aside>
+</body>
+</html>

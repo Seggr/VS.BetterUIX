@@ -1,0 +1,165 @@
+using System;
+using BetterUIX.Controls.Core;
+using BetterUIX.Controls.Theme;
+
+namespace BetterUIX.Controls.Controls;
+
+public enum UixButtonVariant
+{
+    Primary,
+    Secondary,
+    Outline,
+    Ghost,
+    Danger,
+}
+
+public enum UixButtonSize
+{
+    Sm,
+    Md,
+    Lg,
+}
+
+/// <summary>Size-dependent button metrics in unscaled pixels.</summary>
+public readonly record struct UixButtonMetrics(float Height, float PaddingX, float FontSize, float Radius);
+
+/// <summary>Pure style resolution for <see cref="UixButton"/> (shadcn-like variants and sizes).</summary>
+public static class UixButtonStyles
+{
+    public static string ClassName(UixButtonVariant variant) => "button." + variant.ToString().ToLowerInvariant();
+
+    /// <summary>Height / horizontal padding / font size / radius per size (Tailwind h-8/h-9/h-11 scale).</summary>
+    public static UixButtonMetrics Metrics(UixButtonSize size, UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        UixSpacing s = theme.Spacing;
+        UixFontSizes f = theme.Typography.Sizes;
+        return size switch
+        {
+            UixButtonSize.Sm => new UixButtonMetrics(s.Get(7), s.Get(3), f.Sm, theme.Radii.Md),
+            UixButtonSize.Md => new UixButtonMetrics(s.Get(9), s.Get(4), f.Base, theme.Radii.Md),
+            UixButtonSize.Lg => new UixButtonMetrics(s.Get(11), s.Get(6), f.Lg, theme.Radii.Lg),
+            _ => throw new ArgumentOutOfRangeException(nameof(size), size, null),
+        };
+    }
+
+    /// <summary>Auto width: text width plus horizontal padding on both sides (unscaled pixels).</summary>
+    public static float AutoWidth(float textWidth, UixButtonMetrics metrics, float minWidth = 0f)
+        => Math.Max(minWidth, MathF.Ceiling(textWidth + 2f * metrics.PaddingX));
+
+    public static UixStateStyles For(UixButtonVariant variant, UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        UixColorTokens c = theme.Colors;
+        return variant switch
+        {
+            UixButtonVariant.Primary => Filled(c.Primary, c.OnPrimary),
+            UixButtonVariant.Danger => Filled(c.Danger, c.OnDanger),
+            UixButtonVariant.Secondary => Secondary(c),
+            UixButtonVariant.Outline => Outline(c),
+            UixButtonVariant.Ghost => Ghost(c),
+            _ => throw new ArgumentOutOfRangeException(nameof(variant), variant, null),
+        };
+    }
+
+    /// <summary>Solid accent button with a subtle top-to-bottom sheen; lighter on hover, darker and pressed-in when active.</summary>
+    private static UixStateStyles Filled(UixColor fill, UixColor text)
+    {
+        UixVisual normal = new UixVisual
+        {
+            TextColor = text,
+            Elevation = 1f,
+        }.WithGradient(fill.Lighten(0.08f), fill.Darken(0.06f));
+
+        UixVisual hover = normal.WithGradient(fill.Lighten(0.16f), fill.Lighten(0.02f)) with { Elevation = 2f };
+        UixVisual active = normal.WithGradient(fill.Darken(0.12f), fill.Darken(0.04f)) with { Elevation = 0f, OffsetY = 1f };
+        UixVisual disabled = normal with { Elevation = 0f, Opacity = 0.5f };
+        return new UixStateStyles(normal, hover, active, disabled);
+    }
+
+    private static UixStateStyles Secondary(UixColorTokens c)
+    {
+        UixVisual normal = new UixVisual
+        {
+            TextColor = c.OnSecondary,
+            BorderColor = c.Border.WithAlpha(c.Border.A * 0.6f),
+            BorderWidth = 1f,
+            Elevation = 1f,
+        }.WithFill(c.Secondary);
+
+        UixVisual hover = normal.WithFill(c.Secondary.Lighten(0.08f)) with { Elevation = 1f };
+        UixVisual active = normal.WithFill(c.Secondary.Darken(0.15f)) with { Elevation = 0f, OffsetY = 1f };
+        UixVisual disabled = normal with { Elevation = 0f, Opacity = 0.5f };
+        return new UixStateStyles(normal, hover, active, disabled);
+    }
+
+    private static UixStateStyles Outline(UixColorTokens c)
+    {
+        UixVisual normal = new UixVisual
+        {
+            TextColor = c.Text,
+            BorderColor = c.Border,
+            BorderWidth = 1f,
+        }.WithFill(c.Background.WithAlpha(0f));
+
+        UixVisual hover = normal.WithFill(c.SurfaceRaised) with { BorderColor = c.Border.Lighten(0.1f) };
+        UixVisual active = normal.WithFill(c.SurfaceRaised.Darken(0.2f)) with { OffsetY = 1f };
+        UixVisual disabled = normal with { Opacity = 0.5f };
+        return new UixStateStyles(normal, hover, active, disabled);
+    }
+
+    private static UixStateStyles Ghost(UixColorTokens c)
+    {
+        UixVisual normal = new UixVisual
+        {
+            TextColor = c.Text,
+        }.WithFill(c.SurfaceRaised.WithAlpha(0f));
+
+        UixVisual hover = normal.WithFill(c.SurfaceRaised);
+        UixVisual active = normal.WithFill(c.SurfaceRaised.Darken(0.2f)) with { OffsetY = 1f };
+        UixVisual disabled = normal with { TextColor = c.TextMuted, Opacity = 0.5f };
+        return new UixStateStyles(normal, hover, active, disabled);
+    }
+}
+
+/// <summary>Pure style resolution for <see cref="UixCard"/>.</summary>
+public static class UixCardStyles
+{
+    public const string DefaultClass = "card";
+    public const string RaisedClass = "card.raised";
+
+    /// <summary>
+    /// Surface (or raised surface) with a hairline border and large radius. Normal sits at elevation 1;
+    /// Hover is a lifted variant used only when the card has hover-lift enabled.
+    /// </summary>
+    public static UixStateStyles Card(UixTheme theme, bool raised)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        UixColorTokens c = theme.Colors;
+        UixColor fill = raised ? c.SurfaceRaised : c.Surface;
+        UixVisual normal = new UixVisual
+        {
+            TextColor = c.Text,
+            BorderColor = raised ? c.Border : c.Border.WithAlpha(c.Border.A * 0.7f),
+            BorderWidth = 1f,
+            Radius = theme.Radii.Lg,
+            Elevation = 1f,
+        }.WithGradient(fill.Lighten(0.02f), fill);
+
+        UixVisual hover = normal with { Elevation = 2f, OffsetY = -2f, BorderColor = c.Border.Lighten(0.12f) };
+        UixVisual disabled = normal with { Opacity = 0.6f };
+        return new UixStateStyles(normal, hover, normal, disabled);
+    }
+
+    /// <summary>Applies a card's elevation and hover-lift options to the class styles.</summary>
+    public static UixStateStyles WithElevation(UixStateStyles styles, float elevation, bool hoverLift)
+    {
+        ArgumentNullException.ThrowIfNull(styles);
+        float level = Math.Clamp(elevation, 0f, UixElevation.MaxLevel);
+        UixVisual normal = styles.Normal with { Elevation = level };
+        UixVisual hover = hoverLift
+            ? styles.Hover with { Elevation = Math.Min(UixElevation.MaxLevel, level + 1f) }
+            : normal;
+        return new UixStateStyles(normal, hover, normal, styles.Disabled with { Elevation = level });
+    }
+}

@@ -1,0 +1,86 @@
+{
+  "name": "dark",
+  "apply-to-gui-style": true,
+  "colors": {
+    "background": "#09090b",
+    "surface": "#18181bf2",
+    "surface-raised": "#27272a",
+    "primary": "#6366f1",
+    "on-primary": "#ffffff",
+    "secondary": "#27272a",
+    "on-secondary": "#fafafa",
+    "danger": "#ef4444",
+    "on-danger": "#ffffff",
+    "success": "#22c55e",
+    "warning": "#f59e0b",
+    "border": "#3f3f46",
+    "text": "#fafafa",
+    "text-muted": "#a1a1aa",
+    "focus-ring": "#818cf8",
+    "overlay": "#00000099",
+    "shadow": "#000000"
+  },
+  "spacing": {
+    "base": 4
+  },
+  "radii": {
+    "sm": 4,
+    "md": 6,
+    "lg": 10,
+    "full": 9999
+  },
+  "elevation": {
+    "levels": [
+      {
+        "blur": 0,
+        "offset-y": 0,
+        "alpha": 0
+      },
+      {
+        "blur": 3,
+        "offset-y": 1,
+        "alpha": 0.3
+      },
+      {
+        "blur": 8,
+        "offset-y": 3,
+        "alpha": 0.35
+      },
+      {
+        "blur": 16,
+        "offset-y": 8,
+        "alpha": 0.4
+      },
+      {
+        "blur": 28,
+        "offset-y": 14,
+        "alpha": 0.45
+      }
+    ]
+  },
+  "typography": {
+    "font-family": "Alegreya Sans",
+    "medium-font-family": "Alegreya Sans Medium",
+    "decorative-font-family": "Lora",
+    "sizes": {
+      "xs": 13,
+      "sm": 15,
+      "base": 17,
+      "lg": 20,
+      "xl": 24,
+      "2xl": 30
+    },
+    "body-weight": "normal",
+    "heading-weight": "bold",
+    "button-weight": "medium",
+    "line-height": 1.35
+  },
+  "motion": {
+    "fast-ms": 100,
+    "normal-ms": 160,
+    "slow-ms": 260,
+    "easing-standard": "ease-out",
+    "easing-emphasized": "cubic-bezier(0.2, 0, 0, 1)",
+    "enabled": true
+  }
+}

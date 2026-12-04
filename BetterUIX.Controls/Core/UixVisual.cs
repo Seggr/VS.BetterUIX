@@ -1,0 +1,120 @@
+using System;
+using BetterUIX.Controls.Rendering;
+using BetterUIX.Controls.Theme;
+
+namespace BetterUIX.Controls.Core;
+
+/// <summary>
+/// The animatable visual properties of an element in one interaction state (the "computed style").
+/// Lengths are unscaled pixels; <see cref="ToShapeStyle"/> converts to render pixels.
+/// </summary>
+public readonly record struct UixVisual
+{
+    public UixColor FillFrom { get; init; }
+    public UixColor FillTo { get; init; }
+    public float GradientAngle { get; init; }
+    public UixColor BorderColor { get; init; }
+    public float BorderWidth { get; init; }
+    public UixColor TextColor { get; init; }
+    public float Radius { get; init; }
+
+    /// <summary>Elevation level 0..4 (fractional values blend between shadow tokens).</summary>
+    public float Elevation { get; init; }
+
+    /// <summary>Vertical translation (negative = lift up), like a CSS translateY.</summary>
+    public float OffsetY { get; init; }
+
+    public float Opacity { get; init; }
+
+    public UixVisual()
+    {
+        GradientAngle = 180f;
+        Opacity = 1f;
+    }
+
+    /// <summary>Sets a solid fill (both gradient stops equal).</summary>
+    public UixVisual WithFill(UixColor fill) => this with { FillFrom = fill, FillTo = fill };
+
+    /// <summary>Sets a linear gradient fill.</summary>
+    public UixVisual WithGradient(UixColor from, UixColor to, float angle = 180f)
+        => this with { FillFrom = from, FillTo = to, GradientAngle = angle };
+
+    public static UixVisual Lerp(UixVisual a, UixVisual b, float t)
+    {
+        // t may leave 0..1 for overshooting easings; colours clamp, lengths may overshoot (that is the point).
+        static float L(float x, float y, float t) => x + (y - x) * t;
+        return new UixVisual
+        {
+            FillFrom = UixColor.Lerp(a.FillFrom, b.FillFrom, t),
+            FillTo = UixColor.Lerp(a.FillTo, b.FillTo, t),
+            GradientAngle = L(a.GradientAngle, b.GradientAngle, t),
+            BorderColor = UixColor.Lerp(a.BorderColor, b.BorderColor, t),
+            BorderWidth = Math.Max(0f, L(a.BorderWidth, b.BorderWidth, t)),
+            TextColor = UixColor.Lerp(a.TextColor, b.TextColor, t),
+            Radius = Math.Max(0f, L(a.Radius, b.Radius, t)),
+            Elevation = Math.Max(0f, L(a.Elevation, b.Elevation, t)),
+            OffsetY = L(a.OffsetY, b.OffsetY, t),
+            Opacity = Math.Clamp(L(a.Opacity, b.Opacity, t), 0f, 1f),
+        };
+    }
+
+    /// <summary>Applies <see cref="OffsetY"/> (scaled) to a layout rectangle in render pixels.</summary>
+    public UixRect Translate(UixRect layoutRect, float guiScale) => layoutRect.Offset(0f, OffsetY * guiScale);
+
+    /// <summary>Builds the SDF draw call for this visual over <paramref name="layoutRect"/> (render pixels).</summary>
+    public UixShapeStyle ToShapeStyle(UixRect layoutRect, UixTheme theme, float guiScale)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        UixShadowToken shadow = theme.Elevation.Sample(Elevation);
+        UixColor shadowColor = theme.Colors.Shadow.WithAlpha(theme.Colors.Shadow.A * shadow.Alpha);
+        return new UixShapeStyle
+        {
+            Rect = Translate(layoutRect, guiScale),
+            Radii = UixCornerRadii.All(Radius * guiScale),
+            FillFrom = FillFrom,
+            FillTo = FillTo,
+            GradientAngleDegrees = GradientAngle,
+            BorderColor = BorderColor,
+            BorderWidth = BorderWidth * guiScale,
+            ShadowColor = shadowColor,
+            ShadowBlur = shadow.Blur * guiScale,
+            ShadowOffsetX = 0f,
+            ShadowOffsetY = shadow.OffsetY * guiScale,
+            Opacity = Opacity,
+        };
+    }
+}
+
+/// <summary>Focus ring geometry (CSS: ring-2 ring-offset-2).</summary>
+public static class UixFocusRing
+{
+    public const float Width = 2f;
+    public const float Offset = 2f;
+
+    /// <summary>
+    /// Builds the ring draw call around <paramref name="shapeRect"/> (render pixels, already translated).
+    /// <paramref name="strength"/> 0..1 fades the ring in and out.
+    /// </summary>
+    public static UixShapeStyle Build(UixRect shapeRect, float radius, UixTheme theme, float guiScale, float strength)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return Build(shapeRect, radius, theme.Colors.FocusRing, guiScale, strength);
+    }
+
+    /// <summary>Same as the theme overload, with an explicit ring colour (e.g. the error ring of an invalid input).</summary>
+    public static UixShapeStyle Build(UixRect shapeRect, float radius, UixColor color, float guiScale, float strength)
+    {
+        float grow = (Width + Offset) * guiScale;
+        UixColor ring = color.MultiplyAlpha(Math.Clamp(strength, 0f, 1f));
+        return new UixShapeStyle
+        {
+            Rect = shapeRect.Inflate(grow),
+            Radii = UixCornerRadii.All(radius * guiScale + grow),
+            FillFrom = UixColor.Transparent,
+            FillTo = UixColor.Transparent,
+            BorderColor = ring,
+            BorderWidth = Width * guiScale,
+            ShadowColor = UixColor.Transparent,
+        };
+    }
+}

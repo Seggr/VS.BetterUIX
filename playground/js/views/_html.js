@@ -1,0 +1,97 @@
+// Small HTML builders shared by the views (string templates; widgets attach via data-uix).
+
+import { icon } from '../icons.js';
+
+export { icon };
+
+export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+export function header(title, text) {
+  return `<header class="view-header"><h2>${title}</h2><p>${text}</p></header>`;
+}
+
+export function section(title, note, body) {
+  return `<section class="pg-section"><h3>${title}</h3>${note ? `<p class="pg-note">${note}</p>` : ''}${body}</section>`;
+}
+
+/** UixButton: variant primary|secondary|outline|ghost|danger, size sm|md|lg. */
+export function btn(label, { variant = 'primary', size = 'md', iconName, iconRight, disabled = false, cls = '', attrs = '' } = {}) {
+  const iconOnly = !label && iconName;
+  return `<button type="button" class="uix-btn uix-btn--${variant} uix-btn--${size}${iconOnly ? ' uix-btn--icon' : ''} ${cls}" ${disabled ? 'disabled' : ''} ${attrs}>${iconName ? icon(iconName) : ''}${label ? `<span>${label}</span>` : ''}${iconRight ? icon(iconRight) : ''}</button>`;
+}
+
+export function spinner(size = '') {
+  return `<svg class="uix-spinner${size ? ` uix-spinner--${size}` : ''}" viewBox="0 0 24 24" fill="none" stroke-width="3" role="status" aria-label="Loading"><circle cx="12" cy="12" r="9" stroke="currentColor" opacity=".22"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-linecap="round"/></svg>`;
+}
+
+export function field(label, control, { hint = '', error = '', id = '', disabled = false } = {}) {
+  return `<div class="uix-field${disabled ? ' is-disabled' : ''}">
+    <label class="uix-field__label"${id ? ` for="${id}"` : ''}>${label}</label>
+    ${control}
+    ${error ? `<span class="uix-field__error" id="${id}-err">${icon('x-circle', { size: 14 })}${error}</span>` : hint ? `<span class="uix-field__hint">${hint}</span>` : ''}
+  </div>`;
+}
+
+export function select({ label, options, value = '', placeholder = 'Select…', disabled = false, multiple = false }) {
+  const opts = options.map((o) => (typeof o === 'string' ? { value: o.toLowerCase().replace(/\W+/g, '-'), label: o } : o));
+  const optHtml = opts.map((o) => `<div data-value="${o.value}"${o.icon ? ` data-icon="${o.icon}"` : ''}${o.hint ? ` data-hint="${o.hint}"` : ''}${o.disabled ? ' data-disabled' : ''}>${o.label}</div>`).join('');
+  if (multiple) {
+    return `<div class="uix-select uix-multiselect" data-uix="multiselect" data-label="${label}" data-value="${value}">
+      <div class="uix-input uix-select__trigger" role="combobox" tabindex="0" aria-haspopup="listbox" aria-expanded="false" aria-label="${label}">
+        <span class="uix-multiselect__chips" data-placeholder="${placeholder}"></span>${icon('chevron-down')}
+      </div>
+      <div class="uix-select__options" hidden>${optHtml}</div>
+    </div>`;
+  }
+  return `<div class="uix-select" data-uix="select" data-label="${label}" data-placeholder="${placeholder}"${value ? ` data-value="${value}"` : ''}>
+    <button type="button" class="uix-input uix-select__trigger" aria-haspopup="listbox" aria-expanded="false" aria-label="${label}" ${disabled ? 'disabled' : ''}>
+      <span class="uix-select__value"></span>${icon('chevron-down')}
+    </button>
+    <div class="uix-select__options" hidden>${optHtml}</div>
+  </div>`;
+}
+
+export function slider({ label, min = 0, max = 100, step = 1, value = 50, value2, format = '{v}', tooltip = '', disabled = false, output = '' }) {
+  return `<div class="uix-slider" data-uix="slider" aria-label="${label}" data-min="${min}" data-max="${max}" data-step="${step}" data-value="${value}"${value2 !== undefined ? ` data-value2="${value2}"` : ''} data-format="${format}"${tooltip ? ` data-tooltip="${tooltip}"` : ''}${disabled ? ' data-disabled' : ''}${output ? ` data-output="${output}"` : ''}></div>`;
+}
+
+export function check(label, { checked = false, disabled = false, indeterminate = false, sub = '', name = '', controls = '' } = {}) {
+  return `<label class="uix-check"><input type="checkbox" class="uix-checkbox"${checked ? ' checked' : ''}${disabled ? ' disabled' : ''}${indeterminate ? ' data-indeterminate' : ''}${name ? ` name="${name}"` : ''}${controls ? ` data-controls="${controls}"` : ''}><span>${label}${sub ? `<small>${sub}</small>` : ''}</span></label>`;
+}
+
+export function radio(label, name, { checked = false, disabled = false, sub = '' } = {}) {
+  return `<label class="uix-check"><input type="radio" class="uix-radio" name="${name}"${checked ? ' checked' : ''}${disabled ? ' disabled' : ''}><span>${label}${sub ? `<small>${sub}</small>` : ''}</span></label>`;
+}
+
+export function sw(label, { checked = false, disabled = false, sub = '' } = {}) {
+  return `<label class="uix-check"><input type="checkbox" role="switch" class="uix-switch"${checked ? ' checked' : ''}${disabled ? ' disabled' : ''}><span>${label}${sub ? `<small>${sub}</small>` : ''}</span></label>`;
+}
+
+export function number({ label, value = 0, min = '', max = '', step = 1, disabled = false, invalid = false }) {
+  return `<div class="uix-input-group uix-number${disabled ? ' is-disabled' : ''}" data-uix="number"${invalid ? ' aria-invalid="true"' : ''}>
+    <button type="button" class="uix-number__step" tabindex="-1" aria-label="Decrease">${icon('minus', { size: 14 })}</button>
+    <input type="number" aria-label="${label}" value="${value}" min="${min}" max="${max}" step="${step}"${disabled ? ' disabled' : ''}>
+    <button type="button" class="uix-number__step" tabindex="-1" aria-label="Increase">${icon('plus', { size: 14 })}</button>
+  </div>`;
+}
+
+export function search({ label = 'Search', placeholder = 'Search…', value = '' } = {}) {
+  return `<div class="uix-input-group" data-uix="search" role="search">
+    ${icon('search')}
+    <input type="search" aria-label="${label}" placeholder="${placeholder}" value="${value}">
+    <button type="button" class="uix-input-group__action" data-clear aria-label="Clear search">${icon('x', { size: 14 })}</button>
+  </div>`;
+}
+
+export function menuItems(items) {
+  return items.map((it) => {
+    if (it === '-') return '<div class="uix-menu__sep" role="separator"></div>';
+    if (typeof it === 'string') return `<div class="uix-menu__label">${it}</div>`;
+    const role = it.checkbox !== undefined ? 'menuitemcheckbox' : it.radio ? 'menuitemradio' : 'menuitem';
+    const checked = it.checkbox !== undefined ? ` aria-checked="${!!it.checkbox}"` : it.radio ? ` aria-checked="${!!it.checked}" data-group="${it.radio}"` : '';
+    return `<div class="uix-menu__item${it.danger ? ' uix-menu__item--danger' : ''}" role="${role}"${checked}${it.disabled ? ' aria-disabled="true"' : ''}>
+      ${it.checkbox !== undefined || it.radio ? icon('check', { cls: 'uix-menu__check' }) : it.icon ? icon(it.icon) : ''}
+      <span>${it.label}</span>${it.kbd ? `<span class="uix-menu__shortcut">${it.kbd}</span>` : ''}
+    </div>`;
+  }).join('');
+}

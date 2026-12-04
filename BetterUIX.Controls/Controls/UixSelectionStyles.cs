@@ -1,0 +1,349 @@
+using System;
+using BetterUIX.Controls.Core;
+using BetterUIX.Controls.Theme;
+
+namespace BetterUIX.Controls.Controls;
+
+/// <summary>Fixed and token-derived geometry of menus, popups and chips (playground controls.css), unscaled pixels. Pure.</summary>
+public static class UixMenuMetrics
+{
+    /// <summary>Popup / menu border (inside the box).</summary>
+    public const float Border = 1f;
+
+    /// <summary>Gap between menu rows (flex gap 1px).</summary>
+    public const float RowGap = 1f;
+
+    public const float IconSize = 16f;
+
+    /// <summary>Popup min / max width (.uix-popover).</summary>
+    public const float MinWidth = 180f;
+
+    public const float MaxWidth = 340f;
+
+    /// <summary>Popup list max height (.uix-listbox max-height); taller lists scroll.</summary>
+    public const float PopupMaxHeight = 280f;
+
+    /// <summary>Width of a scrolling list's scrollbar thumb.</summary>
+    public const float ScrollbarWidth = 4f;
+
+    /// <summary>Static list menu width (.uix-menu--static).</summary>
+    public const float StaticWidth = 260f;
+
+    /// <summary>Multi-select chip: height 22, padding 0 4 0 8, remove button 16 with a 12px x.</summary>
+    public const float ChipHeight = 22f;
+
+    public const float ChipPaddingLeft = 8f;
+    public const float ChipPaddingRight = 4f;
+    public const float ChipGap = 4f;
+    public const float ChipRemoveSize = 16f;
+    public const float ChipRemoveIconSize = 12f;
+
+    /// <summary>Stroke of the chip remove "x" (playground <c>stroke: 2.5</c>).</summary>
+    public const double ChipRemoveStroke = 2.5;
+
+    /// <summary>Multi-select field padding: 3px 8px 3px 4px.</summary>
+    public const float MultiPaddingLeft = 4f;
+
+    public const float MultiPaddingRight = 8f;
+
+    /// <summary>Padding inside the box border (space-1).</summary>
+    public static float Padding(UixTheme theme) => S(theme).Get(1);
+
+    /// <summary>Border plus padding: where rows start.</summary>
+    public static float Inset(UixTheme theme) => Border + Padding(theme);
+
+    /// <summary>Item row min height (8 x base).</summary>
+    public static float ItemHeight(UixTheme theme) => S(theme).Get(8);
+
+    public static float ItemPaddingX(UixTheme theme) => S(theme).Get(2);
+
+    /// <summary>Gap between icon, label, shortcut and check (space-2).</summary>
+    public static float ItemGap(UixTheme theme) => S(theme).Get(2);
+
+    /// <summary>Extra left padding of a shortcut / hint (space-4).</summary>
+    public static float ShortcutPadding(UixTheme theme) => S(theme).Get(4);
+
+    /// <summary>Vertical margin around a separator line (space-1).</summary>
+    public static float SeparatorMargin(UixTheme theme) => S(theme).Get(1);
+
+    public static float SeparatorHeight(UixTheme theme) => 1f + 2f * SeparatorMargin(theme);
+
+    public static float HeaderPaddingTop(UixTheme theme) => S(theme).Get(1.5f);
+
+    public static float HeaderPaddingBottom(UixTheme theme) => S(theme).Get(1);
+
+    private static UixSpacing S(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return theme.Spacing;
+    }
+}
+
+/// <summary>
+/// Pure colours and visuals of the selection controls: popups / menus (raised-card gradient, elevation
+/// 3, radius md), menu rows, chips and the generic "nav" element class.
+/// </summary>
+public static class UixSelectionStyles
+{
+    /// <summary>Generic class of the navigation / selection controls: text colour, disabled fades to 50%.</summary>
+    public const string NavClass = "nav";
+
+    /// <summary>Elevation of floating layers (popups, dropdown and context menus).</summary>
+    public const float PopoverElevation = 3f;
+
+    /// <summary>Elevation of the static list menu.</summary>
+    public const float StaticMenuElevation = 2f;
+
+    public const float DisabledOpacity = 0.5f;
+
+    /// <summary>The "nav" class: uniform text colour, 50% when disabled.</summary>
+    public static UixStateStyles Nav(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        var normal = new UixVisual { TextColor = theme.Colors.Text };
+        return UixStateStyles.Uniform(normal) with { Disabled = normal with { Opacity = DisabledOpacity } };
+    }
+
+    /// <summary>The raised-card surface (card-raised gradient, border): popups, menus, tab / segment thumbs.</summary>
+    public static UixVisual RaisedSurface(UixTheme theme, float radius, float elevation)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        UixColorTokens c = theme.Colors;
+        return new UixVisual
+        {
+            TextColor = c.Text,
+            BorderColor = c.Border,
+            BorderWidth = UixMenuMetrics.Border,
+            Radius = radius,
+            Elevation = elevation,
+        }.WithGradient(c.SurfaceRaised.Lighten(0.02f), c.SurfaceRaised);
+    }
+
+    /// <summary>A popup list / menu box (.uix-popover).</summary>
+    public static UixVisual Popover(UixTheme theme) => RaisedSurface(theme, theme?.Radii.Md ?? 0f, PopoverElevation);
+
+    /// <summary>The static list menu box (.uix-menu--static).</summary>
+    public static UixVisual StaticMenu(UixTheme theme) => RaisedSurface(theme, theme?.Radii.Md ?? 0f, StaticMenuElevation);
+
+    /// <summary>Row highlight (hover / keyboard active): raised surface; danger rows use danger at 18%.</summary>
+    public static UixColor ItemHighlight(UixColorTokens c, bool danger)
+    {
+        ArgumentNullException.ThrowIfNull(c);
+        return danger ? c.Danger.WithAlpha(c.Danger.A * 0.18f) : c.SurfaceRaised;
+    }
+
+    /// <summary>Row label colour: text; danger rows use danger mixed 15% towards white.</summary>
+    public static UixColor ItemText(UixColorTokens c, bool danger)
+    {
+        ArgumentNullException.ThrowIfNull(c);
+        return danger ? c.Danger.Mix(UixColor.White, 0.15f) : c.Text;
+    }
+
+    /// <summary>Row icon colour: muted; danger rows inherit the danger text colour.</summary>
+    public static UixColor ItemIcon(UixColorTokens c, bool danger)
+    {
+        ArgumentNullException.ThrowIfNull(c);
+        return danger ? ItemText(c, true) : c.TextMuted;
+    }
+
+    /// <summary>Chip remove button fill on hover: text at 15%.</summary>
+    public static UixColor ChipRemoveHover(UixColorTokens c)
+    {
+        ArgumentNullException.ThrowIfNull(c);
+        return c.Text.WithAlpha(c.Text.A * 0.15f);
+    }
+
+    /// <summary>Chip body: raised surface with a hairline border, fully rounded.</summary>
+    public static UixVisual Chip(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return new UixVisual
+        {
+            TextColor = theme.Colors.Text,
+            BorderColor = theme.Colors.Border,
+            BorderWidth = 1f,
+            Radius = theme.Radii.Full,
+        }.WithFill(theme.Colors.SurfaceRaised);
+    }
+
+    /// <summary>Context-menu target area: dashed in the playground, a faint raised wash with a solid hairline here.</summary>
+    public static UixVisual ContextArea(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        UixColorTokens c = theme.Colors;
+        return new UixVisual
+        {
+            TextColor = c.TextMuted,
+            BorderColor = c.Border,
+            BorderWidth = 1f,
+            Radius = theme.Radii.Md,
+        }.WithFill(c.SurfaceRaised.WithAlpha(c.SurfaceRaised.A * 0.15f));
+    }
+}
+
+/// <summary>Tab list look (playground .uix-tabs variants).</summary>
+public enum UixTabsVariant
+{
+    /// <summary>Horizontal tabs on a hairline with a sliding 2px primary underline.</summary>
+    Underline,
+
+    /// <summary>Segmented-style track with a sliding raised thumb.</summary>
+    Pill,
+
+    /// <summary>A column of tabs, selected one filled, with a sliding 2px rail indicator at the right.</summary>
+    Vertical,
+}
+
+/// <summary>Pure geometry and colours of tabs, segmented control, accordion, pagination and stepper (unscaled px).</summary>
+public static class UixNavigationStyles
+{
+    /// <summary>Underline / rail indicator thickness.</summary>
+    public const float IndicatorThickness = 2f;
+
+    /// <summary>Pill track and segmented control: padding inside the 1px border.</summary>
+    public const float TrackPadding = 3f;
+
+    public const float TrackBorder = 1f;
+
+    /// <summary>Where segments / pill tabs start: border plus padding.</summary>
+    public const float TrackInset = TrackBorder + TrackPadding;
+
+    /// <summary>Count badge: min width 20, padding 0 6, height 18.</summary>
+    public const float CountMinWidth = 20f;
+
+    public const float CountPaddingX = 6f;
+    public const float CountHeight = 18f;
+
+    public const float IconSize = 16f;
+
+    /// <summary>Stepper dot (30, border 2), the current step's 4px halo, connector 2px, 22px from the dot centres.</summary>
+    public const float StepDotSize = 30f;
+
+    public const float StepDotBorder = 2f;
+    public const float StepHalo = 4f;
+    public const float StepConnector = 2f;
+    public const float StepConnectorInset = 22f;
+
+    /// <summary>The stepper sub-label sits 6px closer to the label (margin-top -6px).</summary>
+    public const float StepSubPull = 6f;
+
+    public static float TabHeight(UixTabsVariant variant, UixTheme theme) => variant switch
+    {
+        UixTabsVariant.Pill => S(theme).Get(8),
+        UixTabsVariant.Vertical => S(theme).Get(9),
+        _ => S(theme).Get(10),
+    };
+
+    public static float TabPaddingX(UixTheme theme) => S(theme).Get(3);
+
+    /// <summary>Gap between tabs: space-1 horizontal, 0 in the pill track, 2px vertical.</summary>
+    public static float TabGap(UixTabsVariant variant, UixTheme theme) => variant switch
+    {
+        UixTabsVariant.Pill => 0f,
+        UixTabsVariant.Vertical => 2f,
+        _ => S(theme).Get(1),
+    };
+
+    /// <summary>Gap between icon, label and count inside a tab (space-2).</summary>
+    public static float TabContentGap(UixTheme theme) => S(theme).Get(2);
+
+    /// <summary>Right padding of the vertical list before its border (space-2).</summary>
+    public static float VerticalListPaddingRight(UixTheme theme) => S(theme).Get(2);
+
+    /// <summary>Tab corner radius: sm top corners (underline), md otherwise.</summary>
+    public static float TabRadius(UixTabsVariant variant, UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return variant == UixTabsVariant.Underline ? theme.Radii.Sm : theme.Radii.Md;
+    }
+
+    /// <summary>Hovered tab / accordion header fill: raised surface at 50%.</summary>
+    public static UixColor HoverFill(UixColorTokens c)
+    {
+        ArgumentNullException.ThrowIfNull(c);
+        return c.SurfaceRaised.WithAlpha(c.SurfaceRaised.A * 0.5f);
+    }
+
+    /// <summary>Pill track / segmented track fill: background at 70%.</summary>
+    public static UixColor TrackFill(UixColorTokens c)
+    {
+        ArgumentNullException.ThrowIfNull(c);
+        return c.Background.WithAlpha(c.Background.A * 0.7f);
+    }
+
+    /// <summary>Pill track / segmented track border: border at 70%.</summary>
+    public static UixColor TrackBorderColor(UixColorTokens c)
+    {
+        ArgumentNullException.ThrowIfNull(c);
+        return c.Border.WithAlpha(c.Border.A * 0.7f);
+    }
+
+    /// <summary>Track radius: md + the 3px padding, so the thumb's md corners stay concentric.</summary>
+    public static float TrackRadius(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return theme.Radii.Md + TrackPadding;
+    }
+
+    /// <summary>The track box of the pill tabs / segmented control.</summary>
+    public static UixVisual Track(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return new UixVisual
+        {
+            BorderColor = TrackBorderColor(theme.Colors),
+            BorderWidth = TrackBorder,
+            Radius = TrackRadius(theme),
+        }.WithFill(TrackFill(theme.Colors));
+    }
+
+    /// <summary>The sliding thumb of the pill tabs / segmented control (raised card, elevation 1).</summary>
+    public static UixVisual Thumb(UixTheme theme) => UixSelectionStyles.RaisedSurface(theme, theme?.Radii.Md ?? 0f, 1f);
+
+    /// <summary>Segment height (7 x base) and horizontal padding (space-3).</summary>
+    public static float SegmentHeight(UixTheme theme) => S(theme).Get(7);
+
+    public static float SegmentPaddingX(UixTheme theme) => S(theme).Get(3);
+
+    /// <summary>Accordion header padding: space-3 vertical, space-4 horizontal; content: 0 space-4 space-4.</summary>
+    public static float AccordionPaddingY(UixTheme theme) => S(theme).Get(3);
+
+    public static float AccordionPaddingX(UixTheme theme) => S(theme).Get(4);
+
+    /// <summary>Pagination: sm icon buttons (7 x base), ellipsis slot (9 x base), gap space-1.</summary>
+    public static float PageButtonSize(UixTheme theme) => S(theme).Get(7);
+
+    public static float PageEllipsisWidth(UixTheme theme) => S(theme).Get(9);
+
+    public static float PageGap(UixTheme theme) => S(theme).Get(1);
+
+    /// <summary>The current page: outline look with a focus-ring border and a 14% primary wash.</summary>
+    public static UixStateStyles CurrentPage(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        UixStateStyles outline = UixButtonStyles.For(UixButtonVariant.Outline, theme);
+        UixColorTokens c = theme.Colors;
+        UixColor wash = c.Primary.WithAlpha(c.Primary.A * 0.14f);
+        return new UixStateStyles(
+            outline.Normal.WithFill(wash) with { BorderColor = c.FocusRing },
+            outline.Hover with { BorderColor = c.FocusRing },
+            outline.Active,
+            outline.Disabled);
+    }
+
+    /// <summary>Gap between the stepper dot and its label (space-2).</summary>
+    public static float StepGap(UixTheme theme) => S(theme).Get(2);
+
+    /// <summary>Halo around the current step's dot: primary at 25%.</summary>
+    public static UixColor StepHaloColor(UixColorTokens c)
+    {
+        ArgumentNullException.ThrowIfNull(c);
+        return c.Primary.WithAlpha(c.Primary.A * 0.25f);
+    }
+
+    private static UixSpacing S(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return theme.Spacing;
+    }
+}

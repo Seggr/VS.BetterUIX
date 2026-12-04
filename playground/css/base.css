@@ -1,0 +1,616 @@
+/* Playground shell: page, toolbar, simulated game backdrop, GUI-scaled stage, showcase dialog frame. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:root {
+  /* Mirrors RuntimeEnv.GUIScale: every unscaled C# length is multiplied by it. Set by the theme drawer. */
+  --uix-gui-scale: 1;
+  color-scheme: dark;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #121216;
+  color: var(--uix-color-text);
+  font-family: var(--uix-font-body);
+  font-weight: var(--uix-weight-body);
+  font-size: var(--uix-text-base);
+  line-height: var(--uix-line-height);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Toolbar (outside the GUI-scaled stage: playground chrome, not part of the design)
+ * ------------------------------------------------------------------------------------------- */
+
+.pg-toolbar {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  padding: 0 12px 0 16px;
+  background: rgb(9 9 11 / 0.82);
+  border-bottom: 1px solid rgb(63 63 70 / 0.6);
+  backdrop-filter: blur(6px);
+  font-family: "Alegreya Sans", system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 400;
+  color: #d4d4d8;
+}
+
+.pg-toolbar__title {
+  font-weight: 700;
+  font-size: 17px;
+  color: #fafafa;
+}
+
+.pg-toolbar__meta {
+  color: #a1a1aa;
+}
+
+.pg-toolbar__spacer {
+  flex: 1;
+}
+
+.pg-toolbar__error {
+  color: #fca5a5;
+  max-width: 50ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Backdrops
+ * ------------------------------------------------------------------------------------------- */
+
+.pg-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 1px 1px, rgb(255 255 255 / 0.05) 1px, transparent 0) 0 0 / 24px 24px,
+    linear-gradient(180deg, #17171b, #0e0e11);
+}
+
+.pg-backdrop__scene {
+  position: absolute;
+  inset: -40px;
+  opacity: 0;
+  transition: opacity 300ms ease-out;
+  /* A "busy" low-poly voxel world, blurred like the game behind an open dialog. */
+  background:
+    radial-gradient(ellipse 18% 12% at 22% 18%, rgb(255 244 214 / 0.9), transparent 70%),
+    radial-gradient(ellipse 9% 14% at 70% 52%, #2f5a2a 40%, transparent 42%),
+    radial-gradient(ellipse 7% 12% at 76% 50%, #3a6d31 40%, transparent 42%),
+    radial-gradient(ellipse 6% 10% at 14% 56%, #2d5527 40%, transparent 42%),
+    radial-gradient(ellipse 10% 15% at 33% 54%, #356a2c 40%, transparent 42%),
+    linear-gradient(90deg, transparent 69.4%, #4a3423 69.4% 70.6%, transparent 70.6%) 0 58% / 100% 20% no-repeat,
+    linear-gradient(90deg, transparent 32.4%, #4a3423 32.4% 33.6%, transparent 33.6%) 0 60% / 100% 20% no-repeat,
+    repeating-conic-gradient(#6b8f3d 0 25%, #5d7f34 0 50%) 0 62% / 64px 64px,
+    linear-gradient(180deg, #6fa8dc 0%, #a9cfe8 38%, #d9e7c4 52%, #6b8f3d 52%, #5a7a33 70%, #6b4a2f 70%, #5b3f28 100%);
+  filter: blur(7px) saturate(1.1);
+}
+
+.pg-backdrop__scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.08) 0 32px, transparent 32px 64px),
+    repeating-linear-gradient(0deg, rgb(0 0 0 / 0.06) 0 32px, transparent 32px 64px);
+  mix-blend-mode: multiply;
+}
+
+body[data-backdrop="game"] .pg-backdrop__scene {
+  opacity: 1;
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Stage: everything inside is GUI-scaled (CSS zoom scales lengths, borders, fonts and shadows,
+ * exactly like multiplying every unscaled C# length by GUIScale).
+ * ------------------------------------------------------------------------------------------- */
+
+.pg-stage {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  zoom: var(--uix-gui-scale);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pg-overlay-root {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+}
+
+.pg-overlay-root > * {
+  pointer-events: auto;
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Showcase dialog frame (mirrors BetterUIX/Showcase/UixShowcaseDialog: title, sidebar, one view)
+ * ------------------------------------------------------------------------------------------- */
+
+/*
+ * Root card (UixShowcaseDialog: UixCard elevation 4, padding space-5, title/footer gap space-1.5,
+ * ghost sm "Close" button, 180px sidebar of ghost md buttons, 16px sidebar gap).
+ * body[data-dialog="game"] uses the in-game 900 x 640 size; "fill" uses the window.
+ */
+.showcase.uix-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--uix-space-1-5);
+  width: calc(100% - 32px);
+  height: calc(100% - 32px);
+  max-width: 1400px;
+  padding: var(--uix-space-5);
+}
+
+body[data-dialog="game"] .showcase.uix-card {
+  width: 900px;
+  height: 640px;
+  max-width: none;
+  flex: none;
+}
+
+.showcase__titlebar {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--uix-space-3);
+}
+
+.showcase__titlebar .uix-card__title {
+  flex: 1;
+}
+
+.showcase__titlebar .uix-btn {
+  margin-top: -4px;
+  width: 72px;
+}
+
+.showcase__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 16px;
+}
+
+.showcase__nav {
+  flex: none;
+  width: 180px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px; /* room for the focus ring */
+  margin: -4px;
+}
+
+.showcase__nav .uix-btn {
+  justify-content: flex-start;
+  width: 100%;
+  flex: none;
+}
+
+/* Selected view keeps the hover look (UixShowcaseDialog.ApplyNavState). */
+.showcase__nav .uix-btn[aria-current="page"] {
+  --_n-from: var(--_h-from);
+  --_n-to: var(--_h-to);
+  --_n-border: var(--_h-border);
+}
+
+.showcase__content {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 4px var(--uix-space-2) var(--uix-space-6) 4px;
+  outline: none;
+  scrollbar-gutter: stable;
+}
+
+.showcase__footer {
+  margin: 0;
+}
+
+.view-header {
+  margin-bottom: var(--uix-space-6);
+}
+
+.view-header h2 {
+  margin: 0 0 var(--uix-space-1);
+  font-family: var(--uix-font-heading);
+  font-weight: var(--uix-weight-heading);
+  font-size: var(--uix-text-2xl);
+  line-height: 1.15;
+}
+
+.view-header p {
+  margin: 0;
+  color: var(--uix-color-text-muted);
+  max-width: 75ch;
+}
+
+/* Playground layout helpers (not design tokens). */
+.pg-section {
+  margin-bottom: var(--uix-space-8);
+}
+
+.pg-section > h3 {
+  margin: 0 0 var(--uix-space-1);
+  font-family: var(--uix-font-heading);
+  font-weight: var(--uix-weight-heading);
+  font-size: var(--uix-text-lg);
+}
+
+.pg-section > .pg-note {
+  margin: 0 0 var(--uix-space-4);
+}
+
+.pg-note {
+  color: var(--uix-color-text-muted);
+  font-size: var(--uix-text-sm);
+}
+
+.pg-stage code,
+.pg-code {
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 0.85em;
+  padding: 0 4px;
+  border-radius: var(--uix-radius-sm);
+  background: color-mix(in srgb, var(--uix-color-surface-raised) 80%, transparent);
+  color: var(--uix-color-text);
+}
+
+.pg-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--uix-space-3);
+}
+
+.pg-row--top {
+  align-items: flex-start;
+}
+
+.pg-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--uix-space-3);
+}
+
+.pg-grid {
+  display: grid;
+  gap: var(--uix-space-4);
+  grid-template-columns: repeat(auto-fill, minmax(var(--pg-min, 220px), 1fr));
+}
+
+.pg-grid-2 {
+  display: grid;
+  gap: var(--uix-space-6);
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  align-items: start;
+}
+
+.pg-label {
+  min-width: 96px;
+  color: var(--uix-color-text-muted);
+  font-size: var(--uix-text-sm);
+}
+
+.pg-matrix {
+  display: grid;
+  grid-template-columns: auto repeat(var(--pg-cols, 3), max-content);
+  gap: var(--uix-space-3) var(--uix-space-4);
+  align-items: center;
+}
+
+.pg-matrix > .pg-head {
+  color: var(--uix-color-text-muted);
+  font-size: var(--uix-text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.pg-demo-surface {
+  padding: var(--uix-space-6);
+  border-radius: var(--uix-radius-lg);
+  background: color-mix(in srgb, var(--uix-color-background) 70%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--uix-color-border) 70%, transparent);
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Scrollbars (thin, token coloured)
+ * ------------------------------------------------------------------------------------------- */
+
+.pg-stage *,
+.pg-drawer * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--uix-color-border) transparent;
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Theme drawer (playground chrome; intentionally NOT GUI-scaled and uses fixed styling so a broken
+ * theme can never make the editor unusable).
+ * ------------------------------------------------------------------------------------------- */
+
+.pg-drawer {
+  position: fixed;
+  top: 44px;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  width: 380px;
+  max-width: 100vw;
+  display: flex;
+  flex-direction: column;
+  background: #111114f5;
+  border-left: 1px solid #3f3f46;
+  box-shadow: -12px 0 32px rgb(0 0 0 / 0.45);
+  transform: translateX(105%);
+  transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
+  font-family: "Alegreya Sans", system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: #e4e4e7;
+}
+
+body[data-drawer="open"] .pg-drawer {
+  transform: none;
+}
+
+.pg-drawer.is-dragover {
+  outline: 2px dashed #818cf8;
+  outline-offset: -8px;
+}
+
+.pg-drawer__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 12px;
+  border-bottom: 1px solid #27272a;
+}
+
+.pg-drawer__body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 12px 24px;
+}
+
+.pg-drawer__status {
+  padding: 8px 12px;
+  border-top: 1px solid #27272a;
+  min-height: 36px;
+  color: #a1a1aa;
+  font-size: 14px;
+}
+
+.pg-drawer__status.is-error {
+  color: #fca5a5;
+}
+
+.pg-drawer__status.is-ok {
+  color: #86efac;
+}
+
+.pg-drawer details {
+  border-bottom: 1px solid #27272a;
+}
+
+.pg-drawer summary {
+  cursor: pointer;
+  padding: 10px 2px;
+  font-weight: 700;
+  font-size: 16px;
+  color: #fafafa;
+  list-style-position: inside;
+}
+
+.pg-drawer summary:focus-visible,
+.pg-btn:focus-visible,
+.pg-field input:focus-visible,
+.pg-field select:focus-visible {
+  outline: 2px solid #818cf8;
+  outline-offset: 2px;
+}
+
+.pg-field {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.pg-field > label,
+.pg-field > span {
+  color: #d4d4d8;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pg-field small {
+  color: #71717a;
+}
+
+.pg-field input[type="number"],
+.pg-field input[type="text"],
+.pg-field select {
+  width: 150px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid #3f3f46;
+  background: #09090b;
+  color: #fafafa;
+  font-size: 14px;
+}
+
+.pg-field input[type="number"] {
+  width: 84px;
+}
+
+.pg-field input.is-invalid {
+  border-color: #ef4444;
+}
+
+.pg-colorfield {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pg-colorfield input[type="color"] {
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid #3f3f46;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.pg-colorfield input[type="range"] {
+  width: 56px;
+  accent-color: #818cf8;
+}
+
+.pg-colorfield input[type="text"] {
+  width: 96px;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 13px;
+}
+
+.pg-levels {
+  display: grid;
+  grid-template-columns: auto repeat(3, 1fr);
+  gap: 4px 6px;
+  align-items: center;
+  font-size: 13px;
+  color: #a1a1aa;
+}
+
+.pg-levels input {
+  width: 100%;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid #3f3f46;
+  background: #09090b;
+  color: #fafafa;
+}
+
+.pg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid #3f3f46;
+  background: #18181b;
+  color: #fafafa;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.pg-btn:hover {
+  background: #27272a;
+}
+
+.pg-btn--accent {
+  background: #4f46e5;
+  border-color: #6366f1;
+}
+
+.pg-btn--accent:hover {
+  background: #6366f1;
+}
+
+.pg-btn[aria-pressed="true"] {
+  background: #312e81;
+  border-color: #818cf8;
+}
+
+.pg-seg {
+  display: inline-flex;
+  border: 1px solid #3f3f46;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.pg-seg button {
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  background: #09090b;
+  color: #d4d4d8;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.pg-seg button + button {
+  border-left: 1px solid #3f3f46;
+}
+
+.pg-seg button[aria-pressed="true"] {
+  background: #4f46e5;
+  color: #fff;
+}
+
+.pg-switch {
+  width: 18px;
+  height: 18px;
+  accent-color: #6366f1;
+}
+
+.pg-hidden-file {
+  display: none;
+}
+
+.pg-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

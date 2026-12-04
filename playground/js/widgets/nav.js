@@ -1,0 +1,177 @@
+// Tabs (underline / pill / vertical), accordion, pagination, stepper.
+
+import { icon } from '../icons.js';
+import { status } from './select.js';
+
+let uid = 0;
+
+export function initTabs(root) {
+  const vertical = root.classList.contains('uix-tabs--vertical');
+  const list = root.querySelector('.uix-tabs__list');
+  const tabs = [...list.querySelectorAll('[role=tab]')];
+  const panels = [...root.querySelectorAll(':scope > .uix-tabs__panel')];
+  let indicator = list.querySelector('.uix-tabs__indicator');
+  if (!indicator) {
+    indicator = document.createElement('span');
+    indicator.className = 'uix-tabs__indicator';
+    list.appendChild(indicator);
+  }
+  list.setAttribute('aria-orientation', vertical ? 'vertical' : 'horizontal');
+  const base = `tabs-${++uid}`;
+  tabs.forEach((t, i) => {
+    t.id = `${base}-tab-${i}`;
+    if (panels[i]) {
+      panels[i].id = `${base}-panel-${i}`;
+      panels[i].setAttribute('aria-labelledby', t.id);
+      panels[i].tabIndex = 0;
+      t.setAttribute('aria-controls', panels[i].id);
+    }
+  });
+
+  const moveIndicator = (instant) => {
+    const t = tabs.find((x) => x.getAttribute('aria-selected') === 'true');
+    if (!t) return;
+    if (instant) indicator.style.transition = 'none';
+    if (vertical) {
+      indicator.style.translate = `0 ${t.offsetTop}px`;
+      indicator.style.height = `${t.offsetHeight}px`;
+    } else {
+      indicator.style.translate = `${t.offsetLeft}px 0`;
+      indicator.style.width = `${t.offsetWidth}px`;
+    }
+    if (instant) {
+      void indicator.offsetWidth;
+      indicator.style.transition = '';
+    }
+  };
+
+  const select = (i, focus) => {
+    tabs.forEach((t, j) => {
+      t.setAttribute('aria-selected', String(i === j));
+      t.tabIndex = i === j ? 0 : -1;
+      if (panels[j]) panels[j].hidden = i !== j;
+    });
+    if (focus) tabs[i].focus();
+    moveIndicator(false);
+  };
+  tabs.forEach((t, i) => t.addEventListener('click', () => { if (!t.disabled) select(i, false); }));
+  list.addEventListener('keydown', (e) => {
+    const enabled = tabs.filter((t) => !t.disabled);
+    const i = enabled.indexOf(document.activeElement);
+    if (i < 0) return;
+    const next = vertical ? 'ArrowDown' : 'ArrowRight';
+    const prev = vertical ? 'ArrowUp' : 'ArrowLeft';
+    let target = null;
+    if (e.key === next) target = enabled[(i + 1) % enabled.length];
+    else if (e.key === prev) target = enabled[(i - 1 + enabled.length) % enabled.length];
+    else if (e.key === 'Home') target = enabled[0];
+    else if (e.key === 'End') target = enabled[enabled.length - 1];
+    if (!target) return;
+    e.preventDefault();
+    select(tabs.indexOf(target), true);
+  });
+
+  const initial = Math.max(0, tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true'));
+  tabs.forEach((t, j) => {
+    t.setAttribute('aria-selected', String(j === initial));
+    t.tabIndex = j === initial ? 0 : -1;
+    if (panels[j]) panels[j].hidden = j !== initial;
+  });
+  requestAnimationFrame(() => moveIndicator(true));
+  new ResizeObserver(() => moveIndicator(true)).observe(list);
+  document.fonts?.ready.then(() => moveIndicator(true));
+}
+
+export function initAccordion(root) {
+  const multiple = root.hasAttribute('data-multiple');
+  const triggers = [...root.querySelectorAll('.uix-accordion__trigger')];
+  triggers.forEach((t) => {
+    const region = t.nextElementSibling;
+    region.id = `acc-${++uid}`;
+    region.setAttribute('role', 'region');
+    region.setAttribute('aria-labelledby', (t.id = `${region.id}-t`));
+    t.setAttribute('aria-controls', region.id);
+    if (!t.hasAttribute('aria-expanded')) t.setAttribute('aria-expanded', 'false');
+    region.inert = t.getAttribute('aria-expanded') !== 'true';
+    t.addEventListener('click', () => {
+      const open = t.getAttribute('aria-expanded') !== 'true';
+      if (!multiple && open) {
+        triggers.forEach((o) => {
+          o.setAttribute('aria-expanded', 'false');
+          o.nextElementSibling.inert = true;
+        });
+      }
+      t.setAttribute('aria-expanded', String(open));
+      region.inert = !open;
+    });
+  });
+  root.addEventListener('keydown', (e) => {
+    const i = triggers.indexOf(document.activeElement);
+    if (i < 0) return;
+    const d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+    if (!d) return;
+    e.preventDefault();
+    triggers[(i + d + triggers.length) % triggers.length].focus();
+  });
+}
+
+/** Page list with ellipses: 1 … p-1 p p+1 … N (always 7 slots when N > 7). */
+export function pageItems(page, pages) {
+  if (pages <= 7) return Array.from({ length: pages }, (_, i) => i + 1);
+  if (page <= 4) return [1, 2, 3, 4, 5, '…', pages];
+  if (page >= pages - 3) return [1, '…', pages - 4, pages - 3, pages - 2, pages - 1, pages];
+  return [1, '…', page - 1, page, page + 1, '…', pages];
+}
+
+export function initPagination(nav) {
+  const pages = Number(nav.dataset.pages || 10);
+  let page = Number(nav.dataset.page || 1);
+  nav.setAttribute('aria-label', nav.getAttribute('aria-label') || 'Pagination');
+  const render = (focusSel) => {
+    const btn = (label, p, extra = '', disabled = false) =>
+      `<button class="uix-btn uix-btn--ghost uix-btn--sm uix-btn--icon" data-page="${p}" ${extra} ${disabled ? 'disabled' : ''}>${label}</button>`;
+    nav.innerHTML = btn(icon('chevron-left'), page - 1, 'aria-label="Previous page" data-nav="prev"', page <= 1)
+      + pageItems(page, pages).map((p) => (p === '…'
+        ? '<span class="uix-pagination__ellipsis" aria-hidden="true">…</span>'
+        : btn(String(p), p, `aria-label="Page ${p}"${p === page ? ' aria-current="page"' : ''}`)))
+        .join('')
+      + btn(icon('chevron-right'), page + 1, 'aria-label="Next page" data-nav="next"', page >= pages);
+    // Current page uses the outline look.
+    nav.querySelectorAll('[aria-current=page]').forEach((b) => b.classList.replace('uix-btn--ghost', 'uix-btn--outline'));
+    if (focusSel) (nav.querySelector(focusSel) || nav.querySelector('[aria-current=page]'))?.focus();
+  };
+  nav.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-page]');
+    if (!b || b.disabled) return;
+    page = Number(b.dataset.page);
+    nav.dataset.page = String(page);
+    render(b.dataset.nav ? `[data-nav=${b.dataset.nav}]:not(:disabled)` : '[aria-current=page]');
+    nav.dispatchEvent(new CustomEvent('uix-change', { bubbles: true, detail: { page } }));
+    status(nav, `Page ${page} of ${pages}`);
+  });
+  render();
+}
+
+export function initStepper(root) {
+  const steps = [...root.querySelectorAll('.uix-step')];
+  let current = Number(root.dataset.current || 0);
+  const prev = root.querySelector('[data-step-prev]');
+  const next = root.querySelector('[data-step-next]');
+  const render = () => {
+    steps.forEach((s, i) => {
+      const state = i < current ? 'complete' : i === current ? 'current' : 'upcoming';
+      s.dataset.state = state;
+      s.querySelector('.uix-step__dot').innerHTML = state === 'complete' ? icon('check', { size: 16, stroke: 3 }) : String(i + 1);
+      if (state === 'current') s.setAttribute('aria-current', 'step'); else s.removeAttribute('aria-current');
+    });
+    if (prev) prev.disabled = current <= 0;
+    if (next) next.textContent = current >= steps.length ? 'Restart' : current === steps.length - 1 ? 'Finish' : 'Next';
+  };
+  prev?.addEventListener('click', () => { current = Math.max(0, current - 1); render(); });
+  next?.addEventListener('click', () => {
+    current = current >= steps.length ? 0 : current + 1;
+    render();
+    if (current === steps.length) status(root, 'Stepper: all steps complete');
+  });
+  render();
+}

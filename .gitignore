@@ -1,0 +1,30 @@
+# .NET build output
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+*.pdb.tmp
+
+# Mod release zips (produced by build.ps1)
+Releases/
+
+# IDEs
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.userprefs
+*.DotSettings.user
+
+# Test output
+TestResults/
+*.trx
+
+# OS noise
+Thumbs.db
+.DS_Store
+
+# Claude: generated scribe renders and local settings
+.claude/scribe/md/
+.claude/settings.local.json

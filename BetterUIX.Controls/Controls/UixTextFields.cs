@@ -1,0 +1,566 @@
+using System;
+using BetterUIX.Controls.Core;
+using BetterUIX.Controls.Rendering;
+using BetterUIX.Controls.Theme;
+using Vintagestory.API.Client;
+using Vintagestory.API.Config;
+using EnumMouseButton = Vintagestory.API.Common.EnumMouseButton;
+
+namespace BetterUIX.Controls.Controls;
+
+/// <summary>
+/// Animated look of a clickable part inside a field (number stepper, search clear button): fill and icon
+/// colour ease between rest, hover and pressed (pressed uses motion-fast).
+/// </summary>
+internal sealed class UixFieldPart
+{
+    private readonly AnimatedValue<UixColor> fill = AnimatedValue.Color(UixColor.Transparent);
+    private readonly AnimatedValue<UixColor> icon = AnimatedValue.Color(UixColor.Transparent);
+    private bool initialised;
+
+    public UixColor Fill => fill.Value;
+
+    public UixColor IconColor => icon.Value;
+
+    public void Update(float deltaTime, UixTheme theme, bool hovered, bool pressed, bool transparentAtRest)
+    {
+        UixColorTokens c = theme.Colors;
+        UixColor targetFill = UixFormStyles.PartFill(c, hovered, pressed, transparentAtRest);
+        UixColor targetIcon = hovered || pressed ? c.Text : c.TextMuted;
+        if (!initialised)
+        {
+            fill.SnapTo(targetFill);
+            icon.SnapTo(targetIcon);
+            initialised = true;
+        }
+        UixMotion motion = theme.Motion;
+        float seconds = motion.Seconds(pressed ? UixDuration.Fast : UixDuration.Normal);
+        Func<float, float> easing = UixEasing.Resolve(motion.EasingStandard);
+        fill.AnimateTo(targetFill, seconds, easing);
+        icon.AnimateTo(targetIcon, seconds, easing);
+        fill.Update(deltaTime);
+        icon.Update(deltaTime);
+    }
+}
+
+/// <summary>
+/// Search field: leading search icon, placeholder, and a trailing clear button that appears while the
+/// field has text. Escape clears a non-empty field (and keeps focus).
+/// </summary>
+public class UixSearchInput : UixTextFieldBase
+{
+    private readonly UixTextEditor editor;
+    private readonly UixIconTexture searchIcon;
+    private readonly UixIconTexture clearIcon;
+    private readonly UixFieldPart clearPart = new();
+    private bool clearPressed;
+
+    public UixSearchInput(
+        ICoreClientAPI capi,
+        ElementBounds bounds,
+        string? text = null,
+        string? placeholder = null,
+        Action<string>? onChanged = null,
+        bool enabled = true)
+        : base(capi, bounds, placeholder, text, UixFormMetrics.Input(UixInputSize.Md, CurrentTheme).FontSize)
+    {
+        UixTheme theme = CurrentTheme;
+        UixInputMetrics m = UixFormMetrics.Input(UixInputSize.Md, theme);
+        EnsureHeight(bounds, m.Height);
+        UixInsets insets = UixInputLayout.Search(
+            m.PaddingX, UixFormMetrics.FieldIconSize, UixFormMetrics.ToggleGap(theme),
+            UixFormMetrics.ActionSize(theme), UixFormMetrics.ActionMargin(theme), TextInset);
+        editor = new UixTextEditor(capi, EditorBounds(bounds, insets), EditorFont(m.FontSize));
+        editor.KeyFilter = OnEditorKey;
+        searchIcon = new UixIconTexture(capi);
+        clearIcon = new UixIconTexture(capi);
+        AttachEditor();
+        OnTextChanged = onChanged;
+        Enabled = enabled;
+    }
+
+    /// <summary>Raised after the user cleared the field (clear button or Escape).</summary>
+    public Action? OnCleared { get; set; }
+
+    public override GuiElementEditableTextBase Editor => editor;
+
+    public UixTextEditor TextEditor => editor;
+
+    private bool ClearVisible => Enabled && Editor.GetText().Length > 0;
+
+    protected override void SetEditorEnabled(bool value) => editor.SetEnabledState(value);
+
+    protected override void OnCompose()
+    {
+        searchIcon.Generate(UixIcon.Search, UixFormMetrics.FieldIconSize);
+        clearIcon.Generate(UixIcon.Close, UixFormMetrics.ActionIconSize);
+    }
+
+    private bool OnEditorKey(KeyEvent args)
+    {
+        if (args.KeyCode == (int)GlKeys.Escape && Editor.GetText().Length > 0)
+        {
+            Clear();
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>Empties the field (raising the change callbacks) and focuses it.</summary>
+    public void Clear()
+    {
+        SetEditorText("", notify: true);
+        FocusEditor();
+        OnCleared?.Invoke();
+    }
+
+    private UixRect ClearRect
+    {
+        get
+        {
+            UixTheme theme = CurrentTheme;
+            float scale = GuiScale;
+            float size = UixFormMetrics.ActionSize(theme);
+            (float left, float top) = UixInputLayout.TrailingAction(
+                (float)Bounds.fixedWidth, (float)Bounds.fixedHeight, size, UixFormMetrics.ActionMargin(theme));
+            return new UixRect((float)Bounds.absX + left * scale, (float)Bounds.absY + top * scale, size * scale, size * scale);
+        }
+    }
+
+    private static bool Contains(UixRect r, int x, int y) => x >= r.X && x < r.Right && y >= r.Y && y < r.Bottom;
+
+    protected override bool IsOverPart(int mouseX, int mouseY) => ClearVisible && Contains(ClearRect, mouseX, mouseY);
+
+    protected override bool OnPartPressed(int mouseX, int mouseY)
+    {
+        if (!IsOverPart(mouseX, mouseY))
+        {
+            return false;
+        }
+        clearPressed = true;
+        api.Gui.PlaySound("tick");
+        Clear();
+        return true;
+    }
+
+    public override void OnMouseUp(ICoreClientAPI capi, MouseEvent args)
+    {
+        if (args.Button == EnumMouseButton.Left)
+        {
+            clearPressed = false;
+        }
+        base.OnMouseUp(capi, args);
+    }
+
+    protected override void RenderParts(float deltaTime, UixVisual visual, UixRuntime runtime)
+    {
+        UixTheme theme = runtime.Theme;
+        editor.CaretOpacity = visual.Opacity;
+        float scale = GuiScale;
+        UixRect field = LayoutRect;
+        UixInputMetrics m = UixFormMetrics.Input(UixInputSize.Md, theme);
+        float iconCx = field.X + (m.PaddingX + UixFormMetrics.FieldIconSize * 0.5f) * scale;
+        searchIcon.RenderCentered(iconCx, field.CenterY, theme.Colors.TextMuted.MultiplyAlpha(visual.Opacity), ZDepth);
+
+        bool visible = ClearVisible;
+        bool hovered = visible && IsOverPart(api.Input.MouseX, api.Input.MouseY);
+        clearPart.Update(deltaTime, theme, hovered, hovered && clearPressed, transparentAtRest: true);
+        if (!visible)
+        {
+            return;
+        }
+        // ClearRect is in absolute (mouse) coordinates; shift it to render coordinates.
+        UixRect r = ClearRect.Offset((float)(Bounds.renderX - Bounds.absX), (float)(Bounds.renderY - Bounds.absY));
+        runtime.Shapes.Draw(
+            UixShapeStyle.Solid(r, clearPart.Fill, theme.Radii.Sm * scale) with { Opacity = visual.Opacity }, ZDepth);
+        clearIcon.RenderCentered(r.CenterX, r.CenterY, clearPart.IconColor.MultiplyAlpha(visual.Opacity), ZDepth);
+    }
+
+    public override void Dispose()
+    {
+        base.Dispose();
+        searchIcon.Dispose();
+        clearIcon.Dispose();
+    }
+}
+
+/// <summary>
+/// Number input: [ - ][ value ][ + ] in one bordered group. The steppers step by <see cref="Step"/>,
+/// clamp to [<see cref="Min"/>, <see cref="Max"/>], disable themselves at the limits and repeat while
+/// held (400 ms, then 20% faster each time down to 40 ms). Up / Down step while typing. Typed text is
+/// validated live (invalid look while it does not parse or is out of range) and normalised (clamped,
+/// formatted) when the field loses focus or Enter is pressed.
+/// </summary>
+public class UixNumberInput : UixTextFieldBase
+{
+    private readonly UixTextEditor editor;
+    private readonly UixIconTexture minusIcon;
+    private readonly UixIconTexture plusIcon;
+    private readonly UixFieldPart decPart = new();
+    private readonly UixFieldPart incPart = new();
+    private double value;
+    private int pressedStep;
+    private float repeatTimer;
+    private float repeatDelay;
+
+    public UixNumberInput(
+        ICoreClientAPI capi,
+        ElementBounds bounds,
+        double value,
+        double min = double.NegativeInfinity,
+        double max = double.PositiveInfinity,
+        double step = 1,
+        Action<double>? onChanged = null,
+        bool enabled = true)
+        : base(capi, bounds, null, null, UixFormMetrics.Input(UixInputSize.Md, CurrentTheme).FontSize)
+    {
+        if (max < min)
+        {
+            (min, max) = (max, min);
+        }
+        Min = min;
+        Max = max;
+        Step = step > 0 ? step : 1;
+        this.value = UixNumberMath.Clamp(value, min, max);
+        Text = UixNumberMath.Format(this.value, Step);
+
+        UixTheme theme = CurrentTheme;
+        UixInputMetrics m = UixFormMetrics.Input(UixInputSize.Md, theme);
+        EnsureHeight(bounds, m.Height);
+        float stepper = UixFormMetrics.StepperWidth(theme);
+        editor = new UixTextEditor(capi, EditorBounds(bounds, UixInsets.Horizontal(stepper, stepper)), EditorFont(m.FontSize));
+        editor.KeyFilter = OnEditorKey;
+        editor.FocusLostHandler = Commit;
+        minusIcon = new UixIconTexture(capi);
+        plusIcon = new UixIconTexture(capi);
+        AttachEditor();
+        OnValueChanged = onChanged;
+        Enabled = enabled;
+    }
+
+    /// <summary>Raised with the new value when the user steps or types a valid value.</summary>
+    public Action<double>? OnValueChanged { get; set; }
+
+    public double Min { get; }
+
+    public double Max { get; }
+
+    public double Step { get; }
+
+    /// <summary>The value. Setting it clamps, reformats the text and does not raise the callback.</summary>
+    public double Value
+    {
+        get => value;
+        set => SetValueInternal(value, notify: false);
+    }
+
+    public override GuiElementEditableTextBase Editor => editor;
+
+    public UixTextEditor TextEditor => editor;
+
+    protected override void SetEditorEnabled(bool value) => editor.SetEnabledState(value);
+
+    protected override void OnCompose()
+    {
+        minusIcon.Generate(UixIcon.Minus, UixFormMetrics.ActionIconSize);
+        plusIcon.Generate(UixIcon.Plus, UixFormMetrics.ActionIconSize);
+    }
+
+    private void SetValueInternal(double v, bool notify)
+    {
+        double next = Math.Round(UixNumberMath.Clamp(v, Min, Max), UixSliderMath.Decimals(Step));
+        bool changed = next != value;
+        value = next;
+        Text = UixNumberMath.Format(value, Step);
+        Invalid = false;
+        if (changed && notify)
+        {
+            OnValueChanged?.Invoke(value);
+        }
+    }
+
+    private bool OnEditorKey(KeyEvent args)
+    {
+        switch (args.KeyCode)
+        {
+            case (int)GlKeys.Up:
+                Bump(1);
+                return true;
+            case (int)GlKeys.Down:
+                Bump(-1);
+                return true;
+            case (int)GlKeys.Enter:
+            case (int)GlKeys.KeypadEnter:
+                Commit();
+                return false;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>One stepper press (direction +1 / -1) from the typed value when valid, else the last value.</summary>
+    public void Bump(int direction)
+    {
+        if (!Enabled)
+        {
+            return;
+        }
+        double from = UixNumberMath.TryParse(Text, out double typed) ? typed : value;
+        double next = UixNumberMath.Step(from, direction, Step, Min, Max);
+        if (next == value && Text == UixNumberMath.Format(value, Step))
+        {
+            return;
+        }
+        api.Gui.PlaySound("tick");
+        SetValueInternal(next, notify: true);
+    }
+
+    /// <summary>Normalises the typed text: a valid number is clamped and reformatted, anything else reverts.</summary>
+    public void Commit()
+    {
+        if (UixNumberMath.TryParse(Text, out double typed))
+        {
+            SetValueInternal(typed, notify: true);
+        }
+        else
+        {
+            SetValueInternal(value, notify: false);
+        }
+    }
+
+    protected override void OnEditorTextChanged(string text, bool byUser)
+    {
+        Recenter(text);
+        if (!byUser)
+        {
+            return;
+        }
+        bool valid = UixNumberMath.IsValid(text, Min, Max);
+        Invalid = !valid;
+        if (valid && UixNumberMath.TryParse(text, out double typed) && typed != value)
+        {
+            value = typed;
+            OnValueChanged?.Invoke(value);
+        }
+    }
+
+    /// <summary>Moves / resizes the editor so its text is centred between the steppers.</summary>
+    private void Recenter(string text)
+    {
+        if (!editor.IsComposed)
+        {
+            return;
+        }
+        float scale = RuntimeEnv.GUIScale;
+        float stepper = UixFormMetrics.StepperWidth(CurrentTheme);
+        float textWidth = (float)(editor.Font.GetTextExtents(text).XAdvance / scale);
+        (float left, float width) = UixInputLayout.CenteredEditor(
+            stepper, (float)Bounds.fixedWidth - 2f * stepper, textWidth, TextInset);
+        double fixedX = Bounds.fixedX + left;
+        if (fixedX == editor.Bounds.fixedX && width == editor.Bounds.fixedWidth)
+        {
+            return;
+        }
+        editor.Bounds.fixedX = fixedX;
+        editor.Bounds.fixedWidth = width;
+        editor.Bounds.CalcWorldBounds();
+        // The vanilla scroll offset was computed against the old width; recompute it for the new one.
+        editor.SetCaretPos(editor.CaretPosInLine);
+    }
+
+    /// <summary>Stepper under the pointer: -1 (decrement), +1 (increment) or 0.</summary>
+    private int StepperAt(int mouseX, int mouseY)
+    {
+        if (!IsPositionInside(mouseX, mouseY))
+        {
+            return 0;
+        }
+        float w = UixFormMetrics.StepperWidth(CurrentTheme) * GuiScale;
+        double x = mouseX - Bounds.absX;
+        if (x < w)
+        {
+            return -1;
+        }
+        return x >= Bounds.OuterWidth - w ? 1 : 0;
+    }
+
+    private bool StepperEnabled(int direction)
+        => Enabled && (direction < 0 ? UixNumberMath.CanDecrement(value, Min) : UixNumberMath.CanIncrement(value, Max));
+
+    protected override bool IsOverPart(int mouseX, int mouseY)
+    {
+        int s = StepperAt(mouseX, mouseY);
+        return s != 0 && StepperEnabled(s);
+    }
+
+    protected override bool OnPartPressed(int mouseX, int mouseY)
+    {
+        int s = StepperAt(mouseX, mouseY);
+        if (s == 0)
+        {
+            return false;
+        }
+        if (StepperEnabled(s))
+        {
+            Bump(s);
+            pressedStep = s;
+            repeatDelay = UixNumberMath.InitialRepeatDelay;
+            repeatTimer = repeatDelay;
+        }
+        return true;
+    }
+
+    public override void OnMouseUp(ICoreClientAPI capi, MouseEvent args)
+    {
+        if (args.Button == EnumMouseButton.Left)
+        {
+            pressedStep = 0;
+        }
+        base.OnMouseUp(capi, args);
+    }
+
+    protected override void RenderParts(float deltaTime, UixVisual visual, UixRuntime runtime)
+    {
+        editor.CaretOpacity = visual.Opacity;
+        int hoveredStep = StepperAt(api.Input.MouseX, api.Input.MouseY);
+
+        // Press-and-hold repeat (stops when the pointer leaves the stepper, like pointerleave).
+        if (pressedStep != 0)
+        {
+            if (hoveredStep != pressedStep || !StepperEnabled(pressedStep))
+            {
+                pressedStep = 0;
+            }
+            else
+            {
+                repeatTimer -= deltaTime;
+                while (repeatTimer <= 0f && pressedStep != 0)
+                {
+                    Bump(pressedStep);
+                    repeatDelay = UixNumberMath.NextRepeatDelay(repeatDelay);
+                    repeatTimer += repeatDelay;
+                    if (!StepperEnabled(pressedStep))
+                    {
+                        pressedStep = 0;
+                    }
+                }
+            }
+        }
+
+        DrawStepper(-1, decPart, minusIcon, hoveredStep, deltaTime, visual, runtime);
+        DrawStepper(1, incPart, plusIcon, hoveredStep, deltaTime, visual, runtime);
+    }
+
+    private void DrawStepper(
+        int direction, UixFieldPart part, UixIconTexture icon, int hoveredStep, float deltaTime, UixVisual visual, UixRuntime runtime)
+    {
+        UixTheme theme = runtime.Theme;
+        float scale = GuiScale;
+        UixRect field = LayoutRect;
+        bool enabled = StepperEnabled(direction);
+        bool hovered = enabled && hoveredStep == direction;
+        part.Update(deltaTime, theme, hovered, hovered && pressedStep == direction, transparentAtRest: false);
+
+        float border = 1f * scale;
+        float width = UixFormMetrics.StepperWidth(theme) * scale;
+        float radius = Math.Max(0f, visual.Radius * scale - border);
+        float opacity = visual.Opacity * (enabled || !Enabled ? 1f : UixFormStyles.DisabledPartOpacity);
+        // Inside the field border; outer corners follow the field radius, the separator is a hairline.
+        UixRect r = direction < 0
+            ? new UixRect(field.X + border, field.Y + border, width - border, field.Height - 2f * border)
+            : new UixRect(field.Right - width, field.Y + border, width - border, field.Height - 2f * border);
+        UixCornerRadii radii = direction < 0
+            ? new UixCornerRadii(radius, 0f, 0f, radius)
+            : new UixCornerRadii(0f, radius, radius, 0f);
+        runtime.Shapes.Draw(new UixShapeStyle
+        {
+            Rect = r,
+            Radii = radii,
+            FillFrom = part.Fill,
+            FillTo = part.Fill,
+            Opacity = opacity,
+        }, ZDepth);
+        float sepX = direction < 0 ? r.Right - border : r.X;
+        runtime.Shapes.Draw(
+            UixShapeStyle.Solid(new UixRect(sepX, r.Y, border, r.Height), visual.BorderColor, 0f) with { Opacity = visual.Opacity },
+            ZDepth);
+        icon.RenderCentered(r.CenterX, r.CenterY, part.IconColor.MultiplyAlpha(opacity), ZDepth);
+    }
+
+    public override void Dispose()
+    {
+        base.Dispose();
+        minusIcon.Dispose();
+        plusIcon.Dispose();
+    }
+}
+
+/// <summary>
+/// Multi-line text area (minimum height spacing step 24, padding 2 / 3 steps). Text is limited to the
+/// lines that fit (no scrolling) and optionally to <see cref="MaxLength"/> characters; with
+/// <see cref="ShowCounter"/> the helper line shows "n / max".
+/// </summary>
+public class UixTextArea : UixTextFieldBase
+{
+    private readonly UixTextAreaEditor editor;
+
+    public UixTextArea(
+        ICoreClientAPI capi,
+        ElementBounds bounds,
+        string? text = null,
+        string? placeholder = null,
+        Action<string>? onChanged = null,
+        int maxLength = 0,
+        bool showCounter = false,
+        bool enabled = true)
+        : base(capi, bounds, placeholder, text, UixFormMetrics.Input(UixInputSize.Md, CurrentTheme).FontSize)
+    {
+        UixTheme theme = CurrentTheme;
+        UixInputMetrics m = UixFormMetrics.Input(UixInputSize.Md, theme);
+        EnsureHeight(bounds, UixFormMetrics.TextAreaMinHeight(theme));
+        MaxLength = Math.Max(0, maxLength);
+        ShowCounter = showCounter && MaxLength > 0;
+        UixInsets insets = UixInputLayout.TextArea(m.PaddingX, UixFormMetrics.TextAreaPaddingY(theme), TextInset);
+        editor = new UixTextAreaEditor(capi, EditorBounds(bounds, insets), EditorFont(m.FontSize));
+        if (MaxLength > 0)
+        {
+            editor.SetMaxLength(MaxLength);
+        }
+        AttachEditor();
+        OnTextChanged = onChanged;
+        Enabled = enabled;
+    }
+
+    public int MaxLength { get; }
+
+    public bool ShowCounter { get; }
+
+    public override GuiElementEditableTextBase Editor => editor;
+
+    public UixTextAreaEditor TextAreaEditor => editor;
+
+    protected override void SetEditorEnabled(bool value) => editor.SetEnabledState(value);
+
+    protected override void OnCompose()
+    {
+        double lineHeight = editor.Font.GetFontExtents().Height;
+        editor.SetMaxLines(UixInputLayout.MaxVisibleLines(editor.Bounds.InnerHeight, lineHeight));
+    }
+
+    protected override void OnEditorTextChanged(string text, bool byUser)
+    {
+        if (ShowCounter)
+        {
+            HelperText = $"{text.Length} / {MaxLength}";
+        }
+    }
+
+    protected override (float X, float Y) PlaceholderOrigin(float textureHeight)
+    {
+        ElementBounds e = Editor.Bounds;
+        return ((float)e.renderX + UixInputLayout.EditorTextInsetPx, (float)e.renderY);
+    }
+
+    protected override void RenderParts(float deltaTime, UixVisual visual, UixRuntime runtime)
+        => editor.CaretOpacity = visual.Opacity;
+}

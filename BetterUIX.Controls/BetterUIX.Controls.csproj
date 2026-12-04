@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    BetterUIX.Controls: the reusable UI library (theme tokens, SDF shape renderer, Uix* elements).
+    Deliberately has NO Harmony reference: the later legacy bridge lives elsewhere.
+  -->
+  <PropertyGroup>
+    <AssemblyName>BetterUIX.Controls</AssemblyName>
+    <RootNamespace>BetterUIX.Controls</RootNamespace>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="VintagestoryAPI">
+      <HintPath>$(VINTAGE_STORY)\VintagestoryAPI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="cairo-sharp">
+      <HintPath>$(VINTAGE_STORY)\Lib\cairo-sharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- Raw GL queries for the GL state guard (blend func, scissor box, ...); IRenderAPI cannot read state back. -->
+    <Reference Include="OpenTK.Graphics">
+      <HintPath>$(VINTAGE_STORY)\Lib\OpenTK.Graphics.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="BetterUIX.Tests" />
+  </ItemGroup>
+
+</Project>

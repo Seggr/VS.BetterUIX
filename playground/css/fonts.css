@@ -1,0 +1,54 @@
+/* The fonts the mod ships (BetterUIX/assets/betteruix/fonts, SIL OFL). Served from the repo root by serve.ps1. */
+
+@font-face {
+  font-family: "Alegreya Sans";
+  src: url("../../BetterUIX/assets/betteruix/fonts/AlegreyaSans-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Alegreya Sans";
+  src: url("../../BetterUIX/assets/betteruix/fonts/AlegreyaSans-Italic.ttf") format("truetype");
+  font-weight: 400;
+  font-style: italic;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Alegreya Sans";
+  src: url("../../BetterUIX/assets/betteruix/fonts/AlegreyaSans-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Alegreya Sans";
+  src: url("../../BetterUIX/assets/betteruix/fonts/AlegreyaSans-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Alegreya Sans";
+  src: url("../../BetterUIX/assets/betteruix/fonts/AlegreyaSans-BoldItalic.ttf") format("truetype");
+  font-weight: 700;
+  font-style: italic;
+  font-display: block;
+}
+
+/*
+ * Cairo's toy font API only knows normal/bold, so in game the medium cut is selected by its legacy
+ * family name (typography.medium-font-family = "Alegreya Sans Medium"). Register the same file under
+ * that family too, so --uix-font-family-medium resolves exactly like UixTypography.ResolveFace.
+ */
+@font-face {
+  font-family: "Alegreya Sans Medium";
+  src: url("../../BetterUIX/assets/betteruix/fonts/AlegreyaSans-Medium.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: block;
+}
