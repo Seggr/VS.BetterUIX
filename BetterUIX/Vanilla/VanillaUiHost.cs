@@ -205,6 +205,16 @@ internal sealed class VanillaUiHost : IDisposable
             // GuiJsonDialog (teleporter manager, WorldEdit panels): replacing prefix on ComposeDialog for allow-listed dialog codes.
             host.TryPatch(JsonDialogPatch.Name, JsonDialogPatch.Apply);
         }
+        if (config.ShowNutritionBar)
+        {
+            // Thin stacked food-category bar under the satiety stat bar (postfix on HudStatbar.OnRenderGUI; bounds never move).
+            host.TryPatch(NutritionBarPatch.Name, NutritionBarPatch.Apply);
+        }
+        if (config.MergeEnvironmentPanel && config.ReplaceCharacterDialog)
+        {
+            // The environment strip lives in the BetterUIX character window: only with it.
+            host.TryPatch(CharacterEnvironmentPatch.Name, CharacterEnvironmentPatch.Apply);
+        }
 
         // Tier B: global restyle of legacy vanilla elements in every unconverted vanilla / mod window (one switch each).
         if (config.RestyleScrollbars)
@@ -336,6 +346,8 @@ internal sealed class VanillaUiHost : IDisposable
         SelectorDialogPatch.Reset();
         CoreWindowPatch.Reset();
         CharacterStatsDrawerPatch.Reset();
+        CharacterEnvironmentPatch.Reset();
+        NutritionBarPatch.Reset();
         SettingsWindowPatch.Reset();
         TextDialogPatch.Reset();
         HandbookDialogPatch.Reset();

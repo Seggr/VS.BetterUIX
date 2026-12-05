@@ -31,6 +31,10 @@ public sealed partial class InterfacesView
     private const double HudHelpWidth = 300;
     private const double HudHelpHeight = 36;
     private const double HudTooltipReserve = 200;
+    private const double NutritionReserve = 8;
+
+    /// <summary>Sample nutrition levels for the showcase strip (out of a maxsaturation of 1500; same as the playground).</summary>
+    private static readonly UixNutritionLevels ShowcaseNutrition = new(900f, 420f, 1250f, 260f, 0f, 1500f);
 
     /// <summary>A mod's own bar colour (kept as given by the restyle).</summary>
     private static readonly double[] ModBarColor = { 0.25, 0.55, 0.85, 1.0 };
@@ -56,6 +60,11 @@ public sealed partial class InterfacesView
         (x, by) = row.Place("AddInvStatbar satiety", HudBarWidth, HudBarHeight);
         composer.AddInvStatbar(ElementBounds.Fixed(x, by, HudBarWidth, HudBarHeight), GuiStyle.FoodBarColor, "hud-satiety");
         bars.Add(("hud-satiety", 1120f, 1500f, 100f));
+        // ShowNutritionBar: a satiety bar with the stacked food-category strip flush under it (hover the strip for percentages).
+        (x, by) = row.Place("Nutrition bar (ShowNutritionBar; hover the strip)", HudBarWidth, HudBarHeight + NutritionReserve);
+        composer.AddInvStatbar(ElementBounds.Fixed(x, by, HudBarWidth, HudBarHeight), GuiStyle.FoodBarColor, "hud-nutrition-satiety");
+        bars.Add(("hud-nutrition-satiety", 1120f, 1500f, 100f));
+        composer.AddInteractiveElement(new ShowcaseNutritionStrip(capi, composer, "hud-nutrition-satiety", ShowcaseNutrition));
         (x, by) = row.Place("AddStatbar mod colour", HudBarWidth, HudBarHeight);
         composer.AddStatbar(ElementBounds.Fixed(x, by, HudBarWidth, HudBarHeight), ModBarColor, "hud-mod");
         bars.Add(("hud-mod", 37f, 50f, 5f));
@@ -235,5 +244,53 @@ internal sealed class ShowcaseHudFeeder : UixElement
         health.SetValues(2.5f, 0f, 15f);
         health.ShouldFlash = true;
         health.FlashTime = 0f;
+    }
+}
+
+/// <summary>
+/// The showcase's nutrition strip: draws <see cref="UixNutritionBarRenderer"/> under the satiety bar <c>barKey</c> with fixed
+/// sample levels (the HUD patch reads the player's hunger tree instead) and its hover tooltip. Rendered after the bar.
+/// </summary>
+internal sealed class ShowcaseNutritionStrip : GuiElement
+{
+    private static readonly string[] LangKeys =
+    {
+        "playerinfo-nutrition-Freeza", "playerinfo-nutrition-Vegita", "playerinfo-nutrition-Krillin", "playerinfo-nutrition-Cell",
+        "playerinfo-nutrition-Dairy",
+    };
+
+    private readonly GuiComposer composer;
+    private readonly string barKey;
+    private readonly UixNutritionLevels levels;
+    private readonly UixNutritionBarRenderer renderer = new();
+    private string[]? labels;
+
+    public ShowcaseNutritionStrip(ICoreClientAPI capi, GuiComposer composer, string barKey, UixNutritionLevels levels)
+        : base(capi, ElementBounds.Fixed(0, 0, 0, 0))
+    {
+        this.composer = composer ?? throw new ArgumentNullException(nameof(composer));
+        this.barKey = barKey;
+        this.levels = levels;
+    }
+
+    public override void ComposeElements(Context ctxStatic, ImageSurface surface) => Bounds.CalcWorldBounds();
+
+    public override void RenderInteractiveElements(float deltaTime)
+    {
+        if (UixRuntime.Current is not { } runtime || composer.GetElement(barKey) is not GuiElementStatbar bar)
+        {
+            return;
+        }
+        ElementBounds b = bar.Bounds;
+        var rect = new BetterUIX.Controls.Rendering.UixRect((float)b.renderX, (float)b.renderY, (float)b.OuterWidth, (float)b.OuterHeight);
+        var strip = renderer.Draw(runtime, rect, levels, rightToLeft: true);
+        labels ??= Array.ConvertAll(LangKeys, key => Lang.Get(key));
+        renderer.DrawTooltip(api, runtime, strip, levels, labels);
+    }
+
+    public override void Dispose()
+    {
+        base.Dispose();
+        renderer.Dispose();
     }
 }

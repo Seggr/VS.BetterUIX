@@ -164,6 +164,20 @@ public sealed record UixVanillaUiConfig
     public bool ReplaceJsonDialogs { get; init; } = true;
 
     /// <summary>
+    /// The nutrition bar (HUD): a thin stacked bar flush with the bottom of the satiety (hunger) stat bar showing the five food
+    /// categories (fruit, vegetable, grain, protein, dairy), each segment its category's fill, so a full bar means every category
+    /// is full. Drawn over vanilla's or the restyled satiety bar; vanilla bounds never move. Hidden with the satiety bar.
+    /// </summary>
+    public bool ShowNutritionBar { get; init; } = true;
+
+    /// <summary>
+    /// The character window's Environment panel (vanilla <c>CharacterExtraDialogs.ComposeEnvGui</c>): no separate window; its
+    /// lines (date, temperature, rainfall and any mod lines from <c>OnEnvText</c>) are shown in a strip inside the BetterUIX
+    /// character window and update live (needs <see cref="ReplaceCharacterDialog"/>). False: the vanilla Environment window.
+    /// </summary>
+    public bool MergeEnvironmentPanel { get; init; } = true;
+
+    /// <summary>
     /// Global restyle (tier B): every vanilla scrollbar (<c>GuiElementScrollbar</c>, and <c>GuiElementCompactScrollbar</c> in
     /// dropdown popups and chat) is drawn as a thin themed pill instead of vanilla's brown track and handle.
     /// </summary>
@@ -260,6 +274,8 @@ public sealed record UixVanillaUiConfig
             && ReplaceCreativeToolDialogs == other.ReplaceCreativeToolDialogs
             && RouteEscapeToPopups == other.RouteEscapeToPopups
             && ReplaceJsonDialogs == other.ReplaceJsonDialogs
+            && ShowNutritionBar == other.ShowNutritionBar
+            && MergeEnvironmentPanel == other.MergeEnvironmentPanel
             && RestyleScrollbars == other.RestyleScrollbars
             && RestyleSlotTints == other.RestyleSlotTints
             && RestyleInsets == other.RestyleInsets
@@ -303,6 +319,8 @@ public sealed record UixVanillaUiConfig
         hash.Add(ReplaceCreativeToolDialogs);
         hash.Add(RouteEscapeToPopups);
         hash.Add(ReplaceJsonDialogs);
+        hash.Add(ShowNutritionBar);
+        hash.Add(MergeEnvironmentPanel);
         hash.Add(RestyleScrollbars);
         hash.Add(RestyleSlotTints);
         hash.Add(RestyleInsets);
@@ -404,6 +422,8 @@ public static class UixVanillaUiConfigJson
     public const string ReplaceCreativeToolDialogsKey = nameof(UixVanillaUiConfig.ReplaceCreativeToolDialogs);
     public const string RouteEscapeToPopupsKey = nameof(UixVanillaUiConfig.RouteEscapeToPopups);
     public const string ReplaceJsonDialogsKey = nameof(UixVanillaUiConfig.ReplaceJsonDialogs);
+    public const string ShowNutritionBarKey = nameof(UixVanillaUiConfig.ShowNutritionBar);
+    public const string MergeEnvironmentPanelKey = nameof(UixVanillaUiConfig.MergeEnvironmentPanel);
     public const string RestyleScrollbarsKey = nameof(UixVanillaUiConfig.RestyleScrollbars);
     public const string RestyleSlotTintsKey = nameof(UixVanillaUiConfig.RestyleSlotTints);
     public const string RestyleInsetsKey = nameof(UixVanillaUiConfig.RestyleInsets);
@@ -427,7 +447,7 @@ public static class UixVanillaUiConfigJson
         ReplaceCharacterStatsPanelKey, ReplaceSettingsWindowKey, ReplaceTextInputDialogsKey, ReplaceBookDialogsKey, ReplaceJournalDialogKey,
         ReplaceConfirmDialogKey, ReplaceHandbookDialogKey, ReplaceCharacterCreationKey, ReplaceNpcDialogueKey, ReplaceSystemDialogsKey,
         ReplaceTraderDialogsKey, ReplaceChatDialogKey, ReplaceCreativeInventoryKey, ReplaceCreativeToolDialogsKey, RouteEscapeToPopupsKey,
-        ReplaceJsonDialogsKey,
+        ReplaceJsonDialogsKey, ShowNutritionBarKey, MergeEnvironmentPanelKey,
     };
 
     /// <summary>
@@ -633,6 +653,8 @@ public static class UixVanillaUiConfigJson
                 ReplaceCreativeToolDialogs = Read(ReplaceCreativeToolDialogsKey, defaults.ReplaceCreativeToolDialogs),
                 RouteEscapeToPopups = Read(RouteEscapeToPopupsKey, defaults.RouteEscapeToPopups),
                 ReplaceJsonDialogs = Read(ReplaceJsonDialogsKey, defaults.ReplaceJsonDialogs),
+                ShowNutritionBar = Read(ShowNutritionBarKey, defaults.ShowNutritionBar),
+                MergeEnvironmentPanel = Read(MergeEnvironmentPanelKey, defaults.MergeEnvironmentPanel),
                 RestyleScrollbars = ReadRestyle(RestyleScrollbarsKey, defaults.RestyleScrollbars),
                 RestyleSlotTints = ReadRestyle(RestyleSlotTintsKey, defaults.RestyleSlotTints),
                 RestyleInsets = ReadRestyle(RestyleInsetsKey, defaults.RestyleInsets),
@@ -700,6 +722,8 @@ public static class UixVanillaUiConfigJson
             [ReplaceCreativeToolDialogsKey] = config.ReplaceCreativeToolDialogs,
             [RouteEscapeToPopupsKey] = config.RouteEscapeToPopups,
             [ReplaceJsonDialogsKey] = config.ReplaceJsonDialogs,
+            [ShowNutritionBarKey] = config.ShowNutritionBar,
+            [MergeEnvironmentPanelKey] = config.MergeEnvironmentPanel,
             [RestyleScrollbarsKey] = config.RestyleScrollbars,
             [RestyleSlotTintsKey] = config.RestyleSlotTints,
             [RestyleInsetsKey] = config.RestyleInsets,

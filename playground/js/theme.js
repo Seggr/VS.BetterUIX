@@ -3,7 +3,7 @@
 
 import * as C from './color.js';
 import { resolveEasing } from './easing.js';
-import { SLOT_GRID, slotStyles } from './inventory.js';
+import { SLOT_GRID, SLOT_STYLE, slotStyles, slotTintStrengths } from './inventory.js';
 
 // ---------------------------------------------------------------------------------------------
 // Schema (declaration order == C# property order == System.Text.Json output order)
@@ -572,6 +572,13 @@ export function themeToCssVars(theme) {
     v[`--uix-slot-${state}-border`] = s.border;
     v[`--uix-slot-${state}-bw`] = `${s.width}px`;
   }
+  // Bag-colour tint layer (style class slot.tinted, UixSlotStyles.Tinted): strengths as color-mix percentages.
+  const pct = (x) => `${Math.round(x * 10000) / 100}%`;
+  for (const [state, k] of Object.entries(slotTintStrengths())) {
+    v[`--uix-slot-tint-${state}-fill`] = pct(k.fill);
+    v[`--uix-slot-tint-${state}-border`] = pct(k.border);
+  }
+  v['--uix-slot-tint-bw'] = `${SLOT_STYLE.tintBorderWidth}px`;
   return v;
 }
 

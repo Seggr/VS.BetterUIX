@@ -31,7 +31,7 @@ namespace BetterUIX.Vanilla;
 /// Converted only for the exact vanilla type, when the character window was composed by BetterUIX, and when no other Harmony
 /// owner patches <c>ComposeStatsGui</c>; any exception logs once, marks the drawer failed for the session and lets vanilla's
 /// method run (its <c>CreateCompo</c> disposes anything created under the same name). The environment panel
-/// (<c>ComposeEnvGui</c>) stays vanilla.
+/// (<c>ComposeEnvGui</c>) is handled separately (<see cref="CharacterEnvironmentPatch"/>: merged into the window, or vanilla).
 /// </para>
 /// </summary>
 internal static class CharacterStatsDrawerPatch

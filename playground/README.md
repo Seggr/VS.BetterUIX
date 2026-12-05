@@ -24,7 +24,7 @@ Opening `index.html` from disk (`file://`) does not work: modules and the theme 
   through `--uix-gui-scale`), a simulated, blurred game backdrop and an in-game 900×640 dialog size.
   Edits persist in `localStorage` until you press **Reset**.
 - **Preset** (toolbar) picks the base theme: Default (dark) or one of the dark-fantasy presets in
-  `themes/` (Ember & Ash, Rustbound, Grave Moss). The choice persists in `localStorage`; theme editor
+  `themes/` (Ember & Ash, Rustbound, Grave Moss, Ash & Blood). The choice persists in `localStorage`; theme editor
   edits apply on top of it and **Reset** returns to it.
 - **Load JSON…**, or drop a `.json` file anywhere on the page, loads a theme with the same rules as
   `UixThemeJson.Deserialize`: missing keys keep their defaults, comments and trailing commas are allowed,
@@ -39,16 +39,17 @@ Opening `index.html` from disk (`file://`) does not work: modules and the theme 
    `[BetterUIX] Loaded theme preset '<id>' ...`. If the file is invalid, the log names the error and the
    game falls back to the built-in preset.
 
-The game's config also takes a `"preset"` key (`"default"` or `"ember-ash"`; Ember & Ash when absent).
+The game's config also takes a `"preset"` key (`"default"`, `"ember-ash"` or `"ash-blood"`; Ash & Blood when absent; in game: Settings > Interface > Theme or `.uixtheme <id>`).
 Every token in the file overrides that preset, so an exported full theme looks exactly like the export,
-while a file with just `{ "preset": "default" }` switches the whole look. `themes/ember-ash.json` is
+while a file with just `{ "preset": "default" }` switches the whole look. `themes/ember-ash.json` and `themes/ash-blood.json` are
 embedded into `BetterUIX.Controls.dll` unchanged (see `UixThemePresets`): edit the preset here and rebuild.
 
 ## Put a styled element in the game (style export)
 
 1. Press **Style export** in the toolbar, then **Pick element** and click a control in the showcase
    (**Parent** climbs to the enclosing element). Elements carrying `data-uix-style` (e.g. the trader's price tag
-   `slot.tag`, auction rows `auction.cell`) default to that registered class name, so the export restyles it in game. The exporter captures the element's computed look in
+   `slot.tag`, auction rows `auction.cell`, the bag-colour tint overlay `.uix-slot__tint` = `slot.tinted` on the Inventory page,
+   whose fill / border alpha are the tint strengths and whose colour is replaced per slot) default to that registered class name, so the export restyles it in game. The exporter captures the element's computed look in
    normal / hover / active / disabled without you hovering it: for one synchronous pass it rewrites every
    `:hover` / `:active` / `:focus*` selector into a force class, applies the state (plus the `.is-hover` /
    `.is-active` / `.is-disabled` / `disabled` markers), freezes transitions, reads `getComputedStyle`, and
@@ -89,7 +90,8 @@ embedded into `BetterUIX.Controls.dll` unchanged (see `UixThemePresets`): edit t
   replacement windows like the showcase's Interfaces view: the compact window frame and themed title bar (ellipsized
   title with tooltip, Movable switch), the resizable container / creature windows (drag the right edge, bottom edge or
   grip; snaps to whole slots), quern / barrel / firepit, tool mode / recipe selector, the core windows (survival
-  inventory, character window with compact tabs and its stats drawer open / closed, death screen card on its backdrop),
+  inventory, character window with compact tabs, its stats drawer open / closed and the merged environment strip,
+  death screen card on its backdrop),
   the in-game settings window (search, page list, restart banner, rows laid out by the `UixSettingsWindowLayout` port, key
   fields that capture like `UixHotkeyInput`; `.uix-iface-settings-*`, `.uix-iface-hotkey*`), the batch-5 text dialogs (sign /
   label / block name text with the ink row, sign post, books, journal list + reading window, confirm; `UixTextDialogLayout`
@@ -119,7 +121,7 @@ embedded into `BetterUIX.Controls.dll` unchanged (see `UixThemePresets`): edit t
   `spawnerCells` in `SPAWNER`), the waypoint dialogs, the world
   map frame with the layer sidebar and ore filter, the hotbar, and the restyled vanilla elements of the global restyle
   (tier B: dialog backgrounds, insets, full and compact scrollbars, switches, hex-tinted slots; `.uix-iface-legacy-*`),
-  and the batch-2 HUD restyle (stat bars, game overlay panels, key chips and interaction help pills, the item tooltip,
+  and the batch-2 HUD restyle (stat bars incl. the nutrition strip under the satiety bar (`nutrition.*` classes), game overlay panels, key chips and interaction help pills, the item tooltip,
   the in-game error toast and discovery banner; `.uix-iface-hud-*`).
   **Every value that must match C#** (the `UixDialogShellLayout`, `UixTitleBarMovableLayout`, `UixSlotGridDialogLayout`,
   `UixMachineDialogLayout`, `UixSelectorDialogLayout`, `UixWaypointDialogLayout`, `UixWorldMapSizing`,

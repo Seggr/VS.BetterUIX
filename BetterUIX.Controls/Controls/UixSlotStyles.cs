@@ -29,8 +29,30 @@ public static class UixSlotStyles
     /// <summary>Border width of highlighted / selected frames (unscaled).</summary>
     public const float EmphasisBorderWidth = 2f;
 
-    /// <summary>How strongly a slot's own background colour (<c>ItemSlot.HexBackgroundColor</c>) tints the fill.</summary>
-    public const float BackgroundTintAmount = 0.45f;
+    /// <summary>
+    /// Style class of the tint layer laid over a slot with its own background colour (<c>ItemSlot.HexBackgroundColor</c>:
+    /// bag slots, quiver, character gear hints). The layer is drawn in the slot's colour, so only its strengths count: the
+    /// fill alpha (x opacity) is how strongly the colour is composited over the themed fill, the border alpha how strongly
+    /// over the themed border (the accent), the border width the accent's minimum width; the layer's RGB is ignored.
+    /// States: normal / hover; active = highlighted or selected slots (no accent: the emphasis border stays); disabled
+    /// is unused by the slot grids. See <see cref="Tinted"/>, <see cref="Tint(UixVisual, UixColor, UixVisual)"/>.
+    /// </summary>
+    public const string TintedClass = "slot.tinted";
+
+    /// <summary>Default fill strength of <see cref="TintedClass"/>: how strongly a slot's own colour tints the themed fill.</summary>
+    public const float BackgroundTintAmount = 0.12f;
+
+    /// <summary>Default border (accent) strength of <see cref="TintedClass"/> at rest.</summary>
+    public const float TintBorderAmount = 0.55f;
+
+    /// <summary>Default border (accent) strength of <see cref="TintedClass"/> while hovered.</summary>
+    public const float TintHoverBorderAmount = 0.7f;
+
+    /// <summary>Default accent border width of <see cref="TintedClass"/> (unscaled; the frame keeps a wider border).</summary>
+    public const float TintBorderWidth = 1f;
+
+    /// <summary>Factor on both strengths for the (unused by slot grids) disabled state of <see cref="TintedClass"/>.</summary>
+    public const float TintDisabledFactor = 0.5f;
 
     /// <summary>Alpha of the slot well fill.</summary>
     public const float WellAlpha = 0.85f;
@@ -120,14 +142,16 @@ public static class UixSlotStyles
 
     /// <summary>
     /// The fill a vanilla slot grid gets for a slot with its own background colour (<c>ItemSlot.HexBackgroundColor</c>, e.g.
-    /// bag slots, character gear slots) when the global slot tint restyle is on: <see cref="VanillaSlotBack"/> mixed toward
-    /// <paramref name="color"/> by <see cref="BackgroundTintAmount"/> at <see cref="WellAlpha"/> (the same tint as
-    /// <see cref="Tint"/> on BetterUIX slots) instead of vanilla's solid fill in the raw colour.
+    /// bag slots, character gear slots) when the global slot tint restyle is on: <paramref name="color"/> composited over
+    /// <see cref="VanillaSlotBack"/> at the fill strength of the normal <see cref="TintedClass"/> layer (the same fill tint as
+    /// <see cref="Tint(UixVisual, UixColor, UixVisual)"/> on BetterUIX slots; vanilla grids get no accent border) instead of
+    /// vanilla's solid fill in the raw colour.
     /// </summary>
     public static UixColor VanillaSlotTint(UixTheme theme, UixColor color)
     {
         ArgumentNullException.ThrowIfNull(theme);
-        return VanillaSlotBack(theme).Mix(color, BackgroundTintAmount).WithAlpha(WellAlpha);
+        UixVisual layer = TintLayer(theme, UixSlotState.Normal);
+        return TintColor(VanillaSlotBack(theme), color, LayerStrength(layer.FillFrom.A, layer));
     }
 
     /// <summary>
@@ -150,13 +174,92 @@ public static class UixSlotStyles
         return theme.Colors.Primary.WithAlpha(1f);
     }
 
-    /// <summary>Tints a frame's fill toward a slot's own background colour (keeps the fill alpha).</summary>
-    public static UixVisual Tint(UixVisual visual, UixColor background)
-        => visual with
+    /// <summary>
+    /// Default <see cref="TintedClass"/> layers: fill strength <see cref="BackgroundTintAmount"/> in every state, accent
+    /// <see cref="TintBorderAmount"/> at rest, <see cref="TintHoverBorderAmount"/> on hover, none when active (highlighted /
+    /// selected keep their emphasis border), disabled = normal x <see cref="TintDisabledFactor"/>. Layer colours are white
+    /// (their RGB is ignored; the slot's own colour is used), accent width <see cref="TintBorderWidth"/>.
+    /// </summary>
+    public static UixStateStyles Tinted(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return new UixStateStyles(
+            DefaultTintLayer(BackgroundTintAmount, TintBorderAmount),
+            DefaultTintLayer(BackgroundTintAmount, TintHoverBorderAmount),
+            DefaultTintLayer(BackgroundTintAmount, 0f),
+            DefaultTintLayer(BackgroundTintAmount * TintDisabledFactor, TintBorderAmount * TintDisabledFactor));
+    }
+
+    private static UixVisual DefaultTintLayer(float fill, float border)
+        => new UixVisual
         {
-            FillFrom = visual.FillFrom.Mix(background, BackgroundTintAmount).WithAlpha(visual.FillFrom.A),
-            FillTo = visual.FillTo.Mix(background, BackgroundTintAmount).WithAlpha(visual.FillTo.A),
+            BorderColor = UixColor.White.WithAlpha(border),
+            BorderWidth = TintBorderWidth,
+            TextColor = UixColor.Transparent,
+        }.WithFill(UixColor.White.WithAlpha(fill));
+
+    /// <summary>The <see cref="TintedClass"/> state for a slot state: hover -> Hover, highlighted / selected -> Active, else Normal.</summary>
+    public static UixInteractionState TintStateFor(UixSlotState state) => state switch
+    {
+        UixSlotState.Hover => UixInteractionState.Hover,
+        UixSlotState.Highlighted or UixSlotState.Selected => UixInteractionState.Active,
+        _ => UixInteractionState.Normal,
+    };
+
+    /// <summary>The registered <see cref="TintedClass"/> layer for <paramref name="state"/> (a style document may override it).</summary>
+    public static UixVisual TintLayer(UixTheme theme, UixSlotState state)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return UixStyleRegistry.Resolve(TintedClass, theme).Resolve(TintStateFor(state));
+    }
+
+    /// <summary>
+    /// <paramref name="tint"/> composited over <paramref name="baseColor"/> at <paramref name="amount"/> (CSS source-over of the
+    /// colour at alpha <c>amount</c>; the tint's own alpha is ignored, its channels clamped to 0..1). Out-alpha
+    /// <c>amount + base.A * (1 - amount)</c>; amount &lt;= 0 or NaN returns <paramref name="baseColor"/> unchanged, 1 the opaque tint.
+    /// Over an opaque base this equals <c>baseColor.Mix(tint, amount)</c>.
+    /// </summary>
+    public static UixColor TintColor(UixColor baseColor, UixColor tint, float amount)
+    {
+        if (!(amount > 0f))
+        {
+            return baseColor;
+        }
+        float a = Math.Min(amount, 1f);
+        float baseWeight = Math.Clamp(baseColor.A, 0f, 1f) * (1f - a);
+        float outA = a + baseWeight;
+        static float C(float v) => Math.Clamp(v, 0f, 1f);
+        return new UixColor(
+            (C(tint.R) * a + baseColor.R * baseWeight) / outA,
+            (C(tint.G) * a + baseColor.G * baseWeight) / outA,
+            (C(tint.B) * a + baseColor.B * baseWeight) / outA,
+            outA);
+    }
+
+    /// <summary>
+    /// Tints a frame with a slot's own background colour through a <see cref="TintedClass"/> layer: both fill stops get
+    /// <paramref name="background"/> composited at the layer's fill alphas, the border at the layer's border alpha (the
+    /// accent; its width grows to the layer's border width while that strength is above 0). Strengths are multiplied by the
+    /// layer's opacity. Radius, text colour, opacity and the rest of <paramref name="visual"/> are kept.
+    /// </summary>
+    public static UixVisual Tint(UixVisual visual, UixColor background, UixVisual layer)
+    {
+        float border = LayerStrength(layer.BorderColor.A, layer);
+        return visual with
+        {
+            FillFrom = TintColor(visual.FillFrom, background, LayerStrength(layer.FillFrom.A, layer)),
+            FillTo = TintColor(visual.FillTo, background, LayerStrength(layer.FillTo.A, layer)),
+            BorderColor = TintColor(visual.BorderColor, background, border),
+            BorderWidth = border > 0f ? Math.Max(visual.BorderWidth, layer.BorderWidth) : visual.BorderWidth,
         };
+    }
+
+    /// <summary><see cref="Tint(UixVisual, UixColor, UixVisual)"/> with the default normal layer (no registry lookup).</summary>
+    public static UixVisual Tint(UixVisual visual, UixColor background)
+        => Tint(visual, background, DefaultTintLayer(BackgroundTintAmount, TintBorderAmount));
+
+    private static float LayerStrength(float alpha, in UixVisual layer)
+        => float.IsNaN(alpha) || float.IsNaN(layer.Opacity) ? 0f : Math.Clamp(alpha, 0f, 1f) * Math.Clamp(layer.Opacity, 0f, 1f);
 
     /// <summary>
     /// The SDF draw call for a frame visual over <paramref name="rect"/> (render pixels) at GUI scale

@@ -85,6 +85,27 @@ public class PlaygroundSyncTests
     }
 
     [Fact]
+    public void AshBloodPreset_EmbeddedJson_EqualsPlaygroundFile()
+    {
+        string file = ReadPlaygroundFile("playground", "themes", "ash-blood.json");
+        Assert.Equal(file, Normalize(UixThemePresets.AshBlood.Json));
+    }
+
+    [Fact]
+    public void AshBloodPreset_SerializedTheme_EqualsPlaygroundFile()
+    {
+        string file = ReadPlaygroundFile("playground", "themes", "ash-blood.json");
+        Assert.Equal(file, Normalize(UixThemeJson.Serialize(UixThemePresets.AshBlood.Theme)));
+    }
+
+    [Fact]
+    public void PlaygroundPresetsJs_ListsAshBlood()
+    {
+        string js = ReadPlaygroundFile("playground", "js", "presets.js");
+        Assert.Contains("{ id: 'ash-blood', label: 'Ash & Blood', file: 'themes/ash-blood.json' }", js);
+    }
+
+    [Fact]
     public void DefaultPreset_JsonAndSerializedTheme_EqualPlaygroundDefaultFile()
     {
         string file = ReadPlaygroundTheme();

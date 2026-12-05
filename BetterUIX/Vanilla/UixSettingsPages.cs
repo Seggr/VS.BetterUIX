@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using BetterUIX.Controls.Core;
+using BetterUIX.Controls.Theme;
 using BetterUIX.Controls.Vanilla;
 using Vintagestory.API.Client;
 using Vintagestory.API.Config;
@@ -23,6 +24,7 @@ internal sealed class UixSettingsPages
     public const string LanguageId = "languageDropdown";
     public const string ErrorReporterId = "errorReporterSwitch";
     public const string FasterStartupId = "fasterStartupSwitch";
+    public const string ThemeId = "betteruixTheme";
 
     private readonly UixSettingsWindow window;
     private readonly IGameSettingsHandler handler;
@@ -665,14 +667,68 @@ internal sealed class UixSettingsPages
             Switch("developerSwitch", "setting-name-developermode", "setting-hover-developermode", () => ClientSettings.DeveloperMode,
                 OnDeveloperModeChanged, rebuild: true),
         };
-        return new UixSettingPage("interface", T("setting-interface-header"), UixIcon.PanelTop, "gamesettings-interfaceoptions", new[]
+        var sections = new List<UixSettingSection> { new(T("setting-interface-header"), general) };
+        if (ThemeRow() is { } themeRow)
         {
-            new UixSettingSection(T("setting-interface-header"), general),
+            sections.Add(new UixSettingSection(L("settings-section-betteruix", "BetterUIX"), new[] { themeRow }));
+        }
+        sections.AddRange(new[]
+        {
             new UixSettingSection(L("settings-section-chat", "Chat"), chat),
             new UixSettingSection(T("In-game Help and Overlays"), hud),
             new UixSettingSection(L("settings-section-firstperson", "First person"), firstPerson),
             new UixSettingSection(T("setting-dev-header"), developer),
         });
+        return new UixSettingPage("interface", T("setting-interface-header"), UixIcon.PanelTop, "gamesettings-interfaceoptions", sections);
+    }
+
+    /// <summary>
+    /// BetterUIX theme preset (by display name): applied live and saved to <c>ModConfig/betteruix-theme.json</c>
+    /// (<see cref="ThemeHost.SelectAndSave"/>). The switch runs on the next tick (theme-change handlers recompose open dialogs,
+    /// this window included, via its ticker); until then the select keeps showing the choice.
+    /// </summary>
+    private UixSettingRow? ThemeRow()
+    {
+        if (ThemeHost.Current is null)
+        {
+            return null;
+        }
+        IReadOnlyList<UixThemePreset> presets = UixThemePresets.All;
+        int? pending = null;
+        string? help = Help("betteruix:setting-hover-theme");
+        var value = new UixSettingValue<int>(
+            () => pending ?? Math.Max(0, UixThemePresets.IndexOf(ThemeHost.Current?.Preset.Id)),
+            v =>
+            {
+                if (v < 0 || v >= presets.Count)
+                {
+                    return;
+                }
+                pending = v;
+                string id = presets[v].Id;
+                capi.Event.EnqueueMainThreadTask(() =>
+                {
+                    try
+                    {
+                        ThemeHost.Current?.SelectAndSave(id, "settings window");
+                    }
+                    catch (Exception ex)
+                    {
+                        capi.Logger.Error("[BetterUIX] Switching the theme preset to '{0}' failed: {1}", id, ex);
+                    }
+                }, "betteruix-settings-theme");
+            });
+        return new UixSettingRow
+        {
+            Id = ThemeId,
+            Kind = UixSettingKind.Select,
+            Label = L("setting-name-theme", "Theme"),
+            Help = help,
+            Description = UixSettingsText.ShortDescription(help),
+            Keywords = new[] { ThemeId, "theme", "preset", "betteruix" }.Concat(UixThemePresets.Ids).ToArray(),
+            Options = UixThemePresets.Labels,
+            Int = value,
+        };
     }
 
     /// <summary>Vanilla <c>onLanguageChanged</c>: language, CJK / Thai / Arabic fonts, forced save; the restart banner instead of the rich text.</summary>

@@ -47,6 +47,7 @@ public static class UixThemePresets
 {
     public const string DefaultId = "default";
     public const string EmberAshId = "ember-ash";
+    public const string AshBloodId = "ash-blood";
 
     internal const string ResourcePrefix = "BetterUIX.Controls.Theme.Presets.";
 
@@ -55,8 +56,10 @@ public static class UixThemePresets
 
     public static UixThemePreset EmberAsh { get; } = Embedded(EmberAshId, "Ember & Ash");
 
+    public static UixThemePreset AshBlood { get; } = Embedded(AshBloodId, "Ash & Blood");
+
     /// <summary>All presets in display order.</summary>
-    public static IReadOnlyList<UixThemePreset> All { get; } = new[] { Default, EmberAsh };
+    public static IReadOnlyList<UixThemePreset> All { get; } = new[] { Default, EmberAsh, AshBlood };
 
     /// <summary>Looks a preset up by id (trimmed, case-insensitive).</summary>
     public static bool TryGet(string? id, out UixThemePreset preset)
@@ -79,6 +82,75 @@ public static class UixThemePresets
         => TryGet(id, out UixThemePreset preset)
             ? preset
             : throw new ArgumentException($"Unknown theme preset '{id}'. Known presets: {string.Join(", ", Ids)}.", nameof(id));
+
+    /// <summary>Index of the preset with <paramref name="id"/> (trimmed, case-insensitive) in <see cref="All"/>; -1 when unknown.</summary>
+    public static int IndexOf(string? id)
+    {
+        if (!TryGet(id, out UixThemePreset preset))
+        {
+            return -1;
+        }
+        for (int i = 0; i < All.Count; i++)
+        {
+            if (ReferenceEquals(All[i], preset))
+            {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /// <summary>
+    /// Looks a preset up by what a player types: its id or its display label (both trimmed, case-insensitive; id first),
+    /// e.g. <c>ash-blood</c> or <c>Ash &amp; Blood</c>.
+    /// </summary>
+    public static bool TryFind(string? idOrLabel, out UixThemePreset preset)
+    {
+        if (TryGet(idOrLabel, out preset))
+        {
+            return true;
+        }
+        string key = idOrLabel?.Trim() ?? string.Empty;
+        foreach (UixThemePreset candidate in All)
+        {
+            if (string.Equals(candidate.Label, key, StringComparison.OrdinalIgnoreCase))
+            {
+                preset = candidate;
+                return true;
+            }
+        }
+        preset = Default;
+        return false;
+    }
+
+    /// <summary>The display labels, in display order (the in-game theme selector's options).</summary>
+    public static IReadOnlyList<string> Labels
+    {
+        get
+        {
+            var labels = new string[All.Count];
+            for (int i = 0; i < All.Count; i++)
+            {
+                labels[i] = All[i].Label;
+            }
+            return labels;
+        }
+    }
+
+    /// <summary>
+    /// One line per preset for the <c>.uixtheme</c> command's list: <c>"ash-blood - Ash &amp; Blood"</c>, with
+    /// <c>" (active)"</c> appended to the preset whose id is <paramref name="activeId"/>.
+    /// </summary>
+    public static IReadOnlyList<string> ListLines(string? activeId)
+    {
+        int active = IndexOf(activeId);
+        var lines = new string[All.Count];
+        for (int i = 0; i < All.Count; i++)
+        {
+            lines[i] = $"{All[i].Id} - {All[i].Label}" + (i == active ? " (active)" : "");
+        }
+        return lines;
+    }
 
     /// <summary>The preset ids, in display order.</summary>
     public static IEnumerable<string> Ids

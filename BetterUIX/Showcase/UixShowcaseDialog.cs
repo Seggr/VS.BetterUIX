@@ -57,6 +57,8 @@ public sealed class UixShowcaseDialog : GuiDialog
         : base(capi)
     {
         this.themeHost = themeHost;
+        // Any preset change (this picker, the settings window, .uixtheme) rebuilds an open showcase.
+        themeHost.PresetChanged += OnPresetChanged;
     }
 
     public override string? ToggleKeyCombinationCode => null;
@@ -203,8 +205,9 @@ public sealed class UixShowcaseDialog : GuiDialog
     }
 
     /// <summary>
-    /// Switches the session's theme preset and rebuilds the whole dialog with it. Deferred to the next main-thread
-    /// tick: this is called from an element of the content composer, which the rebuild disposes.
+    /// Switches the session's theme preset (not saved; the settings window's Theme row saves). The rebuild follows from
+    /// <see cref="OnPresetChanged"/>. Deferred to the next main-thread tick: this is called from an element of the content
+    /// composer, which the rebuild disposes.
     /// </summary>
     private void SwitchPreset(string presetId)
     {
@@ -212,11 +215,23 @@ public sealed class UixShowcaseDialog : GuiDialog
         {
             try
             {
-                if (!themeHost.SwitchPreset(presetId))
-                {
-                    return;
-                }
-                SetStatus($"Theme preset: {themeHost.Preset.Label}");
+                themeHost.SwitchPreset(presetId);
+            }
+            catch (Exception ex)
+            {
+                capi.Logger.Error("[BetterUIX] Switching the theme preset to '{0}' failed: {1}", presetId, ex);
+            }
+        }, "betteruix-switch-preset");
+    }
+
+    /// <summary>Rebuilds the whole dialog with the new preset (next tick: the change may come from one of our elements).</summary>
+    private void OnPresetChanged(UixThemePreset preset)
+    {
+        capi.Event.EnqueueMainThreadTask(() =>
+        {
+            try
+            {
+                SetStatus($"Theme preset: {preset.Label}");
                 if (IsOpened())
                 {
                     UixPopups.CloseAll();
@@ -226,9 +241,15 @@ public sealed class UixShowcaseDialog : GuiDialog
             }
             catch (Exception ex)
             {
-                capi.Logger.Error("[BetterUIX] Switching the theme preset to '{0}' failed: {1}", presetId, ex);
+                capi.Logger.Error("[BetterUIX] Rebuilding the showcase for theme preset '{0}' failed: {1}", preset.Id, ex);
             }
-        }, "betteruix-switch-preset");
+        }, "betteruix-showcase-preset");
+    }
+
+    public override void Dispose()
+    {
+        themeHost.PresetChanged -= OnPresetChanged;
+        base.Dispose();
     }
 
     private bool SelectView(string id)

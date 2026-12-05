@@ -2803,6 +2803,48 @@ button.uix-chip:hover {
   --_s-bw: var(--uix-slot-selected-bw);
 }
 
+/*
+ * Bag-colour tint (style class slot.tinted, UixSlotStyles.Tinted / Tint): a slot with its own colour (--slot-tint, the
+ * game's ItemSlot.HexBackgroundColor) keeps the themed well; this overlay composites the colour over it at low strength
+ * (fill) plus a coloured hairline over the border (accent). Source-over of the overlay equals the C# TintColor maths.
+ * The exporter reads the overlay's fill / border ALPHA as the strengths (the RGB is replaced by each slot's colour in game).
+ * States: hover; active = highlighted / selected slot (no accent: the emphasis border stays); disabled (unused in game).
+ */
+.uix-slot--tinted {
+  isolation: isolate; /* the overlay (z-index -1) paints over the well but under the item, like in game */
+}
+
+.uix-slot__tint {
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--_s-bw));
+  box-sizing: border-box;
+  border-radius: inherit;
+  border: var(--uix-slot-tint-bw) solid color-mix(in srgb, var(--slot-tint) var(--uix-slot-tint-normal-border), transparent);
+  background: color-mix(in srgb, var(--slot-tint) var(--uix-slot-tint-normal-fill), transparent) padding-box;
+  pointer-events: none;
+}
+
+.uix-slot:hover > .uix-slot__tint,
+.uix-slot.is-hover > .uix-slot__tint,
+.uix-slot > .uix-slot__tint.is-hover {
+  border-color: color-mix(in srgb, var(--slot-tint) var(--uix-slot-tint-hover-border), transparent);
+  background-color: color-mix(in srgb, var(--slot-tint) var(--uix-slot-tint-hover-fill), transparent);
+}
+
+.uix-slot.is-highlighted > .uix-slot__tint,
+.uix-slot.is-selected > .uix-slot__tint,
+.uix-slot > .uix-slot__tint.is-active {
+  border-color: transparent;
+  border-width: var(--_s-bw);
+  background-color: color-mix(in srgb, var(--slot-tint) var(--uix-slot-tint-selected-fill), transparent);
+}
+
+.uix-slot > .uix-slot__tint.is-disabled {
+  border-color: color-mix(in srgb, var(--slot-tint) var(--uix-slot-tint-disabled-border), transparent);
+  background-color: color-mix(in srgb, var(--slot-tint) var(--uix-slot-tint-disabled-fill), transparent);
+}
+
 /* Item stand-in (the game renders the 3D item here). */
 .uix-slot__item {
   width: var(--uix-slot-item);
@@ -3626,6 +3668,24 @@ button.uix-chip:hover {
   border-radius: var(--uix-radius-md);
   border: 1px solid transparent;
   box-shadow: var(--uix-elevation-2);
+}
+
+/* HUD nutrition bar (UixNutritionBarRenderer): square, borderless strip (nutrition.track) and one segment per food category. */
+.uix-iface-nutrition {
+  overflow: hidden;
+}
+
+.uix-iface-nutrition > .uix-iface-nutrition-seg {
+  position: absolute;
+  display: block;
+}
+
+/* Character window environment strip (UixCharacterEnvironment): a UixPanel placed absolutely. */
+.uix-iface-env {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
 }
 
 /* GuiElementStatbar: track, ghost, fill, future, ticks (flat), flash ring (opacity + jitter set per frame). */

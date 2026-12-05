@@ -25,7 +25,11 @@ export const SLOT_GRID = {
 
 export const SLOT_STYLE = {
   emphasisBorderWidth: 2,
-  backgroundTintAmount: 0.45,
+  backgroundTintAmount: 0.12,
+  tintBorderAmount: 0.55,
+  tintHoverBorderAmount: 0.7,
+  tintBorderWidth: 1,
+  tintDisabledFactor: 0.5,
   wellAlpha: 0.85,
   wellTopMix: 0.35,
   hoverDarken: 0.15,
@@ -159,16 +163,53 @@ export const VANILLA_UI_SWITCHES = {
   replaceCreativeToolDialogs: true,
   routeEscapeToPopups: true,
   replaceJsonDialogs: true,
+  showNutritionBar: true,
+  mergeEnvironmentPanel: true,
 };
 
 export const SLOT_STATES = Object.keys(SLOT_STATE_BORDER);
 
 const rgb = (theme, token) => C.parseHex(theme.colors[token]);
 
+/** Style class of the bag-colour tint layer (UixSlotStyles.TintedClass); the demo element carries it as data-uix-style. */
+export const SLOT_TINTED_CLASS = 'slot.tinted';
+
+/**
+ * UixSlotStyles.Tinted defaults per UixSlotState: { fill, border } strengths (0..1) of the tint layer. Highlighted /
+ * selected map to the class's active state (no accent, the emphasis border stays).
+ */
+export function slotTintStrengths() {
+  const S = SLOT_STYLE;
+  const fill = S.backgroundTintAmount;
+  return {
+    normal: { fill, border: S.tintBorderAmount },
+    hover: { fill, border: S.tintHoverBorderAmount },
+    highlighted: { fill, border: 0 },
+    selected: { fill, border: 0 },
+    disabled: { fill: Math.fround(fill * S.tintDisabledFactor), border: Math.fround(S.tintBorderAmount * S.tintDisabledFactor) },
+  };
+}
+
+/**
+ * UixSlotStyles.TintColor: tint composited (source-over) onto base at amount; the tint's alpha is ignored. Out alpha
+ * amount + base.a * (1 - amount); amount <= 0 returns base. float32 like the C# maths.
+ */
+export function slotTintColor(base, tint, amount) {
+  const f = Math.fround;
+  const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+  if (!(amount > 0)) return base;
+  const a = f(Math.min(amount, 1));
+  const baseWeight = f(f(clamp01(base.a)) * f(1 - a));
+  const outA = f(a + baseWeight);
+  const ch = (t, b) => f(f(f(clamp01(t) * a) + f(b * baseWeight)) / outA);
+  return { r: ch(tint.r, base.r), g: ch(tint.g, base.g), b: ch(tint.b, base.b), a: outA };
+}
+
 /**
  * UixSlotStyles.Resolve for every state: { [state]: { from, to, border, width } } (hex colours, unscaled width).
- * Same float32 colour maths as C# (color.js). With tintHex, UixSlotStyles.Tint is applied to the fills: both stops
- * mixed backgroundTintAmount toward the slot's own colour (ItemSlot.HexBackgroundColor), keeping their alpha.
+ * Same float32 colour maths as C# (color.js). With tintHex, UixSlotStyles.Tint with the default slot.tinted layers is
+ * applied (the slot's own colour, ItemSlot.HexBackgroundColor, composited over both fill stops and, as the accent, over
+ * the border). The playground demo draws the tint as a .uix-slot__tint overlay instead (same result, exportable).
  */
 export function slotStyles(theme, tintHex = null) {
   const S = SLOT_STYLE;
@@ -176,6 +217,7 @@ export function slotStyles(theme, tintHex = null) {
   const raised = rgb(theme, 'surface-raised');
   const primary = rgb(theme, 'primary');
   const tint = tintHex ? C.tryParseHex(tintHex) : null;
+  const strengths = slotTintStrengths();
   const wellTop = C.withAlpha(C.mix(bg, raised, S.wellTopMix), S.wellAlpha);
   const wellBottom = C.withAlpha(bg, S.wellAlpha);
   const fills = {
@@ -186,25 +228,20 @@ export function slotStyles(theme, tintHex = null) {
       C.withAlpha(C.mix(wellBottom, primary, S.highlightMix), S.wellAlpha),
     ],
   };
-  const tinted = (c) => (tint ? C.withAlpha(C.mix(c, tint, S.backgroundTintAmount), c.a) : c);
   const out = {};
   for (const state of SLOT_STATES) {
     const [from, to] = fills[SLOT_STATE_FILL[state]];
+    const k = strengths[state];
+    const tinted = (c, amount) => (tint ? slotTintColor(c, tint, amount) : c);
+    const width = SLOT_STATE_BORDER_WIDTH[state];
     out[state] = {
-      from: C.toHex(tinted(from)),
-      to: C.toHex(tinted(to)),
-      border: C.toHex(rgb(theme, SLOT_STATE_BORDER[state])),
-      width: SLOT_STATE_BORDER_WIDTH[state],
+      from: C.toHex(tinted(from, k.fill)),
+      to: C.toHex(tinted(to, k.fill)),
+      border: C.toHex(tinted(rgb(theme, SLOT_STATE_BORDER[state]), k.border)),
+      width: tint && k.border > 0 ? Math.max(width, S.tintBorderWidth) : width,
     };
   }
   return out;
-}
-
-/** Inline CSS overriding the --uix-slot-* state variables (e.g. for a tinted slot). */
-export function slotStyleVars(styles) {
-  return Object.entries(styles)
-    .map(([state, s]) => `--uix-slot-${state}-from:${s.from};--uix-slot-${state}-to:${s.to}`)
-    .join(';');
 }
 
 /**

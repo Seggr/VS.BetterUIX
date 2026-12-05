@@ -28,8 +28,10 @@ namespace BetterUIX.Vanilla;
 /// vanilla's padded area (content at y 25), its legacy elements restyled by tiers A / B.</item>
 /// </list>
 /// Then vanilla's <c>ComposeExtraGuis</c> event is raised and <c>mainTabInnerSize</c> stored (<see cref="AfterCompose"/>); the
-/// stats panel becomes the collapsible drawer of <see cref="UixCharacterStatsDrawer"/> (collapsed: its open tab is added here).
-/// Geometry: <see cref="UixCharacterDialogLayout"/>.
+/// stats panel becomes the collapsible drawer of <see cref="UixCharacterStatsDrawer"/> (collapsed: its open tab is added here) and,
+/// with <see cref="UixVanillaUiConfig.MergeEnvironmentPanel"/>, the environment panel becomes a strip under the content
+/// (<see cref="UixCharacterEnvironment"/>; the window grows by it). Geometry: <see cref="UixCharacterDialogLayout"/> and
+/// <see cref="UixCharacterEnvironmentLayout"/>.
 /// </summary>
 internal static class UixCharacterWindow
 {
@@ -95,10 +97,14 @@ internal static class UixCharacterWindow
         _ = UixMachineDialogs.Theme(); // throws without a runtime (→ vanilla fallback)
         bool showArmor = (bool)(ShowArmorField!.GetValue(dialog) ?? true);
         UixCharacterDialogGeometry g = UixCharacterDialogLayout.Compute(UixCharacterDialogLayout.TabStripHeight, showArmor);
+        // Merged environment panel: the window grows by the strip under its content (vanilla's Environment window is skipped).
+        UixCharacterEnvironment? environment = CharacterEnvironmentPatch.BeginStrip(dialog, capi);
+        UixCharacterEnvironmentGeometry? envGeometry = environment?.Layout(g);
+        float height = envGeometry?.WindowHeight ?? g.Height;
 
         dialog.ClearComposers();
         GuiComposer composer = UixMachineDialogs.BeginShell(capi, ComposerKey,
-            UixMachineDialogs.Placement(EnumDialogArea.LeftMiddle, GuiStyle.DialogToScreenPadding, 0), g.Width, g.Height, Title(capi),
+            UixMachineDialogs.Placement(EnumDialogArea.LeftMiddle, GuiStyle.DialogToScreenPadding, 0), g.Width, height, Title(capi),
             dialog.OnTitleBarClose, log);
 
         int[] dataInts = tabs.Select(t => t.DataInt).ToArray();
@@ -118,10 +124,22 @@ internal static class UixCharacterWindow
             handler(composer);
             composer.EndChildElements();
         }
+        if (environment is not null)
+        {
+            try
+            {
+                environment.Add(composer, capi, envGeometry!);
+            }
+            catch (Exception ex)
+            {
+                // The rest of the window stays; vanilla's Environment window returns from the next compose on.
+                CharacterEnvironmentPatch.Fail(ex);
+            }
+        }
         if (CharacterStatsDrawerPatch.ShowsCollapsedToggle(dialog, capi))
         {
             // Collapsed stats drawer: its open tab sits on the window's right edge (expanded, the drawer carries it).
-            UixCharacterStatsDrawer.AddCollapsedToggle(composer, dialog, capi, g.Width, g.Height);
+            UixCharacterStatsDrawer.AddCollapsedToggle(composer, dialog, capi, g.Width, height);
         }
         dialog.Composers[ComposerKey] = composer.Compose();
 
@@ -137,9 +155,21 @@ internal static class UixCharacterWindow
     public static bool IsComposedByBetterUix(GuiDialogCharacter dialog)
         => dialog.Composers[ComposerKey]?.GetElement(TabsKey) is UixTabs;
 
-    /// <summary>Raises vanilla's <c>ComposeExtraGuis</c> (environment / stats panels place themselves next to our composer).</summary>
+    /// <summary>
+    /// Raises vanilla's <c>ComposeExtraGuis</c> (environment / stats panels place themselves next to our composer), then drops
+    /// the merged environment panel's placeholder composer (<see cref="CharacterEnvironmentPatch.RemovePlaceholder"/>).
+    /// </summary>
     public static void AfterCompose(GuiDialogCharacter dialog)
-        => (ExtraGuisField?.GetValue(dialog) as Action)?.Invoke();
+    {
+        try
+        {
+            (ExtraGuisField?.GetValue(dialog) as Action)?.Invoke();
+        }
+        finally
+        {
+            CharacterEnvironmentPatch.RemovePlaceholder(dialog);
+        }
+    }
 
     /// <summary>Recomposes the open window (theme change): vanilla's ComposeGuis, i.e. our prefix, plus the extra panels.</summary>
     public static void Recompose(GuiDialogCharacter dialog)

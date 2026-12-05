@@ -13,7 +13,8 @@ namespace BetterUIX.Controls.Controls;
 
 /// <summary>
 /// The themed slot drawing shared by <see cref="UixItemSlotGrid"/> and <see cref="UixItemSlotGridExcl"/>: slot frames as
-/// SDF wells from theme tokens (<see cref="UixSlotStyles"/>, tinted by a slot's <c>HexBackgroundColor</c>), background
+/// SDF wells from theme tokens (<see cref="UixSlotStyles"/>, a slot's <c>HexBackgroundColor</c> blended in subtly through the
+/// <c>slot.tinted</c> style class: low-strength fill tint + coloured hairline accent), background
 /// icons in the theme's muted colour (texture cached per icon), then items exactly like vanilla (same position, size, z
 /// and scissor), the "unavailable" cross and the durability / quantity overlay. The drag-distribute highlight is read from
 /// the base class's private state when available. One instance per grid (it owns the icon textures).
@@ -72,6 +73,7 @@ internal sealed class UixSlotGridRenderer : IDisposable
         ElementBounds clip = grid.Bounds.ParentBounds;
         double clipTop = clip.absY;
         bool anyDrawn = false;
+        UixStateStyles? tintLayers = null;
         int count = Math.Min(rendered.Count, Math.Min(slotBounds.Length, scissorBounds.Length));
         int first = 0;
         if (columns > 0 && count > 0)
@@ -105,7 +107,9 @@ internal sealed class UixSlotGridRenderer : IDisposable
             UixVisual visual = visuals[(int)state];
             if (slot.HexBackgroundColor is { } hex && BackgroundColor(hex) is { } tint)
             {
-                visual = UixSlotStyles.Tint(visual, tint);
+                // Resolved per frame (once), so a style document overriding slot.tinted applies without a theme change.
+                tintLayers ??= UixStyleRegistry.Resolve(UixSlotStyles.TintedClass, theme);
+                visual = UixSlotStyles.Tint(visual, tint, tintLayers.Resolve(UixSlotStyles.TintStateFor(state)));
             }
             var rect = new UixRect((float)bounds.renderX, (float)bounds.renderY, (float)bounds.OuterWidth, (float)bounds.OuterHeight);
             runtime.Shapes.Draw(UixSlotStyles.ToShape(visual, rect, scale));

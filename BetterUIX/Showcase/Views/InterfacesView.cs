@@ -240,7 +240,11 @@ public sealed partial class InterfacesView : IShowcaseView
     {
         UixTheme theme = context.Theme;
         UixCharacterDialogGeometry g = UixCharacterDialogLayout.Compute(UixCharacterDialogLayout.TabStripHeight, true);
-        UixCharacterStatsDrawerGeometry d = UixCharacterStatsDrawerLayout.Compute(g.Height, DrawerRows.Select(r => r.Kind).ToArray());
+        // MergeEnvironmentPanel: the environment lines (vanilla's text, sample values) in a strip under the content.
+        UixEnvironmentLine[] envLines = UixCharacterEnvironmentLayout.Parse(SampleEnvironmentText());
+        UixCharacterEnvironmentGeometry env = UixCharacterEnvironmentLayout.Compute(g, envLines.Length, envLines.Select(l => l.IsNote).ToArray());
+        float height = env.WindowHeight;
+        UixCharacterStatsDrawerGeometry d = UixCharacterStatsDrawerLayout.Compute(height, DrawerRows.Select(r => r.Kind).ToArray());
         DummyInventory gear = Inventory(context.Capi, 15,
             new Sample(1, "game:clothes-upperbody-tailor-shirt-linen", false, 1), new Sample(4, "game:clothes-lowerbody-tailor-trousers-linen", false, 1),
             new Sample(12, "game:armor-head-chain-copper", false, 1), new Sample(13, "game:armor-body-chain-copper", false, 1));
@@ -257,24 +261,55 @@ public sealed partial class InterfacesView : IShowcaseView
         AddColumn(parts, g.RightSlots, gear, UixCharacterDialogLayout.RightSlotIds());
         float itemWidth = g.Width + (drawerOpen ? d.Width : 0f) + UixCharacterStatsDrawerLayout.ToggleWidth;
         (double x, double y) = row.Place(drawerOpen ? "Character window + stats drawer (open)" : "Character window (stats drawer closed)",
-            itemWidth, g.Height);
-        composer.AddInteractiveElement(new ShowcaseWindowPreview(context.Capi, ElementBounds.Fixed(x, y, g.Width, g.Height),
-            "Tyron - Commoner", g.Width, g.Height, parts, context.ReportClick));
+            itemWidth, height);
+        composer.AddInteractiveElement(new ShowcaseWindowPreview(context.Capi, ElementBounds.Fixed(x, y, g.Width, height),
+            "Tyron - Commoner", g.Width, height, parts, context.ReportClick));
         string[] tabNames = { L("charactertab-character", "Character"), L("charactertab-traits", "Traits") };
         composer.AddUixTabs(tabNames.Select(n => new UixTabItem(n)).ToArray(), 0,
             i => context.ReportClick($"Character window: tab {tabNames[i]} (preview only)"), At(x, y, g.Tabs), UixTabsVariant.Underline,
             tabHeight: UixCharacterDialogLayout.TabHeight);
         AddCentredLabel(composer, theme, "(player model)", x, y, g.Inset with { Y = g.Inset.Y + g.Inset.Height / 2f - 10f, Height = 20f },
             UixTextSize.Sm, UixLabelTone.Muted);
+        ComposeEnvironmentStrip(composer, theme, env, envLines, x, y);
 
         Action toggle = () => context.ReportClick($"Character window: stats drawer {(drawerOpen ? "close" : "open")} tab (preview only)");
         if (!drawerOpen)
         {
-            composer.AddInteractiveElement(new UixDrawerToggle(context.Capi, At(x, y, UixCharacterStatsDrawerLayout.ToggleRect(g.Width, g.Height)),
+            composer.AddInteractiveElement(new UixDrawerToggle(context.Capi, At(x, y, UixCharacterStatsDrawerLayout.ToggleRect(g.Width, height)),
                 expanded: false, toggle));
             return;
         }
         ComposeStatsDrawer(composer, context, d, x + g.Width, y, toggle);
+    }
+
+    /// <summary>Vanilla's environment text (lang <c>character-envtext</c>) with sample values.</summary>
+    private static string SampleEnvironmentText()
+    {
+        string rain = L("freq-common", "Common");
+        return Lang.HasTranslation("character-envtext")
+            ? Lang.Get("character-envtext", "15. May, Year 1, 08:20", "18°C", rain)
+            : "Date: 15. May, Year 1, 08:20\nOutside Temperature: 18°C\nRainfall in this Area: " + rain;
+    }
+
+    /// <summary>The environment strip like <c>UixCharacterEnvironment</c> composes it (panel, heading, label / value rows).</summary>
+    private static void ComposeEnvironmentStrip(GuiComposer composer, UixTheme theme, UixCharacterEnvironmentGeometry env,
+        UixEnvironmentLine[] lines, double x, double y)
+    {
+        float lineHeight = (float)UixLabel.LineHeight(UixTextSize.Sm, null, theme);
+        float textOffset = MathF.Max(0f, MathF.Floor((UixCharacterEnvironmentLayout.RowHeight - lineHeight) / 2f));
+        composer.AddUixPanel(At(x, y, env.Panel));
+        composer.AddUixLabel(L("Environment", "Environment"), ElementBounds.Fixed(x + env.Header.X, y + env.Header.Y + textOffset, env.Header.Width, 0),
+            UixTextSize.Sm, theme.Typography.ButtonWeight);
+        for (int i = 0; i < lines.Length; i++)
+        {
+            UixEnvironmentRow r = env.Rows[i];
+            if (!lines[i].IsNote)
+            {
+                composer.AddUixLabel(lines[i].Label, ElementBounds.Fixed(x + r.Label.X, y + r.Label.Y + textOffset, r.Label.Width, 0), UixTextSize.Sm,
+                    null, UixLabelTone.Muted);
+            }
+            composer.AddUixLabel(lines[i].Value, ElementBounds.Fixed(x + r.Value.X, y + r.Value.Y + textOffset, r.Value.Width, 0), UixTextSize.Sm);
+        }
     }
 
     /// <summary>The preview drawer's rows (labels and sample values like a fresh survival character; bars: value / 1500).</summary>

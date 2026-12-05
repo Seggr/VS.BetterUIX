@@ -141,6 +141,8 @@ public class UixButtonStylesTests
     [InlineData("#ef4444", "#ffffff", true)]   // default danger, white text
     [InlineData("#c8402f", "#fff3e8", true)]   // ember-ash danger, light text
     [InlineData("#d9712a", "#1a0c04", false)]  // ember-ash primary, dark text
+    [InlineData("#a94e47", "#fff1ea", true)]   // ash-blood danger, light text
+    [InlineData("#b07a43", "#140f0c", false)]  // ash-blood primary, dark text
     [InlineData("#fafafa", "#000000", false)]  // light fill, black text
     [InlineData("#000000", "#ffffff", true)]
     [InlineData("#ffffff", "#000000", false)]
@@ -174,6 +176,8 @@ public class UixButtonStylesTests
         yield return new object[] { UixThemePresets.DefaultId, UixButtonVariant.Danger, true };
         yield return new object[] { UixThemePresets.EmberAshId, UixButtonVariant.Primary, false };
         yield return new object[] { UixThemePresets.EmberAshId, UixButtonVariant.Danger, true };
+        yield return new object[] { UixThemePresets.AshBloodId, UixButtonVariant.Primary, false };
+        yield return new object[] { UixThemePresets.AshBloodId, UixButtonVariant.Danger, true };
     }
 
     [Theory]
@@ -245,6 +249,37 @@ public class UixButtonStylesTests
 
         Assert.True(top >= 4.5f, $"ember-ash danger hover top {s.Hover.FillFrom} vs {text}: {top:0.###} < 4.5");
         Assert.True(bottom >= 4.5f, $"ember-ash danger hover bottom {s.Hover.FillTo} vs {text}: {bottom:0.###} < 4.5");
+        Assert.True(UixContrast.Rate(top) >= UixContrastRating.Aa);
+        Assert.True(UixContrast.Rate(bottom) >= UixContrastRating.Aa);
+    }
+
+    [Theory]
+    [InlineData(UixButtonVariant.Primary)]
+    [InlineData(UixButtonVariant.Danger)]
+    public void AshBlood_FilledBaseColours_MeetAaContrast(UixButtonVariant variant)
+    {
+        UixTheme theme = UixThemePresets.AshBlood.Theme;
+        UixColor fill = variant == UixButtonVariant.Primary ? theme.Colors.Primary : theme.Colors.Danger;
+        UixColor text = variant == UixButtonVariant.Primary ? theme.Colors.OnPrimary : theme.Colors.OnDanger;
+
+        float ratio = UixColor.ContrastRatio(fill, text);
+        Assert.True(ratio >= 4.5f, $"ash-blood {variant} {fill} vs {text}: {ratio:0.###} < 4.5");
+    }
+
+    [Theory]
+    [InlineData(UixButtonVariant.Primary)]
+    [InlineData(UixButtonVariant.Danger)]
+    public void AshBlood_FilledHover_MeetsAaContrastAtBothStops(UixButtonVariant variant)
+    {
+        UixTheme theme = UixThemePresets.AshBlood.Theme;
+        UixStateStyles s = UixButtonStyles.For(variant, theme);
+        UixColor text = variant == UixButtonVariant.Primary ? theme.Colors.OnPrimary : theme.Colors.OnDanger;
+
+        float top = UixColor.ContrastRatio(s.Hover.FillFrom, text);
+        float bottom = UixColor.ContrastRatio(s.Hover.FillTo, text);
+
+        Assert.True(top >= 4.5f, $"ash-blood {variant} hover top {s.Hover.FillFrom} vs {text}: {top:0.###} < 4.5");
+        Assert.True(bottom >= 4.5f, $"ash-blood {variant} hover bottom {s.Hover.FillTo} vs {text}: {bottom:0.###} < 4.5");
         Assert.True(UixContrast.Rate(top) >= UixContrastRating.Aa);
         Assert.True(UixContrast.Rate(bottom) >= UixContrastRating.Aa);
     }

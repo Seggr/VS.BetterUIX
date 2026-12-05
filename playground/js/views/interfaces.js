@@ -346,8 +346,24 @@ function statsDrawer(theme, left, windowHeight) {
     + `<div style="position:absolute;left:${left}px;top:0">${drawerToggle(d.toggle, true)}</div>`;
 }
 
+/** Vanilla's environment text (lang character-envtext) with sample values. */
+const ENV_SAMPLE_TEXT = 'Date: 15. May, Year 1, 08:20\nOutside Temperature: 18°C\nRainfall in this Area: Common';
+
+/** UixCharacterEnvironment: the merged environment strip (panel, heading, label / value rows). */
+function environmentStrip(theme, e, lines) {
+  const lineH = Math.ceil(theme.typography.sizes.sm * theme.typography['line-height']);
+  const textOffset = Math.max(0, Math.floor((I.CHARACTER_ENVIRONMENT.rowHeight - lineH) / 2));
+  const off = (r) => ({ ...r, y: r.y + textOffset });
+  return `<div class="uix-panel uix-iface-env" data-uix-style="panel" style="${px(e.panel)}"></div>`
+    + text(off(e.header), 'Environment', { style: 'font-weight:var(--uix-weight-button)' })
+    + lines.map((line, i) => (line.label ? text(off(e.rows[i].label), esc(line.label), { muted: true }) : '') + text(off(e.rows[i].value), esc(line.value))).join('');
+}
+
 function characterWindow(theme, drawerOpen) {
   const g = I.characterDialogLayout(I.CHARACTER_DIALOG.tabStripHeight, true);
+  const envLines = I.environmentParse(ENV_SAMPLE_TEXT);
+  const env = I.environmentLayout(g, envLines);
+  const height = env.windowHeight;
   const { pitch } = I.SLOT_GRID_DIALOG;
   const column = (r, ids) => ids.map((id, i) => slot({ x: r.x, y: r.y + i * pitch }, GEAR[id] ?? null)).join('');
   const tabs = `<div class="uix-tabs uix-iface-tabs" data-uix="tabs" style="${px(g.tabs)};--uix-iface-tab-height:${I.CHARACTER_DIALOG.tabHeight}px"><div class="uix-tabs__list" role="tablist">`
@@ -357,13 +373,14 @@ function characterWindow(theme, drawerOpen) {
     + slot(g.armorHead, GEAR[12]) + slot(g.armorBody, GEAR[13]) + slot(g.armorLegs, null)
     + column(g.leftSlots, [0, 1, 2, 11, 3, 4])
     + inset(g.inset) + text({ ...g.inset, y: g.inset.y + g.inset.h / 2 - 10 }, '(player model)', { muted: true, center: true })
-    + column(g.rightSlots, [6, 7, 8, 10, 5, 9]);
-  const win = windowHtml('character', g.width, g.height, 'Tyron - Commoner', body);
+    + column(g.rightSlots, [6, 7, 8, 10, 5, 9])
+    + environmentStrip(theme, env, envLines);
+  const win = windowHtml('character', g.width, height, 'Tyron - Commoner', body);
   const drawerWidth = drawerOpen ? I.CHARACTER_STATS_DRAWER.width : 0;
-  const extra = drawerOpen ? statsDrawer(theme, g.width, g.height) : drawerToggle(I.statsDrawerToggleRect(g.width, g.height), false);
+  const extra = drawerOpen ? statsDrawer(theme, g.width, height) : drawerToggle(I.statsDrawerToggleRect(g.width, height), false);
   const width = g.width + drawerWidth + I.CHARACTER_STATS_DRAWER.toggleWidth;
   return item(drawerOpen ? 'Character window + stats drawer (open)' : 'Character window (stats drawer closed)',
-    `<div class="uix-iface-drawer-host" style="width:${width}px;height:${g.height}px">${win}${extra}</div>`);
+    `<div class="uix-iface-drawer-host" style="width:${width}px;height:${height}px">${win}${extra}</div>`);
 }
 
 function deathScreen(theme, f, contentWidth) {
@@ -585,6 +602,27 @@ function hudStatbar(theme, name, tone, value, max, interval, { prev = null, futu
     + ticks + '</div>';
 }
 
+/** Sample nutrition levels (fruit .. dairy) out of NUTRITION_MAX (same as the showcase). */
+const NUTRITION_SAMPLE = [900, 420, 1250, 260, 0];
+const NUTRITION_MAX = 1500;
+const NUTRITION_LABELS = ['Fruit', 'Vegetables', 'Grain', 'Protein', 'Dairy'];
+
+/** ShowNutritionBar: the satiety bar (right to left) with the stacked nutrition strip flush under it; hover for percentages. */
+function hudNutrition(theme) {
+  const bar = { x: 0, y: 0, w: HUD_BAR.w, h: HUD_BAR.h };
+  const strip = I.nutritionStrip(bar, 1);
+  const segments = I.nutritionSegments(strip, NUTRITION_SAMPLE, NUTRITION_MAX, true);
+  const colors = I.nutritionColors(theme);
+  const tip = NUTRITION_LABELS.map((l, i) => `${l}: ${Math.round(I.nutritionFraction(NUTRITION_SAMPLE[i], NUTRITION_MAX) * 100)}%`).join('\n');
+  const segs = segments.map((r, i) => {
+    const cat = I.NUTRITION_CATEGORIES[i];
+    return r.w > 0 ? `<i class="uix-iface-nutrition-seg" data-uix-style="nutrition.${cat}" style="${px({ ...r, x: r.x - strip.x, y: 0 })};background:${colors[cat]}"></i>` : '';
+  }).join('');
+  return `<div class="uix-iface-hud-host" style="width:${bar.w}px;height:${strip.y + strip.h + I.NUTRITION_BAR.hoverExtra}px">`
+    + hudStatbar(theme, 'Satiety', 'food', 1120, NUTRITION_MAX, 100, { rtl: true, at: { x: 0, y: 0 } })
+    + `<div class="uix-iface-nutrition" data-uix-style="nutrition.track" title="${esc(tip)}" style="${px(strip)};background:${colors.track}">${segs}</div></div>`;
+}
+
 /** One key chip line (HotkeyComponent.DrawHotkey pattern: x starts at 0, "+" between chips). */
 function hudChips(theme, keys) {
   const v = themeToCssVars(theme);
@@ -676,6 +714,7 @@ function hudElements(theme) {
   const bars = HUD_BARS.map(([caption, tone, value, max, interval, opts]) => item(caption, hudStatbar(theme, caption, tone, value, max, interval, opts))).join('');
   const panel = (w, h, kind) => `<div class="uix-iface-hud-host" style="width:${w}px;height:${h}px"><div class="uix-iface-hud-panel" style="left:0;top:0;width:${w}px;height:${h}px;background:${I.hudPanelFill(theme, kind)};border-color:${I.hudPanelBorder(theme)}"></div></div>`;
   return `<div class="uix-iface-row">${bars}`
+    + item('Nutrition bar (ShowNutritionBar; hover)', hudNutrition(theme))
     + item('AddGameOverlay (coordinates)', panel(200, 58, 'default'))
     + item('AddGameOverlay light (chat, tutorial)', panel(220, 90, 'light'))
     + item('HotkeyComponent.DrawHotkey', hudChips(theme, ['Ctrl', 'Shift', 'E']))
@@ -2071,7 +2110,7 @@ export default {
         `<div class="uix-iface-row">${quern()}${barrel()}${firepit()}</div>`)
       + section('Selectors (UixSelectorDialogLayout)', 'Tool modes (no title bar; hover a mode for its name) and the recipe selector (hover a recipe).',
         `<div class="uix-iface-row">${toolMode(fonts)}${recipeSelector()}</div>`)
-      + section('Core windows (UixInventoryDialogLayout / UixCharacterDialogLayout / UixDeathScreenLayout)', `Survival inventory: backpack ${I.INVENTORY_DIALOG.columns} x ${I.INVENTORY_DIALOG.defaultVisibleRows} visible (bag slots excluded) with its scrollbar, crafting grid and output slot. Character window: compact ${I.CHARACTER_DIALOG.tabHeight}px tabs right under the title bar (mod tabs keep their own content, vanilla y 25 lands ${I.CHARACTER_DIALOG.tabsContentGap}px under the tab line), armour + gear columns, player model well ${I.CHARACTER_DIALOG.insetWidth} wide; the stats panel is a ${I.CHARACTER_STATS_DRAWER.width} wide drawer on the window's right edge (shown open and closed; the edge tab toggles it in game and the state is remembered). Death screen: centred card on the overlay backdrop, ${I.DEATH_SCREEN.preferredOffsetY} below centre when the screen allows.`,
+      + section('Core windows (UixInventoryDialogLayout / UixCharacterDialogLayout / UixDeathScreenLayout)', `Survival inventory: backpack ${I.INVENTORY_DIALOG.columns} x ${I.INVENTORY_DIALOG.defaultVisibleRows} visible (bag slots excluded) with its scrollbar, crafting grid and output slot. Character window: compact ${I.CHARACTER_DIALOG.tabHeight}px tabs right under the title bar (mod tabs keep their own content, vanilla y 25 lands ${I.CHARACTER_DIALOG.tabsContentGap}px under the tab line), armour + gear columns, player model well ${I.CHARACTER_DIALOG.insetWidth} wide; the stats panel is a ${I.CHARACTER_STATS_DRAWER.width} wide drawer on the window's right edge (shown open and closed; the edge tab toggles it in game and the state is remembered); vanilla's separate Environment window is merged as a strip under the content (MergeEnvironmentPanel: date, temperature, rainfall and mod lines, refreshed every ${I.CHARACTER_ENVIRONMENT.refreshSeconds} s). Death screen: centred card on the overlay backdrop, ${I.DEATH_SCREEN.preferredOffsetY} below centre when the screen allows.`,
         `<div class="uix-iface-row">${inventoryWindow()}${characterWindow(theme, true)}${characterWindow(theme, false)}${deathScreen(theme, fonts, CONTENT_WIDTH)}</div>`)
       + section('Settings window (UixSettingsWindowLayout / UixHotkeyInput)', `In-game settings (escape menu → Settings; the main-menu screen stays vanilla): search across all pages, page list ${I.SETTINGS_WINDOW.navWidth}px wide and Back on the left; on the right the restart banner and the rows (section headers; label + short description, the control right-aligned in a ${I.SETTINGS_WINDOW.controlWidth}px column; in game hover a label for the full help). At most ${I.SETTINGS_WINDOW.defaultWidth} × ${I.SETTINGS_WINDOW.defaultHeight} (fits 1280 × 720 at GUI scale 1), shown here for a ${SETTINGS_SCREEN.w} × ${SETTINGS_SCREEN.h} screen. Key fields capture like the game: click, press a combination, release; Escape cancels; a conflict gets a warning border and a note. Preview only: nothing is saved.`,
         `<div class="uix-iface-row">${item('Settings: graphics page (restart banner)', settingsWindow(0, SETTINGS_GRAPHICS, ['Please restart the game for changes to take effect.', 'Changed: Language']))}${item('Settings: controls page (key capture, one conflict)', settingsWindow(2, SETTINGS_CONTROLS, null))}</div>`)
@@ -2102,7 +2141,7 @@ export default {
       + section('Hotbar (UixHotbarStyles / UixHotbarLayout)', `Themed panel, offhand, skill-item gap, 10 slots, slot ${HOTBAR_ACTIVE + 1} active (backpack slots omitted); ${SLOT_GRID.pitch}px pitch.`, hotbar())
       + section('Restyled vanilla elements (global restyle, tier B)', `In game these are REAL vanilla elements (AddShadedDialogBG / AddDialogBG, AddInset, AddVerticalScrollbar, AddCompactVerticalScrollbar, AddSwitch, AddItemSlotGrid) drawn by the RestyleX switches of betteruix-vanilla.json in every unconverted vanilla or mod window; a switch set to false shows vanilla's look. Shaded BG: stroke 5, alpha 0.75. Scrollbars: drag or hover the thumb (it widens; compact ${I.LEGACY_SCROLLBAR.compactThumbWidth} → ${I.LEGACY_SCROLLBAR.compactThumbHoverWidth}px). Switches: off, on, disabled off, disabled on (click to toggle), in vanilla's ${VANILLA_SWITCH.size}px square. Slots: plain, mining bag, sturdy mining bag, quiver and gear colours mixed ${SLOT_STYLE.backgroundTintAmount * 100}% into the themed well.`,
         legacyElements(theme))
-      + section('HUD (batch 2: global restyle + HUD replacements)', `In game these are REAL vanilla HUD elements drawn through RestyleStatbars / RestyleGameOverlays / RestyleKeyHints / RestyleItemTooltips (UixStatbar is the themed bar for converted windows), and the in-game error / discovery HUDs replaced by ReplaceIngameError / ReplaceIngameDiscovery. Bars keep vanilla bounds: ticks every line interval (max ${I.HUD_STATBAR.maxTicks}), the health bar flashes every ${HUD_REARM_MS / 1000} s with a previous-value ghost, oxygen shows a future value, satiety fills right to left, the blue bar keeps a mod's own colour (hover for the value). Key chips keep vanilla's exact advance; help lines get a pill. The error toast hides after ${I.INGAME_ERROR.visibleMs / 1000} s (vanilla) and fades over the last ${I.INGAME_ERROR.fadeMs} ms; the discovery text box is re-centred (fixed x ${I.discoveryCenteredX()}).`,
+      + section('HUD (batch 2: global restyle + HUD replacements)', `In game these are REAL vanilla HUD elements drawn through RestyleStatbars / RestyleGameOverlays / RestyleKeyHints / RestyleItemTooltips (UixStatbar is the themed bar for converted windows), and the in-game error / discovery HUDs replaced by ReplaceIngameError / ReplaceIngameDiscovery. Bars keep vanilla bounds: ticks every line interval (max ${I.HUD_STATBAR.maxTicks}), the health bar flashes every ${HUD_REARM_MS / 1000} s with a previous-value ghost, oxygen shows a future value, satiety fills right to left (with the stacked nutrition strip flush under it: ShowNutritionBar, one nutrition.* class per food category), the blue bar keeps a mod's own colour (hover for the value). Key chips keep vanilla's exact advance; help lines get a pill. The error toast hides after ${I.INGAME_ERROR.visibleMs / 1000} s (vanilla) and fades over the last ${I.INGAME_ERROR.fadeMs} ms; the discovery text box is re-centred (fixed x ${I.discoveryCenteredX()}).`,
         hudElements(theme));
   },
   mount(root) {

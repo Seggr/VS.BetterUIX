@@ -8,6 +8,7 @@ export const PRESETS = [
   { id: 'ember-ash', label: 'Ember & Ash', file: 'themes/ember-ash.json' },
   { id: 'rustbound', label: 'Rustbound', file: 'themes/rustbound.json' },
   { id: 'grave-moss', label: 'Grave Moss', file: 'themes/grave-moss.json' },
+  { id: 'ash-blood', label: 'Ash & Blood', file: 'themes/ash-blood.json' },
 ];
 
 export const findPreset = (id) => PRESETS.find((p) => p.id === id) ?? null;

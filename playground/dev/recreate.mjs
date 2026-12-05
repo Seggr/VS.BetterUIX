@@ -2,7 +2,7 @@
 // drives headless Microsoft Edge over CDP with Node's built-in WebSocket (Node 20: --experimental-websocket).
 //
 //   node --experimental-websocket playground/dev/recreate.mjs [--base http://localhost:5175] [--out <dir>]
-//        [--fixtures <dir>] [--themes default,ember-ash,rustbound,grave-moss] [--no-fixtures]
+//        [--fixtures <dir>] [--themes default,ember-ash,rustbound,grave-moss,ash-blood] [--no-fixtures]
 //
 // Needs the playground server running (playground/serve.ps1). Per theme preset it
 //   - writes every exported document (unedited serializeStyleDocument text) to <fixtures>/<theme name>/<name>.json and
@@ -28,7 +28,7 @@ const arg = (name, fallback) => {
 const BASE = arg('base', 'http://localhost:5175');
 const OUT = path.resolve(arg('out', path.join(os.tmpdir(), 'betteruix-recreate-check')));
 const FIXTURES = path.resolve(arg('fixtures', path.join(repo, 'BetterUIX.Tests', 'Fixtures', 'StyleExport', 'recreations')));
-const THEMES = arg('themes', 'default,ember-ash,rustbound,grave-moss').split(',');
+const THEMES = arg('themes', 'default,ember-ash,rustbound,grave-moss,ash-blood').split(',');
 const EDGE = arg('edge', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe');
 const WRITE_FIXTURES = !process.argv.includes('--no-fixtures');
 const THEME_FILES = { default: 'playground/theme.default.json' };

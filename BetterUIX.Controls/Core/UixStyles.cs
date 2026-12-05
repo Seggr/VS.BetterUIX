@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Theme;
+using BetterUIX.Controls.Vanilla;
 
 namespace BetterUIX.Controls.Core;
 
@@ -62,11 +63,13 @@ public sealed class UixVariant
 /// <c>radio.checked</c>, <c>switch</c>, <c>switch.checked</c>, <c>slider</c>, <c>label</c>, <c>nav</c>,
 /// <c>badge.{variant}</c>, <c>alert.{tone}</c>, <c>callout.{tone}</c>, <c>chip</c>, <c>chip.selected</c>, <c>panel</c>,
 /// <c>button.ornate.{palette}</c> (one per <see cref="UixOrnatePalette.All"/>; fixed colours, the theme is ignored),
-/// <c>input.stepper</c> (number editor step halves), <c>slot.tag</c>, <c>currency</c>, <c>auction.cell</c>, <c>auction.cell.selected</c>,
+/// <c>input.stepper</c> (number editor step halves), <c>slot.tinted</c> (bag-colour tint layer of slots, <see cref="UixSlotStyles.TintedClass"/>), <c>slot.tag</c>, <c>currency</c>, <c>auction.cell</c>, <c>auction.cell.selected</c>,
 /// <c>auction.cell.icon</c> (trade looks, <see cref="UixTradeStyles"/>), <c>chat.tab</c>, <c>chat.tab.active</c>, <c>chat.unread</c>,
 /// <c>chat.input</c>, <c>chat.input.group</c> (chat looks, <see cref="UixChatStyles"/>), <c>hint.info</c>, <c>hotkey.well</c>, <c>status.ok</c>,
 /// <c>status.error</c> (tool dialog looks, <see cref="UixToolDialogStyles"/>), <c>toggle</c>, <c>toggle.on</c>, <c>dropdown</c>, <c>dropdown.menu</c>,
-/// <c>dropdown.option</c>, <c>slider.track</c>, <c>slider.fill</c>, <c>slider.value</c>, <c>slider.alarm</c> (castable vanilla controls, <see cref="UixVanillaControlStyles"/>).
+/// <c>dropdown.option</c>, <c>slider.track</c>, <c>slider.fill</c>, <c>slider.value</c>, <c>slider.alarm</c> (castable vanilla controls, <see cref="UixVanillaControlStyles"/>),
+/// <c>nutrition.fruit</c>, <c>nutrition.vegetable</c>, <c>nutrition.grain</c>, <c>nutrition.protein</c>, <c>nutrition.dairy</c>, <c>nutrition.track</c>,
+/// <c>nutrition.tooltip</c> (HUD nutrition bar, <see cref="UixNutritionBarStyles"/>).
 /// Registering an existing name replaces it (restyles every element using that class).
 /// </summary>
 public static class UixStyleRegistry
@@ -174,6 +177,7 @@ public static class UixStyleRegistry
         Register(UixFeedbackStyles.ChipSelectedClass, theme => UixFeedbackStyles.Chip(theme, selected: true));
         Register(UixFeedbackStyles.PanelClass, UixFeedbackStyles.Panel);
         Register(UixNumberEditor.StepperClass, UixNumberEditor.StepperStyles);
+        Register(UixSlotStyles.TintedClass, UixSlotStyles.Tinted);
         Register(UixTradeStyles.SlotTagClass, UixTradeStyles.SlotTag);
         Register(UixTradeStyles.CurrencyClass, UixTradeStyles.Currency);
         Register(UixTradeStyles.AuctionCellClass, theme => UixTradeStyles.AuctionCell(theme, selected: false));
@@ -197,5 +201,12 @@ public static class UixStyleRegistry
         Register(UixVanillaControlStyles.SliderFillClass, UixVanillaControlStyles.SliderFill);
         Register(UixVanillaControlStyles.SliderValueClass, UixVanillaControlStyles.SliderValue);
         Register(UixVanillaControlStyles.SliderAlarmClass, UixVanillaControlStyles.SliderAlarm);
+        foreach (UixNutritionCategory category in Enum.GetValues<UixNutritionCategory>())
+        {
+            UixNutritionCategory captured = category;
+            Register(UixNutritionBarStyles.ClassName(captured), theme => UixNutritionBarStyles.Segment(theme, captured));
+        }
+        Register(UixNutritionBarStyles.TrackClass, UixNutritionBarStyles.Track);
+        Register(UixNutritionBarStyles.TooltipClass, UixNutritionBarStyles.Tooltip);
     }
 }

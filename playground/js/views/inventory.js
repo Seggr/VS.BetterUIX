@@ -1,7 +1,7 @@
 import { esc, header, icon, section } from './_html.js';
 import {
-  CHOICE_GRID, HOTBAR_LAYOUT, SLOT_GRID, SLOT_STATES, VANILLA_UI_SWITCHES, WAYPOINT_CELLS, choiceColumns, hotbarGeometry, slotStyleVars,
-  slotStyles,
+  CHOICE_GRID, HOTBAR_LAYOUT, SLOT_GRID, SLOT_STATES, SLOT_STYLE, SLOT_TINTED_CLASS, VANILLA_UI_SWITCHES, WAYPOINT_CELLS, choiceColumns,
+  hotbarGeometry,
 } from '../inventory.js';
 
 // Same sample as the showcase's InventoryView (slot ids 0-based; icons are stand-ins for the rendered items).
@@ -11,6 +11,14 @@ const HIGHLIGHTED_SLOT = 3;
 const ACTIVE_SLOT = 5;
 const TINTED_SLOT = 7;
 const TINT_HEX = '#8a5a2b';
+// Vanilla slot colours: bag item attribute backpack.slotBgColor (survival itemtypes/wearable/bag) and the character
+// window's gear-slot hint (GuiDialogCharacter, while holding a wearable).
+const BAG_TINTS = [
+  ['Sturdy mining bag', '#74ffca'],
+  ['Mining bag', '#c2ffe8'],
+  ['Quiver', '#b3975b'],
+  ['Gear slot hint', '#5fbed4'],
+];
 const HOTBAR_ACTIVE = 2;
 
 const SAMPLES = {
@@ -34,31 +42,46 @@ const WAYPOINT_ICONS = [
 const ICON_SELECTED = 1;
 
 const pascal = (k) => k[0].toUpperCase() + k.slice(1);
+const pct = (x) => `${Math.round(x * 100)}%`;
 
-/** One slot: optional item stand-in, stack count (> 1) and vanilla durability bar (< 1). */
-function slot(id, { cls = '', style = '' } = {}) {
+/**
+ * One slot: optional item stand-in, stack count (> 1) and vanilla durability bar (< 1). tint = the slot's own colour
+ * (ItemSlot.HexBackgroundColor): a .uix-slot__tint overlay carrying the slot.tinted style class (exportable).
+ */
+function slot(id, { cls = '', style = '', tint = null } = {}) {
   const item = SAMPLES[id];
-  const body = item
+  const overlay = tint ? `<span class="uix-slot__tint" data-uix-style="${SLOT_TINTED_CLASS}"></span>` : '';
+  if (tint) {
+    cls = `${cls} uix-slot--tinted`.trim();
+    style = `${style ? `${style};` : ''}--slot-tint:${tint}`;
+  }
+  const body = overlay + (item
     ? `<span class="uix-slot__item">${icon(item.icon, { size: 26 })}</span>`
       + (item.qty > 1 ? `<span class="uix-slot__count">${item.qty}</span>` : '')
       + (item.dur !== undefined ? `<span class="uix-slot__durability" style="--d:${item.dur * 100}%;--h:${Math.round(item.dur * 120)}"></span>` : '')
-    : '';
+    : '');
   const title = item ? ` title="${esc(item.name)}${item.qty > 1 ? ` ×${item.qty}` : ''}"` : '';
   return `<div class="uix-slot ${cls}"${style ? ` style="${style}"` : ''}${title}>${body}</div>`;
 }
 
-function slotGrid(theme) {
-  const tinted = slotStyleVars(slotStyles(theme, TINT_HEX));
+function slotGrid() {
   const cells = Array.from({ length: SAMPLE_SLOTS }, (_, i) => slot(i, {
     cls: i === ACTIVE_SLOT ? 'is-selected' : i === HIGHLIGHTED_SLOT ? 'is-highlighted' : '',
-    style: i === TINTED_SLOT ? tinted : '',
+    tint: i === TINTED_SLOT ? TINT_HEX : null,
   }));
   return `<div class="uix-slotgrid" style="--cols:${SAMPLE_COLUMNS}" aria-label="Sample inventory">${cells.join('')}</div>`;
 }
 
+const STATE_CLASSES = { normal: '', hover: 'is-hover', highlighted: 'is-highlighted', selected: 'is-selected' };
+
 function slotStates() {
-  const cls = { normal: '', hover: 'is-hover', highlighted: 'is-highlighted', selected: 'is-selected' };
-  return `<div class="uix-slot-states">${SLOT_STATES.map((s) => `<figure>${slot(-1, { cls: cls[s] })}<figcaption>${pascal(s)}</figcaption></figure>`).join('')}</div>`;
+  return `<div class="uix-slot-states">${SLOT_STATES.map((s) => `<figure>${slot(-1, { cls: STATE_CLASSES[s] })}<figcaption>${pascal(s)}</figcaption></figure>`).join('')}</div>`;
+}
+
+/** Vanilla bag colours (slotBgColor) on themed wells, each in every slot state; one row of items in the sturdy mining bag. */
+function slotTints() {
+  const rows = BAG_TINTS.map(([name, hex]) => `<figure><div class="uix-slot-states">${SLOT_STATES.map((s, i) => slot(i === 0 ? 1 : -1, { cls: STATE_CLASSES[s], tint: hex })).join('')}</div><figcaption>${esc(name)} <code>${hex}</code></figcaption></figure>`);
+  return `<div class="pg-stack">${rows.join('')}</div>`;
 }
 
 function hotbar() {
@@ -127,13 +150,13 @@ export default {
   id: 'inventory',
   title: 'Inventory',
   icon: 'pickaxe',
-  // The tinted slot's colours are computed from the theme.
   themeDependent: true,
   render({ theme }) {
     const g = hotbarGeometry();
     return header('Inventory', 'The vanilla-replacement controls (DES-0010): UixItemSlotGrid frames, the themed hotbar and UixChoiceGrid. Geometry and the slot style recipe live in <code>js/inventory.js</code> (synced with C#).')
-      + section('Item slot grid (UixItemSlotGrid)', `Display-only sample inventory: ${SAMPLE_SLOTS} slots, ${SAMPLE_COLUMNS} columns, ${SLOT_GRID.slotSize}px slots + ${SLOT_GRID.slotPadding}px padding = ${SLOT_GRID.pitch}px pitch. Slot ${HIGHLIGHTED_SLOT + 1} highlighted, slot ${ACTIVE_SLOT + 1} active (selected), slot ${TINTED_SLOT + 1} tinted by its background colour <code>${TINT_HEX}</code> (UixSlotStyles.Tint). Hover any slot.`, slotGrid(theme))
+      + section('Item slot grid (UixItemSlotGrid)', `Display-only sample inventory: ${SAMPLE_SLOTS} slots, ${SAMPLE_COLUMNS} columns, ${SLOT_GRID.slotSize}px slots + ${SLOT_GRID.slotPadding}px padding = ${SLOT_GRID.pitch}px pitch. Slot ${HIGHLIGHTED_SLOT + 1} highlighted, slot ${ACTIVE_SLOT + 1} active (selected), slot ${TINTED_SLOT + 1} tinted by its background colour <code>${TINT_HEX}</code> (UixSlotStyles.Tint). Hover any slot.`, slotGrid())
       + section('Slot frame states (UixSlotStyles)', 'Forced states; priority selected &gt; highlighted &gt; hover &gt; normal. Borders: border / text-muted / primary (2px) / focus-ring (2px).', slotStates())
+      + section(`Bag-tinted slots (style class ${SLOT_TINTED_CLASS})`, `A slot with its own colour (ItemSlot.HexBackgroundColor: bags, quiver, gear hint) keeps the themed well; the colour is composited over the fill at ${pct(SLOT_STYLE.backgroundTintAmount)} plus a ${SLOT_STYLE.tintBorderWidth}px accent over the border at ${pct(SLOT_STYLE.tintBorderAmount)} (hover ${pct(SLOT_STYLE.tintHoverBorderAmount)}; highlighted / selected keep their emphasis border). States per row: normal, hover, highlighted, selected. Export the <code>.uix-slot__tint</code> overlay to restyle <code>${SLOT_TINTED_CLASS}</code>: only its fill / border alpha (strengths) and border width are used, the colour comes from each slot.`, slotTints())
       + section('Hotbar (UixHotbarStyles / UixHotbarLayout)', `Static preview: offhand, ${g.offhandGap}px skill-item gap, ${HOTBAR_LAYOUT.hotbarSlotCount} slots, slot ${HOTBAR_ACTIVE + 1} active; panel = raised surface, radius lg, elevation 3, ${HOTBAR_LAYOUT.panelPadding}px padding. Backpack slots omitted (they sit at the far right of the ${HOTBAR_LAYOUT.vanillaBarWidth}px bar).`, hotbar())
       + section('Choice grid (UixChoiceGrid)', 'Colour swatches (22px, gap 6) and glyphs (30px, gap 4) like the waypoint dialogs. Arrows move, Home / End jump, Enter / Space / click choose. Glyphs here are stand-ins for the game\'s waypoint icons.',
         `<div class="pg-grid-2"><div class="pg-stack"><span class="uix-field__label">Colour</span>${choiceGrid('color')}</div><div class="pg-stack"><span class="uix-field__label">Icon</span>${choiceGrid('icon')}</div></div>`)

@@ -2,7 +2,7 @@
 // Chrome DevTools Protocol with Node's built-in WebSocket (Node 20: run with --experimental-websocket; Node 22+: no flag).
 //
 //   node --experimental-websocket playground/dev/style-roundtrip.mjs [--base http://localhost:5174] [--out <dir>]
-//        [--fixtures <dir>] [--themes default,ember-ash,rustbound,grave-moss] [--edge <msedge.exe>]
+//        [--fixtures <dir>] [--themes default,ember-ash,rustbound,grave-moss,ash-blood] [--edge <msedge.exe>]
 //
 // Needs the playground server running (playground/serve.ps1). Per theme preset it
 //   - writes every exported style document (exactly the exporter's serializeStyleDocument text) to
@@ -26,7 +26,7 @@ const arg = (name, fallback) => {
 const BASE = arg('base', 'http://localhost:5174');
 const OUT = path.resolve(arg('out', path.join(os.tmpdir(), 'betteruix-style-check')));
 const FIXTURES = path.resolve(arg('fixtures', path.join(repo, 'BetterUIX.Tests', 'Fixtures', 'StyleExport')));
-const THEMES = arg('themes', 'default,ember-ash,rustbound,grave-moss').split(',');
+const THEMES = arg('themes', 'default,ember-ash,rustbound,grave-moss,ash-blood').split(',');
 const EDGE = arg('edge', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe');
 const QUERY = arg('query', ''); // extra page query, e.g. bgorigin=border-box (diagnostic re-render variant)
 const WRITE_FIXTURES = !process.argv.includes('--no-fixtures');

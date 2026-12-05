@@ -125,6 +125,286 @@ public static class UixThemeConfigJson
         return sb.ToString();
     }
 
+    /// <summary>
+    /// The config text with its preset set to <paramref name="presetId"/> (canonical id), for saving a preset chosen in
+    /// game. Edits the text in place so comments, formatting and token overrides survive: every top-level
+    /// <c>"preset"</c> value (key matched case-insensitively, any value kind) is replaced, or <c>"preset"</c> is inserted as
+    /// the first member when absent. Blank text gives <see cref="NewFileText"/>. Returns null when the text cannot be edited
+    /// safely (not a single JSON object, unterminated string / comment, or the edit would not parse back to the preset):
+    /// the caller then leaves the file alone. The result equals <paramref name="json"/> when nothing needs to change, so
+    /// <c>result is not null &amp;&amp; result != json</c> is the "write the file" decision. Throws
+    /// <see cref="ArgumentException"/> for an unknown preset id.
+    /// </summary>
+    public static string? WithPreset(string? json, string presetId)
+    {
+        UixThemePreset preset = UixThemePresets.Get(presetId);
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return NewFileText(preset.Id);
+        }
+        if (!TryScanTopLevel(json, out int openBrace, out List<(int Start, int End)> values, out bool hasMembers))
+        {
+            return null;
+        }
+        string literal = "\"" + preset.Id + "\"";
+        string result;
+        if (values.Count > 0)
+        {
+            var sb = new StringBuilder(json);
+            for (int i = values.Count - 1; i >= 0; i--)
+            {
+                (int start, int end) = values[i];
+                sb.Remove(start, end - start).Insert(start, literal);
+            }
+            result = sb.ToString();
+        }
+        else
+        {
+            string newline = json.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+            string member = $"{newline}  \"{PresetKey}\": {literal}";
+            result = json.Insert(openBrace + 1, hasMembers ? member + "," : member + newline);
+        }
+        return ParsesToPreset(result, preset) ? result : null;
+    }
+
+    private static bool ParsesToPreset(string text, UixThemePreset preset)
+    {
+        try
+        {
+            JsonObject? root = UixThemeJson.ParseObject(text);
+            if (root is null || UixThemeJson.FindKey(root, PresetKey) is null)
+            {
+                return false;
+            }
+            (UixThemePreset resolved, string? warning) = ResolveFromFile(root, UixThemePresets.Default);
+            return warning is null && ReferenceEquals(resolved, preset);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Scans JSON-with-comments text for its single top-level object: the index of its '{', the value spans of every
+    /// top-level <c>"preset"</c> member, and whether the object has any member. False when the text is not exactly one
+    /// object (plus whitespace / comments) or a string / comment is unterminated.
+    /// </summary>
+    private static bool TryScanTopLevel(string text, out int openBrace, out List<(int Start, int End)> presetValues, out bool hasMembers)
+    {
+        openBrace = -1;
+        presetValues = new List<(int Start, int End)>();
+        hasMembers = false;
+        int depth = 0;
+        bool expectKey = false;
+        int i = 0;
+        int n = text.Length;
+        while (i < n)
+        {
+            int afterComment = SkipComment(text, i);
+            if (afterComment < 0)
+            {
+                return false;
+            }
+            if (afterComment != i)
+            {
+                i = afterComment;
+                continue;
+            }
+            char ch = text[i];
+            if (ch == '"')
+            {
+                int end = StringEnd(text, i);
+                if (end < 0)
+                {
+                    return false;
+                }
+                if (depth == 1 && expectKey)
+                {
+                    hasMembers = true;
+                    expectKey = false;
+                    int colon = SkipTrivia(text, end);
+                    if (colon < 0 || colon >= n || text[colon] != ':')
+                    {
+                        return false;
+                    }
+                    string key = text.Substring(i + 1, end - i - 2);
+                    if (string.Equals(key, PresetKey, StringComparison.OrdinalIgnoreCase))
+                    {
+                        int valueStart = SkipTrivia(text, colon + 1);
+                        int valueEnd = valueStart < 0 || valueStart >= n ? -1 : ValueEnd(text, valueStart);
+                        if (valueEnd < 0)
+                        {
+                            return false;
+                        }
+                        presetValues.Add((valueStart, valueEnd));
+                        i = valueEnd;
+                    }
+                    else
+                    {
+                        i = colon + 1;
+                    }
+                    continue;
+                }
+                if (depth == 0)
+                {
+                    return false;
+                }
+                i = end;
+                continue;
+            }
+            switch (ch)
+            {
+                case '{' or '[':
+                    if (depth == 0)
+                    {
+                        if (ch != '{' || openBrace >= 0)
+                        {
+                            return false;
+                        }
+                        openBrace = i;
+                        expectKey = true;
+                    }
+                    depth++;
+                    break;
+                case '}' or ']':
+                    depth--;
+                    if (depth < 0)
+                    {
+                        return false;
+                    }
+                    expectKey = false;
+                    break;
+                case ',' when depth == 1:
+                    expectKey = true;
+                    break;
+                default:
+                    if (!char.IsWhiteSpace(ch) && (depth == 0 || (depth == 1 && expectKey)))
+                    {
+                        return false;
+                    }
+                    break;
+            }
+            i++;
+        }
+        return openBrace >= 0 && depth == 0;
+    }
+
+    /// <summary>Index after a comment starting at <paramref name="i"/>; <paramref name="i"/> when none starts there; -1 when unterminated.</summary>
+    private static int SkipComment(string text, int i)
+    {
+        if (text[i] != '/' || i + 1 >= text.Length)
+        {
+            return i;
+        }
+        if (text[i + 1] == '/')
+        {
+            int newline = text.IndexOf('\n', i + 2);
+            return newline < 0 ? text.Length : newline + 1;
+        }
+        if (text[i + 1] == '*')
+        {
+            int close = text.IndexOf("*/", i + 2, StringComparison.Ordinal);
+            return close < 0 ? -1 : close + 2;
+        }
+        return i;
+    }
+
+    /// <summary>Index of the first character at or after <paramref name="i"/> that is not whitespace or a comment; -1 on an unterminated comment.</summary>
+    private static int SkipTrivia(string text, int i)
+    {
+        while (i < text.Length)
+        {
+            if (char.IsWhiteSpace(text[i]))
+            {
+                i++;
+                continue;
+            }
+            int after = SkipComment(text, i);
+            if (after < 0)
+            {
+                return -1;
+            }
+            if (after == i)
+            {
+                return i;
+            }
+            i = after;
+        }
+        return i;
+    }
+
+    /// <summary>Index after the closing quote of the string starting at <paramref name="start"/>; -1 when unterminated.</summary>
+    private static int StringEnd(string text, int start)
+    {
+        for (int j = start + 1; j < text.Length; j++)
+        {
+            if (text[j] == '\\')
+            {
+                j++;
+            }
+            else if (text[j] == '"')
+            {
+                return j + 1;
+            }
+        }
+        return -1;
+    }
+
+    /// <summary>Index after the JSON value starting at <paramref name="start"/> (string, object / array, or literal); -1 when malformed.</summary>
+    private static int ValueEnd(string text, int start)
+    {
+        char first = text[start];
+        if (first == '"')
+        {
+            return StringEnd(text, start);
+        }
+        if (first is '{' or '[')
+        {
+            int depth = 0;
+            int i = start;
+            while (i < text.Length)
+            {
+                int afterComment = SkipComment(text, i);
+                if (afterComment < 0)
+                {
+                    return -1;
+                }
+                if (afterComment != i)
+                {
+                    i = afterComment;
+                    continue;
+                }
+                char ch = text[i];
+                if (ch == '"')
+                {
+                    i = StringEnd(text, i);
+                    if (i < 0)
+                    {
+                        return -1;
+                    }
+                    continue;
+                }
+                if (ch is '{' or '[')
+                {
+                    depth++;
+                }
+                else if ((ch is '}' or ']') && --depth == 0)
+                {
+                    return i + 1;
+                }
+                i++;
+            }
+            return -1;
+        }
+        int end = start;
+        while (end < text.Length && !char.IsWhiteSpace(text[end]) && text[end] is not (',' or '}' or ']' or '/'))
+        {
+            end++;
+        }
+        return end == start ? -1 : end;
+    }
+
     private static (UixThemePreset Preset, string? Warning) ResolveFromFile(JsonObject? root, UixThemePreset fallback)
     {
         string? key = root is null ? null : UixThemeJson.FindKey(root, PresetKey);

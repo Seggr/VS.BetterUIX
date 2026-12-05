@@ -18,7 +18,8 @@ namespace BetterUIX.Vanilla;
 /// the raw colour, bypassing the bridged <c>GuiStyle.DialogSlotBackColor</c>. A TRANSPILER on the private
 /// <c>GuiElementItemSlotGridBase.DrawSlotBackgrounds(ItemSlot, double, double, double)</c> replaces its single
 /// <c>ColorUtil.Hex2Doubles(hex)</c> call with <see cref="MapHex"/>, which returns
-/// <see cref="UixSlotStyles.VanillaSlotTint"/> (themed well mixed 45 % toward the colour, well alpha) while a runtime runs and
+/// <see cref="UixSlotStyles.VanillaSlotTint"/> (the colour composited over the themed well at the fill strength of the
+/// <c>slot.tinted</c> style class, 12 % by default) while a runtime runs and
 /// <see cref="Controls.Vanilla.UixVanillaUiConfig.RestyleSlotTints"/> is on; vanilla's parsing otherwise (and for BetterUIX's
 /// own <see cref="UixItemSlotGrid"/>, which draws its slots itself). Vanilla caches the textures per element, so a theme change
 /// drops them (<see cref="InvalidateTints"/>) before the dialog is recomposed.

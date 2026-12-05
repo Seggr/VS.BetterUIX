@@ -7,6 +7,7 @@ using BetterUIX.Showcase;
 using BetterUIX.Vanilla;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.API.Config;
 
 namespace BetterUIX;
 
@@ -75,6 +76,55 @@ public sealed class BetterUixModSystem : ModSystem
         api.Input.RegisterHotKey(ShowcaseHotkey, "BetterUIX: toggle showcase", GlKeys.U, HotkeyType.GUIOrOtherControls,
             ctrlPressed: true, shiftPressed: true);
         api.Input.SetHotKeyHandler(ShowcaseHotkey, _ => ToggleShowcase());
+
+        RegisterThemeCommand(api);
+    }
+
+    /// <summary>
+    /// <c>.uixtheme</c> lists the presets; <c>.uixtheme &lt;id or name&gt;</c> switches live and saves the preset (same path as
+    /// the settings window's Theme row). The switch runs on the next tick, outside the chat dialog's input handling.
+    /// </summary>
+    private void RegisterThemeCommand(ICoreClientAPI api)
+    {
+        api.ChatCommands.Create("uixtheme")
+            .WithDescription(Lang.Get("betteruix:command-uixtheme-desc"))
+            .WithArgs(api.ChatCommands.Parsers.OptionalAll("preset"))
+            .HandleWith(args =>
+            {
+                ThemeHost? host = themeHost;
+                string? query = (args.Parsers[0].GetValue() as string)?.Trim();
+                if (host is null)
+                {
+                    return TextCommandResult.Error("BetterUIX theme is not loaded.");
+                }
+                if (string.IsNullOrEmpty(query))
+                {
+                    return TextCommandResult.Success(Lang.Get("betteruix:command-uixtheme-list") + "\n"
+                        + string.Join("\n", UixThemePresets.ListLines(host.Preset.Id)));
+                }
+                if (!UixThemePresets.TryFind(query, out UixThemePreset preset))
+                {
+                    return TextCommandResult.Error(Lang.Get("betteruix:command-uixtheme-unknown", query, string.Join(", ", UixThemePresets.Ids)));
+                }
+                api.Event.EnqueueMainThreadTask(() =>
+                {
+                    bool ok;
+                    try
+                    {
+                        ok = host.SelectAndSave(preset.Id, "command .uixtheme");
+                    }
+                    catch (Exception ex)
+                    {
+                        api.Logger.Error("[BetterUIX] Switching the theme preset to '{0}' failed: {1}", preset.Id, ex);
+                        ok = false;
+                    }
+                    if (!ok)
+                    {
+                        api.ShowChatMessage(Lang.Get("betteruix:command-uixtheme-failed", preset.Id));
+                    }
+                }, "betteruix-command-theme");
+                return TextCommandResult.Success(Lang.Get("betteruix:command-uixtheme-done", preset.Label));
+            });
     }
 
     private static void VerifyFont(ILogger logger, string family)

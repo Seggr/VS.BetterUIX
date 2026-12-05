@@ -36,6 +36,7 @@
   -->
   <ItemGroup>
     <EmbeddedResource Include="..\playground\themes\ember-ash.json" LogicalName="BetterUIX.Controls.Theme.Presets.ember-ash.json" Link="Theme\Presets\ember-ash.json" />
+    <EmbeddedResource Include="..\playground\themes\ash-blood.json" LogicalName="BetterUIX.Controls.Theme.Presets.ash-blood.json" Link="Theme\Presets\ash-blood.json" />
   </ItemGroup>
 
 </Project>

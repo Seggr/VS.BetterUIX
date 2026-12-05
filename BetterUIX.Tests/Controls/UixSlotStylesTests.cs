@@ -20,7 +20,12 @@ public class UixSlotStylesTests
     public void Constants()
     {
         Assert.Equal(2f, UixSlotStyles.EmphasisBorderWidth);
-        Assert.Equal(0.45f, UixSlotStyles.BackgroundTintAmount);
+        Assert.Equal(0.12f, UixSlotStyles.BackgroundTintAmount);
+        Assert.Equal(0.55f, UixSlotStyles.TintBorderAmount);
+        Assert.Equal(0.7f, UixSlotStyles.TintHoverBorderAmount);
+        Assert.Equal(1f, UixSlotStyles.TintBorderWidth);
+        Assert.Equal(0.5f, UixSlotStyles.TintDisabledFactor);
+        Assert.Equal("slot.tinted", UixSlotStyles.TintedClass);
         Assert.Equal(0.85f, UixSlotStyles.WellAlpha);
     }
 
@@ -146,16 +151,25 @@ public class UixSlotStylesTests
     [MemberData(nameof(AllStates))]
     public void Tint_MixesFillsTowardColourKeepingAlpha(UixSlotState state)
     {
+        // Default normal layer: both fill stops composited at 12 %, the border at 55 % (accent), width >= 1.
         UixVisual v = UixSlotStyles.Resolve(Theme, state);
         UixColor bg = UixColor.FromHex("#3366cc");
 
         UixVisual tinted = UixSlotStyles.Tint(v, bg);
 
-        Assert.Equal(v.FillFrom.Mix(bg, 0.45f), tinted.FillFrom);
-        Assert.Equal(v.FillTo.Mix(bg, 0.45f), tinted.FillTo);
-        Assert.Equal(v.FillFrom.A, tinted.FillFrom.A);
-        Assert.Equal(v.FillTo.A, tinted.FillTo.A);
-        Assert.Equal(v with { FillFrom = tinted.FillFrom, FillTo = tinted.FillTo }, tinted);
+        Assert.Equal(UixSlotStyles.TintColor(v.FillFrom, bg, 0.12f), tinted.FillFrom);
+        Assert.Equal(UixSlotStyles.TintColor(v.FillTo, bg, 0.12f), tinted.FillTo);
+        Assert.Equal(UixSlotStyles.TintColor(v.BorderColor, bg, 0.55f), tinted.BorderColor);
+        Assert.Equal(0.12f + v.FillFrom.A * 0.88f, tinted.FillFrom.A, 5);
+        Assert.Equal(0.12f + v.FillTo.A * 0.88f, tinted.FillTo.A, 5);
+        Assert.Equal(Math.Max(v.BorderWidth, 1f), tinted.BorderWidth);
+        Assert.Equal(v with
+        {
+            FillFrom = tinted.FillFrom,
+            FillTo = tinted.FillTo,
+            BorderColor = tinted.BorderColor,
+            BorderWidth = tinted.BorderWidth,
+        }, tinted);
     }
 
     [Fact]
@@ -171,8 +185,222 @@ public class UixSlotStylesTests
     {
         var v = new UixVisual().WithFill(new UixColor(0f, 0f, 0f, 0.5f));
         UixVisual tinted = UixSlotStyles.Tint(v, new UixColor(1f, 1f, 1f, 1f));
-        Assert.Equal(new UixColor(0.45f, 0.45f, 0.45f, 0.5f), tinted.FillFrom);
-        Assert.Equal(new UixColor(0.45f, 0.45f, 0.45f, 0.5f), tinted.FillTo);
+        AssertColor(new UixColor(0.2142857f, 0.2142857f, 0.2142857f, 0.56f), tinted.FillFrom);
+        AssertColor(new UixColor(0.2142857f, 0.2142857f, 0.2142857f, 0.56f), tinted.FillTo);
+        // Transparent default border: the accent is the colour at 55 %; width grows 0 -> 1.
+        AssertColor(new UixColor(1f, 1f, 1f, 0.55f), tinted.BorderColor);
+        Assert.Equal(1f, tinted.BorderWidth);
+    }
+
+    private static void AssertColor(UixColor expected, UixColor actual, int precision = 5)
+    {
+        Assert.Equal(expected.R, actual.R, precision);
+        Assert.Equal(expected.G, actual.G, precision);
+        Assert.Equal(expected.B, actual.B, precision);
+        Assert.Equal(expected.A, actual.A, precision);
+    }
+
+    private static readonly UixVisual BlackFrame =
+        new UixVisual { BorderColor = new UixColor(0f, 0f, 0f, 1f), BorderWidth = 1f }.WithFill(new UixColor(0f, 0f, 0f, 1f));
+
+    // ---------- TintColor ----------
+
+    [Fact]
+    public void TintColor_OpaqueBlack_White12()
+        => AssertColor(new UixColor(0.12f, 0.12f, 0.12f, 1f), UixSlotStyles.TintColor(new UixColor(0f, 0f, 0f, 1f), UixColor.White, 0.12f));
+
+    [Fact]
+    public void TintColor_HalfAlphaBase_SourceOver()
+        => AssertColor(new UixColor(0.2142857f, 0.2142857f, 0.2142857f, 0.56f),
+            UixSlotStyles.TintColor(new UixColor(0f, 0f, 0f, 0.5f), UixColor.White, 0.12f));
+
+    [Fact]
+    public void TintColor_WellAlphaBase_SourceOver()
+        => AssertColor(new UixColor(0.13824885f, 0.13824885f, 0.13824885f, 0.86800003f),
+            UixSlotStyles.TintColor(new UixColor(0f, 0f, 0f, 0.85f), UixColor.White, 0.12f));
+
+    [Fact]
+    public void TintColor_TransparentBase_IsTintAtAmount()
+        => AssertColor(new UixColor(1f, 0f, 0f, 0.12f), UixSlotStyles.TintColor(UixColor.Transparent, new UixColor(1f, 0f, 0f, 1f), 0.12f));
+
+    [Fact]
+    public void TintColor_OutOfRangeTintChannels_Clamped()
+        => AssertColor(new UixColor(0.5f, 0f, 0.25f, 1f),
+            UixSlotStyles.TintColor(new UixColor(0f, 0f, 0f, 1f), new UixColor(2f, -1f, 0.5f, 7f), 0.5f));
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(-1f)]
+    [InlineData(float.NaN)]
+    public void TintColor_NonPositiveOrNaNAmount_BaseExact(float amount)
+    {
+        var baseColor = new UixColor(0.1f, 0.2f, 0.3f, 0.4f);
+        Assert.Equal(baseColor, UixSlotStyles.TintColor(baseColor, UixColor.FromHex("#74ffca"), amount));
+    }
+
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(2f)]
+    public void TintColor_FullOrMoreAmount_OpaqueTint(float amount)
+    {
+        UixColor tint = UixColor.FromHex("#b3975b");
+        AssertColor(tint.WithAlpha(1f), UixSlotStyles.TintColor(new UixColor(0.1f, 0.2f, 0.3f, 0.4f), tint, amount));
+    }
+
+    [Fact]
+    public void TintColor_TintAlphaIgnored()
+    {
+        var baseColor = new UixColor(0.1f, 0.2f, 0.3f, 0.85f);
+        UixColor tint = UixColor.FromHex("#5fbed4");
+        Assert.Equal(UixSlotStyles.TintColor(baseColor, tint, 0.12f), UixSlotStyles.TintColor(baseColor, tint.WithAlpha(0f), 0.12f));
+    }
+
+    [Theory]
+    [InlineData("#000000", "#ffffff", 0.12f)]
+    [InlineData("#1a2b3c", "#74ffca", 0.12f)]
+    [InlineData("#808080", "#c2ffe8", 0.55f)]
+    [InlineData("#ffffff", "#b3975b", 0.7f)]
+    [InlineData("#203040", "#5fbed4", 0.3f)]
+    public void TintColor_OpaqueBase_EqualsMix(string baseHex, string tintHex, float amount)
+    {
+        UixColor baseColor = UixColor.FromHex(baseHex);
+        UixColor tint = UixColor.FromHex(tintHex);
+        UixColor expected = baseColor.Mix(tint, amount);
+        UixColor actual = UixSlotStyles.TintColor(baseColor, tint, amount);
+        Assert.Equal(expected.R, actual.R, 1e-6f);
+        Assert.Equal(expected.G, actual.G, 1e-6f);
+        Assert.Equal(expected.B, actual.B, 1e-6f);
+        Assert.Equal(expected.A, actual.A, 1e-6f);
+    }
+
+    // ---------- Tinted (slot.tinted defaults) / TintStateFor ----------
+
+    [Theory]
+    [MemberData(nameof(PresetIds))]
+    public void Tinted_DefaultLayers_EveryPreset(string presetId)
+    {
+        UixStateStyles s = UixSlotStyles.Tinted(UixThemePresets.Get(presetId).Theme);
+
+        Assert.Equal(0.12f, s.Normal.FillFrom.A, 5);
+        Assert.Equal(0.12f, s.Normal.FillTo.A, 5);
+        Assert.Equal(0.55f, s.Normal.BorderColor.A, 5);
+        Assert.Equal(1f, s.Normal.BorderWidth);
+
+        Assert.Equal(0.12f, s.Hover.FillFrom.A, 5);
+        Assert.Equal(0.7f, s.Hover.BorderColor.A, 5);
+
+        Assert.Equal(0f, s.Active.BorderColor.A);
+        Assert.Equal(0.12f, s.Active.FillFrom.A, 5);
+        Assert.Equal(0.12f, s.Active.FillTo.A, 5);
+
+        Assert.Equal(0.06f, s.Disabled.FillFrom.A, 5);
+        Assert.Equal(0.06f, s.Disabled.FillTo.A, 5);
+        Assert.Equal(0.275f, s.Disabled.BorderColor.A, 5);
+    }
+
+    [Fact]
+    public void Tinted_NullThemeThrows()
+    {
+        Assert.Throws<ArgumentNullException>(() => UixSlotStyles.Tinted(null!));
+    }
+
+    [Theory]
+    [InlineData(UixSlotState.Normal, UixInteractionState.Normal)]
+    [InlineData(UixSlotState.Hover, UixInteractionState.Hover)]
+    [InlineData(UixSlotState.Highlighted, UixInteractionState.Active)]
+    [InlineData(UixSlotState.Selected, UixInteractionState.Active)]
+    public void TintStateFor_MapsSlotStates(UixSlotState slot, UixInteractionState expected)
+    {
+        Assert.Equal(expected, UixSlotStyles.TintStateFor(slot));
+    }
+
+    // ---------- Tint with a style layer ----------
+
+    [Fact]
+    public void TintLayer_Normal_FillAndAccent()
+    {
+        UixVisual t = UixSlotStyles.Tint(BlackFrame, UixColor.White, UixSlotStyles.Tinted(Theme).Normal);
+        AssertColor(new UixColor(0.12f, 0.12f, 0.12f, 1f), t.FillFrom);
+        AssertColor(new UixColor(0.12f, 0.12f, 0.12f, 1f), t.FillTo);
+        AssertColor(new UixColor(0.55f, 0.55f, 0.55f, 1f), t.BorderColor);
+        Assert.Equal(1f, t.BorderWidth);
+    }
+
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(2f)]
+    public void TintLayer_Active_BorderAndWidthUnchanged(float width)
+    {
+        UixVisual frame = BlackFrame with { BorderWidth = width };
+        UixVisual t = UixSlotStyles.Tint(frame, UixColor.White, UixSlotStyles.Tinted(Theme).Active);
+        Assert.Equal(frame.BorderColor, t.BorderColor);
+        Assert.Equal(width, t.BorderWidth);
+        AssertColor(new UixColor(0.12f, 0.12f, 0.12f, 1f), t.FillFrom);
+    }
+
+    [Fact]
+    public void TintLayer_WiderLayerBorder_Grows()
+    {
+        UixVisual layer = UixSlotStyles.Tinted(Theme).Normal with { BorderWidth = 3f };
+        Assert.Equal(3f, UixSlotStyles.Tint(BlackFrame, UixColor.White, layer).BorderWidth);
+    }
+
+    [Fact]
+    public void TintLayer_NarrowerLayerBorder_KeepsFrameWidth()
+    {
+        UixVisual frame = BlackFrame with { BorderWidth = 2f };
+        Assert.Equal(2f, UixSlotStyles.Tint(frame, UixColor.White, UixSlotStyles.Tinted(Theme).Normal).BorderWidth);
+    }
+
+    [Fact]
+    public void TintLayer_HalfOpacity_HalvesStrengths()
+    {
+        UixVisual layer = UixSlotStyles.Tinted(Theme).Normal with { Opacity = 0.5f };
+        UixVisual t = UixSlotStyles.Tint(BlackFrame, UixColor.White, layer);
+        AssertColor(new UixColor(0.06f, 0.06f, 0.06f, 1f), t.FillFrom);
+        AssertColor(new UixColor(0.06f, 0.06f, 0.06f, 1f), t.FillTo);
+        AssertColor(new UixColor(0.275f, 0.275f, 0.275f, 1f), t.BorderColor);
+    }
+
+    [Fact]
+    public void TintLayer_NaNOpacity_VisualUnchanged()
+    {
+        UixVisual layer = UixSlotStyles.Tinted(Theme).Normal with { Opacity = float.NaN, BorderWidth = 3f };
+        Assert.Equal(BlackFrame, UixSlotStyles.Tint(BlackFrame, UixColor.White, layer));
+    }
+
+    [Fact]
+    public void TintLayer_KeepsNonColourProperties()
+    {
+        UixVisual frame = BlackFrame with
+        {
+            Radius = 5f,
+            TextColor = UixColor.FromHex("#123456"),
+            GradientAngle = 90f,
+            Opacity = 0.4f,
+            Elevation = 2f,
+            OffsetY = -1f,
+        };
+        UixVisual t = UixSlotStyles.Tint(frame, UixColor.FromHex("#74ffca"), UixSlotStyles.Tinted(Theme).Hover);
+        Assert.Equal(5f, t.Radius);
+        Assert.Equal(frame.TextColor, t.TextColor);
+        Assert.Equal(90f, t.GradientAngle);
+        Assert.Equal(0.4f, t.Opacity);
+        Assert.Equal(2f, t.Elevation);
+        Assert.Equal(-1f, t.OffsetY);
+    }
+
+    [Theory]
+    [MemberData(nameof(PresetIds))]
+    public void Tint_TwoArg_EqualsDefaultNormalLayer(string presetId)
+    {
+        UixTheme theme = UixThemePresets.Get(presetId).Theme;
+        UixColor bag = UixColor.FromHex("#74ffca");
+        foreach (UixSlotState state in Enum.GetValues<UixSlotState>())
+        {
+            UixVisual v = UixSlotStyles.Resolve(theme, state);
+            Assert.Equal(UixSlotStyles.Tint(v, bag, UixSlotStyles.Tinted(theme).Normal), UixSlotStyles.Tint(v, bag));
+        }
     }
 
     // ---------- ToShape ----------
@@ -286,8 +514,29 @@ public class UixSlotStylesTests
         UixTheme theme = UixThemePresets.Get(presetId).Theme;
         UixColor bag = UixColor.FromHex("#74ffca");
         UixColor tint = UixSlotStyles.VanillaSlotTint(theme, bag);
-        Assert.Equal(UixSlotStyles.VanillaSlotBack(theme).Mix(bag, UixSlotStyles.BackgroundTintAmount).WithAlpha(UixSlotStyles.WellAlpha), tint);
-        Assert.Equal(UixSlotStyles.WellAlpha, tint.A);
+        // Colour composited over the slot back at the normal layer's fill strength (12 %): alpha 0.12 + 0.85 x 0.88.
+        Assert.Equal(UixSlotStyles.TintColor(UixSlotStyles.VanillaSlotBack(theme), bag, UixSlotStyles.BackgroundTintAmount), tint);
+        Assert.Equal(0.868f, tint.A, 5);
+    }
+
+    [Theory]
+    [MemberData(nameof(PresetIds))]
+    public void VanillaSlotTint_EqualsTintColorAt12(string presetId)
+    {
+        UixTheme theme = UixThemePresets.Get(presetId).Theme;
+        foreach (string hex in new[] { "#74ffca", "#c2ffe8", "#b3975b", "#5fbed4", "#000000", "#ffffff" })
+        {
+            UixColor c = UixColor.FromHex(hex);
+            Assert.Equal(UixSlotStyles.TintColor(UixSlotStyles.VanillaSlotBack(theme), c, 0.12f), UixSlotStyles.VanillaSlotTint(theme, c));
+        }
+    }
+
+    [Fact]
+    public void VanillaSlotTint_BlackTheme_White_ExactNumbers()
+    {
+        var black = new UixColor(0f, 0f, 0f, 1f);
+        UixTheme theme = Theme with { Colors = Theme.Colors with { Background = black, SurfaceRaised = black } };
+        AssertColor(new UixColor(0.13824885f, 0.13824885f, 0.13824885f, 0.86800003f), UixSlotStyles.VanillaSlotTint(theme, UixColor.White));
     }
 
     [Fact]
@@ -315,20 +564,26 @@ public class UixSlotStylesTests
         {
             Assert.InRange(ch, 0f, 1f);
         }
-        // The slot colour's own alpha never leaks into the fill.
-        Assert.Equal(UixSlotStyles.WellAlpha, tint.A);
-        // Exactly 45 % of the way from the slot back toward the colour, per channel.
+        // The slot colour's own alpha never leaks into the fill: 0.12 + 0.85 x 0.88.
+        Assert.Equal(0.868f, tint.A, 5);
+        // Source-over of the colour at 12 % on the slot back, per channel.
         UixColor back = UixSlotStyles.VanillaSlotBack(Theme);
-        Assert.Equal(back.R + (color.R - back.R) * 0.45f, tint.R, 5);
-        Assert.Equal(back.G + (color.G - back.G) * 0.45f, tint.G, 5);
-        Assert.Equal(back.B + (color.B - back.B) * 0.45f, tint.B, 5);
+        float baseWeight = back.A * 0.88f;
+        float outA = 0.12f + baseWeight;
+        Assert.Equal((color.R * 0.12f + back.R * baseWeight) / outA, tint.R, 5);
+        Assert.Equal((color.G * 0.12f + back.G * baseWeight) / outA, tint.G, 5);
+        Assert.Equal((color.B * 0.12f + back.B * baseWeight) / outA, tint.B, 5);
     }
 
     [Fact]
     public void VanillaSlotTint_OutOfRangeChannels_AlphaStillWellAlpha()
     {
         UixColor tint = UixSlotStyles.VanillaSlotTint(Theme, new UixColor(2f, -1f, 0.5f, 7f));
-        Assert.Equal(UixSlotStyles.WellAlpha, tint.A);
+        Assert.Equal(0.868f, tint.A, 5);
+        foreach (float ch in new[] { tint.R, tint.G, tint.B })
+        {
+            Assert.InRange(ch, 0f, 1f);
+        }
     }
 
     [Theory]
@@ -344,7 +599,7 @@ public class UixSlotStylesTests
         Assert.NotNull(d);
         Assert.Equal(4, d!.Length);
         Assert.Equal(UixSlotStyles.VanillaSlotTint(Theme, UixColor.FromHex(hex)).ToDoubles(), d);
-        Assert.Equal(UixSlotStyles.WellAlpha, d[3], 5);
+        Assert.Equal(0.868, d[3], 5);
     }
 
     [Theory]
@@ -396,5 +651,88 @@ public class UixSlotStylesTests
         Assert.Throws<ArgumentNullException>(() => UixSlotStyles.VanillaSlotTintDoubles(null!, "#ffffff"));
         Assert.Throws<ArgumentNullException>(() => UixSlotStyles.VanillaSlotTintDoubles(null!, "bad"));
         Assert.Throws<ArgumentNullException>(() => UixSlotStyles.VanillaActiveSlot(null!));
+    }
+}
+
+[Collection(GlobalStateCollection.Name)]
+public sealed class UixSlotTintedRegistryTests : IDisposable
+{
+    public UixSlotTintedRegistryTests() => UixStyleRegistry.ResetToBuiltIns();
+
+    public void Dispose() => UixStyleRegistry.ResetToBuiltIns();
+
+    public static IEnumerable<object[]> PresetIds() => UixThemePresets.Ids.Select(id => new object[] { id });
+
+    private static UixStateStyles Custom() => new(
+        new UixVisual { BorderColor = UixColor.White.WithAlpha(0.3f), BorderWidth = 2f }.WithFill(UixColor.White.WithAlpha(0.4f)),
+        new UixVisual { BorderColor = UixColor.White.WithAlpha(0.9f), BorderWidth = 2f }.WithFill(UixColor.White.WithAlpha(0.5f)),
+        new UixVisual { BorderColor = UixColor.Transparent, BorderWidth = 1f }.WithFill(UixColor.White.WithAlpha(0.2f)),
+        new UixVisual().WithFill(UixColor.White.WithAlpha(0.1f)));
+
+    [Theory]
+    [MemberData(nameof(PresetIds))]
+    public void Registered_ResolvesToTinted_ForEveryPreset(string presetId)
+    {
+        UixTheme theme = UixThemePresets.Get(presetId).Theme;
+        Assert.True(UixStyleRegistry.TryGet("slot.tinted", out _));
+        Assert.Equal(UixSlotStyles.Tinted(theme), UixStyleRegistry.Resolve(UixSlotStyles.TintedClass, theme));
+    }
+
+    [Theory]
+    [InlineData("SLOT.TINTED")]
+    [InlineData("Slot.Tinted")]
+    [InlineData("slot.TINTED")]
+    public void CaseInsensitive(string name)
+    {
+        Assert.True(UixStyleRegistry.TryGet(name, out _));
+    }
+
+    [Theory]
+    [MemberData(nameof(PresetIds))]
+    public void TintLayer_IsTintedResolvedForTintState(string presetId)
+    {
+        UixTheme theme = UixThemePresets.Get(presetId).Theme;
+        foreach (UixSlotState s in Enum.GetValues<UixSlotState>())
+        {
+            Assert.Equal(UixSlotStyles.Tinted(theme).Resolve(UixSlotStyles.TintStateFor(s)), UixSlotStyles.TintLayer(theme, s));
+        }
+    }
+
+    [Fact]
+    public void TintLayer_NullThemeThrows()
+    {
+        Assert.Throws<ArgumentNullException>(() => UixSlotStyles.TintLayer(null!, UixSlotState.Normal));
+    }
+
+    [Fact]
+    public void CustomRegistration_TintLayerAndVanillaSlotTintFollow()
+    {
+        UixTheme theme = UixDefaultTheme.Dark;
+        UixColor bag = UixColor.FromHex("#74ffca");
+        try
+        {
+            UixStyleRegistry.Register("slot.tinted", _ => Custom());
+            UixStateStyles custom = Custom();
+            Assert.Equal(custom.Normal, UixSlotStyles.TintLayer(theme, UixSlotState.Normal));
+            Assert.Equal(custom.Hover, UixSlotStyles.TintLayer(theme, UixSlotState.Hover));
+            Assert.Equal(custom.Active, UixSlotStyles.TintLayer(theme, UixSlotState.Highlighted));
+            Assert.Equal(custom.Active, UixSlotStyles.TintLayer(theme, UixSlotState.Selected));
+            Assert.Equal(UixSlotStyles.TintColor(UixSlotStyles.VanillaSlotBack(theme), bag, 0.4f), UixSlotStyles.VanillaSlotTint(theme, bag));
+        }
+        finally
+        {
+            UixStyleRegistry.ResetToBuiltIns();
+        }
+        Assert.Equal(UixSlotStyles.TintColor(UixSlotStyles.VanillaSlotBack(theme), bag, 0.12f), UixSlotStyles.VanillaSlotTint(theme, bag));
+    }
+
+    [Fact]
+    public void SurvivesResetToBuiltIns()
+    {
+        UixTheme theme = UixDefaultTheme.Dark;
+        UixStyleRegistry.Register("slot.tinted", _ => Custom());
+        UixStyleRegistry.ResetToBuiltIns();
+        Assert.True(UixStyleRegistry.TryGet("slot.tinted", out _));
+        Assert.Equal(UixSlotStyles.Tinted(theme), UixStyleRegistry.Resolve("slot.tinted", theme));
     }
 }

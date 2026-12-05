@@ -404,6 +404,24 @@ public class InterfacesPlaygroundJsSyncTests
     }
 
     [Fact]
+    public void CharacterEnvironment_MatchesUixCharacterEnvironmentLayout()
+    {
+        AssertConstBlock("CHARACTER_ENVIRONMENT", typeof(UixCharacterEnvironmentLayout), 7);
+    }
+
+    [Fact]
+    public void NutritionBar_MatchesUixNutritionBarLayout()
+    {
+        AssertConstBlock("NUTRITION_BAR", typeof(UixNutritionBarLayout), 8);
+    }
+
+    [Fact]
+    public void NutritionBarStyle_MatchesUixNutritionBarStyles()
+    {
+        AssertConstBlock("NUTRITION_BAR_STYLE", typeof(UixNutritionBarStyles), 7);
+    }
+
+    [Fact]
     public void DeathScreen_MatchesUixDeathScreenLayout()
     {
         AssertConstBlock("DEATH_SCREEN", typeof(UixDeathScreenLayout), 8);
@@ -526,6 +544,7 @@ public class InterfacesPlaygroundJsSyncTests
             "SETTINGS_WINDOW", "HOTKEY_INPUT", "TEXT_DIALOG", "HANDBOOK", "FLAT_LIST", "FLAT_LIST_STYLE",
             "CHARACTER_CREATION", "VTML_COLORS", "NPC_DIALOGUE", "SYSTEM_DIALOGS", "TRADER", "CHAT",
             "CREATIVE_INVENTORY", "CREATIVE_TOOLS", "JSON_DIALOG", "SPAWNER", "VANILLA_CONTROLS",
+            "CHARACTER_ENVIRONMENT", "NUTRITION_BAR", "NUTRITION_BAR_STYLE",
         };
         string[] blocks = Regex.Matches(ReadInterfacesJs(), @"(?m)^export\s+const\s+(?<name>[A-Z][A-Z0-9_]*)\s*=\s*\{")
             .Select(m => m.Groups["name"].Value).ToArray();

@@ -84,7 +84,7 @@ public sealed class TokensView : IShowcaseView
         UixThemePreset active = context.Preset;
         y = t.Header(composer, $"Theme preset: {active.Label}", 0, y, width);
         y = t.Hint(composer, $"preset \"{active.Id}\" · theme name \"{context.Theme.Name}\". Switching here lasts for this session; "
-            + "set \"preset\" in ModConfig/betteruix-theme.json to keep it.", 0, y, width) + ShowcaseText.HintGap;
+            + "pick it in Settings > Interface > Theme (or .uixtheme <id>) to keep it.", 0, y, width) + ShowcaseText.HintGap;
         IReadOnlyList<UixThemePreset> presets = UixThemePresets.All;
         string[] labels = presets.Select(p => p.Label).ToArray();
         int selected = Math.Max(0, presets.ToList().FindIndex(p => ReferenceEquals(p, active)));

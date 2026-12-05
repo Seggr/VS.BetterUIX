@@ -22,10 +22,13 @@
 //   INVENTORY_DIALOG  <- UixInventoryDialogLayout        (survival inventory: backpack, crafting grid, placement offsets)
 //   CHARACTER_DIALOG  <- UixCharacterDialogLayout        (character window: compact tabs, columns, preview well, mod tab area)
 //   CHARACTER_STATS_DRAWER <- UixCharacterStatsDrawerLayout (character window's stats drawer + toggle tab; numeric consts)
+//   CHARACTER_ENVIRONMENT <- UixCharacterEnvironmentLayout (environment strip merged into the character window)
 //   DEATH_SCREEN      <- UixDeathScreenLayout            (death screen card)
 //   HUD_PANEL         <- UixHudPanelStyles               (batch 2: restyled AddGameOverlay / UixHudPanel)
 //   HUD_STATBAR       <- UixStatbarLayout                (batch 2: restyled GuiElementStatbar geometry + flash timing)
 //   HUD_STATBAR_STYLE <- UixStatbarStyles                (batch 2: stat bar paint)
+//   NUTRITION_BAR     <- UixNutritionBarLayout           (HUD nutrition bar under the satiety bar: strip, hover, tooltip)
+//   NUTRITION_BAR_STYLE <- UixNutritionBarStyles         (nutrition.* style class defaults: theme mixes)
 //   ITEM_TOOLTIP      <- UixItemTooltipLayout            (batch 2: restyled GuiElementItemstackInfo well + card elevation)
 //   KEY_HINT          <- UixKeyHintLayout                (batch 2: key chips + interaction help pills)
 //   INGAME_ERROR      <- UixIngameErrorLayout            (batch 2: in-game error toast)
@@ -42,7 +45,7 @@
 // The functions below are ports of the matching C# methods (same formulas and literals); they are not sync-tested.
 
 import * as C from './color.js';
-import { SLOT_STYLE } from './inventory.js';
+import { SLOT_STYLE, slotTintColor } from './inventory.js';
 
 export const DIALOG_SHELL = {
   padding: 10,
@@ -126,6 +129,27 @@ export const HUD_STATBAR_STYLE = {
   flashRingWidth: 2,
   flashGlowAlpha: 0.7,
   flashGlowBlur: 12,
+};
+
+export const NUTRITION_BAR = {
+  categoryCount: 5,
+  thickness: 3,
+  minThickness: 2,
+  gap: 0,
+  hoverExtra: 4,
+  tooltipMouseOffset: 16,
+  tooltipGap: 8,
+  tooltipPadding: 6,
+};
+
+export const NUTRITION_BAR_STYLE = {
+  fruitPrimaryMix: 0.35,
+  grainLighten: 0.35,
+  proteinWarningMix: 0.3,
+  proteinDarken: 0.25,
+  dairyLighten: 0.6,
+  trackAlpha: 0.78,
+  tooltipElevation: 2,
 };
 
 export const ITEM_TOOLTIP = {
@@ -309,6 +333,16 @@ export const CHARACTER_STATS_DRAWER = {
   columnGap: 8,
   toggleWidth: 14,
   toggleHeight: 48,
+};
+
+export const CHARACTER_ENVIRONMENT = {
+  gap: 8,
+  padding: 8,
+  headerHeight: 20,
+  rowHeight: 20,
+  labelWidth: 150,
+  columnGap: 8,
+  refreshSeconds: 2,
 };
 
 export const DEATH_SCREEN = {
@@ -813,11 +847,14 @@ export function vanillaSlotBack(theme) {
   return C.withAlpha(C.mix(bg, raised, SLOT_STYLE.wellTopMix * 0.5), SLOT_STYLE.wellAlpha);
 }
 
-/** UixSlotStyles.VanillaSlotTint: the restyled fill of a vanilla slot with HexBackgroundColor (null hex = plain slot). */
+/**
+ * UixSlotStyles.VanillaSlotTint: the restyled fill of a vanilla slot with HexBackgroundColor (null hex = plain slot): the
+ * colour composited over the slot back at the slot.tinted fill strength (no accent border on vanilla grids).
+ */
 export function vanillaSlotTint(theme, hex) {
   const back = vanillaSlotBack(theme);
   const color = hex ? C.tryParseHex(hex) : null;
-  return C.toHex(color ? C.withAlpha(C.mix(back, color, SLOT_STYLE.backgroundTintAmount), SLOT_STYLE.wellAlpha) : back);
+  return C.toHex(color ? slotTintColor(back, color, SLOT_STYLE.backgroundTintAmount) : back);
 }
 
 // ---------- HUD (batch 2: UixHudPanelStyles, UixStatbarLayout / UixStatbarStyles, UixItemTooltipLayout, UixKeyHintLayout,
@@ -923,6 +960,54 @@ export function statbarPaint(theme, barHex) {
     tick: C.toHex(C.multiplyAlpha(tok(theme, 'shadow'), S.tickAlpha)),
     ring: C.toHex(C.withAlpha(C.mix(bar, C.WHITE, S.flashRingWhiteMix), 1)),
     glow: C.toHex(C.withAlpha(bar, S.flashGlowAlpha)),
+  };
+}
+
+/** The nutrition categories in UixNutritionCategory order (style class suffixes). */
+export const NUTRITION_CATEGORIES = ['fruit', 'vegetable', 'grain', 'protein', 'dairy'];
+
+/** UixNutritionBarLayout.Fraction: level / max clamped 0..1; max <= 0 or non-finite input -> 0. */
+export function nutritionFraction(level, max) {
+  if (!Number.isFinite(level) || !Number.isFinite(max) || max <= 0) return 0;
+  return clamp(level / max, 0, 1);
+}
+
+/** UixNutritionBarLayout.Strip: under the satiety bar, flush, same x / width, max(minThickness, round(thickness * scale)) tall. */
+export function nutritionStrip(bar, scale = 1) {
+  const N = NUTRITION_BAR;
+  const s = Number.isFinite(scale) && scale > 0 ? scale : 1;
+  return rect(bar.x, bar.y + bar.h + N.gap * s, Number.isFinite(bar.w) ? Math.max(0, bar.w) : 0, Math.max(N.minThickness, Math.round(N.thickness * s)));
+}
+
+/**
+ * UixNutritionBarLayout.Compute: five segment rects (fruit .. dairy) laid end to end, boundaries = cumulative fraction / 5 of the
+ * width rounded to whole pixels; rtl mirrors from the right edge (fruit rightmost). levels = [fruit, vegetable, grain, protein, dairy].
+ */
+export function nutritionSegments(strip, levels, max, rtl = false) {
+  const n = NUTRITION_BAR.categoryCount;
+  let sum = 0;
+  let start = 0;
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    sum += nutritionFraction(levels[i] ?? 0, max);
+    const end = Math.round(strip.w * sum / n);
+    out.push(rect(rtl ? strip.x + strip.w - end : strip.x + start, strip.y, end - start, strip.h));
+    start = end;
+  }
+  return out;
+}
+
+/** UixNutritionBarStyles defaults (hex): { fruit, vegetable, grain, protein, dairy, track }. */
+export function nutritionColors(theme) {
+  const S = NUTRITION_BAR_STYLE;
+  const one = (c) => C.toHex(C.withAlpha(c, 1));
+  return {
+    fruit: one(C.mix(tok(theme, 'danger'), tok(theme, 'primary'), S.fruitPrimaryMix)),
+    vegetable: one(tok(theme, 'success')),
+    grain: one(C.lighten(tok(theme, 'warning'), S.grainLighten)),
+    protein: one(C.darken(C.mix(tok(theme, 'danger'), tok(theme, 'warning'), S.proteinWarningMix), S.proteinDarken)),
+    dairy: one(C.lighten(tok(theme, 'focus-ring'), S.dairyLighten)),
+    track: C.toHex(C.multiplyAlpha(tok(theme, 'background'), S.trackAlpha)),
   };
 }
 
@@ -1164,6 +1249,47 @@ export function statsDrawerLayout(windowHeight, kinds) {
     rows,
     toggle: statsDrawerToggleRect(S.width, height),
   };
+}
+
+/** UixCharacterEnvironmentLayout.Parse: [{ label, value }] per non-blank line, split at the first ": " (or "\uff1a"); no separator = note (label ''). */
+export function environmentParse(text) {
+  if (!text || !text.trim()) return [];
+  const out = [];
+  for (const raw of text.split('\n')) {
+    const line = raw.replace(/\r+$/, '').trim();
+    if (!line) continue;
+    const ascii = line.indexOf(': ');
+    const wide = line.indexOf('\uff1a');
+    const at = ascii < 0 ? wide : wide < 0 ? ascii : Math.min(ascii, wide);
+    const length = at === ascii && ascii >= 0 ? 2 : 1;
+    const label = at > 0 ? line.slice(0, at).trim() : '';
+    out.push(label ? { label, value: line.slice(at + length).trim() } : { label: '', value: line });
+  }
+  return out;
+}
+
+/**
+ * UixCharacterEnvironmentLayout.Compute for a character window geometry (characterDialogLayout) and its lines:
+ * { windowHeight, panel, header, rows: [{ label, value }] } (window-relative; a note row's value spans the inner width).
+ */
+export function environmentLayout(window, lines) {
+  const E = CHARACTER_ENVIRONMENT;
+  const c = window.content;
+  const innerWidth = Math.max(0, c.w - 2 * E.padding);
+  const labelWidth = Math.min(E.labelWidth, innerWidth);
+  const valueX = labelWidth + E.columnGap;
+  const valueWidth = Math.max(0, innerWidth - valueX);
+  const list = lines ?? [];
+  const panel = rect(c.x, c.y + c.h + E.gap, c.w, 2 * E.padding + E.headerHeight + list.length * E.rowHeight);
+  const x = panel.x + E.padding;
+  const header = rect(x, panel.y + E.padding, innerWidth, E.headerHeight);
+  const rows = list.map((line, i) => {
+    const y = header.y + header.h + i * E.rowHeight;
+    return line.label
+      ? { label: rect(x, y, labelWidth, E.rowHeight), value: rect(x + valueX, y, valueWidth, E.rowHeight) }
+      : { label: rect(x, y, 0, E.rowHeight), value: rect(x, y, innerWidth, E.rowHeight) };
+  });
+  return { windowHeight: panel.y + panel.h + DIALOG_SHELL.padding, panel, header, rows };
 }
 
 /** UixDeathScreenLayout.Actions: 'respawn' (lives left or unlimited), 'deleteWorld' (no lives, single player), 'rageQuit'. */
