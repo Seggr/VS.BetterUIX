@@ -26,7 +26,7 @@
       "opacity": 1
     },
     "active": {
-      "fill": "darken(surface-raised, 0.19)",
+      "fill": "darken(surface-raised, 0.2)",
       "gradient-angle": 180,
       "border-color": "transparent",
       "border-width": 0,
@@ -59,11 +59,45 @@
       "property": "border",
       "kind": "info",
       "message": "transparent border (1px) paints nothing; exported as border-width 0"
+    },
+    {
+      "states": [
+        "normal",
+        "disabled"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"alpha(surface-raised, 0)\" derived from the theme token surface-raised"
+    },
+    {
+      "states": [
+        "normal",
+        "disabled"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"alpha(surface-raised, 0)\" derived from the theme token surface-raised"
+    },
+    {
+      "states": [
+        "active"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"darken(surface-raised, 0.2)\" derived from the theme token surface-raised"
+    },
+    {
+      "states": [
+        "active"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"darken(surface-raised, 0.2)\" derived from the theme token surface-raised"
     }
   ],
   "source": {
     "element": "button.uix-btn.uix-btn--ghost.uix-btn--md",
     "theme": "grave-moss",
-    "exported": "2026-12-05T03:06:33.071Z"
+    "exported": "2026-12-05T04:49:05.976Z"
   }
 }

@@ -396,7 +396,10 @@ internal static class LegacyInteractionHelpPatch
         double plusWidth = font.GetTextExtents("+").Width;
 
         bool hasWell = (stacks is not null && stacks.Length != 0) || wi.RequireFreeHand;
+        // Without a well the pen starts at the pill's left padding; vanilla's "x > 0 -> '+'" rule must be measured from
+        // there, or the first key gets a leading "+" (UixKeyHintLayout.HasSeparator).
         double x = UixKeyHintLayout.HelpContentStart(hasWell, scale);
+        double lineStart = x;
         if (hasWell)
         {
             UixKeyHint.PaintItemWell(ctx, theme, 0, drawY + 1.0, lineHeight, scale);
@@ -424,30 +427,30 @@ internal static class LegacyInteractionHelpPatch
         {
             if (hk.Code == "ctrl" || hk.CurrentMapping.Ctrl)
             {
-                x = DrawKey(capi, theme, hk, x, drawY, ctx, font, lineHeight, textHeight, plusWidth);
+                x = DrawKey(capi, theme, hk, x, lineStart, drawY, ctx, font, lineHeight, textHeight, plusWidth);
             }
         }
         foreach (HotKey hk in hotkeys)
         {
             if (hk.Code == "shift" || hk.CurrentMapping.Shift)
             {
-                x = DrawKey(capi, theme, hk, x, drawY, ctx, font, lineHeight, textHeight, plusWidth);
+                x = DrawKey(capi, theme, hk, x, lineStart, drawY, ctx, font, lineHeight, textHeight, plusWidth);
             }
         }
         foreach (HotKey hk in hotkeys)
         {
             if (hk.Code != "shift" && hk.Code != "ctrl" && !hk.CurrentMapping.Shift && !hk.CurrentMapping.Ctrl)
             {
-                x = DrawKey(capi, theme, hk, x, drawY, ctx, font, lineHeight, textHeight, plusWidth);
+                x = DrawKey(capi, theme, hk, x, lineStart, drawY, ctx, font, lineHeight, textHeight, plusWidth);
             }
         }
         if (wi.MouseButton == EnumMouseButton.Left && capi.Input.GetHotKeyByCode("primarymouse") is { } primary)
         {
-            x = DrawKey(capi, theme, primary, x, drawY, ctx, font, lineHeight, textHeight, plusWidth);
+            x = DrawKey(capi, theme, primary, x, lineStart, drawY, ctx, font, lineHeight, textHeight, plusWidth);
         }
         if (wi.MouseButton == EnumMouseButton.Right && capi.Input.GetHotKeyByCode("secondarymouse") is { } secondary)
         {
-            x = DrawKey(capi, theme, secondary, x, drawY, ctx, font, lineHeight, textHeight, plusWidth);
+            x = DrawKey(capi, theme, secondary, x, lineStart, drawY, ctx, font, lineHeight, textHeight, plusWidth);
         }
 
         string action = ": " + Lang.Get(wi.ActionLangCode);
@@ -458,35 +461,39 @@ internal static class LegacyInteractionHelpPatch
         return pill.Width;
     }
 
-    /// <summary>Port of vanilla's private <c>DrawWorldInteractionUtil.DrawHotkey</c> with themed chips.</summary>
-    private static double DrawKey(ICoreClientAPI capi, UixTheme theme, HotKey hk, double x, double y, Context ctx, CairoFont font,
-        double lineHeight, double textHeight, double plusWidth)
+    /// <summary>
+    /// Port of vanilla's private <c>DrawWorldInteractionUtil.DrawHotkey</c> with themed chips; the "+" rule is measured from
+    /// <paramref name="lineStart"/> (<see cref="UixKeyHintLayout.HasSeparator"/>).
+    /// </summary>
+    private static double DrawKey(ICoreClientAPI capi, UixTheme theme, HotKey hk, double x, double lineStart, double y, Context ctx,
+        CairoFont font, double lineHeight, double textHeight, double plusWidth)
     {
         KeyCombination mapping = hk.CurrentMapping;
         if (mapping.IsMouseButton(mapping.KeyCode))
         {
-            return DrawMouseButton(capi, theme, mapping.KeyCode - 240, x, y, ctx, font, lineHeight, textHeight, plusWidth);
+            return DrawMouseButton(capi, theme, mapping.KeyCode - 240, x, lineStart, y, ctx, font, lineHeight, textHeight, plusWidth);
         }
         if (mapping.Ctrl)
         {
             x = UixKeyHint.DrawHotkey(capi, theme, GlKeyNames.ToString(GlKeys.LControl), x, y, ctx, font, lineHeight, textHeight, plusWidth,
-                SymbolSpacing, 10.0);
+                SymbolSpacing, 10.0, lineStart);
         }
         if (mapping.Shift)
         {
             x = UixKeyHint.DrawHotkey(capi, theme, GlKeyNames.ToString(GlKeys.LShift), x, y, ctx, font, lineHeight, textHeight, plusWidth,
-                SymbolSpacing, 10.0);
+                SymbolSpacing, 10.0, lineStart);
         }
-        return UixKeyHint.DrawHotkey(capi, theme, mapping.PrimaryAsString(), x, y, ctx, font, lineHeight, textHeight, plusWidth, SymbolSpacing, 10.0);
+        return UixKeyHint.DrawHotkey(capi, theme, mapping.PrimaryAsString(), x, y, ctx, font, lineHeight, textHeight, plusWidth, SymbolSpacing,
+            10.0, lineStart);
     }
 
     /// <summary>Port of vanilla's private <c>DrawWorldInteractionUtil.DrawMouseButton</c> (icons in the theme text colour).</summary>
-    private static double DrawMouseButton(ICoreClientAPI capi, UixTheme theme, int button, double x, double y, Context ctx, CairoFont font,
-        double lineHeight, double textHeight, double plusWidth)
+    private static double DrawMouseButton(ICoreClientAPI capi, UixTheme theme, int button, double x, double lineStart, double y, Context ctx,
+        CairoFont font, double lineHeight, double textHeight, double plusWidth)
     {
         if (button is 0 or 2)
         {
-            if (x > 0.0)
+            if (UixKeyHintLayout.HasSeparator(x, lineStart))
             {
                 UixKeyHint.DrawText(capi, ctx, font, "+", (int)x + SymbolSpacing, y + (int)((lineHeight - textHeight) / 2.0) + 2.0,
                     UixKeyHintStyles.Plus(theme));
@@ -497,6 +504,6 @@ internal static class LegacyInteractionHelpPatch
             return x + lineHeight + SymbolSpacing + 1.0;
         }
         string keycode = button == 1 ? "mb" : "b" + button;
-        return UixKeyHint.DrawHotkey(capi, theme, keycode, x, y, ctx, font, lineHeight, textHeight, plusWidth, SymbolSpacing, 8.0);
+        return UixKeyHint.DrawHotkey(capi, theme, keycode, x, y, ctx, font, lineHeight, textHeight, plusWidth, SymbolSpacing, 8.0, lineStart);
     }
 }

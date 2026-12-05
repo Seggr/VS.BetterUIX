@@ -1,0 +1,131 @@
+{
+  "format": "betteruix-style",
+  "version": 1,
+  "name": "k-radio-on",
+  "states": {
+    "normal": {
+      "fill": "alpha(background, 0.6)",
+      "gradient-angle": 180,
+      "border-color": "primary",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "full",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "hover": {
+      "fill": "alpha(background, 0.6)",
+      "gradient-angle": 180,
+      "border-color": "primary",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "full",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "active": {
+      "fill": "alpha(background, 0.6)",
+      "gradient-angle": 180,
+      "border-color": "primary",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "full",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "disabled": {
+      "fill": "alpha(background, 0.6)",
+      "gradient-angle": 180,
+      "border-color": "primary",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "full",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 0.5
+    }
+  },
+  "report": [
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "background-image",
+      "kind": "unsupported",
+      "message": "radial-gradient layer not exported (only one linear-gradient is supported)"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "background-image",
+      "kind": "unsupported",
+      "message": "image layer not exported (only one linear-gradient is supported)"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"alpha(background, 0.6)\" derived from the theme token background"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"alpha(background, 0.6)\" derived from the theme token background"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active"
+      ],
+      "property": "text-color",
+      "kind": "info",
+      "message": "the element paints no text; exported the role default \"text\" instead of the inherited #000000 (set a base class to inherit its text colour instead)"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "radius",
+      "kind": "info",
+      "message": "9px radius fully rounds this element, so it was exported as \"full\" (a pill at any size)"
+    },
+    {
+      "states": [
+        "disabled"
+      ],
+      "property": "text-color",
+      "kind": "info",
+      "message": "the element paints no text; exported the role default \"text\" instead of the inherited #545454 (set a base class to inherit its text colour instead)"
+    }
+  ],
+  "source": {
+    "element": "input.k-radio",
+    "theme": "ember-ash",
+    "exported": "2026-12-05T04:49:26.218Z"
+  }
+}

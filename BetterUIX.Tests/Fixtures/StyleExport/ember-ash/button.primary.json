@@ -63,11 +63,77 @@
       "property": "border",
       "kind": "info",
       "message": "transparent border (1px) paints nothing; exported as border-width 0"
+    },
+    {
+      "states": [
+        "normal",
+        "disabled"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"lighten(primary, 0.08)\" derived from the theme token primary"
+    },
+    {
+      "states": [
+        "normal",
+        "disabled"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"darken(primary, 0.06)\" derived from the theme token primary"
+    },
+    {
+      "states": [
+        "hover"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"lighten(primary, 0.16)\" derived from the theme token primary"
+    },
+    {
+      "states": [
+        "hover"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"lighten(primary, 0.02)\" derived from the theme token primary"
+    },
+    {
+      "states": [
+        "active"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"darken(primary, 0.12)\" derived from the theme token primary"
+    },
+    {
+      "states": [
+        "active"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"darken(primary, 0.04)\" derived from the theme token primary"
+    },
+    {
+      "states": [
+        "hover"
+      ],
+      "property": "fill",
+      "kind": "info",
+      "message": "\"lighten(primary, 0.16)\" / \"lighten(primary, 0.02)\" shades the normal fill in one fixed direction in every theme; built-in classes may pick lighten or darken per theme (UixButtonStyles.HoverDarkens: the primary hover darkens in the dark preset, lightens in others), so check this state under other presets"
+    },
+    {
+      "states": [
+        "active"
+      ],
+      "property": "fill",
+      "kind": "info",
+      "message": "\"darken(primary, 0.12)\" / \"darken(primary, 0.04)\" shades the normal fill in one fixed direction in every theme; built-in classes may pick lighten or darken per theme (UixButtonStyles.HoverDarkens: the primary hover darkens in the dark preset, lightens in others), so check this state under other presets"
     }
   ],
   "source": {
     "element": "button.uix-btn.uix-btn--primary.uix-btn--md",
     "theme": "ember-ash",
-    "exported": "2026-12-05T03:06:30.749Z"
+    "exported": "2026-12-05T04:49:03.856Z"
   }
 }

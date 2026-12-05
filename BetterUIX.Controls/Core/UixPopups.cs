@@ -46,7 +46,8 @@ public interface IUixPopupLayerHost : IUixPopupOwner
 /// Escape: the client's GUI manager handles Escape before dialogs see the key (it calls
 /// <c>GuiDialog.OnEscapePressed</c>, which closes the dialog). Dialogs hosting popups should override
 /// <c>OnEscapePressed</c> and return <c>false</c> when <see cref="HandleEscape"/> closed a popup, so Escape
-/// closes the popup but not the dialog.
+/// closes the popup but not the dialog. In game the mod also routes the GUI manager's Escape through
+/// <see cref="UixEscapeRouting"/> before any dialog sees it, so converted vanilla dialogs (which cannot override) behave the same.
 /// </para>
 /// A popup whose owner stops rendering (dialog closed, composer replaced) expires after
 /// <see cref="StaleAfterMs"/> so it can never block input elsewhere.

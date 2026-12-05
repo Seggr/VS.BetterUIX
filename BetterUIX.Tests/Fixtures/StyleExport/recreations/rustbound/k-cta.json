@@ -1,0 +1,128 @@
+{
+  "format": "betteruix-style",
+  "version": 1,
+  "name": "k-cta",
+  "states": {
+    "normal": {
+      "fill-from": "lighten(primary, 0.08)",
+      "fill-to": "darken(primary, 0.06)",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "on-primary",
+      "radius": "md",
+      "elevation": 1,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "hover": {
+      "fill-from": "darken(primary, 0.02)",
+      "fill-to": "darken(primary, 0.16)",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "on-primary",
+      "radius": "md",
+      "elevation": 2,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "active": {
+      "fill-from": "darken(primary, 0.12)",
+      "fill-to": "darken(primary, 0.04)",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "on-primary",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 1,
+      "opacity": 1
+    },
+    "disabled": {
+      "fill-from": "lighten(primary, 0.08)",
+      "fill-to": "darken(primary, 0.06)",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "on-primary",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 0.5
+    }
+  },
+  "report": [
+    {
+      "states": [
+        "normal",
+        "disabled"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"lighten(primary, 0.08)\" derived from the theme token primary"
+    },
+    {
+      "states": [
+        "normal",
+        "disabled"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"darken(primary, 0.06)\" derived from the theme token primary"
+    },
+    {
+      "states": [
+        "hover"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"darken(primary, 0.02)\" derived from the theme token primary"
+    },
+    {
+      "states": [
+        "hover"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"darken(primary, 0.16)\" derived from the theme token primary"
+    },
+    {
+      "states": [
+        "active"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"darken(primary, 0.12)\" derived from the theme token primary"
+    },
+    {
+      "states": [
+        "active"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"darken(primary, 0.04)\" derived from the theme token primary"
+    },
+    {
+      "states": [
+        "hover"
+      ],
+      "property": "fill",
+      "kind": "info",
+      "message": "\"darken(primary, 0.02)\" / \"darken(primary, 0.16)\" shades the normal fill in one fixed direction in every theme; built-in classes may pick lighten or darken per theme (UixButtonStyles.HoverDarkens: the primary hover darkens in the dark preset, lightens in others), so check this state under other presets"
+    },
+    {
+      "states": [
+        "active"
+      ],
+      "property": "fill",
+      "kind": "info",
+      "message": "\"darken(primary, 0.12)\" / \"darken(primary, 0.04)\" shades the normal fill in one fixed direction in every theme; built-in classes may pick lighten or darken per theme (UixButtonStyles.HoverDarkens: the primary hover darkens in the dark preset, lightens in others), so check this state under other presets"
+    }
+  ],
+  "source": {
+    "element": "button.k-cta",
+    "theme": "rustbound",
+    "exported": "2026-12-05T04:49:31.070Z"
+  }
+}

@@ -60,14 +60,55 @@
         "active",
         "disabled"
       ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"lighten(surface-raised, 0.02)\" derived from the theme token surface-raised"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"surface-raised\" has the same value as secondary in this theme; picked by the fill role default, check it is the intended token"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
       "property": "fill-to",
       "kind": "info",
-      "message": "\"surface-raised\" has the same value as secondary in this theme; check the token is the intended one"
+      "message": "\"surface-raised\" has the same value as secondary in this theme; picked by the fill role default, check it is the intended token"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "text-color",
+      "kind": "info",
+      "message": "\"text\" has the same value as on-secondary in this theme; picked by the text role default, check it is the intended token"
+    },
+    {
+      "states": [
+        "hover"
+      ],
+      "property": "border-color",
+      "kind": "info",
+      "message": "\"lighten(border, 0.12)\" derived from the theme token border"
     }
   ],
   "source": {
     "element": "article.uix-card.uix-card--raised.uix-card--lift",
     "theme": "dark",
-    "exported": "2026-12-05T03:06:29.539Z"
+    "exported": "2026-12-05T04:49:02.229Z"
   }
 }

@@ -48,10 +48,53 @@
       "opacity": 0.5
     }
   },
-  "report": [],
+  "report": [
+    {
+      "states": [
+        "normal",
+        "disabled"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"alpha(background, 0)\" derived from the theme token background"
+    },
+    {
+      "states": [
+        "normal",
+        "disabled"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"alpha(background, 0)\" derived from the theme token background"
+    },
+    {
+      "states": [
+        "hover"
+      ],
+      "property": "border-color",
+      "kind": "info",
+      "message": "\"lighten(border, 0.1)\" derived from the theme token border"
+    },
+    {
+      "states": [
+        "active"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"darken(surface-raised, 0.2)\" derived from the theme token surface-raised"
+    },
+    {
+      "states": [
+        "active"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"darken(surface-raised, 0.2)\" derived from the theme token surface-raised"
+    }
+  ],
   "source": {
     "element": "button.uix-btn.uix-btn--outline.uix-btn--md",
     "theme": "ember-ash",
-    "exported": "2026-12-05T03:06:30.798Z"
+    "exported": "2026-12-05T04:49:03.969Z"
   }
 }

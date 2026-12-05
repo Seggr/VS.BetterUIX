@@ -1,7 +1,7 @@
 import { btn, esc, header, icon, search, section, select, slider, sw } from './_html.js';
 import { themeToCssVars } from '../theme.js';
 import { initWidgets } from '../widgets/index.js';
-import { SLOT_GRID, SLOT_STYLE, hotbarGeometry } from '../inventory.js';
+import { SLOT_GRID, SLOT_STYLE, SLOT_TAG, hotbarGeometry } from '../inventory.js';
 import { wireChoiceGrid } from './inventory.js';
 import * as I from '../interfaces.js';
 
@@ -93,9 +93,12 @@ function fontVars(theme) {
     label: f('xs', 'body'), // TitleBarMovableSwitch.LabelFont
     sidebarLabel: f('sm', 'body'), // UixMapLayerSidebar.LabelFont
     section: f('xs', 'button'), // UixMapLayerSidebar.SectionFont
+    chatTab: f('sm', 'button'), // UixChatDialog.TabFont
+    chatChip: f('xs', 'button'), // UixChatDialog.ChipFont
     name: `500 ${v['--uix-text-base']} ${v['--uix-font-family-medium']}`, // UixSelectorDialogs.NameFont
     xs: theme.typography.sizes.xs,
     settingsLabel: f('base', 'button'), // UixSettingsPanel row label (Base, button weight)
+    navTab: f('base', 'button'), // UixTabs label (Base, button weight): creative inventory nav width
     settingsDesc: f('sm', 'body'), // row description (Sm, muted)
     settingsLabelLine: Math.ceil(theme.typography.sizes.base * 1.35),
     settingsDescLine: Math.ceil(theme.typography.sizes.sm * 1.35),
@@ -612,17 +615,18 @@ function hudHelpLine(theme, keys, action, hasWell) {
   const k = I.keyHintPaint(theme);
   const plusWidth = measure('+', font);
   let x = I.helpContentStart(hasWell);
+  const lineStart = x;
   let html = hasWell ? `<i class="uix-iface-hud-well" style="left:0;top:1px;width:${lineHeight}px;height:${lineHeight}px"></i>` : '';
   if (hasWell) x += lineHeight + spacing + 1;
   for (const key of keys) {
-    const c = I.keyChip(x, 0, measure(key, font), lineHeight, textHeight, plusWidth, spacing, 10);
+    const c = I.keyChip(x, 0, measure(key, font), lineHeight, textHeight, plusWidth, spacing, 10, lineStart);
     if (c.hasPlus) html += `<span class="uix-iface-hud-text" style="left:${c.plusX}px;top:${c.plusY}px;font:${font};color:${k.plus}">+</span>`;
     html += `<i class="uix-iface-hud-chip" style="${px(c.chip)};background:${k.chip};border-color:${k.chipBorder}"></i>`
       + `<span class="uix-iface-hud-text" style="left:${c.textX}px;top:${c.textY}px;font:${font}">${esc(key)}</span>`;
     x = c.advance;
   }
-  // Right mouse button (vanilla DrawMouseButton: "+" first when x > 0, icon lineHeight square, advance + spacing + 1).
-  if (x > 0) {
+  // Right mouse button (vanilla DrawMouseButton: "+" once something was drawn, icon lineHeight square, advance + spacing + 1).
+  if (I.hasSeparator(x, lineStart)) {
     html += `<span class="uix-iface-hud-text" style="left:${Math.trunc(x) + spacing}px;top:${Math.trunc((lineHeight - textHeight) / 2) + 2}px;font:${font};color:${k.plus}">+</span>`;
     x += plusWidth + 2 * spacing;
   }
@@ -962,6 +966,8 @@ const HANDBOOK_RESULTS = [
   ['Copper axe', 'axe'], ['Copper shovel', 'shovel'], ['Copper hammer', 'hammer'], ['Copper saw', 'sword'], ['Copper chain helmet', 'shield'],
   ['Copper chain body armour', 'shield'], ['Crafting Mechanic: Smelting', 'bookmark'],
 ];
+/** Item category filter options (creative inventory tab names, sorted by name; "All categories" first). */
+const HANDBOOK_CATEGORIES = ['All categories', 'Blocks', 'Clothing', 'Decorative', 'Flora', 'Items', 'Tools'];
 /** The list height shown here (vanilla 500; the preview keeps it shorter so the section fits the page). */
 const HANDBOOK_LIST_HEIGHT = 360;
 
@@ -980,6 +986,7 @@ function handbookOverview(theme) {
   const total = HANDBOOK_RESULTS.length * (I.FLAT_LIST.cellHeight + I.FLAT_LIST.cellSpacing) + I.FLAT_LIST.cellSpacing;
   const body = handbookFrame(theme, g, 'overview')
     + `<div style="${px(g.search)}">${search({ label: 'Search', placeholder: 'Search...', value: 'copper' })}</div>`
+    + `<div style="${px(g.categoryFilter)}">${select({ label: 'Item category', options: HANDBOOK_CATEGORIES, value: 'all-categories' })}</div>`
     + text({ ...g.resultCount, y: g.resultCount.y + Math.floor((g.resultCount.h - line) / 2) }, `${HANDBOOK_RESULTS.length} results`, { muted: true })
     + inset(g.listWell)
     + `<div class="uix-flatlist" role="listbox" aria-label="Handbook pages" style="${px(g.list)}">${rows}</div>`
@@ -1004,6 +1011,47 @@ function handbookDetail(theme) {
 
 function handbookDialogs(theme) {
   return `<div class="uix-iface-row">${handbookOverview(theme)}${handbookDetail(theme)}</div>`;
+}
+
+// ---------- Creative inventory (UixCreativeInventoryLayout; batch 7a) ----------
+
+/** Vanilla creative tabs (config/creativetabs.json order: listOrder; paddingTop 15 before Flora and Items). */
+const CREATIVE_TABS = [['Everything', 0], ['Flora', 15], ['Terrain', 0], ['Decorative', 0], ['Clutter', 0], ['Construction', 0], ['Mechanics', 0],
+  ['Aquatic', 0], ['Items', 15], ['Liquids', 0], ['Tools', 0], ['Clothing', 0], ['Creatures', 0], ['Meta', 0]];
+/** Tabs a content mod adds (vanilla would spill tab 17+ into a second column right of the window). */
+const CREATIVE_MOD_TABS = [['Furniture', 15], ['Lighting', 0], ['Machines', 0], ['Pipes', 0], ['Wiring', 0], ['Vehicles', 0], ['Banners', 0],
+  ['Paintings', 0], ['Rugs', 0], ['Statues', 0]];
+const CREATIVE_RESULTS = ['pickaxe', 'ingot', 'nugget', 'knife', 'cobble', 'stick', 'flint', 'charcoal', 'firewood', 'bone'];
+const CREATIVE_RESULT_COUNT = 137;
+
+/** One creative inventory window (UixCreativeInventoryLayout) for a size and a tab list. */
+function creativeInventoryWindow(theme, f, id, caption, size, tabs) {
+  const ch = theme.spacing.base * 9;
+  const navWidth = I.creativeNavWidthFor(Math.max(...tabs.map(([name]) => measure(name, f.navTab))), theme.spacing.base * 3, theme.spacing.base * 2);
+  const g = I.creativeInventoryLayout(size, navWidth, ch);
+  const groups = tabs.reduce((a, [, gap]) => a + gap, 0);
+  const nav = I.creativeNav(tabs.length, groups, g.nav.h, theme.spacing.base * 9, 2);
+  const tabHtml = tabs.map(([name, gap], i) => `<button type="button" class="uix-tab uix-tab--vertical${gap ? ' uix-tab--group' : ''}" role="tab" aria-selected="${i === 0}" style="height:${nav.tabHeight}px${gap ? `;--_gap:${gap}px` : ''}" data-report="Creative inventory: tab ${esc(name)}">${esc(name)}</button>`).join('');
+  const navHtml = nav.scrolls
+    ? `<div class="uix-tabs uix-tabs--vertical uix-iface-creative-nav uix-iface-creative-nav--scroll" style="${px(g.nav)}"><div class="uix-tabs__list" role="tablist" style="width:${g.nav.w - 12}px">${tabHtml}</div></div>`
+    : `<div class="uix-tabs uix-tabs--vertical uix-iface-handbook-nav" style="${px(g.nav)}"><div class="uix-tabs__list" role="tablist">${tabHtml}</div></div>`;
+  const { pitch } = I.SLOT_GRID_DIALOG;
+  const rows = Math.ceil(CREATIVE_RESULT_COUNT / g.columns);
+  const cells = [];
+  for (let i = 0; i < Math.min(CREATIVE_RESULT_COUNT, g.columns * g.visibleRows); i++) {
+    cells.push(slot({ x: g.clip.x + (i % g.columns) * pitch, y: g.clip.y + Math.floor(i / g.columns) * pitch }, [CREATIVE_RESULTS[i % CREATIVE_RESULTS.length], 1]));
+  }
+  const line = tdLine(theme, 'sm');
+  const body = navHtml
+    + `<div style="${px(g.search)}">${search({ label: 'Search', placeholder: 'Search...', value: 'copper' })}</div>`
+    + text({ ...g.resultCount, y: g.resultCount.y + Math.floor((g.resultCount.h - line) / 2) }, `${CREATIVE_RESULT_COUNT} results`, { muted: true, style: 'text-align:right' })
+    + inset(g.inset) + cells.join('') + staticScrollbar(g.scrollbar, rows > g.visibleRows ? g.visibleRows / rows : 1) + grip(g);
+  return item(caption, windowHtml(id, g.width, g.height, 'Creative Inventory', body));
+}
+
+function creativeInventory(theme, f) {
+  return `<div class="uix-iface-row">${creativeInventoryWindow(theme, f, 'creative', `Creative inventory (vanilla ${I.CREATIVE_INVENTORY.defaultColumns} x ${I.CREATIVE_INVENTORY.defaultVisibleRows}, search "copper")`, { columns: I.CREATIVE_INVENTORY.defaultColumns, visibleRows: I.CREATIVE_INVENTORY.defaultVisibleRows }, CREATIVE_TABS)}`
+    + `${creativeInventoryWindow(theme, f, 'creative-mods', `Resized to 10 x 5 with ${CREATIVE_TABS.length + CREATIVE_MOD_TABS.length} tabs (mod tabs: the nav scrolls)`, { columns: 10, visibleRows: 5 }, [...CREATIVE_TABS, ...CREATIVE_MOD_TABS])}</div>`;
 }
 
 // ---------- Character creation / barber (UixCharacterCreationLayout; batch 6b) ----------
@@ -1288,6 +1336,718 @@ function wireSystemDialogs(root) {
   const id = setInterval(() => { if (!el.isConnected) { clearInterval(id); return; } n = n >= 59 ? 5 : n + 1; el.textContent = String(n); }, 1000);
 }
 
+// ---------- Trader windows (UixTraderLayout; batch 6d) ----------
+
+const TRADER_NAME = 'Rhona';
+// [item, quantity, price]
+const TRADER_SELLS = [['flint', 16, 2], ['stick', 32, 1], ['ingot', 4, 6], ['pickaxe', 1, 14], ['charcoal', 32, 4], ['cobble', 32, 3], ['nugget', 8, 5],
+  ['knife', 1, 9], ['grain', 32, 2], ['flour', 16, 3], ['pot', 1, 12]];
+const TRADER_BUYS = [['firewood', 64, 2], ['bone', 16, 1], ['flint', 16, 1], ['grass', 64, 1], ['meat', 4, 3], ['carrot', 16, 2], ['blueberry', 32, 1]];
+const TRADER_SELECTION = [['flint', 16, 2], ['ingot', 4, 6]];
+const TRADER_OFFER = [['firewood', 64, 2]];
+// [item, quantity, price, expiry, seller]
+const TRADER_AUCTIONS = [
+  ['ingot', 8, 24, '2.4 days left', 'Thorvald'], ['pickaxe', 1, 18, '11 hrs left', 'Lisbeth'], ['chainmail', 1, 45, '4.1 days left', 'Mareike'],
+  ['blueberry', 32, 6, '1.2 days left', 'Oskar'], ['pot', 1, 11, '5.5 days left', 'Ewan'], ['helmet', 1, 20, '3 days left', 'Lisbeth'],
+];
+const AUCTION_SELECTED = 1;
+
+/** UixButton auto width (label + md padding), as the C# measures it. */
+const traderButtonWidth = (label) => Math.ceil(measure(label, fonts.sidebarLabel)) + 2 * 16;
+
+/** The currency glyph (style class currency: its text colour). */
+const currency = (size) => `<span class="uix-currency" data-uix-style="currency">${icon('settings', { size, stroke: 2 })}</span>`;
+
+/** Price tag over a trade slot (UixSlotTagLayout geometry, style classes slot.tag / currency). */
+function slotTag(price) {
+  const T = SLOT_TAG;
+  return `<span class="uix-slot-tag" data-uix-style="slot.tag" style="left:${T.insetX}px;top:${T.insetY}px;height:${T.height}px;padding:0 ${T.paddingX}px;font-size:${T.fontSize}px;gap:${T.iconGap}px">${price}${currency(T.iconSize)}</span>`;
+}
+
+/** A trade slot grid (cols x rows) at r with its well; entries [item, quantity, price]. */
+function tradeGrid(well, grid, cols, rows, entries, caption) {
+  const slots = Array.from({ length: cols * rows }, (_, i) => {
+    const at = { x: grid.x + (i % cols) * I.TRADER.slotPitch, y: grid.y + Math.floor(i / cols) * I.TRADER.slotPitch };
+    const e = entries[i];
+    const html = slot(at, e ? [e[0], e[1]] : null);
+    return e ? html.replace(/<\/div>$/, `${slotTag(e[2])}</div>`).replace('title="', `title="${caption}: ${e[2]} gears - `) : html;
+  }).join('');
+  return inset(well) + slots;
+}
+
+const traderTabs = (r, active) => `<div class="uix-tabs uix-iface-tabs" data-uix="tabs" style="${px(r)}"><div class="uix-tabs__list" role="tablist">`
+  + ['Local goods', 'Auction house', 'Your Auctions'].map((name, i) => `<button type="button" class="uix-tab" role="tab" aria-selected="${i === active}" data-report="Trader: tab ${esc(name)}">${esc(name)}</button>`).join('')
+  + '</div></div>';
+
+/** Offsets a pane-relative rect into the window. */
+const inPane = (pane, r) => ({ x: pane.x + r.x, y: pane.y + r.y, w: r.w, h: r.h });
+
+function traderPane(theme) {
+  const ch = theme.spacing.base * 9;
+  const goods = I.traderGoodsLayout(4, 4, ch, tdLine(theme, 'sm'), tdLine(theme, 'xs'), traderButtonWidth('Goodbye!'), traderButtonWidth('Buy / Sell'), 0);
+  return { ch, height: I.traderPaneHeight(goods.contentHeight), shell: I.traderShellLayout(theme.spacing.base * 10 + 1, I.traderPaneHeight(goods.contentHeight)) };
+}
+
+function traderGoodsWindow(theme) {
+  const { ch, height, shell } = traderPane(theme);
+  const g = I.traderGoodsLayout(4, 4, ch, tdLine(theme, 'sm'), tdLine(theme, 'xs'), traderButtonWidth('Goodbye!'), traderButtonWidth('Buy / Sell'), height);
+  const p = (r) => inPane(shell.pane, r);
+  const column = (c, heading, goods, cartHeading, cart, total, money, demand) =>
+    text(p(c.heading), heading, { style: 'font-weight:var(--uix-weight-button)' })
+    + tradeGrid(p(c.gridWell), p(c.grid), 4, 4, goods, demand ? 'Demand' : 'Price')
+    + text(p(c.cartHeading), cartHeading, { style: 'font-weight:var(--uix-weight-button)' })
+    + tradeGrid(p(c.cartWell), p(c.cart), 4, 1, cart, demand ? 'Demand' : 'Price')
+    + text(p(c.total), total) + text(p(c.money), money, { muted: true });
+  const body = traderTabs(shell.tabs, 0)
+    + text(p(g.notice), 'Delivery of new goods in 3 days', { muted: true, style: 'font-size:var(--uix-text-xs)' })
+    + column(g.buy, 'You can Buy', TRADER_SELLS, 'Your Selection', TRADER_SELECTION, 'Total Cost: 20 Gears', 'You have 46 Gears', false)
+    + column(g.sell, 'You can Sell', TRADER_BUYS, 'Your Offer', TRADER_OFFER, 'Total Gain: 2 Gears', `${TRADER_NAME} has 1204 Gears`, true)
+    + `<i class="uix-iface-trade-divider" style="${px(p(g.divider))}"></i>`
+    + tdButton(p(g.goodbye), 'Goodbye!', 'outline', 'Trader: Goodbye!')
+    + tdButton(p(g.buySell), 'Buy / Sell', 'primary', 'Trader: Buy / Sell');
+  return item(`Trader: local goods (${shell.width} x ${shell.height}, the same size on every tab)`,
+    windowHtml('trader-goods', shell.width, shell.height, `Local goods - ${TRADER_NAME} the commodities merchant`, body));
+}
+
+/** UixNumberEditor: a vanilla number input with the themed chrome (input class) and the step halves (input.stepper). */
+const numberEditor = (r, value, label) => `<div class="uix-input uix-numedit" style="${px(r)}"><input type="text" inputmode="numeric" value="${value}" aria-label="${esc(label)}">`
+  + '<span class="uix-numedit__steps">'
+  + `<button type="button" class="uix-stepper" data-uix-style="input.stepper" tabindex="-1" aria-label="Increase ${esc(label)}">${icon('chevron-up', { size: 10, stroke: 2.5 })}</button>`
+  + `<button type="button" class="uix-stepper" data-uix-style="input.stepper" tabindex="-1" aria-label="Decrease ${esc(label)}">${icon('chevron-down', { size: 10, stroke: 2.5 })}</button>`
+  + '</span></div>';
+
+function auctionRows(list, rows) {
+  const T = I.TRADER;
+  return rows.map(([key, qty, price, expiry, seller], i) => {
+    const it = ITEMS[key];
+    const selected = i === AUCTION_SELECTED;
+    return `<div class="uix-auction-cell${selected ? ' is-selected' : ''}" data-uix-style="auction.cell${selected ? '.selected' : ''}" data-auction-row="${i}" data-report="Auction: row ${i + 1} (${esc(it.name)})" style="left:${list.x}px;top:${list.y + i * (T.cellHeight + T.cellSpacing)}px;width:${list.w}px;height:${T.cellHeight}px">`
+      + `<span class="uix-auction-icon" data-uix-style="auction.cell.icon" style="width:${T.cellIconSize}px;height:${T.cellIconSize}px">${icon(it.icon, { size: 20 })}${qty > 1 ? `<b>${qty}</b>` : ''}</span>`
+      + `<span class="uix-auction-cell__name">${esc(it.name)}</span><span class="uix-auction-cell__price">${price}${currency(14)}</span>`
+      + `<span class="uix-auction-cell__expire">${esc(expiry)}</span><span class="uix-auction-cell__seller">${esc(seller)}</span></div>`;
+  }).join('');
+}
+
+function traderAuctionWindow(theme) {
+  const { ch, height, shell } = traderPane(theme);
+  const minW = Math.ceil(measure('Min Price:', fonts.sidebarLabel));
+  const maxW = Math.ceil(measure('Max Price:', fonts.sidebarLabel));
+  const g = I.traderAuctionsLayout(true, height, ch, minW, maxW, traderButtonWidth('Goodbye!'), traderButtonWidth('Buy'), 0);
+  const p = (r) => inPane(shell.pane, r);
+  const sm = tdLine(theme, 'sm');
+  const label = (r, t) => text({ ...p(r), y: p(r).y + Math.floor((r.h - sm) / 2), h: sm }, t, { style: 'white-space:nowrap' });
+  const glyph = (r) => `<span class="uix-iface-trade-glyph" style="${px(p(r))}">${currency(I.TRADER.currencySize)}</span>`;
+  const body = traderTabs(shell.tabs, 1)
+    + tdBox(p(g.search), search({ label: 'Search', placeholder: 'Search for item or player' }))
+    + label(g.minLabel, 'Min Price:') + numberEditor(p(g.minInput), 0, 'Min price') + glyph(g.minCurrency)
+    + label(g.maxLabel, 'Max Price:') + numberEditor(p(g.maxInput), 10000, 'Max price') + glyph(g.maxCurrency)
+    + tdButton(p(g.reset), '×', 'ghost', 'Auction search: reset')
+    + inset(p(g.listWell)) + auctionRows(p(g.list), TRADER_AUCTIONS) + staticScrollbar(p(g.scrollbar), 1)
+    + tdButton(p(g.goodbye), 'Goodbye!', 'outline', 'Trader: Goodbye!')
+    + tdButton(p(g.primary), 'Buy', 'primary', 'Auction: Buy (opens Purchase this item?)');
+  return item(`Trader: auction house (${shell.width} x ${shell.height}; click a row to select it)`,
+    windowHtml('trader-auctions', shell.width, shell.height, 'Active Auctions', body));
+}
+
+function confirmPurchaseWindow(theme) {
+  const ch = theme.spacing.base * 9;
+  const sm = tdLine(theme, 'sm');
+  const desc = 'Mining tool. Breaks stone and ore faster than by hand.';
+  const itemHeight = Math.max(60, sm + smLines(desc, I.TRADER.smallContentWidth - 70) * tdLine(theme, 'xs'));
+  const g = I.confirmPurchaseLayout(itemHeight, sm, sm + 4, ch, traderButtonWidth('Cancel'), traderButtonWidth('Purchase'));
+  const sg = I.legacySwitchGeometry(0, 0, I.TRADER.switchSize, 4);
+  const body = `<div class="uix-iface-trade-item" style="${px(g.item)}"><span class="uix-auction-icon" data-uix-style="auction.cell.icon">${icon('pickaxe', { size: 30 })}</span>`
+    + `<span><b>Copper pickaxe</b><br><span class="uix-iface-trade-desc">${esc(desc)}</span></span></div>`
+    + `<div class="uix-iface-legacy-square" style="${px(g.switch)};position:absolute"><button type="button" class="uix-iface-switch" role="switch" aria-checked="true" aria-label="Deliver" data-legacy-switch="deliver to current trader" style="${px(sg.track)};--_u:${sg.unit}"></button></div>`
+    + text(g.switchLabel, 'Deliver to current trader')
+    + text(g.deliveryCost, `Delivery: 5 ${currency(14)}`)
+    + text(g.totalCost, `Total Cost: 23 ${currency(14)}`, { style: 'font-weight:var(--uix-weight-button)' })
+    + tdButton(g.cancel, 'Cancel', 'outline', 'Purchase: Cancel')
+    + tdButton(g.purchase, 'Purchase', 'primary', 'Purchase: Purchase');
+  return item(`Purchase this item? (${g.width} x ${g.height})`, windowHtml('trader-purchase', g.width, g.height, 'Purchase this item?', body));
+}
+
+function createAuctionWindow(theme) {
+  const ch = theme.spacing.base * 9;
+  const sm = tdLine(theme, 'sm');
+  const g = I.createAuctionLayout(sm, sm + 4, ch, traderButtonWidth('Cancel'), traderButtonWidth('Create Auction'));
+  const body = inset(g.slotWell) + slot({ x: g.slot.x, y: g.slot.y }, ['pickaxe', 1, 0.92])
+    + text(g.priceLabel, 'Price in rusty gears') + numberEditor(g.price, 28, 'Price in rusty gears')
+    + text(g.durationLabel, 'Duration')
+    + tdBox(g.duration, select({ label: 'Duration', options: ['1 week', '2 weeks', '3 weeks', '4 weeks', '5 weeks'], value: '2-weeks' }))
+    + text(g.deposit, `Deposit: 2 ${currency(14)}`)
+    + text(g.cut, `Trader cut on sale (10%): 3 ${currency(14)}`)
+    + tdButton(g.cancel, 'Cancel', 'outline', 'Create auction: Cancel')
+    + tdButton(g.create, 'Create Auction', 'primary', 'Create auction: Create Auction');
+  return item(`Create Auction (${g.width} x ${g.height})`, windowHtml('trader-createauction', g.width, g.height, 'Create Auction', body));
+}
+
+function traderDialogs(theme) {
+  return `<div class="uix-iface-row">${traderGoodsWindow(theme)}</div><div class="uix-iface-row">${traderAuctionWindow(theme)}</div>`
+    + `<div class="uix-iface-row">${confirmPurchaseWindow(theme)}${createAuctionWindow(theme)}</div>`;
+}
+
+/** Auction rows select on click (the selected row switches to auction.cell.selected). */
+function wireTrader(root) {
+  root.querySelectorAll('[data-auction-row]').forEach((rowEl) => rowEl.addEventListener('click', () => {
+    rowEl.parentElement.querySelectorAll('[data-auction-row]').forEach((r) => {
+      const on = r === rowEl;
+      r.classList.toggle('is-selected', on);
+      r.dataset.uixStyle = on ? 'auction.cell.selected' : 'auction.cell';
+    });
+  }));
+}
+
+// ---------- Chat (UixChatLayout; batch 6e) ----------
+
+const CHAT_TABS = ['General', 'Damage log', 'Info log', 'Homestead'];
+const CHAT_UNREAD = 2;
+/** History of the previews (the game uses ChatWindowWidth x ChatWindowHeight, default 700 x 200; the showcase uses the same 460 x 120). */
+const CHAT_PREVIEW = { w: 460, h: 120 };
+const CHAT_LOG = [
+  ['sys', 'Lisbeth joined. Say hi :)'],
+  ['msg', 'Thorvald', 'welcome back! the bridge over to the copper mine is finally done'],
+  ['msg', 'Lisbeth', 'nice. anyone got spare flax fibers? I need 12 for a sail'],
+  ['msg', 'Thorvald', 'chest left of the loom, take what you need'],
+  ['sys', 'A light temporal storm is approaching'],
+  ['msg', 'Mareike', 'everyone get inside, I am closing the gate'],
+];
+
+/** Vanilla tab width: (int)(text width + 2 * padding + 1) with the themed padding. */
+const chatTabWidth = (name) => Math.trunc(measure(name, fonts.chatTab) + 2 * I.CHAT.tabPadding + 1);
+
+/** One chat preview: tabs (chat.tab / chat.tab.active + chat.unread), backdrop, history, compact scrollbar, input (chat.input + chat.input.group). */
+function chatPreview(theme, { faded, active, typed }) {
+  const g = I.chatLayout(CHAT_PREVIEW.w, CHAT_PREVIEW.h);
+  const widths = CHAT_TABS.map(chatTabWidth);
+  const tabs = CHAT_TABS.map((name, i) => {
+    const r = { x: g.tabs.x + I.chatTabX(widths, i), y: g.tabs.y, w: widths[i], h: g.tabs.h };
+    const on = i === active;
+    const dot = i === CHAT_UNREAD ? I.chatUnreadDot({ x: 0, y: 0, w: r.w, h: r.h }) : null;
+    return `<button type="button" class="uix-chat-tab" role="tab" aria-selected="${on}" data-uix-style="${on ? 'chat.tab.active' : 'chat.tab'}" data-chat-tab="${i}" style="${px(r)};font:${fonts.chatTab}">${esc(name)}`
+      + (dot ? `<i class="uix-chat-unread" data-uix-style="chat.unread" title="Unread (vanilla alarm tab)" style="${px(dot)}"></i>` : '') + '</button>';
+  }).join('');
+  const lane = I.chatChipLane(Math.max(...CHAT_TABS.map((n) => measure(n, fonts.chatChip))), g.input.w);
+  const text = I.chatInputText(g.input, lane);
+  const local = { x: 0, y: 0, w: g.input.w, h: g.input.h };
+  const chip = I.chatChip(local, Math.ceil(measure(CHAT_TABS[active], fonts.chatChip)), lane);
+  const input = `<div class="uix-chat-input" data-uix-style="chat.input" style="${px(g.input)}">`
+    + `<input type="text" value="${esc(typed)}" aria-label="Chat input" style="${px({ x: text.x - g.input.x, y: 0, w: text.w, h: text.h })}">`
+    + `<span class="uix-chat-chip" data-uix-style="chat.input.group" data-chat-chip title="Sends to this group" style="${px(chip)};font:${fonts.chatChip}">${esc(CHAT_TABS[active])}</span></div>`;
+  const lines = CHAT_LOG.map(([kind, a, b]) => (kind === 'msg' ? `<p><b>${esc(a)}:</b> ${esc(b)}</p>` : `<p class="is-sys">${esc(a)}</p>`)).join('');
+  const panel = `<div class="uix-chat-panel" style="${px(g.panel)};background:${I.hudPanelFill(theme, 'light')};border-color:${I.hudPanelBorder(theme)}"></div>`;
+  const body = panel + tabs + `<div class="uix-chat-log" style="${px(g.history)}">${lines}</div>`
+    + legacyScrollbar(g.scrollbar, true, g.history.h, g.history.h * 1.6, faded ? 'chat-faded' : 'chat') + input;
+  return item(`Chat: ${faded ? 'unfocused (faded to 50 %, vanilla lastAlpha)' : 'typing'} (${g.width} x ${g.height})`,
+    `<div class="uix-chat${faded ? ' uix-chat--faded' : ''}" data-chat style="width:${g.width}px;height:${g.height}px">${body}</div>`);
+}
+
+function chatDialogs(theme) {
+  return `<div class="uix-iface-row">${chatPreview(theme, { faded: false, active: 0, typed: '/waypoint add' })}${chatPreview(theme, { faded: true, active: 0, typed: '' })}</div>`;
+}
+
+/** Tab clicks select the tab (chat.tab.active), clear its unread dot and retarget the chip, like vanilla's OnTabClicked. */
+function wireChat(root, report) {
+  root.querySelectorAll('[data-chat]').forEach((chat) => chat.addEventListener('click', (e) => {
+    const tab = e.target.closest('[data-chat-tab]');
+    if (!tab) return;
+    chat.querySelectorAll('[data-chat-tab]').forEach((t) => {
+      const on = t === tab;
+      t.setAttribute('aria-selected', String(on));
+      t.dataset.uixStyle = on ? 'chat.tab.active' : 'chat.tab';
+    });
+    tab.querySelector('.uix-chat-unread')?.remove();
+    const chip = chat.querySelector('[data-chat-chip]');
+    if (chip) chip.textContent = tab.textContent;
+    report(`Chat: tab ${tab.textContent} (preview only)`);
+  }));
+}
+
+// ---------- Creative / admin tool dialogs (UixCreativeToolDialogLayout; batch 7b) ----------
+
+const CT_COMMANDS = '/time set day\n/weather set clear\n/announce The arena opens in 5 minutes!\n/tp p[name=Lisbeth] 512040 121 511960';
+const CT_LATCH_HELP = 'If latching is enabled, a repeatedly ticked Conditional Block only activates neibouring Command Block once, each time the condition changes';
+const CT_TILE_HELP = 'Empty target means it only accepts connections but does not actively connect to anything. The opposite happens when name field is empty.';
+const CT_LOOT = [['ingot', 3, 30], ['nugget', 8, 25], ['pot', 1, 5], ['flour', 2, 15], ['firewood', 6, 10], ['flint', 4, 7], ['bone', 2, 0], null, null, null];
+const CT_MACROS = [['Morning setup', 'sun'], ['Clear weather', 'droplet'], ['Build mode', 'hammer']];
+const CT_SCROLL_MODES = [['Move', 'move'], ['MoveNear', 'chevron-down'], ['MoveFar', 'chevrons-down'], ['Rotate', 'rotate-cw'], ['Flip', 'flip-horizontal']];
+const CT_ACCEPT_TEXT = "The server wants to send you the schematic file 'castle-gate.json' (12 KB). Accept it into your WorldEdit folder?";
+
+const ctButtonWidth = (label, iconName) => I.toolButtonWidth(Math.ceil(measure(label, fonts.sidebarLabel)) + 2 * 16 + (iconName ? 16 + 8 : 0));
+const ctLabelWidth = (label) => Math.ceil(measure(label, fonts.sidebarLabel)) + 1;
+const ctInsets = (theme) => { const f = fieldInsets(theme); return { left: f.l, top: f.t, right: f.r, bottom: f.b }; };
+const ctLabel = (r, label, opts) => text(r, esc(label), opts);
+
+/** The vanilla switch (restyled by tier B) in its 25 px square. */
+function ctSwitch(r, on, name) {
+  const sg = I.legacySwitchGeometry(0, 0, I.CREATIVE_TOOLS.switchSize, 4);
+  return `<div class="uix-iface-legacy-square" style="${px(r)};position:absolute"><button type="button" class="uix-iface-switch" role="switch" aria-checked="${on}" aria-label="${esc(name)}" data-legacy-switch="${esc(name)}" style="${px(sg.track)};--_u:${sg.unit}"></button></div>`;
+}
+
+/** The commands text area (UixTextArea chrome, vanilla editor inside) with its scrollbar lane. */
+const ctCommands = (g, theme, value) => tdField(g.field, fieldInsets(theme), value, 'font-size:var(--uix-text-base);line-height:1.25;white-space:pre')
+  + staticScrollbar(g.scrollbar, 1);
+
+function commandEditorDialog(theme, conditional) {
+  const sm = tdLine(theme, 'sm');
+  const ch = theme.spacing.base * 9;
+  const switchLabel = conditional ? 'Latching' : 'Execute silently';
+  const g = I.commandEditorLayout(conditional, sm, ch, ctInsets(theme), ctLabelWidth(switchLabel), ctButtonWidth('Copy to clipboard', 'copy'),
+    ctButtonWidth('Cancel'), ctButtonWidth('Save'));
+  const what = conditional ? 'Conditional' : 'Command';
+  let body = ctLabel(g.heading, conditional ? 'Condition (e.g. e[type=gazelle,range=10])' : 'Commands')
+    + ctCommands(g, theme, conditional ? 'e[type=wolf-eurasian*,range=16,alive=true]' : CT_COMMANDS);
+  if (conditional) {
+    const status = I.conditionStatus('Ok');
+    body += ctLabel(g.statusHeading, 'Condition syntax status')
+      + `<div class="uix-iface-tool-status is-${status}" data-uix-style="status.${status}" data-ct-status style="${px(g.status)}"></div>`
+      + `<span class="uix-iface-tool-status__icon" data-ct-status-icon style="${px(g.statusIcon)}">${icon('check-circle', { size: I.CREATIVE_TOOLS.statusIconSize })}</span>`
+      + `<p class="uix-iface-text uix-iface-tool-status__text" data-ct-status-text style="left:${g.statusText.x}px;top:${g.statusText.y}px;width:${g.statusText.w}px">Ok</p>`;
+  }
+  body += ctSwitch(g.switch, !conditional, switchLabel) + ctLabel(g.switchLabel, switchLabel);
+  if (conditional) {
+    body += `<span class="uix-iface-tool-info" data-uix-style="hint.info" tabindex="0" role="img" aria-label="Latching help" data-tooltip="${esc(CT_LATCH_HELP)}" style="${px(g.info)}">${icon('info', { size: I.CREATIVE_TOOLS.infoIconSize })}</span>`;
+  }
+  body += tdButton(g.copy, 'Copy to clipboard', 'ghost', `${what} block: Copy to clipboard`, 'copy')
+    + tdButton(g.cancel, 'Cancel', 'outline', `${what} block: Cancel`) + tdButton(g.save, 'Save', 'primary', `${what} block: Save`);
+  return item(`${what} block (${g.width} x ${g.height}${conditional ? '; type to re-check the status' : ''})`,
+    windowHtml(conditional ? 'conditional-block' : 'command-block', g.width, g.height, conditional ? 'Conditional block' : 'Command block', body,
+      { extra: conditional ? ' data-ct-conditional' : '' }));
+}
+
+function tickerDialog(theme) {
+  const g = I.tickerLayout(tdLine(theme, 'sm'), theme.spacing.base * 9, ctLabelWidth('Timer (ms)'), ctLabelWidth('Active'), ctButtonWidth('Cancel'), ctButtonWidth('Save'));
+  const body = ctLabel(g.label, 'Timer (ms)') + numberEditor(g.input, 2000, 'Timer (ms)') + ctSwitch(g.switch, true, 'Active') + ctLabel(g.switchLabel, 'Active')
+    + tdButton(g.cancel, 'Cancel', 'outline', 'Ticker: Cancel') + tdButton(g.save, 'Save', 'primary', 'Ticker: Save');
+  return item(`Ticker block (${g.width} x ${g.height})`, windowHtml('ticker-block', g.width, g.height, 'Ticker Block', body));
+}
+
+function lootRandomizerDialog(theme) {
+  const g = I.lootRandomizerLayout(theme.spacing.base * 9, ctButtonWidth('Close'), ctButtonWidth('Save'));
+  const total = CT_LOOT.reduce((s, e) => s + (e ? e[2] : 0), 0);
+  const slots = CT_LOOT.map((e, i) => slot({ x: g.grid.x + i * I.CREATIVE_TOOLS.slotPitch, y: g.grid.y }, e ? [e[0], e[1]] : null)).join('');
+  const chances = CT_LOOT.map((e, i) => numberEditor(g.chances[i], e ? e[2] : '', `Chance ${i + 1}`)).join('');
+  const body = inset(g.well) + slots + chances
+    + tdButton(g.close, 'Close', 'outline', 'Loot randomizer: Close')
+    + text({ ...g.total, y: g.total.y + (g.total.h - tdLine(theme, 'sm')) / 2 }, `<span data-ct-total>Total chance: ${total}%</span>`, { center: true })
+    + tdButton(g.save, 'Save', 'primary', 'Loot randomizer: Save');
+  return item(`Loot / block randomizer (${g.width} x ${g.height}; type a chance)`,
+    windowHtml('loot-randomizer', g.width, g.height, 'Item Loot Randomizer', body, { extra: ' data-ct-loot' }));
+}
+
+function stackRandomizerDialog(theme) {
+  const label = 'Chance for any loot to appear:';
+  const g = I.stackRandomizerLayout(tdLine(theme, 'sm'), theme.spacing.base * 9, ctLabelWidth(label), ctButtonWidth('Close'), ctButtonWidth('Save'));
+  const body = ctLabel(g.label, label) + numberEditor(g.input, 35, 'Chance')
+    + tdButton(g.close, 'Close', 'outline', 'Stack randomizer: Close') + tdButton(g.save, 'Save', 'primary', 'Stack randomizer: Save');
+  return item(`Stack randomizer (${g.width} x ${g.height})`, windowHtml('stack-randomizer', g.width, g.height, 'Item Stack Randomizer', body));
+}
+
+function tiledDungeonDialog(theme) {
+  const sm = tdLine(theme, 'sm');
+  const g = I.tiledDungeonLayout(sm, theme.spacing.base * 9, smLines(CT_TILE_HELP, I.CREATIVE_TOOLS.tileContentWidth) * sm, ctButtonWidth('Close'), ctButtonWidth('Save'));
+  const body = ctLabel(g.nameLabel, 'Name') + `<input class="uix-input" style="${px(g.name)}" value="corridor-north" aria-label="Name">`
+    + ctLabel(g.targetLabel, 'Target') + `<input class="uix-input" style="${px(g.target)}" value="" disabled aria-label="Target (disabled: the block has none)">`
+    + text(g.help, esc(CT_TILE_HELP), { muted: true, style: 'white-space:normal' })
+    + tdButton(g.close, 'Close', 'outline', 'Tile constraint: Close') + tdButton(g.save, 'Save', 'primary', 'Tile constraint: Save');
+  return item(`Dungeon tile constraint (${g.width} x ${g.height}; Target disabled like vanilla when the block has none)`,
+    windowHtml('tile-constraint', g.width, g.height, 'Dungeon Tile Constraint', body));
+}
+
+function macroEditorDialog(theme) {
+  const T = I.CREATIVE_TOOLS;
+  const sm = tdLine(theme, 'sm');
+  const ch = theme.spacing.base * 9;
+  const g = I.macroEditorLayout(sm, ch, Math.ceil(theme.typography.sizes.base * 1.2), ctInsets(theme), ctButtonWidth('Delete'), ctButtonWidth('Save'));
+  const cells = Array.from({ length: T.macroColumns * T.macroRows }, (_, i) => {
+    const r = { x: g.grid.x + (i % T.macroColumns) * T.slotPitch, y: g.grid.y + Math.floor(i / T.macroColumns) * T.slotPitch };
+    const m = CT_MACROS[i];
+    return m ? glyphCell(r, m[0], m[1]).replace('class="uix-slot"', `class="uix-slot${i === 0 ? ' is-selected' : ''}" data-ct-macro="${i}"`)
+      : `<div class="uix-slot" style="left:${r.x}px;top:${r.y}px" data-ct-macro="${i}" aria-label="Empty macro slot ${i + 1}"></div>`;
+  }).join('');
+  const hotkey = `<div class="uix-iface-tool-hotkey" data-uix-style="hotkey.well" tabindex="0" role="button" aria-label="Hotkey (click, then press the combination)" data-ct-hotkey style="${px(g.hotkeyWell)}"><span style="${px({ x: g.hotkeyText.x - g.hotkeyWell.x, y: g.hotkeyText.y - g.hotkeyWell.y, w: g.hotkeyText.w, h: g.hotkeyText.h })}">CTRL + M</span></div>`;
+  const body = inset(g.gridWell) + cells
+    + ctLabel(g.nameLabel, 'Name') + ctLabel(g.hotkeyLabel, 'Hotkey')
+    + `<input class="uix-input" style="${px(g.name)}" value="Morning setup" aria-label="Macro name" data-ct-macro-name>` + hotkey
+    + ctLabel(g.commandsLabel, 'Commands') + ctCommands(g, theme, '/time set morning\n/weather setprecip 0\n/gamemode survival')
+    + tdButton(g.delete, 'Delete', 'outline', 'Macro editor: Delete') + tdButton(g.save, 'Save', 'primary', 'Macro editor: Save');
+  return item(`Macro editor (${g.width} x ${g.height}; click a slot or the hotkey well)`, windowHtml('macro-editor', g.width, g.height, 'Macro Editor', body,
+    { extra: ' data-ct-macro-editor' }));
+}
+
+function scrollToolModeDialog(theme) {
+  const heading = 'WorldEdit Scroll tool mode';
+  const line = Math.ceil(theme.typography.sizes.base * theme.typography['line-height']);
+  const maxName = Math.max(...CT_SCROLL_MODES.map(([n]) => Math.ceil(measure(n, fonts.name)) + 1));
+  const g = I.scrollToolModeLayout(CT_SCROLL_MODES.length, Math.ceil(measure(heading, fonts.name)) + 1, line, maxName, line);
+  const cells = CT_SCROLL_MODES.map(([n, glyph], i) => glyphCell({ x: g.grid.x + i * I.CREATIVE_TOOLS.slotPitch, y: g.grid.y }, n, glyph)).join('');
+  const body = `<span class="uix-iface-name" style="${px(g.heading)}">${heading}</span>` + cells
+    + `<span class="uix-iface-name uix-iface-text--muted" style="${px(g.name)}" data-hover-name data-fallback="${CT_SCROLL_MODES[1][0]}">${CT_SCROLL_MODES[1][0]}</span>`;
+  return item(`WorldEdit scroll tool mode (${g.width} x ${g.height}, no title bar; VSCreativeMod)`, windowHtml('we-scrolltool', g.width, g.height, null, body));
+}
+
+function confirmAcceptFileDialog(theme) {
+  const sm = tdLine(theme, 'sm');
+  const g = I.confirmAcceptFileLayout(smLines(CT_ACCEPT_TEXT, I.CREATIVE_TOOLS.acceptTextWidth) * sm, theme.spacing.base * 9, ctButtonWidth('Ignore all files'),
+    ctButtonWidth('Accept next 10 files'), ctButtonWidth('Accept file'));
+  const body = text(g.text, esc(CT_ACCEPT_TEXT), { style: 'white-space:normal' })
+    + tdButton(g.ignore, 'Ignore all files', 'outline', 'File confirmation: Ignore all files')
+    + tdButton(g.acceptNext, 'Accept next 10 files', 'secondary', 'File confirmation: Accept next 10 files')
+    + tdButton(g.accept, 'Accept file', 'primary', 'File confirmation: Accept file');
+  return item(`WorldEdit file confirmation (${g.width} x ${g.height}; VSCreativeMod)`, windowHtml('we-acceptfile', g.width, g.height, 'Please Confirm', body));
+}
+
+function creativeToolDialogs(theme) {
+  return `<div class="uix-iface-row">${commandEditorDialog(theme, false)}${commandEditorDialog(theme, true)}</div>`
+    + `<div class="uix-iface-row">${tickerDialog(theme)}${stackRandomizerDialog(theme)}${tiledDungeonDialog(theme)}</div>`
+    + `<div class="uix-iface-row">${lootRandomizerDialog(theme)}${macroEditorDialog(theme)}</div>`
+    + `<div class="uix-iface-row">${scrollToolModeDialog(theme)}${confirmAcceptFileDialog(theme)}</div>`;
+}
+
+/** Conditional status (typing re-checks: empty = panel, a "[" selector = ok, anything else = error), loot total, macro slots, hotkey capture. */
+function wireCreativeTools(root, report) {
+  const cond = root.querySelector('[data-ct-conditional]');
+  const area = cond?.querySelector('textarea');
+  if (area) {
+    area.addEventListener('input', () => {
+      const v = area.value.trim();
+      const msg = !v ? '' : /^(e|isBlock)\[.*\]$/.test(v) ? 'Ok' : 'Unknown selector, expected e[...] or isBlock[...]';
+      const status = I.conditionStatus(msg);
+      const well = cond.querySelector('[data-ct-status]');
+      well.className = `uix-iface-tool-status is-${status}`;
+      well.dataset.uixStyle = status === 'none' ? 'panel' : `status.${status}`;
+      cond.querySelector('[data-ct-status-icon]').innerHTML = status === 'none' ? '' : icon(status === 'ok' ? 'check-circle' : 'x-circle', { size: I.CREATIVE_TOOLS.statusIconSize });
+      cond.querySelector('[data-ct-status-text]').textContent = msg;
+    });
+  }
+  const loot = root.querySelector('[data-ct-loot]');
+  if (loot) {
+    const inputs = [...loot.querySelectorAll('.uix-numedit input')];
+    inputs.forEach((el) => el.addEventListener('input', () => {
+      const total = inputs.reduce((s, i) => s + (parseFloat(i.value) || 0), 0);
+      loot.querySelector('[data-ct-total]').textContent = `Total chance: ${Math.round(total)}%`;
+    }));
+  }
+  const macro = root.querySelector('[data-ct-macro-editor]');
+  if (macro) {
+    const cells = [...macro.querySelectorAll('[data-ct-macro]')];
+    cells.forEach((cell) => cell.addEventListener('click', () => {
+      cells.forEach((c) => c.classList.toggle('is-selected', c === cell));
+      const m = CT_MACROS[Number(cell.dataset.ctMacro)];
+      macro.querySelector('[data-ct-macro-name]').value = m ? m[0] : '';
+      report(`Macro editor: slot ${Number(cell.dataset.ctMacro) + 1}${m ? ` (${m[0]})` : ' (empty)'}`);
+    }));
+    const hk = macro.querySelector('[data-ct-hotkey]');
+    const label = hk?.querySelector('span');
+    hk?.addEventListener('click', () => { label.textContent = '?'; hk.focus(); });
+    hk?.addEventListener('keydown', (e) => {
+      if (label.textContent !== '?' && !label.dataset.capturing) return;
+      e.preventDefault();
+      label.dataset.capturing = '1';
+      const parts = [e.ctrlKey && 'CTRL', e.altKey && 'ALT', e.shiftKey && 'SHIFT'].filter(Boolean);
+      if (!['Control', 'Alt', 'Shift'].includes(e.key)) {
+        parts.push(e.key.length === 1 ? e.key.toUpperCase() : e.key.toUpperCase());
+        delete label.dataset.capturing;
+      }
+      label.textContent = parts.join(' + ') || '?';
+    });
+  }
+}
+
+// ---------- JSON dialogs, castable vanilla controls, spawner (UixJsonDialogLayout / UixSpawnerLayout / UixVanillaControlLayout; batch 7c) ----------
+
+const JD_TOOLS = [['None', 'x'], ['Move', 'grip'], ['Repeat/Mirror', 'copy'], ['Select', 'mouse-pointer'], ['Paint brush', 'edit'], ['Air brush', 'droplet'],
+  ['Line', 'minus'], ['Eraser', 'trash'], ['Flood Fill', 'layers'], ['Raise/Lower', 'chevrons-up-down'], ['Grow/Shrink', 'plus'], ['Erode', 'sliders'],
+  ['Import', 'download'], ['Tree', 'leaf'], ['Chisel Brush', 'hammer']];
+const JD_CREATURES = [['wolf-eurasian-adult-male', 'Wolf (male)'], ['wolf-eurasian-adult-female', 'Wolf (female)'], ['fox-red-adult-male', 'Fox (male)'],
+  ['sheep-mouflon-adult-male', 'Mouflon ram'], ['chicken-rooster', 'Rooster']];
+const JD_RANGE_MODES = [['0', 'Ignore player'], ['1', 'Spawn only when player is within minum range'], ['2', 'Spawn only when player is outside maximum range'],
+  ['3', 'Spawn only when player is outside minimum range but within maximum range']];
+const JD_CLIMATE_MODES = [['0', 'Ignore climate conditions'], ['1', 'Season affected climate conditions'], ['2', 'Worldgen climate values']];
+const SP_SPAWN_COUNT = "Spawn 'x' entities, then remove block. Also used when worldgen climate is not suitable. Put 0 for infinite";
+
+/** survival/dialog/tpmanager.json (padding 8) with sample values; Target Location is a dynamicselect. */
+const JD_TP = {
+  code: 'tpManager', padding: 8, m: 1, rows: [
+    { elements: [{ type: 'input', code: 'name', width: 300, label: 'Name', tip: 'Name of this Location', value: 'Riverside outpost' }] },
+    { elements: [{ type: 'select', code: 'targetlocation', width: 300, label: 'Target Location', tip: 'Name of the target location',
+      options: [['0', 'Copper mine'], ['1', 'Home base'], ['2', 'Spawn'], ['3', 'Village market']], value: '1' }] },
+    { elements: [{ type: 'button', code: 'cancel', width: 200, text: 'Cancel' }, { type: 'button', code: 'save', width: 200, text: 'Save' }] },
+  ],
+};
+
+/** creative/dialog/worldedit-controls.json (padding 8). */
+const JD_WE_CONTROLS = {
+  code: 'worldedit-controls', padding: 8, m: 1, rows: [
+    { elements: [{ type: 'button', code: 'undo', width: 30, icon: 'refresh', tip: 'Undo' }, { type: 'button', code: 'redo', width: 30, icon: 'refresh', tip: 'Redo' },
+      { type: 'switch', code: 'std.settingsRsp', width: 60, label: 'RSP:', tip: 'Right Settings Panel visibility', on: false },
+      { type: 'select', code: 'std.settingsAxisLock', width: 120, label: 'SAL:', tip: 'Scroll Axis Lock', options: [['0', '-'], ['1', 'X'], ['2', 'Y'], ['3', 'Z'], ['4', 'Horizontal']], value: '0' }] },
+    { elements: [{ type: 'numberinput', code: 'std.stepSize', width: 120, label: 'Step:', value: 1 },
+      { type: 'select', code: 'std.constrain', width: 150, label: 'Constrain:', tip: 'Constrain worldedit actions to the selection', options: [['None', 'Off'], ['Selection', 'On']], value: 'None' }] },
+  ],
+};
+
+/** creative/dialog/worldedit-tooloptions-move.json (padding 5, FixedTop at x 330). */
+const JD_WE_MOVE = {
+  code: 'worldedit-tooloptions-move', padding: 5, m: 1, rows: [
+    { elements: [['North', 'N', 40, 10], ['South', 'S', 40, 10], ['East', 'E', 35, 20], ['West', 'W', 40, 0], ['Up', 'U', 24, 13], ['Down', 'D', 30, 0],
+      ['Look direction', 'L', 30, 25], ['Preview', 'P', 30, 25], ['Commit', 'C', 30, 35]]
+      .map(([tip, t, width, paddingLeft]) => ({ type: 'button', code: tip.toLowerCase(), width, paddingLeft, text: t, tip })) },
+    { elements: [{ type: 'select', code: 'std.moveToolOrigin', width: 290, label: 'Origin', options: [['0', 'Selection start'], ['1', 'Selection center'], ['2', 'Player position']], value: '0' },
+      { type: 'button', code: 'rotatecw', width: 100, paddingLeft: 10, text: 'Rotate 90°', tip: 'Rotate clockwise' },
+      { type: 'button', code: 'rotateccw', width: 100, text: 'Rotate -90°', tip: 'Rotate counter-clockwise' }] },
+  ],
+};
+
+/** A part of creative/dialog/worldedit-settings.json (size multiplier 0.75, padding 5): heading, dropdowns, switches, sliders. */
+const JD_WE_SETTINGS = {
+  code: 'worldedit-settings', padding: 5, m: 0.75, rows: [
+    { topPadding: 10, bottomPadding: 3, elements: [{ type: 'text', width: 350, text: 'Controls' }] },
+    { elements: [{ type: 'select', code: 'flymode', width: 350, label: 'Fly mode', options: [['0', 'Off'], ['1', 'On'], ['2', 'No clip']], value: '1' }] },
+    { elements: [{ type: 'switch', code: 'liquidselectable', width: 350, label: 'Liquids selectable', on: true }] },
+    { topPadding: 10, bottomPadding: 3, elements: [{ type: 'text', width: 350, text: 'Ambient' }] },
+    { elements: [{ type: 'slider', code: 'timeofday', width: 350, label: 'Time of day', min: 0, max: 24, value: 14 }] },
+    { elements: [{ type: 'slider', code: 'foglevel', width: 350, label: 'Fog density', min: 0, max: 200, value: 40 }] },
+    { elements: [{ type: 'slider', code: 'fogred', width: 350, height: 20, label: 'Fog red', min: 0, max: 255, value: 160 }] },
+  ],
+};
+
+/** creative/dialog/worldedit-toolbar.json: one column of 15 icon toggle buttons (30 x 518; padding 5). */
+const JD_WE_TOOLBAR = {
+  code: 'worldedit-toolbar', padding: 5, m: 1, rows: [
+    { elements: [{ type: 'toggles', code: 'tooltype', width: 30, height: 518, icons: JD_TOOLS.map(([, g]) => g), tips: JD_TOOLS.map(([n]) => n), value: 4 }] },
+  ],
+};
+
+const jdKind = (e) => (e.type === 'switch' ? 'switch' : e.type === 'button' && !e.icon ? 'textButton' : e.type === 'toggles' ? 'toggleGroup' : 'control');
+
+/** G11: a toggle / icon button (toggle, toggle.on); momentary buttons only show the pressed look. */
+function vToggle(r, { label = '', glyph = '', pressed = false, toggleable = true, name = '', report = '', group = '', index = 0, size = 18 } = {}) {
+  const ir = I.toggleIconRect({ x: 0, y: 0, w: r.w, h: r.h });
+  const inner = glyph ? `<span class="uix-iface-vtoggle__icon" style="${px(ir)}">${icon(glyph, { size: Math.min(size, ir.w, ir.h) })}</span>` : esc(label);
+  return `<button type="button" class="uix-iface-vtoggle" data-uix-style="${toggleable && pressed ? 'toggle.on' : 'toggle'}" style="${px(r)}"`
+    + ` aria-label="${esc(name || label)}"${toggleable ? ` aria-pressed="${pressed}"` : ''}${name ? ` data-tooltip="${esc(name)}"` : ''}`
+    + `${group ? ` data-vgroup="${esc(group)}" data-vindex="${index}"` : ''}${toggleable && !group ? ' data-vtoggle' : ''} data-report="${esc(report || name || label)}">${inner}</button>`;
+}
+
+/** G12: the closed dropdown (dropdown) with its list (dropdown.menu / dropdown.option); multi = check boxes. */
+function vDropDown(r, options, selected, { name = '', multi = false } = {}) {
+  const sel = new Set([].concat(selected));
+  const names = options.filter(([v]) => sel.has(v)).map(([, n]) => n);
+  const value = multi && names.length > 1 ? names.join(', ') : names[0] ?? '';
+  const rows = options.map(([v, n]) => `<div class="uix-iface-vdrop__option" data-uix-style="dropdown.option" role="option" aria-selected="${sel.has(v)}" data-value="${esc(v)}">`
+    + `${multi ? `<span class="uix-iface-vdrop__check" data-uix-style="${sel.has(v) ? 'checkbox.checked' : 'checkbox'}">${icon('check', { size: 11, stroke: 3 })}</span>` : ''}<span>${esc(n)}</span></div>`).join('');
+  return `<div class="uix-iface-vdrop-wrap" style="${px(r)}" data-vdrop${multi ? ' data-multi' : ''} data-name="${esc(name)}">`
+    + `<button type="button" class="uix-iface-vdrop" data-uix-style="dropdown" aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(name)}">`
+    + `<span class="uix-iface-vdrop__value">${esc(value)}</span><span class="uix-iface-vdrop__chevron">${icon('chevron-down', { size: I.VANILLA_CONTROLS.dropDownChevronSize })}</span></button>`
+    + `<div class="uix-iface-vdrop__menu" data-uix-style="dropdown.menu" role="listbox" hidden>${rows}</div></div>`;
+}
+
+/** G13: the slider (slider.track, slider.fill, thumb = slider, value bubble = slider.value) over vanilla's mouse range. */
+function vSlider(r, value, min, max, { name = '', unit = '', disabled = false, alarm = null } = {}) {
+  const V = I.VANILLA_CONTROLS;
+  const g = I.sliderControlGeometry({ x: 0, y: 0, w: r.w, h: r.h }, V.sliderPadding, V.sliderHandleWidth, value, min, max, V.sliderTrackHeight, V.sliderThumbSize);
+  const wash = alarm !== null ? `<span class="uix-iface-vslider__alarm" data-uix-style="slider.alarm" style="${px({ ...g.track, x: g.track.x + g.track.w * I.sliderFraction(alarm, min, max), w: g.track.w * (1 - I.sliderFraction(alarm, min, max)) })}"></span>` : '';
+  return `<div class="uix-iface-vslider${disabled ? ' is-disabled' : ''}" style="${px(r)}" data-vslider data-min="${min}" data-max="${max}" data-unit="${esc(unit)}" data-name="${esc(name)}"`
+    + ` role="slider" aria-label="${esc(name)}" aria-valuemin="${min}" aria-valuemax="${max}" aria-valuenow="${value}"${disabled ? ' aria-disabled="true"' : ' tabindex="0"'}>`
+    + `<span class="uix-iface-vslider__track" data-uix-style="slider.track" style="${px(g.track)}"></span>${wash}`
+    + `<span class="uix-iface-vslider__fill" data-uix-style="slider.fill" style="${px(g.fill)}"></span>`
+    + `<span class="uix-iface-vslider__thumb" data-uix-style="slider" style="${px(g.thumb)}"></span>`
+    + `<span class="uix-iface-vslider__bubble" data-uix-style="slider.value" style="left:${g.thumbCenterX}px">${value}${esc(unit)}</span></div>`;
+}
+
+/** The vanilla switch (tier B restyle) in its square (JSON: 30 x m, spawner 25). */
+function vSwitch(r, on, name) {
+  const sg = I.legacySwitchGeometry(0, 0, r.w, Math.round(r.w / 6));
+  return `<div class="uix-iface-legacy-square" style="${px(r)};position:absolute"><button type="button" class="uix-iface-switch" role="switch" aria-checked="${on}" aria-label="${esc(name)}" data-legacy-switch="${esc(name)}" style="${px(sg.track)};--_u:${sg.unit}"></button></div>`;
+}
+
+/** GuiJsonDialog in vanilla's layout and footprint (UixJsonDialogLayout): a card without a title bar. */
+function jsonDialog(theme, spec) {
+  const m = spec.m;
+  const lh = tdLine(theme, 'sm') * m;
+  const rows = spec.rows.map((row) => ({
+    topPadding: row.topPadding ?? 0, bottomPadding: row.bottomPadding ?? 10,
+    elements: row.elements.map((e) => ({ width: e.width, height: e.height ?? 30, paddingLeft: e.paddingLeft ?? 0,
+      labelWidth: e.label ? I.jsonLabelWidth(measure(e.label, fonts.sidebarLabel) * m, 1, m) : 0, kind: jdKind(e), toggleCount: e.icons?.length ?? 0 })),
+  }));
+  const g = I.jsonDialogLayout(rows, m, spec.padding, lh);
+  const els = spec.rows.flatMap((row) => row.elements);
+  const fontStyle = m !== 1 ? `font-size:calc(var(--uix-text-sm) * ${m})` : '';
+  const body = els.map((e, i) => {
+    const geo = g.elements[i];
+    const n = geo.key;
+    const r = geo.control;
+    let html = '';
+    if (e.label) {
+      html += text(geo.label, e.tip ? `<span class="uix-iface-json__tip" data-tooltip="${esc(e.tip)}">${esc(e.label)}</span>` : esc(e.label),
+        { style: `white-space:nowrap;${fontStyle}` });
+    }
+    const report = `${spec.code}: ${e.code}`;
+    switch (e.type) {
+      case 'input': return html + `<input class="uix-input" style="${px(r)};font-size:var(--uix-text-sm)" value="${esc(e.value)}" aria-label="${esc(e.label)} (input-${n})" data-vreport="${esc(report)}">`;
+      case 'numberinput': return html + numberEditor(r, e.value, `${e.label} (numberinput-${n})`);
+      case 'switch': return html + vSwitch(r, e.on, `${e.label} (switch-${n})`);
+      case 'select': return html + vDropDown(r, e.options, e.value, { name: `${e.label ?? e.code} (dropdown-${n})` });
+      case 'slider': return html + vSlider(r, e.value, e.min, e.max, { name: `${e.label} (slider-${n})` });
+      case 'text': return html + text(r, esc(e.text), { style: 'font-weight:500;white-space:nowrap' });
+      case 'toggles': return html + e.icons.map((glyph, t) => vToggle(geo.toggles[t], { glyph, pressed: t === e.value, name: e.tips[t], group: `${spec.code}-${n}`, index: t,
+        report: `${spec.code}: togglebuttons-${n}-${t} (${e.tips[t]})` })).join('');
+      case 'button':
+        return html + (e.icon ? vToggle(r, { glyph: e.icon, toggleable: false, name: e.tip, report })
+          : `<div style="${px(r)};display:flex"${e.tip ? ` data-tooltip="${esc(e.tip)}"` : ''}>${btn(e.text, { variant: 'secondary', size: 'sm', attrs: `data-report="${esc(report)}" style="width:100%;height:100%;padding:0 4px"` })}</div>`);
+      default: return html;
+    }
+  }).join('');
+  return { width: g.cardWidth, height: g.cardHeight, html: windowHtml(`json-${spec.code}`, g.cardWidth, g.cardHeight, null, body) };
+}
+
+function castableControls() {
+  const w = 440;
+  const h = 232;
+  const icons = [['None', 'x'], ['Move', 'grip'], ['Select', 'mouse-pointer'], ['Paint brush', 'edit'], ['Eraser', 'trash'], ['Flood fill', 'layers']];
+  let body = icons.map(([n, glyph], i) => vToggle({ x: 10 + i * 34, y: 10, w: 30, h: 30 }, { glyph, pressed: i === 3, name: n, group: 'g11-tools', index: i,
+    report: `Toggle group: ${n} (GetToggleButton("tools-${i}"))` })).join('');
+  body += vToggle({ x: 240, y: 10, w: 30, h: 30 }, { glyph: 'refresh', toggleable: false, name: 'Undo', report: 'Icon button: undo (momentary)' })
+    + vToggle({ x: 274, y: 10, w: 30, h: 30 }, { glyph: 'refresh', toggleable: false, name: 'Redo', report: 'Icon button: redo (momentary)' })
+    + vToggle({ x: 316, y: 10, w: 104, h: 30 }, { label: 'Snap', pressed: false, report: 'Toggle button: Snap' });
+  body += vDropDown({ x: 10, y: 54, w: 200, h: 30 }, [['0', 'Fill'], ['1', 'Replace non-air'], ['2', 'Replace air'], ['3', 'Replace selected block']], '1', { name: 'Brush mode (GetDropDown)' })
+    + vDropDown({ x: 230, y: 54, w: 200, h: 30 }, JD_CREATURES, ['wolf-eurasian-adult-male', 'wolf-eurasian-adult-female'], { name: 'Entities (multi select)', multi: true });
+  body += vSlider({ x: 10, y: 104, w: 420, h: 30 }, 14, 0, 24, { name: 'Time of day (GetSlider)', unit: ' h' })
+    + vSlider({ x: 10, y: 154, w: 200, h: 22 }, 60, 0, 100, { name: 'With alarm above 80', unit: '%', alarm: 80 })
+    + vSlider({ x: 230, y: 154, w: 200, h: 22 }, 30, 0, 100, { name: 'Disabled', disabled: true });
+  return item(`Castable vanilla controls (G11 / G12 / G13, ${w} x ${h})`, windowHtml('castable-controls', w, h, null, body));
+}
+
+function spawnerDialog(theme) {
+  const sm = tdLine(theme, 'sm');
+  const ch = theme.spacing.base * 9;
+  const area = Math.max(...['X1', 'Y1', 'Z1', 'X2', 'Y2', 'Z2'].map(ctLabelWidth));
+  const climate = Math.max(...['MinRain', 'MaxRain', 'MinTemp', 'MaxTemp'].map(ctLabelWidth));
+  const g = I.spawnerLayout(sm, ch, smLines(SP_SPAWN_COUNT, I.SPAWNER.columnWidth) * sm, area, climate, ctButtonWidth('Close'), ctButtonWidth('Save'));
+  const areaValues = [-8, 0, -8, 8, 3, 8];
+  const climate4 = [['MinRain', 0.2], ['MaxRain', 1], ['MinTemp', -10], ['MaxTemp', 20]];
+  let body = ctLabel(g.entitiesLabel, 'Entities to spawn')
+    + vDropDown(g.entities, JD_CREATURES, ['wolf-eurasian-adult-male', 'wolf-eurasian-adult-female'], { name: 'Entities to spawn (entityCode)', multi: true })
+    + ctLabel(g.areaLabel, 'Spawn area dimensions')
+    + ['X1', 'Y1', 'Z1', 'X2', 'Y2', 'Z2'].map((l, i) => ctLabel(g.areaLabels[i], l) + numberEditor(g.areaInputs[i], areaValues[i], l)).join('')
+    + ctLabel(g.rangeModeLabel, 'Player range mode') + vDropDown(g.rangeMode, JD_RANGE_MODES, '3', { name: 'Player range mode (playerRangeMode)' })
+    + ctLabel(g.minRangeLabel, 'Minimum player range') + numberEditor(g.minRange, 24, 'Minimum player range')
+    + ctLabel(g.maxRangeLabel, 'Maximum player range') + numberEditor(g.maxRange, 96, 'Maximum player range')
+    + ctLabel(g.climateModeLabel, 'Climate conditions') + vDropDown(g.climateMode, JD_CLIMATE_MODES, '2', { name: 'Climate conditions (climateMode)' })
+    + climate4.map(([l, v], i) => ctLabel(g.climateLabels[i], l) + numberEditor(g.climateInputs[i], v, l)).join('');
+  body += ctLabel(g.intervalLabel, 'Spawn Interval (ingame hours)') + numberEditor(g.interval, 24, 'Spawn Interval')
+    + ctLabel(g.maxEntitiesLabel, 'Max concurrent entities to spawn') + numberEditor(g.maxEntities, 3, 'Max concurrent entities')
+    + text(g.spawnCountLabel, esc(SP_SPAWN_COUNT), { style: 'white-space:normal' }) + numberEditor(g.spawnCount, 0, 'Spawn count')
+    + vSwitch(g.primerSwitch, false, 'Begin spawning only after being imported (primerSwitch)') + ctLabel(g.primerLabel, 'Begin spawning only after being imported')
+    + vSwitch(g.rechargeSwitch, true, 'Slowly recharge (rechargeMode)') + ctLabel(g.rechargeLabel, 'Slowly recharge before spawning more entities')
+    + ctLabel(g.maxChargeLabel, 'Max charge') + numberEditor(g.maxCharge, 6, 'Max charge')
+    + ctLabel(g.rechargeRateLabel, 'Recharge rate per hour') + numberEditor(g.rechargeRate, 0.25, 'Recharge rate per hour')
+    + tdButton(g.close, 'Close', 'outline', 'Spawner: Close') + tdButton(g.save, 'Save', 'primary', 'Spawner: Save');
+  return item(`Spawner config (${g.width} x ${g.height}, two columns; approved deviation)`, windowHtml('spawner', g.width, g.height, 'Spawner config', body));
+}
+
+function jsonDialogs(theme) {
+  const panel = (caption, spec) => {
+    const d = jsonDialog(theme, spec);
+    return item(`${caption} (${Math.round(d.width)} x ${Math.round(d.height)})`, d.html);
+  };
+  return `<div class="uix-iface-row">${castableControls()}${panel('Teleporter manager (tpmanager.json)', JD_TP)}${panel('WorldEdit controls', JD_WE_CONTROLS)}</div>`
+    + `<div class="uix-iface-row">${panel('WorldEdit move tool options', JD_WE_MOVE)}${panel('WorldEdit settings (part, size x 0.75)', JD_WE_SETTINGS)}${panel('WorldEdit tool bar', JD_WE_TOOLBAR)}</div>`
+    + `<div class="uix-iface-row">${spawnerDialog(theme)}</div>`;
+}
+
+/** Toggle groups (radio), toggles, dropdown lists (single: pick and close; multi: check), sliders (drag / keys), reports. */
+function wireJsonDialogs(root, report) {
+  root.querySelectorAll('[data-vgroup]').forEach((b) => b.addEventListener('click', () => {
+    root.querySelectorAll(`[data-vgroup="${b.dataset.vgroup}"]`).forEach((o) => {
+      const on = o === b;
+      o.setAttribute('aria-pressed', String(on));
+      o.dataset.uixStyle = on ? 'toggle.on' : 'toggle';
+    });
+  }));
+  root.querySelectorAll('[data-vtoggle]').forEach((b) => b.addEventListener('click', () => {
+    const on = b.getAttribute('aria-pressed') !== 'true';
+    b.setAttribute('aria-pressed', String(on));
+    b.dataset.uixStyle = on ? 'toggle.on' : 'toggle';
+  }));
+  const closeAll = (except) => root.querySelectorAll('[data-vdrop]').forEach((d) => {
+    if (d === except) return;
+    d.querySelector('.uix-iface-vdrop__menu').hidden = true;
+    d.querySelector('.uix-iface-vdrop').setAttribute('aria-expanded', 'false');
+  });
+  root.querySelectorAll('[data-vdrop]').forEach((d) => {
+    const button = d.querySelector('.uix-iface-vdrop');
+    const menu = d.querySelector('.uix-iface-vdrop__menu');
+    const multi = d.hasAttribute('data-multi');
+    const refresh = () => {
+      const names = [...menu.querySelectorAll('[aria-selected="true"]')].map((o) => o.textContent);
+      d.querySelector('.uix-iface-vdrop__value').textContent = multi && names.length > 1 ? names.join(', ') : names[0] ?? '';
+    };
+    button.addEventListener('click', () => {
+      const open = menu.hidden;
+      closeAll(d);
+      menu.hidden = !open;
+      button.setAttribute('aria-expanded', String(open));
+    });
+    menu.addEventListener('click', (e) => {
+      const opt = e.target.closest('[data-value]');
+      if (!opt) return;
+      if (multi) {
+        const on = opt.getAttribute('aria-selected') !== 'true';
+        opt.setAttribute('aria-selected', String(on));
+        opt.querySelector('.uix-iface-vdrop__check').dataset.uixStyle = on ? 'checkbox.checked' : 'checkbox';
+      }
+      else {
+        menu.querySelectorAll('[data-value]').forEach((o) => o.setAttribute('aria-selected', String(o === opt)));
+        menu.hidden = true;
+        button.setAttribute('aria-expanded', 'false');
+      }
+      refresh();
+      report(`${d.dataset.name}: ${opt.dataset.value}${multi ? ` ${opt.getAttribute('aria-selected') === 'true' ? 'on' : 'off'}` : ''}`);
+    });
+    d.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !menu.hidden) {
+        e.stopPropagation();
+        menu.hidden = true;
+        button.setAttribute('aria-expanded', 'false');
+      }
+    });
+  });
+  root.querySelectorAll('[data-vslider]:not(.is-disabled)').forEach((s) => {
+    const V = I.VANILLA_CONTROLS;
+    const min = Number(s.dataset.min);
+    const max = Number(s.dataset.max);
+    const set = (value) => {
+      const v = Math.min(max, Math.max(min, Math.round(value)));
+      const g = I.sliderControlGeometry({ x: 0, y: 0, w: s.offsetWidth, h: s.offsetHeight }, V.sliderPadding, V.sliderHandleWidth, v, min, max, V.sliderTrackHeight, V.sliderThumbSize);
+      s.querySelector('.uix-iface-vslider__fill').style.width = `${g.fill.w}px`;
+      s.querySelector('.uix-iface-vslider__thumb').style.left = `${g.thumb.x}px`;
+      const bubble = s.querySelector('.uix-iface-vslider__bubble');
+      bubble.style.left = `${g.thumbCenterX}px`;
+      bubble.textContent = `${v}${s.dataset.unit}`;
+      if (String(v) !== s.getAttribute('aria-valuenow')) {
+        s.setAttribute('aria-valuenow', String(v));
+        report(`${s.dataset.name}: ${v}`);
+      }
+    };
+    // Vanilla's mouse range: [x + padding, x + padding + range], range = width - 2 padding - handle / 2.
+    const fromPointer = (e) => {
+      const box = s.getBoundingClientRect();
+      const range = box.width - 2 * V.sliderPadding - V.sliderHandleWidth / 2;
+      set(min + (max - min) * Math.min(1, Math.max(0, (e.clientX - box.left - V.sliderPadding) / range)));
+    };
+    s.addEventListener('pointerdown', (e) => { s.setPointerCapture(e.pointerId); s.classList.add('is-dragging'); fromPointer(e); });
+    s.addEventListener('pointermove', (e) => { if (s.hasPointerCapture(e.pointerId)) fromPointer(e); });
+    s.addEventListener('pointerup', () => s.classList.remove('is-dragging'));
+    s.addEventListener('keydown', (e) => {
+      const v = Number(s.getAttribute('aria-valuenow'));
+      if (e.key === 'ArrowLeft') set(v - 1);
+      else if (e.key === 'ArrowRight') set(v + 1);
+    });
+  });
+}
+
 export default {
   id: 'interfaces',
   title: 'Interfaces',
@@ -1317,14 +2077,24 @@ export default {
         `<div class="uix-iface-row">${item('Settings: graphics page (restart banner)', settingsWindow(0, SETTINGS_GRAPHICS, ['Please restart the game for changes to take effect.', 'Changed: Language']))}${item('Settings: controls page (key capture, one conflict)', settingsWindow(2, SETTINGS_CONTROLS, null))}</div>`)
       + section('Text dialogs (UixTextDialogLayout)', `Batch 5: sign / label / block name text (the editor keeps vanilla's box, MaxWidth + ${I.TEXT_DIALOG.editorExtraWidth} x MaxHeight - ${I.TEXT_DIALOG.editorHeightTrim}, so the in-world wrap is unchanged; signs show the held ink), the sign post (labels left of the eight direction inputs), books (page ${I.TEXT_DIALOG.bookPageWidth} wide, ${BOOK_LINES} lines: vanilla's pagination), the journal (entry list + reading window ${I.TEXT_DIALOG.journalPageWidth} x ${I.TEXT_DIALOG.journalPageHeight}) and the confirm dialog (text ${I.TEXT_DIALOG.confirmTextWidth} wide). Buttons only report the click.`,
         textDialogs(theme))
-      + section('Survival handbook (UixHandbookLayout / UixFlatListLayout)', `Batch 6a: overview and detail page share one frame (no jump when switching). The category tabs (vanilla hangs them ${I.HANDBOOK.navWidth + 20}px left of the window) are a nav column inside with the group gap after Tutorials, the Pause game switch under them (single player). Overview: search, result count, the themed flat list (vanilla row geometry, ${I.FLAT_LIST.cellHeight} px rows, ${I.FLAT_LIST.cellSpacing} px spacing; rows drawn by the pages themselves), scrollbar, Back / Close Handbook. Detail: the page stays vanilla (VTML, ${I.HANDBOOK.listWidth} px wide, mods' custom pages too) in a well, Back / Overview / Close. List height ${HANDBOOK_LIST_HEIGHT} here (vanilla listHeight ${I.HANDBOOK.defaultListHeight}). Buttons only report the click.`,
+      + section('Survival handbook (UixHandbookLayout / UixFlatListLayout)', `Batch 6a: overview and detail page share one frame (no jump when switching). The category tabs (vanilla hangs them ${I.HANDBOOK.navWidth + 20}px left of the window) are a nav column inside with the group gap after Tutorials, the Pause game switch under them (single player). Overview: search, an item category dropdown (creative inventory tabs of the item pages, sorted by name; only on Everything and Blocks and Items), result count, the themed flat list (vanilla row geometry, ${I.FLAT_LIST.cellHeight} px rows, ${I.FLAT_LIST.cellSpacing} px spacing; rows drawn by the pages themselves), scrollbar, Back / Close Handbook. Detail: the page stays vanilla (VTML, ${I.HANDBOOK.listWidth} px wide, mods' custom pages too) in a well, Back / Overview / Close. List height ${HANDBOOK_LIST_HEIGHT} here (vanilla listHeight ${I.HANDBOOK.defaultListHeight}). Buttons only report the click.`,
         handbookDialogs(theme))
+      + section('Creative inventory (UixCreativeInventoryLayout)', `Batch 7a: the category tabs (vanilla hangs them outside the left edge and spills tab ${I.CREATIVE_INVENTORY.vanillaTabsPerColumn + 1}+ into a second column on the right) are a nav column inside the window, in creativetabs.json order with its group gaps; the tabs shrink to fit (min ${I.CREATIVE_INVENTORY.minNavTabHeight}) and the nav scrolls beyond that (mods adding tabs). Search (${I.CREATIVE_INVENTORY.searchWidth} wide) with the result count, the slot grid in its well with the scrollbar; resizable in whole slots (${I.CREATIVE_INVENTORY.minColumns}-${I.CREATIVE_INVENTORY.maxColumns} columns, ${I.CREATIVE_INVENTORY.minVisibleRows}-${I.CREATIVE_INVENTORY.maxVisibleRows} rows; corner grip), remembered per window. Vanilla keys kept (slotgrid, scrollbar, searchbox, searchResults); clicking the grid with a held stack deletes it like vanilla. Display only.`,
+        creativeInventory(theme, fonts))
+      + section('Creative tool dialogs (UixCreativeToolDialogLayout)', `Batch 7b: the creative / admin tool dialogs on the compact shell with vanilla's element keys and types. Command / conditional / ticker block editors keep vanilla's widths (${I.CREATIVE_TOOLS.commandContentWidth} / ${I.CREATIVE_TOOLS.conditionContentWidth} / ${I.CREATIVE_TOOLS.tickerContentWidth}); the commands text area scrolls in game; the switches are the vanilla element (restyled); the conditional block's syntax status sits in a status.ok / status.error well (empty = panel) and its Latching help is a hint.info icon (hover). The loot / block randomizer has a chance field under each slot; the tile constraint keeps vanilla's ${I.CREATIVE_TOOLS.tileLabelWidth} px label column and a field vanilla disables stays disabled. The macro editor keeps vanilla's hotkey capture (dynamic text) in a hotkey.well. With VSCreativeMod: the WorldEdit scroll tool mode (no title bar) and the file confirmation. Pick a well or the info icon with the Style exporter: it exports the registered class. Clicks only report.`,
+        creativeToolDialogs(theme))
+      + section('JSON dialogs, castable controls and spawner (UixJsonDialogLayout / UixSpawnerLayout / UixVanillaControlLayout)', `Batch 7c: G11 toggle / icon buttons (toggle, toggle.on; in game vanilla's icon codes such as worldedit/chiselbrush), G12 dropdowns (dropdown, dropdown.menu, dropdown.option; single and multi select, the list registers for Escape) and G13 sliders (slider.track, slider.fill, thumb = slider, slider.value bubble) are the vanilla element classes in game, so GetToggleButton / GetDropDown / GetSlider and ReloadValues keep working; hit areas stay vanilla's (the slider track spans exactly vanilla's mouse range). The generic JSON dialog (teleporter manager, WorldEdit tool bar / settings / controls / tool options) keeps vanilla's layout, footprint (WorldEdit's panels sit side by side), size multiplier and <code>&lt;type&gt;-&lt;n&gt;</code> keys; no title bar, labels measured in the theme font + ${I.JSON_DIALOG.labelGap}. Only tpManager and worldedit-* convert; other mods' JSON dialogs stay vanilla. The spawner config splits into two ${I.SPAWNER.columnWidth} wide columns (approved). Icons are stand-ins; clicks only report.`,
+        jsonDialogs(theme))
       + section('Character creation and barber (UixCharacterCreationLayout)', `Batch 6b: the Skin &amp; Voice / Class tabs (vanilla hangs them above the window) move inside and the title follows the tab; both tabs share one ${I.CHARACTER_CREATION.columnWidth * 2 + I.CHARACTER_CREATION.columnGap * 2 + I.CHARACTER_CREATION.previewWidth + 20} wide frame (vanilla 757). Colour parts are swatch grids (hover for the colour name), dropdown parts arrow pickers (the arrows cycle, the select opens the full list); the column break after Voice pitch is vanilla's colbreak, a column that does not fit grows the window. The model wells keep vanilla's widths (${I.CHARACTER_CREATION.previewWidth} / ${I.CHARACTER_CREATION.classPreviewWidth}: vanilla renders the player at fixed offsets from them). Class tab: arrows around the class name, counter, the vanilla VTML description with #84ff84 / #ff8484 mapped to success / danger and the quote to the focus ring. The barber is compact (one column) with a cost badge on each changed part and vanilla's cost line. Clicks only report.`,
         characterCreationDialogs(theme))
       + section('NPC dialogue (UixNpcDialogueLayout)', `Batch 6c: a ${I.NPC_DIALOGUE.portraitWidth} px portrait column (in game the NPC is rendered live in the well, upper body; name and profession under it, Goodbye at the bottom), the transcript stays vanilla rich text (${I.NPC_DIALOGUE.transcriptWidth} wide well, quest mods' components and inline links keep working) and the player's answer links become numbered answer buttons (keys 1 - ${I.NPC_DIALOGUE.maxNumberedAnswers} still answer; answers given before are muted). After an answer the next transcript starts with it as a muted quote (vanilla clears the transcript). The body keeps ${I.NPC_DIALOGUE.bodyHeight} px: the transcript gives way to the answers (at least ${I.NPC_DIALOGUE.minTranscriptHeight}). Clicks only report.`,
         `<div class="uix-iface-row">${npcDialogue(theme)}</div>`)
       + section('System dialogs (UixSystemDialogLayout)', `Batch 6c: first launch info (no title bar, like vanilla; .firstlaunchinfo), the "host not responding" HUD (top right after 5 s without server packets; vanilla writes the seconds counter every frame), confirm remapping (old saves; the backup switch is the vanilla element, restyled by tier B), story generation failed (scrolling ${I.SYSTEM_DIALOGS.storyTextWidth} x ${I.SYSTEM_DIALOGS.storyTextHeight} well) and the startup log viewer (.errorreporter; vanilla's ${I.SYSTEM_DIALOGS.logTextWidth} x ${I.SYSTEM_DIALOGS.logTextHeight} log). Rich texts keep vanilla VTML in the theme text colour. Clicks only report.`,
         systemDialogs(theme))
+      + section('Trader (UixTraderLayout / UixSlotTagLayout)', `Batch 6d: the Local goods / Auction house / Your Auctions tabs (vanilla hangs them above the window) move inside and every tab keeps one ${I.traderPaneWidth() + 20} wide frame (approved: fixed size). Trade slots show a price tag (style classes slot.tag and currency; vanilla shows the price only in the tooltip). The auction list keeps vanilla's ${I.TRADER.cellHeight} px rows ${I.TRADER.cellSpacing} apart with the themed row (auction.cell / auction.cell.selected, item well auction.cell.icon); the min / max price fields stay vanilla number inputs (UixNumberEditor: value left, step halves input.stepper right, wheel / Up / Down step). The search row appears only above the auction count threshold (vanilla). Purchase this item? (delivery switch = the vanilla element, restyled) and Create Auction (duration = select) sit on the compact shell. Pick a tag, a row or a step half with the Style exporter: it exports the registered class. Clicks only report.`,
+        traderDialogs(theme))
+      + section('Chat (UixChatLayout)', `Batch 6e: the chat keeps vanilla's composers, element keys and types (input, compact scrollbar, tabs, one history per group) so vanilla's key handling (Enter, ↑ / ↓ history, the chatkeydownpre / post events of drunk typing), links and mods keep working; another mod patching the chat keeps it vanilla. Group tabs are chat.tab / chat.tab.active with an unread dot (chat.unread = vanilla's alarm flag, cleared when the tab is opened); the history stays vanilla rich text in the theme text colour (${I.CHAT.tabsHeight} px tabs, history ChatWindowWidth x ChatWindowHeight = .chatsize, ${CHAT_PREVIEW.w} x ${CHAT_PREVIEW.h} here); the input chrome is chat.input (focused: the focus-ring border) with the target group chip chat.input.group at its right end. Unfocused, vanilla fades the chat to 50 %: the backdrop, tabs and input follow, the history does not (vanilla). Pick a tab, the dot, the input or the chip with the Style exporter. Click a tab; type into the input.`,
+        chatDialogs(theme))
       + section('Waypoints (UixWaypointDialogLayout)', 'Add / edit waypoint with the same rows as the game; buttons only report the click.',
         `<div class="uix-iface-row">${waypoint(theme, false)}${waypoint(theme, true)}</div>`)
       + section('World map (UixWorldMapSizing / UixMapSidebarLayout)', 'Layer sidebar inside the map: click rows to toggle, the header to collapse; Prospecting shows the ore filter.',
@@ -1352,6 +2122,10 @@ export default {
     wireHotkeys(root, report);
     wireCharacterCreation(root, report);
     wireSystemDialogs(root);
+    wireTrader(root);
+    wireCreativeTools(root, report);
+    wireJsonDialogs(root, report);
+    wireChat(root, report);
     document.fonts?.ready.then(() => { if (root.isConnected) { layoutAll(); layoutDeath(); } });
 
     // Title bars: Movable switch (local), close (reports only).

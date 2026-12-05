@@ -272,6 +272,12 @@ public abstract class UixTextFieldBase : UixElement
 
     protected override void SyncInteraction()
     {
+        // The chrome follows the editor when vanilla code disables / enables the editor itself (GetTextInput(key).Enabled = false, e.g.
+        // the dungeon tile constraint dialog): dimmed, no focus ring, no text cursor, like the field's own Enabled.
+        if (composed && Editor.Enabled != base.Enabled)
+        {
+            base.Enabled = Editor.Enabled;
+        }
         bool focused = Editor.HasFocus;
         if (focused && !Interaction.IsFocused)
         {

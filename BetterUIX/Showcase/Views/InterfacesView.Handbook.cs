@@ -14,7 +14,7 @@ namespace BetterUIX.Showcase.Views;
 
 /// <summary>
 /// The survival handbook section of the Interfaces view (batch 6a, <see cref="UixHandbookLayout"/>): the overview (category nav with
-/// the group gap, search, result count, the themed <see cref="UixFlatList"/>, scrollbar, Back / Close Handbook) and a detail page
+/// the group gap, search, item category dropdown (<see cref="UixHandbookCategoryFilter"/>), result count, the themed <see cref="UixFlatList"/>, scrollbar, Back / Close Handbook) and a detail page
 /// (vanilla rich text page in the well, Back / Overview / Close), composed by the REAL builders of <see cref="UixHandbookDialog"/>.
 /// The list shows sample rows (in game each row is drawn by its handbook page); hover a row for the themed highlight. Buttons only
 /// report the click. Mirrors the playground's handbook section.
@@ -31,6 +31,9 @@ public sealed partial class InterfacesView
         ("Crafting Mechanic: Smelting", UixIcon.Star),
     };
 
+    /// <summary>Sample item categories (in game: the creative inventory tabs of the handbook's item pages, sorted by name).</summary>
+    private static readonly string[] HandbookCategoryCodes = { "general", "flora", "construction", "decorative", "items", "tools", "clothing" };
+
     private const string HandbookPageVtml = "<font size=\"20\">Flint knife</font>\nDurability: 70 / 70\nAttack power: 1.5 damage\nAttack tier: 1\n\n"
         + "<i>Useful for cutting tall grass</i>\n\n<strong>Created by</strong>\nKnapping: with flint in your active hand, look at the ground and "
         + "hold Shift + right mouse to place a knapping surface.\n\n<strong>Storable in</strong>\nGround, display containers, tool rack";
@@ -39,6 +42,7 @@ public sealed partial class InterfacesView
     {
         y = t.Header(composer, "Survival handbook (UixHandbookLayout / UixFlatListLayout)", 0, y, width);
         y = t.Hint(composer, "Overview and detail page share one frame (no jump when switching). The category tabs move inside the window as a nav column (group gap after Tutorials), the Pause game switch sits under them; the list is the themed flat list (vanilla row geometry, rows drawn by the pages), the detail page stays vanilla rich text in the well.", 0, y, width);
+        y = t.Hint(composer, "Item category dropdown next to the search: All categories + the creative inventory tabs of the item pages (sorted by name), narrows the tab + search filter on Everything and Blocks and Items (disabled on other tabs), remembered across sessions.", 0, y, width);
         y = t.Hint(composer, "Preview only: list height 360 (vanilla 500), sample rows, buttons report the click.", 0, y, width) + ShowcaseText.HeaderGap;
         var row = new Flow(composer, t, width, y);
         ComposeHandbookOverview(composer, context, row);
@@ -71,9 +75,15 @@ public sealed partial class InterfacesView
         HandbookFrameContent frame = HandbookFrame(context, "overview");
         UixHandbookDialog.AddFrame(composer, g, origin, frame, theme);
         var pages = HandbookRows.Select(r => (IFlatListItem)new ShowcaseHandbookRow(context.Capi, r.Name, r.Icon)).ToList();
+        IReadOnlyList<UixHandbookCategory> categories = UixHandbookCategoryFilter.Options(HandbookCategoryCodes,
+            code => Lang.HasTranslation("tabname-" + code) ? Lang.Get("tabname-" + code) : code);
+        var options = new List<UixSelectOption> { new(UixHandbookDialog.AllCategoriesText()) };
+        options.AddRange(categories.Select(c => new UixSelectOption(c.Name)));
+        var category = new HandbookCategoryContent(options, 0,
+            i => context.ReportClick($"Handbook: item category {(i == 0 ? "all" : UixHandbookCategoryFilter.CodeAt(categories, i))} (preview only)"), true);
         UixHandbookDialog.AddOverviewContent(composer, context.Capi, g, origin, "copper", _ => { },
             pages, i => context.ReportClick($"Handbook: open {HandbookRows[i].Name} (preview only)"), _ => { },
-            Report(context, "Handbook: Close Handbook"), theme, frame.OnBack);
+            Report(context, "Handbook: Close Handbook"), theme, frame.OnBack, category);
     }
 
     private static void ComposeHandbookDetail(GuiComposer composer, ShowcaseViewContext context, Flow row)

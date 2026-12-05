@@ -30,6 +30,10 @@ internal sealed class UixSlotGridRenderer : IDisposable
     private UixTheme? visualsTheme;
     private double[]? iconColor;
     private int iconTexturesScaleKey;
+    private readonly Dictionary<string, UixTextTexture> tagTexts = new(StringComparer.Ordinal);
+    private UixIconTexture? tagIcon;
+    private UixIcon? tagIconKind;
+    private int tagScaleKey;
 
     public UixSlotGridRenderer(ICoreClientAPI capi)
     {
@@ -38,9 +42,13 @@ internal sealed class UixSlotGridRenderer : IDisposable
 
     /// <summary>
     /// Draws the grid's rendered slots themed; false when it cannot (no <see cref="UixRuntime"/>, grid not composed yet):
-    /// the caller then draws vanilla. <paramref name="scissorBounds"/> is the grid's protected per-slot scissor array.
+    /// the caller then draws vanilla. <paramref name="scissorBounds"/> is the grid's protected per-slot scissor array;
+    /// <paramref name="columns"/> its protected column count (0 = unknown: every slot above the clip is checked). With the columns,
+    /// the rows scrolled above the clip are skipped arithmetically (<see cref="UixSlotGridLayout.FirstVisibleIndex"/>), so a frame
+    /// costs O(visible slots) instead of O(all slots) (the creative inventory holds thousands).
     /// </summary>
-    public bool Render(GuiElementItemSlotGridBase grid, ElementBounds[]? scissorBounds, int selectedSlotId, float deltaTime)
+    public bool Render(GuiElementItemSlotGridBase grid, ElementBounds[]? scissorBounds, int selectedSlotId, float deltaTime,
+        System.Func<ItemSlot, string?>? slotTag = null, UixIcon? slotTagIcon = null, int columns = 0)
     {
         UixRuntime? runtime = UixRuntime.Current;
         ElementBounds[]? slotBounds = grid.SlotBounds;
@@ -65,7 +73,14 @@ internal sealed class UixSlotGridRenderer : IDisposable
         double clipTop = clip.absY;
         bool anyDrawn = false;
         int count = Math.Min(rendered.Count, Math.Min(slotBounds.Length, scissorBounds.Length));
-        for (int index = 0; index < count; index++)
+        int first = 0;
+        if (columns > 0 && count > 0)
+        {
+            // One row of slack: the per-slot checks below stay the exact test (slot bounds are rounded to pixels).
+            int skip = UixSlotGridLayout.FirstVisibleIndex(slotBounds[0].absY, clipTop, slotPx + padPx, slotPx, columns, count);
+            first = Math.Max(0, skip - columns);
+        }
+        for (int index = first; index < count; index++)
         {
             ElementBounds bounds = slotBounds[index];
             if (bounds.absY + bounds.absInnerHeight < clipTop)
@@ -122,8 +137,65 @@ internal sealed class UixSlotGridRenderer : IDisposable
             {
                 render.Render2DTexturePremultipliedAlpha(durability.TextureId, bounds);
             }
+            if (slotTag is not null && slotTag(slot) is { Length: > 0 } tag)
+            {
+                DrawTag(runtime, theme, bounds, tag, slotTagIcon, scale);
+            }
         }
         return true;
+    }
+
+    /// <summary>Ortho depth of slot tags (above the items, like vanilla's "unavailable" cross).</summary>
+    private const float TagZ = 250f;
+
+    /// <summary>A slot tag (<see cref="UixSlotTagLayout"/>, style classes <c>slot.tag</c> and <c>currency</c>); text textures cached per text.</summary>
+    private void DrawTag(UixRuntime runtime, UixTheme theme, ElementBounds bounds, string text, UixIcon? icon, float scale)
+    {
+        int scaleKey = (int)Math.Round(scale * 100f);
+        if (scaleKey != tagScaleKey)
+        {
+            DisposeTagTextures();
+            tagScaleKey = scaleKey;
+        }
+        if (!tagTexts.TryGetValue(text, out UixTextTexture? texture))
+        {
+            texture = new UixTextTexture(capi);
+            texture.Generate(text, UixFonts.Create(theme.Typography, UixSlotTagLayout.FontSize, theme.Typography.ButtonWeight));
+            tagTexts[text] = texture;
+        }
+        UixIconTexture? iconTexture = null;
+        if (icon is { } kind)
+        {
+            if (tagIcon is null || tagIconKind != kind)
+            {
+                tagIcon ??= new UixIconTexture(capi);
+                tagIcon.Generate(kind, UixSlotTagLayout.IconSize);
+                tagIconKind = kind;
+            }
+            iconTexture = tagIcon;
+        }
+        var slotRect = new UixRect((float)bounds.renderX, (float)bounds.renderY, (float)bounds.OuterWidth, (float)bounds.OuterHeight);
+        UixSlotTagGeometry g = UixSlotTagLayout.Compute(slotRect, texture.Width, iconTexture is not null, scale);
+        UixVisual v = UixStyleRegistry.Resolve(UixTradeStyles.SlotTagClass, theme).Normal;
+        runtime.Shapes.Draw(v.ToShapeStyle(g.Tag, theme, scale), TagZ);
+        texture.Render(g.TextX, g.CenterY - texture.Height / 2f, v.TextColor.MultiplyAlpha(v.Opacity), TagZ);
+        if (iconTexture is not null)
+        {
+            UixVisual currency = UixStyleRegistry.Resolve(UixTradeStyles.CurrencyClass, theme).Normal;
+            iconTexture.RenderCentered(g.IconCenterX, g.CenterY, currency.TextColor.MultiplyAlpha(currency.Opacity * v.Opacity), TagZ);
+        }
+    }
+
+    private void DisposeTagTextures()
+    {
+        foreach (UixTextTexture texture in tagTexts.Values)
+        {
+            texture.Dispose();
+        }
+        tagTexts.Clear();
+        tagIcon?.Dispose();
+        tagIcon = null;
+        tagIconKind = null;
     }
 
     private static Vintagestory.API.Datastructures.OrderedDictionary<int, int>? ReadDistributing(GuiElementItemSlotGridBase grid)
@@ -152,6 +224,7 @@ internal sealed class UixSlotGridRenderer : IDisposable
         UixColor muted = theme.Colors.TextMuted;
         iconColor = new double[] { muted.R, muted.G, muted.B, UixItemSlotGrid.BackgroundIconAlpha };
         DisposeIconTextures();
+        DisposeTagTextures();
     }
 
     private UixColor? BackgroundColor(string hex)
@@ -215,6 +288,7 @@ internal sealed class UixSlotGridRenderer : IDisposable
     public void Dispose()
     {
         DisposeIconTextures();
+        DisposeTagTextures();
         backgroundColors.Clear();
     }
 }

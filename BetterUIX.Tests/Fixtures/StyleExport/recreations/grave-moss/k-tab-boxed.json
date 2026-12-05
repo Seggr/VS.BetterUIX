@@ -1,0 +1,80 @@
+{
+  "format": "betteruix-style",
+  "version": 1,
+  "name": "k-tab-boxed",
+  "states": {
+    "normal": {
+      "fill": "surface-raised",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "text",
+      "radius": "sm",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "hover": {
+      "fill": "surface-raised",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "text",
+      "radius": "sm",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "active": {
+      "fill": "surface-raised",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "text",
+      "radius": "sm",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "disabled": {
+      "fill": "surface-raised",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "text",
+      "radius": "sm",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 0.5
+    }
+  },
+  "report": [
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "background-image",
+      "kind": "unsupported",
+      "message": "hard colour stop at 95% (stripe / underline) needs an N-stop gradient (TODO-0156); exported only the dominant region 0%–95% as the fill, the rest is lost"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "border-radius",
+      "kind": "approximated",
+      "message": "per-corner radii (3 / 3 / 0 / 0px) exported as one radius of 3px; the renderer supports per-corner radii but UixVisual does not"
+    }
+  ],
+  "source": {
+    "element": "button.k-tab.k-tab--boxed",
+    "theme": "grave-moss",
+    "exported": "2026-12-05T04:49:37.083Z"
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "format": "betteruix-style",
+  "version": 1,
+  "name": "k-callout",
+  "states": {
+    "normal": {
+      "fill": "alpha(primary, 0.07)",
+      "gradient-angle": 180,
+      "border-color": "primary",
+      "border-width": 3,
+      "text-color": "text",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "hover": {
+      "fill": "alpha(primary, 0.07)",
+      "gradient-angle": 180,
+      "border-color": "primary",
+      "border-width": 3,
+      "text-color": "text",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "active": {
+      "fill": "alpha(primary, 0.07)",
+      "gradient-angle": 180,
+      "border-color": "primary",
+      "border-width": 3,
+      "text-color": "text",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "disabled": {
+      "fill": "alpha(primary, 0.07)",
+      "gradient-angle": 180,
+      "border-color": "primary",
+      "border-width": 3,
+      "text-color": "text",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    }
+  },
+  "report": [
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "border",
+      "kind": "approximated",
+      "message": "per-side border (top 0px #e9e5da, right 0px #e9e5da, bottom 0px #e9e5da, left 3px #3a9e8e) exported as a uniform 3px left border"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"alpha(primary, 0.07)\" derived from the theme token primary"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"alpha(primary, 0.07)\" derived from the theme token primary"
+    }
+  ],
+  "source": {
+    "element": "div.k-callout",
+    "theme": "rustbound",
+    "exported": "2026-12-05T04:49:31.965Z"
+  }
+}

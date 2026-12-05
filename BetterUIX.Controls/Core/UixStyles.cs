@@ -61,7 +61,12 @@ public sealed class UixVariant
 /// <c>input</c>, <c>input.invalid</c>, <c>checkbox</c>, <c>checkbox.checked</c>, <c>radio</c>,
 /// <c>radio.checked</c>, <c>switch</c>, <c>switch.checked</c>, <c>slider</c>, <c>label</c>, <c>nav</c>,
 /// <c>badge.{variant}</c>, <c>alert.{tone}</c>, <c>callout.{tone}</c>, <c>chip</c>, <c>chip.selected</c>, <c>panel</c>,
-/// <c>button.ornate.{palette}</c> (one per <see cref="UixOrnatePalette.All"/>; fixed colours, the theme is ignored).
+/// <c>button.ornate.{palette}</c> (one per <see cref="UixOrnatePalette.All"/>; fixed colours, the theme is ignored),
+/// <c>input.stepper</c> (number editor step halves), <c>slot.tag</c>, <c>currency</c>, <c>auction.cell</c>, <c>auction.cell.selected</c>,
+/// <c>auction.cell.icon</c> (trade looks, <see cref="UixTradeStyles"/>), <c>chat.tab</c>, <c>chat.tab.active</c>, <c>chat.unread</c>,
+/// <c>chat.input</c>, <c>chat.input.group</c> (chat looks, <see cref="UixChatStyles"/>), <c>hint.info</c>, <c>hotkey.well</c>, <c>status.ok</c>,
+/// <c>status.error</c> (tool dialog looks, <see cref="UixToolDialogStyles"/>), <c>toggle</c>, <c>toggle.on</c>, <c>dropdown</c>, <c>dropdown.menu</c>,
+/// <c>dropdown.option</c>, <c>slider.track</c>, <c>slider.fill</c>, <c>slider.value</c>, <c>slider.alarm</c> (castable vanilla controls, <see cref="UixVanillaControlStyles"/>).
 /// Registering an existing name replaces it (restyles every element using that class).
 /// </summary>
 public static class UixStyleRegistry
@@ -168,5 +173,29 @@ public static class UixStyleRegistry
         Register(UixFeedbackStyles.ChipClass, theme => UixFeedbackStyles.Chip(theme, selected: false));
         Register(UixFeedbackStyles.ChipSelectedClass, theme => UixFeedbackStyles.Chip(theme, selected: true));
         Register(UixFeedbackStyles.PanelClass, UixFeedbackStyles.Panel);
+        Register(UixNumberEditor.StepperClass, UixNumberEditor.StepperStyles);
+        Register(UixTradeStyles.SlotTagClass, UixTradeStyles.SlotTag);
+        Register(UixTradeStyles.CurrencyClass, UixTradeStyles.Currency);
+        Register(UixTradeStyles.AuctionCellClass, theme => UixTradeStyles.AuctionCell(theme, selected: false));
+        Register(UixTradeStyles.AuctionCellSelectedClass, theme => UixTradeStyles.AuctionCell(theme, selected: true));
+        Register(UixTradeStyles.AuctionIconClass, UixTradeStyles.AuctionIcon);
+        Register(UixChatStyles.TabClass, UixChatStyles.Tab);
+        Register(UixChatStyles.TabActiveClass, UixChatStyles.TabActive);
+        Register(UixChatStyles.UnreadClass, UixChatStyles.Unread);
+        Register(UixChatStyles.InputClass, UixChatStyles.Input);
+        Register(UixChatStyles.InputGroupClass, UixChatStyles.InputGroup);
+        Register(UixToolDialogStyles.InfoClass, UixToolDialogStyles.Info);
+        Register(UixToolDialogStyles.HotkeyWellClass, UixToolDialogStyles.HotkeyWell);
+        Register(UixToolDialogStyles.StatusOkClass, theme => UixToolDialogStyles.Status(theme, error: false));
+        Register(UixToolDialogStyles.StatusErrorClass, theme => UixToolDialogStyles.Status(theme, error: true));
+        Register(UixVanillaControlStyles.ToggleClass, theme => UixVanillaControlStyles.Toggle(theme, on: false));
+        Register(UixVanillaControlStyles.ToggleOnClass, theme => UixVanillaControlStyles.Toggle(theme, on: true));
+        Register(UixVanillaControlStyles.DropDownClass, UixVanillaControlStyles.DropDown);
+        Register(UixVanillaControlStyles.DropDownMenuClass, UixVanillaControlStyles.DropDownMenu);
+        Register(UixVanillaControlStyles.DropDownOptionClass, UixVanillaControlStyles.DropDownOption);
+        Register(UixVanillaControlStyles.SliderTrackClass, UixVanillaControlStyles.SliderTrack);
+        Register(UixVanillaControlStyles.SliderFillClass, UixVanillaControlStyles.SliderFill);
+        Register(UixVanillaControlStyles.SliderValueClass, UixVanillaControlStyles.SliderValue);
+        Register(UixVanillaControlStyles.SliderAlarmClass, UixVanillaControlStyles.SliderAlarm);
     }
 }

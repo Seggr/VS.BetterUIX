@@ -34,6 +34,11 @@
 //   HOTKEY_INPUT      <- UixHotkeyInput                  (key-combination capture field: padding and key caps)
 //   CHARACTER_CREATION <- UixCharacterCreationLayout     (batch 6b: character creation window + compact barber)
 //   VTML_COLORS       <- UixVtmlColors                   (batch 6b: VTML trait / flavour colours mapped to theme tokens)
+//   CHAT              <- UixChatLayout                   (batch 6e: chat tabs / history / input; tab strip formulas = vanilla's)
+//   CREATIVE_INVENTORY <- UixCreativeInventoryLayout     (batch 7a: creative inventory, tabs inside, resizable grid)
+//   JSON_DIALOG       <- UixJsonDialogLayout             (batch 7c: generic GuiJsonDialog renderer, vanilla layout and footprint)
+//   SPAWNER           <- UixSpawnerLayout                (batch 7c: spawner config in two columns)
+//   VANILLA_CONTROLS  <- UixVanillaControlLayout         (batch 7c: castable toggle button / dropdown / slider drawing geometry)
 // The functions below are ports of the matching C# methods (same formulas and literals); they are not sync-tested.
 
 import * as C from './color.js';
@@ -927,9 +932,12 @@ export function itemTooltipWell(contentX, contentY, marginTop = 24, itemStackSiz
   return rect(contentX, contentY + marginTop, size, size);
 }
 
+/** UixKeyHintLayout.HasSeparator: a "+" only once the pen has moved past the line's first symbol position. */
+export const hasSeparator = (penX, lineStart = 0) => penX > (Number.isFinite(lineStart) ? lineStart : 0);
+
 /** UixKeyHintLayout.Chip (scale 1): vanilla HotkeyComponent.DrawHotkey geometry and advance. */
-export function keyChip(x, y, textWidth, lineHeight, textHeight, plusWidth, symbolSpacing, leftRightPadding) {
-  const plus = x > 0;
+export function keyChip(x, y, textWidth, lineHeight, textHeight, plusWidth, symbolSpacing, leftRightPadding, lineStart = 0) {
+  const plus = hasSeparator(x, lineStart);
   const plusX = x + symbolSpacing;
   const plusY = y + (lineHeight - textHeight) / 2 + 2;
   if (plus) x += plusWidth + 2 * symbolSpacing;
@@ -1435,7 +1443,9 @@ export const HANDBOOK = {
   listWidth: 500,
   defaultListHeight: 500,
   maxListHeight: 4096,
-  searchWidth: 300,
+  searchWidth: 230,
+  categoryGap: 8,
+  categoryWidth: 180,
   searchGap: 8,
   resultGap: 12,
   scrollbarGap: 4,
@@ -1481,10 +1491,12 @@ export function handbookLayout(controlHeight, listHeight) {
   const by = top + mainH + H.buttonRowGap;
   const scrollX = mainX + wellW + H.scrollbarGap;
   const right = mainX + mainW;
+  const categoryX = mainX + H.searchWidth + H.categoryGap;
+  const countX = categoryX + H.categoryWidth + H.resultGap;
   return {
     width: right + P, height: by + ch + P,
     nav: rect(P, top, H.navWidth, mainH), pause: rect(P, by, H.navWidth, ch),
-    search: rect(mainX, top, H.searchWidth, ch), resultCount: rect(mainX + H.searchWidth + H.resultGap, top, mainW - H.searchWidth - H.resultGap, ch),
+    search: rect(mainX, top, H.searchWidth, ch), categoryFilter: rect(categoryX, top, H.categoryWidth, ch), resultCount: rect(countX, top, Math.max(0, right - countX), ch),
     listWell: rect(mainX, wellY, wellW, wellH), list: rect(mainX + ip, wellY + ip, H.listWidth, lh), listScrollbar: rect(scrollX, wellY, H.scrollbarWidth, wellH),
     back: rect(mainX, by, H.backWidth, ch), closeHandbook: rect(right - H.closeHandbookWidth, by, H.closeHandbookWidth, ch),
     pageWell: rect(mainX, top, wellW, mainH), page: rect(mainX + ip, top + ip, H.listWidth, Math.max(0, mainH - 2 * ip)),
@@ -1492,6 +1504,9 @@ export function handbookLayout(controlHeight, listHeight) {
     overview: rect(mainX + (mainW - H.overviewWidth) / 2, by, H.overviewWidth, ch), close: rect(right - H.closeWidth, by, H.closeWidth, ch),
   };
 }
+
+/** UixHandbookCategoryFilter.AppliesTo: the item category filter works on Everything (null) and Blocks and Items ("stack"). */
+export const handbookCategoryFilterApplies = (navCategoryCode) => navCategoryCode == null || navCategoryCode === 'stack';
 
 /** UixHandbookLayout.NavTabHeight: the theme's tab height unless the tabs do not fit the column (never below minNavTabHeight). */
 export function handbookNavTabHeight(count, groupGaps, available, themeTabHeight, tabGap) {
@@ -1505,6 +1520,94 @@ export function handbookNavTabHeight(count, groupGaps, available, themeTabHeight
 export function flatListRowY(n, scroll = 0) {
   const F = FLAT_LIST;
   return F.rowTopOffset + (3 - scroll) + F.cellSpacing + n * (F.cellHeight + F.cellSpacing);
+}
+
+// ---------- Creative inventory (UixCreativeInventoryLayout; batch 7a) ----------
+
+/** UixCreativeInventoryLayout (batch 7a creative inventory: tabs inside as a nav column, search row, resizable slot grid). */
+export const CREATIVE_INVENTORY = {
+  defaultColumns: 15,
+  defaultVisibleRows: 9,
+  minColumns: 8,
+  maxColumns: 40,
+  minVisibleRows: 3,
+  maxVisibleRows: 40,
+  vanillaTabsPerColumn: 16,
+  minNavWidth: 130,
+  maxNavWidth: 240,
+  navGap: 10,
+  searchWidth: 250,
+  searchGap: 10,
+  resultGap: 10,
+  scrollbarGap: 4,
+  scrollbarWidth: 14,
+  minNavTabHeight: 24,
+};
+
+/** UixCreativeInventoryLayout.Clamp: columns / visible rows into their min..max. */
+export const creativeClampSize = (size) => ({
+  columns: clamp(size.columns, CREATIVE_INVENTORY.minColumns, CREATIVE_INVENTORY.maxColumns),
+  visibleRows: clamp(size.visibleRows, CREATIVE_INVENTORY.minVisibleRows, CREATIVE_INVENTORY.maxVisibleRows),
+});
+
+/** UixCreativeInventoryLayout.ClampNavWidth (NaN -> min). */
+export const creativeClampNavWidth = (w) => (Number.isNaN(w) ? CREATIVE_INVENTORY.minNavWidth : clamp(w, CREATIVE_INVENTORY.minNavWidth, CREATIVE_INVENTORY.maxNavWidth));
+
+/** UixCreativeInventoryLayout.NavWidthFor: widest label + tab padding x 2 + nav right padding + 1 px rail, rounded up, clamped. */
+export const creativeNavWidthFor = (maxLabelWidth, tabPaddingX, railPadding) =>
+  creativeClampNavWidth(Math.ceil(tdSize(maxLabelWidth) + 2 * tdSize(tabPaddingX) + tdSize(railPadding) + 1));
+
+/** UixCreativeInventoryLayout.Compute: nav column left; search + result count, then the grid well + scrollbar on the right. */
+export function creativeInventoryLayout(size, navWidth, controlHeight) {
+  const C2 = CREATIVE_INVENTORY;
+  const S = SLOT_GRID_DIALOG;
+  const P = DIALOG_SHELL.padding;
+  const top = DIALOG_SHELL.contentTop;
+  const ip = DIALOG_SHELL.insetPadding;
+  const s = creativeClampSize(size);
+  const nav = creativeClampNavWidth(navWidth);
+  const ch = tdSize(controlHeight);
+  const mainX = P + nav + C2.navGap;
+  const visibleW = s.columns * S.pitch - S.slotPadding;
+  const visibleH = s.visibleRows * S.pitch - S.slotPadding;
+  const insetY = top + ch + C2.searchGap;
+  const insetR = rect(mainX, insetY, visibleW + 2 * ip, visibleH + 2 * ip);
+  const scrollbarR = rect(insetR.x + insetR.w + C2.scrollbarGap, insetY, C2.scrollbarWidth, insetR.h);
+  const right = scrollbarR.x + scrollbarR.w;
+  const searchR = rect(mainX, top, Math.min(C2.searchWidth, insetR.w), ch);
+  const countX = searchR.x + searchR.w + C2.resultGap;
+  const width = right + P;
+  const height = insetR.y + insetR.h + P;
+  return {
+    width, height, columns: s.columns, visibleRows: s.visibleRows, navWidth: nav,
+    nav: rect(P, top, nav, height - P - top), search: searchR, resultCount: rect(countX, top, Math.max(0, right - countX), ch),
+    inset: insetR, clip: rect(mainX + ip, insetY + ip, s.columns * S.pitch, visibleH), scrollbar: scrollbarR,
+    grip: rect(width - S.gripInset - S.gripSize, height - S.gripInset - S.gripSize, S.gripSize, S.gripSize),
+  };
+}
+
+/** UixCreativeInventoryLayout.Nav: tab height shrunk to fit the column (min minNavTabHeight, max the theme's), content height, scrolls. */
+export function creativeNav(count, groupGaps, navHeight, themeTabHeight, tabGap) {
+  const n = Math.max(0, count);
+  const theme = tdSize(themeTabHeight);
+  const gap = tdSize(tabGap);
+  const groups = tdSize(groupGaps);
+  const available = tdSize(navHeight);
+  let tab = theme;
+  if (n > 0) tab = Math.min(theme, Math.max(Math.floor((available - groups - gap * (n - 1)) / n), CREATIVE_INVENTORY.minNavTabHeight));
+  const content = n === 0 ? 0 : n * tab + gap * (n - 1) + groups;
+  return { tabHeight: tab, contentHeight: content, scrolls: content > available + 0.001 };
+}
+
+/** UixCreativeInventoryLayout.TabOrder: vanilla inserts each tab before the first placed one whose listOrder is not smaller. */
+export function creativeTabOrder(listOrders) {
+  const ordered = [];
+  listOrders.forEach((order, i) => {
+    let at = 0;
+    while (at < ordered.length && listOrders[ordered[at]] < order) at++;
+    ordered.splice(at, 0, i);
+  });
+  return ordered;
 }
 
 // ---------- Character creation / barber (UixCharacterCreationLayout / UixVtmlColors; batch 6b) ----------
@@ -1863,4 +1966,771 @@ export function signalBars(box) {
     const h = S.signalBarBase + i * S.signalBarRise;
     return rect(box.x + (1 + i * S.signalBarStep) * s, box.y + (S.signalGrid - 1 - h) * s, S.signalBarWidth * s, h * s);
   });
+}
+
+// ---------- Trader windows (UixTraderLayout; batch 6d) ----------
+
+/** UixTraderLayout (GuiDialogTrader / GuiDialogConfirmPurchase / GuiDialogCreateAuction: tabs inside, one fixed size, auction list). */
+export const TRADER = {
+  slotPitch: 51,
+  slotPadding: 3,
+  listWidth: 760,
+  scrollbarGap: 4,
+  scrollbarWidth: 14,
+  minPaneHeight: 452,
+  paneGap: 10,
+  columnGap: 20,
+  sectionGap: 10,
+  labelGap: 4,
+  lineGap: 4,
+  footerGap: 10,
+  searchGap: 8,
+  numberWidth: 120,
+  currencySize: 16,
+  currencyGap: 4,
+  filterGap: 12,
+  labelInputGap: 6,
+  searchFilterGap: 12,
+  buttonGap: 8,
+  smallContentWidth: 300,
+  itemMinHeight: 60,
+  switchSize: 25,
+  switchLabelGap: 10,
+  priceWidth: 150,
+  durationWidth: 200,
+  cellHeight: 35,
+  cellSpacing: 5,
+  cellIconSize: 35,
+};
+
+/** UixTraderLayout.PaneWidth: list well, gap, scrollbar. */
+export const traderPaneWidth = () => TRADER.listWidth + TRADER.scrollbarGap + TRADER.scrollbarWidth;
+
+/** UixTraderLayout.GridExtent / GridWell: a slot grid's outer well (inset padding around). */
+export const traderGridExtent = (count) => (count > 0 ? count * TRADER.slotPitch - TRADER.slotPadding : 0);
+export const traderGridWell = (columns, rows) => ({
+  w: traderGridExtent(columns) + 2 * DIALOG_SHELL.insetPadding, h: traderGridExtent(rows) + 2 * DIALOG_SHELL.insetPadding,
+});
+
+const traderInner = (well) => {
+  const ip = DIALOG_SHELL.insetPadding;
+  return rect(well.x + ip, well.y + ip, Math.max(0, well.w - 2 * ip), Math.max(0, well.h - 2 * ip));
+};
+
+/** UixTraderLayout.PaneHeight. */
+export const traderPaneHeight = (goodsContentHeight) => Math.max(TRADER.minPaneHeight, tdSize(goodsContentHeight));
+
+/** UixTraderLayout.Shell: the tab strip under the title bar, the pane below it. */
+export function traderShellLayout(tabStripHeight, paneHeight) {
+  const P = DIALOG_SHELL.padding;
+  const ts = tdSize(tabStripHeight);
+  const w = traderPaneWidth();
+  const tabs = rect(P, DIALOG_SHELL.contentTop, w, ts);
+  const pane = rect(P, DIALOG_SHELL.contentTop + ts + (ts > 0 ? TRADER.paneGap : 0), w, tdSize(paneHeight));
+  return { width: w + 2 * P, height: bottom(pane) + P, tabs, pane };
+}
+
+/** UixTraderLayout.Goods ("Local goods", pane-relative). */
+export function traderGoodsLayout(columns, rows, controlHeight, lineHeight, noticeHeight, goodbyeWidth, buySellWidth, paneHeight) {
+  const T = TRADER;
+  const cols = Math.max(1, columns);
+  const rws = Math.max(1, rows);
+  const ch = tdSize(controlHeight);
+  const lh = tdSize(lineHeight);
+  const nh = tdSize(noticeHeight);
+  const w = traderPaneWidth();
+  const half = (w - T.columnGap) / 2;
+  const column = (columnX) => {
+    const well = traderGridWell(cols, rws);
+    const cart = traderGridWell(cols, 1);
+    const x = columnX + Math.round((half - well.w) / 2);
+    const textW = columnX + half - x;
+    const heading = rect(x, nh + T.sectionGap, textW, lh);
+    const gridWell = rect(x, bottom(heading) + T.labelGap, well.w, well.h);
+    const cartHeading = rect(x, bottom(gridWell) + T.sectionGap, textW, lh);
+    const cartWell = rect(x, bottom(cartHeading) + T.labelGap, cart.w, cart.h);
+    const total = rect(x, bottom(cartWell) + T.sectionGap, textW, lh);
+    const money = rect(x, bottom(total) + T.lineGap, textW, lh);
+    return { heading, gridWell, grid: traderInner(gridWell), cartHeading, cartWell, cart: traderInner(cartWell), total, money };
+  };
+  const buy = column(0);
+  const sell = column(half + T.columnGap);
+  const divider = rect(Math.floor(half + T.columnGap / 2), buy.heading.y, 1, bottom(buy.money) - buy.heading.y);
+  const contentHeight = bottom(buy.money) + T.footerGap + ch;
+  const ph = Math.max(tdSize(paneHeight), contentHeight);
+  const by = ph - ch;
+  const bw = tdSize(buySellWidth);
+  return { notice: rect(0, 0, w, nh), buy, sell, divider, goodbye: rect(0, by, tdSize(goodbyeWidth), ch), buySell: rect(w - bw, by, bw, ch), contentHeight };
+}
+
+/** UixTraderLayout.Auctions (auction tabs, pane-relative). */
+export function traderAuctionsLayout(hasSearch, paneHeight, controlHeight, minLabelWidth, maxLabelWidth, goodbyeWidth, primaryWidth, secondaryWidth) {
+  const T = TRADER;
+  const ip = DIALOG_SHELL.insetPadding;
+  const ch = tdSize(controlHeight);
+  const ph = tdSize(paneHeight);
+  const w = traderPaneWidth();
+  const none = rect(0, 0, 0, 0);
+  const g = { hasSearch, search: none, minLabel: none, minInput: none, minCurrency: none, maxLabel: none, maxInput: none, maxCurrency: none, reset: none };
+  let listTop = 0;
+  if (hasSearch) {
+    const cy = Math.round((ch - T.currencySize) / 2);
+    let x = w - ch;
+    g.reset = rect(x, 0, ch, ch);
+    x -= T.filterGap + T.currencySize; g.maxCurrency = rect(x, cy, T.currencySize, T.currencySize);
+    x -= T.currencyGap + T.numberWidth; g.maxInput = rect(x, 0, T.numberWidth, ch);
+    const maxW = tdSize(maxLabelWidth);
+    x -= T.labelInputGap + maxW; g.maxLabel = rect(x, 0, maxW, ch);
+    x -= T.filterGap + T.currencySize; g.minCurrency = rect(x, cy, T.currencySize, T.currencySize);
+    x -= T.currencyGap + T.numberWidth; g.minInput = rect(x, 0, T.numberWidth, ch);
+    const minW = tdSize(minLabelWidth);
+    x -= T.labelInputGap + minW; g.minLabel = rect(x, 0, minW, ch);
+    g.search = rect(0, 0, Math.max(0, x - T.searchFilterGap), ch);
+    listTop = ch + T.searchGap;
+  }
+  const by = Math.max(listTop, ph - ch);
+  const listHeight = Math.max(0, by - T.footerGap - listTop);
+  const pw = tdSize(primaryWidth);
+  const primary = rect(w - pw, by, pw, ch);
+  const sw = tdSize(secondaryWidth);
+  return {
+    ...g,
+    listWell: rect(0, listTop, T.listWidth, listHeight),
+    list: rect(ip, listTop + ip, T.listWidth - 2 * ip, Math.max(0, listHeight - 2 * ip)),
+    scrollbar: rect(T.listWidth + T.scrollbarGap, listTop, T.scrollbarWidth, listHeight),
+    goodbye: rect(0, by, tdSize(goodbyeWidth), ch), primary, secondary: rect(primary.x - T.buttonGap - sw, by, sw, ch),
+  };
+}
+
+/** UixTraderLayout.ConfirmPurchase. */
+export function confirmPurchaseLayout(itemHeight, lineHeight, costHeight, controlHeight, cancelWidth, purchaseWidth) {
+  const T = TRADER;
+  const P = DIALOG_SHELL.padding;
+  const cw = T.smallContentWidth;
+  const ch = tdSize(controlHeight);
+  const lh = tdSize(lineHeight);
+  const rh = tdSize(costHeight);
+  const item = rect(P, DIALOG_SHELL.contentTop, cw, Math.max(T.itemMinHeight, tdSize(itemHeight)));
+  const sw = rect(P, bottom(item) + T.sectionGap, T.switchSize, T.switchSize);
+  const switchLabel = rect(sw.x + sw.w + T.switchLabelGap, sw.y + (T.switchSize - lh) / 2, cw - T.switchSize - T.switchLabelGap, lh);
+  const deliveryCost = rect(P, Math.max(bottom(sw), bottom(switchLabel)) + T.sectionGap, cw, rh);
+  const totalCost = rect(P, bottom(deliveryCost) + T.lineGap, cw, rh);
+  const by = bottom(totalCost) + T.footerGap + T.sectionGap;
+  const pw = tdSize(purchaseWidth);
+  return {
+    width: cw + 2 * P, height: by + ch + P, item, switch: sw, switchLabel, deliveryCost, totalCost,
+    cancel: rect(P, by, tdSize(cancelWidth), ch), purchase: rect(P + cw - pw, by, pw, ch),
+  };
+}
+
+/** UixTraderLayout.CreateAuction. */
+export function createAuctionLayout(lineHeight, costHeight, controlHeight, cancelWidth, createWidth) {
+  const T = TRADER;
+  const P = DIALOG_SHELL.padding;
+  const cw = T.smallContentWidth;
+  const ch = tdSize(controlHeight);
+  const lh = tdSize(lineHeight);
+  const rh = tdSize(costHeight);
+  const wellSize = traderGridWell(1, 1);
+  const slotWell = rect(P, DIALOG_SHELL.contentTop, wellSize.w, wellSize.h);
+  const priceLabel = rect(P, bottom(slotWell) + T.sectionGap, cw, lh);
+  const price = rect(P, bottom(priceLabel) + T.labelGap, T.priceWidth, ch);
+  const durationLabel = rect(P, bottom(price) + T.sectionGap, cw, lh);
+  const duration = rect(P, bottom(durationLabel) + T.labelGap, T.durationWidth, ch);
+  const deposit = rect(P, bottom(duration) + T.sectionGap, cw, rh);
+  const cut = rect(P, bottom(deposit) + T.lineGap, cw, rh);
+  const by = bottom(cut) + T.footerGap + T.sectionGap;
+  const cr = tdSize(createWidth);
+  return {
+    width: cw + 2 * P, height: by + ch + P, slotWell, slot: traderInner(slotWell), priceLabel, price, durationLabel, duration, deposit, cut,
+    cancel: rect(P, by, tdSize(cancelWidth), ch), create: rect(P + cw - cr, by, cr, ch),
+  };
+}
+
+// ---------- Chat (UixChatLayout; batch 6e) ----------
+
+/** UixChatLayout (HudDialogChat: group tabs, history ChatWindowWidth x ChatWindowHeight, input with the target group chip). */
+export const CHAT = {
+  tabsHeight: 24,
+  inputHeight: 28,
+  horPadding: 6,
+  verPadding: 4,
+  scrollbarWidth: 10,
+  scrollbarGap: 3,
+  bottomOffset: 100,
+  tabSpacing: 4,
+  tabPadding: 9,
+  unreadDotSize: 6,
+  unreadDotInset: 3,
+  inputPaddingX: 6,
+  chipGap: 6,
+  chipPaddingX: 6,
+  chipHeight: 18,
+  chipMaxFraction: 0.35,
+};
+
+const chatNonNegative = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
+
+/** UixChatLayout.Compute: tabs on top, the panel below them (history + scrollbar, input at the bottom). */
+export function chatLayout(innerWidth, innerHeight) {
+  const C2 = CHAT;
+  const w = chatNonNegative(innerWidth);
+  const h = chatNonNegative(innerHeight);
+  const width = C2.horPadding + w + C2.scrollbarGap + C2.scrollbarWidth + C2.horPadding;
+  const historyTop = C2.tabsHeight + C2.verPadding;
+  const inputTop = historyTop + h + C2.verPadding;
+  const height = inputTop + C2.inputHeight + C2.verPadding;
+  const history = rect(C2.horPadding, historyTop, w, h);
+  return {
+    width, height,
+    tabs: rect(0, 0, width, C2.tabsHeight),
+    panel: rect(0, C2.tabsHeight, width, height - C2.tabsHeight),
+    history,
+    scrollbar: rect(history.x + history.w + C2.scrollbarGap, historyTop, C2.scrollbarWidth, h),
+    input: rect(C2.horPadding, inputTop, width - 2 * C2.horPadding, C2.inputHeight),
+    historyBottomOffset: C2.bottomOffset + (height - bottom(history)),
+  };
+}
+
+/** UixChatLayout.ChipLane: widest group name + chip padding, at most chipMaxFraction of the input; 0 without names. */
+export function chatChipLane(maxLabelWidth, inputWidth) {
+  const label = chatNonNegative(maxLabelWidth);
+  if (label <= 0) return 0;
+  return Math.min(label + 2 * CHAT.chipPaddingX, chatNonNegative(inputWidth) * CHAT.chipMaxFraction);
+}
+
+/** UixChatLayout.InputText: the editable text area left of the chip lane. */
+export function chatInputText(input, chipLane) {
+  const lane = chatNonNegative(chipLane);
+  const reserved = lane > 0 ? lane + CHAT.chipGap : 0;
+  return rect(input.x + CHAT.inputPaddingX, input.y, Math.max(0, input.w - 2 * CHAT.inputPaddingX - reserved), input.h);
+}
+
+/** UixChatLayout.Chip (scale 1): right-aligned at the lane end, label + padding wide (at most the lane), vertically centred. */
+export function chatChip(chrome, labelWidth, chipLane) {
+  const label = chatNonNegative(labelWidth);
+  const lane = chatNonNegative(chipLane);
+  const height = Math.min(CHAT.chipHeight, chrome.h);
+  const y = chrome.y + (chrome.h - height) / 2;
+  const right = chrome.x + chrome.w - CHAT.inputPaddingX;
+  if (label <= 0 || lane <= 0) return rect(right, y, 0, height);
+  const width = Math.min(label + 2 * CHAT.chipPaddingX, lane);
+  return rect(right - width, y, width, height);
+}
+
+/** UixChatLayout.TabX: spacing + the tabs before it (each + spacing) - scroll. */
+export function chatTabX(widths, index, spacing = CHAT.tabSpacing, scroll = 0) {
+  let x = spacing;
+  for (let i = 0; i < Math.min(Math.max(index, 0), widths.length); i++) x += widths[i] + spacing;
+  return x - scroll;
+}
+
+/** UixChatLayout.UnreadDot (scale 1): unreadDotSize square, unreadDotInset from the tab's top-right. */
+export const chatUnreadDot = (tab) => rect(tab.x + tab.w - CHAT.unreadDotInset - CHAT.unreadDotSize, tab.y + CHAT.unreadDotInset, CHAT.unreadDotSize, CHAT.unreadDotSize);
+
+// ---------- Creative / admin tool dialogs (UixCreativeToolDialogLayout; batch 7b) ----------
+
+/** UixCreativeToolDialogLayout constants (every public const; synced by InterfacesPlaygroundJsSyncTests). */
+export const CREATIVE_TOOLS = {
+  commandContentWidth: 700,
+  commandAreaHeight: 200,
+  conditionContentWidth: 600,
+  conditionAreaHeight: 80,
+  headingGap: 6,
+  sectionGap: 10,
+  footerGap: 16,
+  buttonGap: 8,
+  minButtonWidth: 100,
+  scrollbarGap: 4,
+  scrollbarWidth: 14,
+  switchSize: 25,
+  switchLabelGap: 10,
+  statusHeight: 30,
+  statusInsetX: 8,
+  statusIconSize: 14,
+  statusIconGap: 6,
+  infoIconSize: 16,
+  infoIconGap: 6,
+  tickerContentWidth: 400,
+  tickerInputWidth: 130,
+  labelColumnGap: 12,
+  slotSize: 48,
+  slotPitch: 51,
+  slotPadding: 3,
+  lootSlotCount: 10,
+  chanceGap: 6,
+  totalWidth: 160,
+  stackContentWidth: 340,
+  stackInputWidth: 110,
+  tileContentWidth: 500,
+  tileLabelWidth: 100,
+  tileInputWidth: 350,
+  macroColumns: 8,
+  macroRows: 2,
+  macroAreaHeight: 120,
+  hotkeyPaddingX: 8,
+  scrollToolMinSlots: 2,
+  scrollToolGap: 6,
+  acceptTextWidth: 500,
+};
+
+const ctInset = (r, ins) => rect(r.x + ins.left, r.y + ins.top, Math.max(0, r.w - ins.left - ins.right), Math.max(0, r.h - ins.top - ins.bottom));
+
+/** UixCreativeToolDialogLayout.ButtonWidth: measured auto width, at least minButtonWidth, whole pixels. */
+export const toolButtonWidth = (measured) => Math.max(CREATIVE_TOOLS.minButtonWidth, Number.isFinite(measured) ? Math.ceil(measured) : 0);
+
+/** UixCreativeToolDialogLayout.GridExtent: pitch x count minus the trailing padding (0 for no slots). */
+export const toolGridExtent = (count) => (count > 0 ? count * CREATIVE_TOOLS.slotPitch - CREATIVE_TOOLS.slotPadding : 0);
+
+/** UixCreativeToolDialogLayout.StatusOf: '' = none, 'Ok' = ok, anything else = error. */
+export function conditionStatus(text) {
+  const t = String(text ?? '').trim();
+  if (!t) return 'none';
+  return t === 'Ok' ? 'ok' : 'error';
+}
+
+/** UixCreativeToolDialogLayout.TextAreaContentHeight: lines x line height, at least the visible height. */
+export const textAreaContentHeight = (lines, lineHeight, visible) => Math.max(tdSize(visible), Math.max(0, lines) * tdSize(lineHeight));
+
+/** UixCreativeToolDialogLayout.CommandEditor (editorInsets = { left, top, right, bottom }). */
+export function commandEditorLayout(conditional, labelHeight, controlHeight, editorInsets, switchLabelWidth, copyWidth, cancelWidth, saveWidth) {
+  const T = CREATIVE_TOOLS;
+  const P = DIALOG_SHELL.padding;
+  const [lh, ch, lw, cpw, cw0, sw0] = [labelHeight, controlHeight, switchLabelWidth, copyWidth, cancelWidth, saveWidth].map(tdSize);
+  const info = conditional ? T.infoIconGap + T.infoIconSize : 0;
+  const content = Math.max(conditional ? T.conditionContentWidth : T.commandContentWidth,
+    Math.max(T.switchSize + T.switchLabelGap + lw + info + T.buttonGap + cpw, cw0 + T.buttonGap + sw0));
+  const area = conditional ? T.conditionAreaHeight : T.commandAreaHeight;
+  const heading = rect(P, DIALOG_SHELL.contentTop, content, lh);
+  let y = bottom(heading) + T.headingGap;
+  const field = rect(P, y, content - T.scrollbarGap - T.scrollbarWidth, area);
+  const scrollbar = rect(P + content - T.scrollbarWidth, y, T.scrollbarWidth, area);
+  y = bottom(field) + T.sectionGap;
+  const empty = rect(0, 0, 0, 0);
+  let statusHeading = empty;
+  let status = empty;
+  let statusIcon = empty;
+  let statusText = empty;
+  if (conditional) {
+    statusHeading = rect(P, y, content, lh);
+    y = bottom(statusHeading) + T.headingGap;
+    status = rect(P, y, content, T.statusHeight);
+    statusIcon = rect(status.x + T.statusInsetX, status.y + (T.statusHeight - T.statusIconSize) / 2, T.statusIconSize, T.statusIconSize);
+    const tx = statusIcon.x + statusIcon.w + T.statusIconGap;
+    statusText = rect(tx, status.y + (T.statusHeight - lh) / 2, Math.max(0, status.x + status.w - T.statusInsetX - tx), lh);
+    y = bottom(status) + T.sectionGap;
+  }
+  const row = Math.max(ch, T.switchSize, lh);
+  const sw = rect(P, y + (row - T.switchSize) / 2, T.switchSize, T.switchSize);
+  const label = rect(sw.x + sw.w + T.switchLabelGap, y + (row - lh) / 2, lw, lh);
+  const info2 = conditional ? rect(label.x + label.w + T.infoIconGap, y + (row - T.infoIconSize) / 2, T.infoIconSize, T.infoIconSize) : empty;
+  const copy = rect(P + content - cpw, y + (row - ch) / 2, cpw, ch);
+  y += row + T.footerGap;
+  return {
+    width: content + 2 * P, height: y + ch + P, heading, field, editor: ctInset(field, editorInsets), scrollbar, statusHeading, status, statusIcon,
+    statusText, switch: sw, switchLabel: label, info: info2, copy, cancel: rect(P, y, cw0, ch), save: rect(P + content - sw0, y, sw0, ch),
+  };
+}
+
+/** UixCreativeToolDialogLayout.Ticker. */
+export function tickerLayout(labelHeight, controlHeight, labelWidth, switchLabelWidth, cancelWidth, saveWidth) {
+  const T = CREATIVE_TOOLS;
+  const P = DIALOG_SHELL.padding;
+  const [lh, ch, lw, slw, cw0, sw0] = [labelHeight, controlHeight, labelWidth, switchLabelWidth, cancelWidth, saveWidth].map(tdSize);
+  const content = Math.max(T.tickerContentWidth,
+    Math.max(lw + T.labelColumnGap + T.tickerInputWidth + T.sectionGap + T.switchSize + T.switchLabelGap + slw, cw0 + T.buttonGap + sw0));
+  const row = Math.max(ch, T.switchSize, lh);
+  let y = DIALOG_SHELL.contentTop;
+  const label = rect(P, y + (row - lh) / 2, lw, lh);
+  const input = rect(label.x + label.w + T.labelColumnGap, y + (row - ch) / 2, T.tickerInputWidth, ch);
+  const switchLabel = rect(P + content - slw, y + (row - lh) / 2, slw, lh);
+  const sw = rect(switchLabel.x - T.switchLabelGap - T.switchSize, y + (row - T.switchSize) / 2, T.switchSize, T.switchSize);
+  y += row + T.footerGap;
+  return { width: content + 2 * P, height: y + ch + P, label, input, switch: sw, switchLabel, cancel: rect(P, y, cw0, ch), save: rect(P + content - sw0, y, sw0, ch) };
+}
+
+/** UixCreativeToolDialogLayout.LootRandomizer. */
+export function lootRandomizerLayout(controlHeight, closeWidth, saveWidth) {
+  const T = CREATIVE_TOOLS;
+  const P = DIALOG_SHELL.padding;
+  const ip = DIALOG_SHELL.insetPadding;
+  const [ch, cw0, sw0] = [controlHeight, closeWidth, saveWidth].map(tdSize);
+  const extent = toolGridExtent(T.lootSlotCount);
+  const content = Math.max(extent + 2 * ip, cw0 + T.buttonGap + T.totalWidth + T.buttonGap + sw0);
+  const well = rect(P, DIALOG_SHELL.contentTop, extent + 2 * ip, T.slotSize + 2 * ip);
+  const grid = rect(well.x + ip, well.y + ip, extent, T.slotSize);
+  let y = bottom(well) + T.chanceGap;
+  const chanceY = y;
+  const chances = Array.from({ length: T.lootSlotCount }, (_, i) => rect(grid.x + i * T.slotPitch, chanceY, T.slotSize, ch));
+  y += ch + T.footerGap;
+  return {
+    width: content + 2 * P, height: y + ch + P, well, grid, chances, close: rect(P, y, cw0, ch),
+    total: rect(P + Math.round((content - T.totalWidth) / 2), y, T.totalWidth, ch), save: rect(P + content - sw0, y, sw0, ch),
+  };
+}
+
+/** UixCreativeToolDialogLayout.StackRandomizer. */
+export function stackRandomizerLayout(labelHeight, controlHeight, labelWidth, closeWidth, saveWidth) {
+  const T = CREATIVE_TOOLS;
+  const P = DIALOG_SHELL.padding;
+  const top = DIALOG_SHELL.contentTop;
+  const [lh, ch, lw, cw0, sw0] = [labelHeight, controlHeight, labelWidth, closeWidth, saveWidth].map(tdSize);
+  const content = Math.max(T.stackContentWidth, Math.max(lw + T.labelColumnGap + T.stackInputWidth, cw0 + T.buttonGap + sw0));
+  const row = Math.max(ch, lh);
+  const label = rect(P, top + (row - lh) / 2, lw, lh);
+  const input = rect(label.x + label.w + T.labelColumnGap, top + (row - ch) / 2, T.stackInputWidth, ch);
+  const y = top + row + T.footerGap;
+  return { width: content + 2 * P, height: y + ch + P, label, input, close: rect(P, y, cw0, ch), save: rect(P + content - sw0, y, sw0, ch) };
+}
+
+/** UixCreativeToolDialogLayout.TiledDungeon. */
+export function tiledDungeonLayout(labelHeight, controlHeight, helpHeight, closeWidth, saveWidth) {
+  const T = CREATIVE_TOOLS;
+  const P = DIALOG_SHELL.padding;
+  const [lh, ch, hh, cw0, sw0] = [labelHeight, controlHeight, helpHeight, closeWidth, saveWidth].map(tdSize);
+  const content = Math.max(T.tileContentWidth, cw0 + T.buttonGap + sw0);
+  const row = Math.max(ch, lh);
+  let y = DIALOG_SHELL.contentTop;
+  const nameLabel = rect(P, y + (row - lh) / 2, T.tileLabelWidth, lh);
+  const name = rect(P + T.tileLabelWidth, y + (row - ch) / 2, T.tileInputWidth, ch);
+  y += row + T.sectionGap;
+  const targetLabel = rect(P, y + (row - lh) / 2, T.tileLabelWidth, lh);
+  const target = rect(P + T.tileLabelWidth, y + (row - ch) / 2, T.tileInputWidth, ch);
+  y += row + T.sectionGap;
+  const help = rect(P, y, content, hh);
+  y = bottom(help) + T.footerGap;
+  return { width: content + 2 * P, height: y + ch + P, nameLabel, name, targetLabel, target, help, close: rect(P, y, cw0, ch), save: rect(P + content - sw0, y, sw0, ch) };
+}
+
+/** UixCreativeToolDialogLayout.MacroEditor. */
+export function macroEditorLayout(labelHeight, controlHeight, hotkeyTextHeight, editorInsets, deleteWidth, saveWidth) {
+  const T = CREATIVE_TOOLS;
+  const P = DIALOG_SHELL.padding;
+  const ip = DIALOG_SHELL.insetPadding;
+  const [lh, ch, dw, sw0] = [labelHeight, controlHeight, deleteWidth, saveWidth].map(tdSize);
+  const th = Math.min(tdSize(hotkeyTextHeight), ch);
+  const well = rect(P, DIALOG_SHELL.contentTop, toolGridExtent(T.macroColumns) + 2 * ip, toolGridExtent(T.macroRows) + 2 * ip);
+  const grid = rect(well.x + ip, well.y + ip, toolGridExtent(T.macroColumns), toolGridExtent(T.macroRows));
+  const content = Math.max(well.w, dw + T.buttonGap + sw0);
+  const half = Math.floor((content - T.sectionGap) / 2);
+  const right = P + content - half;
+  let y = bottom(well) + T.sectionGap;
+  const nameLabel = rect(P, y, half, lh);
+  const hotkeyLabel = rect(right, y, half, lh);
+  y += lh + T.headingGap;
+  const name = rect(P, y, half, ch);
+  const hotkeyWell = rect(right, y, half, ch);
+  const hotkeyText = rect(right + T.hotkeyPaddingX, y + (ch - th) / 2, Math.max(0, half - 2 * T.hotkeyPaddingX), th);
+  y += ch + T.sectionGap;
+  const commandsLabel = rect(P, y, content, lh);
+  y += lh + T.headingGap;
+  const field = rect(P, y, content - T.scrollbarGap - T.scrollbarWidth, T.macroAreaHeight);
+  const scrollbar = rect(P + content - T.scrollbarWidth, y, T.scrollbarWidth, T.macroAreaHeight);
+  y = bottom(field) + T.footerGap;
+  return {
+    width: content + 2 * P, height: y + ch + P, gridWell: well, grid, nameLabel, name, hotkeyLabel, hotkeyWell, hotkeyText, commandsLabel, field,
+    editor: ctInset(field, editorInsets), scrollbar, delete: rect(P, y, dw, ch), save: rect(P + content - sw0, y, sw0, ch),
+  };
+}
+
+/** UixCreativeToolDialogLayout.ScrollToolMode (no title bar). */
+export function scrollToolModeLayout(modeCount, headingWidth, headingHeight, maxNameWidth, nameHeight) {
+  const T = CREATIVE_TOOLS;
+  const P = DIALOG_SHELL.padding;
+  const count = Math.max(0, modeCount);
+  const gridWidth = count * T.slotPitch;
+  const content = Math.max(Math.max(T.scrollToolMinSlots * T.slotPitch, gridWidth), Math.max(tdSize(headingWidth), tdSize(maxNameWidth)));
+  const heading = rect(P, P, content, tdSize(headingHeight));
+  const grid = rect(P, bottom(heading) + T.scrollToolGap, gridWidth, count > 0 ? T.slotPitch : 0);
+  const name = rect(P, bottom(grid) + T.scrollToolGap, content, tdSize(nameHeight));
+  return { width: content + 2 * P, height: bottom(name) + P, heading, grid, name };
+}
+
+/** UixCreativeToolDialogLayout.ConfirmAcceptFile. */
+export function confirmAcceptFileLayout(textHeight, controlHeight, ignoreWidth, acceptNextWidth, acceptWidth) {
+  const T = CREATIVE_TOOLS;
+  const P = DIALOG_SHELL.padding;
+  const [th, ch, iw, nw, aw] = [textHeight, controlHeight, ignoreWidth, acceptNextWidth, acceptWidth].map(tdSize);
+  const content = Math.max(T.acceptTextWidth, iw + T.buttonGap + nw + T.buttonGap + aw);
+  const text = rect(P, DIALOG_SHELL.contentTop, content, th);
+  const y = bottom(text) + T.footerGap;
+  const accept = rect(P + content - aw, y, aw, ch);
+  return { width: content + 2 * P, height: y + ch + P, text, ignore: rect(P, y, iw, ch), acceptNext: rect(accept.x - T.buttonGap - nw, y, nw, ch), accept };
+}
+
+// ---------- Batch 7c: JSON dialogs, spawner, castable vanilla controls ----------
+
+export const JSON_DIALOG = {
+  elementGap: 20,
+  labelGap: 8,
+  labelExtra: 1,
+  buttonPaddingX: 8,
+  switchSize: 30,
+  switchPadding: 5,
+  toggleGap: 4,
+  dialogMargin: 10,
+  defaultPadding: 10,
+  tooltipMaxWidth: 350,
+};
+
+export const SPAWNER = {
+  columnWidth: 400,
+  columnGap: 20,
+  labelGap: 6,
+  rowGap: 10,
+  cellRowGap: 8,
+  cellGap: 12,
+  cellLabelGap: 6,
+  pairGap: 20,
+  countInputWidth: 140,
+  switchSize: 25,
+  switchLabelGap: 10,
+  footerGap: 16,
+  areaCells: 3,
+  climateCells: 2,
+};
+
+export const VANILLA_CONTROLS = {
+  toggleIconInset: 4,
+  dropDownArrowWidth: 20,
+  dropDownChevronSize: 12,
+  listLineHeight: 30,
+  listTextInset: 5,
+  listRowInset: 2,
+  listCheckGap: 10,
+  listCheckInset: 4,
+  listScrollbarWidth: 10,
+  sliderPadding: 4,
+  sliderHandleWidth: 15,
+  sliderTrackHeight: 6,
+  sliderThumbSize: 16,
+  sliderBubbleGap: 6,
+  sliderBubblePaddingX: 7,
+  sliderBubblePaddingY: 3,
+};
+
+const finiteOr = (v, d) => (Number.isFinite(v) ? v : d);
+
+/** UixJsonDialogLayout.IsAllowed: tpManager and worldedit-* (case-insensitive); other JSON dialogs stay vanilla. */
+export function jsonDialogAllowed(code) {
+  if (!code) return false;
+  const c = String(code).toLowerCase();
+  return c === 'tpmanager' || (c.length > 'worldedit-'.length && c.startsWith('worldedit-'));
+}
+
+/** UixJsonDialogLayout.LabelWidth: measured px / (GUI scale x multiplier) + labelExtra. */
+export function jsonLabelWidth(measuredPx, guiScale = 1, sizeMultiplier = 1) {
+  const px0 = Number.isFinite(measuredPx) && measuredPx > 0 ? measuredPx : 0;
+  const gs = Number.isFinite(guiScale) && guiScale > 0 ? guiScale : 1;
+  const m = Number.isFinite(sizeMultiplier) && sizeMultiplier > 0 ? sizeMultiplier : 1;
+  return px0 / (gs * m) + JSON_DIALOG.labelExtra;
+}
+
+/** UixJsonDialogLayout.SplitDynamicSelect: "v1||v2\nn1||n2\ncurrent". */
+export function splitDynamicSelect(value) {
+  const parts = String(value).split('\n');
+  return { values: parts[0].split('||'), names: parts[1].split('||'), current: parts[2] };
+}
+
+/**
+ * UixJsonDialogLayout.Compute. rows: [{ topPadding, bottomPadding, elements: [{ width, height, paddingLeft, labelWidth, kind, toggleCount }] }],
+ * kind: 'control' | 'textButton' | 'switch' | 'toggleGroup' | 'none'. Card coordinates (padding included); the dialog adds dialogMargin around it.
+ */
+export function jsonDialogLayout(rows, sizeMultiplier, padding, labelLineHeight) {
+  const J = JSON_DIALOG;
+  const m = Number.isFinite(sizeMultiplier) && sizeMultiplier > 0 ? sizeMultiplier : 1;
+  const p = Number.isFinite(padding) && padding >= 0 ? padding : J.defaultPadding;
+  const lh = Number.isFinite(labelLineHeight) && labelLineHeight > 0 ? labelLineHeight : 0;
+  const elements = [];
+  let maxX = p;
+  let maxY = p;
+  const extend = (r) => { maxX = Math.max(maxX, r.x + r.w); maxY = Math.max(maxY, r.y + r.h); };
+  let y = 0;
+  let key = 1;
+  (rows ?? []).forEach((row, ri) => {
+    if (!row) return;
+    y += finiteOr(row.topPadding ?? 0, 0);
+    let rowHeight = 0;
+    let x = 0;
+    (row.elements ?? []).forEach((e, ci) => {
+      const w = finiteOr(e.width, 0);
+      const h = finiteOr(e.height, 0);
+      rowHeight = Math.max(rowHeight, h);
+      x += finiteOr(e.paddingLeft ?? 0, 0);
+      const labelW = Math.max(0, finiteOr(e.labelWidth ?? 0, 0));
+      let num = 0;
+      let label = rect(0, 0, 0, 0);
+      let hover = rect(0, 0, 0, 0);
+      const top = p + y * m;
+      if (labelW > 0) {
+        const line = lh > 0 ? Math.min(lh, h * m) : h * m;
+        label = rect(p + x * m, top + Math.max(0, (h * m - line) / 2), labelW * m, line);
+        hover = rect(p + x * m, top, labelW * m, h * m);
+        num = labelW + J.labelGap;
+        extend(hover);
+      }
+      const cxu = (x + num) * m;
+      const cyu = y * m;
+      const cwu = Math.max(0, (w - num) * m);
+      const chu = h * m;
+      const kind = e.kind ?? 'control';
+      const control = kind === 'textButton' ? rect(p + cxu, p + cyu, cwu + 2 * J.buttonPaddingX, chu)
+        : kind === 'switch' ? rect(p + cxu, p + cyu, J.switchSize * m, J.switchSize * m)
+          : kind === 'none' ? rect(p + cxu, p + cyu, 0, 0)
+            : rect(p + cxu, p + cyu, cwu, chu);
+      const toggles = [];
+      if (kind === 'toggleGroup' && e.toggleCount > 0) {
+        const n = e.toggleCount;
+        const per = Math.trunc((Math.trunc(h) - 4 * n) / n);
+        for (let i = 0; i < n; i++) {
+          const t = rect(p + cxu * m, p + cyu * m + i * (J.toggleGap + per), Math.max(0, cwu * m), Math.max(0, (per - 4) * m));
+          toggles.push(t);
+          extend(t);
+        }
+      } else if (kind !== 'none' && kind !== 'toggleGroup') {
+        extend(control);
+      }
+      elements.push({ row: ri, column: ci, key, label, labelHover: hover, control, toggles });
+      key++;
+      x += w + J.elementGap;
+    });
+    y += rowHeight + finiteOr(row.bottomPadding ?? 0, 0);
+  });
+  return { elements, cardWidth: maxX + p, cardHeight: maxY + p, padding: p };
+}
+
+const spSize = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
+
+/** UixSpawnerLayout.Cells: equal cells (short label + field) over the column. */
+export function spawnerCells(x, y, count, labelWidth, labelHeight, controlHeight) {
+  const S = SPAWNER;
+  if (count <= 0) return { labels: [], inputs: [] };
+  const [lw, lh, ch] = [labelWidth, labelHeight, controlHeight].map(spSize);
+  const cell = (S.columnWidth - S.cellGap * (count - 1)) / count;
+  const labels = [];
+  const inputs = [];
+  for (let i = 0; i < count; i++) {
+    const cx = Math.round(x + i * (cell + S.cellGap));
+    const field = Math.floor(Math.max(0, cell - lw - S.cellLabelGap));
+    labels.push(rect(cx, y + (ch - lh) / 2, lw, lh));
+    inputs.push(rect(cx + lw + S.cellLabelGap, y, field, ch));
+  }
+  return { labels, inputs };
+}
+
+/** UixSpawnerLayout.Compute (two columns). */
+export function spawnerLayout(labelHeight, controlHeight, spawnCountLabelHeight, areaLabelWidth, climateLabelWidth, closeWidth, saveWidth) {
+  const S = SPAWNER;
+  const lh = spSize(labelHeight);
+  const ch = spSize(controlHeight);
+  const scl = Math.max(lh, spSize(spawnCountLabelHeight));
+  const P = DIALOG_SHELL.padding;
+  const lx = P;
+  const rx = P + S.columnWidth + S.columnGap;
+  const half = (S.columnWidth - S.pairGap) / 2;
+  const g = {};
+  let ly = DIALOG_SHELL.contentTop;
+  g.entitiesLabel = rect(lx, ly, S.columnWidth, lh);
+  g.entities = rect(lx, ly + lh + S.labelGap, S.columnWidth, ch);
+  ly += lh + S.labelGap + ch + S.rowGap;
+  g.areaLabel = rect(lx, ly, S.columnWidth, lh);
+  ly += lh + S.labelGap;
+  const a1 = spawnerCells(lx, ly, S.areaCells, areaLabelWidth, lh, ch);
+  ly += ch + S.cellRowGap;
+  const a2 = spawnerCells(lx, ly, S.areaCells, areaLabelWidth, lh, ch);
+  ly += ch + S.rowGap;
+  g.areaLabels = [...a1.labels, ...a2.labels];
+  g.areaInputs = [...a1.inputs, ...a2.inputs];
+  g.rangeModeLabel = rect(lx, ly, S.columnWidth, lh);
+  g.rangeMode = rect(lx, ly + lh + S.labelGap, S.columnWidth, ch);
+  ly += lh + S.labelGap + ch + S.rowGap;
+  g.minRangeLabel = rect(lx, ly, half, lh);
+  g.maxRangeLabel = rect(lx + half + S.pairGap, ly, half, lh);
+  g.minRange = rect(lx, ly + lh + S.labelGap, half, ch);
+  g.maxRange = rect(lx + half + S.pairGap, ly + lh + S.labelGap, half, ch);
+  ly += lh + S.labelGap + ch + S.rowGap;
+  g.climateModeLabel = rect(lx, ly, S.columnWidth, lh);
+  g.climateMode = rect(lx, ly + lh + S.labelGap, S.columnWidth, ch);
+  ly += lh + S.labelGap + ch + S.rowGap;
+  const c1 = spawnerCells(lx, ly, S.climateCells, climateLabelWidth, lh, ch);
+  ly += ch + S.cellRowGap;
+  const c2 = spawnerCells(lx, ly, S.climateCells, climateLabelWidth, lh, ch);
+  ly += ch;
+  g.climateLabels = [...c1.labels, ...c2.labels];
+  g.climateInputs = [...c1.inputs, ...c2.inputs];
+  let ry = DIALOG_SHELL.contentTop;
+  g.intervalLabel = rect(rx, ry, S.columnWidth, lh);
+  g.interval = rect(rx, ry + lh + S.labelGap, S.countInputWidth, ch);
+  ry += lh + S.labelGap + ch + S.rowGap;
+  g.maxEntitiesLabel = rect(rx, ry, S.columnWidth, lh);
+  g.maxEntities = rect(rx, ry + lh + S.labelGap, S.countInputWidth, ch);
+  ry += lh + S.labelGap + ch + S.rowGap;
+  g.spawnCountLabel = rect(rx, ry, S.columnWidth, scl);
+  g.spawnCount = rect(rx, ry + scl + S.labelGap, S.countInputWidth, ch);
+  ry += scl + S.labelGap + ch + S.rowGap;
+  const switchRow = Math.max(S.switchSize, lh);
+  const labelX = rx + S.switchSize + S.switchLabelGap;
+  const labelW = S.columnWidth - S.switchSize - S.switchLabelGap;
+  g.primerSwitch = rect(rx, ry + (switchRow - S.switchSize) / 2, S.switchSize, S.switchSize);
+  g.primerLabel = rect(labelX, ry + (switchRow - lh) / 2, labelW, lh);
+  ry += switchRow + S.rowGap;
+  g.rechargeSwitch = rect(rx, ry + (switchRow - S.switchSize) / 2, S.switchSize, S.switchSize);
+  g.rechargeLabel = rect(labelX, ry + (switchRow - lh) / 2, labelW, lh);
+  ry += switchRow + S.rowGap;
+  g.maxChargeLabel = rect(rx, ry, half, lh);
+  g.rechargeRateLabel = rect(rx + half + S.pairGap, ry, half, lh);
+  g.maxCharge = rect(rx, ry + lh + S.labelGap, half, ch);
+  g.rechargeRate = rect(rx + half + S.pairGap, ry + lh + S.labelGap, half, ch);
+  ry += lh + S.labelGap + ch;
+  const content = 2 * S.columnWidth + S.columnGap;
+  const footerY = Math.max(ly, ry) + S.footerGap;
+  const cw0 = spSize(closeWidth);
+  const sw0 = spSize(saveWidth);
+  g.close = rect(P, footerY, cw0, ch);
+  g.save = rect(P + content - sw0, footerY, sw0, ch);
+  g.width = content + 2 * P;
+  g.height = footerY + ch + P;
+  return g;
+}
+
+/** UixVanillaControlLayout.SliderFraction. */
+export function sliderFraction(value, min, max) {
+  if (max <= min) return 0;
+  return Math.min(1, Math.max(0, (value - min) / (max - min)));
+}
+
+/** UixVanillaControlLayout.Slider: track over vanilla's mouse range, fill to the thumb, thumb on the value (render pixels = CSS px here). */
+export function sliderControlGeometry(bounds, padding, handleWidth, value, min, max, trackHeight, thumbSize) {
+  const pad = Math.max(0, finiteOr(padding, 0));
+  const range = Math.max(0, bounds.w - 2 * pad - Math.max(0, finiteOr(handleWidth, 0)) / 2);
+  const fraction = sliderFraction(value, min, max);
+  const left = bounds.x + pad;
+  const th = Math.min(Math.max(0, finiteOr(trackHeight, 0)), Math.max(0, bounds.h));
+  const cy = bounds.y + bounds.h / 2;
+  const track = rect(left, cy - th / 2, range, th);
+  const thumbX = left + range * fraction;
+  const ts = Math.max(0, finiteOr(thumbSize, 0));
+  return { track, fill: rect(left, cy - th / 2, range * fraction, th), thumb: rect(thumbX - ts / 2, cy - ts / 2, ts, ts), thumbCenterX: thumbX, fraction };
+}
+
+/** UixVanillaControlLayout.ToggleIconRect. */
+export function toggleIconRect(bounds, unit = 1) {
+  const inset = VANILLA_CONTROLS.toggleIconInset * finiteOr(unit, 1);
+  return rect(bounds.x + inset, bounds.y + inset, Math.max(0, bounds.w - 2 * inset), Math.max(0, bounds.h - 2 * inset));
+}
+
+/** UixVanillaControlLayout.DropDownArrowRect. */
+export function dropDownArrowRect(bounds, unit = 1) {
+  const w = Math.min(Math.max(0, bounds.w), VANILLA_CONTROLS.dropDownArrowWidth * finiteOr(unit, 1));
+  return rect(bounds.x + bounds.w - w, bounds.y, w, bounds.h);
+}
+
+/** UixVanillaControlLayout.ListRowRect. */
+export function listRowRect(left, top, width, index, unit = 1, scroll = 0, scrolls = false) {
+  const V = VANILLA_CONTROLS;
+  const u = finiteOr(unit, 1);
+  const pitch = V.listLineHeight * u;
+  const inset = V.listRowInset * u;
+  const lane = scrolls ? V.listScrollbarWidth * u : 0;
+  return rect(left + inset, top + index * pitch - finiteOr(scroll, 0) + inset, Math.max(0, width - 2 * inset - lane), Math.max(0, pitch - 2 * inset));
 }

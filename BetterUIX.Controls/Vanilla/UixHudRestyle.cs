@@ -545,11 +545,13 @@ public static class UixKeyHintLayout
     /// chip at (x + 1, y + 1) of width (int)(text + 2 x padding x scale) and the line height, label at
     /// ((int)(x + 1 + padding x scale), (int)(y + (line - text height) / 2 + scale)), advance
     /// (int)(x + spacing + text + 2 x padding x scale). <paramref name="symbolSpacing"/> is used unscaled, like vanilla.
+    /// <paramref name="lineStart"/> is where the line's first symbol is drawn (see <see cref="HasSeparator"/>); vanilla's 0 by
+    /// default.
     /// </summary>
     public static UixKeyChipGeometry Chip(double x, double y, double textWidth, double lineHeight, double textHeight, double plusWidth,
-        double symbolSpacing, double leftRightPadding, double scale)
+        double symbolSpacing, double leftRightPadding, double scale, double lineStart = 0.0)
     {
-        bool plus = x > 0.0;
+        bool plus = HasSeparator(x, lineStart);
         double plusX = x + symbolSpacing;
         double plusY = y + (lineHeight - textHeight) / 2.0 + 2.0 * scale;
         if (plus)
@@ -566,6 +568,14 @@ public static class UixKeyHintLayout
 
     /// <summary>Where a help line's content starts: 0 after an item well (the pill's round end holds it), else the left padding.</summary>
     public static double HelpContentStart(bool hasItemWell, double scale) => hasItemWell ? 0.0 : PillPaddingLeft * scale;
+
+    /// <summary>
+    /// The "+" separator rule of vanilla's <c>HotkeyComponent.DrawHotkey</c> / <c>DrawWorldInteractionUtil.DrawMouseButton</c>
+    /// ("x &gt; 0": something was drawn before), relative to the line's own start: a "+" only when the pen
+    /// <paramref name="penX"/> has moved past <paramref name="lineStart"/> (where the first symbol is drawn; the pill's left
+    /// padding when the help line has no item well). Never before the first drawn component. A non-finite start counts as 0.
+    /// </summary>
+    public static bool HasSeparator(double penX, double lineStart) => penX > (double.IsFinite(lineStart) ? lineStart : 0.0);
 
     /// <summary>
     /// The pill behind one help line whose action text ends at <paramref name="contentEnd"/> (render pixels from the line's

@@ -11,11 +11,12 @@ using Vintagestory.API.Config;
 namespace BetterUIX.Vanilla;
 
 /// <summary>
-/// The resize state of one resizable slot grid window (container dialog, creature contents): the current
+/// The resize state of one resizable slot grid window (container dialog, creature contents, creative inventory): the current
 /// <see cref="UixGridSize"/> (restored from <see cref="DialogSizeStore"/> under the window's composer key), the drag in
 /// progress and the "keep the top-left corner" correction for Fixed (auto-placed) windows. It outlives the composers:
 /// every snap step recomposes the window (queued to the main thread, outside the composer's mouse loop) and the new
-/// composer's <see cref="UixResizeGrip"/> continues the same drag. Snapping / clamping: <see cref="UixSlotGridDialogLayout"/>.
+/// composer's <see cref="UixResizeGrip"/> continues the same drag. Snapping / clamping: the window's
+/// <see cref="IUixGridResizeLayout"/> (<see cref="UixSlotGridResizeLayout"/> for a fixed slot count, by default).
 /// <para>
 /// Size persistence: per composer key in both modes. Position: Movable windows keep their saved top-left (vanilla);
 /// Fixed windows are re-placed by vanilla's auto placement on every open (with the saved size) and, while open, keep
@@ -42,17 +43,60 @@ internal sealed class SlotGridResizer
     /// <param name="defaultSize">The size when none was saved.</param>
     /// <param name="apply">Recomposes the window for a new size (main thread, outside any composer loop).</param>
     public SlotGridResizer(ICoreClientAPI capi, string key, int slotCount, UixGridSize defaultSize, Action<UixGridSize> apply)
+        : this(capi, key, new UixSlotGridResizeLayout(slotCount), defaultSize, apply)
+    {
+        SlotCount = Math.Max(0, slotCount);
+    }
+
+    /// <param name="key">The composer key (vanilla's saved-position key) the size is remembered under.</param>
+    /// <param name="layout">The window's resize rules (clamp, snap, window size).</param>
+    /// <param name="defaultSize">The size when none was saved.</param>
+    /// <param name="apply">Recomposes the window for a new size (main thread, outside any composer loop).</param>
+    public SlotGridResizer(ICoreClientAPI capi, string key, IUixGridResizeLayout layout, UixGridSize defaultSize, Action<UixGridSize> apply)
     {
         this.capi = capi ?? throw new ArgumentNullException(nameof(capi));
         this.apply = apply ?? throw new ArgumentNullException(nameof(apply));
+        this.layout = layout ?? throw new ArgumentNullException(nameof(layout));
         Key = key ?? "";
-        SlotCount = Math.Max(0, slotCount);
-        Size = UixSlotGridDialogLayout.Clamp(SlotCount, DialogSizeStore.TryGet(Key, out UixGridSize saved) ? saved : defaultSize);
+        Size = layout.Clamp(DialogSizeStore.TryGet(Key, out UixGridSize saved) ? saved : defaultSize);
     }
+
+    private IUixGridResizeLayout layout;
 
     public string Key { get; }
 
+    /// <summary>Slots in the inventory (slot-count resizers only; 0 for other layouts).</summary>
     public int SlotCount { get; }
+
+    /// <summary>
+    /// The window's resize rules. Settable for windows whose fixed parts change between composes (the creative inventory's nav width
+    /// and control height follow the tabs and the theme); setting it re-clamps <see cref="Size"/>.
+    /// </summary>
+    public IUixGridResizeLayout Layout
+    {
+        get => layout;
+        set
+        {
+            layout = value ?? throw new ArgumentNullException(nameof(value));
+            Size = layout.Clamp(Size);
+        }
+    }
+
+    /// <summary>The window size (unscaled) of <see cref="Size"/>.</summary>
+    public (float Width, float Height) WindowSize => layout.WindowSize(Size);
+
+    /// <summary>
+    /// Shrinks <see cref="Size"/> to the screen for this compose only (not remembered; a saved size larger than the screen comes back
+    /// on a bigger screen / smaller GUI scale).
+    /// </summary>
+    public UixGridSize FittedSize
+    {
+        get
+        {
+            float s = Scale;
+            return layout.Snap(Size, UixResizeHandle.Corner, 0f, 0f, capi.Render.FrameWidth / s, capi.Render.FrameHeight / s);
+        }
+    }
 
     /// <summary>The current (clamped) size the window is composed with.</summary>
     public UixGridSize Size { get; private set; }
@@ -73,7 +117,8 @@ internal sealed class SlotGridResizer
     public void Begin(UixResizeHandle handle, int mouseX, int mouseY)
     {
         ActiveHandle = handle;
-        dragStart = Size;
+        // The size on screen (a saved size larger than the screen is shown fitted).
+        dragStart = FittedSize;
         dragMouseX = mouseX;
         dragMouseY = mouseY;
     }
@@ -86,7 +131,7 @@ internal sealed class SlotGridResizer
             return;
         }
         float s = Scale;
-        UixGridSize target = UixSlotGridDialogLayout.Snap(SlotCount, dragStart, ActiveHandle,
+        UixGridSize target = layout.Snap(dragStart, ActiveHandle,
             (mouseX - dragMouseX) / s, (mouseY - dragMouseY) / s, capi.Render.FrameWidth / s, capi.Render.FrameHeight / s);
         if (target == (queued ? pending : Size))
         {
@@ -212,9 +257,12 @@ internal sealed class UixResizeGrip : GuiElement
     private UixResizeHandle HandleAt(int x, int y)
     {
         float s = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
-        UixSlotGridDialogGeometry g = resizer.Geometry;
-        return UixSlotGridDialogLayout.HitTest(g, (float)((x - Bounds.absX) / s), (float)((y - Bounds.absY) / s));
+        (float w, float h) = WindowSize;
+        return UixSlotGridDialogLayout.HitTest(w, h, (float)((x - Bounds.absX) / s), (float)((y - Bounds.absY) / s));
     }
+
+    /// <summary>The composed window's size (unscaled): this grip covers the window; the resizer's size may differ while a recompose is queued.</summary>
+    private (float Width, float Height) WindowSize => ((float)Bounds.fixedWidth, (float)Bounds.fixedHeight);
 
     public override bool IsPositionInside(int posX, int posY) => resizer.IsResizing || HandleAt(posX, posY) != UixResizeHandle.None;
 
@@ -271,7 +319,8 @@ internal sealed class UixResizeGrip : GuiElement
         UixColor color = UixColor.Lerp(theme.Colors.TextMuted.MultiplyAlpha(0.55f), theme.Colors.Text, h);
 
         float s = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
-        UixRect grip = resizer.Geometry.Grip;
+        (float windowWidth, float windowHeight) = WindowSize;
+        UixRect grip = UixSlotGridDialogLayout.GripRect(windowWidth, windowHeight);
         DrawDots(runtime, (float)Bounds.renderX + grip.Right * s, (float)Bounds.renderY + grip.Bottom * s, s, color, composer.zDepth);
     }
 

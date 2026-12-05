@@ -107,6 +107,30 @@ export const WAYPOINT_CELLS = {
   iconGap: 4,
 };
 
+/** UixSlotTagLayout (batch 6d G8): the tag over a slot's top-left corner (trader price tags; style classes slot.tag / currency). */
+export const SLOT_TAG = {
+  insetX: 2,
+  insetY: 1,
+  paddingX: 3,
+  height: 14,
+  fontSize: 10,
+  iconSize: 10,
+  iconGap: 1,
+};
+
+/** UixSlotTagLayout.Compute at scale 1: the tag pill, text x, icon centre x, centre y. */
+export function slotTagLayout(slot, textWidth, withIcon) {
+  const T = SLOT_TAG;
+  const text = Number.isFinite(textWidth) && textWidth > 0 ? textWidth : 0;
+  const icon = withIcon ? T.iconSize : 0;
+  const gap = withIcon && text > 0 ? T.iconGap : 0;
+  const x = slot.x + T.insetX;
+  const y = slot.y + T.insetY;
+  const w = Math.min(T.paddingX + text + gap + icon + T.paddingX, Math.max(0, slot.w - 2 * T.insetX));
+  const iconCenterX = withIcon ? Math.min(x + T.paddingX + text + gap + icon / 2, x + w - T.paddingX - icon / 2) : 0;
+  return { tag: { x, y, w, h: T.height }, textX: x + T.paddingX, iconCenterX, centerY: y + T.height / 2 };
+}
+
 /** betteruix-vanilla.json switches in file order (UixVanillaUiConfigJson.Keys) with their defaults (UixVanillaUiConfig.Default). */
 export const VANILLA_UI_SWITCHES = {
   replaceContainerDialog: true,
@@ -129,6 +153,12 @@ export const VANILLA_UI_SWITCHES = {
   replaceCharacterCreation: true,
   replaceNpcDialogue: true,
   replaceSystemDialogs: true,
+  replaceTraderDialogs: true,
+  replaceChatDialog: true,
+  replaceCreativeInventory: true,
+  replaceCreativeToolDialogs: true,
+  routeEscapeToPopups: true,
+  replaceJsonDialogs: true,
 };
 
 export const SLOT_STATES = Object.keys(SLOT_STATE_BORDER);

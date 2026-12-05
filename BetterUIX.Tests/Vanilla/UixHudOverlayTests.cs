@@ -266,6 +266,50 @@ public class UixHudOverlayTests
     }
 
     [Theory]
+    [InlineData(0.0, 0.0, false)] // vanilla: first symbol at x 0
+    [InlineData(0.5, 0.0, true)]
+    [InlineData(6.0, 6.0, false)] // help line without a well: first symbol at the pill padding
+    [InlineData(12.0, 12.0, false)] // scale 2 padding
+    [InlineData(6.1, 6.0, true)]
+    [InlineData(39.0, 6.0, true)]
+    [InlineData(36.0, 0.0, true)] // after an item well (lineHeight 30 + 5 + 1)
+    [InlineData(5.0, double.NaN, true)] // non-finite start counts as 0
+    [InlineData(0.0, double.NaN, false)]
+    [InlineData(double.NaN, 0.0, false)]
+    public void KeyHint_HasSeparator(double penX, double lineStart, bool expected)
+    {
+        Assert.Equal(expected, UixKeyHintLayout.HasSeparator(penX, lineStart));
+    }
+
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(1.5)]
+    [InlineData(2.0)]
+    public void KeyHint_HelpLineWithoutWell_FirstChipHasNoPlus_SecondHasOne(double scale)
+    {
+        // Regression: a held-item help line "Ctrl + [right mouse] : Place on ground" drew a leading "+" because the pen
+        // starts at the pill padding (x > 0) when the line has no item well.
+        double start = UixKeyHintLayout.HelpContentStart(false, scale);
+        UixKeyChipGeometry first = UixKeyHintLayout.Chip(start, 0, 20, 25 * scale, 16 * scale, 8, 5, 10, scale, start);
+        Assert.False(first.HasPlus);
+        AssertNear(start + 1, first.Chip.X, "first chip right at the line start");
+        UixKeyChipGeometry second = UixKeyHintLayout.Chip(first.Advance, 0, 20, 25 * scale, 16 * scale, 8, 5, 10, scale, start);
+        Assert.True(second.HasPlus);
+        Assert.True(UixKeyHintLayout.HasSeparator(second.Advance, start), "a mouse icon after the chips gets a '+'");
+    }
+
+    [Fact]
+    public void KeyHint_Chip_DefaultLineStart_IsVanillaZero()
+    {
+        // The public HotkeyComponent.DrawHotkey restyle (VTML hotkeys) keeps vanilla's x > 0 rule.
+        Assert.Equal(UixKeyHintLayout.Chip(6, 0, 20, 25, 16, 8, 5, 4, 1), UixKeyHintLayout.Chip(6, 0, 20, 25, 16, 8, 5, 4, 1, 0));
+        Assert.True(UixKeyHintLayout.Chip(6, 0, 20, 25, 16, 8, 5, 4, 1).HasPlus);
+        UixKeyChipGeometry atStart = UixKeyHintLayout.Chip(6, 0, 20, 25, 16, 8, 5, 4, 1, 6);
+        Assert.False(atStart.HasPlus);
+        Assert.Equal(UixKeyHintLayout.Chip(0, 0, 20, 25, 16, 8, 5, 4, 1).Chip.Width, atStart.Chip.Width);
+    }
+
+    [Theory]
     [InlineData(100.0, 5.0, 25.0, 1.0, 110f, 27f)]
     [InlineData(100.0, 5.0, 25.0, 2.0, 120f, 29f)]
     [InlineData(100.0, 5.0, 37.5, 1.5, 115f, 40.5f)]

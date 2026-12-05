@@ -1,0 +1,69 @@
+{
+  "format": "betteruix-style",
+  "version": 1,
+  "name": "k-link",
+  "states": {
+    "normal": {
+      "fill": "transparent",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "text",
+      "radius": "none",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "hover": {
+      "fill": "transparent",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "text",
+      "radius": "none",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "active": {
+      "fill": "transparent",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "text",
+      "radius": "none",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "disabled": {
+      "fill": "transparent",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "text",
+      "radius": "none",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 0.5
+    }
+  },
+  "report": [
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "text-color",
+      "kind": "info",
+      "message": "\"text\" has the same value as on-secondary in this theme; picked by the text role default, check it is the intended token"
+    }
+  ],
+  "source": {
+    "element": "a.k-link",
+    "theme": "dark",
+    "exported": "2026-12-05T04:49:20.921Z"
+  }
+}

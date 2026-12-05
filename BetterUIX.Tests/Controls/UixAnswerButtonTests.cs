@@ -53,6 +53,12 @@ public sealed class UixAnswerButtonTests : IDisposable
     }
 
     [Fact]
+    public void ButtonSize_IsSm_SoTheShapeUsesTheSmButtonRadius()
+    {
+        Assert.Equal(UixButtonSize.Sm, UixAnswerButton.ButtonSize);
+    }
+
+    [Fact]
     public void Constructor_Defaults()
     {
         var button = new UixAnswerButton(capi, "1", "x", null, ElementBounds.Fixed(0, 0, Width, Height));

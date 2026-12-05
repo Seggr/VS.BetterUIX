@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>BetterUIX dev: exporter stress test (designer recreations)</title>
+  <!--
+    DEV ONLY (not linked from the playground). Independent designer CSS (recreate.css, "Kiln") recreating every
+    built-in style class and the custom-drawn controls, exported with the real style exporter and compared with the
+    exporter's specToCss re-render (pixels) and with the C# targets (fields). See recreate.js.
+    Open: http://localhost:5174/playground/dev/recreate.html?theme=<preset id>
+    Batch: node --experimental-websocket playground/dev/recreate.mjs   (forces :hover / :active through CDP)
+    Note: opened by hand, hover / active originals are NOT forced (only the runner does that).
+  -->
+  <link rel="stylesheet" href="../css/fonts.css">
+  <link rel="stylesheet" href="recreate.css">
+  <style>
+    html, body { margin: 0; height: auto; overflow: visible; }
+    body { display: block; padding: 16px; background: #8c8c94; }
+    .rc-head { font: 14px/1.4 system-ui, sans-serif; color: #111; margin: 0 0 12px; }
+    .rc-grid { display: grid; grid-template-columns: 170px repeat(4, auto); gap: 8px 20px; align-items: start; }
+    .rc-label, .rc-colhead { font: 12px/1.3 system-ui, sans-serif; color: #111; }
+    .rc-colhead { font-weight: 600; }
+    .rc-label { padding-top: 8px; }
+    .rc-pair { display: flex; }
+    .rc-cell { position: relative; flex: none; overflow: hidden; box-sizing: border-box; padding: 28px; }
+    .rc-source { position: absolute; left: -10000px; top: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+  </style>
+  <script type="module" src="recreate.js"></script>
+</head>
+<body class="k-root">
+  <p class="rc-head" id="rc-head">Loading…</p>
+  <div class="rc-grid" id="rc-grid"></div>
+  <div class="rc-source" id="rc-source"></div>
+</body>
+</html>

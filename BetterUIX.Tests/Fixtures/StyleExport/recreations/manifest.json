@@ -1,0 +1,2326 @@
+{
+  "generator": "playground/dev/recreate.mjs (exportElementStyle on independent designer CSS playground/dev/recreate.css, headless Edge, DPR 1)",
+  "generated": "2026-12-05T04:49:40.318Z",
+  "notes": "Exporter output is unedited (report/source keys included). These are stress-test recreations, NOT golden values: several exports are known to differ from the C# class (see the exporter stress-test findings). target \"none\" = custom-drawn control without a UixVisual style class.",
+  "fixtures": [
+    {
+      "file": "dark/k-cta.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "button.primary",
+      "csharp": "UixButtonStyles.For(UixButtonVariant.Primary, theme)",
+      "element": "button.k-cta",
+      "idioms": [
+        "CSS nesting (&:hover/&:active/&:disabled)",
+        "color-mix(in srgb) with white/black",
+        "linear-gradient(to bottom, ... 0%, ... 100%)",
+        "var(--uix-elevation-N) shadow tokens",
+        "transform: translateY(1px)",
+        ":disabled"
+      ],
+      "notes": "Recreation of the built-in class button.primary with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "dark/k-btn-sec.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "button.secondary",
+      "csharp": "UixButtonStyles.For(UixButtonVariant.Secondary, theme)",
+      "element": "button.k-btn-sec",
+      "idioms": [
+        "rgb(from var() r g b / calc(alpha * .6))",
+        ":is(:hover, :focus-visible)",
+        ":not(:disabled):active",
+        "[disabled] attribute selector",
+        "translate: 0 1px",
+        "class name without a token word (sec)"
+      ],
+      "notes": "Recreation of the built-in class button.secondary with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "dark/k-btn-line.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "button.outline",
+      "csharp": "UixButtonStyles.For(UixButtonVariant.Outline, theme)",
+      "element": "button.k-btn-line",
+      "idioms": [
+        "border: thin solid",
+        "hover rule inside @media (hover: hover)",
+        "disabled rule inside @layer",
+        "translate property",
+        "color-mix(... 90%, #fff)"
+      ],
+      "notes": "Recreation of the built-in class button.outline with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "dark/k-ghost.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "button.ghost",
+      "csharp": "UixButtonStyles.For(UixButtonVariant.Ghost, theme)",
+      "element": "button.k-ghost",
+      "idioms": [
+        "parent-selector hover (.wrap:hover > .btn)",
+        "label text in a child span (color: inherit)",
+        "aria-disabled",
+        "active lift via position: relative; top: 1px",
+        "background: none"
+      ],
+      "notes": "Recreation of the built-in class button.ghost with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "dark/k-danger.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "button.danger",
+      "csharp": "UixButtonStyles.For(UixButtonVariant.Danger, theme)",
+      "element": "button.k-danger",
+      "idioms": [
+        "hsl() literals (no tokens)",
+        "3-stop gradient whose middle stop is the exact midpoint",
+        "linear-gradient(180deg, ...)",
+        ":not(:disabled):hover",
+        ":active:not(:disabled)",
+        "inset \"pressed\" box-shadow",
+        "literal hsl()/rgb() shadows",
+        "border-radius in rem"
+      ],
+      "notes": "Recreation of the built-in class button.danger with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "dark/k-card.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "card",
+      "csharp": "UixCardStyles.Card(theme, raised: false) (+ WithElevation(1, hoverLift: true))",
+      "element": "article.k-card",
+      "idioms": [
+        "relative colour lighten: rgb(from var() calc(r + (255 - r) * .02) ... / alpha) on a translucent token",
+        "linear-gradient(0.5turn, ...)",
+        "background-color transparent + background-image",
+        "rgb(from var() r g b / 70%) border",
+        "transform: translate3d(0,-2px,0) hover lift",
+        "aria-disabled",
+        "child h4/p (inherit)"
+      ],
+      "notes": "Recreation of the built-in class card with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "dark/k-sheet.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "card.raised",
+      "csharp": "UixCardStyles.Card(theme, raised: true)",
+      "element": "article.k-sheet",
+      "idioms": [
+        "rules inside @supports",
+        "border-color with 4 values",
+        "border-style/border-width longhands",
+        ":where(:hover)",
+        "translate: 0 -2px",
+        ":is([aria-disabled])",
+        "gradient without direction"
+      ],
+      "notes": "Recreation of the built-in class card.raised with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "dark/k-input.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "input",
+      "csharp": "UixFormStyles.Input(theme, invalid: false)",
+      "element": "input.k-input",
+      "idioms": [
+        "<input> element",
+        "color-mix(in srgb, X 60%, transparent) well",
+        ":focus-visible outline",
+        ":disabled"
+      ],
+      "notes": "Recreation of the built-in class input with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "dark/k-input-bad.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "input.invalid",
+      "csharp": "UixFormStyles.Input(theme, invalid: true)",
+      "element": "input.k-input",
+      "idioms": [
+        "[aria-invalid=\"true\"] incl. its own :hover override",
+        "var(--uix-color-danger)"
+      ],
+      "notes": "Recreation of the built-in class input.invalid with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "dark/k-check.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "checkbox",
+      "csharp": "UixFormStyles.Checkbox(theme, isChecked: false)",
+      "element": "input.k-check",
+      "idioms": [
+        "appearance: none checkbox",
+        ":hover:not(:checked)",
+        "color-mix(... 70%, #fff) border"
+      ],
+      "notes": "Recreation of the built-in class checkbox with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "dark/k-check-on.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "checkbox.checked",
+      "csharp": "UixFormStyles.Checkbox(theme, isChecked: true)",
+      "element": "input.k-check",
+      "idioms": [
+        ":checked",
+        "::after check mark drawn with border-right/border-bottom (border-top 0) + rotate",
+        "elevation var on :checked"
+      ],
+      "notes": "Recreation of the built-in class checkbox.checked with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "dark/k-radio.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "radio",
+      "csharp": "UixFormStyles.Radio(theme, isChecked: false)",
+      "element": "input.k-radio",
+      "idioms": [
+        "border-radius: 50%",
+        "appearance: none radio"
+      ],
+      "notes": "Recreation of the built-in class radio with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "dark/k-radio-on.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "radio.checked",
+      "csharp": "UixFormStyles.Radio(theme, isChecked: true)",
+      "element": "input.k-radio",
+      "idioms": [
+        "checked dot as radial-gradient layer over a background colour (background shorthand, 2 layers)"
+      ],
+      "notes": "Recreation of the built-in class radio.checked with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "dark/k-switch.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "switch",
+      "csharp": "UixFormStyles.Switch(theme, isChecked: false)",
+      "element": "button.k-switch",
+      "idioms": [
+        "role=switch button",
+        "::before thumb with background",
+        "disabled fades the parent row (.row:has(.switch:disabled) { opacity })",
+        "9999px radius"
+      ],
+      "notes": "Recreation of the built-in class switch with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "dark/k-switch-on.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "switch.checked",
+      "csharp": "UixFormStyles.Switch(theme, isChecked: true)",
+      "element": "button.k-switch",
+      "idioms": [
+        "[aria-checked=\"true\"]",
+        "::before translate",
+        "parent-row disabled opacity"
+      ],
+      "notes": "Recreation of the built-in class switch.checked with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "dark/k-thumb.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "slider",
+      "csharp": "UixFormStyles.SliderThumb(theme)",
+      "element": "span.k-thumb",
+      "idioms": [
+        "border: .125rem (rem)",
+        "border-radius: 50%",
+        "hover: halo ring (0 0 0 5px) as the FIRST box-shadow layer, elevation as the second"
+      ],
+      "notes": "Recreation of the built-in class slider with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "dark/k-label.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "label",
+      "csharp": "UixFormStyles.Label(theme)",
+      "element": "label.k-label",
+      "idioms": [
+        "disabled look driven by a SIBLING field: .field:has(:disabled) .label"
+      ],
+      "notes": "Recreation of the built-in class label with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "dark/k-link.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "nav",
+      "csharp": "UixSelectionStyles.Nav(theme)",
+      "element": "a.k-link",
+      "idioms": [
+        "<a> link",
+        "hover text-decoration: underline",
+        "aria-disabled"
+      ],
+      "notes": "Recreation of the built-in class nav with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "dark/k-tag-ok.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "badge.success",
+      "csharp": "UixFeedbackStyles.Badge(UixBadgeVariant.Success, theme)",
+      "element": "span.k-tag.k-tag--ok",
+      "idioms": [
+        "color-mix(in srgb, token 18%, transparent) fill / 45% border",
+        "color-mix(token 65%, white) text",
+        "999px radius",
+        "child dot painted with background: currentColor"
+      ],
+      "notes": "Recreation of the built-in class badge.success with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "dark/k-count.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "badge.count",
+      "csharp": "UixFeedbackStyles.Badge(UixBadgeVariant.Count, theme)",
+      "element": "span.k-count",
+      "idioms": [
+        "spread-only ring box-shadow 0 0 0 2px (count ring)",
+        "min-width pill"
+      ],
+      "notes": "Recreation of the built-in class badge.count with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "dark/k-notice.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "alert.warning",
+      "csharp": "UixFeedbackStyles.Alert(UixFeedbackTone.Warning, callout: false, theme)",
+      "element": "div.k-notice",
+      "idioms": [
+        "color-mix(in srgb, translucent surface 89%, tone) (premultiplied mixing)",
+        "tone 45% border",
+        "child SVG icon in its own colour"
+      ],
+      "notes": "Recreation of the built-in class alert.warning with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "dark/k-callout.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "callout.info",
+      "csharp": "UixFeedbackStyles.Alert(UixFeedbackTone.Info, callout: true, theme)",
+      "element": "div.k-callout",
+      "idioms": [
+        "border-left: 3px accent only (per-side border)",
+        "rgb(from var() r g b / 7%) wash"
+      ],
+      "notes": "Recreation of the built-in class callout.info with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "dark/k-pill.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "chip",
+      "csharp": "UixFeedbackStyles.Chip(theme, selected: false)",
+      "element": "span.k-pill",
+      "idioms": [
+        "custom property border (--k-pill-border) re-mixed on hover",
+        "BEM state class .k-pill--disabled (designer's own disabled class)"
+      ],
+      "notes": "Recreation of the built-in class chip with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "dark/k-pill-on.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "chip.selected",
+      "csharp": "UixFeedbackStyles.Chip(theme, selected: true)",
+      "element": "span.k-pill",
+      "idioms": [
+        "[aria-pressed=\"true\"]",
+        "color-mix(in OKLAB, ...) fill",
+        "color-mix(in srgb, border 40%, accent)",
+        "BEM disabled class"
+      ],
+      "notes": "Recreation of the built-in class chip.selected with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "dark/k-group.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "panel",
+      "csharp": "UixFeedbackStyles.Panel(theme)",
+      "element": "fieldset.k-group",
+      "idioms": [
+        "<fieldset> with :disabled",
+        "rgb(from var() r g b / 55%) fill, / .7 border"
+      ],
+      "notes": "Recreation of the built-in class panel with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "dark/k-tip.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "none",
+      "csharp": "UixFeedbackStyles.Tooltip(theme) (UixTooltip, custom-drawn)",
+      "element": "span.k-tip",
+      "idioms": [
+        "filter: drop-shadow() instead of box-shadow",
+        "::after arrow made of borders"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "dark/k-menu.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "none",
+      "csharp": "UixSelectionStyles.Popover(theme) (UixMenuPanel / popups, custom-drawn)",
+      "element": "div.k-menu",
+      "idioms": [
+        "NO border: a 0 0 0 1px ring box-shadow as the border, then the elevation shadow",
+        "linear-gradient(to top, ...) with reversed stops",
+        "muted shortcut text in child spans"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "dark/k-tab.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "none",
+      "csharp": "UixTabs (Underline variant) unselected tab: HoverFill + per-corner radii (sm, sm, 0, 0)",
+      "element": "button.k-tab",
+      "idioms": [
+        "per-corner radius (top corners only)",
+        "hover fill rgb(from var() r g b / 50%) + text colour change",
+        ":disabled"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "dark/k-tab-on.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "none",
+      "csharp": "UixTabs (Underline variant) selected tab (indicator drawn separately)",
+      "element": "button.k-tab",
+      "idioms": [
+        "underline as a hard-stop gradient: linear-gradient(transparent calc(100% - 2px), accent 0)"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "dark/k-tab-boxed.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "none",
+      "csharp": "UixTabs (Pill/Vertical-like selected tab: raised fill; indicator drawn separately)",
+      "element": "button.k-tab.k-tab--boxed",
+      "idioms": [
+        "opaque hard-stop gradient: linear-gradient(var(--raised) calc(100% - 2px), var(--accent) 0)"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "dark/k-seg.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "none",
+      "csharp": "UixNavigationStyles.Track(theme) (pill tabs / segmented control track)",
+      "element": "div.k-seg",
+      "idioms": [
+        "border-radius: calc(var(--uix-radius-md) + 3px)",
+        "rgb(from var() r g b / 70%)",
+        "selected segment painted by a child element"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "dark/k-scroll-thumb.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "none",
+      "csharp": "UixLegacyStyles.ScrollbarThumb(theme, hover) (UixScrollbar, pill)",
+      "element": "div.k-scroll__thumb",
+      "idioms": [
+        ":hover rule in a constructable stylesheet (document.adoptedStyleSheets)",
+        "999px radius"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "dark/k-ornate.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "button.ornate.adventure",
+      "csharp": "UixOrnateButtonStyles.For(UixOrnatePalette.Adventure)",
+      "element": "button.k-ornate",
+      "idioms": [
+        "border-image gradient frame over a transparent border",
+        "outline + negative outline-offset as inner line",
+        "clip-path chamfer",
+        "filter: brightness() hover / active",
+        "text-transform uppercase + text-shadow",
+        "literal rgba() shadows",
+        "translate lift"
+      ],
+      "notes": "Recreation of the built-in class button.ornate.adventure with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "dark/k-slot.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "none",
+      "csharp": "UixSlotStyles.Resolve(theme, Normal / Hover) (UixItemSlotGrid, custom-drawn)",
+      "element": "div.k-slot",
+      "idioms": [
+        "relative colour around color-mix: rgb(from color-mix(...) r g b / .85)",
+        "transition: border-color .4s !important (author !important vs the capture freeze)"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "dark/k-meter.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "none",
+      "csharp": "UixStatbarStyles.Track(theme) (UixStatbar)",
+      "element": "div.k-meter",
+      "idioms": [
+        "border from the shadow token: rgb(from var(--uix-color-shadow) r g b / calc(alpha * .75))"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "dark/k-meter-fill.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "none",
+      "csharp": "UixStatbarStyles.Fill(theme, BarColor(Health)) (UixStatbar)",
+      "element": "div.k-meter__fill",
+      "idioms": [
+        "linear-gradient(in oklch, ...) interpolation",
+        "color-mix stops",
+        "border-radius: calc(var(--uix-radius-sm) - 1px)"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "dark/k-meter-sized.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "none",
+      "csharp": "UixStatbarStyles.Track(theme) + Fill(theme, danger) (two shapes in C#)",
+      "element": "div.k-meter.k-meter--sized",
+      "idioms": [
+        "background shorthand: gradient layer with position / background-size 64% 100% / no-repeat over a colour layer"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "dark/k-hud.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "none",
+      "csharp": "UixHudPanelStyles.Panel(theme, Default) (UixHudPanel; registered class is \"panel\" but BuildStyles overrides)",
+      "element": "div.k-hud",
+      "idioms": [
+        "rgb(from translucent token r g b / calc(alpha * .82))",
+        "backdrop-filter: blur()"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "dark/k-kbd.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "none",
+      "csharp": "UixKeyHintStyles.Chip(theme) (+2px bottom border drawn by UixKeyHint)",
+      "element": "kbd.k-kbd",
+      "idioms": [
+        "<kbd>",
+        "border-bottom-width: 2px (per-side width)",
+        "rgb(from var() r g b / 90%)"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "dark/k-answer.json",
+      "theme": "dark",
+      "preset": "default",
+      "themeFile": "playground/theme.default.json",
+      "target": "button.ghost",
+      "csharp": "UixAnswerButton (base class button.ghost)",
+      "element": "button.k-answer",
+      "idioms": [
+        "number prefix in a muted child span (own colour)",
+        "transform translateY(1px) active",
+        "left-aligned full-width button"
+      ],
+      "notes": "Recreation of the built-in class button.ghost with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "ember-ash/k-cta.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "button.primary",
+      "csharp": "UixButtonStyles.For(UixButtonVariant.Primary, theme)",
+      "element": "button.k-cta",
+      "idioms": [
+        "CSS nesting (&:hover/&:active/&:disabled)",
+        "color-mix(in srgb) with white/black",
+        "linear-gradient(to bottom, ... 0%, ... 100%)",
+        "var(--uix-elevation-N) shadow tokens",
+        "transform: translateY(1px)",
+        ":disabled"
+      ],
+      "notes": "Recreation of the built-in class button.primary with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "ember-ash/k-btn-sec.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "button.secondary",
+      "csharp": "UixButtonStyles.For(UixButtonVariant.Secondary, theme)",
+      "element": "button.k-btn-sec",
+      "idioms": [
+        "rgb(from var() r g b / calc(alpha * .6))",
+        ":is(:hover, :focus-visible)",
+        ":not(:disabled):active",
+        "[disabled] attribute selector",
+        "translate: 0 1px",
+        "class name without a token word (sec)"
+      ],
+      "notes": "Recreation of the built-in class button.secondary with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "ember-ash/k-btn-line.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "button.outline",
+      "csharp": "UixButtonStyles.For(UixButtonVariant.Outline, theme)",
+      "element": "button.k-btn-line",
+      "idioms": [
+        "border: thin solid",
+        "hover rule inside @media (hover: hover)",
+        "disabled rule inside @layer",
+        "translate property",
+        "color-mix(... 90%, #fff)"
+      ],
+      "notes": "Recreation of the built-in class button.outline with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "ember-ash/k-ghost.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "button.ghost",
+      "csharp": "UixButtonStyles.For(UixButtonVariant.Ghost, theme)",
+      "element": "button.k-ghost",
+      "idioms": [
+        "parent-selector hover (.wrap:hover > .btn)",
+        "label text in a child span (color: inherit)",
+        "aria-disabled",
+        "active lift via position: relative; top: 1px",
+        "background: none"
+      ],
+      "notes": "Recreation of the built-in class button.ghost with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "ember-ash/k-card.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "card",
+      "csharp": "UixCardStyles.Card(theme, raised: false) (+ WithElevation(1, hoverLift: true))",
+      "element": "article.k-card",
+      "idioms": [
+        "relative colour lighten: rgb(from var() calc(r + (255 - r) * .02) ... / alpha) on a translucent token",
+        "linear-gradient(0.5turn, ...)",
+        "background-color transparent + background-image",
+        "rgb(from var() r g b / 70%) border",
+        "transform: translate3d(0,-2px,0) hover lift",
+        "aria-disabled",
+        "child h4/p (inherit)"
+      ],
+      "notes": "Recreation of the built-in class card with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "ember-ash/k-sheet.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "card.raised",
+      "csharp": "UixCardStyles.Card(theme, raised: true)",
+      "element": "article.k-sheet",
+      "idioms": [
+        "rules inside @supports",
+        "border-color with 4 values",
+        "border-style/border-width longhands",
+        ":where(:hover)",
+        "translate: 0 -2px",
+        ":is([aria-disabled])",
+        "gradient without direction"
+      ],
+      "notes": "Recreation of the built-in class card.raised with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "ember-ash/k-input.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "input",
+      "csharp": "UixFormStyles.Input(theme, invalid: false)",
+      "element": "input.k-input",
+      "idioms": [
+        "<input> element",
+        "color-mix(in srgb, X 60%, transparent) well",
+        ":focus-visible outline",
+        ":disabled"
+      ],
+      "notes": "Recreation of the built-in class input with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "ember-ash/k-input-bad.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "input.invalid",
+      "csharp": "UixFormStyles.Input(theme, invalid: true)",
+      "element": "input.k-input",
+      "idioms": [
+        "[aria-invalid=\"true\"] incl. its own :hover override",
+        "var(--uix-color-danger)"
+      ],
+      "notes": "Recreation of the built-in class input.invalid with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "ember-ash/k-check.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "checkbox",
+      "csharp": "UixFormStyles.Checkbox(theme, isChecked: false)",
+      "element": "input.k-check",
+      "idioms": [
+        "appearance: none checkbox",
+        ":hover:not(:checked)",
+        "color-mix(... 70%, #fff) border"
+      ],
+      "notes": "Recreation of the built-in class checkbox with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "ember-ash/k-check-on.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "checkbox.checked",
+      "csharp": "UixFormStyles.Checkbox(theme, isChecked: true)",
+      "element": "input.k-check",
+      "idioms": [
+        ":checked",
+        "::after check mark drawn with border-right/border-bottom (border-top 0) + rotate",
+        "elevation var on :checked"
+      ],
+      "notes": "Recreation of the built-in class checkbox.checked with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "ember-ash/k-radio.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "radio",
+      "csharp": "UixFormStyles.Radio(theme, isChecked: false)",
+      "element": "input.k-radio",
+      "idioms": [
+        "border-radius: 50%",
+        "appearance: none radio"
+      ],
+      "notes": "Recreation of the built-in class radio with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "ember-ash/k-radio-on.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "radio.checked",
+      "csharp": "UixFormStyles.Radio(theme, isChecked: true)",
+      "element": "input.k-radio",
+      "idioms": [
+        "checked dot as radial-gradient layer over a background colour (background shorthand, 2 layers)"
+      ],
+      "notes": "Recreation of the built-in class radio.checked with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "ember-ash/k-switch.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "switch",
+      "csharp": "UixFormStyles.Switch(theme, isChecked: false)",
+      "element": "button.k-switch",
+      "idioms": [
+        "role=switch button",
+        "::before thumb with background",
+        "disabled fades the parent row (.row:has(.switch:disabled) { opacity })",
+        "9999px radius"
+      ],
+      "notes": "Recreation of the built-in class switch with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "ember-ash/k-switch-on.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "switch.checked",
+      "csharp": "UixFormStyles.Switch(theme, isChecked: true)",
+      "element": "button.k-switch",
+      "idioms": [
+        "[aria-checked=\"true\"]",
+        "::before translate",
+        "parent-row disabled opacity"
+      ],
+      "notes": "Recreation of the built-in class switch.checked with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "ember-ash/k-thumb.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "slider",
+      "csharp": "UixFormStyles.SliderThumb(theme)",
+      "element": "span.k-thumb",
+      "idioms": [
+        "border: .125rem (rem)",
+        "border-radius: 50%",
+        "hover: halo ring (0 0 0 5px) as the FIRST box-shadow layer, elevation as the second"
+      ],
+      "notes": "Recreation of the built-in class slider with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "ember-ash/k-label.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "label",
+      "csharp": "UixFormStyles.Label(theme)",
+      "element": "label.k-label",
+      "idioms": [
+        "disabled look driven by a SIBLING field: .field:has(:disabled) .label"
+      ],
+      "notes": "Recreation of the built-in class label with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "ember-ash/k-link.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "nav",
+      "csharp": "UixSelectionStyles.Nav(theme)",
+      "element": "a.k-link",
+      "idioms": [
+        "<a> link",
+        "hover text-decoration: underline",
+        "aria-disabled"
+      ],
+      "notes": "Recreation of the built-in class nav with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "ember-ash/k-tag-ok.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "badge.success",
+      "csharp": "UixFeedbackStyles.Badge(UixBadgeVariant.Success, theme)",
+      "element": "span.k-tag.k-tag--ok",
+      "idioms": [
+        "color-mix(in srgb, token 18%, transparent) fill / 45% border",
+        "color-mix(token 65%, white) text",
+        "999px radius",
+        "child dot painted with background: currentColor"
+      ],
+      "notes": "Recreation of the built-in class badge.success with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "ember-ash/k-count.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "badge.count",
+      "csharp": "UixFeedbackStyles.Badge(UixBadgeVariant.Count, theme)",
+      "element": "span.k-count",
+      "idioms": [
+        "spread-only ring box-shadow 0 0 0 2px (count ring)",
+        "min-width pill"
+      ],
+      "notes": "Recreation of the built-in class badge.count with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "ember-ash/k-notice.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "alert.warning",
+      "csharp": "UixFeedbackStyles.Alert(UixFeedbackTone.Warning, callout: false, theme)",
+      "element": "div.k-notice",
+      "idioms": [
+        "color-mix(in srgb, translucent surface 89%, tone) (premultiplied mixing)",
+        "tone 45% border",
+        "child SVG icon in its own colour"
+      ],
+      "notes": "Recreation of the built-in class alert.warning with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "ember-ash/k-callout.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "callout.info",
+      "csharp": "UixFeedbackStyles.Alert(UixFeedbackTone.Info, callout: true, theme)",
+      "element": "div.k-callout",
+      "idioms": [
+        "border-left: 3px accent only (per-side border)",
+        "rgb(from var() r g b / 7%) wash"
+      ],
+      "notes": "Recreation of the built-in class callout.info with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "ember-ash/k-pill.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "chip",
+      "csharp": "UixFeedbackStyles.Chip(theme, selected: false)",
+      "element": "span.k-pill",
+      "idioms": [
+        "custom property border (--k-pill-border) re-mixed on hover",
+        "BEM state class .k-pill--disabled (designer's own disabled class)"
+      ],
+      "notes": "Recreation of the built-in class chip with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "ember-ash/k-pill-on.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "chip.selected",
+      "csharp": "UixFeedbackStyles.Chip(theme, selected: true)",
+      "element": "span.k-pill",
+      "idioms": [
+        "[aria-pressed=\"true\"]",
+        "color-mix(in OKLAB, ...) fill",
+        "color-mix(in srgb, border 40%, accent)",
+        "BEM disabled class"
+      ],
+      "notes": "Recreation of the built-in class chip.selected with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "ember-ash/k-group.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "panel",
+      "csharp": "UixFeedbackStyles.Panel(theme)",
+      "element": "fieldset.k-group",
+      "idioms": [
+        "<fieldset> with :disabled",
+        "rgb(from var() r g b / 55%) fill, / .7 border"
+      ],
+      "notes": "Recreation of the built-in class panel with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "ember-ash/k-tip.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "none",
+      "csharp": "UixFeedbackStyles.Tooltip(theme) (UixTooltip, custom-drawn)",
+      "element": "span.k-tip",
+      "idioms": [
+        "filter: drop-shadow() instead of box-shadow",
+        "::after arrow made of borders"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "ember-ash/k-menu.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "none",
+      "csharp": "UixSelectionStyles.Popover(theme) (UixMenuPanel / popups, custom-drawn)",
+      "element": "div.k-menu",
+      "idioms": [
+        "NO border: a 0 0 0 1px ring box-shadow as the border, then the elevation shadow",
+        "linear-gradient(to top, ...) with reversed stops",
+        "muted shortcut text in child spans"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "ember-ash/k-tab.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "none",
+      "csharp": "UixTabs (Underline variant) unselected tab: HoverFill + per-corner radii (sm, sm, 0, 0)",
+      "element": "button.k-tab",
+      "idioms": [
+        "per-corner radius (top corners only)",
+        "hover fill rgb(from var() r g b / 50%) + text colour change",
+        ":disabled"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "ember-ash/k-tab-on.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "none",
+      "csharp": "UixTabs (Underline variant) selected tab (indicator drawn separately)",
+      "element": "button.k-tab",
+      "idioms": [
+        "underline as a hard-stop gradient: linear-gradient(transparent calc(100% - 2px), accent 0)"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "ember-ash/k-tab-boxed.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "none",
+      "csharp": "UixTabs (Pill/Vertical-like selected tab: raised fill; indicator drawn separately)",
+      "element": "button.k-tab.k-tab--boxed",
+      "idioms": [
+        "opaque hard-stop gradient: linear-gradient(var(--raised) calc(100% - 2px), var(--accent) 0)"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "ember-ash/k-seg.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "none",
+      "csharp": "UixNavigationStyles.Track(theme) (pill tabs / segmented control track)",
+      "element": "div.k-seg",
+      "idioms": [
+        "border-radius: calc(var(--uix-radius-md) + 3px)",
+        "rgb(from var() r g b / 70%)",
+        "selected segment painted by a child element"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "ember-ash/k-scroll-thumb.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "none",
+      "csharp": "UixLegacyStyles.ScrollbarThumb(theme, hover) (UixScrollbar, pill)",
+      "element": "div.k-scroll__thumb",
+      "idioms": [
+        ":hover rule in a constructable stylesheet (document.adoptedStyleSheets)",
+        "999px radius"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "ember-ash/k-slot.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "none",
+      "csharp": "UixSlotStyles.Resolve(theme, Normal / Hover) (UixItemSlotGrid, custom-drawn)",
+      "element": "div.k-slot",
+      "idioms": [
+        "relative colour around color-mix: rgb(from color-mix(...) r g b / .85)",
+        "transition: border-color .4s !important (author !important vs the capture freeze)"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "ember-ash/k-meter.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "none",
+      "csharp": "UixStatbarStyles.Track(theme) (UixStatbar)",
+      "element": "div.k-meter",
+      "idioms": [
+        "border from the shadow token: rgb(from var(--uix-color-shadow) r g b / calc(alpha * .75))"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "ember-ash/k-meter-fill.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "none",
+      "csharp": "UixStatbarStyles.Fill(theme, BarColor(Health)) (UixStatbar)",
+      "element": "div.k-meter__fill",
+      "idioms": [
+        "linear-gradient(in oklch, ...) interpolation",
+        "color-mix stops",
+        "border-radius: calc(var(--uix-radius-sm) - 1px)"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "ember-ash/k-meter-sized.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "none",
+      "csharp": "UixStatbarStyles.Track(theme) + Fill(theme, danger) (two shapes in C#)",
+      "element": "div.k-meter.k-meter--sized",
+      "idioms": [
+        "background shorthand: gradient layer with position / background-size 64% 100% / no-repeat over a colour layer"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "ember-ash/k-hud.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "none",
+      "csharp": "UixHudPanelStyles.Panel(theme, Default) (UixHudPanel; registered class is \"panel\" but BuildStyles overrides)",
+      "element": "div.k-hud",
+      "idioms": [
+        "rgb(from translucent token r g b / calc(alpha * .82))",
+        "backdrop-filter: blur()"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "ember-ash/k-kbd.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "none",
+      "csharp": "UixKeyHintStyles.Chip(theme) (+2px bottom border drawn by UixKeyHint)",
+      "element": "kbd.k-kbd",
+      "idioms": [
+        "<kbd>",
+        "border-bottom-width: 2px (per-side width)",
+        "rgb(from var() r g b / 90%)"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "ember-ash/k-answer.json",
+      "theme": "ember-ash",
+      "preset": "ember-ash",
+      "themeFile": "playground/themes/ember-ash.json",
+      "target": "button.ghost",
+      "csharp": "UixAnswerButton (base class button.ghost)",
+      "element": "button.k-answer",
+      "idioms": [
+        "number prefix in a muted child span (own colour)",
+        "transform translateY(1px) active",
+        "left-aligned full-width button"
+      ],
+      "notes": "Recreation of the built-in class button.ghost with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "rustbound/k-cta.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "button.primary",
+      "csharp": "UixButtonStyles.For(UixButtonVariant.Primary, theme)",
+      "element": "button.k-cta",
+      "idioms": [
+        "CSS nesting (&:hover/&:active/&:disabled)",
+        "color-mix(in srgb) with white/black",
+        "linear-gradient(to bottom, ... 0%, ... 100%)",
+        "var(--uix-elevation-N) shadow tokens",
+        "transform: translateY(1px)",
+        ":disabled"
+      ],
+      "notes": "Recreation of the built-in class button.primary with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "rustbound/k-btn-sec.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "button.secondary",
+      "csharp": "UixButtonStyles.For(UixButtonVariant.Secondary, theme)",
+      "element": "button.k-btn-sec",
+      "idioms": [
+        "rgb(from var() r g b / calc(alpha * .6))",
+        ":is(:hover, :focus-visible)",
+        ":not(:disabled):active",
+        "[disabled] attribute selector",
+        "translate: 0 1px",
+        "class name without a token word (sec)"
+      ],
+      "notes": "Recreation of the built-in class button.secondary with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "rustbound/k-btn-line.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "button.outline",
+      "csharp": "UixButtonStyles.For(UixButtonVariant.Outline, theme)",
+      "element": "button.k-btn-line",
+      "idioms": [
+        "border: thin solid",
+        "hover rule inside @media (hover: hover)",
+        "disabled rule inside @layer",
+        "translate property",
+        "color-mix(... 90%, #fff)"
+      ],
+      "notes": "Recreation of the built-in class button.outline with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "rustbound/k-ghost.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "button.ghost",
+      "csharp": "UixButtonStyles.For(UixButtonVariant.Ghost, theme)",
+      "element": "button.k-ghost",
+      "idioms": [
+        "parent-selector hover (.wrap:hover > .btn)",
+        "label text in a child span (color: inherit)",
+        "aria-disabled",
+        "active lift via position: relative; top: 1px",
+        "background: none"
+      ],
+      "notes": "Recreation of the built-in class button.ghost with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "rustbound/k-card.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "card",
+      "csharp": "UixCardStyles.Card(theme, raised: false) (+ WithElevation(1, hoverLift: true))",
+      "element": "article.k-card",
+      "idioms": [
+        "relative colour lighten: rgb(from var() calc(r + (255 - r) * .02) ... / alpha) on a translucent token",
+        "linear-gradient(0.5turn, ...)",
+        "background-color transparent + background-image",
+        "rgb(from var() r g b / 70%) border",
+        "transform: translate3d(0,-2px,0) hover lift",
+        "aria-disabled",
+        "child h4/p (inherit)"
+      ],
+      "notes": "Recreation of the built-in class card with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "rustbound/k-sheet.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "card.raised",
+      "csharp": "UixCardStyles.Card(theme, raised: true)",
+      "element": "article.k-sheet",
+      "idioms": [
+        "rules inside @supports",
+        "border-color with 4 values",
+        "border-style/border-width longhands",
+        ":where(:hover)",
+        "translate: 0 -2px",
+        ":is([aria-disabled])",
+        "gradient without direction"
+      ],
+      "notes": "Recreation of the built-in class card.raised with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "rustbound/k-input.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "input",
+      "csharp": "UixFormStyles.Input(theme, invalid: false)",
+      "element": "input.k-input",
+      "idioms": [
+        "<input> element",
+        "color-mix(in srgb, X 60%, transparent) well",
+        ":focus-visible outline",
+        ":disabled"
+      ],
+      "notes": "Recreation of the built-in class input with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "rustbound/k-input-bad.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "input.invalid",
+      "csharp": "UixFormStyles.Input(theme, invalid: true)",
+      "element": "input.k-input",
+      "idioms": [
+        "[aria-invalid=\"true\"] incl. its own :hover override",
+        "var(--uix-color-danger)"
+      ],
+      "notes": "Recreation of the built-in class input.invalid with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "rustbound/k-check.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "checkbox",
+      "csharp": "UixFormStyles.Checkbox(theme, isChecked: false)",
+      "element": "input.k-check",
+      "idioms": [
+        "appearance: none checkbox",
+        ":hover:not(:checked)",
+        "color-mix(... 70%, #fff) border"
+      ],
+      "notes": "Recreation of the built-in class checkbox with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "rustbound/k-check-on.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "checkbox.checked",
+      "csharp": "UixFormStyles.Checkbox(theme, isChecked: true)",
+      "element": "input.k-check",
+      "idioms": [
+        ":checked",
+        "::after check mark drawn with border-right/border-bottom (border-top 0) + rotate",
+        "elevation var on :checked"
+      ],
+      "notes": "Recreation of the built-in class checkbox.checked with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "rustbound/k-radio.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "radio",
+      "csharp": "UixFormStyles.Radio(theme, isChecked: false)",
+      "element": "input.k-radio",
+      "idioms": [
+        "border-radius: 50%",
+        "appearance: none radio"
+      ],
+      "notes": "Recreation of the built-in class radio with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "rustbound/k-radio-on.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "radio.checked",
+      "csharp": "UixFormStyles.Radio(theme, isChecked: true)",
+      "element": "input.k-radio",
+      "idioms": [
+        "checked dot as radial-gradient layer over a background colour (background shorthand, 2 layers)"
+      ],
+      "notes": "Recreation of the built-in class radio.checked with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "rustbound/k-switch.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "switch",
+      "csharp": "UixFormStyles.Switch(theme, isChecked: false)",
+      "element": "button.k-switch",
+      "idioms": [
+        "role=switch button",
+        "::before thumb with background",
+        "disabled fades the parent row (.row:has(.switch:disabled) { opacity })",
+        "9999px radius"
+      ],
+      "notes": "Recreation of the built-in class switch with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "rustbound/k-switch-on.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "switch.checked",
+      "csharp": "UixFormStyles.Switch(theme, isChecked: true)",
+      "element": "button.k-switch",
+      "idioms": [
+        "[aria-checked=\"true\"]",
+        "::before translate",
+        "parent-row disabled opacity"
+      ],
+      "notes": "Recreation of the built-in class switch.checked with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "rustbound/k-thumb.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "slider",
+      "csharp": "UixFormStyles.SliderThumb(theme)",
+      "element": "span.k-thumb",
+      "idioms": [
+        "border: .125rem (rem)",
+        "border-radius: 50%",
+        "hover: halo ring (0 0 0 5px) as the FIRST box-shadow layer, elevation as the second"
+      ],
+      "notes": "Recreation of the built-in class slider with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "rustbound/k-label.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "label",
+      "csharp": "UixFormStyles.Label(theme)",
+      "element": "label.k-label",
+      "idioms": [
+        "disabled look driven by a SIBLING field: .field:has(:disabled) .label"
+      ],
+      "notes": "Recreation of the built-in class label with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "rustbound/k-link.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "nav",
+      "csharp": "UixSelectionStyles.Nav(theme)",
+      "element": "a.k-link",
+      "idioms": [
+        "<a> link",
+        "hover text-decoration: underline",
+        "aria-disabled"
+      ],
+      "notes": "Recreation of the built-in class nav with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "rustbound/k-tag-ok.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "badge.success",
+      "csharp": "UixFeedbackStyles.Badge(UixBadgeVariant.Success, theme)",
+      "element": "span.k-tag.k-tag--ok",
+      "idioms": [
+        "color-mix(in srgb, token 18%, transparent) fill / 45% border",
+        "color-mix(token 65%, white) text",
+        "999px radius",
+        "child dot painted with background: currentColor"
+      ],
+      "notes": "Recreation of the built-in class badge.success with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "rustbound/k-count.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "badge.count",
+      "csharp": "UixFeedbackStyles.Badge(UixBadgeVariant.Count, theme)",
+      "element": "span.k-count",
+      "idioms": [
+        "spread-only ring box-shadow 0 0 0 2px (count ring)",
+        "min-width pill"
+      ],
+      "notes": "Recreation of the built-in class badge.count with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "rustbound/k-notice.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "alert.warning",
+      "csharp": "UixFeedbackStyles.Alert(UixFeedbackTone.Warning, callout: false, theme)",
+      "element": "div.k-notice",
+      "idioms": [
+        "color-mix(in srgb, translucent surface 89%, tone) (premultiplied mixing)",
+        "tone 45% border",
+        "child SVG icon in its own colour"
+      ],
+      "notes": "Recreation of the built-in class alert.warning with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "rustbound/k-callout.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "callout.info",
+      "csharp": "UixFeedbackStyles.Alert(UixFeedbackTone.Info, callout: true, theme)",
+      "element": "div.k-callout",
+      "idioms": [
+        "border-left: 3px accent only (per-side border)",
+        "rgb(from var() r g b / 7%) wash"
+      ],
+      "notes": "Recreation of the built-in class callout.info with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "rustbound/k-pill.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "chip",
+      "csharp": "UixFeedbackStyles.Chip(theme, selected: false)",
+      "element": "span.k-pill",
+      "idioms": [
+        "custom property border (--k-pill-border) re-mixed on hover",
+        "BEM state class .k-pill--disabled (designer's own disabled class)"
+      ],
+      "notes": "Recreation of the built-in class chip with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "rustbound/k-pill-on.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "chip.selected",
+      "csharp": "UixFeedbackStyles.Chip(theme, selected: true)",
+      "element": "span.k-pill",
+      "idioms": [
+        "[aria-pressed=\"true\"]",
+        "color-mix(in OKLAB, ...) fill",
+        "color-mix(in srgb, border 40%, accent)",
+        "BEM disabled class"
+      ],
+      "notes": "Recreation of the built-in class chip.selected with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "rustbound/k-group.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "panel",
+      "csharp": "UixFeedbackStyles.Panel(theme)",
+      "element": "fieldset.k-group",
+      "idioms": [
+        "<fieldset> with :disabled",
+        "rgb(from var() r g b / 55%) fill, / .7 border"
+      ],
+      "notes": "Recreation of the built-in class panel with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "rustbound/k-tip.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "none",
+      "csharp": "UixFeedbackStyles.Tooltip(theme) (UixTooltip, custom-drawn)",
+      "element": "span.k-tip",
+      "idioms": [
+        "filter: drop-shadow() instead of box-shadow",
+        "::after arrow made of borders"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "rustbound/k-menu.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "none",
+      "csharp": "UixSelectionStyles.Popover(theme) (UixMenuPanel / popups, custom-drawn)",
+      "element": "div.k-menu",
+      "idioms": [
+        "NO border: a 0 0 0 1px ring box-shadow as the border, then the elevation shadow",
+        "linear-gradient(to top, ...) with reversed stops",
+        "muted shortcut text in child spans"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "rustbound/k-tab.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "none",
+      "csharp": "UixTabs (Underline variant) unselected tab: HoverFill + per-corner radii (sm, sm, 0, 0)",
+      "element": "button.k-tab",
+      "idioms": [
+        "per-corner radius (top corners only)",
+        "hover fill rgb(from var() r g b / 50%) + text colour change",
+        ":disabled"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "rustbound/k-tab-on.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "none",
+      "csharp": "UixTabs (Underline variant) selected tab (indicator drawn separately)",
+      "element": "button.k-tab",
+      "idioms": [
+        "underline as a hard-stop gradient: linear-gradient(transparent calc(100% - 2px), accent 0)"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "rustbound/k-tab-boxed.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "none",
+      "csharp": "UixTabs (Pill/Vertical-like selected tab: raised fill; indicator drawn separately)",
+      "element": "button.k-tab.k-tab--boxed",
+      "idioms": [
+        "opaque hard-stop gradient: linear-gradient(var(--raised) calc(100% - 2px), var(--accent) 0)"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "rustbound/k-seg.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "none",
+      "csharp": "UixNavigationStyles.Track(theme) (pill tabs / segmented control track)",
+      "element": "div.k-seg",
+      "idioms": [
+        "border-radius: calc(var(--uix-radius-md) + 3px)",
+        "rgb(from var() r g b / 70%)",
+        "selected segment painted by a child element"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "rustbound/k-scroll-thumb.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "none",
+      "csharp": "UixLegacyStyles.ScrollbarThumb(theme, hover) (UixScrollbar, pill)",
+      "element": "div.k-scroll__thumb",
+      "idioms": [
+        ":hover rule in a constructable stylesheet (document.adoptedStyleSheets)",
+        "999px radius"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "rustbound/k-slot.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "none",
+      "csharp": "UixSlotStyles.Resolve(theme, Normal / Hover) (UixItemSlotGrid, custom-drawn)",
+      "element": "div.k-slot",
+      "idioms": [
+        "relative colour around color-mix: rgb(from color-mix(...) r g b / .85)",
+        "transition: border-color .4s !important (author !important vs the capture freeze)"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "rustbound/k-meter.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "none",
+      "csharp": "UixStatbarStyles.Track(theme) (UixStatbar)",
+      "element": "div.k-meter",
+      "idioms": [
+        "border from the shadow token: rgb(from var(--uix-color-shadow) r g b / calc(alpha * .75))"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "rustbound/k-meter-fill.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "none",
+      "csharp": "UixStatbarStyles.Fill(theme, BarColor(Health)) (UixStatbar)",
+      "element": "div.k-meter__fill",
+      "idioms": [
+        "linear-gradient(in oklch, ...) interpolation",
+        "color-mix stops",
+        "border-radius: calc(var(--uix-radius-sm) - 1px)"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "rustbound/k-meter-sized.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "none",
+      "csharp": "UixStatbarStyles.Track(theme) + Fill(theme, danger) (two shapes in C#)",
+      "element": "div.k-meter.k-meter--sized",
+      "idioms": [
+        "background shorthand: gradient layer with position / background-size 64% 100% / no-repeat over a colour layer"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "rustbound/k-hud.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "none",
+      "csharp": "UixHudPanelStyles.Panel(theme, Default) (UixHudPanel; registered class is \"panel\" but BuildStyles overrides)",
+      "element": "div.k-hud",
+      "idioms": [
+        "rgb(from translucent token r g b / calc(alpha * .82))",
+        "backdrop-filter: blur()"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "rustbound/k-kbd.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "none",
+      "csharp": "UixKeyHintStyles.Chip(theme) (+2px bottom border drawn by UixKeyHint)",
+      "element": "kbd.k-kbd",
+      "idioms": [
+        "<kbd>",
+        "border-bottom-width: 2px (per-side width)",
+        "rgb(from var() r g b / 90%)"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "rustbound/k-answer.json",
+      "theme": "rustbound",
+      "preset": "rustbound",
+      "themeFile": "playground/themes/rustbound.json",
+      "target": "button.ghost",
+      "csharp": "UixAnswerButton (base class button.ghost)",
+      "element": "button.k-answer",
+      "idioms": [
+        "number prefix in a muted child span (own colour)",
+        "transform translateY(1px) active",
+        "left-aligned full-width button"
+      ],
+      "notes": "Recreation of the built-in class button.ghost with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "grave-moss/k-cta.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "button.primary",
+      "csharp": "UixButtonStyles.For(UixButtonVariant.Primary, theme)",
+      "element": "button.k-cta",
+      "idioms": [
+        "CSS nesting (&:hover/&:active/&:disabled)",
+        "color-mix(in srgb) with white/black",
+        "linear-gradient(to bottom, ... 0%, ... 100%)",
+        "var(--uix-elevation-N) shadow tokens",
+        "transform: translateY(1px)",
+        ":disabled"
+      ],
+      "notes": "Recreation of the built-in class button.primary with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "grave-moss/k-btn-sec.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "button.secondary",
+      "csharp": "UixButtonStyles.For(UixButtonVariant.Secondary, theme)",
+      "element": "button.k-btn-sec",
+      "idioms": [
+        "rgb(from var() r g b / calc(alpha * .6))",
+        ":is(:hover, :focus-visible)",
+        ":not(:disabled):active",
+        "[disabled] attribute selector",
+        "translate: 0 1px",
+        "class name without a token word (sec)"
+      ],
+      "notes": "Recreation of the built-in class button.secondary with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "grave-moss/k-btn-line.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "button.outline",
+      "csharp": "UixButtonStyles.For(UixButtonVariant.Outline, theme)",
+      "element": "button.k-btn-line",
+      "idioms": [
+        "border: thin solid",
+        "hover rule inside @media (hover: hover)",
+        "disabled rule inside @layer",
+        "translate property",
+        "color-mix(... 90%, #fff)"
+      ],
+      "notes": "Recreation of the built-in class button.outline with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "grave-moss/k-ghost.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "button.ghost",
+      "csharp": "UixButtonStyles.For(UixButtonVariant.Ghost, theme)",
+      "element": "button.k-ghost",
+      "idioms": [
+        "parent-selector hover (.wrap:hover > .btn)",
+        "label text in a child span (color: inherit)",
+        "aria-disabled",
+        "active lift via position: relative; top: 1px",
+        "background: none"
+      ],
+      "notes": "Recreation of the built-in class button.ghost with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "grave-moss/k-card.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "card",
+      "csharp": "UixCardStyles.Card(theme, raised: false) (+ WithElevation(1, hoverLift: true))",
+      "element": "article.k-card",
+      "idioms": [
+        "relative colour lighten: rgb(from var() calc(r + (255 - r) * .02) ... / alpha) on a translucent token",
+        "linear-gradient(0.5turn, ...)",
+        "background-color transparent + background-image",
+        "rgb(from var() r g b / 70%) border",
+        "transform: translate3d(0,-2px,0) hover lift",
+        "aria-disabled",
+        "child h4/p (inherit)"
+      ],
+      "notes": "Recreation of the built-in class card with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "grave-moss/k-sheet.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "card.raised",
+      "csharp": "UixCardStyles.Card(theme, raised: true)",
+      "element": "article.k-sheet",
+      "idioms": [
+        "rules inside @supports",
+        "border-color with 4 values",
+        "border-style/border-width longhands",
+        ":where(:hover)",
+        "translate: 0 -2px",
+        ":is([aria-disabled])",
+        "gradient without direction"
+      ],
+      "notes": "Recreation of the built-in class card.raised with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "grave-moss/k-input.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "input",
+      "csharp": "UixFormStyles.Input(theme, invalid: false)",
+      "element": "input.k-input",
+      "idioms": [
+        "<input> element",
+        "color-mix(in srgb, X 60%, transparent) well",
+        ":focus-visible outline",
+        ":disabled"
+      ],
+      "notes": "Recreation of the built-in class input with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "grave-moss/k-input-bad.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "input.invalid",
+      "csharp": "UixFormStyles.Input(theme, invalid: true)",
+      "element": "input.k-input",
+      "idioms": [
+        "[aria-invalid=\"true\"] incl. its own :hover override",
+        "var(--uix-color-danger)"
+      ],
+      "notes": "Recreation of the built-in class input.invalid with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "grave-moss/k-check.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "checkbox",
+      "csharp": "UixFormStyles.Checkbox(theme, isChecked: false)",
+      "element": "input.k-check",
+      "idioms": [
+        "appearance: none checkbox",
+        ":hover:not(:checked)",
+        "color-mix(... 70%, #fff) border"
+      ],
+      "notes": "Recreation of the built-in class checkbox with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "grave-moss/k-check-on.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "checkbox.checked",
+      "csharp": "UixFormStyles.Checkbox(theme, isChecked: true)",
+      "element": "input.k-check",
+      "idioms": [
+        ":checked",
+        "::after check mark drawn with border-right/border-bottom (border-top 0) + rotate",
+        "elevation var on :checked"
+      ],
+      "notes": "Recreation of the built-in class checkbox.checked with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "grave-moss/k-radio.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "radio",
+      "csharp": "UixFormStyles.Radio(theme, isChecked: false)",
+      "element": "input.k-radio",
+      "idioms": [
+        "border-radius: 50%",
+        "appearance: none radio"
+      ],
+      "notes": "Recreation of the built-in class radio with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "grave-moss/k-radio-on.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "radio.checked",
+      "csharp": "UixFormStyles.Radio(theme, isChecked: true)",
+      "element": "input.k-radio",
+      "idioms": [
+        "checked dot as radial-gradient layer over a background colour (background shorthand, 2 layers)"
+      ],
+      "notes": "Recreation of the built-in class radio.checked with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "grave-moss/k-switch.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "switch",
+      "csharp": "UixFormStyles.Switch(theme, isChecked: false)",
+      "element": "button.k-switch",
+      "idioms": [
+        "role=switch button",
+        "::before thumb with background",
+        "disabled fades the parent row (.row:has(.switch:disabled) { opacity })",
+        "9999px radius"
+      ],
+      "notes": "Recreation of the built-in class switch with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "grave-moss/k-switch-on.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "switch.checked",
+      "csharp": "UixFormStyles.Switch(theme, isChecked: true)",
+      "element": "button.k-switch",
+      "idioms": [
+        "[aria-checked=\"true\"]",
+        "::before translate",
+        "parent-row disabled opacity"
+      ],
+      "notes": "Recreation of the built-in class switch.checked with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "grave-moss/k-thumb.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "slider",
+      "csharp": "UixFormStyles.SliderThumb(theme)",
+      "element": "span.k-thumb",
+      "idioms": [
+        "border: .125rem (rem)",
+        "border-radius: 50%",
+        "hover: halo ring (0 0 0 5px) as the FIRST box-shadow layer, elevation as the second"
+      ],
+      "notes": "Recreation of the built-in class slider with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "grave-moss/k-label.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "label",
+      "csharp": "UixFormStyles.Label(theme)",
+      "element": "label.k-label",
+      "idioms": [
+        "disabled look driven by a SIBLING field: .field:has(:disabled) .label"
+      ],
+      "notes": "Recreation of the built-in class label with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "grave-moss/k-link.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "nav",
+      "csharp": "UixSelectionStyles.Nav(theme)",
+      "element": "a.k-link",
+      "idioms": [
+        "<a> link",
+        "hover text-decoration: underline",
+        "aria-disabled"
+      ],
+      "notes": "Recreation of the built-in class nav with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "grave-moss/k-tag-ok.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "badge.success",
+      "csharp": "UixFeedbackStyles.Badge(UixBadgeVariant.Success, theme)",
+      "element": "span.k-tag.k-tag--ok",
+      "idioms": [
+        "color-mix(in srgb, token 18%, transparent) fill / 45% border",
+        "color-mix(token 65%, white) text",
+        "999px radius",
+        "child dot painted with background: currentColor"
+      ],
+      "notes": "Recreation of the built-in class badge.success with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "grave-moss/k-count.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "badge.count",
+      "csharp": "UixFeedbackStyles.Badge(UixBadgeVariant.Count, theme)",
+      "element": "span.k-count",
+      "idioms": [
+        "spread-only ring box-shadow 0 0 0 2px (count ring)",
+        "min-width pill"
+      ],
+      "notes": "Recreation of the built-in class badge.count with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "grave-moss/k-notice.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "alert.warning",
+      "csharp": "UixFeedbackStyles.Alert(UixFeedbackTone.Warning, callout: false, theme)",
+      "element": "div.k-notice",
+      "idioms": [
+        "color-mix(in srgb, translucent surface 89%, tone) (premultiplied mixing)",
+        "tone 45% border",
+        "child SVG icon in its own colour"
+      ],
+      "notes": "Recreation of the built-in class alert.warning with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "grave-moss/k-callout.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "callout.info",
+      "csharp": "UixFeedbackStyles.Alert(UixFeedbackTone.Info, callout: true, theme)",
+      "element": "div.k-callout",
+      "idioms": [
+        "border-left: 3px accent only (per-side border)",
+        "rgb(from var() r g b / 7%) wash"
+      ],
+      "notes": "Recreation of the built-in class callout.info with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "grave-moss/k-pill.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "chip",
+      "csharp": "UixFeedbackStyles.Chip(theme, selected: false)",
+      "element": "span.k-pill",
+      "idioms": [
+        "custom property border (--k-pill-border) re-mixed on hover",
+        "BEM state class .k-pill--disabled (designer's own disabled class)"
+      ],
+      "notes": "Recreation of the built-in class chip with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "grave-moss/k-pill-on.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "chip.selected",
+      "csharp": "UixFeedbackStyles.Chip(theme, selected: true)",
+      "element": "span.k-pill",
+      "idioms": [
+        "[aria-pressed=\"true\"]",
+        "color-mix(in OKLAB, ...) fill",
+        "color-mix(in srgb, border 40%, accent)",
+        "BEM disabled class"
+      ],
+      "notes": "Recreation of the built-in class chip.selected with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "grave-moss/k-group.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "panel",
+      "csharp": "UixFeedbackStyles.Panel(theme)",
+      "element": "fieldset.k-group",
+      "idioms": [
+        "<fieldset> with :disabled",
+        "rgb(from var() r g b / 55%) fill, / .7 border"
+      ],
+      "notes": "Recreation of the built-in class panel with independent designer CSS (playground/dev/recreate.css)."
+    },
+    {
+      "file": "grave-moss/k-tip.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "none",
+      "csharp": "UixFeedbackStyles.Tooltip(theme) (UixTooltip, custom-drawn)",
+      "element": "span.k-tip",
+      "idioms": [
+        "filter: drop-shadow() instead of box-shadow",
+        "::after arrow made of borders"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "grave-moss/k-menu.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "none",
+      "csharp": "UixSelectionStyles.Popover(theme) (UixMenuPanel / popups, custom-drawn)",
+      "element": "div.k-menu",
+      "idioms": [
+        "NO border: a 0 0 0 1px ring box-shadow as the border, then the elevation shadow",
+        "linear-gradient(to top, ...) with reversed stops",
+        "muted shortcut text in child spans"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "grave-moss/k-tab.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "none",
+      "csharp": "UixTabs (Underline variant) unselected tab: HoverFill + per-corner radii (sm, sm, 0, 0)",
+      "element": "button.k-tab",
+      "idioms": [
+        "per-corner radius (top corners only)",
+        "hover fill rgb(from var() r g b / 50%) + text colour change",
+        ":disabled"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "grave-moss/k-tab-on.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "none",
+      "csharp": "UixTabs (Underline variant) selected tab (indicator drawn separately)",
+      "element": "button.k-tab",
+      "idioms": [
+        "underline as a hard-stop gradient: linear-gradient(transparent calc(100% - 2px), accent 0)"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "grave-moss/k-tab-boxed.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "none",
+      "csharp": "UixTabs (Pill/Vertical-like selected tab: raised fill; indicator drawn separately)",
+      "element": "button.k-tab.k-tab--boxed",
+      "idioms": [
+        "opaque hard-stop gradient: linear-gradient(var(--raised) calc(100% - 2px), var(--accent) 0)"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "grave-moss/k-seg.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "none",
+      "csharp": "UixNavigationStyles.Track(theme) (pill tabs / segmented control track)",
+      "element": "div.k-seg",
+      "idioms": [
+        "border-radius: calc(var(--uix-radius-md) + 3px)",
+        "rgb(from var() r g b / 70%)",
+        "selected segment painted by a child element"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "grave-moss/k-scroll-thumb.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "none",
+      "csharp": "UixLegacyStyles.ScrollbarThumb(theme, hover) (UixScrollbar, pill)",
+      "element": "div.k-scroll__thumb",
+      "idioms": [
+        ":hover rule in a constructable stylesheet (document.adoptedStyleSheets)",
+        "999px radius"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "grave-moss/k-slot.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "none",
+      "csharp": "UixSlotStyles.Resolve(theme, Normal / Hover) (UixItemSlotGrid, custom-drawn)",
+      "element": "div.k-slot",
+      "idioms": [
+        "relative colour around color-mix: rgb(from color-mix(...) r g b / .85)",
+        "transition: border-color .4s !important (author !important vs the capture freeze)"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "grave-moss/k-meter.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "none",
+      "csharp": "UixStatbarStyles.Track(theme) (UixStatbar)",
+      "element": "div.k-meter",
+      "idioms": [
+        "border from the shadow token: rgb(from var(--uix-color-shadow) r g b / calc(alpha * .75))"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "grave-moss/k-meter-fill.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "none",
+      "csharp": "UixStatbarStyles.Fill(theme, BarColor(Health)) (UixStatbar)",
+      "element": "div.k-meter__fill",
+      "idioms": [
+        "linear-gradient(in oklch, ...) interpolation",
+        "color-mix stops",
+        "border-radius: calc(var(--uix-radius-sm) - 1px)"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "grave-moss/k-meter-sized.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "none",
+      "csharp": "UixStatbarStyles.Track(theme) + Fill(theme, danger) (two shapes in C#)",
+      "element": "div.k-meter.k-meter--sized",
+      "idioms": [
+        "background shorthand: gradient layer with position / background-size 64% 100% / no-repeat over a colour layer"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "grave-moss/k-hud.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "none",
+      "csharp": "UixHudPanelStyles.Panel(theme, Default) (UixHudPanel; registered class is \"panel\" but BuildStyles overrides)",
+      "element": "div.k-hud",
+      "idioms": [
+        "rgb(from translucent token r g b / calc(alpha * .82))",
+        "backdrop-filter: blur()"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "grave-moss/k-kbd.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "none",
+      "csharp": "UixKeyHintStyles.Chip(theme) (+2px bottom border drawn by UixKeyHint)",
+      "element": "kbd.k-kbd",
+      "idioms": [
+        "<kbd>",
+        "border-bottom-width: 2px (per-side width)",
+        "rgb(from var() r g b / 90%)"
+      ],
+      "notes": "Custom-drawn control (no UixVisual style class); exported to document what the exporter does with it."
+    },
+    {
+      "file": "grave-moss/k-answer.json",
+      "theme": "grave-moss",
+      "preset": "grave-moss",
+      "themeFile": "playground/themes/grave-moss.json",
+      "target": "button.ghost",
+      "csharp": "UixAnswerButton (base class button.ghost)",
+      "element": "button.k-answer",
+      "idioms": [
+        "number prefix in a muted child span (own colour)",
+        "transform translateY(1px) active",
+        "left-aligned full-width button"
+      ],
+      "notes": "Recreation of the built-in class button.ghost with independent designer CSS (playground/dev/recreate.css)."
+    }
+  ]
+}

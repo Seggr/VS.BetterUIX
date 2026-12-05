@@ -13,11 +13,14 @@ namespace BetterUIX.Vanilla;
 /// Converts the survival handbook (batch 6a, tier C, <see cref="UixVanillaUiConfig.ReplaceHandbookDialog"/>): REPLACING prefixes on
 /// <c>GuiDialogHandbook.initOverviewGui</c> (called from the constructor, on open, on GUI scale / hotkey changes, by ReloadPage) and
 /// <c>initDetailGui</c> (opening a page, Back, ReloadPage) build the BetterUIX composers with <see cref="UixHandbookDialog"/> and
-/// return false. Only the exact type <see cref="GuiDialogSurvivalHandbook"/> is converted (the command handbook and mods' subclasses
-/// stay vanilla), and the whole handbook stays vanilla when another Harmony owner patches either method. Any exception while
-/// building is logged (once per page kind, then as warnings), the instance stays vanilla for the rest of the session and the
+/// return false. Only the exact types <see cref="GuiDialogSurvivalHandbook"/> and (batch 7a) <see cref="GuiDialogCommandHandbook"/> are
+/// converted (mods' subclasses stay vanilla), and the whole handbook stays vanilla when another Harmony owner patches either method.
+/// The command handbook (command pages only) has no item category dropdown and the category filter never touches its list.
+/// Any exception while building is logged (once per page kind, then as warnings), the instance stays vanilla for the rest of the session and the
 /// prefix returns true so vanilla's method runs (its <c>CreateCompo</c> disposes our partial composer: same name). A BetterUIX theme
-/// change recomposes an open converted handbook on the next tick. Shared scaffolding: <see cref="VanillaDialogPatchKit{TState}"/>.
+/// change recomposes an open converted handbook on the next tick. A POSTFIX on <c>GuiDialogHandbook.FilterItems</c> narrows the
+/// converted handbook's list to the overview's item category dropdown (<see cref="UixHandbookCategoryFilter"/>). Shared
+/// scaffolding: <see cref="VanillaDialogPatchKit{TState}"/>.
 /// </summary>
 internal static class HandbookDialogPatch
 {
@@ -30,8 +33,13 @@ internal static class HandbookDialogPatch
     private static readonly VanillaDialogPatchKit<HandbookState> Kit =
         new("dialog", ThemeRecomposeTiming.NextTickCoalesced, "betteruix-handbook-theme", RecomposeOpenDialogs);
 
+    /// <summary>The item category filter failed once this session (logged once; the list then keeps vanilla's results).</summary>
+    private static bool filterFailureLogged;
+
     private sealed class HandbookState : VanillaDialogState
     {
+        /// <summary>The overview's item category filter (survives theme recomposes: they rebuild the overview from it).</summary>
+        public HandbookItemFilter Filter { get; } = new();
     }
 
     public static IReadOnlyList<MethodBase>? Apply(Harmony harmony, ILogger logger)
@@ -44,21 +52,31 @@ internal static class HandbookDialogPatch
         }
         MethodInfo overview = UixHandbookDialog.OverviewMethod!;
         MethodInfo detail = UixHandbookDialog.DetailMethod!;
+        MethodInfo filter = UixHandbookDialog.FilterItemsMethod;
         harmony.Patch(overview, prefix: new HarmonyMethod(typeof(HandbookDialogPatch), nameof(OverviewPrefix)));
         try
         {
             harmony.Patch(detail, prefix: new HarmonyMethod(typeof(HandbookDialogPatch), nameof(DetailPrefix)));
+            harmony.Patch(filter, postfix: new HarmonyMethod(typeof(HandbookDialogPatch), nameof(FilterItemsPostfix)));
         }
         catch
         {
             harmony.Unpatch(overview, HarmonyPatchType.All, harmony.Id);
+            harmony.Unpatch(detail, HarmonyPatchType.All, harmony.Id);
             throw;
         }
-        return new MethodBase[] { overview, detail };
+        return new MethodBase[] { overview, detail, filter };
     }
 
     private static bool Enabled(GuiDialog dialog)
-        => VanillaDialogPatchKit.ActiveConfig is { ReplaceHandbookDialog: true } && VanillaDialogPatchKit.IsExact(dialog, typeof(GuiDialogSurvivalHandbook));
+        => VanillaDialogPatchKit.ActiveConfig is { ReplaceHandbookDialog: true }
+            && (VanillaDialogPatchKit.IsExact(dialog, typeof(GuiDialogSurvivalHandbook)) || VanillaDialogPatchKit.IsExact(dialog, typeof(GuiDialogCommandHandbook)));
+
+    /// <summary>
+    /// Whether the handbook gets the item category dropdown / filter: the survival handbook (item pages). The command handbook lists
+    /// command pages only (its "All" tab has no category code, which the filter would otherwise narrow to nothing).
+    /// </summary>
+    private static bool HasItemFilter(GuiDialog dialog) => VanillaDialogPatchKit.IsExact(dialog, typeof(GuiDialogSurvivalHandbook));
 
     /// <summary>The state of a handbook that should be converted now, or null (run vanilla).</summary>
     private static HandbookState? StateFor(GuiDialogHandbook dialog)
@@ -78,7 +96,8 @@ internal static class HandbookDialogPatch
         }
         try
         {
-            UixHandbookDialog.ComposeOverview(__instance, VanillaUiHost.Current!.Api, ex => VanillaDialogPatchKit.LogElementFailure(Name, ex));
+            UixHandbookDialog.ComposeOverview(__instance, VanillaUiHost.Current!.Api, ex => VanillaDialogPatchKit.LogElementFailure(Name, ex),
+                HasItemFilter(__instance) ? state.Filter : null);
             Kit.EnsureThemeSubscription();
             return false;
         }
@@ -109,6 +128,30 @@ internal static class HandbookDialogPatch
         }
     }
 
+    /// <summary>
+    /// Postfix on <c>GuiDialogHandbook.FilterItems</c> (tab click, search typing, open, recompose): narrows the converted
+    /// handbook's list to the selected item category. Vanilla / fallen-back handbooks are untouched; a failure only logs.
+    /// </summary>
+    public static void FilterItemsPostfix(GuiDialogHandbook __instance)
+    {
+        if (!Enabled(__instance) || !HasItemFilter(__instance) || !Kit.TryGetLive(__instance, out HandbookState? state))
+        {
+            return;
+        }
+        try
+        {
+            UixHandbookDialog.ApplyItemFilter(__instance, state.Filter);
+        }
+        catch (Exception ex)
+        {
+            if (!filterFailureLogged)
+            {
+                filterFailureLogged = true;
+                VanillaUiHost.Current?.Logger.Error("[BetterUIX] {0}: the item category filter failed; the list shows vanilla's results: {1}", Name, ex);
+            }
+        }
+    }
+
     /// <summary>Recomposes the open converted handbook (fonts, metrics and list textures are baked at compose time).</summary>
     private static void RecomposeOpenDialogs(ICoreClientAPI capi)
     {
@@ -130,5 +173,9 @@ internal static class HandbookDialogPatch
     }
 
     /// <summary>Unsubscribes from the theme, forgets dialog states and clears the once-per-session flags (host disposal).</summary>
-    public static void Reset() => Kit.Reset();
+    public static void Reset()
+    {
+        Kit.Reset();
+        filterFailureLogged = false;
+    }
 }

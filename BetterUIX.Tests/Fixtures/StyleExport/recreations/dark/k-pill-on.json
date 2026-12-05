@@ -1,0 +1,142 @@
+{
+  "format": "betteruix-style",
+  "version": 1,
+  "name": "k-pill-on",
+  "states": {
+    "normal": {
+      "fill": "mix(focus-ring, surface, 0.75)",
+      "gradient-angle": 180,
+      "border-color": "mix(primary, border, 0.4)",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "full",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "hover": {
+      "fill": "mix(focus-ring, surface, 0.75)",
+      "gradient-angle": 180,
+      "border-color": "mix(text-muted, primary, 0.4)",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "full",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "active": {
+      "fill": "mix(focus-ring, surface, 0.75)",
+      "gradient-angle": 180,
+      "border-color": "mix(text-muted, primary, 0.4)",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "full",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "disabled": {
+      "fill": "mix(focus-ring, surface, 0.75)",
+      "gradient-angle": 180,
+      "border-color": "mix(primary, border, 0.4)",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "full",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    }
+  },
+  "report": [
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "background-color",
+      "kind": "approximated",
+      "message": "converted to 8-bit sRGB"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "fillFrom",
+      "kind": "approximated",
+      "message": "colour converted to 8-bit sRGB"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "fillTo",
+      "kind": "approximated",
+      "message": "colour converted to 8-bit sRGB"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"mix(focus-ring, surface, 0.75)\" derived from the theme tokens focus-ring, surface (within 1/255 of the computed colour: browser and C# round differently)"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"mix(focus-ring, surface, 0.75)\" derived from the theme tokens focus-ring, surface (within 1/255 of the computed colour: browser and C# round differently)"
+    },
+    {
+      "states": [
+        "normal",
+        "disabled"
+      ],
+      "property": "border-color",
+      "kind": "info",
+      "message": "\"mix(primary, border, 0.4)\" derived from the theme tokens primary, border"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "text-color",
+      "kind": "info",
+      "message": "\"text\" has the same value as on-secondary in this theme; picked by the text role default, check it is the intended token"
+    },
+    {
+      "states": [
+        "hover",
+        "active"
+      ],
+      "property": "border-color",
+      "kind": "info",
+      "message": "\"mix(text-muted, primary, 0.4)\" derived from the theme tokens text-muted, primary (within 1/255 of the computed colour: browser and C# round differently)"
+    }
+  ],
+  "source": {
+    "element": "span.k-pill",
+    "theme": "dark",
+    "exported": "2026-12-05T04:49:21.279Z"
+  }
+}

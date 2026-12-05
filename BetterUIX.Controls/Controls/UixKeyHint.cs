@@ -18,12 +18,13 @@ namespace BetterUIX.Controls.Controls;
 public static class UixKeyHint
 {
     /// <summary>
-    /// Draws one themed key chip (with a muted "+" before it when <paramref name="x"/> &gt; 0) where vanilla's
-    /// <c>HotkeyComponent.DrawHotkey</c> would, and returns vanilla's advance. <paramref name="font"/> must already be set up
-    /// on <paramref name="ctx"/> (the callers do). The label is drawn in the theme text colour.
+    /// Draws one themed key chip (with a muted "+" before it when <paramref name="x"/> &gt; <paramref name="lineStart"/>, see
+    /// <see cref="UixKeyHintLayout.HasSeparator"/>) where vanilla's <c>HotkeyComponent.DrawHotkey</c> would, and returns
+    /// vanilla's advance. <paramref name="font"/> must already be set up on <paramref name="ctx"/> (the callers do). The label
+    /// is drawn in the theme text colour.
     /// </summary>
     public static double DrawHotkey(ICoreClientAPI capi, UixTheme theme, string keycode, double x, double y, Context ctx, CairoFont font,
-        double lineHeight, double textHeight, double plusWidth, double symbolSpacing, double leftRightPadding)
+        double lineHeight, double textHeight, double plusWidth, double symbolSpacing, double leftRightPadding, double lineStart = 0.0)
     {
         ArgumentNullException.ThrowIfNull(capi);
         ArgumentNullException.ThrowIfNull(theme);
@@ -32,7 +33,8 @@ public static class UixKeyHint
         double scale = RuntimeEnv.GUIScale;
         string label = keycode ?? "";
         double textWidth = font.GetTextExtents(label).Width;
-        UixKeyChipGeometry g = UixKeyHintLayout.Chip(x, y, textWidth, lineHeight, textHeight, plusWidth, symbolSpacing, leftRightPadding, scale);
+        UixKeyChipGeometry g = UixKeyHintLayout.Chip(x, y, textWidth, lineHeight, textHeight, plusWidth, symbolSpacing, leftRightPadding, scale,
+            lineStart);
         if (g.HasPlus)
         {
             DrawText(capi, ctx, font, "+", g.PlusX, g.PlusY, UixKeyHintStyles.Plus(theme));

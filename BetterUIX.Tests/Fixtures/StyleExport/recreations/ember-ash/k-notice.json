@@ -1,0 +1,91 @@
+{
+  "format": "betteruix-style",
+  "version": 1,
+  "name": "k-notice",
+  "states": {
+    "normal": {
+      "fill": "mix(surface, warning, 0.11)",
+      "gradient-angle": 180,
+      "border-color": "alpha(warning, 0.45)",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "hover": {
+      "fill": "mix(surface, warning, 0.11)",
+      "gradient-angle": 180,
+      "border-color": "alpha(warning, 0.45)",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "active": {
+      "fill": "mix(surface, warning, 0.11)",
+      "gradient-angle": 180,
+      "border-color": "alpha(warning, 0.45)",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "disabled": {
+      "fill": "mix(surface, warning, 0.11)",
+      "gradient-angle": 180,
+      "border-color": "alpha(warning, 0.45)",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    }
+  },
+  "report": [
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"mix(surface, warning, 0.11)\" derived from the theme tokens surface, warning (within 1/255 of the computed colour: browser and C# round differently)"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"mix(surface, warning, 0.11)\" derived from the theme tokens surface, warning (within 1/255 of the computed colour: browser and C# round differently)"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "border-color",
+      "kind": "info",
+      "message": "\"alpha(warning, 0.45)\" derived from the theme token warning"
+    }
+  ],
+  "source": {
+    "element": "div.k-notice",
+    "theme": "ember-ash",
+    "exported": "2026-12-05T04:49:26.524Z"
+  }
+}

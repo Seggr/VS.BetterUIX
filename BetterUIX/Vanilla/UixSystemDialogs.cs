@@ -235,9 +235,9 @@ internal static class UixSystemDialogs
         return composer;
     }
 
-    public static UixLogViewerGeometry LogViewerGeometry(UixTheme theme)
-        => UixSystemDialogLayout.LogViewer((float)Math.Ceiling(UixLabel.LineHeight(UixTextSize.Sm, null, theme)), ControlHeight(theme),
-            ButtonWidth(Lang.Get("Close"), theme));
+    public static UixLogViewerGeometry LogViewerGeometry(UixTheme theme, float maxWidth = float.PositiveInfinity)
+        => UixSystemDialogLayout.LogViewerFitted((float)Math.Ceiling(UixLabel.LineHeight(UixTextSize.Sm, null, theme)), ControlHeight(theme),
+            ButtonWidth(Lang.Get("Close"), theme), maxWidth);
 
     private static GuiComposer BuildDisconnected(ICoreClientAPI capi, GuiComposer current, ElementBounds placement, Action<Exception> log)
     {

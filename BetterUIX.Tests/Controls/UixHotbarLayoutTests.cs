@@ -299,20 +299,45 @@ public class UixHotbarLayoutTests
     private static readonly UixRect Panel = new(500, 900, 600, 60); // CenterX 800
 
     [Fact]
-    public void PopupRect_CentredAboveThePanel()
+    public void PopupRect_CentredAboveThePanel_TopAtVanillaHoverTextTop()
     {
         UixRect r = UixHotbarLayout.PopupRect(Panel, 200, 30, 74, 1920);
-        Assert.Equal(new UixRect(700, 796, 200, 30), r);
-        Assert.Equal(Panel.Y - 74f, r.Bottom);
+        Assert.Equal(new UixRect(700, 826, 200, 30), r);
+        Assert.Equal(Panel.Y - 74f, r.Y);
+    }
+
+    [Fact]
+    public void PopupRect_GrowsDown_TopIndependentOfHeight()
+    {
+        // Regression (held-item help overlap): a taller popup must not move up into the interaction help above it.
+        Assert.Equal(UixHotbarLayout.PopupRect(Panel, 200, 20, 74, 1920).Y, UixHotbarLayout.PopupRect(Panel, 200, 60, 74, 1920).Y);
+    }
+
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(1.5f)]
+    [InlineData(2f)]
+    public void PopupRect_StaysBelowVanillaHeldItemHelp(float scale)
+    {
+        // Vanilla (HudHotbar): bar = CenterBottom, 80 high, +5 offset; slots 10 below the bar top; the held-item help box
+        // bottom is at H - 95, its last 25 px line in an 80 px bounds -> line bottom at H - 150 (all scaled).
+        const float screenH = 1080f;
+        float barBottom = screenH + UixHotbarLayout.VanillaAlignOffsetY * scale;
+        float slotTop = barBottom - (UixHotbarLayout.VanillaBarHeight - UixHotbarLayout.VanillaSlotY) * scale;
+        var panel = new UixRect(500, slotTop - UixHotbarLayout.PanelPadding * scale, 600, 60 * scale);
+        float helpLastLineBottom = screenH - (95f + 80f - 25f) * scale;
+        UixRect r = UixHotbarLayout.PopupRect(panel, 200, 30 * scale, UixHotbarLayout.PopupGap * scale, 1920);
+        Assert.Equal(MathF.Round(barBottom - 150f * scale), r.Y);
+        Assert.True(r.Y >= helpLastLineBottom, $"popup top {r.Y} above the help line bottom {helpLastLineBottom}");
     }
 
     [Fact]
     public void PopupRect_RoundsPosition_KeepsSize()
     {
         UixRect r = UixHotbarLayout.PopupRect(Panel, 101, 30.4f, 10.2f, 1920);
-        // x = 800 - 50.5 = 749.5 -> 750 (MathF.Round: banker's -> 750); y = 900 - 10.2 - 30.4 = 859.4 -> 859
+        // x = 800 - 50.5 = 749.5 -> 750 (MathF.Round: banker's -> 750); y = 900 - 10.2 = 889.8 -> 890
         Assert.Equal(MathF.Round(749.5f), r.X);
-        Assert.Equal(859f, r.Y);
+        Assert.Equal(890f, r.Y);
         Assert.Equal(101f, r.Width);
         Assert.Equal(30.4f, r.Height);
     }
@@ -349,6 +374,7 @@ public class UixHotbarLayoutTests
     {
         var panel = new UixRect(500, 50, 600, 60);
         Assert.Equal(0f, UixHotbarLayout.PopupRect(panel, 200, 30, 74, 1920).Y);
+        Assert.Equal(26f, UixHotbarLayout.PopupRect(panel, 200, 30, 24, 1920).Y);
     }
 
     [Fact]

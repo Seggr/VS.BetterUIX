@@ -115,16 +115,19 @@ internal static class StyleExportGolden
         return System.IO.File.ReadAllText(path);
     }
 
-    public static UixTheme LoadTheme(Entry entry)
+    public static UixTheme LoadTheme(Entry entry) => LoadThemeFile(entry.ThemeFile);
+
+    /// <summary>A preset theme file by repo-relative path (e.g. <c>playground/themes/rustbound.json</c>), cached.</summary>
+    public static UixTheme LoadThemeFile(string themeFile)
     {
         lock (ThemeGate)
         {
-            if (!ThemeCache.TryGetValue(entry.ThemeFile, out UixTheme? theme))
+            if (!ThemeCache.TryGetValue(themeFile, out UixTheme? theme))
             {
-                string path = Path.Combine(RepoRoot.Value, entry.ThemeFile.Replace('/', Path.DirectorySeparatorChar));
-                Assert.True(System.IO.File.Exists(path), $"Missing theme file '{entry.ThemeFile}' at '{path}'.");
+                string path = Path.Combine(RepoRoot.Value, themeFile.Replace('/', Path.DirectorySeparatorChar));
+                Assert.True(System.IO.File.Exists(path), $"Missing theme file '{themeFile}' at '{path}'.");
                 theme = UixThemeJson.Deserialize(System.IO.File.ReadAllText(path));
-                ThemeCache[entry.ThemeFile] = theme;
+                ThemeCache[themeFile] = theme;
             }
             return theme;
         }
@@ -229,6 +232,7 @@ public class StyleExportGoldenTests
         string[] onDisk = Directory.GetFiles(StyleExportGolden.FixtureDir, "*.json", SearchOption.AllDirectories)
             .Select(p => Path.GetRelativePath(StyleExportGolden.FixtureDir, p).Replace('\\', '/'))
             .Where(p => p != "manifest.json")
+            .Where(p => !p.StartsWith("recreations/", StringComparison.Ordinal)) // stress-test recreations, own manifest
             .OrderBy(p => p, StringComparer.Ordinal)
             .ToArray();
         Assert.Equal(entries.Select(e => e.File).OrderBy(p => p, StringComparer.Ordinal), onDisk);

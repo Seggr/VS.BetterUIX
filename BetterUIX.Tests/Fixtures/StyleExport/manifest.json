@@ -1,6 +1,6 @@
 {
   "generator": "playground/dev/style-roundtrip.mjs (exportElementStyle on playground markup, headless Edge, DPR 1)",
-  "generated": "2026-12-05T03:06:33.666Z",
+  "generated": "2026-12-05T04:49:06.592Z",
   "notes": "Exporter output is unedited. report/source keys are exporter metadata (ignored by UixVisualJson). Only dark presets exist in the playground (no light theme).",
   "fixtures": [
     {

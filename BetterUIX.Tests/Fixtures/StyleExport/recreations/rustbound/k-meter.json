@@ -1,0 +1,102 @@
+{
+  "format": "betteruix-style",
+  "version": 1,
+  "name": "k-meter",
+  "states": {
+    "normal": {
+      "fill": "alpha(background, 0.78)",
+      "gradient-angle": 180,
+      "border-color": "alpha(shadow, 0.75)",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "sm",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "hover": {
+      "fill": "alpha(background, 0.78)",
+      "gradient-angle": 180,
+      "border-color": "alpha(shadow, 0.75)",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "sm",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "active": {
+      "fill": "alpha(background, 0.78)",
+      "gradient-angle": 180,
+      "border-color": "alpha(shadow, 0.75)",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "sm",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "disabled": {
+      "fill": "alpha(background, 0.78)",
+      "gradient-angle": 180,
+      "border-color": "alpha(shadow, 0.75)",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "sm",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    }
+  },
+  "report": [
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"alpha(background, 0.78)\" derived from the theme token background"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"alpha(background, 0.78)\" derived from the theme token background"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "border-color",
+      "kind": "info",
+      "message": "\"alpha(shadow, 0.75)\" derived from the theme token shadow"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "text-color",
+      "kind": "info",
+      "message": "the element paints no text; exported the role default \"text\" instead of the inherited #000000 (set a base class to inherit its text colour instead)"
+    }
+  ],
+  "source": {
+    "element": "div.k-meter",
+    "theme": "rustbound",
+    "exported": "2026-12-05T04:49:32.611Z"
+  }
+}

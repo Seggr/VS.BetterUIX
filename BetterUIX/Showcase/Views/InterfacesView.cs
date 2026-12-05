@@ -140,12 +140,27 @@ public sealed partial class InterfacesView : IShowcaseView
         // Survival handbook (batch 6a).
         y = ComposeHandbookSection(composer, context, t, y, width) + SectionGap;
 
+        // Creative inventory (batch 7a).
+        y = ComposeCreativeInventorySection(composer, context, t, y, width) + SectionGap;
+
+        // Creative / admin tool dialogs (batch 7b).
+        y = ComposeCreativeToolsSection(composer, context, t, y, width) + SectionGap;
+
+        // JSON dialogs, castable vanilla controls (G11 / G12 / G13) and the spawner config (batch 7c).
+        y = ComposeJsonDialogsSection(composer, context, t, y, width) + SectionGap;
+
         // Character creation and barber (batch 6b).
         y = ComposeCharacterCreationSection(composer, context, t, y, width) + SectionGap;
 
         // NPC dialogue and minor system dialogs (batch 6c).
         y = ComposeNpcDialogueSection(composer, context, t, y, width) + SectionGap;
         y = ComposeSystemDialogsSection(composer, context, t, y, width) + SectionGap;
+
+        // Trader, purchase confirmation and create auction (batch 6d).
+        y = ComposeTraderSection(composer, context, t, y, width) + SectionGap;
+
+        // Chat (batch 6e).
+        y = ComposeChatSection(composer, context, t, y, width) + SectionGap;
 
         // Waypoints.
         y = t.Header(composer, "Waypoints (UixWaypointDialogLayout)", 0, y, width);

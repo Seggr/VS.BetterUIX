@@ -1,0 +1,80 @@
+{
+  "format": "betteruix-style",
+  "version": 1,
+  "name": "k-input-bad",
+  "states": {
+    "normal": {
+      "fill": "alpha(background, 0.6)",
+      "gradient-angle": 180,
+      "border-color": "danger",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "hover": {
+      "fill": "alpha(background, 0.6)",
+      "gradient-angle": 180,
+      "border-color": "danger",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "active": {
+      "fill": "alpha(background, 0.6)",
+      "gradient-angle": 180,
+      "border-color": "danger",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "disabled": {
+      "fill": "alpha(background, 0.6)",
+      "gradient-angle": 180,
+      "border-color": "danger",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 0.5
+    }
+  },
+  "report": [
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"alpha(background, 0.6)\" derived from the theme token background"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"alpha(background, 0.6)\" derived from the theme token background"
+    }
+  ],
+  "source": {
+    "element": "input.k-input",
+    "theme": "grave-moss",
+    "exported": "2026-12-05T04:49:36.130Z"
+  }
+}

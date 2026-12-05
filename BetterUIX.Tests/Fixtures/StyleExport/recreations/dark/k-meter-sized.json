@@ -1,0 +1,117 @@
+{
+  "format": "betteruix-style",
+  "version": 1,
+  "name": "k-meter-sized",
+  "states": {
+    "normal": {
+      "fill-from": "lighten(danger, 0.3)",
+      "fill-to": "darken(danger, 0.2)",
+      "gradient-angle": 180,
+      "border-color": "alpha(shadow, 0.75)",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "sm",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "hover": {
+      "fill-from": "lighten(danger, 0.3)",
+      "fill-to": "darken(danger, 0.2)",
+      "gradient-angle": 180,
+      "border-color": "alpha(shadow, 0.75)",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "sm",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "active": {
+      "fill-from": "lighten(danger, 0.3)",
+      "fill-to": "darken(danger, 0.2)",
+      "gradient-angle": 180,
+      "border-color": "alpha(shadow, 0.75)",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "sm",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "disabled": {
+      "fill-from": "lighten(danger, 0.3)",
+      "fill-to": "darken(danger, 0.2)",
+      "gradient-angle": 180,
+      "border-color": "alpha(shadow, 0.75)",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "sm",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    }
+  },
+  "report": [
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "background-image",
+      "kind": "unsupported",
+      "message": "image layer not exported (only one linear-gradient is supported)"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"lighten(danger, 0.3)\" derived from the theme token danger"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"darken(danger, 0.2)\" derived from the theme token danger"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "border-color",
+      "kind": "info",
+      "message": "\"alpha(shadow, 0.75)\" derived from the theme token shadow"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "text-color",
+      "kind": "info",
+      "message": "the element paints no text; exported the role default \"text\" instead of the inherited #000000 (set a base class to inherit its text colour instead)"
+    }
+  ],
+  "source": {
+    "element": "div.k-meter.k-meter--sized",
+    "theme": "dark",
+    "exported": "2026-12-05T04:49:22.294Z"
+  }
+}

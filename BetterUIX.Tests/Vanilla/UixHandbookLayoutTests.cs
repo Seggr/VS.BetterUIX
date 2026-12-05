@@ -20,7 +20,7 @@ public class UixHandbookLayoutTests
     private static UixRect ContentArea(UixHandbookGeometry g) => new(P, P, g.Width - 2 * P, g.Height - 2 * P);
 
     private static UixRect[] OverviewRects(UixHandbookGeometry g) =>
-        new[] { g.Nav, g.Pause, g.Search, g.ResultCount, g.ListWell, g.ListScrollbar, g.Back, g.CloseHandbook };
+        new[] { g.Nav, g.Pause, g.Search, g.CategoryFilter, g.ResultCount, g.ListWell, g.ListScrollbar, g.Back, g.CloseHandbook };
 
     private static UixRect[] DetailRects(UixHandbookGeometry g) =>
         new[] { g.Nav, g.Pause, g.PageWell, g.PageScrollbar, g.Back, g.Overview, g.Close };
@@ -45,7 +45,10 @@ public class UixHandbookLayoutTests
         Assert.Equal(500f, UixHandbookLayout.ListWidth);
         Assert.Equal(500f, UixHandbookLayout.DefaultListHeight);
         Assert.Equal(4096f, UixHandbookLayout.MaxListHeight);
-        Assert.Equal(300f, UixHandbookLayout.SearchWidth);
+        Assert.Equal(230f, UixHandbookLayout.SearchWidth);
+        Assert.Equal(8f, UixHandbookLayout.CategoryGap);
+        Assert.Equal(180f, UixHandbookLayout.CategoryWidth);
+        Assert.Equal(12f, UixHandbookLayout.ResultGap);
         Assert.Equal(24f, UixHandbookLayout.MinNavTabHeight);
     }
 
@@ -59,8 +62,9 @@ public class UixHandbookLayoutTests
         Assert.Equal(640f, g.Height);
         AssertRect(new UixRect(10, 32, 180, 552), g.Nav);
         AssertRect(new UixRect(10, 594, 180, 36), g.Pause);
-        AssertRect(new UixRect(202, 32, 300, 36), g.Search);
-        AssertRect(new UixRect(514, 32, 214, 36), g.ResultCount);
+        AssertRect(new UixRect(202, 32, 230, 36), g.Search);
+        AssertRect(new UixRect(440, 32, 180, 36), g.CategoryFilter);
+        AssertRect(new UixRect(632, 32, 96, 36), g.ResultCount);
         AssertRect(new UixRect(202, 76, 508, 508), g.ListWell);
         AssertRect(new UixRect(206, 80, 500, 500), g.List);
         AssertRect(new UixRect(714, 76, 14, 508), g.ListScrollbar);
@@ -71,6 +75,18 @@ public class UixHandbookLayoutTests
         AssertRect(new UixRect(714, 32, 14, 552), g.PageScrollbar);
         AssertRect(new UixRect(400, 594, 130, 36), g.Overview);
         AssertRect(new UixRect(618, 594, 110, 36), g.Close);
+    }
+
+    [Fact]
+    public void Compute_SearchRow_SearchThenCategoryThenCount_EndsAtTheMainRight()
+    {
+        UixHandbookGeometry g = UixHandbookLayout.Compute(36f, 500f);
+        Assert.Equal(g.Search.Right + UixHandbookLayout.CategoryGap, g.CategoryFilter.X);
+        Assert.Equal(g.CategoryFilter.Right + UixHandbookLayout.ResultGap, g.ResultCount.X);
+        Assert.Equal(g.ListScrollbar.Right, g.ResultCount.Right);
+        Assert.Equal(g.Search.Y, g.CategoryFilter.Y);
+        Assert.Equal(g.Search.Height, g.CategoryFilter.Height);
+        Assert.True(g.CategoryFilter.Bottom <= g.ListWell.Y, "the dropdown sits above the list well (its popup opens over the list)");
     }
 
     [Theory]
@@ -112,8 +128,8 @@ public class UixHandbookLayoutTests
     public void Compute_AllZero_StaysFiniteAndNonNegative()
     {
         UixHandbookGeometry g = UixHandbookLayout.Compute(0f, 0f);
-        foreach (UixRect r in new[] { g.Nav, g.Pause, g.Search, g.ResultCount, g.ListWell, g.List, g.ListScrollbar, g.Back,
-                     g.CloseHandbook, g.PageWell, g.Page, g.PageScrollbar, g.Overview, g.Close })
+        foreach (UixRect r in new[] { g.Nav, g.Pause, g.Search, g.CategoryFilter, g.ResultCount, g.ListWell, g.List, g.ListScrollbar,
+                     g.Back, g.CloseHandbook, g.PageWell, g.Page, g.PageScrollbar, g.Overview, g.Close })
         {
             Assert.True(float.IsFinite(r.X) && float.IsFinite(r.Y) && float.IsFinite(r.Width) && float.IsFinite(r.Height), r.ToString());
             Assert.True(r.Width >= 0f && r.Height >= 0f, r.ToString());

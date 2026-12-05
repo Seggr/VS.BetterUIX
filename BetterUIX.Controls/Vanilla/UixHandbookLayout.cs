@@ -15,7 +15,7 @@ namespace BetterUIX.Controls.Vanilla;
 /// <param name="Nav">The category nav list (vanilla key <c>verticalTabs</c>).</param>
 /// <param name="Pause">The Pause game switch (vanilla key <c>pausegame</c>, single player only), in the button row under the nav.</param>
 /// <param name="Search">Overview: the search field (vanilla key <c>searchField</c>).</param>
-/// <param name="ResultCount">Overview: the result count text right of the search field.</param>
+/// <param name="ResultCount">Overview: the result count text right of the item category filter.</param>
 /// <param name="ListWell">Overview: the inset well around the flat list.</param>
 /// <param name="List">Overview: the flat list (vanilla key <c>stacklist</c>, 500 wide, <c>listHeight</c> high) = its clip.</param>
 /// <param name="ListScrollbar">Overview: the list scrollbar (vanilla key <c>scrollbar</c>).</param>
@@ -26,6 +26,7 @@ namespace BetterUIX.Controls.Vanilla;
 /// <param name="PageScrollbar">Detail: the page scrollbar (vanilla key <c>scrollbar</c>).</param>
 /// <param name="Overview">Detail: Overview (centred under the main area).</param>
 /// <param name="Close">Detail: Close (right).</param>
+/// <param name="CategoryFilter">Overview: the item category dropdown between the search field and the result count.</param>
 public readonly record struct UixHandbookGeometry(
     float Width,
     float Height,
@@ -42,7 +43,8 @@ public readonly record struct UixHandbookGeometry(
     UixRect Page,
     UixRect PageScrollbar,
     UixRect Overview,
-    UixRect Close);
+    UixRect Close,
+    UixRect CategoryFilter);
 
 /// <summary>
 /// Pure geometry of the BetterUIX survival handbook (batch 6a). The list and page keep vanilla's 500 px width (page text wraps
@@ -72,13 +74,19 @@ public static class UixHandbookLayout
     /// <summary>Upper bound of the list height (a mod setting a huge <c>listHeight</c> cannot make the window unbounded).</summary>
     public const float MaxListHeight = 4096f;
 
-    /// <summary>Width of the search field (vanilla 300).</summary>
-    public const float SearchWidth = 300f;
+    /// <summary>Width of the search field (vanilla 300; narrower to make room for the item category filter).</summary>
+    public const float SearchWidth = 230f;
+
+    /// <summary>Gap between the search field and the item category filter.</summary>
+    public const float CategoryGap = 8f;
+
+    /// <summary>Width of the item category filter (dropdown).</summary>
+    public const float CategoryWidth = 180f;
 
     /// <summary>Gap between the search row and the list well.</summary>
     public const float SearchGap = 8f;
 
-    /// <summary>Gap between the search field and the result count.</summary>
+    /// <summary>Gap between the item category filter and the result count.</summary>
     public const float ResultGap = 12f;
 
     /// <summary>Gap between a well and its scrollbar lane.</summary>
@@ -119,13 +127,15 @@ public static class UixHandbookLayout
         float by = Top + mainH + ButtonRowGap;
         float scrollX = mainX + wellW + ScrollbarGap;
         float mainRight = mainX + mainW;
+        float categoryX = mainX + SearchWidth + CategoryGap;
+        float countX = categoryX + CategoryWidth + ResultGap;
         return new UixHandbookGeometry(
             Width: mainRight + P,
             Height: by + ch + P,
             Nav: new UixRect(P, Top, NavWidth, mainH),
             Pause: new UixRect(P, by, NavWidth, ch),
             Search: new UixRect(mainX, Top, SearchWidth, ch),
-            ResultCount: new UixRect(mainX + SearchWidth + ResultGap, Top, mainW - SearchWidth - ResultGap, ch),
+            ResultCount: new UixRect(countX, Top, Math.Max(0f, mainRight - countX), ch),
             ListWell: new UixRect(mainX, wellY, wellW, wellH),
             List: new UixRect(mainX + Inset, wellY + Inset, ListWidth, lh),
             ListScrollbar: new UixRect(scrollX, wellY, ScrollbarWidth, wellH),
@@ -135,7 +145,8 @@ public static class UixHandbookLayout
             Page: new UixRect(mainX + Inset, Top + Inset, ListWidth, Math.Max(0f, mainH - 2f * Inset)),
             PageScrollbar: new UixRect(scrollX, Top, ScrollbarWidth, mainH),
             Overview: new UixRect(mainX + (mainW - OverviewWidth) * 0.5f, by, OverviewWidth, ch),
-            Close: new UixRect(mainRight - CloseWidth, by, CloseWidth, ch));
+            Close: new UixRect(mainRight - CloseWidth, by, CloseWidth, ch),
+            CategoryFilter: new UixRect(categoryX, Top, CategoryWidth, ch));
     }
 
     /// <summary>

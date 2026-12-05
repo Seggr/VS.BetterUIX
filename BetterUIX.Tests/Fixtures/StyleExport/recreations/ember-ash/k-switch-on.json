@@ -1,0 +1,96 @@
+{
+  "format": "betteruix-style",
+  "version": 1,
+  "name": "k-switch-on",
+  "states": {
+    "normal": {
+      "fill": "primary",
+      "gradient-angle": 180,
+      "border-color": "primary",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "full",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "hover": {
+      "fill": "primary",
+      "gradient-angle": 180,
+      "border-color": "lighten(border, 0.3)",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "full",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "active": {
+      "fill": "primary",
+      "gradient-angle": 180,
+      "border-color": "lighten(border, 0.3)",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "full",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "disabled": {
+      "fill": "primary",
+      "gradient-angle": 180,
+      "border-color": "primary",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "full",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    }
+  },
+  "report": [
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "::before",
+      "kind": "unsupported",
+      "message": "::before pseudo-element decoration not exported"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active"
+      ],
+      "property": "text-color",
+      "kind": "info",
+      "message": "the element paints no text; exported the role default \"text\" instead of the inherited #000000 (set a base class to inherit its text colour instead)"
+    },
+    {
+      "states": [
+        "hover",
+        "active"
+      ],
+      "property": "border-color",
+      "kind": "info",
+      "message": "\"lighten(border, 0.3)\" derived from the theme token border"
+    },
+    {
+      "states": [
+        "disabled"
+      ],
+      "property": "text-color",
+      "kind": "info",
+      "message": "the element paints no text; exported the role default \"text\" instead of the inherited #1010104c (set a base class to inherit its text colour instead)"
+    }
+  ],
+  "source": {
+    "element": "button.k-switch",
+    "theme": "ember-ash",
+    "exported": "2026-12-05T04:49:26.289Z"
+  }
+}

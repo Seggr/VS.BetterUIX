@@ -291,6 +291,12 @@ public class InventoryPlaygroundJsSyncTests
     // ---------- Choice grid / waypoint cells ----------
 
     [Fact]
+    public void SlotTag_MatchesUixSlotTagLayout()
+    {
+        AssertConstBlock("SLOT_TAG", typeof(UixSlotTagLayout), typeof(float));
+    }
+
+    [Fact]
     public void ChoiceGrid_MatchesUixChoiceGridFloatConsts()
     {
         AssertConstBlock("CHOICE_GRID", typeof(UixChoiceGrid), typeof(float));

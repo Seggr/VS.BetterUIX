@@ -59,11 +59,45 @@
       "property": "border",
       "kind": "info",
       "message": "transparent border (1px) paints nothing; exported as border-width 0"
+    },
+    {
+      "states": [
+        "normal",
+        "disabled"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"alpha(surface-raised, 0)\" derived from the theme token surface-raised"
+    },
+    {
+      "states": [
+        "normal",
+        "disabled"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"alpha(surface-raised, 0)\" derived from the theme token surface-raised"
+    },
+    {
+      "states": [
+        "active"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"darken(surface-raised, 0.2)\" derived from the theme token surface-raised"
+    },
+    {
+      "states": [
+        "active"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"darken(surface-raised, 0.2)\" derived from the theme token surface-raised"
     }
   ],
   "source": {
     "element": "button.uix-btn.uix-btn--ghost.uix-btn--md",
     "theme": "rustbound",
-    "exported": "2026-12-05T03:06:31.993Z"
+    "exported": "2026-12-05T04:49:05.144Z"
   }
 }

@@ -88,6 +88,27 @@ public static partial class UixComposerExtensions
         => (UixTextButton)composer.GetElement(key);
 
     /// <summary>
+    /// Adds a <see cref="UixNumberEditor"/>: the themed number field that is a vanilla <see cref="GuiElementNumberInput"/>, for keys vanilla
+    /// reads back with <c>GetNumberInput(key)</c>. Height 0 = the md control height.
+    /// </summary>
+    public static GuiComposer AddUixNumberEditor(this GuiComposer composer, ElementBounds bounds, Action<string>? onTextChanged, string? key = null,
+        string? initialText = null)
+    {
+        if (!composer.Composed)
+        {
+            if (bounds.fixedHeight <= 0)
+            {
+                bounds.fixedHeight = UixFormMetrics.Input(UixInputSize.Md, UixRuntime.Current?.Theme ?? UixDefaultTheme.Dark).Height;
+            }
+            composer.AddInteractiveElement(new UixNumberEditor(composer.Api, bounds, onTextChanged) { InitialText = initialText }, key);
+        }
+        return composer;
+    }
+
+    public static UixNumberEditor GetUixNumberEditor(this GuiComposer composer, string key)
+        => (UixNumberEditor)composer.GetElement(key);
+
+    /// <summary>
     /// Adds a <see cref="UixAnswerButton"/> (ghost choice button with a key cap and a wrapping label). Height 0 = sized from the
     /// wrapped label (<see cref="Vanilla.UixNpcDialogueLayout.AnswerHeight"/>).
     /// </summary>

@@ -47,7 +47,8 @@ embedded into `BetterUIX.Controls.dll` unchanged (see `UixThemePresets`): edit t
 ## Put a styled element in the game (style export)
 
 1. Press **Style export** in the toolbar, then **Pick element** and click a control in the showcase
-   (**Parent** climbs to the enclosing element). The exporter captures the element's computed look in
+   (**Parent** climbs to the enclosing element). Elements carrying `data-uix-style` (e.g. the trader's price tag
+   `slot.tag`, auction rows `auction.cell`) default to that registered class name, so the export restyles it in game. The exporter captures the element's computed look in
    normal / hover / active / disabled without you hovering it: for one synchronous pass it rewrites every
    `:hover` / `:active` / `:focus*` selector into a force class, applies the state (plus the `.is-hover` /
    `.is-active` / `.is-disabled` / `disabled` markers), freezes transitions, reads `getComputedStyle`, and
@@ -99,7 +100,23 @@ embedded into `BetterUIX.Controls.dll` unchanged (see `UixThemePresets`): edit t
   `.uix-iface-cc-*`), the batch-6c NPC dialogue (portrait column, transcript well, numbered `UixAnswerButton`s with key
   caps; `UixNpcDialogueLayout` ports, `.uix-iface-answer*`, `.uix-iface-npc-*`) and minor system dialogs (first launch info,
   host not responding, confirm remapping, story generation failed, log viewer; `UixSystemDialogLayout` ports,
-  `.uix-iface-sys-*`, `.uix-iface-signal*`), the waypoint dialogs, the world
+  `.uix-iface-sys-*`, `.uix-iface-signal*`), the batch-6d trader windows (tabs inside, one fixed size, price tags on
+  trade slots `.uix-slot-tag`, auction rows `.uix-auction-cell`, number editors `.uix-numedit` / `.uix-stepper`, purchase and
+  create auction; `UixTraderLayout` / `UixSlotTagLayout` ports), the batch-6e chat (group tabs `.uix-chat-tab` with the unread
+  dot `.uix-chat-unread`, input `.uix-chat-input` with the target group chip `.uix-chat-chip`, unfocused fade; `UixChatLayout`
+  ports `chatLayout` / `chatChipLane` / `chatInputText` / `chatChip` / `chatTabX` / `chatUnreadDot`), the batch-7a creative
+  inventory (tabs inside as a nav column that shrinks and scrolls with many mod tabs `.uix-iface-creative-nav`, search + result
+  count, resizable grid; `UixCreativeInventoryLayout` ports `creativeInventoryLayout` / `creativeNav` / `creativeTabOrder` /
+  `creativeNavWidthFor`), the batch-7b creative tool dialogs (command / conditional / ticker block editors, loot and stack
+  randomizers, dungeon tile constraint, macro editor, WorldEdit scroll tool mode and file confirmation; status well
+  `.uix-iface-tool-status` = `status.ok` / `status.error`, info icon `.uix-iface-tool-info` = `hint.info`, hotkey well
+  `.uix-iface-tool-hotkey` = `hotkey.well`; `UixCreativeToolDialogLayout` ports in the `CREATIVE_TOOLS` block), the batch-7c castable
+  vanilla controls (toggle / icon buttons `.uix-iface-vtoggle` = `toggle` / `toggle.on`, dropdowns `.uix-iface-vdrop*` = `dropdown` /
+  `dropdown.menu` / `dropdown.option`, sliders `.uix-iface-vslider*` = `slider.track` / `slider.fill` / `slider.value`; ports
+  `sliderControlGeometry` / `toggleIconRect` / `dropDownArrowRect` / `listRowRect` in `VANILLA_CONTROLS`), the generic JSON dialogs
+  in vanilla's layout and footprint (teleporter manager, WorldEdit controls / move tool options / settings / tool bar; `jsonDialogLayout`,
+  `jsonLabelWidth`, `jsonDialogAllowed`, `splitDynamicSelect` in `JSON_DIALOG`) and the two-column spawner config (`spawnerLayout` /
+  `spawnerCells` in `SPAWNER`), the waypoint dialogs, the world
   map frame with the layer sidebar and ore filter, the hotbar, and the restyled vanilla elements of the global restyle
   (tier B: dialog backgrounds, insets, full and compact scrollbars, switches, hex-tinted slots; `.uix-iface-legacy-*`),
   and the batch-2 HUD restyle (stat bars, game overlay panels, key chips and interaction help pills, the item tooltip,
@@ -134,7 +151,7 @@ embedded into `BetterUIX.Controls.dll` unchanged (see `UixThemePresets`): edit t
 | `js/style-export.js` | Style exporter panel: per-state capture, CSS -> `UixVisualJson` mapping, report; constants synced with C# |
 | `js/presets.js` | Preset list and loader for the toolbar preset picker |
 | `js/inventory.js` | Inventory constants synced with C# (slot grid, slot styles, hotbar, choice grid) and their maths |
-| `js/interfaces.js` | Replacement-window constants synced with C# (dialog shell, title bar switch, slot grid window, machine / selector / waypoint dialogs, core windows, settings window + key field, text dialogs, handbook + flat list, character creation + VTML colours, NPC dialogue, system dialogs, world map, legacy restyle, batch-2 HUD) and the layout / restyle ports |
+| `js/interfaces.js` | Replacement-window constants synced with C# (dialog shell, title bar switch, slot grid window, machine / selector / waypoint dialogs, core windows, settings window + key field, text dialogs, handbook + flat list, character creation + VTML colours, NPC dialogue, system dialogs, trader windows, chat, creative inventory, world map, legacy restyle, batch-2 HUD) and the layout / restyle ports |
 | `js/widgets/*` | Behaviour of the interactive controls (sliders, selects, menus, modals…) |
 | `js/views/*` | One module per showcase view |
 | `js/views/mockups/*` | Mockups view: `kit.js` helpers + one window-spec module per conversion batch |

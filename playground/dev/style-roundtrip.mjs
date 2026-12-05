@@ -11,11 +11,11 @@
 //   - pixel-diffs every original / re-render pair in the page and writes <out>/results.json + <out>/results.md,
 //   - writes [original | re-render | diff x8] composites for every pair beyond tolerance plus a few passes.
 
-import { spawn } from 'node:child_process';
-import { mkdir, writeFile, rm } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { launchEdge } from './edge-launch.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..', '..');
@@ -30,7 +30,6 @@ const THEMES = arg('themes', 'default,ember-ash,rustbound,grave-moss').split(','
 const EDGE = arg('edge', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe');
 const QUERY = arg('query', ''); // extra page query, e.g. bgorigin=border-box (diagnostic re-render variant)
 const WRITE_FIXTURES = !process.argv.includes('--no-fixtures');
-const PORT = 9339;
 const PASS_SAMPLES = ['button.primary/hover', 'card/normal'];
 
 if (typeof WebSocket === 'undefined') {
@@ -52,18 +51,6 @@ const NOTES = {
   card: 'Exported from <article class="uix-card[ uix-card--raised] uix-card--lift" data-elevation="1">: the C# class Hover is the lifted variant, which CSS only paints with hover-lift.',
 };
 const THEME_FILES = { default: 'playground/theme.default.json' };
-
-async function waitForTarget() {
-  for (let i = 0; i < 100; i++) {
-    try {
-      const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
-      const page = list.find((t) => t.type === 'page');
-      if (page) return page.webSocketDebuggerUrl;
-    } catch { /* not up yet */ }
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  throw new Error('Edge DevTools endpoint did not come up.');
-}
 
 function connect(url) {
   const ws = new WebSocket(url);
@@ -101,14 +88,17 @@ const fmt = (v) => (v === 0 ? '0' : String(v));
 const cell = (s) => String(s).replace(/\|/g, '\\|');
 
 async function main() {
-  const profile = path.join(os.tmpdir(), `betteruix-rt-edge-${process.pid}`);
-  const edge = spawn(EDGE, [
-    '--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`, '--no-first-run',
-    '--force-device-scale-factor=1', '--hide-scrollbars', '--force-color-profile=srgb', '--window-size=1600,1200', 'about:blank',
-  ], { stdio: 'ignore' });
+  let edge = null;
   try {
-    const cdp = await connect(await waitForTarget());
+    edge = await launchEdge({
+      exe: EDGE, prefix: 'betteruix-rt-edge',
+      args: ['--force-device-scale-factor=1', '--hide-scrollbars', '--force-color-profile=srgb', '--window-size=1600,1200'],
+    });
+    console.log(`edge: pid ${edge.pid}, devtools port ${edge.port}, ${edge.product}`);
+    const cdp = await connect((await edge.pageTarget()).webSocketDebuggerUrl);
     await cdp.send('Page.enable');
+    await cdp.send('Network.enable');
+    await cdp.send('Network.setCacheDisabled', { cacheDisabled: true }); // always serve the current playground JS
     await mkdir(OUT, { recursive: true });
     await mkdir(FIXTURES, { recursive: true });
     const manifest = [];
@@ -195,9 +185,7 @@ async function main() {
     console.log(`results: ${path.join(OUT, 'results.md')}`);
     cdp.close();
   } finally {
-    edge.kill();
-    await new Promise((r) => setTimeout(r, 500));
-    await rm(profile, { recursive: true, force: true }).catch(() => {});
+    await edge?.close();
   }
 }
 

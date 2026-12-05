@@ -10,8 +10,9 @@
 // same source position, so the cascade is unchanged; the real pointer and focus no longer leak into the capture.
 // A state is then applied by adding the force classes (to the element and its ancestors, as the browser does) plus
 // the playground's own state classes (.is-hover / .is-active / .is-disabled, disabled, aria-disabled). Transitions
-// and animations are frozen meanwhile so the computed values are the end states. Everything is restored before
-// returning (with transitions still frozen, so nothing animates back).
+// and animations are frozen meanwhile (a global !important rule plus inline !important on the element, its ancestors
+// and descendants, which also beats an author `transition: ... !important`) so the computed values are the end
+// states. Everything is restored before returning (with transitions still frozen, so nothing animates back).
 //
 // SYNC: these constants mirror C# (C# is the source of truth; flat `export const NAME = { ... };` literals):
 //   STYLE_FORMAT          <- UixVisualJson.Format, UixVisualJson.Version
@@ -155,55 +156,145 @@ export function evalColorExpression(text, theme) {
   return c;
 }
 
+// Colour bytes exactly as UixColor.ToHex writes them (float32 channel * 255, rounded half-to-even).
+const f32 = Math.fround;
+const roundHalfEven = (x) => (Math.abs(x % 1) === 0.5 ? 2 * Math.round(x / 2) : Math.round(x));
+const toByte = (v) => roundHalfEven(f32(f32(Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0))) * 255));
+const bytesOf = (c) => [toByte(c.r), toByte(c.g), toByte(c.b), toByte(c.a)];
 /**
- * The expression for a colour, preferring theme tokens so the exported style follows the preset. Exact matches only
- * (same #rrggbbaa as UixColor.ToHex), tried in order: transparent, token, alpha(token, a) / multiply-alpha(token, f),
- * lighten/darken(token, n) (n in 0.01 steps, optionally wrapped in alpha()), else the literal hex.
- * Tokens in preferred (e.g. 'secondary' for .uix-btn--secondary) are tried first; ties go to COLOR_KEYS order.
+ * Largest channel difference in bytes. A fully transparent colour keeps its rgb: C# lerps straight colours between
+ * states, so alpha(surface-raised, 0) and transparent black animate differently.
  */
-export function colorToExpression(c, theme, preferred = []) {
-  const hex = C.toHex(c);
-  const rgb = C.toHex6(c);
-  if (hex === '#00000000') return 'transparent';
-  const order = [...preferred.filter((k) => COLOR_KEYS.includes(k)), ...COLOR_KEYS.filter((k) => !preferred.includes(k))];
+function byteError(a, b) {
+  return Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2]), Math.abs(a[3] - b[3]));
+}
+
+/**
+ * Colour-matching tolerance in bytes. The browser rounds colour maths half-up, UixColor.ToHex half-to-even, so the
+ * same recipe (color-mix(X 92%, white) vs lighten(X, 0.08)) can land 1/255 apart.
+ */
+export const COLOR_MATCH_TOLERANCE = 1;
+
+/**
+ * Token roles per property, for ranking equally simple candidates (a token whose value another token shares, e.g.
+ * text = on-secondary in the dark preset). role: what the property normally uses; on-* tokens are paired with a
+ * fill and only plausible as text (or when the element names the role).
+ */
+const TOKEN_ROLES = {
+  fill: ['background', 'surface', 'surface-raised', 'primary', 'secondary', 'danger', 'success', 'warning'],
+  border: ['border', 'focus-ring'],
+  text: ['text', 'text-muted'],
+};
+
+function tokenPenalty(k, role, preferred) {
+  const onToken = k.startsWith('on-');
+  const fits = role === 'text' || !onToken;
+  if (fits && preferred.includes(k)) return -0.05;
+  if ((TOKEN_ROLES[role] ?? TOKEN_ROLES.fill).includes(k)) return 0;
+  if (onToken) return role === 'text' ? 0.1 : 0.3;
+  return 0.15;
+}
+
+// Candidate cost: complexity class, exactness, token role, a round amount. An inexact match (1/255 off) only arises
+// from colour maths in the CSS, so any exact token / alpha / lighten / darken beats it (rustbound: lighten(surface-
+// raised, 0.02) exact vs secondary 1/255 off); but a 1/255-off token / alpha / shade still beats a mix() or a
+// wrapped alpha(...), where a coincidental exact match among 17 x 16 x 99 candidates is the likelier explanation.
+const COMPLEXITY = { token: 0, alpha: 1, shade: 2, mix: 5, wrapped: 3 };
+const INEXACT_PENALTY = 2.5;
+const gridPenalty = (i) => (i % 10 === 0 ? 0 : i % 5 === 0 ? 0.005 : 0.01);
+
+/**
+ * Finds the simplest theme-token expression for a colour, so the exported style follows the preset. Candidates:
+ * transparent, token, alpha(token, a) / multiply-alpha(token, f), lighten/darken(token, n), mix(a, b, n) (n on a 0.01
+ * grid, rounder amounts preferred), lighten/darken/mix wrapped in alpha(); each must land within
+ * COLOR_MATCH_TOLERANCE of the colour (UixColor.ToHex bytes). Ranked by complexity and exactness (see COMPLEXITY),
+ * then token role (role: 'fill' | 'border' | 'text'; preferred = tokens the element names), then a round amount.
+ * No candidate: the literal hex.
+ * Returns { expr, exact, error, complexity, tokens, literal }.
+ */
+export function matchColorExpression(c, theme, { role = 'fill', preferred = [] } = {}) {
+  const safe = { r: c.r, g: c.g, b: c.b, a: c.a };
+  for (const k of ['r', 'g', 'b', 'a']) if (!Number.isFinite(safe[k])) safe[k] = 0;
+  const target = bytesOf(safe);
+  if (target.every((b) => b === 0)) return { expr: 'transparent', exact: true, error: 0, complexity: 0, tokens: [], literal: false };
   const tok = Object.fromEntries(COLOR_KEYS.map((k) => [k, C.parseHex(theme.colors[k])]));
   const F = formatPlainFloat; // canonical expression number text, as UixColorExpression writes it
-  const alphaCandidates = (a) => [...new Set([round(a, 2), round(a, 3), F(a)].map(Number))];
-
-  for (const k of order) if (C.toHex(tok[k]) === hex) return k;
-
-  const withAlphaOf = (base, inner) => {
-    for (const a of alphaCandidates(c.a)) if (C.toHex(C.withAlpha(base, a)) === hex) return `alpha(${inner}, ${F(a)})`;
-    return null;
+  const tv = target.map((b) => b / 255);
+  let best = null;
+  const consider = (expr, col, complexity, tokens, extra = 0) => {
+    const error = byteError(bytesOf(col), target);
+    if (error > COLOR_MATCH_TOLERANCE) return;
+    const pen = tokens.reduce((m, k) => Math.max(m, tokenPenalty(k, role, preferred)), -Infinity);
+    const cost = complexity + pen + (error ? INEXACT_PENALTY : 0) + extra + error * 0.001;
+    if (!best || cost < best.cost - 1e-9) best = { expr, cost, exact: error === 0, error, complexity, tokens, literal: false };
   };
-  for (const k of order) {
-    const t = tok[k];
-    if (C.toHex6(t) !== rgb) continue;
-    if (t.a < 1 && t.a > 0) {
-      for (const f of alphaCandidates(c.a / t.a)) if (C.toHex(C.multiplyAlpha(t, f)) === hex) return `multiply-alpha(${k}, ${F(f)})`;
+  // alpha() / multiply-alpha() amounts: 2 decimals preferred, then 3, then the exact float.
+  const amounts = (a) => {
+    const out = [];
+    for (const [v, extra] of [[round(a, 2), 0], [round(a, 3), 0.01], [Number(F(a)), 0.02]]) {
+      if (Number.isFinite(v) && v >= 0 && !out.some((o) => o.v === v)) out.push({ v, extra });
     }
-    const e = withAlphaOf(t, k);
-    if (e) return e;
+    return out;
+  };
+  const wrapAlpha = (inner, col, complexity, tokens, extra) => {
+    if (toByte(col.a) === target[3]) return;
+    for (const { v, extra: e } of amounts(safe.a)) consider(`alpha(${inner}, ${F(v)})`, C.withAlpha(col, v), complexity + COMPLEXITY.wrapped, tokens, extra + e);
+  };
+  // Grid amounts i/100 around the exact solution of one channel (the one with the widest span, the most precise).
+  const gridAround = (from, span, toward) => {
+    if (Math.abs(span) < 4 / 255) return [];
+    const n = (toward - from) / span;
+    if (!(n > -0.02 && n < 1.02)) return [];
+    const out = [];
+    for (let i = Math.floor(n * 100) - 1; i <= Math.ceil(n * 100) + 1; i++) if (i >= 1 && i <= 99) out.push(i);
+    return out;
+  };
+  const widest = (spans) => spans.reduce((bi, s, i) => (Math.abs(s) > Math.abs(spans[bi]) ? i : bi), 0);
+
+  for (const k of COLOR_KEYS) consider(k, tok[k], COMPLEXITY.token, [k]);
+  for (const k of COLOR_KEYS) {
+    const t = tok[k];
+    const translucent = t.a > 0 && t.a < 1;
+    // A factor above 1 (amplifying a translucent token) is an unlikely recipe: rank it after a plain alpha().
+    if (translucent) for (const { v, extra } of amounts(safe.a / t.a)) consider(`multiply-alpha(${k}, ${F(v)})`, C.multiplyAlpha(t, v), COMPLEXITY.alpha, [k], extra + (v > 1 ? 0.05 : 0));
+    for (const { v, extra } of amounts(safe.a)) consider(`alpha(${k}, ${F(v)})`, C.withAlpha(t, v), COMPLEXITY.alpha, [k], extra + (translucent ? 0.005 : 0));
   }
-  // Pass 1: lighten/darken keeping the token's alpha; pass 2: the same wrapped in alpha() (e.g. a translucent token
-  // made opaque), so an exact unwrapped match on any token beats a wrapped one.
-  for (const wrapped of [false, true]) {
-    for (const k of order) {
-      const t = tok[k];
-      for (let i = 1; i <= 100; i++) {
-        const amount = i / 100;
-        for (const fn of ['lighten', 'darken']) {
-          const m = fn === 'lighten' ? C.lighten(t, amount) : C.darken(t, amount);
-          if (C.toHex6(m) !== rgb) continue;
-          const inner = `${fn}(${k}, ${F(amount)})`;
-          if (!wrapped && C.toHex(m) === hex) return inner;
-          const e = wrapped ? withAlphaOf(m, inner) : null;
-          if (e) return e;
-        }
+  for (const k of COLOR_KEYS) {
+    const t = tok[k];
+    const ch = [t.r, t.g, t.b];
+    for (const fn of ['lighten', 'darken']) {
+      const spans = ch.map((v) => (fn === 'lighten' ? 1 - v : -v));
+      const i0 = widest(spans);
+      for (const i of gridAround(ch[i0], spans[i0], tv[i0])) {
+        const m = fn === 'lighten' ? C.lighten(t, i / 100) : C.darken(t, i / 100);
+        const inner = `${fn}(${k}, ${F(i / 100)})`;
+        consider(inner, m, COMPLEXITY.shade, [k], gridPenalty(i));
+        wrapAlpha(inner, m, COMPLEXITY.shade, [k], gridPenalty(i));
       }
     }
   }
-  return hex;
+  for (const a of COLOR_KEYS) {
+    for (const b of COLOR_KEYS) {
+      if (a === b) continue;
+      const ta = tok[a];
+      const tb = tok[b];
+      const spans = [tb.r - ta.r, tb.g - ta.g, tb.b - ta.b];
+      const i0 = widest(spans);
+      for (const i of gridAround([ta.r, ta.g, ta.b][i0], spans[i0], tv[i0])) {
+        const m = C.mix(ta, tb, i / 100);
+        const inner = `mix(${a}, ${b}, ${F(i / 100)})`;
+        const extra = gridPenalty(i) + (i > 50 ? 0.001 : 0); // mix(a, b, 0.2) reads better than mix(b, a, 0.8)
+        consider(inner, m, COMPLEXITY.mix, [a, b], extra);
+        wrapAlpha(inner, m, COMPLEXITY.mix, [a, b], extra);
+      }
+    }
+  }
+  return best ?? { expr: C.toHex(safe), exact: true, error: 0, complexity: 0, tokens: [], literal: true };
+}
+
+/** The expression string for a colour (see matchColorExpression). */
+export function colorToExpression(c, theme, preferred = [], role = 'fill') {
+  return matchColorExpression(c, theme, { role, preferred }).expr;
 }
 
 /** Other tokens whose value equals the token the expression names (for an ambiguity note), else []. */
@@ -213,10 +304,26 @@ export function tokenTwins(expression, theme) {
   return COLOR_KEYS.filter((k) => k !== expression && C.normalizeHex(theme.colors[k]) === hex);
 }
 
-/** Tokens named by the element's modifier classes / data attributes (e.g. uix-btn--danger, data-tone="success"). */
+/**
+ * Role words in class names / data values / ARIA state that name a token without spelling it (designer
+ * abbreviations): .btn-sec -> secondary, .tag--ok -> success, .count -> danger (UixBadgeVariant.Count is danger) ...
+ */
+const TOKEN_HINTS = {
+  sec: 'secondary', second: 'secondary',
+  pri: 'primary', prim: 'primary', cta: 'primary', accent: 'primary', info: 'primary', brand: 'primary',
+  warn: 'warning', caution: 'warning',
+  err: 'danger', error: 'danger', bad: 'danger', invalid: 'danger', destructive: 'danger', delete: 'danger', count: 'danger',
+  ok: 'success', good: 'success', positive: 'success',
+  muted: 'text-muted', dim: 'text-muted',
+};
+
+/** Tokens named by the element's classes / data attributes / ARIA state (uix-btn--danger, data-tone="success", .btn-sec). */
 export function preferredTokens(el) {
   const words = [...el.classList, ...Object.values(el.dataset ?? {})].join(' ').toLowerCase();
   const named = COLOR_KEYS.filter((k) => new RegExp(`(^|[\\s_]|-)${k}($|[\\s_]|-)`).test(words));
+  const parts = words.split(/[\s_-]+/).filter(Boolean);
+  for (const w of parts) if (TOKEN_HINTS[w]) named.push(TOKEN_HINTS[w]);
+  if (el.getAttribute?.('aria-invalid') === 'true') named.push('danger');
   // A named role brings its on-colour along (uix-btn--secondary -> secondary, on-secondary).
   return [...new Set(named.flatMap((k) => [k, `on-${k}`]))].filter((k) => COLOR_KEYS.includes(k));
 }
@@ -247,26 +354,39 @@ export function splitTop(s, sep = ',') {
 
 let probeCtx = null;
 
-/** Parses a computed CSS colour into straight-alpha channels 0..1. approx = read back through a canvas. */
+/**
+ * Parses a computed CSS colour into straight-alpha channels 0..1. approx = read back through a canvas. Never returns
+ * non-finite channels: text that is not one whole colour (e.g. "rgb(...) calc(100% - 2px)") or does not parse comes
+ * back transparent with invalid: true.
+ */
 export function parseCssColor(str) {
   const s = String(str ?? '').trim().toLowerCase();
   if (!s || s === 'transparent' || s === 'none') return { ...TRANSPARENT };
+  const invalid = () => ({ ...TRANSPARENT, invalid: true });
+  // One balanced token only: "rgb(...) calc(...)" splits into two top-level tokens.
+  if (splitTop(s, 'ws').length !== 1) return invalid();
   const byte = (v) => Math.fround(Math.min(255, Math.max(0, Math.round(v))) / 255);
-  let m = /^rgba?\((.*)\)$/.exec(s);
+  const finite = (...v) => v.every(Number.isFinite);
+  let m = /^rgba?\(([^()]*)\)$/.exec(s);
   if (m) {
     const parts = m[1].split(/[\s,/]+/).filter(Boolean);
-    const ch = (p) => byte(p.endsWith('%') ? parseFloat(p) * 2.55 : parseFloat(p));
-    const a = parts[3] === undefined ? 1 : parts[3].endsWith('%') ? parseFloat(parts[3]) / 100 : parseFloat(parts[3]);
-    return { r: ch(parts[0]), g: ch(parts[1]), b: ch(parts[2]), a: Math.fround(Math.min(1, Math.max(0, a))) };
+    const num = (p) => (p === 'none' ? 0 : p.endsWith('%') ? parseFloat(p) * 2.55 : parseFloat(p));
+    const a = parts[3] === undefined ? 1 : parts[3] === 'none' ? 0 : parts[3].endsWith('%') ? parseFloat(parts[3]) / 100 : parseFloat(parts[3]);
+    const rgb = parts.slice(0, 3).map(num);
+    if (rgb.length !== 3 || !finite(...rgb, a)) return invalid();
+    return { r: byte(rgb[0]), g: byte(rgb[1]), b: byte(rgb[2]), a: Math.fround(Math.min(1, Math.max(0, a))) };
   }
-  m = /^color\(srgb\s+(.*)\)$/.exec(s);
+  m = /^color\(srgb\s+([^()]*)\)$/.exec(s);
   if (m) {
-    const parts = m[1].split(/[\s/]+/).filter(Boolean).map(parseFloat);
-    return { r: byte(parts[0] * 255), g: byte(parts[1] * 255), b: byte(parts[2] * 255), a: Math.fround(parts[3] ?? 1) };
+    const parts = m[1].split(/[\s/]+/).filter(Boolean).map((p) => (p === 'none' ? 0 : p.endsWith('%') ? parseFloat(p) / 100 : parseFloat(p)));
+    const a = parts[3] ?? 1;
+    if (parts.length < 3 || !finite(parts[0], parts[1], parts[2], a)) return invalid();
+    return { r: byte(parts[0] * 255), g: byte(parts[1] * 255), b: byte(parts[2] * 255), a: Math.fround(Math.min(1, Math.max(0, a))) };
   }
   const hex = C.tryParseHex(s);
   if (hex) return hex;
   // Other colour spaces (oklab(), color-mix() results ...): let the browser convert to 8-bit sRGB.
+  if (typeof CSS !== 'undefined' && CSS.supports && !CSS.supports('color', s)) return invalid();
   probeCtx ??= Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
   probeCtx.clearRect(0, 0, 1, 1);
   probeCtx.fillStyle = '#000';
@@ -274,6 +394,63 @@ export function parseCssColor(str) {
   probeCtx.fillRect(0, 0, 1, 1);
   const [r, g, b, a] = probeCtx.getImageData(0, 0, 1, 1).data;
   return { r: byte(r), g: byte(g), b: byte(b), a: Math.fround(a / 255), approx: true };
+}
+
+/**
+ * Evaluates a gradient stop position (number%, px, or calc() / min() / max() / clamp() over them) to px along a
+ * gradient line of the given length. Returns null when it cannot (another unit, a syntax it does not know).
+ */
+export function evalStopLength(text, lineLength) {
+  const s = String(text).trim().toLowerCase();
+  let pos = 0;
+  const ws = () => { while (pos < s.length && /\s/.test(s[pos])) pos++; };
+  const fail = () => { throw new SyntaxError(s); };
+  const primary = () => {
+    ws();
+    if (s[pos] === '(') { pos++; const v = sum(); ws(); if (s[pos] !== ')') fail(); pos++; return v; }
+    const fn = /^(calc|min|max|clamp)\(/.exec(s.slice(pos));
+    if (fn) {
+      pos += fn[0].length;
+      const args = [sum()];
+      for (ws(); s[pos] === ','; ws()) { pos++; args.push(sum()); }
+      if (s[pos] !== ')') fail();
+      pos++;
+      if (fn[1] === 'calc') { if (args.length !== 1) fail(); return args[0]; }
+      if (fn[1] === 'clamp') { if (args.length !== 3) fail(); return Math.max(args[0], Math.min(args[1], args[2])); }
+      return fn[1] === 'min' ? Math.min(...args) : Math.max(...args);
+    }
+    const m = /^([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)(%|px)?/.exec(s.slice(pos));
+    if (!m) fail();
+    pos += m[0].length;
+    const v = Number(m[1]);
+    return m[2] === '%' ? (v / 100) * lineLength : v; // unitless only appears as a calc() factor (or 0)
+  };
+  const product = () => {
+    let v = primary();
+    for (ws(); s[pos] === '*' || s[pos] === '/'; ws()) {
+      const op = s[pos++];
+      const r = primary();
+      v = op === '*' ? v * r : v / r;
+    }
+    return v;
+  };
+  const sum = () => {
+    let v = product();
+    // CSS requires whitespace around + and - inside calc(); a sign glued to a number belongs to the number.
+    for (ws(); (s[pos] === '+' || s[pos] === '-') && /\s/.test(s[pos + 1] ?? ''); ws()) {
+      const op = s[pos++];
+      const r = product();
+      v = op === '+' ? v + r : v - r;
+    }
+    return v;
+  };
+  try {
+    const v = sum();
+    ws();
+    return pos === s.length && Number.isFinite(v) ? v : null;
+  } catch {
+    return null;
+  }
 }
 
 const px = (v) => {
@@ -324,10 +501,13 @@ function mixPremul(a, b, t) {
 
 /**
  * Parses a computed linear-gradient(...) into the 2-stop form UixVisual supports: the colours CSS paints at 0%
- * and 100% of the gradient line, plus notes for whatever that loses.
+ * and 100% of the gradient line, plus notes (approximations) and lost (unsupported) for whatever that loses.
+ * A hard colour stop (two stops at one position: stripes, an underline) cannot be drawn by a 2-stop gradient
+ * (N-stop gradients: TODO-0156): the dominant region between hard stops is exported instead.
  */
 export function parseLinearGradient(text, w = 1, h = 1) {
   const notes = [];
+  const lost = [];
   const inner = text.slice(text.indexOf('(') + 1, text.lastIndexOf(')'));
   const parts = splitTop(inner);
   let angle = 180;
@@ -346,22 +526,34 @@ export function parseLinearGradient(text, w = 1, h = 1) {
   // Gradient line length (CSS): |w sin a| + |h cos a|, to turn px stop positions into fractions.
   const rad = (angle * Math.PI) / 180;
   const lineLength = Math.abs(w * Math.sin(rad)) + Math.abs(h * Math.cos(rad)) || 1;
-  const pos = (p) => (p.endsWith('%') ? parseFloat(p) / 100 : parseFloat(p) / lineLength);
-  const isPos = (p) => /^-?[\d.]+(%|px)?$/.test(p);
+  const isPos = (p) => /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?(%|px)?$/i.test(p) || /^(calc|min|max|clamp)\(/i.test(p);
+  const pos = (p) => {
+    const px = evalStopLength(p, lineLength);
+    return px === null ? null : px / lineLength;
+  };
 
   const stops = [];
   let hints = 0;
   for (const part of parts) {
+    // Tokens are whole balanced values: a colour (rgb(...), color(...), a name) or a position (12%, calc(...)).
     const tokens = splitTop(part, 'ws');
     const positions = tokens.filter(isPos);
-    const colour = tokens.filter((t) => !isPos(t)).join(' ');
-    if (!colour) { hints++; continue; }
-    const c = parseCssColor(colour);
+    const colours = tokens.filter((t) => !isPos(t));
+    if (colours.length === 0) { hints++; continue; }
+    const c = colours.length === 1 ? parseCssColor(colours[0]) : { ...TRANSPARENT, invalid: true };
+    if (c.invalid) {
+      lost.push(`unparsed colour stop "${part}" dropped`);
+      continue;
+    }
     if (positions.length === 0) stops.push({ c, p: null });
-    for (const p of positions) stops.push({ c, p: pos(p) });
+    for (const p of positions) {
+      const v = pos(p);
+      if (v === null) lost.push(`stop position "${p}" not understood; the stop was spaced evenly instead`);
+      stops.push({ c, p: v });
+    }
   }
   if (hints) notes.push('colour hints (midpoints) ignored');
-  if (stops.length === 0) return { angle, from: { ...TRANSPARENT }, to: { ...TRANSPARENT }, notes };
+  if (stops.length === 0) return { angle, from: { ...TRANSPARENT }, to: { ...TRANSPARENT }, notes, lost };
 
   // CSS stop fix-up: first defaults to 0, last to 1, gaps evenly spaced, positions never decrease.
   if (stops[0].p === null) stops[0].p = 0;
@@ -386,14 +578,40 @@ export function parseLinearGradient(text, w = 1, h = 1) {
     }
     return stops[stops.length - 1].c;
   };
+  const pct = (p) => `${round(p * 100, 1)}%`;
+  if (stops.some((s) => s.c.approx)) notes.push('a stop colour was converted to 8-bit sRGB');
+
+  // Hard stops inside the box: two stops at one position with different colours.
+  const EPS = 1e-6;
+  const hard = [];
+  for (let i = 1; i < stops.length; i++) {
+    const p = stops[i].p;
+    if (p > EPS && p < 1 - EPS && Math.abs(p - stops[i - 1].p) < EPS && C.toHex(stops[i].c) !== C.toHex(stops[i - 1].c)) {
+      if (!hard.some((x) => Math.abs(x - p) < EPS)) hard.push(p);
+    }
+  }
+  if (hard.length) {
+    const edges = [0, ...hard, 1];
+    let s0 = edges[0];
+    let s1 = edges[1];
+    for (let i = 2; i < edges.length; i++) {
+      if (edges[i] - edges[i - 1] > s1 - s0 + EPS) { s0 = edges[i - 1]; s1 = edges[i]; }
+    }
+    const from = at(Math.min(1, s0 + EPS));
+    const to = at(Math.max(0, s1 - EPS));
+    const solid = C.toHex(from) === C.toHex(to);
+    lost.push(`hard colour stop at ${hard.map(pct).join(', ')} (stripe / underline) needs an N-stop gradient (TODO-0156); `
+      + `exported only the dominant region ${pct(s0)}–${pct(s1)} as the ${solid ? 'fill' : 'gradient'}, the rest is lost`);
+    return { angle, from, to, notes, lost };
+  }
+
   const distinct = new Set(stops.map((s) => C.toHex(s.c))).size;
   if (distinct > 2) {
     notes.push(`${stops.length} colour stops; exported the colours at 0% and 100% (middle stops lost)`);
   } else if (distinct === 2 && (stops[0].p !== 0 || stops[stops.length - 1].p !== 1)) {
-    notes.push(`stops at ${round(stops[0].p * 100, 1)}% / ${round(stops[stops.length - 1].p * 100, 1)}% stretched to 0% / 100%`);
+    notes.push(`stops at ${pct(stops[0].p)} / ${pct(stops[stops.length - 1].p)} stretched to 0% / 100%`);
   }
-  if (stops.some((s) => s.c.approx)) notes.push('a stop colour was converted to 8-bit sRGB');
-  return { angle, from: at(0), to: at(1), notes };
+  return { angle, from: at(0), to: at(1), notes, lost };
 }
 
 /** Parses a computed box-shadow list: [{ inset, x, y, blur, spread, color }]. */
@@ -546,16 +764,23 @@ function snapshot(el) {
  * Returns { states: { normal, hover, active, disabled }, stripped: [markers removed for the capture] }.
  */
 export function captureStates(el) {
+  // Freeze motion: a global !important rule (covers pseudo-elements) plus inline !important on the element, its
+  // ancestors and descendants: an author `transition: ... !important` outranks the global rule by specificity, but
+  // nothing outranks an inline !important declaration.
   const freeze = document.createElement('style');
   freeze.textContent = '*, *::before, *::after { transition: none !important; animation: none !important; }';
   document.head.appendChild(freeze);
+  const unfreezeInline = freezeInline(el);
   const restoreRules = neutralizeDynamicPseudos();
   const marks = stripStateMarkers(el);
   const states = {};
   try {
     for (const state of STATES) {
       const undo = applyState(el, state);
-      try { states[state] = snapshot(el); } finally { undo(); }
+      try {
+        settleAnimations(el);
+        states[state] = snapshot(el);
+      } finally { undo(); }
     }
   } finally {
     marks.restore();
@@ -563,9 +788,42 @@ export function captureStates(el) {
     // Recompute styles while transitions are still frozen, so nothing animates back from the last forced state.
     void document.documentElement.offsetWidth;
     getComputedStyle(el).opacity;
+    settleAnimations(el);
+    unfreezeInline();
     freeze.remove();
   }
   return { states, stripped: marks.stripped };
+}
+
+/** Inline `transition / animation: none !important` on el, its ancestors and descendants; returns the undo. */
+function freezeInline(el) {
+  const nodes = [...el.querySelectorAll('*')];
+  for (let n = el; n instanceof Element; n = n.parentElement) nodes.push(n);
+  const saved = [];
+  for (const n of nodes) {
+    if (!n.style) continue;
+    saved.push([n, n.getAttribute('style')]);
+    n.style.setProperty('transition', 'none', 'important');
+    n.style.setProperty('animation', 'none', 'important');
+  }
+  return () => {
+    for (const [n, s] of saved) if (s === null) n.removeAttribute('style'); else n.setAttribute('style', s);
+  };
+}
+
+/**
+ * Jumps any CSS transition still running on el's subtree or ancestors to its end value (belt and braces for the
+ * inline freeze; CSS animations are already removed by animation: none).
+ */
+function settleAnimations(el) {
+  if (typeof el.getAnimations !== 'function' || typeof CSSTransition === 'undefined') return;
+  const anims = el.getAnimations({ subtree: true });
+  for (let n = el.parentElement; n; n = n.parentElement) anims.push(...n.getAnimations());
+  for (const a of anims) {
+    if (a instanceof CSSTransition) {
+      try { a.finish(); } catch { a.cancel(); }
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -612,6 +870,7 @@ export function mapSnapshot(snap, theme, report) {
   if (linear.length) {
     const g = parseLinearGradient(linear[0], w, h);
     g.notes.forEach((n) => report('background-image', 'approximated', n));
+    g.lost.forEach((n) => report('background-image', 'unsupported', n));
     v.gradientAngle = round(g.angle, 2);
     v.fillFrom = g.from;
     v.fillTo = g.to;
@@ -674,13 +933,34 @@ export function mapSnapshot(snap, theme, report) {
   v.radius = round(radius);
   v.radiusIsPill = radius > 0 && w > 0 && h > 0 && radius >= Math.min(w, h) / 2 - 0.01;
 
-  // ---- shadow: one outer drop shadow, as an elevation level ----
+  // ---- shadow: one outer drop shadow, as an elevation level; rings (0 0 0 Npx) as the border ----
   const shadows = parseBoxShadows(snap['box-shadow']).filter((s) => s.color.a > 0 && (s.blur || s.x || s.y || s.spread));
   const inset = shadows.filter((s) => s.inset);
-  const outer = shadows.filter((s) => !s.inset);
+  const outerAll = shadows.filter((s) => !s.inset);
   if (inset.length) report('box-shadow', 'unsupported', `${inset.length} inset shadow(s) not exported`);
-  if (outer.length > 1) report('box-shadow', 'approximated', `${outer.length} outer shadows; only the first one exported`);
-  const sh = outer[0];
+  // A zero-offset, zero-blur, spread-only layer is a solid ring around the box (a border drawn outside), not depth.
+  const isRing = (s) => !s.x && !s.y && !s.blur && s.spread > 0;
+  const rings = outerAll.filter(isRing);
+  const outer = outerAll.filter((s) => !isRing(s));
+  const ringText = (s) => `0 0 0 ${round(s.spread)}px ${C.toHex(s.color)}`;
+  if (rings.length) {
+    const [ring, ...rest] = rings;
+    if (!visible.length) {
+      v.borderWidth = round(ring.spread);
+      v.borderColor = ring.color;
+      report('box-shadow', 'approximated', `ring shadow ${ringText(ring)} exported as a ${round(ring.spread)}px border (drawn inside the box, the ring paints outside it)`);
+    } else {
+      report('box-shadow', 'unsupported', `ring shadow ${ringText(ring)} not exported (the element already has a border; UixVisual has one)`);
+    }
+    rest.forEach((s) => report('box-shadow', 'unsupported', `ring shadow ${ringText(s)} not exported (only one ring maps to the border)`));
+  }
+  // Elevation from the layer with the most depth (largest blur, then offset); the others are dropped.
+  const depth = (s) => s.blur + Math.abs(s.y) + Math.abs(s.x);
+  const sh = outer.reduce((a, b) => (!a || depth(b) > depth(a) ? b : a), null) ?? undefined;
+  if (outer.length > 1) {
+    const dropped = outer.filter((s) => s !== sh).map((s) => `${round(s.x)}px ${round(s.y)}px ${round(s.blur)}px ${round(s.spread)}px`);
+    report('box-shadow', 'approximated', `${outer.length} outer shadows; only the deepest (0 ${round(sh.y)}px ${round(sh.blur)}px) exported, dropped ${dropped.join('; ')}`);
+  }
   const fit = fitElevation(sh, theme);
   v.elevation = fit.level;
   if (sh) {
@@ -734,20 +1014,70 @@ export function mapSnapshot(snap, theme, report) {
   }
   for (const k of ['fillFrom', 'fillTo', 'borderColor', 'textColor']) {
     if (v[k].approx) report(k, 'approximated', 'colour converted to 8-bit sRGB');
+    if (v[k].invalid) report(k, 'unsupported', 'computed colour could not be parsed; exported transparent');
   }
   return v;
 }
 
-/** UixVisual values -> the JSON object of one state (colours as expressions, radius as a token when it matches). */
-export function visualToSpec(v, theme, preferred = [], report = () => {}) {
-  // Role defaults break ties between equal tokens (text vs on-secondary are both #fafafa in the dark theme).
-  const ROLE = { fill: [], border: ['border'], text: ['text', 'text-muted'] };
+/**
+ * True when the element paints text of its own: a non-blank text node in a rendered descendant, a text-like
+ * input's value / placeholder, or ::before / ::after text content. Text-less controls (a checkbox box, a switch
+ * track, a slider thumb) only inherit the browser's default colour, which says nothing about the design.
+ */
+export function hasRenderedText(el) {
+  if (el instanceof HTMLInputElement) {
+    if (['checkbox', 'radio', 'range', 'color', 'file', 'hidden', 'image'].includes(el.type)) return false;
+    return !!(el.value || el.placeholder);
+  }
+  if (el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) return true;
+  const textContent = (node, p) => {
+    const c = getComputedStyle(node, p).content;
+    return /^(".*\S.*"|'.*\S.*')$/.test(c) || /\b(counter|counters|attr)\(/.test(c);
+  };
+  if (textContent(el, '::before') || textContent(el, '::after')) return true;
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (!n.data.trim()) continue;
+    const parent = n.parentElement;
+    if (!parent || parent.getClientRects().length === 0) continue;
+    if (getComputedStyle(parent).visibility !== 'hidden') return true;
+  }
+  return false;
+}
+
+/**
+ * The text-colour token a text-less control uses in C#: thumbs / handles text-muted (UixFormStyles.SliderThumb),
+ * everything else text (checkbox / radio / switch TextColor = Text, the label colour).
+ */
+export function textlessTextToken(el) {
+  const words = [...el.classList, ...Object.values(el.dataset ?? {})].join(' ').toLowerCase();
+  return /(^|[\s_-])(thumb|handle|knob|slider)($|[\s_-])/.test(words) ? 'text-muted' : 'text';
+}
+
+/**
+ * UixVisual values -> the JSON object of one state (colours as expressions, radius as a token when it matches).
+ * options.textless: the element paints no text of its own; { omit: true } leaves text-color out (the base class
+ * supplies it), { token } exports that role token instead of the meaningless computed colour.
+ */
+export function visualToSpec(v, theme, preferred = [], report = () => {}, { textless = null } = {}) {
   const col = (c, role, property) => {
-    const wanted = [...preferred, ...ROLE[role]];
-    const expr = colorToExpression(c, theme, wanted);
-    const twins = wanted.includes(expr) ? [] : tokenTwins(expr, theme);
-    if (twins.length) report(property, 'info', `"${expr}" has the same value as ${twins.join(', ')} in this theme; check the token is the intended one`);
-    return expr;
+    const m = matchColorExpression(c, theme, { role, preferred });
+    if (m.literal) {
+      report(property, 'info', `no theme-token expression within ${COLOR_MATCH_TOLERANCE}/255 of ${m.expr}; exported as a literal (does not follow other presets)`);
+    } else if (m.complexity > 0) {
+      report(property, 'info', `"${m.expr}" derived from the theme token${m.tokens.length > 1 ? 's' : ''} ${m.tokens.join(', ')}${m.exact ? '' : ` (within ${m.error}/255 of the computed colour: browser and C# round differently)`}`);
+    } else if (!m.exact) {
+      report(property, 'info', `"${m.expr}" matched within ${m.error}/255 of the computed colour (browser and C# round differently)`);
+    }
+    // Every ambiguity, also when the role default won: another token has the same value in this theme only.
+    for (const k of m.tokens) {
+      const twins = tokenTwins(k, theme);
+      if (!twins.length) continue;
+      const why = preferred.includes(k) ? 'the element\'s class / data hint'
+        : (TOKEN_ROLES[role] ?? []).includes(k) ? `the ${role} role default` : `token-role ranking for ${role}`;
+      report(property, 'info', `"${k}" has the same value as ${twins.join(', ')} in this theme; picked by ${why}, check it is the intended token`);
+    }
+    return m.expr;
   };
   const spec = {};
   const from = col(v.fillFrom, 'fill', STYLE_FIELDS.fillFrom);
@@ -760,7 +1090,14 @@ export function visualToSpec(v, theme, preferred = [], report = () => {}) {
   spec[STYLE_FIELDS.gradientAngle] = v.gradientAngle;
   spec[STYLE_FIELDS.borderColor] = col(v.borderColor, 'border', STYLE_FIELDS.borderColor);
   spec[STYLE_FIELDS.borderWidth] = v.borderWidth;
-  spec[STYLE_FIELDS.textColor] = col(v.textColor, 'text', STYLE_FIELDS.textColor);
+  if (textless?.omit) {
+    report(STYLE_FIELDS.textColor, 'info', `the element paints no text; text-color omitted so the base class supplies it (the computed ${C.toHex(v.textColor)} is only the inherited default)`);
+  } else if (textless?.token) {
+    spec[STYLE_FIELDS.textColor] = textless.token;
+    report(STYLE_FIELDS.textColor, 'info', `the element paints no text; exported the role default "${textless.token}" instead of the inherited ${C.toHex(v.textColor)} (set a base class to inherit its text colour instead)`);
+  } else {
+    spec[STYLE_FIELDS.textColor] = col(v.textColor, 'text', STYLE_FIELDS.textColor);
+  }
   const exactToken = v.radius === 0 ? 'none'
     : ['sm', 'md', 'lg', 'full'].find((k) => Math.abs(theme.radii[k] - v.radius) < 0.001);
   const radiusToken = exactToken ?? (v.radiusIsPill ? 'full' : null);
@@ -786,7 +1123,8 @@ export function specToCss(spec, theme) {
     // padding-box origin would repeat the gradient tile under a translucent border.
     background: `linear-gradient(${spec[STYLE_FIELDS.gradientAngle]}deg, ${col(from)}, ${col(to)}) border-box`,
     border: `${spec[STYLE_FIELDS.borderWidth]}px solid ${col(spec[STYLE_FIELDS.borderColor])}`,
-    color: col(spec[STYLE_FIELDS.textColor]),
+    // No text-color (a text-less control with a base class): the preview shows the theme text colour.
+    color: col(spec[STYLE_FIELDS.textColor] ?? 'text'),
     borderRadius: `${Math.min(radius, 9999)}px`,
     boxShadow: shadowCss(theme, spec[STYLE_FIELDS.elevation]),
     translate: `0 ${spec[STYLE_FIELDS.offsetY]}px`,
@@ -801,8 +1139,10 @@ export function specToCss(spec, theme) {
 export function exportElementStyle(el, theme, { name, base } = {}) {
   const capture = captureStates(el);
   const preferred = preferredTokens(el);
+  const textless = hasRenderedText(el) ? null : base ? { omit: true } : { token: textlessTextToken(el) };
   const entries = new Map();
   const states = {};
+  const reporters = {};
   for (const state of STATES) {
     const snap = capture.states[state];
     const report = (property, kind, message) => {
@@ -811,8 +1151,10 @@ export function exportElementStyle(el, theme, { name, base } = {}) {
       if (!e.states.includes(state)) e.states.push(state);
       entries.set(key, e);
     };
-    states[state] = visualToSpec(mapSnapshot(snap, theme, report), theme, preferred, report);
+    reporters[state] = report;
+    states[state] = visualToSpec(mapSnapshot(snap, theme, report), theme, preferred, report, { textless });
   }
+  noteShadeDirection(states, reporters);
   const info = [];
   if (capture.stripped.length) {
     info.push({ states: [], property: 'element', kind: 'info', message: `state markers ${capture.stripped.join(', ')} removed for the capture` });
@@ -835,6 +1177,28 @@ export function exportElementStyle(el, theme, { name, base } = {}) {
   return { doc, report };
 }
 
+/**
+ * Hover / active fills exported as lighten() / darken() of the normal fill bake one direction into the document,
+ * while built-in C# classes can pick it per theme (UixButtonStyles.HoverDarkens: the primary hover darkens in the
+ * dark preset and lightens in others). The format cannot express that rule, so say so.
+ */
+function noteShadeDirection(states, reporters) {
+  const fills = (spec) => [spec[STYLE_KEYS.fill] ?? spec[STYLE_FIELDS.fillFrom], spec[STYLE_KEYS.fill] ?? spec[STYLE_FIELDS.fillTo]];
+  // The token the normal fill is built on: a plain token, or lighten / darken of one (a gradient's ends).
+  const baseToken = (expr) => (COLOR_KEYS.includes(expr) ? expr : /^(?:lighten|darken)\(([\w-]+), [\d.]+\)$/.exec(expr ?? '')?.[1]);
+  const base = fills(states.normal);
+  for (const state of ['hover', 'active']) {
+    const shaded = [];
+    fills(states[state]).forEach((expr, i) => {
+      const m = /(lighten|darken)\(([\w-]+), [\d.]+\)/.exec(expr ?? '');
+      if (m && expr !== base[i] && m[2] === baseToken(base[i]) && !shaded.includes(expr)) shaded.push(expr);
+    });
+    if (shaded.length) {
+      reporters[state](STYLE_KEYS.fill, 'info', `${shaded.map((e) => `"${e}"`).join(' / ')} shades the normal fill in one fixed direction in every theme; built-in classes may pick lighten or darken per theme (UixButtonStyles.HoverDarkens: the primary hover darkens in the dark preset, lightens in others), so check this state under other presets`);
+    }
+  }
+}
+
 export function serializeStyleDocument(doc) {
   return JSON.stringify(doc, null, 2);
 }
@@ -844,8 +1208,12 @@ export function describeElement(el) {
   return `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${cls}`;
 }
 
-/** custom.{block}.{modifier} from BEM classes, e.g. uix-btn uix-btn--danger -> custom.btn.danger. */
+/**
+ * The registered C# style class when the element names it (data-uix-style="slot.tag": exports restyle that class directly),
+ * else custom.{block}.{modifier} from BEM classes, e.g. uix-btn uix-btn--danger -> custom.btn.danger.
+ */
 export function defaultStyleName(el) {
+  if (el.dataset?.uixStyle) return el.dataset.uixStyle;
   const classes = [...el.classList];
   const block = classes.find((c) => /^uix-[a-z0-9-]+$/.test(c) && !c.includes('--'));
   const SIZES = ['xs', 'sm', 'md', 'lg', 'xl'];

@@ -62,24 +62,74 @@
     },
     {
       "states": [
-        "hover"
+        "normal",
+        "disabled"
       ],
       "property": "fill-from",
       "kind": "info",
-      "message": "\"surface-raised\" has the same value as secondary in this theme; check the token is the intended one"
+      "message": "\"alpha(surface-raised, 0)\" derived from the theme token surface-raised"
     },
     {
       "states": [
-        "hover"
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"surface-raised\" has the same value as secondary in this theme; picked by the fill role default, check it is the intended token"
+    },
+    {
+      "states": [
+        "normal",
+        "disabled"
       ],
       "property": "fill-to",
       "kind": "info",
-      "message": "\"surface-raised\" has the same value as secondary in this theme; check the token is the intended one"
+      "message": "\"alpha(surface-raised, 0)\" derived from the theme token surface-raised"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"surface-raised\" has the same value as secondary in this theme; picked by the fill role default, check it is the intended token"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active"
+      ],
+      "property": "text-color",
+      "kind": "info",
+      "message": "\"text\" has the same value as on-secondary in this theme; picked by the text role default, check it is the intended token"
+    },
+    {
+      "states": [
+        "active"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"darken(surface-raised, 0.2)\" derived from the theme token surface-raised"
+    },
+    {
+      "states": [
+        "active"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"darken(surface-raised, 0.2)\" derived from the theme token surface-raised"
     }
   ],
   "source": {
     "element": "button.uix-btn.uix-btn--ghost.uix-btn--md",
     "theme": "dark",
-    "exported": "2026-12-05T03:06:29.400Z"
+    "exported": "2026-12-05T04:49:01.955Z"
   }
 }

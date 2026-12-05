@@ -1,0 +1,93 @@
+{
+  "format": "betteruix-style",
+  "version": 1,
+  "name": "k-btn-sec",
+  "states": {
+    "normal": {
+      "fill": "secondary",
+      "gradient-angle": 180,
+      "border-color": "alpha(border, 0.6)",
+      "border-width": 1,
+      "text-color": "on-secondary",
+      "radius": "md",
+      "elevation": 1,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "hover": {
+      "fill": "lighten(secondary, 0.08)",
+      "gradient-angle": 180,
+      "border-color": "alpha(border, 0.6)",
+      "border-width": 1,
+      "text-color": "on-secondary",
+      "radius": "md",
+      "elevation": 1,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "active": {
+      "fill": "surface-raised",
+      "gradient-angle": 180,
+      "border-color": "alpha(border, 0.6)",
+      "border-width": 1,
+      "text-color": "on-secondary",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 1,
+      "opacity": 1
+    },
+    "disabled": {
+      "fill": "secondary",
+      "gradient-angle": 180,
+      "border-color": "alpha(border, 0.6)",
+      "border-width": 1,
+      "text-color": "on-secondary",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 0.5
+    }
+  },
+  "report": [
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "border-color",
+      "kind": "info",
+      "message": "\"alpha(border, 0.6)\" derived from the theme token border"
+    },
+    {
+      "states": [
+        "hover"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"lighten(secondary, 0.08)\" derived from the theme token secondary"
+    },
+    {
+      "states": [
+        "hover"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"lighten(secondary, 0.08)\" derived from the theme token secondary"
+    },
+    {
+      "states": [
+        "hover"
+      ],
+      "property": "fill",
+      "kind": "info",
+      "message": "\"lighten(secondary, 0.08)\" shades the normal fill in one fixed direction in every theme; built-in classes may pick lighten or darken per theme (UixButtonStyles.HoverDarkens: the primary hover darkens in the dark preset, lightens in others), so check this state under other presets"
+    }
+  ],
+  "source": {
+    "element": "button.k-btn-sec",
+    "theme": "grave-moss",
+    "exported": "2026-12-05T04:49:35.920Z"
+  }
+}

@@ -25,12 +25,16 @@ public class UixIconView : UixElement
 {
     private readonly UixIconTexture texture;
     private readonly float size;
+    private readonly bool usesClassColor;
     private UixIcon icon;
     private bool composed;
 
-    public UixIconView(ICoreClientAPI capi, UixIcon icon, ElementBounds bounds, float size = 16f, UixIconTone tone = UixIconTone.Muted)
-        : base(capi, bounds, UixSelectionStyles.NavClass)
+    /// <param name="styleClass">When set, the icon takes this style class's text colour (e.g. <c>currency</c>) instead of <paramref name="tone"/>.</param>
+    public UixIconView(ICoreClientAPI capi, UixIcon icon, ElementBounds bounds, float size = 16f, UixIconTone tone = UixIconTone.Muted,
+        string? styleClass = null)
+        : base(capi, bounds, styleClass ?? UixSelectionStyles.NavClass)
     {
+        usesClassColor = styleClass is not null;
         this.icon = icon;
         this.size = Math.Max(1f, size);
         Tone = tone;
@@ -89,7 +93,8 @@ public class UixIconView : UixElement
     protected override void RenderElement(float deltaTime, UixVisual visual, UixRuntime runtime)
     {
         UixRect r = LayoutRect;
-        texture.RenderCentered(r.CenterX, r.CenterY, ColorOf(Tone, runtime.Theme.Colors).MultiplyAlpha(visual.Opacity), ZDepth);
+        UixColor color = usesClassColor ? visual.TextColor : ColorOf(Tone, runtime.Theme.Colors);
+        texture.RenderCentered(r.CenterX, r.CenterY, color.MultiplyAlpha(visual.Opacity), ZDepth);
     }
 
     public override void Dispose()

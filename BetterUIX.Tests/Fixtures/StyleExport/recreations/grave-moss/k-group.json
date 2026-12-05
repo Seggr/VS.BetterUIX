@@ -1,0 +1,91 @@
+{
+  "format": "betteruix-style",
+  "version": 1,
+  "name": "k-group",
+  "states": {
+    "normal": {
+      "fill": "alpha(surface-raised, 0.55)",
+      "gradient-angle": 180,
+      "border-color": "alpha(border, 0.7)",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "hover": {
+      "fill": "alpha(surface-raised, 0.55)",
+      "gradient-angle": 180,
+      "border-color": "alpha(border, 0.7)",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "active": {
+      "fill": "alpha(surface-raised, 0.55)",
+      "gradient-angle": 180,
+      "border-color": "alpha(border, 0.7)",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "disabled": {
+      "fill": "alpha(surface-raised, 0.55)",
+      "gradient-angle": 180,
+      "border-color": "alpha(border, 0.7)",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 0.5
+    }
+  },
+  "report": [
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"alpha(surface-raised, 0.55)\" derived from the theme token surface-raised"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"alpha(surface-raised, 0.55)\" derived from the theme token surface-raised"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "border-color",
+      "kind": "info",
+      "message": "\"alpha(border, 0.7)\" derived from the theme token border"
+    }
+  ],
+  "source": {
+    "element": "fieldset.k-group",
+    "theme": "grave-moss",
+    "exported": "2026-12-05T04:49:36.774Z"
+  }
+}

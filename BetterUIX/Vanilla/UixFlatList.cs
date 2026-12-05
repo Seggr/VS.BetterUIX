@@ -65,7 +65,8 @@ internal sealed class UixFlatList : GuiElementFlatList
         float scale = RuntimeEnv.GUIScale;
         int mouseX = api.Input.MouseX;
         int mouseY = api.Input.MouseY;
-        bool inside = Bounds.ParentBounds.PointInside(mouseX, mouseY);
+        // A BetterUIX popup over the list (the handbook's item category dropdown) owns the pointer there.
+        bool inside = Bounds.ParentBounds.PointInside(mouseX, mouseY) && !UixPopups.IsBlocked(this, mouseX, mouseY);
         double offset = insideBounds.absY;
         double step = UixFlatListLayout.RowStep(unscaledCellHeight, unscaledCellSpacing, scale);
         double cellHeight = GuiElement.scaled(unscaledCellHeight);
@@ -111,6 +112,22 @@ internal sealed class UixFlatList : GuiElementFlatList
         {
             lastVisibleCount = visible;
             VisibleCountChanged?.Invoke(visible);
+        }
+    }
+
+    public override void OnMouseDownOnElement(ICoreClientAPI api, MouseEvent args)
+    {
+        if (!UixPopups.IsBlocked(this, args.X, args.Y))
+        {
+            base.OnMouseDownOnElement(api, args);
+        }
+    }
+
+    public override void OnMouseUpOnElement(ICoreClientAPI api, MouseEvent args)
+    {
+        if (!UixPopups.IsBlocked(this, args.X, args.Y))
+        {
+            base.OnMouseUpOnElement(api, args);
         }
     }
 

@@ -1,0 +1,113 @@
+{
+  "format": "betteruix-style",
+  "version": 1,
+  "name": "k-tag-ok",
+  "states": {
+    "normal": {
+      "fill": "alpha(success, 0.18)",
+      "gradient-angle": 180,
+      "border-color": "alpha(success, 0.45)",
+      "border-width": 1,
+      "text-color": "lighten(success, 0.35)",
+      "radius": "full",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "hover": {
+      "fill": "alpha(success, 0.18)",
+      "gradient-angle": 180,
+      "border-color": "alpha(success, 0.45)",
+      "border-width": 1,
+      "text-color": "lighten(success, 0.35)",
+      "radius": "full",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "active": {
+      "fill": "alpha(success, 0.18)",
+      "gradient-angle": 180,
+      "border-color": "alpha(success, 0.45)",
+      "border-width": 1,
+      "text-color": "lighten(success, 0.35)",
+      "radius": "full",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "disabled": {
+      "fill": "alpha(success, 0.18)",
+      "gradient-angle": 180,
+      "border-color": "alpha(success, 0.45)",
+      "border-width": 1,
+      "text-color": "lighten(success, 0.35)",
+      "radius": "full",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 0.5
+    }
+  },
+  "report": [
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"alpha(success, 0.18)\" derived from the theme token success"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"alpha(success, 0.18)\" derived from the theme token success"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "border-color",
+      "kind": "info",
+      "message": "\"alpha(success, 0.45)\" derived from the theme token success"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "text-color",
+      "kind": "info",
+      "message": "\"lighten(success, 0.35)\" derived from the theme token success"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "radius",
+      "kind": "info",
+      "message": "999px radius fully rounds this element, so it was exported as \"full\" (a pill at any size)"
+    }
+  ],
+  "source": {
+    "element": "span.k-tag.k-tag--ok",
+    "theme": "rustbound",
+    "exported": "2026-12-05T04:49:31.738Z"
+  }
+}

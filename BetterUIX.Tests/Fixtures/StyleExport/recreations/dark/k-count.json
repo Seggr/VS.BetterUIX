@@ -1,0 +1,91 @@
+{
+  "format": "betteruix-style",
+  "version": 1,
+  "name": "k-count",
+  "states": {
+    "normal": {
+      "fill": "danger",
+      "gradient-angle": 180,
+      "border-color": "surface-raised",
+      "border-width": 2,
+      "text-color": "on-danger",
+      "radius": "full",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "hover": {
+      "fill": "danger",
+      "gradient-angle": 180,
+      "border-color": "surface-raised",
+      "border-width": 2,
+      "text-color": "on-danger",
+      "radius": "full",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "active": {
+      "fill": "danger",
+      "gradient-angle": 180,
+      "border-color": "surface-raised",
+      "border-width": 2,
+      "text-color": "on-danger",
+      "radius": "full",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "disabled": {
+      "fill": "danger",
+      "gradient-angle": 180,
+      "border-color": "surface-raised",
+      "border-width": 2,
+      "text-color": "on-danger",
+      "radius": "full",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 0.5
+    }
+  },
+  "report": [
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "box-shadow",
+      "kind": "approximated",
+      "message": "ring shadow 0 0 0 2px #27272a exported as a 2px border (drawn inside the box, the ring paints outside it)"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "border-color",
+      "kind": "info",
+      "message": "\"surface-raised\" has the same value as secondary in this theme; picked by token-role ranking for border, check it is the intended token"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "text-color",
+      "kind": "info",
+      "message": "\"on-danger\" has the same value as on-primary in this theme; picked by the element's class / data hint, check it is the intended token"
+    }
+  ],
+  "source": {
+    "element": "span.k-count",
+    "theme": "dark",
+    "exported": "2026-12-05T04:49:21.021Z"
+  }
+}

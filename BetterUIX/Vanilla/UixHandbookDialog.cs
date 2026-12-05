@@ -29,6 +29,29 @@ internal readonly record struct HandbookOrigin(double X, double Y, string Suffix
     public string Key(string key) => key + Suffix;
 }
 
+/// <summary>
+/// The overview's item category filter (<see cref="UixHandbookCategoryFilter"/>) of one converted handbook: the selected creative
+/// tab code (null = all; remembered in the client setting <see cref="UixHandbookCategoryFilter.SettingKey"/>, kept across theme
+/// recomposes) and the cached dropdown categories (rebuilt when the handbook's page list changes).
+/// </summary>
+internal sealed class HandbookItemFilter
+{
+    public string? Code;
+
+    /// <summary>Whether <see cref="Code"/> was read from the client settings.</summary>
+    public bool SettingRead;
+
+    public IReadOnlyList<UixHandbookCategory> Options = Array.Empty<UixHandbookCategory>();
+
+    /// <summary>The page list (and its count) <see cref="Options"/> was built from; null = not built from loaded pages.</summary>
+    public object? OptionsSource;
+
+    public int OptionsSourceCount = -1;
+}
+
+/// <summary>The item category dropdown of the overview: its options ("All categories" first), selection and handler.</summary>
+internal sealed record HandbookCategoryContent(IReadOnlyList<UixSelectOption> Options, int SelectedIndex, Action<int> OnChanged, bool Enabled);
+
 /// <summary>The callbacks and values the handbook frame needs (the dialog's private handlers, or the showcase's reporters).</summary>
 internal sealed record HandbookFrameContent(
     IReadOnlyList<UixTabItem> Tabs,
@@ -41,7 +64,8 @@ internal sealed record HandbookFrameContent(
 
 /// <summary>
 /// Composes the BetterUIX survival handbook (batch 6a, tier C) in place of vanilla's <c>GuiDialogHandbook.initOverviewGui</c> and
-/// <c>initDetailGui</c> (called by <see cref="HandbookDialogPatch"/> for the exact type <see cref="GuiDialogSurvivalHandbook"/>).
+/// <c>initDetailGui</c> (called by <see cref="HandbookDialogPatch"/> for the exact types <see cref="GuiDialogSurvivalHandbook"/> and
+/// <see cref="GuiDialogCommandHandbook"/>).
 /// Both composers keep vanilla's names (<c>handbook-overview</c>, <c>handbook-detail</c>) and are written to the dialog's protected
 /// <c>overviewGui</c> / <c>detailViewGui</c> fields (vanilla's <c>OnRenderGUI</c> swaps <c>SingleComposer</c> between them every
 /// frame). Every key vanilla reads back keeps a compatible element: <c>backButton</c> = <see cref="UixTextButton"/> (a
@@ -73,6 +97,7 @@ internal static class UixHandbookDialog
     public const string DetailBackKey = "betteruix-back";
     public const string OverviewKey = "betteruix-overview";
     public const string CloseKey = "betteruix-close";
+    public const string CategoryKey = "betteruix-itemcategory";
 
     private static readonly Type H = typeof(GuiDialogHandbook);
 
@@ -99,6 +124,13 @@ internal static class UixHandbookDialog
     private static readonly MethodInfo? OverviewScrollMethod = AccessTools.Method(H, "OnNewScrollbarvalueOverviewPage", new[] { typeof(float) });
     private static readonly MethodInfo? DetailScrollMethod = AccessTools.Method(H, "OnNewScrollbarvalueDetailPage", new[] { typeof(float) });
 
+    // Optional (the item category filter only: without them the dropdown offers just "All categories").
+    private static readonly FieldInfo? AllPagesField = AccessTools.Field(H, "allHandbookPages");
+    private static readonly FieldInfo? LoadingField = AccessTools.Field(H, "loadingPagesAsync");
+
+    /// <summary>Vanilla's tab + search filter (public); the item category filter is applied in a postfix.</summary>
+    public static readonly MethodInfo FilterItemsMethod = typeof(GuiDialogHandbook).GetMethod(nameof(GuiDialogHandbook.FilterItems), Type.EmptyTypes)!;
+
     /// <summary>The first vanilla member that was not found (patch not applied), or null.</summary>
     public static string? MissingMember()
     {
@@ -122,8 +154,11 @@ internal static class UixHandbookDialog
 
     // ---------- the dialog ----------
 
-    /// <summary>Replaces <c>initOverviewGui</c>: builds <c>handbook-overview</c> with the same side effects on the dialog's state.</summary>
-    public static void ComposeOverview(GuiDialogHandbook dialog, ICoreClientAPI capi, Action<Exception> log)
+    /// <summary>
+    /// Replaces <c>initOverviewGui</c>: builds <c>handbook-overview</c> with the same side effects on the dialog's state. Without a
+    /// <paramref name="filter"/> (the command handbook) the overview has no item category dropdown.
+    /// </summary>
+    public static void ComposeOverview(GuiDialogHandbook dialog, ICoreClientAPI capi, Action<Exception> log, HandbookItemFilter? filter)
     {
         UixTheme theme = UixMachineDialogs.Theme();
         UixHandbookGeometry g = Geometry(dialog, theme);
@@ -137,9 +172,10 @@ internal static class UixHandbookDialog
         OverviewField!.SetValue(dialog, composer);
         HandbookFrameContent frame = Frame(dialog, capi, tabs, curTab, detail: false);
         AddFrame(composer, g, HandbookOrigin.Dialog, frame, theme);
+        HandbookCategoryContent? category = filter is null ? null : CategoryContent(dialog, capi, filter);
         UixSearchInput search = AddOverviewContent(composer, capi, g, HandbookOrigin.Dialog, searchText,
             Bind<Action<string>>(dialog, SearchChangedMethod!), shown, Bind<Action<int>>(dialog, ListClickMethod!),
-            Bind<Action<float>>(dialog, OverviewScrollMethod!), Bind<ActionConsumable>(dialog, CloseMethod!), theme, frame.OnBack);
+            Bind<Action<float>>(dialog, OverviewScrollMethod!), Bind<ActionConsumable>(dialog, CloseMethod!), theme, frame.OnBack, category);
         composer.Compose();
 
         GuiElementFlatList list = composer.GetFlatList(ListKey);
@@ -148,8 +184,130 @@ internal static class UixHandbookDialog
         {
             dialog.currentCatgoryCode = (tabs[curTab] as HandbookTab)?.CategoryCode;
         }
+        SyncCategoryEnabled(composer, dialog);
         composer.FocusElement(search.Editor.TabIndex);
     }
+
+    /// <summary>
+    /// The item category dropdown for the overview being composed: the categories of the loaded item pages (cached per page
+    /// list), the remembered selection (dropped when the loaded pages no longer offer it; kept while they are still loading) and
+    /// the handler (remember, re-filter, scroll to the top).
+    /// </summary>
+    private static HandbookCategoryContent CategoryContent(GuiDialogHandbook dialog, ICoreClientAPI capi, HandbookItemFilter filter)
+    {
+        if (!filter.SettingRead)
+        {
+            filter.SettingRead = true;
+            string? saved = capi.Settings.String[UixHandbookCategoryFilter.SettingKey];
+            filter.Code = string.IsNullOrWhiteSpace(saved) ? null : saved;
+        }
+        List<GuiHandbookPage>? pages = LoadingField?.GetValue(dialog) is false ? AllPagesField?.GetValue(dialog) as List<GuiHandbookPage> : null;
+        bool loaded = pages is not null;
+        if (!loaded || !ReferenceEquals(filter.OptionsSource, pages) || filter.OptionsSourceCount != pages!.Count)
+        {
+            IEnumerable<string?> codes = pages?.Where(p => p is GuiHandbookItemStackPage { IsDuplicate: false }).SelectMany(TabsOf)
+                ?? Enumerable.Empty<string?>();
+            filter.Options = UixHandbookCategoryFilter.Options(codes, TabName, loaded ? null : filter.Code);
+            filter.OptionsSource = pages;
+            filter.OptionsSourceCount = pages?.Count ?? -1;
+        }
+        filter.Code = UixHandbookCategoryFilter.Resolve(filter.Options, filter.Code, loaded);
+        IReadOnlyList<UixHandbookCategory> options = filter.Options;
+        var items = new List<UixSelectOption>(options.Count + 1) { new(AllCategoriesText()) };
+        items.AddRange(options.Select(o => new UixSelectOption(o.Name)));
+        Action<float> scroll = Bind<Action<float>>(dialog, OverviewScrollMethod!);
+        return new HandbookCategoryContent(items, UixHandbookCategoryFilter.IndexOf(options, filter.Code), index =>
+        {
+            string? code = UixHandbookCategoryFilter.CodeAt(filter.Options, index);
+            if (code == filter.Code)
+            {
+                return;
+            }
+            filter.Code = code;
+            capi.Settings.String[UixHandbookCategoryFilter.SettingKey] = code ?? "";
+            dialog.FilterItems();
+            if (OverviewField!.GetValue(dialog) is GuiComposer overview && overview.GetElement(ScrollbarKey) is GuiElementScrollbar bar)
+            {
+                bar.CurrentYPosition = 0f;
+                scroll(0f);
+            }
+        }, loaded && options.Count != 0);
+    }
+
+    /// <summary>
+    /// The FilterItems postfix: narrows the pages vanilla's tab + search filter put into the list to the selected item category
+    /// (when it applies to the current nav category), re-sizes the list and its scrollbar like vanilla, and enables the dropdown
+    /// only on nav categories it applies to.
+    /// </summary>
+    public static void ApplyItemFilter(GuiDialogHandbook dialog, HandbookItemFilter filter)
+    {
+        if (OverviewField!.GetValue(dialog) is not GuiComposer overview || overview.GetElement(ListKey) is not GuiElementFlatList list)
+        {
+            return;
+        }
+        SyncCategoryEnabled(overview, dialog);
+        string? nav = dialog.currentCatgoryCode;
+        string? code = filter.Code;
+        if (code is null || !UixHandbookCategoryFilter.AppliesTo(nav) || ShownPagesField!.GetValue(dialog) is not List<IFlatListItem> shown)
+        {
+            return;
+        }
+        int removed = shown.RemoveAll(item => !UixHandbookCategoryFilter.Keeps(nav, code, item is GuiHandbookItemStackPage, TabsOf(item)));
+        if (removed == 0)
+        {
+            return;
+        }
+        list.CalcTotalHeight();
+        double listHeight = ListHeightField!.GetValue(dialog) is double h ? h : UixHandbookLayout.DefaultListHeight;
+        overview.GetScrollbar(ScrollbarKey).SetHeights((float)listHeight, (float)list.insideBounds.fixedHeight);
+    }
+
+    private static void SyncCategoryEnabled(GuiComposer overview, GuiDialogHandbook dialog)
+    {
+        if (overview.GetElement(CategoryKey) is UixSelect select)
+        {
+            select.Enabled = select.Options.Count > 1 && UixHandbookCategoryFilter.AppliesTo(dialog.currentCatgoryCode)
+                && LoadingField?.GetValue(dialog) is not true;
+        }
+    }
+
+    /// <summary>The creative inventory tabs of an item page's collectible (its tab list and its tab-specific stack lists).</summary>
+    private static IEnumerable<string?> TabsOf(object? page)
+    {
+        if (page is not GuiHandbookItemStackPage { Stack.Collectible: { } collectible })
+        {
+            yield break;
+        }
+        if (collectible.CreativeInventoryTabs is { } tabs)
+        {
+            foreach (string tab in tabs)
+            {
+                yield return tab;
+            }
+        }
+        if (collectible.CreativeInventoryStacks is { } lists)
+        {
+            foreach (CreativeTabAndStackList entry in lists)
+            {
+                if (entry?.Tabs is { } stackTabs)
+                {
+                    foreach (string tab in stackTabs)
+                    {
+                        yield return tab;
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>Vanilla's creative tab name (<c>tabname-{code}</c>, as the creative inventory shows it); the code when untranslated.</summary>
+    private static string TabName(string code)
+    {
+        string key = "tabname-" + code;
+        return Lang.HasTranslation(key) ? Lang.Get(key) : code;
+    }
+
+    public static string AllCategoriesText() => UixSettingsPages.L("handbook-allcategories", "All categories");
 
     /// <summary>
     /// Replaces <c>initDetailGui</c>: builds <c>handbook-detail</c> around the page of the top browse-history entry. The page is
@@ -290,16 +448,23 @@ internal static class UixHandbookDialog
     }
 
     /// <summary>
-    /// The overview page: search field (its editor under <c>searchField</c>), result count, list well, the themed flat list
-    /// (<c>stacklist</c>, clipped in the dialog), its scrollbar, Back (<c>backButton</c>) and Close Handbook. Returns the search field.
+    /// The overview page: search field (its editor under <c>searchField</c>), the item category dropdown (when
+    /// <paramref name="category"/> is given), result count, list well, the themed flat list (<c>stacklist</c>, clipped in the
+    /// dialog), its scrollbar, Back (<c>backButton</c>) and Close Handbook. Returns the search field. The dropdown is added
+    /// before the list so its open popup (over the list) gets presses first.
     /// </summary>
     internal static UixSearchInput AddOverviewContent(GuiComposer composer, ICoreClientAPI capi, UixHandbookGeometry g, HandbookOrigin o,
         string searchText, Action<string> onSearch, List<IFlatListItem> pages, Action<int> onClickPage, Action<float> onScroll,
-        ActionConsumable onClose, UixTheme theme, ActionConsumable? onBack = null)
+        ActionConsumable onClose, UixTheme theme, ActionConsumable? onBack = null, HandbookCategoryContent? category = null)
     {
         var search = new UixSearchInput(capi, o.Bounds(g.Search), searchText, Lang.Get("Search..."), onSearch);
         composer.AddInteractiveElement(search.Editor, o.Key(SearchKey));
         composer.AddInteractiveElement(search, o.Key(SearchChromeKey));
+        if (category is not null)
+        {
+            composer.AddUixSelect(o.Bounds(g.CategoryFilter), category.Options, category.SelectedIndex, category.OnChanged,
+                AllCategoriesText(), category.Enabled, o.Key(CategoryKey));
+        }
 
         float line = (float)Math.Ceiling(UixLabel.LineHeight(UixTextSize.Sm, null, theme));
         UixRect countRect = g.ResultCount with { Y = g.ResultCount.Y + MathF.Floor((g.ResultCount.Height - line) * 0.5f), Height = line };

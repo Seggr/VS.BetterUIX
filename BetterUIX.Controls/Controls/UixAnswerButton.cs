@@ -73,6 +73,12 @@ public class UixAnswerButton : UixElement
 
     protected override bool IsClickable => true;
 
+    /// <summary>Button size whose corner radius the answer uses (playground <c>uix-btn--sm</c>).</summary>
+    public const UixButtonSize ButtonSize = UixButtonSize.Sm;
+
+    protected override UixStateStyles BuildStyles(UixTheme theme)
+        => UixButtonStyles.WithSizeRadius(base.BuildStyles(theme), ButtonSize, theme);
+
     private static UixTheme CurrentTheme => UixRuntime.Current?.Theme ?? UixDefaultTheme.Dark;
 
     /// <summary>The label font (theme sm, body weight).</summary>

@@ -1,0 +1,156 @@
+{
+  "format": "betteruix-style",
+  "version": 1,
+  "name": "k-danger",
+  "states": {
+    "normal": {
+      "fill-from": "lighten(danger, 0.08)",
+      "fill-to": "darken(danger, 0.06)",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "on-danger",
+      "radius": "md",
+      "elevation": 1,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "hover": {
+      "fill-from": "darken(danger, 0.02)",
+      "fill-to": "darken(danger, 0.16)",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "on-danger",
+      "radius": "md",
+      "elevation": 2,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "active": {
+      "fill-from": "darken(danger, 0.12)",
+      "fill-to": "darken(danger, 0.04)",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "on-danger",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 1,
+      "opacity": 1
+    },
+    "disabled": {
+      "fill-from": "lighten(danger, 0.08)",
+      "fill-to": "darken(danger, 0.06)",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "on-danger",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 0.5
+    }
+  },
+  "report": [
+    {
+      "states": [
+        "active"
+      ],
+      "property": "box-shadow",
+      "kind": "unsupported",
+      "message": "1 inset shadow(s) not exported"
+    },
+    {
+      "states": [
+        "normal",
+        "disabled"
+      ],
+      "property": "background-image",
+      "kind": "approximated",
+      "message": "3 colour stops; exported the colours at 0% and 100% (middle stops lost)"
+    },
+    {
+      "states": [
+        "normal",
+        "disabled"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"lighten(danger, 0.08)\" derived from the theme token danger"
+    },
+    {
+      "states": [
+        "normal",
+        "disabled"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"darken(danger, 0.06)\" derived from the theme token danger"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "text-color",
+      "kind": "info",
+      "message": "\"on-danger\" has the same value as on-primary in this theme; picked by the element's class / data hint, check it is the intended token"
+    },
+    {
+      "states": [
+        "hover"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"darken(danger, 0.02)\" derived from the theme token danger"
+    },
+    {
+      "states": [
+        "hover"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"darken(danger, 0.16)\" derived from the theme token danger"
+    },
+    {
+      "states": [
+        "active"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"darken(danger, 0.12)\" derived from the theme token danger"
+    },
+    {
+      "states": [
+        "active"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"darken(danger, 0.04)\" derived from the theme token danger"
+    },
+    {
+      "states": [
+        "hover"
+      ],
+      "property": "fill",
+      "kind": "info",
+      "message": "\"darken(danger, 0.02)\" / \"darken(danger, 0.16)\" shades the normal fill in one fixed direction in every theme; built-in classes may pick lighten or darken per theme (UixButtonStyles.HoverDarkens: the primary hover darkens in the dark preset, lightens in others), so check this state under other presets"
+    },
+    {
+      "states": [
+        "active"
+      ],
+      "property": "fill",
+      "kind": "info",
+      "message": "\"darken(danger, 0.12)\" / \"darken(danger, 0.04)\" shades the normal fill in one fixed direction in every theme; built-in classes may pick lighten or darken per theme (UixButtonStyles.HoverDarkens: the primary hover darkens in the dark preset, lightens in others), so check this state under other presets"
+    }
+  ],
+  "source": {
+    "element": "button.k-danger",
+    "theme": "dark",
+    "exported": "2026-12-05T04:49:20.368Z"
+  }
+}

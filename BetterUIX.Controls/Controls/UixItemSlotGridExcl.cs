@@ -50,7 +50,7 @@ public class UixItemSlotGridExcl : GuiElementItemSlotGridExcl
 
     public override void RenderInteractiveElements(float deltaTime)
     {
-        if (!renderer.Render(this, scissorBounds, SelectedSlotId, deltaTime))
+        if (!renderer.Render(this, scissorBounds, SelectedSlotId, deltaTime, columns: cols))
         {
             base.RenderInteractiveElements(deltaTime);
         }

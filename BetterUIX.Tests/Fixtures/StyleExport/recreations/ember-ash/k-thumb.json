@@ -1,0 +1,89 @@
+{
+  "format": "betteruix-style",
+  "version": 1,
+  "name": "k-thumb",
+  "states": {
+    "normal": {
+      "fill": "text",
+      "gradient-angle": 180,
+      "border-color": "primary",
+      "border-width": 2,
+      "text-color": "text-muted",
+      "radius": "full",
+      "elevation": 1,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "hover": {
+      "fill": "text",
+      "gradient-angle": 180,
+      "border-color": "primary",
+      "border-width": 2,
+      "text-color": "text-muted",
+      "radius": "full",
+      "elevation": 2,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "active": {
+      "fill": "text",
+      "gradient-angle": 180,
+      "border-color": "primary",
+      "border-width": 2,
+      "text-color": "text-muted",
+      "radius": "full",
+      "elevation": 2,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "disabled": {
+      "fill": "text",
+      "gradient-angle": 180,
+      "border-color": "primary",
+      "border-width": 2,
+      "text-color": "text-muted",
+      "radius": "full",
+      "elevation": 1,
+      "offset-y": 0,
+      "opacity": 0.5
+    }
+  },
+  "report": [
+    {
+      "states": [
+        "hover",
+        "active"
+      ],
+      "property": "box-shadow",
+      "kind": "unsupported",
+      "message": "ring shadow 0 0 0 5px #d9712a38 not exported (the element already has a border; UixVisual has one)"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "text-color",
+      "kind": "info",
+      "message": "the element paints no text; exported the role default \"text-muted\" instead of the inherited #000000 (set a base class to inherit its text colour instead)"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "radius",
+      "kind": "info",
+      "message": "9px radius fully rounds this element, so it was exported as \"full\" (a pill at any size)"
+    }
+  ],
+  "source": {
+    "element": "span.k-thumb",
+    "theme": "ember-ash",
+    "exported": "2026-12-05T04:49:26.322Z"
+  }
+}

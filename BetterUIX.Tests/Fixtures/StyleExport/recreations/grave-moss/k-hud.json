@@ -1,0 +1,102 @@
+{
+  "format": "betteruix-style",
+  "version": 1,
+  "name": "k-hud",
+  "states": {
+    "normal": {
+      "fill": "multiply-alpha(surface, 0.82)",
+      "gradient-angle": 180,
+      "border-color": "alpha(border, 0.75)",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "md",
+      "elevation": 2,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "hover": {
+      "fill": "multiply-alpha(surface, 0.82)",
+      "gradient-angle": 180,
+      "border-color": "alpha(border, 0.75)",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "md",
+      "elevation": 2,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "active": {
+      "fill": "multiply-alpha(surface, 0.82)",
+      "gradient-angle": 180,
+      "border-color": "alpha(border, 0.75)",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "md",
+      "elevation": 2,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "disabled": {
+      "fill": "multiply-alpha(surface, 0.82)",
+      "gradient-angle": 180,
+      "border-color": "alpha(border, 0.75)",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "md",
+      "elevation": 2,
+      "offset-y": 0,
+      "opacity": 1
+    }
+  },
+  "report": [
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "backdrop-filter",
+      "kind": "unsupported",
+      "message": "backdrop-filter: blur(6px)"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"multiply-alpha(surface, 0.82)\" derived from the theme token surface"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"multiply-alpha(surface, 0.82)\" derived from the theme token surface"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "border-color",
+      "kind": "info",
+      "message": "\"alpha(border, 0.75)\" derived from the theme token border"
+    }
+  ],
+  "source": {
+    "element": "div.k-hud",
+    "theme": "grave-moss",
+    "exported": "2026-12-05T04:49:37.506Z"
+  }
+}

@@ -3883,6 +3883,9 @@ body[data-motion="off"] .uix-tooltip {
 
 .uix-iface-handbook-nav { display: block; }
 .uix-iface-handbook-nav .uix-tabs__list { padding-right: var(--uix-space-2); }
+.uix-iface-creative-nav { display: block; }
+.uix-iface-creative-nav--scroll { overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
+.uix-iface-creative-nav .uix-tabs__list { padding-right: var(--uix-space-2); }
 .uix-iface-handbook-page {
   overflow: hidden;
   white-space: normal;
@@ -3924,3 +3927,181 @@ body[data-motion="off"] .uix-tooltip {
 .uix-iface-signal { position: absolute; }
 .uix-iface-signal__bar { position: absolute; border-radius: 1px; background: color-mix(in srgb, var(--uix-color-text-muted) 35%, transparent); }
 .uix-iface-signal__bar.is-on { background: var(--uix-color-danger); }
+
+/* Trader windows (batch 6d). New looks are C# style classes (data-uix-style = the registered name, so the Style exporter
+   exports them directly): slot.tag + currency (UixTradeStyles.SlotTag / Currency), auction.cell / auction.cell.selected /
+   auction.cell.icon (UixTradeStyles.AuctionCell / AuctionIcon), input.stepper (UixNumberEditor.StepperStyles). */
+.uix-slot-tag { position: absolute; display: inline-flex; align-items: center; box-sizing: border-box; border-radius: var(--uix-radius-sm); background: color-mix(in srgb, var(--uix-color-background) 70%, transparent); color: var(--uix-color-text); font-family: var(--uix-font-body); font-weight: var(--uix-weight-button); line-height: 1; white-space: nowrap; pointer-events: none; }
+.uix-currency { display: inline-flex; color: var(--uix-color-warning); }
+.uix-slot-tag .uix-currency .uix-icon { width: 10px; height: 10px; }
+.uix-auction-cell { position: absolute; box-sizing: border-box; display: grid; grid-template-columns: 35px 270px 85px 200px 1fr; align-items: center; border: 1px solid transparent; border-radius: var(--uix-radius-sm); background: transparent; color: var(--uix-color-text); font-family: var(--uix-font-body); font-size: var(--uix-text-sm); cursor: pointer; transition: background-color var(--uix-motion-normal, 150ms) ease; }
+.uix-auction-cell:hover { background: color-mix(in srgb, var(--uix-color-surface-raised) 60%, transparent); }
+.uix-auction-cell:active { background: color-mix(in srgb, var(--uix-color-surface-raised) 85%, transparent); }
+.uix-auction-cell.is-selected { background: color-mix(in srgb, var(--uix-color-primary) 18%, transparent); border-color: color-mix(in srgb, var(--uix-color-primary) 50%, transparent); }
+.uix-auction-cell.is-selected:hover { background: color-mix(in srgb, var(--uix-color-primary) 24%, transparent); }
+.uix-auction-cell.is-selected:active { background: color-mix(in srgb, var(--uix-color-primary) 30%, transparent); }
+.uix-auction-icon { position: relative; display: grid; place-items: center; box-sizing: border-box; border-radius: var(--uix-radius-sm); background: color-mix(in srgb, var(--uix-color-surface-raised) 60%, transparent); color: var(--uix-color-text-muted); }
+.uix-auction-icon b { position: absolute; right: 2px; bottom: 0; font-size: 10px; font-weight: 600; color: var(--uix-color-text); }
+.uix-auction-cell__name { padding-left: 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.uix-auction-cell__price { display: inline-flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; }
+.uix-auction-cell__expire { font-size: var(--uix-text-xs); color: var(--uix-color-text-muted); }
+.uix-auction-cell__seller { padding-right: 8px; text-align: right; color: var(--uix-color-text-muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.uix-numedit { position: absolute; box-sizing: border-box; display: flex; padding: 0; overflow: hidden; }
+.uix-numedit > input { flex: 1; min-width: 0; padding: 0 0 0 3px; border: 0; background: transparent; color: inherit; font: inherit; outline: none; }
+.uix-numedit__steps { display: flex; flex-direction: column; width: 17px; border-left: 1px solid var(--uix-color-border); }
+.uix-stepper { flex: 1; display: grid; place-items: center; min-height: 0; padding: 0; border: 0; background: color-mix(in srgb, var(--uix-color-surface-raised) 55%, transparent); color: var(--uix-color-text-muted); cursor: pointer; }
+.uix-stepper + .uix-stepper { border-top: 1px solid var(--uix-color-border); }
+.uix-stepper:hover { background: var(--uix-color-surface-raised); color: var(--uix-color-text); }
+.uix-stepper:active { background: color-mix(in srgb, var(--uix-color-surface-raised) 80%, black); color: var(--uix-color-text); }
+.uix-iface-trade-divider { position: absolute; background: var(--uix-color-border); }
+.uix-iface-trade-glyph { position: absolute; display: grid; place-items: center; }
+.uix-iface-trade-item { position: absolute; display: flex; gap: 10px; align-items: flex-start; font-family: var(--uix-font-body); font-size: var(--uix-text-sm); color: var(--uix-color-text); }
+.uix-iface-trade-item > .uix-auction-icon { flex: none; width: 60px; height: 60px; }
+.uix-iface-trade-desc { font-size: var(--uix-text-xs); color: var(--uix-color-text-muted); }
+
+/* Chat (batch 6e; UixChatLayout + UixChatStyles chat.tab / chat.tab.active / chat.unread / chat.input / chat.input.group). */
+.uix-chat { position: relative; flex: none; }
+.uix-chat > * { position: absolute; box-sizing: border-box; }
+.uix-chat--faded > .uix-chat-panel, .uix-chat--faded > .uix-chat-tab, .uix-chat--faded > .uix-chat-input, .uix-chat--faded > .uix-iface-legacy-sb { opacity: 0.5; }
+.uix-chat-panel { border: 1px solid; border-radius: var(--uix-radius-md); }
+.uix-chat-tab {
+  display: flex; align-items: center; justify-content: center; padding: 0; border: 1px solid transparent; border-radius: var(--uix-radius-sm);
+  background: color-mix(in srgb, var(--uix-color-surface) 55%, transparent); color: var(--uix-color-text-muted); cursor: pointer; white-space: nowrap;
+  transition: background-color var(--uix-motion-normal) var(--uix-ease-standard), color var(--uix-motion-normal) var(--uix-ease-standard);
+}
+.uix-chat-tab:hover { background: color-mix(in srgb, var(--uix-color-surface-raised) 70%, transparent); color: var(--uix-color-text); }
+.uix-chat-tab:active { background: color-mix(in srgb, var(--uix-color-surface-raised) 85%, transparent); }
+.uix-chat-tab[aria-selected="true"] {
+  background: color-mix(in srgb, var(--uix-color-surface) 85%, transparent); border-color: color-mix(in srgb, var(--uix-color-primary) 60%, transparent);
+  color: var(--uix-color-text);
+}
+.uix-chat-tab[aria-selected="true"]:hover { background: color-mix(in srgb, var(--uix-color-surface-raised) 85%, transparent); }
+.uix-chat-tab:focus-visible { outline: 2px solid var(--uix-color-focus-ring); outline-offset: 1px; }
+.uix-chat-unread {
+  position: absolute; box-sizing: border-box; border-radius: var(--uix-radius-full); background: var(--uix-color-danger);
+  border: 1px solid color-mix(in srgb, var(--uix-color-background) 60%, transparent);
+}
+.uix-chat-log {
+  display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; font-family: var(--uix-font-body); font-size: 17px; line-height: 1.3;
+  color: var(--uix-color-text);
+}
+.uix-chat-log p { margin: 0; }
+.uix-chat-log b { font-weight: 600; }
+.uix-chat-log .is-sys { color: rgba(224, 207, 187, 0.8); } /* vanilla #CCe0cfbb notification lines (VTML kept) */
+.uix-chat-input {
+  border: 1px solid color-mix(in srgb, var(--uix-color-border) 60%, transparent); border-radius: var(--uix-radius-md);
+  background: color-mix(in srgb, var(--uix-color-background) 55%, transparent);
+}
+.uix-chat-input:focus-within { background: color-mix(in srgb, var(--uix-color-background) 72%, transparent); border-color: var(--uix-color-focus-ring); }
+.uix-chat-input > input {
+  position: absolute; box-sizing: border-box; margin: 0; padding: 0 0 0 3px; border: 0; outline: none; background: none; color: var(--uix-color-text);
+  caret-color: var(--uix-color-text); font-family: var(--uix-font-body); font-size: var(--uix-text-sm);
+}
+.uix-chat-chip {
+  position: absolute; display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 0 6px; overflow: hidden;
+  border-radius: var(--uix-radius-sm); background: color-mix(in srgb, var(--uix-color-primary) 24%, transparent); color: var(--uix-color-text);
+  white-space: nowrap;
+}
+
+/* ---------- Creative / admin tool dialogs (batch 7b; UixToolDialogStyles) ---------- */
+/* status.ok / status.error: surface mixed 11 % toward the tone, 45 % tone border; text / icon = the tone lightened 25 %. Empty = panel. */
+.uix-iface-tool-status {
+  position: absolute; box-sizing: border-box; border-radius: var(--uix-radius-md);
+  border: 1px solid color-mix(in srgb, var(--uix-color-border) 70%, transparent);
+  background: color-mix(in srgb, var(--uix-color-surface-raised) 55%, transparent);
+}
+.uix-iface-tool-status.is-ok {
+  --_tone: var(--uix-color-success);
+  border-color: color-mix(in srgb, var(--_tone) 45%, transparent);
+  background: color-mix(in srgb, var(--_tone) 11%, var(--uix-color-surface));
+}
+.uix-iface-tool-status.is-error {
+  --_tone: var(--uix-color-danger);
+  border-color: color-mix(in srgb, var(--_tone) 45%, transparent);
+  background: color-mix(in srgb, var(--_tone) 11%, var(--uix-color-surface));
+}
+.uix-iface-tool-status__icon { position: absolute; display: grid; place-items: center; color: color-mix(in srgb, var(--uix-color-success) 75%, white); }
+.uix-iface-tool-status.is-error ~ .uix-iface-tool-status__icon { color: color-mix(in srgb, var(--uix-color-danger) 75%, white); }
+.uix-iface-tool-status.is-ok ~ .uix-iface-tool-status__text { color: color-mix(in srgb, var(--uix-color-success) 75%, white); }
+.uix-iface-tool-status.is-error ~ .uix-iface-tool-status__text { color: color-mix(in srgb, var(--uix-color-danger) 75%, white); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* hint.info: muted icon, the text colour on hover / focus (tooltip = vanilla's help text). */
+.uix-iface-tool-info { position: absolute; display: grid; place-items: center; color: var(--uix-color-text-muted); cursor: help; }
+.uix-iface-tool-info:hover, .uix-iface-tool-info:focus-visible { color: var(--uix-color-text); }
+/* hotkey.well: the input well around vanilla's hotkey capture text. */
+.uix-iface-tool-hotkey {
+  position: absolute; box-sizing: border-box; border-radius: var(--uix-radius-md); border: 1px solid var(--uix-color-border);
+  background: color-mix(in srgb, var(--uix-color-background) 60%, transparent); color: var(--uix-color-text); cursor: pointer;
+  font-family: var(--uix-font-body); font-size: var(--uix-text-base);
+}
+.uix-iface-tool-hotkey:hover { border-color: color-mix(in srgb, var(--uix-color-border) 75%, white); }
+.uix-iface-tool-hotkey:focus-visible { outline: 2px solid var(--uix-color-focus-ring); outline-offset: 1px; }
+.uix-iface-tool-hotkey > span { position: absolute; white-space: nowrap; overflow: hidden; line-height: 1.2; }
+
+/* ---------- Batch 7c: castable vanilla controls (UixToggleButton / UixDropDown / UixSliderControl) ---------- */
+/* toggle / toggle.on: raised surface 60 %, border, md radius; on = primary 22 % into the surface, primary border. */
+.uix-iface-vtoggle {
+  position: absolute; box-sizing: border-box; padding: 0; display: grid; place-items: center; cursor: pointer;
+  border-radius: var(--uix-radius-md); border: 1px solid var(--uix-color-border); color: var(--uix-color-text);
+  background: color-mix(in srgb, var(--uix-color-surface-raised) 60%, transparent);
+  font-family: var(--uix-font-family-medium); font-size: var(--uix-text-sm);
+  transition: background-color var(--uix-motion-normal) var(--uix-ease-standard), border-color var(--uix-motion-normal) var(--uix-ease-standard);
+}
+.uix-iface-vtoggle:hover { background: var(--uix-color-surface-raised); border-color: color-mix(in srgb, var(--uix-color-border) 75%, white); }
+.uix-iface-vtoggle:active { background: color-mix(in srgb, var(--uix-color-surface-raised) 85%, black); }
+.uix-iface-vtoggle[aria-pressed="true"] { background: color-mix(in srgb, var(--uix-color-primary) 22%, var(--uix-color-surface)); border-color: var(--uix-color-primary); }
+.uix-iface-vtoggle[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--uix-color-primary) 30%, var(--uix-color-surface)); }
+.uix-iface-vtoggle[aria-pressed="true"]:active { background: color-mix(in srgb, var(--uix-color-primary) 36%, var(--uix-color-surface)); }
+.uix-iface-vtoggle__icon { position: absolute; display: grid; place-items: center; }
+/* dropdown: the input well; open = primary border. dropdown.menu: popover surface. dropdown.option: row highlight / selected tint. */
+.uix-iface-vdrop-wrap { position: absolute; }
+.uix-iface-vdrop {
+  position: absolute; inset: 0; box-sizing: border-box; display: flex; align-items: center; padding: 0 0 0 5px; cursor: pointer; text-align: left;
+  border-radius: var(--uix-radius-md); border: 1px solid var(--uix-color-border); color: var(--uix-color-text);
+  background: color-mix(in srgb, var(--uix-color-background) 60%, transparent); font-family: var(--uix-font-body); font-size: var(--uix-text-sm);
+}
+.uix-iface-vdrop:hover { border-color: color-mix(in srgb, var(--uix-color-border) 75%, white); }
+.uix-iface-vdrop[aria-expanded="true"] { border-color: var(--uix-color-primary); }
+.uix-iface-vdrop:focus-visible { outline: 2px solid var(--uix-color-focus-ring); outline-offset: 2px; }
+.uix-iface-vdrop__value { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.uix-iface-vdrop__chevron { flex: none; width: 20px; align-self: stretch; display: grid; place-items: center; }
+.uix-iface-vdrop[aria-expanded="true"] .uix-iface-vdrop__chevron { transform: scaleY(-1); }
+.uix-iface-vdrop__menu {
+  position: absolute; left: 0; top: 100%; z-index: 30; box-sizing: border-box; min-width: 100%; max-height: 350px; overflow-y: auto;
+  border-radius: var(--uix-radius-md); border: 1px solid var(--uix-color-border); box-shadow: var(--uix-elevation-3);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--uix-color-surface-raised) 98%, white), var(--uix-color-surface-raised));
+}
+.uix-iface-vdrop__option {
+  box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 26px; margin: 2px; padding: 0 3px; white-space: nowrap; cursor: pointer;
+  border-radius: var(--uix-radius-sm); color: var(--uix-color-text); font-family: var(--uix-font-body); font-size: var(--uix-text-sm);
+}
+.uix-iface-vdrop__option[aria-selected="true"] { background: color-mix(in srgb, var(--uix-color-primary) 16%, transparent); }
+.uix-iface-vdrop__option:hover { background: var(--uix-color-surface-raised); filter: brightness(1.15); }
+.uix-iface-vdrop__check {
+  flex: none; width: 14px; height: 14px; display: grid; place-items: center; box-sizing: border-box; color: transparent;
+  border-radius: var(--uix-radius-sm); border: 1px solid color-mix(in srgb, var(--uix-color-border) 70%, white);
+  background: color-mix(in srgb, var(--uix-color-background) 60%, transparent);
+}
+[data-multi] .uix-iface-vdrop__option[aria-selected="true"] { background: transparent; }
+[data-multi] .uix-iface-vdrop__option[aria-selected="true"] .uix-iface-vdrop__check { background: var(--uix-color-primary); border-color: var(--uix-color-primary); color: var(--uix-color-on-primary); }
+/* slider.track / slider.fill / thumb (slider) / value bubble (slider.value). */
+.uix-iface-vslider { position: absolute; cursor: pointer; touch-action: none; outline: none; }
+.uix-iface-vslider.is-disabled { opacity: 0.5; cursor: default; }
+.uix-iface-vslider__track, .uix-iface-vslider__fill, .uix-iface-vslider__alarm { position: absolute; border-radius: 9999px; }
+.uix-iface-vslider__track { background: linear-gradient(180deg, color-mix(in srgb, var(--uix-color-surface-raised) 70%, black), var(--uix-color-surface-raised)); }
+.uix-iface-vslider__fill { background: linear-gradient(180deg, color-mix(in srgb, var(--uix-color-primary) 92%, white), color-mix(in srgb, var(--uix-color-primary) 94%, black)); }
+.uix-iface-vslider__alarm { background: color-mix(in srgb, var(--uix-color-danger) 45%, transparent); }
+.uix-iface-vslider__thumb {
+  position: absolute; box-sizing: border-box; border-radius: 9999px; border: 2px solid var(--uix-color-primary); background: var(--uix-color-text);
+  box-shadow: var(--uix-elevation-1);
+}
+.uix-iface-vslider:not(.is-disabled):hover .uix-iface-vslider__thumb, .uix-iface-vslider.is-dragging .uix-iface-vslider__thumb, .uix-iface-vslider:focus-visible .uix-iface-vslider__thumb {
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--uix-color-primary) 22%, transparent), var(--uix-elevation-2);
+}
+.uix-iface-vslider__bubble {
+  position: absolute; bottom: calc(100% + 6px); transform: translateX(-50%); padding: 3px 7px; white-space: nowrap; pointer-events: none; display: none;
+  border-radius: var(--uix-radius-sm); border: 1px solid var(--uix-color-border); box-shadow: var(--uix-elevation-2); color: var(--uix-color-text);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--uix-color-surface-raised) 98%, white), var(--uix-color-surface-raised));
+  font-family: var(--uix-font-body); font-size: var(--uix-text-sm); z-index: 25;
+}
+.uix-iface-vslider:not(.is-disabled):hover .uix-iface-vslider__bubble, .uix-iface-vslider.is-dragging .uix-iface-vslider__bubble { display: block; }
+.uix-iface-json__tip { cursor: help; text-decoration: underline dotted color-mix(in srgb, var(--uix-color-text-muted) 70%, transparent); text-underline-offset: 3px; }

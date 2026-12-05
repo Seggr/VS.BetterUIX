@@ -43,6 +43,22 @@ public static class UixButtonStyles
         };
     }
 
+    /// <summary>
+    /// <paramref name="styles"/> with every state's corner radius set to the <paramref name="size"/>'s
+    /// <see cref="UixButtonMetrics.Radius"/> (playground <c>.uix-btn--{size}</c> <c>--_r</c>). The registered
+    /// <c>button.*</c> classes carry no radius; every control drawing a button-sized shape applies this.
+    /// </summary>
+    public static UixStateStyles WithSizeRadius(UixStateStyles styles, UixButtonSize size, UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(styles);
+        float radius = Metrics(size, theme).Radius;
+        return new UixStateStyles(
+            styles.Normal with { Radius = radius },
+            styles.Hover with { Radius = radius },
+            styles.Active with { Radius = radius },
+            styles.Disabled with { Radius = radius });
+    }
+
     /// <summary>Auto width: text width plus horizontal padding on both sides (unscaled pixels).</summary>
     public static float AutoWidth(float textWidth, UixButtonMetrics metrics, float minWidth = 0f)
         => Math.Max(minWidth, MathF.Ceiling(textWidth + 2f * metrics.PaddingX));

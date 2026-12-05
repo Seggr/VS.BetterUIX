@@ -1,0 +1,87 @@
+{
+  "format": "betteruix-style",
+  "version": 1,
+  "name": "k-tab",
+  "states": {
+    "normal": {
+      "fill": "transparent",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "text-muted",
+      "radius": "sm",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "hover": {
+      "fill": "alpha(surface-raised, 0.5)",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "text",
+      "radius": "sm",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "active": {
+      "fill": "alpha(surface-raised, 0.5)",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "text",
+      "radius": "sm",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "disabled": {
+      "fill": "transparent",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "text-muted",
+      "radius": "sm",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 0.5
+    }
+  },
+  "report": [
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "border-radius",
+      "kind": "approximated",
+      "message": "per-corner radii (3 / 3 / 0 / 0px) exported as one radius of 3px; the renderer supports per-corner radii but UixVisual does not"
+    },
+    {
+      "states": [
+        "hover",
+        "active"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"alpha(surface-raised, 0.5)\" derived from the theme token surface-raised"
+    },
+    {
+      "states": [
+        "hover",
+        "active"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"alpha(surface-raised, 0.5)\" derived from the theme token surface-raised"
+    }
+  ],
+  "source": {
+    "element": "button.k-tab",
+    "theme": "ember-ash",
+    "exported": "2026-12-05T04:49:26.899Z"
+  }
+}

@@ -81,7 +81,12 @@ public static class UixHotbarLayout
     /// <summary>Padding of the themed panel around the slots.</summary>
     public const float PanelPadding = 6f;
 
-    /// <summary>Gap between the panel top and the item-name popup's bottom (clears the temporal gear).</summary>
+    /// <summary>
+    /// Distance from the panel top up to the item-name popup's TOP edge: vanilla's <c>"iteminfoHover"</c> top (bar bottom
+    /// - 150 = panel top + <see cref="PanelPadding"/> - <see cref="VanillaSlotY"/> + <see cref="VanillaBarHeight"/> - 150).
+    /// Vanilla's hover text grows DOWN from there (towards the temporal gear); the held-item interaction help ends
+    /// above it (its last line's bottom is screen bottom - 150), so the popup must not grow upwards.
+    /// </summary>
     public const float PopupGap = 74f;
 
     public const float PopupPaddingX = 10f;
@@ -225,8 +230,9 @@ public static class UixHotbarLayout
 
     /// <summary>
     /// The item-name popup box (<paramref name="width"/> x <paramref name="height"/>, render pixels): centred on the
-    /// panel, its bottom <paramref name="gap"/> above the panel top, kept inside [0, <paramref name="screenWidth"/>]
-    /// horizontally and below y 0.
+    /// panel, its TOP <paramref name="gap"/> above the panel top (vanilla's hover-text top; the box grows down like
+    /// vanilla's, so it never covers the held-item interaction help above it), kept inside [0,
+    /// <paramref name="screenWidth"/>] horizontally and below y 0.
     /// </summary>
     public static UixRect PopupRect(UixRect panel, float width, float height, float gap, float screenWidth)
     {
@@ -238,7 +244,7 @@ public static class UixHotbarLayout
             x = Math.Min(x, screenWidth - w);
         }
         x = Math.Max(0f, x);
-        float y = Math.Max(0f, panel.Y - Math.Max(0f, gap) - h);
+        float y = Math.Max(0f, panel.Y - Math.Max(0f, gap));
         return new UixRect(MathF.Round(x), MathF.Round(y), w, h);
     }
 

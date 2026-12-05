@@ -43,12 +43,14 @@ internal static class VanillaUiConfig
             logger.Notification("[BetterUIX] Vanilla UI replacement: containers={0}, hotbar={1}, waypoints={2}, world map={3}, title bar switch={4}, "
                 + "machine dialogs={5}, selector dialogs={6}, inventory={7}, character={8}, death screen={9}, character stats drawer={10}, "
                 + "settings window={11}, text input dialogs={12}, book dialogs={13}, journal={14}, confirm dialog={15}, handbook={16}, "
-                + "character creation={17}, NPC dialogue={18}, system dialogs={19}; hotbar-incompatible mods: [{20}]",
+                + "character creation={17}, NPC dialogue={18}, system dialogs={19}, trader dialogs={20}, chat={21}, creative inventory={22}, "
+                + "creative tool dialogs={23}, Escape to popups={24}, JSON dialogs={25}; hotbar-incompatible mods: [{26}]",
                 c.ReplaceContainerDialog, c.ReplaceHotbar, c.ReplaceWaypointDialogs, c.ReplaceWorldMapFrame, c.ReplaceTitleBarMovableMenu,
                 c.ReplaceMachineDialogs, c.ReplaceSelectorDialogs, c.ReplaceInventoryDialog, c.ReplaceCharacterDialog, c.ReplaceDeathScreen,
                 c.ReplaceCharacterStatsPanel, c.ReplaceSettingsWindow, c.ReplaceTextInputDialogs, c.ReplaceBookDialogs, c.ReplaceJournalDialog,
                 c.ReplaceConfirmDialog, c.ReplaceHandbookDialog, c.ReplaceCharacterCreation, c.ReplaceNpcDialogue, c.ReplaceSystemDialogs,
-                string.Join(", ", c.HotbarIncompatibleMods));
+                c.ReplaceTraderDialogs, c.ReplaceChatDialog, c.ReplaceCreativeInventory, c.ReplaceCreativeToolDialogs,
+                c.RouteEscapeToPopups, c.ReplaceJsonDialogs, string.Join(", ", c.HotbarIncompatibleMods));
             logger.Notification("[BetterUIX] Vanilla UI global restyle: scrollbars={0}, slot tints={1}, insets={2}, switches={3}, dialog backgrounds={4}, "
                 + "game overlays={5}, stat bars={6}, item tooltips={7}, key hints={8}; HUD: in-game error={9}, discovery={10}",
                 c.RestyleScrollbars, c.RestyleSlotTints, c.RestyleInsets, c.RestyleSwitches, c.RestyleDialogBackgrounds, c.RestyleGameOverlays,

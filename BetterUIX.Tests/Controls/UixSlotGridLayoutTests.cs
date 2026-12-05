@@ -359,4 +359,46 @@ public class UixSlotGridLayoutTests
     {
         Assert.Equal("UixSlotGridLayout(36 slots, 4 cols, 7/9 rows)", Tall.ToString());
     }
+
+    // ---------- FirstVisibleIndex ----------
+
+    [Theory]
+    //          gridTop clipTop  pitch slot  cols count  expected
+    [InlineData(0.0,    510.0,   51.0, 48.0, 15,  4000,  150)] // rows 0..9 above the clip
+    [InlineData(0.0,    507.0,   51.0, 48.0, 15,  4000,  135)] // row 9 bottom == clip top: still visible
+    [InlineData(0.0,    508.0,   51.0, 48.0, 15,  4000,  150)]
+    [InlineData(0.0,    51000.0, 51.0, 48.0, 15,  100,   100)] // scrolled beyond the end: count
+    [InlineData(0.0,    0.0,     51.0, 48.0, 15,  4000,  0)]   // scroll 0
+    [InlineData(100.0,  100.0,   51.0, 48.0, 15,  4000,  0)]   // gridTop == clipTop
+    [InlineData(200.0,  100.0,   51.0, 48.0, 15,  4000,  0)]   // grid below the clip top
+    [InlineData(0.0,    40.0,    51.0, 48.0, 15,  4000,  0)]   // less than one slot above
+    [InlineData(0.0,    48.0,    51.0, 48.0, 15,  4000,  0)]   // row 0 bottom == clip top
+    [InlineData(0.0,    49.0,    51.0, 48.0, 15,  4000,  15)]
+    [InlineData(0.0,    150.0,   51.0, 48.0, 4,   10,    8)]   // partial last row: first index of row 2
+    [InlineData(0.0,    510.0,   51.0, 48.0, 0,   4000,  0)]   // cols 0
+    [InlineData(0.0,    510.0,   0.0,  48.0, 15,  4000,  0)]   // pitch 0
+    [InlineData(0.0,    510.0,   -51.0, 48.0, 15, 4000,  0)]
+    [InlineData(0.0,    510.0,   51.0, 48.0, 15,  0,     0)]   // count 0
+    [InlineData(0.0,    510.0,   51.0, 48.0, 15,  -5,    0)]
+    [InlineData(double.NaN, 510.0, 51.0, 48.0, 15, 4000, 0)]
+    [InlineData(0.0,    double.NaN, 51.0, 48.0, 15, 4000, 0)]
+    [InlineData(0.0,    510.0,   double.NaN, 48.0, 15, 4000, 0)]
+    [InlineData(0.0,    510.0,   51.0, double.NaN, 15, 4000, 0)]
+    [InlineData(0.0,    double.PositiveInfinity, 51.0, 48.0, 15, 4000, 0)]
+    public void FirstVisibleIndex(double gridTop, double clipTop, double pitch, double slotSize, int columns, int count, int expected)
+        => Assert.Equal(expected, UixSlotGridLayout.FirstVisibleIndex(gridTop, clipTop, pitch, slotSize, columns, count));
+
+    [Fact]
+    public void FirstVisibleIndex_TranslationInvariant_AndAlwaysRowStart()
+    {
+        for (double clip = 0; clip < 1200; clip += 7.5)
+        {
+            int a = UixSlotGridLayout.FirstVisibleIndex(0, clip, 51, 48, 15, 4000);
+            Assert.Equal(a, UixSlotGridLayout.FirstVisibleIndex(-300, clip - 300, 51, 48, 15, 4000));
+            Assert.Equal(0, a % 15);
+            int row = a / 15;
+            Assert.True(row * 51 + 48 >= clip, $"row {row} visible at clip {clip}");
+            Assert.True(row == 0 || (row - 1) * 51 + 48 < clip, $"row {row - 1} hidden at clip {clip}");
+        }
+    }
 }

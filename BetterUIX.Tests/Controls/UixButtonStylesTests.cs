@@ -44,6 +44,52 @@ public class UixButtonStylesTests
     }
 
     [Theory]
+    [InlineData(UixButtonSize.Sm)]
+    [InlineData(UixButtonSize.Md)]
+    [InlineData(UixButtonSize.Lg)]
+    public void WithSizeRadius_DefaultTheme_UsesMetricsRadius(UixButtonSize size)
+    {
+        float expected = size == UixButtonSize.Lg ? Theme.Radii.Lg : Theme.Radii.Md;
+        Assert.Equal(expected, UixButtonStyles.Metrics(size, Theme).Radius);
+        UixStateStyles s = UixButtonStyles.WithSizeRadius(UixButtonStyles.For(UixButtonVariant.Ghost, Theme), size, Theme);
+        Assert.Equal(expected, s.Normal.Radius);
+        Assert.Equal(expected, s.Hover.Radius);
+        Assert.Equal(expected, s.Active.Radius);
+        Assert.Equal(expected, s.Disabled.Radius);
+    }
+
+    [Theory]
+    [MemberData(nameof(AllVariants))]
+    public void WithSizeRadius_ChangesOnlyTheRadius(UixButtonVariant variant)
+    {
+        UixStateStyles input = UixButtonStyles.For(variant, Theme);
+        UixStateStyles s = UixButtonStyles.WithSizeRadius(input, UixButtonSize.Lg, Theme);
+        float r = Theme.Radii.Lg;
+        Assert.Equal(input.Normal with { Radius = r }, s.Normal);
+        Assert.Equal(input.Hover with { Radius = r }, s.Hover);
+        Assert.Equal(input.Active with { Radius = r }, s.Active);
+        Assert.Equal(input.Disabled with { Radius = r }, s.Disabled);
+    }
+
+    [Fact]
+    public void WithSizeRadius_FollowsThemeTokens()
+    {
+        UixTheme t = Theme with { Radii = Theme.Radii with { Md = 3f, Lg = 9f } };
+        UixStateStyles ghost = UixButtonStyles.For(UixButtonVariant.Ghost, t);
+        Assert.Equal(3f, UixButtonStyles.WithSizeRadius(ghost, UixButtonSize.Sm, t).Hover.Radius);
+        Assert.Equal(9f, UixButtonStyles.WithSizeRadius(ghost, UixButtonSize.Lg, t).Active.Radius);
+    }
+
+    [Fact]
+    public void WithSizeRadius_NullArgumentsAndInvalidSizeThrow()
+    {
+        UixStateStyles ghost = UixButtonStyles.For(UixButtonVariant.Ghost, Theme);
+        Assert.Throws<ArgumentNullException>(() => UixButtonStyles.WithSizeRadius(null!, UixButtonSize.Md, Theme));
+        Assert.Throws<ArgumentNullException>(() => UixButtonStyles.WithSizeRadius(ghost, UixButtonSize.Md, null!));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UixButtonStyles.WithSizeRadius(ghost, (UixButtonSize)99, Theme));
+    }
+
+    [Theory]
     [InlineData(50.2f, 0f, 83f)]
     [InlineData(50f, 0f, 82f)]
     [InlineData(10f, 100f, 100f)]

@@ -557,4 +557,76 @@ public class UixSlotGridDialogLayoutTests
         Assert.True(g.Width <= maxWidth || s.Columns == 1, $"{s}: width {g.Width}");
         Assert.True(g.Height <= maxHeight || s.VisibleRows == 1, $"{s}: height {g.Height}");
     }
+
+    // ---------- HitTest(w, h, x, y) / GripRect ----------
+
+    [Theory]
+    [InlineData(228f, 199f)]
+    [InlineData(215f, 186f)]
+    [InlineData(223f, 185f)]
+    [InlineData(200f, 194f)]
+    [InlineData(222.9f, 100f)]
+    [InlineData(225f, 25.9f)]
+    [InlineData(229f, 200f)]
+    [InlineData(-1f, 199f)]
+    [InlineData(100f, 100f)]
+    [InlineData(float.NaN, 199f)]
+    public void HitTest_SizeOverload_EqualsGeometryOverload(float x, float y)
+    {
+        UixSlotGridDialogGeometry g = Container();
+        Assert.Equal(UixSlotGridDialogLayout.HitTest(g, x, y), UixSlotGridDialogLayout.HitTest(g.Width, g.Height, x, y));
+    }
+
+    [Theory]
+    [InlineData(float.NaN, 200f)]
+    [InlineData(229f, float.NaN)]
+    [InlineData(float.PositiveInfinity, 200f)]
+    [InlineData(229f, float.NegativeInfinity)]
+    public void HitTest_SizeOverload_NonFiniteSize_None(float w, float h)
+        => Assert.Equal(UixResizeHandle.None, UixSlotGridDialogLayout.HitTest(w, h, 228f, 199f));
+
+    [Fact]
+    public void HitTest_SizeOverload_CreativeWindow()
+    {
+        Assert.Equal(UixResizeHandle.Corner, UixSlotGridDialogLayout.HitTest(968, 552, 960, 544));
+        Assert.Equal(UixResizeHandle.Right, UixSlotGridDialogLayout.HitTest(968, 552, 963, 300));
+        Assert.Equal(UixResizeHandle.Bottom, UixSlotGridDialogLayout.HitTest(968, 552, 500, 547));
+        Assert.Equal(UixResizeHandle.None, UixSlotGridDialogLayout.HitTest(968, 552, 500, 300));
+    }
+
+    [Fact]
+    public void GripRect()
+    {
+        Assert.Equal(new UixRect(87, 67, 10, 10), UixSlotGridDialogLayout.GripRect(100, 80));
+        UixSlotGridDialogGeometry g = Container();
+        Assert.Equal(UixSlotGridDialogLayout.GripRect(g.Width, g.Height), g.Grip);
+    }
+
+    // ---------- UixSlotGridResizeLayout ----------
+
+    [Fact]
+    public void ResizeLayout_MatchesStaticMethods()
+    {
+        IUixGridResizeLayout r = new UixSlotGridResizeLayout(18);
+        Assert.Equal(18, ((UixSlotGridResizeLayout)r).SlotCount);
+        foreach (UixGridSize s in new[] { G(0, 0), G(6, 3), G(4, 2), G(99, 99), G(1, 18) })
+        {
+            Assert.Equal(UixSlotGridDialogLayout.Clamp(18, s), r.Clamp(s));
+            UixSlotGridDialogGeometry g = UixSlotGridDialogLayout.Compute(18, s);
+            Assert.Equal((g.Width, g.Height), r.WindowSize(s));
+            foreach (UixResizeHandle h in Enum.GetValues<UixResizeHandle>())
+            {
+                Assert.Equal(UixSlotGridDialogLayout.Snap(18, s, h, 60, -45, 500, 400), r.Snap(s, h, 60, -45, 500, 400));
+                Assert.Equal(UixSlotGridDialogLayout.Snap(18, s, h, float.NaN, 51, float.NaN, 0), r.Snap(s, h, float.NaN, 51, float.NaN, 0));
+            }
+        }
+    }
+
+    [Fact]
+    public void ResizeLayout_SlotCountClamped()
+    {
+        Assert.Equal(0, new UixSlotGridResizeLayout(-5).SlotCount);
+        Assert.Equal(UixSlotGridDialogLayout.MaxCount, new UixSlotGridResizeLayout(int.MaxValue).SlotCount);
+        Assert.Equal(G(1, 1), new UixSlotGridResizeLayout(-5).Clamp(G(4, 3)));
+    }
 }

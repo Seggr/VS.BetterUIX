@@ -167,15 +167,7 @@ public class UixButton : UixElement
     }
 
     protected override UixStateStyles BuildStyles(UixTheme theme)
-    {
-        UixStateStyles s = base.BuildStyles(theme);
-        float radius = UixButtonStyles.Metrics(size, theme).Radius;
-        return new UixStateStyles(
-            s.Normal with { Radius = radius },
-            s.Hover with { Radius = radius },
-            s.Active with { Radius = radius },
-            s.Disabled with { Radius = radius });
-    }
+        => UixButtonStyles.WithSizeRadius(base.BuildStyles(theme), size, theme);
 
     protected override void RenderElement(float deltaTime, UixVisual visual, UixRuntime runtime)
     {

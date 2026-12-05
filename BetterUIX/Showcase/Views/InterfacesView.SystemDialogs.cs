@@ -79,14 +79,14 @@ public sealed partial class InterfacesView
     private static double ComposeSystemDialogsSection(GuiComposer composer, ShowcaseViewContext context, ShowcaseText t, double y, double width)
     {
         y = t.Header(composer, "System dialogs (UixSystemDialogLayout)", 0, y, width);
-        y = t.Hint(composer, "Batch 6c: first launch info (no title bar, like vanilla), story generation failed (scrolling well), confirm remapping (the backup switch stays the vanilla element, restyled), the startup log viewer (900 wide like vanilla) and the \"host not responding\" panel (top right in game, the counter in the danger tone, the glyph with one lit bar).", 0, y, width);
+        y = t.Hint(composer, "Batch 6c: first launch info (no title bar, like vanilla), story generation failed (scrolling well), confirm remapping (the backup switch stays the vanilla element, restyled), the startup log viewer (900 wide like vanilla; narrowed here when the view is narrower) and the \"host not responding\" panel (top right in game, the counter in the danger tone, the glyph with one lit bar).", 0, y, width);
         y = t.Hint(composer, "Preview only: shortened sample texts where vanilla's are long, buttons report the click.", 0, y, width) + ShowcaseText.HeaderGap;
         var row = new Flow(composer, t, width, y);
         ComposeFirstLaunch(composer, context, row);
         ComposeDisconnected(composer, context, row);
         ComposeConfirmRemapping(composer, context, row);
         ComposeStoryGenFailed(composer, context, row);
-        ComposeLogViewer(composer, context, row);
+        ComposeLogViewer(composer, context, row, width);
         return row.End();
     }
 
@@ -139,11 +139,14 @@ public sealed partial class InterfacesView
             SampleStoryVtml, context.Theme);
     }
 
-    private static void ComposeLogViewer(GuiComposer composer, ShowcaseViewContext context, Flow row)
+    /// <summary>The log viewer, its log well narrowed to the content width (vanilla's 946 would overflow the showcase: TODO-0177).</summary>
+    private static void ComposeLogViewer(GuiComposer composer, ShowcaseViewContext context, Flow row, double width)
     {
         UixTheme theme = context.Theme;
-        UixLogViewerGeometry g = UixSystemDialogs.LogViewerGeometry(theme);
-        (double x, double y) = row.Place($"Log viewer ({g.Width} x {g.Height})", g.Width, g.Height);
+        UixLogViewerGeometry g = UixSystemDialogs.LogViewerGeometry(theme, (float)width);
+        float full = UixSystemDialogs.LogViewerGeometry(theme).Width;
+        string size = g.Width < full ? $"{g.Width} x {g.Height}, narrowed to fit; in game {full} wide" : $"{g.Width} x {g.Height}";
+        (double x, double y) = row.Place($"Log viewer ({size})", g.Width, g.Height);
         Frame(composer, context, x, y, "Log Viewer", g.Width, g.Height);
         UixSystemDialogs.AddLogViewerContent(composer, g, new SystemDialogOrigin(x, y, "-preview-logviewer", Clip: false), theme,
             Report(context, "Log viewer: Close"), SampleLog);

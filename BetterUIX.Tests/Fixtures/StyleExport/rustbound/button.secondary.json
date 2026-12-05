@@ -48,10 +48,70 @@
       "opacity": 0.5
     }
   },
-  "report": [],
+  "report": [
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "border-color",
+      "kind": "info",
+      "message": "\"alpha(border, 0.6)\" derived from the theme token border"
+    },
+    {
+      "states": [
+        "hover"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"lighten(secondary, 0.08)\" derived from the theme token secondary"
+    },
+    {
+      "states": [
+        "hover"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"lighten(secondary, 0.08)\" derived from the theme token secondary"
+    },
+    {
+      "states": [
+        "active"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"darken(secondary, 0.15)\" derived from the theme token secondary"
+    },
+    {
+      "states": [
+        "active"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"darken(secondary, 0.15)\" derived from the theme token secondary"
+    },
+    {
+      "states": [
+        "hover"
+      ],
+      "property": "fill",
+      "kind": "info",
+      "message": "\"lighten(secondary, 0.08)\" shades the normal fill in one fixed direction in every theme; built-in classes may pick lighten or darken per theme (UixButtonStyles.HoverDarkens: the primary hover darkens in the dark preset, lightens in others), so check this state under other presets"
+    },
+    {
+      "states": [
+        "active"
+      ],
+      "property": "fill",
+      "kind": "info",
+      "message": "\"darken(secondary, 0.15)\" shades the normal fill in one fixed direction in every theme; built-in classes may pick lighten or darken per theme (UixButtonStyles.HoverDarkens: the primary hover darkens in the dark preset, lightens in others), so check this state under other presets"
+    }
+  ],
   "source": {
     "element": "button.uix-btn.uix-btn--secondary.uix-btn--md",
     "theme": "rustbound",
-    "exported": "2026-12-05T03:06:31.964Z"
+    "exported": "2026-12-05T04:49:05.055Z"
   }
 }

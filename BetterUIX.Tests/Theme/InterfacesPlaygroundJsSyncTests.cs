@@ -430,7 +430,7 @@ public class InterfacesPlaygroundJsSyncTests
     [Fact]
     public void Handbook_MatchesUixHandbookLayout()
     {
-        AssertConstBlock("HANDBOOK", typeof(UixHandbookLayout), 16);
+        AssertConstBlock("HANDBOOK", typeof(UixHandbookLayout), 18);
     }
 
     [Fact]
@@ -469,6 +469,48 @@ public class InterfacesPlaygroundJsSyncTests
         AssertConstBlock("SYSTEM_DIALOGS", typeof(UixSystemDialogLayout), 27);
     }
 
+    [Fact]
+    public void Trader_MatchesUixTraderLayout()
+    {
+        AssertConstBlock("TRADER", typeof(UixTraderLayout), 29);
+    }
+
+    [Fact]
+    public void Chat_MatchesUixChatLayout()
+    {
+        AssertConstBlock("CHAT", typeof(UixChatLayout), 16);
+    }
+
+    [Fact]
+    public void CreativeInventory_MatchesUixCreativeInventoryLayout()
+    {
+        AssertConstBlock("CREATIVE_INVENTORY", typeof(UixCreativeInventoryLayout), 16);
+    }
+
+    [Fact]
+    public void CreativeTools_MatchesUixCreativeToolDialogLayout()
+    {
+        AssertConstBlock("CREATIVE_TOOLS", typeof(UixCreativeToolDialogLayout), 40);
+    }
+
+    [Fact]
+    public void JsonDialog_MatchesUixJsonDialogLayout()
+    {
+        AssertConstBlock("JSON_DIALOG", typeof(UixJsonDialogLayout), 10);
+    }
+
+    [Fact]
+    public void Spawner_MatchesUixSpawnerLayout()
+    {
+        AssertConstBlock("SPAWNER", typeof(UixSpawnerLayout), 14);
+    }
+
+    [Fact]
+    public void VanillaControls_MatchesUixVanillaControlLayout()
+    {
+        AssertConstBlock("VANILLA_CONTROLS", typeof(BetterUIX.Controls.Controls.UixVanillaControlLayout), 16);
+    }
+
     // ---------- Completeness / wiring ----------
 
     [Fact]
@@ -482,7 +524,8 @@ public class InterfacesPlaygroundJsSyncTests
             "LEGACY_SCROLLBAR", "LEGACY_STYLES", "INVENTORY_DIALOG", "CHARACTER_DIALOG", "CHARACTER_STATS_DRAWER", "DEATH_SCREEN",
             "HUD_PANEL", "HUD_STATBAR", "HUD_STATBAR_STYLE", "ITEM_TOOLTIP", "KEY_HINT", "INGAME_ERROR", "INGAME_DISCOVERY",
             "SETTINGS_WINDOW", "HOTKEY_INPUT", "TEXT_DIALOG", "HANDBOOK", "FLAT_LIST", "FLAT_LIST_STYLE",
-            "CHARACTER_CREATION", "VTML_COLORS", "NPC_DIALOGUE", "SYSTEM_DIALOGS",
+            "CHARACTER_CREATION", "VTML_COLORS", "NPC_DIALOGUE", "SYSTEM_DIALOGS", "TRADER", "CHAT",
+            "CREATIVE_INVENTORY", "CREATIVE_TOOLS", "JSON_DIALOG", "SPAWNER", "VANILLA_CONTROLS",
         };
         string[] blocks = Regex.Matches(ReadInterfacesJs(), @"(?m)^export\s+const\s+(?<name>[A-Z][A-Z0-9_]*)\s*=\s*\{")
             .Select(m => m.Groups["name"].Value).ToArray();
@@ -530,6 +573,21 @@ public class InterfacesPlaygroundJsSyncTests
     {
         string view = ReadRepoFile("playground", "js", "views", "interfaces.js");
         Assert.Matches(@"from\s+'\.\./interfaces\.js'", view);
+    }
+
+    [Fact]
+    public void ViewJs_NpcAnswerButton_UsesTheAnswerButtonSize()
+    {
+        // UixAnswerButton paints button.ghost with WithSizeRadius(ButtonSize): the playground answer must carry the same size class.
+        string view = ReadRepoFile("playground", "js", "views", "interfaces.js");
+        Match answer = Regex.Match(view, @"class=""(?<cls>[^""$]*uix-iface-answer[^""$]*)");
+        Assert.True(answer.Success, "playground/js/views/interfaces.js: could not find the NPC answer button (class \"... uix-iface-answer ...\").");
+        string[] classes = answer.Groups["cls"].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Contains("uix-btn", classes);
+        Assert.Contains("uix-btn--ghost", classes);
+        string expected = "uix-btn--" + UixAnswerButton.ButtonSize.ToString().ToLowerInvariant();
+        Assert.Contains(expected, classes);
+        Assert.Single(classes, c => c is "uix-btn--sm" or "uix-btn--md" or "uix-btn--lg");
     }
 
     [Fact]

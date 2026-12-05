@@ -1,0 +1,80 @@
+{
+  "format": "betteruix-style",
+  "version": 1,
+  "name": "k-scroll-thumb",
+  "states": {
+    "normal": {
+      "fill": "border",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "text-muted",
+      "radius": "full",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "hover": {
+      "fill": "border",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "text-muted",
+      "radius": "full",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "active": {
+      "fill": "border",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "text-muted",
+      "radius": "full",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "disabled": {
+      "fill": "border",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "text-muted",
+      "radius": "full",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    }
+  },
+  "report": [
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "text-color",
+      "kind": "info",
+      "message": "the element paints no text; exported the role default \"text-muted\" instead of the inherited #000000 (set a base class to inherit its text colour instead)"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "radius",
+      "kind": "info",
+      "message": "999px radius fully rounds this element, so it was exported as \"full\" (a pill at any size)"
+    }
+  ],
+  "source": {
+    "element": "div.k-scroll__thumb",
+    "theme": "rustbound",
+    "exported": "2026-12-05T04:49:32.491Z"
+  }
+}

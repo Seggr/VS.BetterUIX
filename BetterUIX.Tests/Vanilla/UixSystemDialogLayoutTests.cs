@@ -170,6 +170,41 @@ public class UixSystemDialogLayoutTests
         AssertNoOverlaps(g.Heading, g.Well, g.Scrollbar, g.Close);
     }
 
+    [Fact]
+    public void LogViewerFitted_Narrowed_ExactNumbers()
+    {
+        UixLogViewerGeometry g = UixSystemDialogLayout.LogViewerFitted(20f, 36f, 100f, 700f);
+        Assert.Equal(700f, g.Width);
+        Assert.Equal(662f, g.Well.Width);
+        Assert.Equal(662f, g.Heading.Width);
+        AssertRect(new UixRect(676, 58, 14, 300), g.Scrollbar);
+        AssertRect(new UixRect(590, 374, 100, 36), g.Close);
+        Assert.Equal(420f, g.Height);
+        Assert.True(g.Well.Contains(g.Text));
+        AssertInside(g.Width, g.Height, Top, new[] { g.Heading, g.Well, g.Text, g.Scrollbar, g.Close });
+        AssertNoOverlaps(g.Heading, g.Well, g.Scrollbar, g.Close);
+    }
+
+    [Fact]
+    public void LogViewerFitted_TooNarrow_WellAtMinimum()
+    {
+        UixLogViewerGeometry g = UixSystemDialogLayout.LogViewerFitted(20f, 36f, 100f, 100f);
+        Assert.Equal(308f, g.Well.Width);
+        Assert.Equal(292f, g.Text.Width);
+        Assert.Equal(346f, g.Width);
+    }
+
+    [Theory]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    [InlineData(5000f)]
+    public void LogViewerFitted_NotFiniteOrWide_EqualsFullLogViewer(float maxWidth)
+    {
+        UixLogViewerGeometry g = UixSystemDialogLayout.LogViewerFitted(20f, 36f, 100f, maxWidth);
+        Assert.Equal(UixSystemDialogLayout.LogViewer(20f, 36f, 100f), g);
+        Assert.Equal(946f, g.Width);
+    }
+
     // ---------- Host not responding ----------
 
     [Fact]

@@ -30,6 +30,12 @@ public class UixVanillaUiConfigJsonTests
         ReplaceCharacterCreation = false,
         ReplaceNpcDialogue = false,
         ReplaceSystemDialogs = false,
+        ReplaceTraderDialogs = false,
+        ReplaceChatDialog = false,
+        ReplaceCreativeInventory = false,
+        ReplaceCreativeToolDialogs = false,
+        RouteEscapeToPopups = false,
+        ReplaceJsonDialogs = false,
     };
 
     private const string AllFalseJson = """
@@ -53,7 +59,13 @@ public class UixVanillaUiConfigJsonTests
           "ReplaceHandbookDialog": false,
           "ReplaceCharacterCreation": false,
           "ReplaceNpcDialogue": false,
-          "ReplaceSystemDialogs": false
+          "ReplaceSystemDialogs": false,
+          "ReplaceTraderDialogs": false,
+          "ReplaceChatDialog": false,
+          "ReplaceCreativeInventory": false,
+          "ReplaceCreativeToolDialogs": false,
+          "RouteEscapeToPopups": false,
+          "ReplaceJsonDialogs": false
         }
         """;
 
@@ -212,7 +224,9 @@ public class UixVanillaUiConfigJsonTests
             new[] { "ReplaceContainerDialog", "ReplaceHotbar", "ReplaceWaypointDialogs", "ReplaceWorldMapFrame", "ReplaceTitleBarMovableMenu",
                 "ReplaceMachineDialogs", "ReplaceSelectorDialogs", "ReplaceInventoryDialog", "ReplaceCharacterDialog", "ReplaceDeathScreen",
                 "ReplaceCharacterStatsPanel", "ReplaceSettingsWindow", "ReplaceTextInputDialogs", "ReplaceBookDialogs", "ReplaceJournalDialog",
-                "ReplaceConfirmDialog", "ReplaceHandbookDialog", "ReplaceCharacterCreation", "ReplaceNpcDialogue", "ReplaceSystemDialogs" },
+                "ReplaceConfirmDialog", "ReplaceHandbookDialog", "ReplaceCharacterCreation", "ReplaceNpcDialogue", "ReplaceSystemDialogs",
+                "ReplaceTraderDialogs", "ReplaceChatDialog", "ReplaceCreativeInventory", "ReplaceCreativeToolDialogs", "RouteEscapeToPopups",
+                "ReplaceJsonDialogs" },
             UixVanillaUiConfigJson.Keys);
         Assert.Equal("ReplaceContainerDialog", UixVanillaUiConfigJson.ReplaceContainerDialogKey);
         Assert.Equal("ReplaceHotbar", UixVanillaUiConfigJson.ReplaceHotbarKey);
@@ -336,6 +350,12 @@ public class UixVanillaUiConfigJsonTests
               "ReplaceCharacterCreation": false, // batch 6b
               "ReplaceNpcDialogue": false, // batch 6c
               "ReplaceSystemDialogs": false,
+              "ReplaceTraderDialogs": false, // batch 6d
+              "ReplaceChatDialog": false, // batch 6e
+              "ReplaceCreativeInventory": false, // batch 7a
+              "ReplaceCreativeToolDialogs": false, // batch 7b
+              "RouteEscapeToPopups": false,
+              "ReplaceJsonDialogs": false, // batch 7c
             }
             """;
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
@@ -368,7 +388,13 @@ public class UixVanillaUiConfigJsonTests
               "replaceHANDBOOKdialog": false,
               "REPLACEcharactercreation": false,
               "replacenpcdialogue": false,
-              "REPLACESYSTEMDIALOGS": false
+              "REPLACESYSTEMDIALOGS": false,
+              "REPLACETRADERDIALOGS": false,
+              "replaceCHATdialog": false,
+              "REPLACEcreativeINVENTORY": false,
+              "replaceCreativeTOOLdialogs": false,
+              "ROUTEescapeTOpopups": false,
+              "replaceJSONdialogs": false
             }
             """;
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
@@ -459,13 +485,19 @@ public class UixVanillaUiConfigJsonTests
               "ReplaceHandbookDialog": "maybe",
               "ReplaceCharacterCreation": "perhaps",
               "ReplaceNpcDialogue": 7,
-              "ReplaceSystemDialogs": "sometimes"
+              "ReplaceSystemDialogs": "sometimes",
+              "ReplaceTraderDialogs": 0.5,
+              "ReplaceChatDialog": "often",
+              "ReplaceCreativeInventory": 3,
+              "ReplaceCreativeToolDialogs": "seldom",
+              "RouteEscapeToPopups": [],
+              "ReplaceJsonDialogs": "rarely"
             }
             """;
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
         Assert.Equal(UixVanillaUiConfig.Default, r.Config);
         Assert.False(r.NeedsRewrite);
-        Assert.Equal(20, r.Warnings.Count);
+        Assert.Equal(26, r.Warnings.Count);
         foreach (string key in UixVanillaUiConfigJson.Keys)
         {
             Assert.Contains(r.Warnings, w => w.Contains(key));
@@ -1142,7 +1174,9 @@ public class UixVanillaUiConfigJsonTests
         {
             "ReplaceInventoryDialog", "ReplaceCharacterDialog", "ReplaceDeathScreen", "ReplaceCharacterStatsPanel", "ReplaceSettingsWindow",
             "ReplaceTextInputDialogs", "ReplaceBookDialogs", "ReplaceJournalDialog", "ReplaceConfirmDialog", "ReplaceHandbookDialog",
-            "ReplaceCharacterCreation", "ReplaceNpcDialogue", "ReplaceSystemDialogs",
+            "ReplaceCharacterCreation", "ReplaceNpcDialogue", "ReplaceSystemDialogs", "ReplaceTraderDialogs",
+            "ReplaceChatDialog", "ReplaceCreativeInventory", "ReplaceCreativeToolDialogs", "RouteEscapeToPopups",
+            "ReplaceJsonDialogs",
         };
 
     public static IEnumerable<object[]> CoreWindowKeyNames() => CoreWindowNames.Select(k => new object[] { k });
@@ -1162,6 +1196,12 @@ public class UixVanillaUiConfigJsonTests
         "ReplaceCharacterCreation" => c with { ReplaceCharacterCreation = value },
         "ReplaceNpcDialogue" => c with { ReplaceNpcDialogue = value },
         "ReplaceSystemDialogs" => c with { ReplaceSystemDialogs = value },
+        "ReplaceTraderDialogs" => c with { ReplaceTraderDialogs = value },
+        "ReplaceChatDialog" => c with { ReplaceChatDialog = value },
+        "ReplaceCreativeInventory" => c with { ReplaceCreativeInventory = value },
+        "ReplaceCreativeToolDialogs" => c with { ReplaceCreativeToolDialogs = value },
+        "RouteEscapeToPopups" => c with { RouteEscapeToPopups = value },
+        "ReplaceJsonDialogs" => c with { ReplaceJsonDialogs = value },
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, null),
     };
 
@@ -1233,7 +1273,8 @@ public class UixVanillaUiConfigJsonTests
         Assert.Equal(AllOff with { ReplaceInventoryDialog = true, ReplaceCharacterDialog = true, ReplaceDeathScreen = true, ReplaceCharacterStatsPanel = true,
                 ReplaceSettingsWindow = true, ReplaceTextInputDialogs = true, ReplaceBookDialogs = true, ReplaceJournalDialog = true,
                 ReplaceConfirmDialog = true, ReplaceHandbookDialog = true, ReplaceCharacterCreation = true, ReplaceNpcDialogue = true,
-                ReplaceSystemDialogs = true },
+                ReplaceSystemDialogs = true, ReplaceTraderDialogs = true, ReplaceChatDialog = true, ReplaceCreativeInventory = true,
+                ReplaceCreativeToolDialogs = true, RouteEscapeToPopups = true, ReplaceJsonDialogs = true },
             r.Config);
         Assert.True(r.NeedsRewrite);
         Assert.Empty(r.Warnings);

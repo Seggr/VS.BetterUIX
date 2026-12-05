@@ -162,6 +162,49 @@ internal sealed class VanillaUiHost : IDisposable
             host.TryPatchMany(SystemDialogPatch.LogViewerName, SystemDialogPatch.ApplyLogViewer);
             host.TryPatchMany(SystemDialogPatch.DisconnectedName, SystemDialogPatch.ApplyDisconnected);
         }
+        if (config.ReplaceTraderDialogs)
+        {
+            host.TryPatchMany(TraderDialogPatch.TraderName, TraderDialogPatch.ApplyTrader);
+            host.TryPatchMany(TraderDialogPatch.ConfirmName, TraderDialogPatch.ApplyConfirm);
+            host.TryPatchMany(TraderDialogPatch.CreateName, TraderDialogPatch.ApplyCreate);
+        }
+        if (config.ReplaceChatDialog)
+        {
+            // Composed in the chat's constructor before mods start: converted by a deferred recompose (see ChatDialogPatch).
+            if (host.TryPatchMany(ChatDialogPatch.Name, ChatDialogPatch.Apply))
+            {
+                ChatDialogPatch.ScheduleDeferredConversion(api);
+            }
+        }
+        if (config.ReplaceCreativeInventory)
+        {
+            host.TryPatch(CreativeInventoryPatch.Name, CreativeInventoryPatch.Apply);
+        }
+        if (config.ReplaceCreativeToolDialogs)
+        {
+            host.TryPatchMany(CreativeToolDialogPatch.CommandName, CreativeToolDialogPatch.ApplyCommand);
+            host.TryPatchMany(CreativeToolDialogPatch.ConditionalName, CreativeToolDialogPatch.ApplyConditional);
+            host.TryPatchMany(CreativeToolDialogPatch.TickerName, CreativeToolDialogPatch.ApplyTicker);
+            host.TryPatchMany(CreativeToolDialogPatch.LootRandomizerName, CreativeToolDialogPatch.ApplyLootRandomizer);
+            host.TryPatchMany(CreativeToolDialogPatch.StackRandomizerName, CreativeToolDialogPatch.ApplyStackRandomizer);
+            host.TryPatchMany(CreativeToolDialogPatch.TiledDungeonName, CreativeToolDialogPatch.ApplyTiledDungeon);
+            host.TryPatchMany(CreativeToolDialogPatch.MacroEditorName, CreativeToolDialogPatch.ApplyMacroEditor);
+            // VSCreativeMod (WorldEdit): types resolved by name; skipped silently when the mod is not loaded.
+            host.TryPatchMany(CreativeToolDialogPatch.ScrollToolModeName, CreativeToolDialogPatch.ApplyScrollToolMode);
+            host.TryPatchMany(CreativeToolDialogPatch.ConfirmAcceptFileName, CreativeToolDialogPatch.ApplyConfirmAcceptFile);
+            host.TryPatchMany(SpawnerDialogPatch.Name, SpawnerDialogPatch.Apply);
+        }
+        if (config.RouteEscapeToPopups)
+        {
+            // Escape closes an open BetterUIX popup (dropdown in a converted vanilla dialog) instead of the dialogs (TODO-0150); it only
+            // acts while a BetterUIX popup is open.
+            host.TryPatch(EscapeRoutingPatch.Name, EscapeRoutingPatch.Apply);
+        }
+        if (config.ReplaceJsonDialogs)
+        {
+            // GuiJsonDialog (teleporter manager, WorldEdit panels): replacing prefix on ComposeDialog for allow-listed dialog codes.
+            host.TryPatch(JsonDialogPatch.Name, JsonDialogPatch.Apply);
+        }
 
         // Tier B: global restyle of legacy vanilla elements in every unconverted vanilla / mod window (one switch each).
         if (config.RestyleScrollbars)
@@ -299,6 +342,12 @@ internal sealed class VanillaUiHost : IDisposable
         CharacterCreationPatch.Reset();
         NpcDialoguePatch.Reset();
         SystemDialogPatch.Reset();
+        TraderDialogPatch.Reset();
+        ChatDialogPatch.Reset();
+        CreativeInventoryPatch.Reset();
+        CreativeToolDialogPatch.Reset();
+        SpawnerDialogPatch.Reset();
+        JsonDialogPatch.Reset();
         DialogSizeStore.Reset();
         LegacyScrollbarPatch.Reset();
         LegacySwitchPatch.Reset();

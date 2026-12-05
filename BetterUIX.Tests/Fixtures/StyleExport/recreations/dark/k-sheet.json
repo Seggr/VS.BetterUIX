@@ -1,0 +1,115 @@
+{
+  "format": "betteruix-style",
+  "version": 1,
+  "name": "k-sheet",
+  "states": {
+    "normal": {
+      "fill-from": "lighten(surface-raised, 0.02)",
+      "fill-to": "surface-raised",
+      "gradient-angle": 180,
+      "border-color": "border",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "lg",
+      "elevation": 1,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "hover": {
+      "fill-from": "lighten(surface-raised, 0.02)",
+      "fill-to": "surface-raised",
+      "gradient-angle": 180,
+      "border-color": "lighten(border, 0.12)",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "lg",
+      "elevation": 2,
+      "offset-y": -2,
+      "opacity": 1
+    },
+    "active": {
+      "fill-from": "lighten(surface-raised, 0.02)",
+      "fill-to": "surface-raised",
+      "gradient-angle": 180,
+      "border-color": "lighten(border, 0.12)",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "lg",
+      "elevation": 2,
+      "offset-y": -2,
+      "opacity": 1
+    },
+    "disabled": {
+      "fill-from": "lighten(surface-raised, 0.02)",
+      "fill-to": "surface-raised",
+      "gradient-angle": 180,
+      "border-color": "border",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "lg",
+      "elevation": 1,
+      "offset-y": 0,
+      "opacity": 0.6
+    }
+  },
+  "report": [
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"lighten(surface-raised, 0.02)\" derived from the theme token surface-raised"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"surface-raised\" has the same value as secondary in this theme; picked by the fill role default, check it is the intended token"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"surface-raised\" has the same value as secondary in this theme; picked by the fill role default, check it is the intended token"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "text-color",
+      "kind": "info",
+      "message": "\"text\" has the same value as on-secondary in this theme; picked by the text role default, check it is the intended token"
+    },
+    {
+      "states": [
+        "hover",
+        "active"
+      ],
+      "property": "border-color",
+      "kind": "info",
+      "message": "\"lighten(border, 0.12)\" derived from the theme token border"
+    }
+  ],
+  "source": {
+    "element": "article.k-sheet",
+    "theme": "dark",
+    "exported": "2026-12-05T04:49:20.471Z"
+  }
+}

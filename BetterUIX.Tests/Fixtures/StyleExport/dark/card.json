@@ -52,10 +52,51 @@
       "opacity": 0.6
     }
   },
-  "report": [],
+  "report": [
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"lighten(surface, 0.02)\" derived from the theme token surface"
+    },
+    {
+      "states": [
+        "normal",
+        "active",
+        "disabled"
+      ],
+      "property": "border-color",
+      "kind": "info",
+      "message": "\"alpha(border, 0.7)\" derived from the theme token border"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "text-color",
+      "kind": "info",
+      "message": "\"text\" has the same value as on-secondary in this theme; picked by the text role default, check it is the intended token"
+    },
+    {
+      "states": [
+        "hover"
+      ],
+      "property": "border-color",
+      "kind": "info",
+      "message": "\"lighten(border, 0.12)\" derived from the theme token border"
+    }
+  ],
   "source": {
     "element": "article.uix-card.uix-card--lift",
     "theme": "dark",
-    "exported": "2026-12-05T03:06:29.495Z"
+    "exported": "2026-12-05T04:49:02.147Z"
   }
 }

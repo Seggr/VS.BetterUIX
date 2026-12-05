@@ -50,8 +50,8 @@ public sealed record UixVanillaUiConfig
     public bool ReplaceSelectorDialogs { get; init; } = true;
 
     /// <summary>
-    /// The survival / guest "Inventory and Crafting" window (vanilla <c>GuiDialogInventory</c>; the creative inventory stays
-    /// vanilla).
+    /// The survival / guest "Inventory and Crafting" window (vanilla <c>GuiDialogInventory</c>; the creative inventory has its own
+    /// switch, <see cref="ReplaceCreativeInventory"/>).
     /// </summary>
     public bool ReplaceInventoryDialog { get; init; } = true;
 
@@ -92,8 +92,9 @@ public sealed record UixVanillaUiConfig
     public bool ReplaceConfirmDialog { get; init; } = true;
 
     /// <summary>
-    /// The survival handbook (vanilla <c>GuiDialogSurvivalHandbook</c>): overview list and detail pages in one themed window with the
-    /// category tabs inside. The command handbook and mods' handbook subclasses stay vanilla.
+    /// The survival handbook (vanilla <c>GuiDialogSurvivalHandbook</c>) and (batch 7a) the command handbook (<c>GuiDialogCommandHandbook</c>,
+    /// no item category dropdown): overview list and detail pages in one themed window with the category tabs inside. Mods' handbook
+    /// subclasses stay vanilla.
     /// </summary>
     public bool ReplaceHandbookDialog { get; init; } = true;
 
@@ -117,6 +118,50 @@ public sealed record UixVanillaUiConfig
     /// (<c>GuiDialogLogViewer</c>) and the "host not responding" HUD (<c>HudDisconnected</c>).
     /// </summary>
     public bool ReplaceSystemDialogs { get; init; } = true;
+
+    /// <summary>
+    /// Trader windows (batch 6d): the trader (<c>GuiDialogTrader</c>: tabs inside the window, one fixed size, price tags on the
+    /// trade slots, themed auction list), the auction purchase confirmation (<c>GuiDialogConfirmPurchase</c>) and the create auction
+    /// dialog (<c>GuiDialogCreateAuction</c>). Mods' subclasses stay vanilla; any failure composes the vanilla dialog.
+    /// </summary>
+    public bool ReplaceTraderDialogs { get; init; } = true;
+
+    /// <summary>
+    /// The chat (batch 6e, <c>HudDialogChat</c>): themed group tabs with an unread dot, a themed chat input with the target group;
+    /// vanilla's composers, element keys and types, key handling, chat events and history stay vanilla. Skipped (vanilla) when another
+    /// mod patches the chat's compose, text, render or key methods; any failure composes the vanilla chat.
+    /// </summary>
+    public bool ReplaceChatDialog { get; init; } = true;
+
+    /// <summary>
+    /// The creative inventory (batch 7a, vanilla <c>GuiDialogInventory</c> in creative mode): themed resizable window with the
+    /// category tabs inside (the nav shrinks / scrolls when mods add many tabs), themed search and slot grid; vanilla element keys,
+    /// Ctrl+F search and deleting the held stack by clicking the grid kept. Skipped (vanilla) when another mod patches the creative
+    /// compose / search / tab methods; any failure composes the vanilla window.
+    /// </summary>
+    public bool ReplaceCreativeInventory { get; init; } = true;
+
+    /// <summary>
+    /// The creative / admin tool dialogs (batch 7b) on the compact themed shell: command, conditional and ticker block editors, the loot /
+    /// block and item stack randomizers, the dungeon tile constraint, the macro editor and (VSCreativeMod, when present) the WorldEdit scroll
+    /// tool mode picker and file confirmation. Vanilla element keys and types kept (switches stay vanilla, restyled); mods' subclasses and
+    /// dialogs another mod patches stay vanilla; any failure keeps the vanilla dialog.
+    /// </summary>
+    public bool ReplaceCreativeToolDialogs { get; init; } = true;
+
+    /// <summary>
+    /// Escape routing (batch 7a): while a BetterUIX popup (a dropdown in a converted dialog) is open, Escape closes only that popup instead
+    /// of every open dialog. False: Escape behaves exactly like vanilla.
+    /// </summary>
+    public bool RouteEscapeToPopups { get; init; } = true;
+
+    /// <summary>
+    /// Generic JSON dialogs (batch 7c, <c>GuiJsonDialog</c>: the teleporter manager and the WorldEdit tool bar, settings, controls and tool
+    /// options): themed controls in vanilla's layout and footprint, every keyed element still castable (sliders, dropdowns, toggle buttons and
+    /// number fields are vanilla subclasses, switches stay vanilla). Only the allow-listed dialog codes convert; dialogs another mod patches
+    /// stay vanilla; any failure keeps the vanilla dialog.
+    /// </summary>
+    public bool ReplaceJsonDialogs { get; init; } = true;
 
     /// <summary>
     /// Global restyle (tier B): every vanilla scrollbar (<c>GuiElementScrollbar</c>, and <c>GuiElementCompactScrollbar</c> in
@@ -209,6 +254,12 @@ public sealed record UixVanillaUiConfig
             && ReplaceCharacterCreation == other.ReplaceCharacterCreation
             && ReplaceNpcDialogue == other.ReplaceNpcDialogue
             && ReplaceSystemDialogs == other.ReplaceSystemDialogs
+            && ReplaceTraderDialogs == other.ReplaceTraderDialogs
+            && ReplaceChatDialog == other.ReplaceChatDialog
+            && ReplaceCreativeInventory == other.ReplaceCreativeInventory
+            && ReplaceCreativeToolDialogs == other.ReplaceCreativeToolDialogs
+            && RouteEscapeToPopups == other.RouteEscapeToPopups
+            && ReplaceJsonDialogs == other.ReplaceJsonDialogs
             && RestyleScrollbars == other.RestyleScrollbars
             && RestyleSlotTints == other.RestyleSlotTints
             && RestyleInsets == other.RestyleInsets
@@ -246,6 +297,12 @@ public sealed record UixVanillaUiConfig
         hash.Add(ReplaceCharacterCreation);
         hash.Add(ReplaceNpcDialogue);
         hash.Add(ReplaceSystemDialogs);
+        hash.Add(ReplaceTraderDialogs);
+        hash.Add(ReplaceChatDialog);
+        hash.Add(ReplaceCreativeInventory);
+        hash.Add(ReplaceCreativeToolDialogs);
+        hash.Add(RouteEscapeToPopups);
+        hash.Add(ReplaceJsonDialogs);
         hash.Add(RestyleScrollbars);
         hash.Add(RestyleSlotTints);
         hash.Add(RestyleInsets);
@@ -341,6 +398,12 @@ public static class UixVanillaUiConfigJson
     public const string ReplaceCharacterCreationKey = nameof(UixVanillaUiConfig.ReplaceCharacterCreation);
     public const string ReplaceNpcDialogueKey = nameof(UixVanillaUiConfig.ReplaceNpcDialogue);
     public const string ReplaceSystemDialogsKey = nameof(UixVanillaUiConfig.ReplaceSystemDialogs);
+    public const string ReplaceTraderDialogsKey = nameof(UixVanillaUiConfig.ReplaceTraderDialogs);
+    public const string ReplaceChatDialogKey = nameof(UixVanillaUiConfig.ReplaceChatDialog);
+    public const string ReplaceCreativeInventoryKey = nameof(UixVanillaUiConfig.ReplaceCreativeInventory);
+    public const string ReplaceCreativeToolDialogsKey = nameof(UixVanillaUiConfig.ReplaceCreativeToolDialogs);
+    public const string RouteEscapeToPopupsKey = nameof(UixVanillaUiConfig.RouteEscapeToPopups);
+    public const string ReplaceJsonDialogsKey = nameof(UixVanillaUiConfig.ReplaceJsonDialogs);
     public const string RestyleScrollbarsKey = nameof(UixVanillaUiConfig.RestyleScrollbars);
     public const string RestyleSlotTintsKey = nameof(UixVanillaUiConfig.RestyleSlotTints);
     public const string RestyleInsetsKey = nameof(UixVanillaUiConfig.RestyleInsets);
@@ -363,6 +426,8 @@ public static class UixVanillaUiConfigJson
         ReplaceMachineDialogsKey, ReplaceSelectorDialogsKey, ReplaceInventoryDialogKey, ReplaceCharacterDialogKey, ReplaceDeathScreenKey,
         ReplaceCharacterStatsPanelKey, ReplaceSettingsWindowKey, ReplaceTextInputDialogsKey, ReplaceBookDialogsKey, ReplaceJournalDialogKey,
         ReplaceConfirmDialogKey, ReplaceHandbookDialogKey, ReplaceCharacterCreationKey, ReplaceNpcDialogueKey, ReplaceSystemDialogsKey,
+        ReplaceTraderDialogsKey, ReplaceChatDialogKey, ReplaceCreativeInventoryKey, ReplaceCreativeToolDialogsKey, RouteEscapeToPopupsKey,
+        ReplaceJsonDialogsKey,
     };
 
     /// <summary>
@@ -562,6 +627,12 @@ public static class UixVanillaUiConfigJson
                 ReplaceCharacterCreation = Read(ReplaceCharacterCreationKey, defaults.ReplaceCharacterCreation),
                 ReplaceNpcDialogue = Read(ReplaceNpcDialogueKey, defaults.ReplaceNpcDialogue),
                 ReplaceSystemDialogs = Read(ReplaceSystemDialogsKey, defaults.ReplaceSystemDialogs),
+                ReplaceTraderDialogs = Read(ReplaceTraderDialogsKey, defaults.ReplaceTraderDialogs),
+                ReplaceChatDialog = Read(ReplaceChatDialogKey, defaults.ReplaceChatDialog),
+                ReplaceCreativeInventory = Read(ReplaceCreativeInventoryKey, defaults.ReplaceCreativeInventory),
+                ReplaceCreativeToolDialogs = Read(ReplaceCreativeToolDialogsKey, defaults.ReplaceCreativeToolDialogs),
+                RouteEscapeToPopups = Read(RouteEscapeToPopupsKey, defaults.RouteEscapeToPopups),
+                ReplaceJsonDialogs = Read(ReplaceJsonDialogsKey, defaults.ReplaceJsonDialogs),
                 RestyleScrollbars = ReadRestyle(RestyleScrollbarsKey, defaults.RestyleScrollbars),
                 RestyleSlotTints = ReadRestyle(RestyleSlotTintsKey, defaults.RestyleSlotTints),
                 RestyleInsets = ReadRestyle(RestyleInsetsKey, defaults.RestyleInsets),
@@ -623,6 +694,12 @@ public static class UixVanillaUiConfigJson
             [ReplaceCharacterCreationKey] = config.ReplaceCharacterCreation,
             [ReplaceNpcDialogueKey] = config.ReplaceNpcDialogue,
             [ReplaceSystemDialogsKey] = config.ReplaceSystemDialogs,
+            [ReplaceTraderDialogsKey] = config.ReplaceTraderDialogs,
+            [ReplaceChatDialogKey] = config.ReplaceChatDialog,
+            [ReplaceCreativeInventoryKey] = config.ReplaceCreativeInventory,
+            [ReplaceCreativeToolDialogsKey] = config.ReplaceCreativeToolDialogs,
+            [RouteEscapeToPopupsKey] = config.RouteEscapeToPopups,
+            [ReplaceJsonDialogsKey] = config.ReplaceJsonDialogs,
             [RestyleScrollbarsKey] = config.RestyleScrollbars,
             [RestyleSlotTintsKey] = config.RestyleSlotTints,
             [RestyleInsetsKey] = config.RestyleInsets,

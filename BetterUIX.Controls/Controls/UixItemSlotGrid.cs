@@ -36,12 +36,21 @@ public class UixItemSlotGrid : GuiElementItemSlotGrid
     /// <summary>The slot that is drawn as <see cref="UixSlotState.Selected"/> (e.g. a bar's active slot); -1 for none.</summary>
     public int SelectedSlotId { get; set; } = -1;
 
+    /// <summary>
+    /// Optional tag drawn over a slot's top-left corner (batch 6d G8, e.g. the trader's price tags): called per drawn slot that holds
+    /// a stack; null or empty = no tag. Drawn with the <c>slot.tag</c> style class (<see cref="UixSlotTagLayout"/> geometry).
+    /// </summary>
+    public System.Func<ItemSlot, string?>? SlotTag { get; set; }
+
+    /// <summary>Icon after the tag text (e.g. <see cref="UixIcon.Settings"/> as the currency gear, coloured by the <c>currency</c> class); null = none.</summary>
+    public UixIcon? SlotTagIcon { get; set; }
+
     /// <summary>The grid's layout (slot count = rendered slots).</summary>
     public UixSlotGridLayout Layout => new(renderedSlots.Count, cols);
 
     public override void RenderInteractiveElements(float deltaTime)
     {
-        if (!renderer.Render(this, scissorBounds, SelectedSlotId, deltaTime))
+        if (!renderer.Render(this, scissorBounds, SelectedSlotId, deltaTime, SlotTag, SlotTagIcon, cols))
         {
             base.RenderInteractiveElements(deltaTime);
         }

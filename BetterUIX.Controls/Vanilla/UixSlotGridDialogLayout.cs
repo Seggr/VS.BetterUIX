@@ -24,6 +24,50 @@ public enum UixResizeHandle
 }
 
 /// <summary>
+/// The size rules of a resizable window measured in whole slots (the strategy a resize grip drives): clamping, snapping a drag
+/// to whole slots (fitted to the screen) and the window size of a grid size. Implemented by
+/// <see cref="UixSlotGridResizeLayout"/> (container / creature windows) and <see cref="UixCreativeInventoryResizeLayout"/>.
+/// All values are unscaled GUI units.
+/// </summary>
+public interface IUixGridResizeLayout
+{
+    /// <summary>Clamps a grid size to what the window allows.</summary>
+    UixGridSize Clamp(UixGridSize size);
+
+    /// <summary>
+    /// The grid size while dragging <paramref name="handle"/> by (<paramref name="dx"/>, <paramref name="dy"/>) from
+    /// <paramref name="start"/>, snapped to whole slots and shrunk to fit <paramref name="maxWidth"/> x <paramref name="maxHeight"/>
+    /// (non-finite or non-positive = no limit).
+    /// </summary>
+    UixGridSize Snap(UixGridSize start, UixResizeHandle handle, float dx, float dy, float maxWidth, float maxHeight);
+
+    /// <summary>The window size (width, height) of <paramref name="size"/> (clamped first).</summary>
+    (float Width, float Height) WindowSize(UixGridSize size);
+}
+
+/// <summary>The resize rules of a <see cref="UixSlotGridDialogLayout"/> window with a fixed slot count.</summary>
+public sealed class UixSlotGridResizeLayout : IUixGridResizeLayout
+{
+    public UixSlotGridResizeLayout(int slotCount)
+    {
+        SlotCount = Math.Clamp(slotCount, 0, UixSlotGridDialogLayout.MaxCount);
+    }
+
+    public int SlotCount { get; }
+
+    public UixGridSize Clamp(UixGridSize size) => UixSlotGridDialogLayout.Clamp(SlotCount, size);
+
+    public UixGridSize Snap(UixGridSize start, UixResizeHandle handle, float dx, float dy, float maxWidth, float maxHeight)
+        => UixSlotGridDialogLayout.Snap(SlotCount, start, handle, dx, dy, maxWidth, maxHeight);
+
+    public (float Width, float Height) WindowSize(UixGridSize size)
+    {
+        UixSlotGridDialogGeometry g = UixSlotGridDialogLayout.Compute(SlotCount, size);
+        return (g.Width, g.Height);
+    }
+}
+
+/// <summary>
 /// The geometry of a slot grid window (BetterUIX container / creature contents dialog) for one <see cref="UixGridSize"/>;
 /// dialog-relative, unscaled.
 /// </summary>
@@ -149,7 +193,7 @@ public static class UixSlotGridDialogLayout
         var scrollbar = new UixRect(inset.Right + (scrolls ? ScrollbarGap : 0f), inset.Y, scrolls ? ScrollbarWidth : 0f, inset.Height);
         float width = inset.Right + scrollPart + UixDialogShellLayout.Padding;
         float height = inset.Bottom + UixDialogShellLayout.Padding;
-        var grip = new UixRect(width - GripInset - GripSize, height - GripInset - GripSize, GripSize, GripSize);
+        UixRect grip = GripRect(width, height);
         return new UixSlotGridDialogGeometry(width, height, count, s.Columns, rows, s.VisibleRows, scrolls, inset, grid, clip, scrollbar, grip);
     }
 
@@ -160,10 +204,15 @@ public static class UixSlotGridDialogLayout
     /// Right / bottom window edges are exclusive.
     /// </summary>
     public static UixResizeHandle HitTest(in UixSlotGridDialogGeometry geometry, float x, float y)
+        => HitTest(geometry.Width, geometry.Height, x, y);
+
+    /// <summary>
+    /// <see cref="HitTest(in UixSlotGridDialogGeometry, float, float)"/> for any resizable window of
+    /// <paramref name="w"/> x <paramref name="h"/> (unscaled) with the compact title bar (<see cref="UixDialogShellLayout.TitleBarHeight"/>).
+    /// </summary>
+    public static UixResizeHandle HitTest(float w, float h, float x, float y)
     {
-        float w = geometry.Width;
-        float h = geometry.Height;
-        if (!float.IsFinite(x) || !float.IsFinite(y) || x < 0f || y < 0f || x >= w || y >= h || y < UixDialogShellLayout.TitleBarHeight)
+        if (!float.IsFinite(w) || !float.IsFinite(h) || !float.IsFinite(x) || !float.IsFinite(y) || x < 0f || y < 0f || x >= w || y >= h || y < UixDialogShellLayout.TitleBarHeight)
         {
             return UixResizeHandle.None;
         }
@@ -175,6 +224,13 @@ public static class UixSlotGridDialogLayout
         }
         return right ? UixResizeHandle.Right : bottom ? UixResizeHandle.Bottom : UixResizeHandle.None;
     }
+
+    /// <summary>
+    /// The drawn resize grip of a <paramref name="width"/> x <paramref name="height"/> window: <see cref="GripSize"/> square,
+    /// <see cref="GripInset"/> from the right and bottom edges.
+    /// </summary>
+    public static UixRect GripRect(float width, float height)
+        => new(width - GripInset - GripSize, height - GripInset - GripSize, GripSize, GripSize);
 
     /// <summary>
     /// The window width that exactly fits <paramref name="columns"/> (clamped to 1..<see cref="MaxCount"/>) before the

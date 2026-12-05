@@ -218,11 +218,11 @@ public static partial class UixComposerExtensions
 
     /// <summary>Adds a <see cref="UixIconView"/>. Width / height 0 = the icon size.</summary>
     public static GuiComposer AddUixIcon(this GuiComposer composer, UixIcon icon, ElementBounds bounds, float size = 16f,
-        UixIconTone tone = UixIconTone.Muted, string? key = null)
+        UixIconTone tone = UixIconTone.Muted, string? key = null, string? styleClass = null)
     {
         if (!composer.Composed)
         {
-            composer.AddInteractiveElement(new UixIconView(composer.Api, icon, bounds, size, tone), key);
+            composer.AddInteractiveElement(new UixIconView(composer.Api, icon, bounds, size, tone, styleClass), key);
         }
         return composer;
     }

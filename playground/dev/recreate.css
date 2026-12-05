@@ -1,0 +1,658 @@
+/*
+  DEV ONLY: "Kiln" — an outside designer's independent recreation of the BetterUIX control look, written from the C#
+  recipes (UixButtonStyles, UixCardStyles, UixFormStyles, UixFeedbackStyles, UixSelectionStyles, UixSlotStyles,
+  UixHudRestyle, UixOrnateButtonStyles ...) WITHOUT reusing playground/css/controls.css rules or class names. Used by
+  recreate.html / recreate.mjs to stress-test the CSS-to-VS style exporter (style-export.js).
+
+  The idioms are varied ON PURPOSE (hex / rgb / hsl / named / var / color-mix / relative colours / currentColor,
+  gradient spellings, :hover in nesting / :is / :where / :not / parent selectors / @media / @layer / @supports,
+  per-side borders, inset and ring shadows, ::before / ::after, filters, transforms vs translate vs top ...).
+  Each block names its target and the idioms it probes; recreate.js carries the same list as data.
+*/
+
+:root {
+  /* The designer's own aliases over the theme tokens (applyTheme sets --uix-color-* on <html>). */
+  --k-ink: var(--uix-color-text);
+  --k-ink-dim: var(--uix-color-text-muted);
+  --k-line: var(--uix-color-border);
+  --k-accent: var(--uix-color-primary);
+  --k-raised: var(--uix-color-surface-raised);
+  --k-base: var(--uix-color-background);
+  --k-surface: var(--uix-color-surface);
+  --k-ring: var(--uix-color-focus-ring);
+  --k-well: color-mix(in srgb, var(--k-base) 60%, transparent);
+  --k-font: "Alegreya Sans", system-ui, sans-serif;
+}
+
+.k-root, .k-root button, .k-root input, .k-root kbd {
+  font-family: var(--k-font);
+  font-size: 17px;
+  line-height: 1.35;
+}
+.k-root button { margin: 0; }
+
+/* ---- 1. button.primary: CSS nesting, color-mix(), explicit 0%/100% stops, elevation token vars, transform ---- */
+.k-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.25rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: var(--uix-radius-md);
+  font-weight: 500;
+  line-height: 1;
+  color: var(--uix-color-on-primary);
+  background: linear-gradient(to bottom,
+    color-mix(in srgb, var(--k-accent) 92%, white) 0%,
+    color-mix(in srgb, var(--k-accent) 94%, black) 100%);
+  box-shadow: var(--uix-elevation-1);
+  transition: background-color .16s, box-shadow .16s, transform .1s;
+
+  &:hover {
+    background: linear-gradient(to bottom,
+      color-mix(in srgb, var(--k-accent) 98%, black) 0%,
+      color-mix(in srgb, var(--k-accent) 84%, black) 100%);
+    box-shadow: var(--uix-elevation-2);
+  }
+  &:active {
+    background: linear-gradient(to bottom,
+      color-mix(in srgb, var(--k-accent) 88%, black) 0%,
+      color-mix(in srgb, var(--k-accent) 96%, black) 100%);
+    box-shadow: none;
+    transform: translateY(1px);
+  }
+  &:disabled {
+    opacity: .5;
+    box-shadow: none;
+    transform: none;
+    background: linear-gradient(to bottom,
+      color-mix(in srgb, var(--k-accent) 92%, white) 0%,
+      color-mix(in srgb, var(--k-accent) 94%, black) 100%);
+  }
+}
+
+/* ---- 2. button.secondary: relative rgb(from ...) alpha, :is(:hover, :focus-visible), :not(), [disabled], translate ---- */
+.k-btn-sec {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 16px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--uix-color-on-secondary);
+  background-color: var(--uix-color-secondary);
+  border: 1px solid rgb(from var(--k-line) r g b / calc(alpha * 0.6));
+  border-radius: var(--uix-radius-md);
+  box-shadow: var(--uix-elevation-1);
+}
+.k-btn-sec:is(:hover, :focus-visible) {
+  background-color: color-mix(in srgb, var(--uix-color-secondary), white 8%);
+}
+.k-btn-sec:not(:disabled):active {
+  background-color: color-mix(in srgb, var(--uix-color-secondary) 85%, black);
+  box-shadow: none;
+  translate: 0 1px;
+}
+.k-btn-sec[disabled] {
+  opacity: 0.5;
+  box-shadow: none;
+}
+
+/* ---- 3. button.outline: border `thin`, hover inside @media (hover: hover), disabled inside @layer, translate ---- */
+.k-btn-line {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 16px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--k-ink);
+  background: transparent;
+  border: thin solid var(--k-line);
+  border-radius: var(--uix-radius-md);
+}
+@media (hover: hover) {
+  .k-btn-line:hover {
+    background: var(--k-raised);
+    border-color: color-mix(in srgb, var(--k-line) 90%, #fff);
+  }
+}
+.k-btn-line:active {
+  background: color-mix(in srgb, var(--k-raised) 80%, black);
+  border-color: var(--k-line);
+  translate: 0 1px;
+}
+@layer states {
+  .k-btn-line:disabled { opacity: .5; }
+}
+
+/* ---- 4. button.ghost: parent-selector hover (.wrap:hover > .btn), label in a child span, aria-disabled, top offset ---- */
+.k-ghost-wrap { display: inline-block; }
+.k-ghost {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 16px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--k-ink);
+  background: none;
+  border: none;
+  border-radius: var(--uix-radius-md);
+}
+.k-ghost__label { color: inherit; }
+.k-ghost-wrap:hover > .k-ghost { background-color: var(--k-raised); }
+/* The parent-selector hover (0,3,0) outranks .k-ghost:active (0,2,0): repeat the active rule at hover strength. */
+.k-ghost:active,
+.k-ghost-wrap:hover > .k-ghost:active {
+  background-color: color-mix(in srgb, var(--k-raised) 80%, #000);
+  position: relative;
+  top: 1px;
+}
+.k-ghost[aria-disabled="true"] {
+  color: var(--k-ink-dim);
+  opacity: .5;
+}
+
+/* ---- 5. button.danger (fixed colours, default preset): hsl(), 3-stop gradient with a true midpoint, 180deg,
+        :not(:disabled):hover, inset "pressed" shadow, literal shadows instead of tokens ---- */
+.k-danger {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 16px;
+  font-weight: 500;
+  line-height: 1;
+  color: hsl(0 0% 100%);
+  border: none;
+  border-radius: 0.375rem;
+  background-image: linear-gradient(180deg, hsl(0 83.957% 63.333%) 0%, hsl(0 78.325% 60.196%) 50%, hsl(0 72.851% 56.667%) 100%);
+  box-shadow: 0 1px 3px hsl(0 0% 0% / .3);
+}
+.k-danger:not(:disabled):hover {
+  background-image: linear-gradient(180deg, hsl(0 79.904% 59.02%), hsl(0 57.143% 50.588%));
+  box-shadow: 0 3px 8px hsl(0deg 0% 0% / 35%);
+}
+.k-danger:active:not(:disabled) {
+  background-image: linear-gradient(180deg, hsl(0 62.5% 52.941%), hsl(0 75.926% 57.647%));
+  box-shadow: inset 0 2px 3px rgb(0 0 0 / .25);
+  transform: translateY(1px);
+}
+.k-danger:disabled { opacity: .5; box-shadow: none; }
+
+/* ---- 6. card: relative-colour lighten in a 0.5turn gradient, rgb(from) border alpha, translate3d lift, aria-disabled ---- */
+.k-card {
+  width: 240px;
+  box-sizing: border-box;
+  padding: 16px;
+  color: var(--k-ink);
+  background-color: transparent;
+  background-image: linear-gradient(0.5turn,
+    rgb(from var(--k-surface) calc(r + (255 - r) * .02) calc(g + (255 - g) * .02) calc(b + (255 - b) * .02) / alpha),
+    var(--k-surface));
+  border: 1px solid rgb(from var(--k-line) r g b / 70%);
+  border-radius: var(--uix-radius-lg);
+  box-shadow: var(--uix-elevation-1);
+}
+.k-card h4 { margin: 0 0 6px; font-size: 20px; font-weight: 700; }
+.k-card p { margin: 0; }
+.k-card:hover {
+  transform: translate3d(0, -2px, 0);
+  box-shadow: var(--uix-elevation-2);
+  border-color: color-mix(in srgb, var(--k-line), white 12%);
+}
+.k-card[aria-disabled="true"] { opacity: .6; }
+
+/* ---- 7. card.raised: rules inside @supports, 4-value border-color, :where(:hover), translate property, :is([aria-disabled]) ---- */
+@supports (color: color-mix(in srgb, red, blue)) {
+  .k-sheet {
+    width: 240px;
+    box-sizing: border-box;
+    padding: 16px;
+    color: var(--k-ink);
+    background: linear-gradient(
+      rgb(from var(--k-raised) calc(r + (255 - r) * .02) calc(g + (255 - g) * .02) calc(b + (255 - b) * .02)),
+      var(--k-raised));
+    border-style: solid;
+    border-width: 1px;
+    border-color: var(--k-line) var(--k-line) var(--k-line) var(--k-line);
+    border-radius: var(--uix-radius-lg);
+    box-shadow: var(--uix-elevation-1);
+  }
+  .k-sheet:where(:hover) {
+    translate: 0 -2px;
+    box-shadow: var(--uix-elevation-2);
+    border-color: color-mix(in srgb, var(--k-line), white 12%);
+  }
+}
+.k-sheet h4 { margin: 0 0 6px; font-size: 20px; font-weight: 700; }
+.k-sheet p { margin: 0; }
+.k-sheet:is([aria-disabled="true"]) { opacity: .6; }
+
+/* ---- 8/9. input / input.invalid: color-mix with transparent, :focus-visible outline, aria-invalid incl. its :hover ---- */
+.k-input {
+  box-sizing: border-box;
+  width: 200px;
+  height: 36px;
+  padding: 0 12px;
+  color: var(--k-ink);
+  background-color: var(--k-well);
+  border: 1px solid var(--k-line);
+  border-radius: var(--uix-radius-md);
+  outline: none;
+}
+.k-input:hover { border-color: color-mix(in srgb, var(--k-line) 75%, white); }
+.k-input:focus-visible { outline: 2px solid var(--k-ring); outline-offset: 2px; }
+.k-input[aria-invalid="true"],
+.k-input[aria-invalid="true"]:hover { border-color: var(--uix-color-danger); }
+.k-input:disabled { opacity: .5; }
+
+/* ---- 10/11. checkbox / checkbox.checked: appearance:none input, :hover:not(:checked), ::after check drawn with
+        border-right/bottom (no border-top), elevation on :checked ---- */
+.k-check {
+  appearance: none;
+  position: relative;
+  display: inline-block;
+  vertical-align: middle;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  background: var(--k-well);
+  border: 1px solid color-mix(in srgb, var(--k-line) 70%, #fff);
+  border-radius: var(--uix-radius-sm);
+}
+.k-check:hover:not(:checked) { border-color: var(--k-ring); }
+.k-check:checked {
+  background: var(--k-accent);
+  border-color: var(--k-accent);
+  box-shadow: var(--uix-elevation-1);
+}
+.k-check:checked::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 1px;
+  width: 5px;
+  height: 10px;
+  border: solid var(--uix-color-on-primary);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.k-check:disabled { opacity: .5; }
+
+/* ---- 12/13. radio / radio.checked: border-radius 50%, checked dot as a radial-gradient layer over a colour ---- */
+.k-radio {
+  appearance: none;
+  display: inline-block;
+  vertical-align: middle;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  background: var(--k-well);
+  border: 1px solid color-mix(in srgb, var(--k-line) 70%, #fff);
+  border-radius: 50%;
+}
+.k-radio:hover:not(:checked) { border-color: var(--k-ring); }
+.k-radio:checked {
+  border-color: var(--k-accent);
+  background: radial-gradient(circle, var(--k-accent) 0 4.5px, transparent 5px), var(--k-well);
+}
+.k-radio:disabled { opacity: .5; }
+
+/* ---- 14/15. switch / switch.checked: role=switch button, ::before thumb, aria-checked, disabled fades the ROW (parent :has) ---- */
+.k-switch-row { display: inline-flex; align-items: center; gap: 8px; color: var(--k-ink); }
+.k-switch-row:has(.k-switch:disabled) { opacity: .5; }
+.k-switch {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  padding: 0;
+  background: var(--k-raised);
+  border: 1px solid var(--k-line);
+  border-radius: 9999px;
+}
+.k-switch::before {
+  content: "";
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--k-ink);
+}
+.k-switch:hover { border-color: color-mix(in srgb, var(--k-line) 70%, white); }
+.k-switch[aria-checked="true"] { background: var(--k-accent); border-color: var(--k-accent); }
+.k-switch[aria-checked="true"]:hover { border-color: color-mix(in srgb, var(--k-line) 70%, white); }
+.k-switch[aria-checked="true"]::before { translate: 16px 0; background: var(--uix-color-on-primary); }
+
+/* ---- 16. slider thumb: rem border, 50% radius, hover halo ring as the FIRST box-shadow layer + elevation layer ---- */
+.k-thumb {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  background: var(--k-ink);
+  border: .125rem solid var(--k-accent);
+  border-radius: 50%;
+  box-shadow: var(--uix-elevation-1);
+}
+.k-thumb:hover {
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--k-accent) 22%, transparent), var(--uix-elevation-2);
+}
+.k-thumb[aria-disabled="true"] { opacity: .5; }
+
+/* ---- 17. label: disabled look driven by a SIBLING field (.k-field:has(:disabled) .k-label) ---- */
+.k-field { display: inline-flex; flex-direction: column; gap: 6px; }
+.k-label { color: var(--k-ink); font-weight: 500; }
+.k-field:has(:disabled) .k-label { opacity: .5; }
+
+/* ---- 18. nav link: text-decoration on hover, aria-disabled ---- */
+.k-link { color: var(--k-ink); text-decoration: none; }
+.k-link:hover { text-decoration: underline; }
+.k-link[aria-disabled="true"] { opacity: .5; }
+
+/* ---- 19. badge.success: color-mix with transparent, 999px radius, a child dot painted with currentColor ---- */
+.k-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  border-radius: 999px;
+}
+.k-tag--ok {
+  color: color-mix(in srgb, var(--uix-color-success) 65%, white);
+  background: color-mix(in srgb, var(--uix-color-success) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--uix-color-success) 45%, transparent);
+}
+.k-tag__dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.k-tag[aria-disabled="true"] { opacity: .5; }
+
+/* ---- 20. badge.count: spread-only ring shadow (0 0 0 2px) ---- */
+.k-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  padding: 0 5px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--uix-color-on-danger);
+  background: var(--uix-color-danger);
+  border-radius: 9999px;
+  box-shadow: 0 0 0 2px var(--k-raised);
+}
+.k-count[aria-disabled="true"] { opacity: .5; }
+
+/* ---- 21. alert.warning: color-mix of a TRANSLUCENT surface with the tone, child icon in its own colour ---- */
+.k-notice {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  width: 300px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  color: var(--k-ink);
+  background: color-mix(in srgb, var(--k-surface) 89%, var(--uix-color-warning));
+  border: 1px solid color-mix(in srgb, var(--uix-color-warning) 45%, transparent);
+  border-radius: var(--uix-radius-md);
+}
+.k-notice__icon { flex: none; width: 18px; height: 18px; color: color-mix(in srgb, var(--uix-color-warning) 75%, white); }
+
+/* ---- 22. callout.info: border-left accent only, relative colour 7% wash ---- */
+.k-callout {
+  width: 300px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  color: var(--k-ink);
+  background: rgb(from var(--k-accent) r g b / 7%);
+  border-left: 3px solid var(--k-accent);
+  border-radius: var(--uix-radius-md);
+}
+
+/* ---- 23/24. chip / chip.selected: BEM --disabled modifier (designer state class), color-mix in OKLAB, custom prop ---- */
+.k-pill {
+  --k-pill-border: var(--k-line);
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--k-ink);
+  background: var(--k-raised);
+  border: 1px solid var(--k-pill-border);
+  border-radius: 9999px;
+}
+.k-pill[aria-pressed="true"] {
+  --k-pill-border: color-mix(in srgb, var(--k-line) 40%, var(--k-accent));
+  background: color-mix(in oklab, var(--k-raised) 78%, var(--k-accent));
+}
+.k-pill:hover { border-color: color-mix(in srgb, var(--k-pill-border) 70%, white); }
+.k-pill--disabled { opacity: .5; pointer-events: none; }
+
+/* ---- 25. panel: <fieldset> disabled via :disabled, rgb(from) with % alpha ---- */
+.k-group {
+  width: 260px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 12px;
+  min-inline-size: 0;
+  color: var(--k-ink);
+  background: rgb(from var(--k-raised) r g b / 55%);
+  border: 1px solid rgb(from var(--k-line) r g b / .7);
+  border-radius: var(--uix-radius-md);
+}
+.k-group:disabled { opacity: .5; }
+
+/* ---- 26. tooltip: filter: drop-shadow instead of box-shadow, ::after arrow made of borders ---- */
+.k-tip {
+  position: relative;
+  display: inline-block;
+  padding: 4px 8px;
+  font-size: 15px;
+  color: var(--k-ink);
+  background: var(--k-raised);
+  border: 1px solid var(--k-line);
+  border-radius: var(--uix-radius-sm);
+  filter: drop-shadow(0 3px 4px rgb(0 0 0 / .35));
+}
+.k-tip::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  margin-left: -6px;
+  border: 6px solid transparent;
+  border-top-color: var(--k-raised);
+}
+
+/* ---- 27. menu popover: NO border, a 0 0 0 1px ring shadow as the border + elevation layer, `to top` reversed gradient ---- */
+.k-menu {
+  width: 200px;
+  box-sizing: border-box;
+  padding: 4px;
+  color: var(--k-ink);
+  background: linear-gradient(to top,
+    var(--k-raised),
+    rgb(from var(--k-raised) calc(r + (255 - r) * .02) calc(g + (255 - g) * .02) calc(b + (255 - b) * .02)));
+  border: none;
+  border-radius: var(--uix-radius-md);
+  box-shadow: 0 0 0 1px var(--k-line), var(--uix-elevation-3);
+}
+.k-menu__row { display: flex; justify-content: space-between; height: 32px; align-items: center; padding: 0 8px; }
+.k-menu__key { color: var(--k-ink-dim); font-size: 13px; }
+
+/* ---- 28/29. tabs: per-corner radius (top only), hover fill rgb(from) 50%; selected underline as a calc() hard-stop gradient ---- */
+.k-tab {
+  height: 40px;
+  padding: 0 12px;
+  font-weight: 500;
+  color: var(--k-ink-dim);
+  background: transparent;
+  border: 0;
+  border-radius: var(--uix-radius-sm) var(--uix-radius-sm) 0 0;
+}
+.k-tab:hover { background-color: rgb(from var(--k-raised) r g b / 50%); color: var(--k-ink); }
+.k-tab[aria-selected="true"] {
+  color: var(--k-ink);
+  background-image: linear-gradient(transparent calc(100% - 2px), var(--k-accent) 0);
+}
+.k-tab:disabled { opacity: .5; }
+
+/* ---- 30. segmented / pill-tab track: calc() radius (md + 3px), child thumb painted by a child element ---- */
+.k-seg {
+  display: inline-flex;
+  padding: 3px;
+  background: rgb(from var(--k-base) r g b / 70%);
+  border: 1px solid rgb(from var(--k-line) r g b / 70%);
+  border-radius: calc(var(--uix-radius-md) + 3px);
+}
+.k-seg__item { padding: 4px 12px; color: var(--k-ink-dim); font-size: 15px; border-radius: var(--uix-radius-md); }
+.k-seg__item--on {
+  color: var(--k-ink);
+  background: var(--k-raised);
+  box-shadow: var(--uix-elevation-1);
+}
+
+/* ---- 31. scrollbar thumb: its :hover rule lives in a constructable (adopted) stylesheet, see recreate.js ---- */
+.k-scroll { display: inline-block; width: 10px; height: 80px; padding: 2px; box-sizing: border-box; }
+.k-scroll__thumb {
+  width: 6px;
+  height: 40px;
+  background: var(--k-line);
+  border-radius: 999px;
+}
+
+/* ---- 32. ornate button, adventure palette (fixed colours, default preset): border-image frame, outline as inner
+        line, clip-path chamfer, filter: brightness() hover/active, uppercase text with text-shadow ---- */
+.k-ornate {
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 22px;
+  font-family: Lora, Georgia, serif;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: #e8cf8a;
+  text-shadow: 0 1px 0 #000000bf;
+  background: linear-gradient(#4a3520, #2e2012);
+  border: 3px solid transparent;
+  border-image: linear-gradient(#f3d68a, #c9a14a 50%, #7a5a22) 1;
+  outline: 1px solid #c9a14acc;
+  outline-offset: -7px;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, .35);
+}
+.k-ornate:hover { filter: brightness(1.14); translate: 0 -1px; box-shadow: 0 8px 16px rgba(0, 0, 0, .4); }
+.k-ornate:active { filter: brightness(.82); translate: 0 1px; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
+.k-ornate:disabled { opacity: .5; box-shadow: none; filter: none; translate: none; }
+
+/* ---- 33. inventory slot: nested relative-colour + color-mix stops, !important transition (defeats the capture freeze?) ---- */
+.k-slot {
+  width: 48px;
+  height: 48px;
+  box-sizing: border-box;
+  background-image: linear-gradient(to bottom,
+    rgb(from color-mix(in srgb, var(--k-base) 65%, var(--k-raised)) r g b / .85) 0%,
+    rgb(from var(--k-base) r g b / .85) 100%);
+  border: 1px solid var(--k-line);
+  border-radius: var(--uix-radius-sm);
+  transition: border-color .4s ease !important;
+}
+.k-slot:hover {
+  background-image: linear-gradient(to bottom,
+    rgb(from var(--k-raised) r g b / .85) 0%,
+    rgb(from color-mix(in srgb, var(--k-raised) 85%, black) r g b / .85) 100%);
+  border-color: var(--k-ink-dim);
+}
+
+/* ---- 34/35. statbar track + fill: shadow-token border, `in oklch` gradient interpolation, calc() radius ---- */
+.k-meter {
+  width: 220px;
+  height: 12px;
+  box-sizing: border-box;
+  padding: 0;
+  background: rgb(from var(--k-base) r g b / 78%);
+  border: 1px solid rgb(from var(--uix-color-shadow) r g b / calc(alpha * .75));
+  border-radius: var(--uix-radius-sm);
+}
+.k-meter__fill {
+  width: 140px;
+  height: 10px;
+  background: linear-gradient(in oklch,
+    color-mix(in srgb, var(--uix-color-danger) 70%, white),
+    color-mix(in srgb, var(--uix-color-danger) 80%, black));
+  border-radius: calc(var(--uix-radius-sm) - 1px);
+}
+
+/* ---- 36. HUD panel: rgb(from) calc(alpha * x) on a translucent token, backdrop-filter ---- */
+.k-hud {
+  width: 220px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  color: var(--k-ink);
+  background: rgb(from var(--k-surface) r g b / calc(alpha * .82));
+  border: 1px solid rgb(from var(--k-line) r g b / calc(alpha * .75));
+  border-radius: var(--uix-radius-md);
+  box-shadow: var(--uix-elevation-2);
+  backdrop-filter: blur(6px);
+}
+
+/* ---- 37. key hint chip: thicker bottom border (2px), rgb(from) 90% fill ---- */
+.k-kbd {
+  display: inline-block;
+  min-width: 22px;
+  box-sizing: border-box;
+  padding: 1px 6px;
+  font-size: 15px;
+  text-align: center;
+  color: var(--k-ink);
+  background: rgb(from var(--k-raised) r g b / 90%);
+  border: 1px solid var(--k-line);
+  border-bottom-width: 2px;
+  border-radius: var(--uix-radius-sm);
+}
+
+/* ---- 38. answer button (UixAnswerButton = ghost class): number prefix in a muted child span, hover fill ---- */
+.k-answer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 280px;
+  height: 36px;
+  padding: 0 12px;
+  text-align: left;
+  color: var(--k-ink);
+  background: transparent;
+  border: none;
+  border-radius: var(--uix-radius-md);
+}
+.k-answer__n { color: var(--k-ink-dim); }
+.k-answer:hover { background: var(--k-raised); }
+.k-answer:active { background: color-mix(in srgb, var(--k-raised) 80%, black); transform: translateY(1px); }
+.k-answer:disabled { color: var(--k-ink-dim); opacity: .5; }
+
+/* ---- 39. selected tab on a raised fill: the underline as an OPAQUE hard stop at calc(100% - 2px) ---- */
+.k-tab--boxed[aria-selected="true"] {
+  background-image: linear-gradient(var(--k-raised) calc(100% - 2px), var(--k-accent) 0);
+}
+
+/* ---- 40. statbar drawn as ONE element: the bar fill is a background-size'd gradient layer over the track colour ---- */
+.k-meter--sized {
+  background:
+    linear-gradient(color-mix(in srgb, var(--uix-color-danger) 70%, white), color-mix(in srgb, var(--uix-color-danger) 80%, black)) left center / 64% 100% no-repeat,
+    rgb(from var(--k-base) r g b / 78%);
+}

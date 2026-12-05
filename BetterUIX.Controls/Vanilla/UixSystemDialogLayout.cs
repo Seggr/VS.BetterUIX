@@ -191,13 +191,28 @@ public static class UixSystemDialogLayout
 
     /// <summary>Log viewer: heading, the 900 x 300 log well with its scrollbar, Close at the right.</summary>
     public static UixLogViewerGeometry LogViewer(float headingHeight, float controlHeight, float closeWidth)
+        => LogViewer(headingHeight, controlHeight, closeWidth, LogTextWidth);
+
+    /// <summary>
+    /// The log viewer at most <paramref name="maxWidth"/> wide (the showcase preview, TODO-0177): the log well narrows (never below a
+    /// third of <see cref="LogTextWidth"/>, never wider than it); everything else as <see cref="LogViewer(float, float, float)"/>.
+    /// NaN / infinity = the full width.
+    /// </summary>
+    public static UixLogViewerGeometry LogViewerFitted(float headingHeight, float controlHeight, float closeWidth, float maxWidth)
+    {
+        float chrome = 2f * P + 2f * Ip + ScrollbarGap + ScrollbarWidth;
+        float textWidth = float.IsFinite(maxWidth) ? Math.Clamp(maxWidth - chrome, LogTextWidth / 3f, LogTextWidth) : LogTextWidth;
+        return LogViewer(headingHeight, controlHeight, closeWidth, textWidth);
+    }
+
+    private static UixLogViewerGeometry LogViewer(float headingHeight, float controlHeight, float closeWidth, float textWidth)
     {
         float ch = Size(controlHeight);
         float cw = Size(closeWidth);
         float hh = Size(headingHeight);
-        var heading = new UixRect(P, Top, LogTextWidth + 2f * Ip, hh);
-        var well = new UixRect(P, heading.Bottom + HeadingGap, LogTextWidth + 2f * Ip, LogTextHeight);
-        var text = new UixRect(well.X + Ip + TextInsetX, well.Y + Ip, LogTextWidth - 2f * TextInsetX, LogTextHeight - 2f * Ip);
+        var heading = new UixRect(P, Top, textWidth + 2f * Ip, hh);
+        var well = new UixRect(P, heading.Bottom + HeadingGap, textWidth + 2f * Ip, LogTextHeight);
+        var text = new UixRect(well.X + Ip + TextInsetX, well.Y + Ip, textWidth - 2f * TextInsetX, LogTextHeight - 2f * Ip);
         var scrollbar = new UixRect(well.Right + ScrollbarGap, well.Y, ScrollbarWidth, well.Height);
         float y = well.Bottom + FooterGap;
         var close = new UixRect(scrollbar.Right - cw, y, cw, ch);

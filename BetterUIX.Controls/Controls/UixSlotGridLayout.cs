@@ -157,6 +157,36 @@ public readonly struct UixSlotGridLayout : IEquatable<UixSlotGridLayout>
         return Math.Clamp(row, 0, Rows - 1);
     }
 
+    /// <summary>
+    /// The first slot index worth drawing in a grid scrolled up behind a clip (any one unit, e.g. render pixels): slots are laid out
+    /// row by row, <paramref name="columns"/> per row, <paramref name="pitch"/> apart from the grid's first row top
+    /// <paramref name="gridTop"/>, each <paramref name="slotSize"/> high. Rows whose bottom lies above <paramref name="clipTop"/> are
+    /// skipped (a bottom exactly at the clip top still counts as visible). Returns the first index of the first such row, at most
+    /// <paramref name="count"/> (nothing visible); 0 for a grid that starts inside the clip, non-finite inputs, fewer than one column,
+    /// a pitch not above 0 or an empty grid. O(1): renderers loop from here instead of from slot 0 (thousands of creative slots).
+    /// </summary>
+    public static int FirstVisibleIndex(double gridTop, double clipTop, double pitch, double slotSize, int columns, int count)
+    {
+        if (count <= 0 || columns < 1 || !(pitch > 0) || !double.IsFinite(pitch) || !double.IsFinite(gridTop) || !double.IsFinite(clipTop)
+            || !double.IsFinite(slotSize))
+        {
+            return 0;
+        }
+        double above = clipTop - gridTop;
+        if (above <= 0)
+        {
+            return 0;
+        }
+        // Row r is visible when gridTop + r * pitch + slotSize >= clipTop.
+        double row = Math.Ceiling((above - slotSize) / pitch);
+        if (row <= 0)
+        {
+            return 0;
+        }
+        double index = row * columns;
+        return index >= count ? count : (int)index;
+    }
+
     public bool Equals(UixSlotGridLayout other)
         => SlotCount == other.SlotCount && Columns == other.Columns && MaxVisibleRows == other.MaxVisibleRows;
 

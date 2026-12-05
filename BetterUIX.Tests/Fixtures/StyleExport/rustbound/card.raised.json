@@ -52,10 +52,30 @@
       "opacity": 0.6
     }
   },
-  "report": [],
+  "report": [
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"lighten(surface-raised, 0.02)\" derived from the theme token surface-raised"
+    },
+    {
+      "states": [
+        "hover"
+      ],
+      "property": "border-color",
+      "kind": "info",
+      "message": "\"lighten(border, 0.12)\" derived from the theme token border"
+    }
+  ],
   "source": {
     "element": "article.uix-card.uix-card--raised.uix-card--lift",
     "theme": "rustbound",
-    "exported": "2026-12-05T03:06:32.051Z"
+    "exported": "2026-12-05T04:49:05.288Z"
   }
 }
