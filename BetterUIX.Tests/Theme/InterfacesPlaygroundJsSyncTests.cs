@@ -1,0 +1,540 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text.RegularExpressions;
+using BetterUIX.Controls.Controls;
+using BetterUIX.Controls.Vanilla;
+using Vintagestory.API.Client;
+using Xunit;
+
+namespace BetterUIX.Tests.Theme;
+
+/// <summary>
+/// Text-level C#/JS parity for the Interfaces view (no Node): every constant block in <c>playground/js/interfaces.js</c>
+/// (window shell, title bar + Movable switch, form switch, scrollbar, resize grip, slot grid / machine / selector /
+/// waypoint dialogs, world map sizing / frame / layer sidebar, global restyle of vanilla elements) must equal its C# counterpart. Parses only flat
+/// <c>export const NAME = { key: value, ... };</c> literals, so a missing block, a missing / extra key or a changed JS
+/// shape fails loudly instead of silently passing. The JS function ports are not covered (no JS engine).
+/// </summary>
+[Collection(GlobalStateCollection.Name)] // reads GuiStyle.TitleBarHeight (a mutable static)
+public class InterfacesPlaygroundJsSyncTests
+{
+    private const string InterfacesJsRelativePath = "playground/js/interfaces.js";
+    private const string NumberPattern = @"-?[0-9]*\.?[0-9]+";
+    private static readonly Type[] NumericTypes = { typeof(double), typeof(float), typeof(int) };
+
+    private static string FindRepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "BetterUIX.sln")))
+            {
+                return dir.FullName;
+            }
+            dir = dir.Parent;
+        }
+        throw new InvalidOperationException(
+            $"Could not find BetterUIX.sln walking up from '{AppContext.BaseDirectory}'.");
+    }
+
+    private static string ReadRepoFile(params string[] parts)
+    {
+        string path = Path.Combine(new[] { FindRepoRoot() }.Concat(parts).ToArray());
+        Assert.True(File.Exists(path), $"Missing {string.Join('/', parts)} at '{path}'.");
+        return File.ReadAllText(path).Replace("\r\n", "\n");
+    }
+
+    private static string ReadInterfacesJs() => ReadRepoFile("playground", "js", "interfaces.js");
+
+    /// <summary>Body of <c>export const {name} = { ... };</c> (a flat object literal, no nested braces).</summary>
+    private static string ObjectLiteralBody(string name)
+    {
+        Match m = Regex.Match(ReadInterfacesJs(),
+            @"(?m)^export\s+const\s+" + Regex.Escape(name) + @"\s*=\s*\{(?<body>[^{}]*)\}\s*;");
+        Assert.True(m.Success, $"{InterfacesJsRelativePath}: could not find a flat object literal 'export const {name} = {{ ... }};'.");
+        return m.Groups["body"].Value;
+    }
+
+    /// <summary>
+    /// <c>key: value</c> pairs of a flat object literal, in source order. Comments are stripped first; every
+    /// non-blank entry must match <paramref name="valuePattern"/> (no silently skipped entries) and keys are unique.
+    /// </summary>
+    private static List<KeyValuePair<string, string>> Entries(string name, string valuePattern)
+    {
+        string body = ObjectLiteralBody(name);
+        body = Regex.Replace(body, @"/\*.*?\*/", "", RegexOptions.Singleline);
+        body = Regex.Replace(body, @"//[^\n]*", "");
+        var result = new List<KeyValuePair<string, string>>();
+        foreach (string raw in body.Split(','))
+        {
+            string entry = raw.Trim();
+            if (entry.Length == 0)
+            {
+                continue;
+            }
+            Match m = Regex.Match(entry, @"^(?<key>[A-Za-z_]\w*)\s*:\s*(?<value>" + valuePattern + @")$");
+            Assert.True(m.Success, $"{InterfacesJsRelativePath}: {name} entry '{entry}' is not a 'key: <{valuePattern}>' pair.");
+            string key = m.Groups["key"].Value;
+            Assert.True(result.All(e => e.Key != key), $"{InterfacesJsRelativePath}: {name}.{key} is given more than once.");
+            result.Add(new KeyValuePair<string, string>(key, m.Groups["value"].Value));
+        }
+        Assert.True(result.Count > 0, $"{InterfacesJsRelativePath}: {name} is empty.");
+        return result;
+    }
+
+    private static string Pascal(string camel) => char.ToUpperInvariant(camel[0]) + camel[1..];
+
+    private static string Unquote(string raw) => raw.Trim('\'', '"');
+
+    private static void AssertSameKeys(string jsName, IEnumerable<string> csNames, IEnumerable<string> jsKeys, string csSource)
+    {
+        var cs = new SortedSet<string>(csNames, StringComparer.Ordinal);
+        var js = new SortedSet<string>(jsKeys.Select(Pascal), StringComparer.Ordinal);
+        string[] missing = cs.Except(js).ToArray();
+        string[] extra = js.Except(cs).ToArray();
+        Assert.True(missing.Length == 0 && extra.Length == 0,
+            $"{InterfacesJsRelativePath}: {jsName} keys differ from {csSource}: missing in JS [{string.Join(", ", missing)}], " +
+            $"not in C# [{string.Join(", ", extra)}].");
+    }
+
+    /// <summary>Literal (const) numeric fields of <paramref name="type"/>, by name (public only unless <paramref name="flags"/> say otherwise).</summary>
+    private static Dictionary<string, FieldInfo> NumericConsts(Type type, BindingFlags flags = BindingFlags.Public)
+        => type.GetFields(flags | BindingFlags.Static)
+            .Where(f => f.IsLiteral && NumericTypes.Contains(f.FieldType))
+            .ToDictionary(f => f.Name, StringComparer.Ordinal);
+
+    private static bool NumberEquals(string raw, object cs)
+        => cs switch
+        {
+            float f => float.Parse(raw, CultureInfo.InvariantCulture) == f,
+            double d => double.Parse(raw, CultureInfo.InvariantCulture) == d,
+            int i => int.TryParse(raw, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int j) && j == i,
+            _ => throw new Xunit.Sdk.XunitException($"Unsupported C# constant type {cs.GetType().Name}."),
+        };
+
+    /// <summary>Asserts the JS number equals the C# const, parsed in the C# field's own type.</summary>
+    private static void AssertConstEquals(string jsName, string key, string raw, FieldInfo field)
+    {
+        object cs = field.GetRawConstantValue()!;
+        Assert.True(NumberEquals(raw, cs),
+            $"{InterfacesJsRelativePath}: {jsName}.{key} = {raw} but {field.DeclaringType!.Name}.{field.Name} ({field.FieldType.Name}) = " +
+            $"{Convert.ToString(cs, CultureInfo.InvariantCulture)}.");
+    }
+
+    /// <summary>The JS block holds exactly the public numeric consts of <paramref name="csType"/>, each equal.</summary>
+    private static void AssertConstBlock(string jsName, Type csType, int expectedCount)
+    {
+        List<KeyValuePair<string, string>> js = Entries(jsName, NumberPattern);
+        Dictionary<string, FieldInfo> cs = NumericConsts(csType);
+        Assert.True(cs.Count == expectedCount,
+            $"{csType.Name} has {cs.Count} public numeric consts, the sync table lists {expectedCount} " +
+            $"([{string.Join(", ", cs.Keys.OrderBy(k => k, StringComparer.Ordinal))}]); update the table / {jsName}.");
+        AssertSameKeys(jsName, cs.Keys, js.Select(e => e.Key), $"the public consts of {csType.Name}");
+        foreach ((string key, string raw) in js)
+        {
+            AssertConstEquals(jsName, key, raw, cs[Pascal(key)]);
+        }
+    }
+
+    /// <summary>The JS block holds exactly <paramref name="csNames"/> (a subset of <paramref name="csType"/>'s consts), each equal.</summary>
+    private static void AssertConstSubset(string jsName, Type csType, params string[] csNames)
+    {
+        List<KeyValuePair<string, string>> js = Entries(jsName, NumberPattern);
+        AssertSameKeys(jsName, csNames, js.Select(e => e.Key), $"the {csType.Name} subset [{string.Join(", ", csNames)}]");
+        Dictionary<string, FieldInfo> cs = NumericConsts(csType);
+        foreach ((string key, string raw) in js)
+        {
+            Assert.True(cs.TryGetValue(Pascal(key), out FieldInfo? field),
+                $"{InterfacesJsRelativePath}: {jsName}.{key} has no public numeric const {csType.Name}.{Pascal(key)}.");
+            AssertConstEquals(jsName, key, raw, field!);
+        }
+    }
+
+    // ---------- Window shell / title bar ----------
+
+    [Fact]
+    public void DialogShell_MatchesUixDialogShellLayout()
+    {
+        AssertConstBlock("DIALOG_SHELL", typeof(UixDialogShellLayout), 5);
+    }
+
+    [Fact]
+    public void TitleBar_MatchesModalPaddingAndVanillaTitleBarHeight()
+    {
+        Dictionary<string, string> js = Entries("TITLE_BAR", NumberPattern).ToDictionary(e => e.Key, e => e.Value, StringComparer.Ordinal);
+        Assert.True(js.Keys.OrderBy(k => k, StringComparer.Ordinal).SequenceEqual(new[] { "titlePaddingLeft", "vanillaTitleBarHeight" }),
+            $"{InterfacesJsRelativePath}: TITLE_BAR keys are [{string.Join(", ", js.Keys)}], expected [titlePaddingLeft, vanillaTitleBarHeight].");
+
+        Assert.True(NumberEquals(js["titlePaddingLeft"], UixModalLayout.TitlePaddingLeft),
+            $"{InterfacesJsRelativePath}: TITLE_BAR.titlePaddingLeft = {js["titlePaddingLeft"]} but UixModalLayout.TitlePaddingLeft = {UixModalLayout.TitlePaddingLeft}.");
+        Assert.True(NumberEquals(js["vanillaTitleBarHeight"], GuiStyle.TitleBarHeight),
+            $"{InterfacesJsRelativePath}: TITLE_BAR.vanillaTitleBarHeight = {js["vanillaTitleBarHeight"]} but GuiStyle.TitleBarHeight = {GuiStyle.TitleBarHeight}.");
+    }
+
+    [Fact]
+    public void TitleBarSwitch_MatchesUixTitleBarMovableLayout()
+    {
+        List<KeyValuePair<string, string>> js = Entries("TITLE_BAR_SWITCH", NumberPattern + @"|'[^']*'");
+        FieldInfo[] consts = typeof(UixTitleBarMovableLayout).GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Where(f => f.IsLiteral && (f.FieldType == typeof(float) || f.FieldType == typeof(string)))
+            .ToArray();
+        Assert.True(consts.Count(f => f.FieldType == typeof(float)) == 9,
+            $"UixTitleBarMovableLayout has {consts.Count(f => f.FieldType == typeof(float))} float consts, the sync table lists 9.");
+        AssertSameKeys("TITLE_BAR_SWITCH", consts.Select(f => f.Name), js.Select(e => e.Key), "the float + string consts of UixTitleBarMovableLayout");
+
+        foreach ((string key, string raw) in js)
+        {
+            FieldInfo field = consts.Single(f => f.Name == Pascal(key));
+            if (field.FieldType == typeof(string))
+            {
+                string cs = (string)field.GetRawConstantValue()!;
+                Assert.True(raw.StartsWith('\'') && Unquote(raw) == cs,
+                    $"{InterfacesJsRelativePath}: TITLE_BAR_SWITCH.{key} = {raw} but UixTitleBarMovableLayout.{field.Name} = \"{cs}\".");
+            }
+            else
+            {
+                Assert.False(raw.StartsWith('\''), $"{InterfacesJsRelativePath}: TITLE_BAR_SWITCH.{key} = {raw} must be a number.");
+                AssertConstEquals("TITLE_BAR_SWITCH", key, raw, field);
+            }
+        }
+    }
+
+    // ---------- Form switch / scrollbar / resize grip ----------
+
+    [Fact]
+    public void FormSwitch_MatchesUixFormMetricsSubset()
+    {
+        AssertConstSubset("FORM_SWITCH", typeof(UixFormMetrics),
+            "SwitchWidth", "SwitchHeight", "SwitchThumbSize", "SwitchThumbInset", "SwitchTravel");
+    }
+
+    [Fact]
+    public void Scrollbar_MatchesUixScrollViewSubset()
+    {
+        AssertConstSubset("SCROLLBAR", typeof(UixScrollView), "ThumbWidth", "ThumbHoverWidth");
+    }
+
+    // ---------- Global restyle of vanilla elements (tier B) ----------
+
+    [Fact]
+    public void LegacyScrollbar_MatchesUixLegacyScrollbarLayout()
+    {
+        AssertConstBlock("LEGACY_SCROLLBAR", typeof(UixLegacyScrollbarLayout), 2);
+    }
+
+    [Fact]
+    public void LegacyStyles_MatchesUixLegacyStyles()
+    {
+        AssertConstBlock("LEGACY_STYLES", typeof(UixLegacyStyles), 2);
+    }
+
+    [Fact]
+    public void ControlsCss_HasLegacyRestyleRules()
+    {
+        Assert.Contains(".uix-iface-legacy-slot", ReadRepoFile("playground", "css", "controls.css"));
+    }
+
+    // ---------- HUD (batch 2) ----------
+
+    [Fact]
+    public void HudPanel_MatchesUixHudPanelStyles()
+    {
+        AssertConstBlock("HUD_PANEL", typeof(UixHudPanelStyles), 4);
+    }
+
+    [Fact]
+    public void HudStatbar_MatchesUixStatbarLayout()
+    {
+        AssertConstBlock("HUD_STATBAR", typeof(UixStatbarLayout), 8);
+    }
+
+    [Fact]
+    public void HudStatbarStyle_MatchesUixStatbarStyles()
+    {
+        AssertConstBlock("HUD_STATBAR_STYLE", typeof(UixStatbarStyles), 14);
+    }
+
+    [Fact]
+    public void ItemTooltip_MatchesUixItemTooltipLayout()
+    {
+        AssertConstBlock("ITEM_TOOLTIP", typeof(UixItemTooltipLayout), 2);
+    }
+
+    [Fact]
+    public void KeyHint_MatchesUixKeyHintLayout()
+    {
+        AssertConstBlock("KEY_HINT", typeof(UixKeyHintLayout), 6);
+    }
+
+    [Fact]
+    public void IngameError_MatchesUixIngameErrorLayout()
+    {
+        AssertConstBlock("INGAME_ERROR", typeof(UixIngameErrorLayout), 10);
+    }
+
+    [Fact]
+    public void IngameDiscovery_MatchesUixIngameDiscoveryLayout()
+    {
+        AssertConstBlock("INGAME_DISCOVERY", typeof(UixIngameDiscoveryLayout), 8);
+    }
+
+    [Fact]
+    public void ControlsCss_HasHudRules()
+    {
+        Assert.Contains(".uix-iface-hud-bar", ReadRepoFile("playground", "css", "controls.css"));
+    }
+
+    /// <summary>
+    /// <c>const float Name = value;</c> declarations of <paramref name="className"/> in a mod source file. The mod
+    /// assembly (game-only references) is not loaded by the tests, so its consts are read from the C# source.
+    /// </summary>
+    private static Dictionary<string, string> SourceConsts(string relativePath, string className)
+    {
+        string source = ReadRepoFile(relativePath.Split('/'));
+        Match cls = Regex.Match(source, @"(?m)^[^\n]*\bclass\s+" + Regex.Escape(className) + @"\b[^\n]*\n\{(?<body>.*?)\n\}", RegexOptions.Singleline);
+        Assert.True(cls.Success, $"{relativePath}: could not find 'class {className}' (needed for the RESIZE_GRIP sync).");
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (Match m in Regex.Matches(cls.Groups["body"].Value, @"\bconst\s+(?<type>\w+)\s+(?<name>\w+)\s*=\s*(?<value>[^;]+);"))
+        {
+            string value = m.Groups["value"].Value.Trim();
+            Match literal = Regex.Match(value, @"^(?<n>" + NumberPattern + @")[fFdD]?$");
+            Assert.True(literal.Success,
+                $"{relativePath}: {className}.{m.Groups["name"].Value} = '{value}' is not a plain numeric literal; the sync test cannot read it.");
+            result.Add(m.Groups["name"].Value, literal.Groups["n"].Value);
+        }
+        return result;
+    }
+
+    [Fact]
+    public void ResizeGrip_MatchesUixResizeGripSourceConsts()
+    {
+        const string path = "BetterUIX/Vanilla/SlotGridWindow.cs";
+        Dictionary<string, string> cs = SourceConsts(path, "UixResizeGrip");
+        Assert.True(cs.Count == 2, $"{path}: UixResizeGrip has {cs.Count} consts [{string.Join(", ", cs.Keys)}], the sync table lists 2 (DotSize, DotStep).");
+        List<KeyValuePair<string, string>> js = Entries("RESIZE_GRIP", NumberPattern);
+        AssertSameKeys("RESIZE_GRIP", cs.Keys, js.Select(e => e.Key), "the consts of BetterUIX.Vanilla.UixResizeGrip");
+        foreach ((string key, string raw) in js)
+        {
+            string expected = cs[Pascal(key)];
+            Assert.True(float.Parse(raw, CultureInfo.InvariantCulture) == float.Parse(expected, CultureInfo.InvariantCulture),
+                $"{InterfacesJsRelativePath}: RESIZE_GRIP.{key} = {raw} but UixResizeGrip.{Pascal(key)} = {expected} ({path}).");
+        }
+    }
+
+    // ---------- Replacement dialogs ----------
+
+    [Fact]
+    public void SlotGridDialog_MatchesUixSlotGridDialogLayout()
+    {
+        AssertConstBlock("SLOT_GRID_DIALOG", typeof(UixSlotGridDialogLayout), 11);
+    }
+
+    [Fact]
+    public void MachineDialog_MatchesUixMachineDialogLayout()
+    {
+        AssertConstBlock("MACHINE_DIALOG", typeof(UixMachineDialogLayout), 25);
+    }
+
+    [Fact]
+    public void SelectorDialog_MatchesUixSelectorDialogLayout()
+    {
+        AssertConstBlock("SELECTOR_DIALOG", typeof(UixSelectorDialogLayout), 17);
+    }
+
+    [Fact]
+    public void WaypointDialog_MatchesUixWaypointDialogLayout()
+    {
+        AssertConstBlock("WAYPOINT_DIALOG", typeof(UixWaypointDialogLayout), 14);
+    }
+
+    [Fact]
+    public void WaypointDialog_DialogWidthFollowsFromJsBlock()
+    {
+        // DialogWidth is a property (not mirrored): the JS view derives it as contentWidth + 2 * padding.
+        Dictionary<string, string> js = Entries("WAYPOINT_DIALOG", NumberPattern).ToDictionary(e => e.Key, e => e.Value, StringComparer.Ordinal);
+        double width = double.Parse(js["contentWidth"], CultureInfo.InvariantCulture) + 2 * double.Parse(js["padding"], CultureInfo.InvariantCulture);
+        Assert.Equal(380d, UixWaypointDialogLayout.DialogWidth);
+        Assert.True(width == UixWaypointDialogLayout.DialogWidth,
+            $"{InterfacesJsRelativePath}: WAYPOINT_DIALOG.contentWidth + 2 * padding = {width} but UixWaypointDialogLayout.DialogWidth = {UixWaypointDialogLayout.DialogWidth}.");
+    }
+
+    // ---------- World map ----------
+
+    [Fact]
+    public void MapSizing_MatchesUixWorldMapSizing()
+    {
+        AssertConstBlock("MAP_SIZING", typeof(UixWorldMapSizing), 11);
+    }
+
+    [Fact]
+    public void MapFrame_MatchesUixWorldMapFrameLayoutFloatConsts()
+    {
+        // String consts (composer keys, menu values) are excluded; the numeric consts are InsetOutset and VanillaCloseIconSize.
+        AssertConstBlock("MAP_FRAME", typeof(UixWorldMapFrameLayout), 2);
+    }
+
+    [Fact]
+    public void MapSidebar_MatchesUixMapSidebarLayout()
+    {
+        AssertConstBlock("MAP_SIDEBAR", typeof(UixMapSidebarLayout), 15);
+    }
+
+    // ---------- Core windows (inventory, character, death screen) ----------
+
+    [Fact]
+    public void InventoryDialog_MatchesUixInventoryDialogLayout()
+    {
+        AssertConstBlock("INVENTORY_DIALOG", typeof(UixInventoryDialogLayout), 13);
+    }
+
+    [Fact]
+    public void CharacterDialog_MatchesUixCharacterDialogLayout()
+    {
+        AssertConstBlock("CHARACTER_DIALOG", typeof(UixCharacterDialogLayout), 9);
+    }
+
+    [Fact]
+    public void CharacterStatsDrawer_MatchesUixCharacterStatsDrawerLayout()
+    {
+        AssertConstBlock("CHARACTER_STATS_DRAWER", typeof(UixCharacterStatsDrawerLayout), 11);
+    }
+
+    [Fact]
+    public void DeathScreen_MatchesUixDeathScreenLayout()
+    {
+        AssertConstBlock("DEATH_SCREEN", typeof(UixDeathScreenLayout), 8);
+    }
+
+    [Fact]
+    public void SettingsWindow_MatchesUixSettingsWindowLayout()
+    {
+        AssertConstBlock("SETTINGS_WINDOW", typeof(UixSettingsWindowLayout), 20);
+    }
+
+    [Fact]
+    public void HotkeyInput_MatchesUixHotkeyInput()
+    {
+        AssertConstBlock("HOTKEY_INPUT", typeof(UixHotkeyInput), 6);
+    }
+
+    [Fact]
+    public void TextDialog_MatchesUixTextDialogLayout()
+    {
+        AssertConstBlock("TEXT_DIALOG", typeof(UixTextDialogLayout), 37);
+    }
+
+    [Fact]
+    public void Handbook_MatchesUixHandbookLayout()
+    {
+        AssertConstBlock("HANDBOOK", typeof(UixHandbookLayout), 16);
+    }
+
+    [Fact]
+    public void FlatList_MatchesUixFlatListLayout()
+    {
+        AssertConstBlock("FLAT_LIST", typeof(UixFlatListLayout), 5);
+    }
+
+    [Fact]
+    public void FlatListStyle_MatchesUixFlatListStyles()
+    {
+        AssertConstBlock("FLAT_LIST_STYLE", typeof(UixFlatListStyles), 3);
+    }
+
+    [Fact]
+    public void CharacterCreation_MatchesUixCharacterCreationLayout()
+    {
+        AssertConstBlock("CHARACTER_CREATION", typeof(UixCharacterCreationLayout), 29);
+    }
+
+    [Fact]
+    public void VtmlColors_MatchesUixVtmlColors()
+    {
+        AssertConstBlock("VTML_COLORS", typeof(UixVtmlColors), 2);
+    }
+
+    [Fact]
+    public void NpcDialogue_MatchesUixNpcDialogueLayout()
+    {
+        AssertConstBlock("NPC_DIALOGUE", typeof(UixNpcDialogueLayout), 24);
+    }
+
+    [Fact]
+    public void SystemDialogs_MatchesUixSystemDialogLayout()
+    {
+        AssertConstBlock("SYSTEM_DIALOGS", typeof(UixSystemDialogLayout), 27);
+    }
+
+    // ---------- Completeness / wiring ----------
+
+    [Fact]
+    public void InterfacesJs_HasNoUnsyncedConstBlocks()
+    {
+        // Every exported object-literal block is one of the synced blocks above (a new block needs a sync test).
+        string[] synced =
+        {
+            "DIALOG_SHELL", "TITLE_BAR", "TITLE_BAR_SWITCH", "FORM_SWITCH", "SCROLLBAR", "RESIZE_GRIP", "SLOT_GRID_DIALOG",
+            "MACHINE_DIALOG", "SELECTOR_DIALOG", "WAYPOINT_DIALOG", "MAP_SIZING", "MAP_FRAME", "MAP_SIDEBAR",
+            "LEGACY_SCROLLBAR", "LEGACY_STYLES", "INVENTORY_DIALOG", "CHARACTER_DIALOG", "CHARACTER_STATS_DRAWER", "DEATH_SCREEN",
+            "HUD_PANEL", "HUD_STATBAR", "HUD_STATBAR_STYLE", "ITEM_TOOLTIP", "KEY_HINT", "INGAME_ERROR", "INGAME_DISCOVERY",
+            "SETTINGS_WINDOW", "HOTKEY_INPUT", "TEXT_DIALOG", "HANDBOOK", "FLAT_LIST", "FLAT_LIST_STYLE",
+            "CHARACTER_CREATION", "VTML_COLORS", "NPC_DIALOGUE", "SYSTEM_DIALOGS",
+        };
+        string[] blocks = Regex.Matches(ReadInterfacesJs(), @"(?m)^export\s+const\s+(?<name>[A-Z][A-Z0-9_]*)\s*=\s*\{")
+            .Select(m => m.Groups["name"].Value).ToArray();
+        string[] unsynced = blocks.Except(synced).ToArray();
+        string[] missing = synced.Except(blocks).ToArray();
+        Assert.True(unsynced.Length == 0 && missing.Length == 0,
+            $"{InterfacesJsRelativePath}: const blocks without a sync test [{string.Join(", ", unsynced)}], " +
+            $"synced blocks missing [{string.Join(", ", missing)}].");
+    }
+
+    private static string[] ViewOrder(string text, string pattern)
+        => Regex.Matches(text, pattern).Select(m => m.Groups["id"].Value).ToArray();
+
+    [Fact]
+    public void MainJs_RegistersInterfacesBetweenInventoryAndTokens()
+    {
+        string main = ReadRepoFile("playground", "js", "main.js");
+        Assert.Matches(@"import\s+interfaces\s+from\s+'\./views/interfaces\.js'", main);
+        Match views = Regex.Match(main, @"const\s+VIEWS\s*=\s*\[(?<list>[^\]]*)\]");
+        Assert.True(views.Success, "playground/js/main.js: could not find 'const VIEWS = [ ... ]'.");
+        string[] order = views.Groups["list"].Value.Split(',').Select(v => v.Trim()).Where(v => v.Length > 0).ToArray();
+        int i = Array.IndexOf(order, "interfaces");
+        Assert.True(i > 0 && order[i - 1] == "inventory" && i + 1 < order.Length && order[i + 1] == "tokens",
+            $"playground/js/main.js: VIEWS = [{string.Join(", ", order)}]; 'interfaces' must sit between 'inventory' and 'tokens'.");
+    }
+
+    [Fact]
+    public void ShowcaseViews_ListInterfacesBetweenInventoryAndTokens_LikeThePlayground()
+    {
+        // The mod assembly is not loaded by the tests: read ShowcaseViews.All from the source.
+        string source = ReadRepoFile("BetterUIX", "Showcase", "Views", "ShowcaseViews.cs");
+        Match all = Regex.Match(source, @"All\s*\{\s*get;\s*\}\s*=\s*new\s+IShowcaseView\[\]\s*\{(?<list>[^}]*)\}");
+        Assert.True(all.Success, "BetterUIX/Showcase/Views/ShowcaseViews.cs: could not find 'All { get; } = new IShowcaseView[] { ... }'.");
+        string[] order = ViewOrder(all.Groups["list"].Value, @"new\s+(?<id>\w+)View\(\)");
+        int i = Array.IndexOf(order, "Interfaces");
+        Assert.True(i > 0 && order[i - 1] == "Inventory" && i + 1 < order.Length && order[i + 1] == "Tokens",
+            $"ShowcaseViews.All = [{string.Join(", ", order)}]; InterfacesView must sit between InventoryView and TokensView.");
+
+        Assert.Contains("public string Id => \"interfaces\";", ReadRepoFile("BetterUIX", "Showcase", "Views", "InterfacesView.cs"));
+        Assert.Matches(@"id:\s*'interfaces'", ReadRepoFile("playground", "js", "views", "interfaces.js"));
+    }
+
+    [Fact]
+    public void ViewJs_ImportsTheSyncModule()
+    {
+        string view = ReadRepoFile("playground", "js", "views", "interfaces.js");
+        Assert.Matches(@"from\s+'\.\./interfaces\.js'", view);
+    }
+
+    [Fact]
+    public void ControlsCss_HasInterfaceWindowRules()
+    {
+        Assert.Contains(".uix-iface-window", ReadRepoFile("playground", "css", "controls.css"));
+    }
+}

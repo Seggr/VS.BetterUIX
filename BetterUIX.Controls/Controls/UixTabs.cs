@@ -29,7 +29,8 @@ public enum UixTabActivation
 /// One tab stop: Left / Right (Up / Down when vertical), Home / End move between enabled tabs (and select
 /// them in <see cref="UixTabActivation.Automatic"/> mode); Enter / Space select. The control does not own
 /// panels: show / hide panel elements in <see cref="OnChanged"/> (see <see cref="UixElement.Visible"/>).
-/// Leave width / height at 0 for the content size (vertical: width 180).
+/// A tab's <see cref="UixTabItem.GapBefore"/> starts a group (extra space before it along the list axis, vanilla
+/// <c>GuiTab.PaddingTop</c>). Leave width / height at 0 for the content size (vertical: width 180).
 /// </summary>
 public class UixTabs : UixElement
 {
@@ -89,6 +90,12 @@ public class UixTabs : UixElement
     /// <summary>Plays the vanilla button sound when the user selects a tab.</summary>
     public bool PlaySound { get; set; } = true;
 
+    /// <summary>
+    /// Tab height override (unscaled; 0 or less = the theme's <see cref="UixNavigationStyles.TabHeight"/>), for compact tab
+    /// strips such as the character window's. Set it before the composer is composed (it sizes the auto bounds).
+    /// </summary>
+    public float TabHeightOverride { get; set; }
+
     /// <summary>Raised with the new index when the user selects a tab.</summary>
     public Action<int>? OnChanged { get; set; }
 
@@ -107,7 +114,14 @@ public class UixTabs : UixElement
 
     private bool[] Enabledness => items.Select(i => i.Enabled).ToArray();
 
+    /// <summary>The group gap before each tab (<see cref="UixTabItem.GapBefore"/>).</summary>
+    private float[] GapsBefore => items.Select(i => i.GapBefore).ToArray();
+
     private static UixTheme CurrentTheme => UixRuntime.Current?.Theme ?? UixDefaultTheme.Dark;
+
+    /// <summary>The tab height in use: <see cref="TabHeightOverride"/> when set, else the theme's.</summary>
+    private float TabHeightFor(UixTheme theme)
+        => TabHeightOverride > 0f && float.IsFinite(TabHeightOverride) ? TabHeightOverride : UixNavigationStyles.TabHeight(Variant, theme);
 
     /// <summary>Selects an enabled tab; disabled or out-of-range indices are ignored.</summary>
     public void Select(int index, bool notify)
@@ -154,7 +168,7 @@ public class UixTabs : UixElement
             }
             if (Vertical)
             {
-                sizes[i] = UixNavigationStyles.TabHeight(Variant, theme);
+                sizes[i] = TabHeightFor(theme);
             }
             else
             {
@@ -163,7 +177,7 @@ public class UixTabs : UixElement
             }
         }
         float start = Variant == UixTabsVariant.Pill ? UixNavigationStyles.TrackInset : 0f;
-        offsets = UixTabsLayout.Offsets(sizes, start, UixNavigationStyles.TabGap(Variant, theme));
+        offsets = UixTabsLayout.Offsets(sizes, start, UixNavigationStyles.TabGap(Variant, theme), GapsBefore);
         measured = true;
     }
 
@@ -172,8 +186,8 @@ public class UixTabs : UixElement
         UixTheme theme = CurrentTheme;
         Measure(theme);
         float gap = UixNavigationStyles.TabGap(Variant, theme);
-        float total = UixTabsLayout.Total(sizes, gap);
-        float tabH = UixNavigationStyles.TabHeight(Variant, theme);
+        float total = UixTabsLayout.Total(sizes, gap, GapsBefore);
+        float tabH = TabHeightFor(theme);
         switch (Variant)
         {
             case UixTabsVariant.Underline:
@@ -236,7 +250,7 @@ public class UixTabs : UixElement
     {
         float s = GuiScale;
         UixRect r = LayoutRect;
-        float tabH = UixNavigationStyles.TabHeight(Variant, theme);
+        float tabH = TabHeightFor(theme);
         return Variant switch
         {
             UixTabsVariant.Vertical => new UixRect(r.X, r.Y + offsets[i] * s, VerticalTabWidth(theme) * s, sizes[i] * s),
@@ -422,7 +436,7 @@ public class UixTabs : UixElement
                 runtime.Shapes.Draw((UixNavigationStyles.Track(theme) with { Opacity = opacity }).ToShapeStyle(r, theme, s), ZDepth);
                 if (selected >= 0)
                 {
-                    float tabH = UixNavigationStyles.TabHeight(Variant, theme) * s;
+                    float tabH = TabHeightFor(theme) * s;
                     var thumb = new UixRect(r.X + pos, r.Y + UixNavigationStyles.TrackInset * s, size, tabH);
                     runtime.Shapes.Draw((UixNavigationStyles.Thumb(theme) with { Opacity = opacity }).ToShapeStyle(thumb, theme, s), ZDepth);
                 }

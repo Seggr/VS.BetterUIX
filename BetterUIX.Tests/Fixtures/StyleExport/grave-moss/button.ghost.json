@@ -1,0 +1,69 @@
+{
+  "format": "betteruix-style",
+  "version": 1,
+  "name": "button.ghost",
+  "states": {
+    "normal": {
+      "fill": "alpha(surface-raised, 0)",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "text",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "hover": {
+      "fill": "surface-raised",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "text",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "active": {
+      "fill": "darken(surface-raised, 0.19)",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "text",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 1,
+      "opacity": 1
+    },
+    "disabled": {
+      "fill": "alpha(surface-raised, 0)",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "text-muted",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 0.5
+    }
+  },
+  "report": [
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "border",
+      "kind": "info",
+      "message": "transparent border (1px) paints nothing; exported as border-width 0"
+    }
+  ],
+  "source": {
+    "element": "button.uix-btn.uix-btn--ghost.uix-btn--md",
+    "theme": "grave-moss",
+    "exported": "2026-12-05T03:06:33.071Z"
+  }
+}

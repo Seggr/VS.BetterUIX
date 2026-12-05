@@ -49,6 +49,7 @@ public sealed class TokensView : IShowcaseView
         double width = context.Width;
         double y = t.Hint(composer, "Every token of the active theme; contrast per UixColor.ContrastRatio.", 0, 0, width)
             + Gap;
+        y = ComposePreset(composer, context, t, y, width) + SectionGap;
         y = ComposeColours(composer, context, t, y, width) + SectionGap;
         y = ComposeSpacing(composer, context, t, y, width) + SectionGap;
         y = ComposeRadii(composer, context, t, y, width) + SectionGap;
@@ -73,6 +74,27 @@ public sealed class TokensView : IShowcaseView
         UixContrastRating.AaLarge => UixBadgeVariant.Warning,
         _ => UixBadgeVariant.Success,
     };
+
+    /// <summary>
+    /// The active theme preset, plus a segmented switch that re-applies the theme live for this session (the
+    /// config file's token overrides stay applied on top of whichever preset is chosen).
+    /// </summary>
+    private static double ComposePreset(GuiComposer composer, ShowcaseViewContext context, ShowcaseText t, double y, double width)
+    {
+        UixThemePreset active = context.Preset;
+        y = t.Header(composer, $"Theme preset: {active.Label}", 0, y, width);
+        y = t.Hint(composer, $"preset \"{active.Id}\" · theme name \"{context.Theme.Name}\". Switching here lasts for this session; "
+            + "set \"preset\" in ModConfig/betteruix-theme.json to keep it.", 0, y, width) + ShowcaseText.HintGap;
+        IReadOnlyList<UixThemePreset> presets = UixThemePresets.All;
+        string[] labels = presets.Select(p => p.Label).ToArray();
+        int selected = Math.Max(0, presets.ToList().FindIndex(p => ReferenceEquals(p, active)));
+        composer.AddUixSegmented(labels, selected, i =>
+        {
+            context.ReportClick($"Theme preset: {presets[i].Label}");
+            context.SwitchPreset(presets[i].Id);
+        }, ElementBounds.Fixed(0, y, 0, 0));
+        return y + UixNavigationStyles.SegmentHeight(context.Theme) + 2f * UixNavigationStyles.TrackInset;
+    }
 
     private static double ComposeColours(GuiComposer composer, ShowcaseViewContext context, ShowcaseText t, double y, double width)
     {

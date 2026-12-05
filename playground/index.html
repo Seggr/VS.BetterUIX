@@ -7,9 +7,10 @@
   <link rel="stylesheet" href="css/fonts.css">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/controls.css">
+  <link rel="stylesheet" href="css/mockups.css">
   <script type="module" src="js/main.js"></script>
 </head>
-<body data-drawer="closed" data-backdrop="plain" data-dialog="fill">
+<body data-drawer="closed" data-exporter="closed"data-backdrop="plain" data-dialog="fill">
   <div class="pg-backdrop" aria-hidden="true"><div class="pg-backdrop__scene"></div></div>
 
   <header class="pg-toolbar">
@@ -18,6 +19,10 @@
     <span class="pg-toolbar__meta" id="toolbar-scale"></span>
     <span class="pg-toolbar__error" id="toolbar-error" role="alert"></span>
     <span class="pg-toolbar__spacer"></span>
+    <label class="pg-toolbar__preset" for="preset-select">Preset
+      <select id="preset-select" class="pg-select" title="Base theme; the theme editor edits on top of it and Reset returns to it"></select>
+    </label>
+    <button type="button" class="pg-btn" id="exporter-toggle" aria-controls="exporter" aria-expanded="false" title="Export an element's look as a BetterUIX style class">Style export</button>
     <button type="button" class="pg-btn pg-btn--accent" id="drawer-toggle" aria-controls="drawer" aria-expanded="false">Theme editor</button>
   </header>
 
@@ -38,10 +43,22 @@
     <div class="pg-overlay-root" id="overlay-root"></div>
   </main>
 
+  <aside class="pg-drawer pg-exporter" id="exporter" aria-label="Style exporter">
+    <div class="pg-drawer__head">
+      <button type="button" class="pg-btn pg-btn--accent" data-act="pick" aria-pressed="false" title="Then click an element in the showcase">Pick element</button>
+      <button type="button" class="pg-btn" data-act="parent" title="Select the parent element" disabled>Parent</button>
+      <button type="button" class="pg-btn" data-act="recapture" title="Capture again (e.g. after a theme change)" disabled>Re-capture</button>
+      <span style="flex:1"></span>
+      <button type="button" class="pg-btn" data-act="close" aria-label="Close style exporter">✕</button>
+    </div>
+    <div class="pg-drawer__body"></div>
+    <div class="pg-drawer__status" role="status" aria-live="polite"></div>
+  </aside>
+
   <aside class="pg-drawer" id="drawer" aria-label="Theme editor">
     <div class="pg-drawer__head">
       <button type="button" class="pg-btn" data-act="load" title="Load a betteruix-theme.json (or drop a file anywhere)">Load JSON…</button>
-      <button type="button" class="pg-btn" data-act="reset">Reset</button>
+      <button type="button" class="pg-btn" data-act="reset" title="Discard edits and return to the selected preset">Reset</button>
       <button type="button" class="pg-btn pg-btn--accent" data-act="export" title="Download betteruix-theme.json">Export</button>
       <button type="button" class="pg-btn" data-act="copy">Copy</button>
       <span style="flex:1"></span>

@@ -8,6 +8,7 @@ public static class ShowcaseViews
     public static IReadOnlyList<IShowcaseView> All { get; } = new IShowcaseView[]
     {
         new ButtonsView(),
+        new OrnateButtonsView(),
         new CardsView(),
         new FormsView(),
         new SelectionView(),
@@ -15,6 +16,8 @@ public static class ShowcaseViews
         new FeedbackView(),
         new OverlaysView(),
         new DataView(),
+        new InventoryView(),
+        new InterfacesView(),
         new TokensView(),
     };
 

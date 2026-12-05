@@ -4,6 +4,7 @@ using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Theme;
 using BetterUIX.Fonts;
 using BetterUIX.Showcase;
+using BetterUIX.Vanilla;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 
@@ -21,8 +22,9 @@ public sealed class BetterUixModSystem : ModSystem
     private ICoreClientAPI? capi;
     private FontRegistrar? fonts;
     private UixRuntime? runtime;
-    private GuiStyleSnapshot? guiStyleSnapshot;
+    private ThemeHost? themeHost;
     private UixShowcaseDialog? showcase;
+    private VanillaUiHost? vanillaUi;
 
     public override bool ShouldLoad(EnumAppSide forSide) => forSide == EnumAppSide.Client;
 
@@ -34,7 +36,11 @@ public sealed class BetterUixModSystem : ModSystem
         capi = api;
         ILogger logger = Mod.Logger;
 
-        UixTheme theme = ThemeConfig.Load(logger);
+        themeHost = ThemeHost.Load(logger);
+        UixTheme theme = themeHost.Theme;
+
+        // Data-defined style classes (ModConfig/betteruix-styles/*.json), registered before any element resolves a class.
+        StyleConfig.Load(logger);
 
         fonts = new FontRegistrar(logger);
         try
@@ -54,9 +60,16 @@ public sealed class BetterUixModSystem : ModSystem
             logger.Warning("[BetterUIX] SDF shape shader is not ready; shapes will use the flat fallback.");
         }
 
-        if (theme.ApplyToGuiStyle)
+        themeHost.ApplyToGuiStyle();
+
+        // Vanilla UI replacement (Harmony, id "betteruix.vanilla"): a failure leaves the vanilla UI in place.
+        try
         {
-            guiStyleSnapshot = UixGuiStyleBridge.Apply(theme);
+            vanillaUi = VanillaUiHost.Start(api, logger, VanillaUiConfig.Load(logger));
+        }
+        catch (Exception ex)
+        {
+            logger.Warning("[BetterUIX] Vanilla UI replacement could not start; keeping the vanilla UI: {0}", ex);
         }
 
         api.Input.RegisterHotKey(ShowcaseHotkey, "BetterUIX: toggle showcase", GlKeys.U, HotkeyType.GUIOrOtherControls,
@@ -89,11 +102,11 @@ public sealed class BetterUixModSystem : ModSystem
 
     private bool ToggleShowcase()
     {
-        if (capi is null)
+        if (capi is null || themeHost is null)
         {
             return false;
         }
-        showcase ??= new UixShowcaseDialog(capi);
+        showcase ??= new UixShowcaseDialog(capi, themeHost);
         if (showcase.IsOpened())
         {
             showcase.TryClose();
@@ -116,11 +129,13 @@ public sealed class BetterUixModSystem : ModSystem
             showcase.Dispose();
             showcase = null;
         }
+        vanillaUi?.Dispose();
+        vanillaUi = null;
         UixToasts.Reset();
         UixOverlays.Reset();
         UixPopups.CloseAll();
-        guiStyleSnapshot?.Restore();
-        guiStyleSnapshot = null;
+        themeHost?.Dispose();
+        themeHost = null;
         runtime?.Dispose();
         runtime = null;
         fonts?.Dispose();

@@ -39,6 +39,46 @@ public static class UixTabsLayout
         return offsets;
     }
 
+    /// <summary>
+    /// Start offsets of consecutive tabs with an extra group gap before some of them (<paramref name="gapsBefore"/>, indexed like
+    /// <paramref name="sizes"/>; missing entries, negative, NaN or infinite values count as 0).
+    /// </summary>
+    public static float[] Offsets(IReadOnlyList<float> sizes, float start, float gap, IReadOnlyList<float>? gapsBefore)
+    {
+        ArgumentNullException.ThrowIfNull(sizes);
+        var offsets = new float[sizes.Count];
+        float x = start;
+        for (int i = 0; i < offsets.Length; i++)
+        {
+            x += GapAt(gapsBefore, i);
+            offsets[i] = x;
+            x += sizes[i] + gap;
+        }
+        return offsets;
+    }
+
+    /// <summary>Total length of the tabs with gaps between them plus the group gaps (no outer insets).</summary>
+    public static float Total(IReadOnlyList<float> sizes, float gap, IReadOnlyList<float>? gapsBefore)
+    {
+        float total = Total(sizes, gap);
+        for (int i = 0; i < sizes.Count; i++)
+        {
+            total += GapAt(gapsBefore, i);
+        }
+        return total;
+    }
+
+    /// <summary>A sanitised group gap: entry <paramref name="index"/> of <paramref name="gapsBefore"/>, 0 when missing or invalid.</summary>
+    public static float GapAt(IReadOnlyList<float>? gapsBefore, int index)
+    {
+        if (gapsBefore is null || index < 0 || index >= gapsBefore.Count)
+        {
+            return 0f;
+        }
+        float g = gapsBefore[index];
+        return float.IsFinite(g) && g > 0f ? g : 0f;
+    }
+
     /// <summary>Total length of the tabs with gaps between them (no outer insets).</summary>
     public static float Total(IReadOnlyList<float> sizes, float gap)
     {

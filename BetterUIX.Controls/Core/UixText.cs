@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using BetterUIX.Controls.Theme;
 using Cairo;
 using Vintagestory.API.Client;
@@ -55,7 +57,28 @@ public sealed class UixTextTexture : IDisposable
         this.capi = capi ?? throw new ArgumentNullException(nameof(capi));
     }
 
+    /// <summary>The text last baked (for <see cref="GenerateRuns"/>, the concatenated runs).</summary>
     public string Text { get; private set; } = "";
+
+    /// <summary>
+    /// True when the texture was baked by <see cref="GenerateRuns"/> (mixed-size runs, e.g. small caps), false for
+    /// <see cref="Generate"/>. Together with <see cref="Text"/> it identifies what is baked: the same characters
+    /// render differently in the two modes.
+    /// </summary>
+    public bool IsMixedSize { get; private set; }
+
+    /// <summary>
+    /// <see cref="GenerateRuns"/> only: distance in render pixels from the texture's top to the shared baseline
+    /// (pixel-snapped). 0 after <see cref="Generate"/> or when empty.
+    /// </summary>
+    public float Baseline { get; private set; }
+
+    /// <summary>
+    /// <see cref="GenerateRuns"/> only: cap height in render pixels of the full-size font (the ink height of "H"
+    /// above the baseline, from Cairo's text extents), for optical centring of all-capital labels. The top of a
+    /// full-size capital is at <see cref="Baseline"/> - CapHeight. 0 after <see cref="Generate"/> or when empty.
+    /// </summary>
+    public float CapHeight { get; private set; }
 
     /// <summary>Texture width in render pixels (0 when empty).</summary>
     public int Width => texture?.Width ?? 0;
@@ -107,6 +130,7 @@ public sealed class UixTextTexture : IDisposable
         ArgumentNullException.ThrowIfNull(font);
         Release();
         Text = text ?? "";
+        IsMixedSize = false;
         UixTextMeasurement m = Measure(Text, font, maxWidthPx);
         if (m.Lines.Length == 0 || m.Width <= 0 || m.Height <= 0)
         {
@@ -122,6 +146,94 @@ public sealed class UixTextTexture : IDisposable
             foreach (TextLine line in m.Lines)
             {
                 util.DrawTextLine(ctx, font, line.Text, line.Bounds.X, line.Bounds.Y + m.LineTopOffset);
+            }
+            var loaded = new LoadedTexture(capi);
+            capi.Gui.LoadOrUpdateCairoTexture(surface, linearMag: false, ref loaded);
+            texture = loaded;
+        }
+        finally
+        {
+            ctx.Dispose();
+            surface.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Width in render pixels of one line of mixed-size runs: the sum of each run's advance, measured with
+    /// <paramref name="smallFont"/> for runs flagged <c>Small</c> and <paramref name="font"/> otherwise. This is the
+    /// pen distance <see cref="GenerateRuns"/> advances, so auto-sizing and the baked texture agree.
+    /// Cairo only, no GL.
+    /// </summary>
+    public static double MeasureRuns(IReadOnlyList<(string Text, bool Small)> runs, CairoFont font, CairoFont smallFont)
+    {
+        ArgumentNullException.ThrowIfNull(runs);
+        ArgumentNullException.ThrowIfNull(font);
+        ArgumentNullException.ThrowIfNull(smallFont);
+        double width = 0;
+        foreach ((string runText, bool small) in runs)
+        {
+            if (!string.IsNullOrEmpty(runText))
+            {
+                width += (small ? smallFont : font).GetTextExtents(runText).XAdvance;
+            }
+        }
+        return width;
+    }
+
+    /// <summary>
+    /// Rasterises ONE line of mixed-size runs into a single texture (e.g. small caps: full-size capitals with
+    /// smaller capitals between them). Each run is drawn with <paramref name="smallFont"/> when flagged
+    /// <c>Small</c>, otherwise with <paramref name="font"/>, left to right on a shared baseline (the full-size
+    /// font's ascent), advancing by the width <see cref="MeasureRuns"/> reports. The texture is as tall as a
+    /// single <see cref="Generate"/> line of <paramref name="font"/>, so centring code is unchanged. No wrapping;
+    /// line breaks are not interpreted. Sets <see cref="Text"/> to the concatenated runs,
+    /// <see cref="IsMixedSize"/> to true, and <see cref="Baseline"/> / <see cref="CapHeight"/> (for cap-height
+    /// centring). Call from ComposeElements or another main-thread GUI callback.
+    /// </summary>
+    public void GenerateRuns(IReadOnlyList<(string Text, bool Small)> runs, CairoFont font, CairoFont smallFont)
+    {
+        ArgumentNullException.ThrowIfNull(runs);
+        ArgumentNullException.ThrowIfNull(font);
+        ArgumentNullException.ThrowIfNull(smallFont);
+        Release();
+        Text = string.Concat(runs.Select(r => r.Text));
+        IsMixedSize = true;
+        if (Text.Length == 0)
+        {
+            return;
+        }
+
+        double extents = font.GetFontExtents().Height;
+        double advance = UixTextLayout.LineAdvance(extents, font.LineHeightMultiplier);
+        int width = UixTextLayout.TextureWidth(new[] { MeasureRuns(runs, font, smallFont) });
+        int height = UixTextLayout.TextureHeight(1, advance, extents);
+        if (width <= 0 || height <= 0)
+        {
+            return;
+        }
+
+        var surface = new ImageSurface(Format.Argb32, width, height);
+        var ctx = new Context(surface);
+        try
+        {
+            font.SetupContext(ctx);
+            // Same baseline as TextDrawUtil.DrawTextLine for a single Generate line (pixel-snapped).
+            double baseline = Math.Floor(UixTextLayout.LineTopOffset(advance, extents) + ctx.FontExtents.Ascent);
+            // Cap height of the full-size font, while it is still the context's font (YBearing is negative upwards).
+            Baseline = (float)baseline;
+            CapHeight = (float)Math.Max(0, -ctx.TextExtents("H").YBearing);
+            double x = 0;
+            foreach ((string runText, bool small) in runs)
+            {
+                if (string.IsNullOrEmpty(runText))
+                {
+                    continue;
+                }
+                CairoFont runFont = small ? smallFont : font;
+                runFont.SetupContext(ctx);
+                ctx.MoveTo(x, baseline);
+                ctx.ShowText(runText);
+                x += runFont.GetTextExtents(runText).XAdvance;
             }
             var loaded = new LoadedTexture(capi);
             capi.Gui.LoadOrUpdateCairoTexture(surface, linearMag: false, ref loaded);
@@ -174,6 +286,8 @@ public sealed class UixTextTexture : IDisposable
     {
         texture?.Dispose();
         texture = null;
+        Baseline = 0f;
+        CapHeight = 0f;
     }
 
     public void Dispose() => Release();

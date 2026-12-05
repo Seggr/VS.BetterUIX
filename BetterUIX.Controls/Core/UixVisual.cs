@@ -117,4 +117,16 @@ public static class UixFocusRing
             ShadowColor = UixColor.Transparent,
         };
     }
+
+    /// <summary>
+    /// Turns a ring from <see cref="Build"/> into one around a chamfered shape whose corners are cut by
+    /// <paramref name="cut"/> unscaled pixels: the ring's cuts are the shape's cuts offset outwards by the ring's
+    /// growth, so the ring stays parallel to the 45-degree edges.
+    /// </summary>
+    public static UixShapeStyle Chamfer(UixShapeStyle ring, float cut, float guiScale)
+        => ring with
+        {
+            Radii = default,
+            Cuts = UixCornerCuts.All(cut * guiScale).Offset((Width + Offset) * guiScale),
+        };
 }

@@ -2,11 +2,14 @@
 
 import { BUILTIN_DEFAULT, applyTheme, clone, parseTheme, serializeTheme } from './theme.js';
 import { initEditor } from './editor.js';
+import { initStyleExporter } from './style-export.js';
+import { PRESETS, findPreset, loadPreset } from './presets.js';
 import { initWidgets } from './widgets/index.js';
 import { closeAllFloating, closeAllModals } from './widgets/overlay.js';
 import { icon } from './icons.js';
 
 import buttons from './views/buttons.js';
+import ornate from './views/ornate.js';
 import cards from './views/cards.js';
 import forms from './views/forms.js';
 import selection from './views/selection.js';
@@ -14,11 +17,22 @@ import navigation from './views/navigation.js';
 import feedback from './views/feedback.js';
 import overlays from './views/overlays.js';
 import data from './views/data.js';
+import inventory from './views/inventory.js';
+import interfaces from './views/interfaces.js';
+import mockups from './views/mockups.js';
 import tokens from './views/tokens.js';
 
-const VIEWS = [buttons, cards, forms, selection, navigation, feedback, overlays, data, tokens];
+// Same order as the showcase's ShowcaseViews.All (sync-tested); playground-only views are spliced in after their anchor.
+const VIEWS = [buttons, ornate, cards, forms, selection, navigation, feedback, overlays, data, inventory, interfaces, tokens];
+/** Playground-only views (no showcase counterpart): [view, id of the view it follows in the nav]. */
+const PLAYGROUND_VIEWS = [[mockups, 'interfaces']];
+const NAV_VIEWS = PLAYGROUND_VIEWS.reduce((list, [view, after]) => {
+  const i = list.findIndex((v) => v.id === after);
+  return [...list.slice(0, i + 1), view, ...list.slice(i + 1)];
+}, VIEWS);
 const THEME_KEY = 'betteruix-playground.theme';
 const ENV_KEY = 'betteruix-playground.env';
+const PRESET_KEY = 'betteruix-playground.preset';
 const IDLE_STATUS = 'Last clicked: (nothing yet)';
 
 const $ = (sel) => document.querySelector(sel);
@@ -26,6 +40,9 @@ const $ = (sel) => document.querySelector(sel);
 const state = {
   theme: clone(BUILTIN_DEFAULT),
   defaultTheme: clone(BUILTIN_DEFAULT),
+  // Selected preset: the base the editor edits on top of (Reset returns to it).
+  preset: 'default',
+  baseTheme: clone(BUILTIN_DEFAULT),
   env: { scale: 1, backdrop: false, dialog: 'fill', drawer: false },
   view: null,
 };
@@ -66,18 +83,43 @@ function showToolbarError(text) {
 
 let rerenderTimer = 0;
 let persistTimer = 0;
+let editor = null;
 
 function setTheme(theme, reason) {
   state.theme = theme;
   applyTheme(theme);
   document.body.dataset.motion = theme.motion.enabled ? 'on' : 'off';
-  $('#toolbar-theme').textContent = `theme “${theme.name}”`;
+  const edited = serializeTheme(theme) !== serializeTheme(state.baseTheme);
+  $('#toolbar-theme').textContent = `theme “${theme.name}”${edited ? ' (edited)' : ''}`;
   clearTimeout(persistTimer);
   persistTimer = setTimeout(() => localStorage.setItem(THEME_KEY, serializeTheme(theme, '\n')), 250);
   if (state.view?.themeDependent && reason !== 'init') {
     clearTimeout(rerenderTimer);
     rerenderTimer = setTimeout(() => renderView(state.view, { keepScroll: true }), 120);
   }
+}
+
+async function selectPreset(id) {
+  const select = $('#preset-select');
+  try {
+    const base = await loadPreset(id, state.defaultTheme);
+    state.preset = id;
+    state.baseTheme = base;
+    localStorage.setItem(PRESET_KEY, id);
+    setTheme(clone(base), 'preset');
+    editor?.render();
+    editor?.setStatus(`Preset “${findPreset(id).label}” applied; edits now apply on top of it.`, 'ok');
+  } catch (err) {
+    select.value = state.preset;
+    showToolbarError(`Could not load preset: ${err.message}`);
+  }
+}
+
+function buildPresetSelect() {
+  const select = $('#preset-select');
+  select.innerHTML = PRESETS.map((p) => `<option value="${p.id}">${p.label}</option>`).join('');
+  select.value = state.preset;
+  select.addEventListener('change', () => selectPreset(select.value));
 }
 
 function applyEnv() {
@@ -105,7 +147,7 @@ function setEnv(patch) {
 
 function buildNav() {
   const nav = $('#nav');
-  nav.innerHTML = VIEWS.map((v) => `<a href="#/${v.id}" class="uix-btn uix-btn--ghost uix-btn--md" data-view="${v.id}"><span>${v.title}</span></a>`).join('');
+  nav.innerHTML = NAV_VIEWS.map((v) => `<a href="#/${v.id}" class="uix-btn uix-btn--ghost uix-btn--md" data-view="${v.id}"><span>${v.title}</span></a>`).join('');
   // Up/down arrow navigation in the sidebar.
   nav.addEventListener('keydown', (e) => {
     const links = [...nav.querySelectorAll('a')];
@@ -119,7 +161,7 @@ function buildNav() {
 
 function viewFromHash() {
   const id = location.hash.replace(/^#\/?/, '');
-  return VIEWS.find((v) => v.id === id) ?? VIEWS[0];
+  return NAV_VIEWS.find((v) => v.id === id) ?? NAV_VIEWS[0];
 }
 
 function renderView(view, { keepScroll = false } = {}) {
@@ -164,7 +206,18 @@ async function boot() {
   applyEnv();
 
   state.defaultTheme = await loadDefaultTheme();
-  let theme = clone(state.defaultTheme);
+  state.baseTheme = clone(state.defaultTheme);
+  const presetId = localStorage.getItem(PRESET_KEY);
+  if (presetId && presetId !== 'default' && findPreset(presetId)) {
+    try {
+      state.baseTheme = await loadPreset(presetId, state.defaultTheme);
+      state.preset = presetId;
+    } catch (err) {
+      showToolbarError(`Could not load preset: ${err.message}`);
+    }
+  }
+  // The stored theme already holds the preset plus any edits made on top of it.
+  let theme = clone(state.baseTheme);
   const saved = localStorage.getItem(THEME_KEY);
   if (saved) {
     try {
@@ -176,13 +229,18 @@ async function boot() {
   setTheme(theme, 'init');
 
   buildNav();
-  initEditor({
+  buildPresetSelect();
+  editor = initEditor({
     getTheme: () => state.theme,
     setTheme,
     getDefault: () => state.defaultTheme,
+    getBase: () => ({ theme: state.baseTheme, label: findPreset(state.preset)?.label ?? state.preset }),
     getEnv: () => state.env,
     setEnv,
   });
+
+  // Style exporter: capture an element's per-state look as a BetterUIX style class (ModConfig/betteruix-styles/).
+  initStyleExporter({ getTheme: () => state.theme });
 
   document.addEventListener('uix-status', (e) => setStatus(e.detail));
   document.addEventListener('uix-mount', (e) => initWidgets(e.target));

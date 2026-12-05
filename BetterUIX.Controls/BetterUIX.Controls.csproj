@@ -30,4 +30,12 @@
     <InternalsVisibleTo Include="BetterUIX.Tests" />
   </ItemGroup>
 
+  <!--
+    Built-in theme presets (UixThemePresets). The playground's preset files are the single source of truth:
+    they are embedded as-is, so the mod ships exactly the bytes the playground edits and previews.
+  -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\playground\themes\ember-ash.json" LogicalName="BetterUIX.Controls.Theme.Presets.ember-ash.json" Link="Theme\Presets\ember-ash.json" />
+  </ItemGroup>
+
 </Project>

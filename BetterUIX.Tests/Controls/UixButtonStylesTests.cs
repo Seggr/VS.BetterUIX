@@ -88,6 +88,121 @@ public class UixButtonStylesTests
         Assert.Equal(0f, s.Disabled.Elevation);
     }
 
+    // ---------- Hover direction (HoverDarkens) ----------
+
+    [Theory]
+    [InlineData("#6366f1", "#ffffff", true)]   // default primary, white text
+    [InlineData("#ef4444", "#ffffff", true)]   // default danger, white text
+    [InlineData("#c8402f", "#fff3e8", true)]   // ember-ash danger, light text
+    [InlineData("#d9712a", "#1a0c04", false)]  // ember-ash primary, dark text
+    [InlineData("#fafafa", "#000000", false)]  // light fill, black text
+    [InlineData("#000000", "#ffffff", true)]
+    [InlineData("#ffffff", "#000000", false)]
+    public void HoverDarkens_LightTextDarkens_DarkTextLightens(string fill, string text, bool expected)
+    {
+        Assert.Equal(expected, UixButtonStyles.HoverDarkens(UixColor.FromHex(fill), UixColor.FromHex(text)));
+    }
+
+    [Theory]
+    [InlineData("#808080")]
+    [InlineData("#ef4444")]
+    public void HoverDarkens_EqualLuminance_Lightens(string hex)
+    {
+        UixColor c = UixColor.FromHex(hex);
+        Assert.False(UixButtonStyles.HoverDarkens(c, c));
+    }
+
+    [Fact]
+    public void HoverDarkens_IgnoresAlpha()
+    {
+        UixColor fill = UixColor.FromHex("#6366f1");
+        Assert.Equal(
+            UixButtonStyles.HoverDarkens(fill, UixColor.FromHex("#ffffff")),
+            UixButtonStyles.HoverDarkens(fill.WithAlpha(0.2f), UixColor.FromHex("#ffffff00")));
+    }
+
+    public static IEnumerable<object[]> PresetFilledVariants()
+    {
+        // preset id, variant, expected hover darkens
+        yield return new object[] { UixThemePresets.DefaultId, UixButtonVariant.Primary, true };
+        yield return new object[] { UixThemePresets.DefaultId, UixButtonVariant.Danger, true };
+        yield return new object[] { UixThemePresets.EmberAshId, UixButtonVariant.Primary, false };
+        yield return new object[] { UixThemePresets.EmberAshId, UixButtonVariant.Danger, true };
+    }
+
+    [Theory]
+    [MemberData(nameof(PresetFilledVariants))]
+    public void For_Filled_HoverGradientPerPreset(string presetId, UixButtonVariant variant, bool darkens)
+    {
+        UixTheme theme = UixThemePresets.Get(presetId).Theme;
+        UixColor fill = variant == UixButtonVariant.Primary ? theme.Colors.Primary : theme.Colors.Danger;
+        UixColor text = variant == UixButtonVariant.Primary ? theme.Colors.OnPrimary : theme.Colors.OnDanger;
+        UixStateStyles s = UixButtonStyles.For(variant, theme);
+
+        Assert.Equal(darkens, UixButtonStyles.HoverDarkens(fill, text));
+        if (darkens)
+        {
+            // Mirror image of the lighten sheen: lighter top edge (2%) to darker bottom (16%).
+            Assert.Equal(fill.Darken(0.02f), s.Hover.FillFrom);
+            Assert.Equal(fill.Darken(0.16f), s.Hover.FillTo);
+        }
+        else
+        {
+            Assert.Equal(fill.Lighten(0.16f), s.Hover.FillFrom);
+            Assert.Equal(fill.Lighten(0.02f), s.Hover.FillTo);
+        }
+        Assert.Equal(text, s.Hover.TextColor);
+        Assert.Equal(2f, s.Hover.Elevation);
+        Assert.Equal(s.Normal.GradientAngle, s.Hover.GradientAngle);
+        // Top stop is always the lighter one, in both directions.
+        Assert.True(s.Hover.FillFrom.RelativeLuminance() >= s.Hover.FillTo.RelativeLuminance());
+    }
+
+    [Theory]
+    [MemberData(nameof(PresetFilledVariants))]
+    public void For_Filled_HoverMovesFillAwayFromText(string presetId, UixButtonVariant variant, bool darkens)
+    {
+        _ = darkens;
+        UixTheme theme = UixThemePresets.Get(presetId).Theme;
+        UixColor fill = variant == UixButtonVariant.Primary ? theme.Colors.Primary : theme.Colors.Danger;
+        UixColor text = variant == UixButtonVariant.Primary ? theme.Colors.OnPrimary : theme.Colors.OnDanger;
+        UixStateStyles s = UixButtonStyles.For(variant, theme);
+
+        float baseline = UixColor.ContrastRatio(fill, text);
+        Assert.True(UixColor.ContrastRatio(s.Hover.FillFrom, text) >= baseline,
+            $"{presetId} {variant}: hover top {s.Hover.FillFrom} reduces contrast vs fill {fill} with text {text}.");
+        Assert.True(UixColor.ContrastRatio(s.Hover.FillTo, text) >= baseline,
+            $"{presetId} {variant}: hover bottom {s.Hover.FillTo} reduces contrast vs fill {fill} with text {text}.");
+    }
+
+    [Fact]
+    public void For_Filled_DarkTextOnCustomTheme_LightensHover()
+    {
+        UixTheme t = Theme with
+        {
+            Colors = Theme.Colors with { Primary = UixColor.FromHex("#fbbf24"), OnPrimary = UixColor.FromHex("#111111") },
+        };
+        UixStateStyles s = UixButtonStyles.For(UixButtonVariant.Primary, t);
+        Assert.Equal(t.Colors.Primary.Lighten(0.16f), s.Hover.FillFrom);
+        Assert.Equal(t.Colors.Primary.Lighten(0.02f), s.Hover.FillTo);
+    }
+
+    [Fact]
+    public void EmberAsh_DangerHover_MeetsAaContrastAtBothStops()
+    {
+        UixTheme ember = UixThemePresets.EmberAsh.Theme;
+        UixStateStyles s = UixButtonStyles.For(UixButtonVariant.Danger, ember);
+        UixColor text = ember.Colors.OnDanger;
+
+        float top = UixColor.ContrastRatio(s.Hover.FillFrom, text);
+        float bottom = UixColor.ContrastRatio(s.Hover.FillTo, text);
+
+        Assert.True(top >= 4.5f, $"ember-ash danger hover top {s.Hover.FillFrom} vs {text}: {top:0.###} < 4.5");
+        Assert.True(bottom >= 4.5f, $"ember-ash danger hover bottom {s.Hover.FillTo} vs {text}: {bottom:0.###} < 4.5");
+        Assert.True(UixContrast.Rate(top) >= UixContrastRating.Aa);
+        Assert.True(UixContrast.Rate(bottom) >= UixContrastRating.Aa);
+    }
+
     [Fact]
     public void For_Secondary()
     {

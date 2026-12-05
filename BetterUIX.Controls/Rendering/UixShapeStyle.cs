@@ -20,6 +20,41 @@ public readonly record struct UixCornerRadii(float TopLeft, float TopRight, floa
     }
 }
 
+/// <summary>
+/// Per-corner chamfer (cut) sizes in render pixels: top-left, top-right, bottom-right, bottom-left. A cut of
+/// <c>c</c> removes the corner with a 45-degree edge that meets both sides <c>c</c> pixels from the corner.
+/// Zero (the default) leaves the corner as the radii define it. A square whose cuts are half its side is a diamond.
+/// </summary>
+public readonly record struct UixCornerCuts(float TopLeft, float TopRight, float BottomRight, float BottomLeft)
+{
+    public static UixCornerCuts All(float cut) => new(cut, cut, cut, cut);
+
+    /// <summary>True when at least one corner is cut.</summary>
+    public bool Any => TopLeft > 0f || TopRight > 0f || BottomRight > 0f || BottomLeft > 0f;
+
+    /// <summary>Clamps every cut to half the shorter side (a square with "full" cuts becomes a diamond).</summary>
+    public UixCornerCuts ClampTo(float width, float height)
+    {
+        float max = Math.Max(0f, Math.Min(width, height) * 0.5f);
+        return new UixCornerCuts(
+            Math.Clamp(TopLeft, 0f, max),
+            Math.Clamp(TopRight, 0f, max),
+            Math.Clamp(BottomRight, 0f, max),
+            Math.Clamp(BottomLeft, 0f, max));
+    }
+
+    /// <summary>
+    /// The cuts of the same chamfered outline offset by <paramref name="amount"/> render pixels (positive grows
+    /// outwards, negative insets): a 45-degree cut's leg changes by <c>amount * (2 - sqrt 2)</c>. Uncut corners stay 0.
+    /// </summary>
+    public UixCornerCuts Offset(float amount)
+    {
+        float delta = amount * (2f - MathF.Sqrt(2f));
+        static float O(float c, float d) => c > 0f ? Math.Max(0f, c + d) : 0f;
+        return new UixCornerCuts(O(TopLeft, delta), O(TopRight, delta), O(BottomRight, delta), O(BottomLeft, delta));
+    }
+}
+
 /// <summary>A rectangle in render pixels (origin top-left, y down).</summary>
 public readonly record struct UixRect(float X, float Y, float Width, float Height)
 {
@@ -52,14 +87,20 @@ public readonly record struct UixRect(float X, float Y, float Width, float Heigh
 }
 
 /// <summary>
-/// Everything the SDF shader needs for one shape draw call: geometry, linear gradient fill, border,
-/// soft drop shadow and overall opacity. All lengths are render pixels (already GUI-scaled).
+/// Everything the SDF shader needs for one shape draw call: geometry (radii and/or chamfered corners),
+/// linear gradient fill, edge-darkening vignette, border, soft drop shadow and overall opacity. All lengths are render pixels (already GUI-scaled).
 /// Colours are straight alpha; the shader premultiplies.
 /// </summary>
 public readonly record struct UixShapeStyle
 {
     public UixRect Rect { get; init; }
     public UixCornerRadii Radii { get; init; }
+
+    /// <summary>
+    /// Chamfered corners (default: none). A corner with both a radius and a cut is their intersection, so a cut
+    /// larger than the rounding hides it; chamfered shapes normally leave the radii at 0.
+    /// </summary>
+    public UixCornerCuts Cuts { get; init; }
 
     /// <summary>Gradient start colour (at the side the gradient comes from).</summary>
     public UixColor FillFrom { get; init; }
@@ -69,6 +110,19 @@ public readonly record struct UixShapeStyle
 
     /// <summary>CSS linear-gradient angle in degrees: 180 = top to bottom, 90 = left to right.</summary>
     public float GradientAngleDegrees { get; init; }
+
+    /// <summary>
+    /// Edge darkening of the fill: the fill is mixed toward this colour by up to its alpha at the shape edge,
+    /// fading to nothing <see cref="VignetteRange"/> of the way to the centre line. Transparent (the default) is off.
+    /// Applied to the fill only (not the border or shadow).
+    /// </summary>
+    public UixColor VignetteColor { get; init; }
+
+    /// <summary>
+    /// How far inwards the vignette reaches, as a fraction (0..1) of the distance from the edge to the centre of the
+    /// shorter axis. Only used when <see cref="VignetteColor"/> has alpha.
+    /// </summary>
+    public float VignetteRange { get; init; }
 
     public UixColor BorderColor { get; init; }
     public float BorderWidth { get; init; }
@@ -85,7 +139,11 @@ public readonly record struct UixShapeStyle
     {
         Opacity = 1f;
         GradientAngleDegrees = 180f;
+        VignetteRange = DefaultVignetteRange;
     }
+
+    /// <summary>Default <see cref="VignetteRange"/>: like a radial vignette that is clear inside 35% of the radius.</summary>
+    public const float DefaultVignetteRange = 0.65f;
 
     public static UixShapeStyle Solid(UixRect rect, UixColor fill, float radius) => new()
     {

@@ -367,6 +367,95 @@ public class UixMenuLogicTests
         Assert.Equal(UixMenuActivationResult.None, UixMenuLogic.Activate(Items(), new bool[2], 3));
     }
 
+    // ---------- Switch items ----------
+
+    // 0 Movable (switch, off), 1 Pinned (switch, on), 2 Locked (disabled switch, on), 3 Wrap (checkbox), 4 A (radio)
+    private static UixMenuItem[] SwitchItems() => new[]
+    {
+        UixMenuItem.Switch("Movable", false),
+        UixMenuItem.Switch("Pinned", true),
+        UixMenuItem.Switch("Locked", true, enabled: false),
+        UixMenuItem.Checkbox("Wrap", true),
+        UixMenuItem.Radio("A", "g1", isChecked: true),
+    };
+
+    [Fact]
+    public void Switch_Factory()
+    {
+        UixMenuItem item = UixMenuItem.Switch("Movable", true);
+        Assert.Equal(UixMenuItemKind.Switch, item.Kind);
+        Assert.Equal("Movable", item.Label);
+        Assert.True(item.Checked);
+        Assert.True(item.Enabled);
+        Assert.Null(item.Icon);
+        Assert.Null(item.Shortcut);
+        Assert.Null(item.Group);
+        Assert.False(item.Danger);
+        Assert.False(UixMenuItem.Switch("x", false, enabled: false).Enabled);
+        Assert.Equal("", UixMenuItem.Switch(null!, false).Label);
+    }
+
+    [Fact]
+    public void Switch_KindAppended_ExistingValuesUnchanged()
+    {
+        Assert.Equal(0, (int)UixMenuItemKind.Action);
+        Assert.Equal(1, (int)UixMenuItemKind.Checkbox);
+        Assert.Equal(2, (int)UixMenuItemKind.Radio);
+        Assert.Equal(3, (int)UixMenuItemKind.Separator);
+        Assert.Equal(4, (int)UixMenuItemKind.Header);
+        Assert.Equal(5, (int)UixMenuItemKind.Switch);
+    }
+
+    [Fact]
+    public void Switch_SelectableAndInitialChecked()
+    {
+        Assert.Equal(new[] { true, true, false, true, true }, UixMenuLogic.Selectable(SwitchItems()));
+        Assert.Equal(new[] { false, true, true, true, true }, UixMenuLogic.InitialChecked(SwitchItems()));
+    }
+
+    [Fact]
+    public void Activate_SwitchFlipsTwiceBackAndStaysOpen()
+    {
+        var items = SwitchItems();
+        bool[] state = UixMenuLogic.InitialChecked(items);
+        Assert.Equal(UixMenuActivationResult.StayOpen, UixMenuLogic.Activate(items, state, 0));
+        Assert.Equal(new[] { true, true, true, true, true }, state);
+        Assert.Equal(UixMenuActivationResult.StayOpen, UixMenuLogic.Activate(items, state, 0));
+        Assert.Equal(new[] { false, true, true, true, true }, state);
+        Assert.Equal(UixMenuActivationResult.StayOpen, UixMenuLogic.Activate(items, state, 1));
+        Assert.False(state[1]);
+    }
+
+    [Fact]
+    public void Activate_DisabledSwitchIsNoOp()
+    {
+        var items = SwitchItems();
+        bool[] state = UixMenuLogic.InitialChecked(items);
+        Assert.Equal(UixMenuActivationResult.None, UixMenuLogic.Activate(items, state, 2));
+        Assert.True(state[2]);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(5)]
+    public void Activate_SwitchListOutOfRangeIsNoOp(int index)
+    {
+        var items = SwitchItems();
+        bool[] state = UixMenuLogic.InitialChecked(items);
+        bool[] before = (bool[])state.Clone();
+        Assert.Equal(UixMenuActivationResult.None, UixMenuLogic.Activate(items, state, index));
+        Assert.Equal(before, state);
+    }
+
+    [Fact]
+    public void Activate_RadioDoesNotTouchSwitches()
+    {
+        var items = SwitchItems();
+        bool[] state = UixMenuLogic.InitialChecked(items);
+        Assert.Equal(UixMenuActivationResult.Close, UixMenuLogic.Activate(items, state, 4));
+        Assert.Equal(new[] { false, true, true, true, true }, state);
+    }
+
     [Fact]
     public void NullThrows()
     {
@@ -386,6 +475,7 @@ public class UixMenuLayoutTests
     [InlineData(UixMenuItemKind.Radio, 32f)]
     [InlineData(UixMenuItemKind.Separator, 9f)]
     [InlineData(UixMenuItemKind.Header, 26f)]
+    [InlineData(UixMenuItemKind.Switch, 32f)]
     public void ItemHeight(UixMenuItemKind kind, float expected)
     {
         Assert.Equal(expected, UixMenuLayout.ItemHeight(kind, 32f, 9f, 26f));

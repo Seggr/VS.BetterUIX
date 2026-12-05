@@ -1,0 +1,57 @@
+{
+  "format": "betteruix-style",
+  "version": 1,
+  "name": "button.outline",
+  "states": {
+    "normal": {
+      "fill": "alpha(background, 0)",
+      "gradient-angle": 180,
+      "border-color": "border",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "hover": {
+      "fill": "surface-raised",
+      "gradient-angle": 180,
+      "border-color": "lighten(border, 0.1)",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "active": {
+      "fill": "darken(surface-raised, 0.2)",
+      "gradient-angle": 180,
+      "border-color": "border",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 1,
+      "opacity": 1
+    },
+    "disabled": {
+      "fill": "alpha(background, 0)",
+      "gradient-angle": 180,
+      "border-color": "border",
+      "border-width": 1,
+      "text-color": "text",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 0.5
+    }
+  },
+  "report": [],
+  "source": {
+    "element": "button.uix-btn.uix-btn--outline.uix-btn--md",
+    "theme": "rustbound",
+    "exported": "2026-12-05T03:06:31.978Z"
+  }
+}

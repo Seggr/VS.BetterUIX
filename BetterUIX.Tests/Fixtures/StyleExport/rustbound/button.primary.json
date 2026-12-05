@@ -1,0 +1,73 @@
+{
+  "format": "betteruix-style",
+  "version": 1,
+  "name": "button.primary",
+  "states": {
+    "normal": {
+      "fill-from": "lighten(primary, 0.08)",
+      "fill-to": "darken(primary, 0.06)",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "on-primary",
+      "radius": "md",
+      "elevation": 1,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "hover": {
+      "fill-from": "lighten(primary, 0.16)",
+      "fill-to": "lighten(primary, 0.02)",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "on-primary",
+      "radius": "md",
+      "elevation": 2,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "active": {
+      "fill-from": "darken(primary, 0.12)",
+      "fill-to": "darken(primary, 0.04)",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "on-primary",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 1,
+      "opacity": 1
+    },
+    "disabled": {
+      "fill-from": "lighten(primary, 0.08)",
+      "fill-to": "darken(primary, 0.06)",
+      "gradient-angle": 180,
+      "border-color": "transparent",
+      "border-width": 0,
+      "text-color": "on-primary",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 0.5
+    }
+  },
+  "report": [
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "border",
+      "kind": "info",
+      "message": "transparent border (1px) paints nothing; exported as border-width 0"
+    }
+  ],
+  "source": {
+    "element": "button.uix-btn.uix-btn--primary.uix-btn--md",
+    "theme": "rustbound",
+    "exported": "2026-12-05T03:06:31.949Z"
+  }
+}

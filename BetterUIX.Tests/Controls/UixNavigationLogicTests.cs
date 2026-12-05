@@ -56,6 +56,83 @@ public class UixTabsLayoutTests
         Assert.Throws<ArgumentNullException>(() => UixTabsLayout.IndexAt(null!, Sizes, 0f));
         Assert.Throws<ArgumentNullException>(() => UixTabsLayout.IndexAt(Sizes, null!, 0f));
     }
+
+    // ---------- group gaps (GapBefore) ----------
+
+    private static readonly float[] NavSizes = { 36f, 36f, 36f };
+
+    [Fact]
+    public void Offsets_WithGroupGap_ExactNumbers()
+    {
+        Assert.Equal(new[] { 0f, 58f, 96f }, UixTabsLayout.Offsets(NavSizes, 0f, 2f, new[] { 0f, 20f, 0f }));
+        Assert.Equal(new[] { 30f, 68f, 106f }, UixTabsLayout.Offsets(NavSizes, 10f, 2f, new[] { 20f, 0f, 0f }));
+    }
+
+    [Fact]
+    public void Total_WithGroupGap_ExactNumbers()
+    {
+        Assert.Equal(132f, UixTabsLayout.Total(NavSizes, 2f, new[] { 0f, 20f, 0f }));
+        Assert.Equal(112f, UixTabsLayout.Total(NavSizes, 2f, null));
+    }
+
+    [Fact]
+    public void Offsets_NullOrEmptyGaps_SameAsWithoutGaps()
+    {
+        Assert.Equal(UixTabsLayout.Offsets(Sizes, 10f, 4f), UixTabsLayout.Offsets(Sizes, 10f, 4f, null));
+        Assert.Equal(UixTabsLayout.Offsets(Sizes, 10f, 4f), UixTabsLayout.Offsets(Sizes, 10f, 4f, Array.Empty<float>()));
+        Assert.Equal(UixTabsLayout.Total(Sizes, 4f), UixTabsLayout.Total(Sizes, 4f, null));
+        Assert.Empty(UixTabsLayout.Offsets(Array.Empty<float>(), 10f, 4f, new[] { 20f }));
+    }
+
+    [Fact]
+    public void Offsets_ShortGapList_MissingEntriesAreZero()
+    {
+        Assert.Equal(new[] { 0f, 58f, 96f }, UixTabsLayout.Offsets(NavSizes, 0f, 2f, new[] { 0f, 20f }));
+        Assert.Equal(132f, UixTabsLayout.Total(NavSizes, 2f, new[] { 0f, 20f }));
+    }
+
+    [Fact]
+    public void Offsets_InvalidGaps_CountAsZero()
+    {
+        float[] invalid = { -5f, float.NaN, float.PositiveInfinity };
+        Assert.Equal(new[] { 0f, 38f, 76f }, UixTabsLayout.Offsets(NavSizes, 0f, 2f, invalid));
+        Assert.Equal(112f, UixTabsLayout.Total(NavSizes, 2f, invalid));
+    }
+
+    [Theory]
+    [InlineData(0, 0f)]
+    [InlineData(1, 20f)]
+    [InlineData(2, 0f)]   // negative
+    [InlineData(3, 0f)]   // NaN
+    [InlineData(4, 0f)]   // +infinity
+    [InlineData(5, 0f)]   // -infinity
+    [InlineData(6, 0f)]   // past the end
+    [InlineData(-1, 0f)]  // negative index
+    public void GapAt_SanitisesEntries(int index, float expected)
+    {
+        float[] gaps = { 0f, 20f, -3f, float.NaN, float.PositiveInfinity, float.NegativeInfinity };
+        Assert.Equal(expected, UixTabsLayout.GapAt(gaps, index));
+    }
+
+    [Fact]
+    public void GapAt_NullList_IsZero()
+    {
+        Assert.Equal(0f, UixTabsLayout.GapAt(null, 0));
+    }
+
+    [Fact]
+    public void GapOverloads_NullSizesThrow()
+    {
+        Assert.Throws<ArgumentNullException>(() => UixTabsLayout.Offsets(null!, 0f, 0f, new[] { 1f }));
+        Assert.Throws<ArgumentNullException>(() => UixTabsLayout.Total(null!, 0f, new[] { 1f }));
+    }
+
+    [Fact]
+    public void TabItem_GapBefore_DefaultsToZero()
+    {
+        Assert.Equal(0f, new UixTabItem("Tutorials").GapBefore);
+        Assert.Equal(20f, new UixTabItem("Blocks", GapBefore: 20f).GapBefore);
+    }
 }
 
 public class UixSegmentedLayoutTests

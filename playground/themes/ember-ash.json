@@ -1,0 +1,86 @@
+{
+  "name": "ember-ash",
+  "apply-to-gui-style": true,
+  "colors": {
+    "background": "#120d0a",
+    "surface": "#1d1611f2",
+    "surface-raised": "#2b211a",
+    "primary": "#d9712a",
+    "on-primary": "#1a0c04",
+    "secondary": "#2f251d",
+    "on-secondary": "#efe0c6",
+    "danger": "#c8402f",
+    "on-danger": "#fff3e8",
+    "success": "#86a046",
+    "warning": "#d8b24c",
+    "border": "#4a392b",
+    "text": "#eedfc4",
+    "text-muted": "#ad9a80",
+    "focus-ring": "#f2a65a",
+    "overlay": "#0a0503b8",
+    "shadow": "#080301"
+  },
+  "spacing": {
+    "base": 4
+  },
+  "radii": {
+    "sm": 3,
+    "md": 4,
+    "lg": 7,
+    "full": 9999
+  },
+  "elevation": {
+    "levels": [
+      {
+        "blur": 0,
+        "offset-y": 0,
+        "alpha": 0
+      },
+      {
+        "blur": 4,
+        "offset-y": 1,
+        "alpha": 0.45
+      },
+      {
+        "blur": 10,
+        "offset-y": 3,
+        "alpha": 0.5
+      },
+      {
+        "blur": 18,
+        "offset-y": 8,
+        "alpha": 0.55
+      },
+      {
+        "blur": 30,
+        "offset-y": 14,
+        "alpha": 0.6
+      }
+    ]
+  },
+  "typography": {
+    "font-family": "Alegreya Sans",
+    "medium-font-family": "Alegreya Sans Medium",
+    "decorative-font-family": "Lora",
+    "sizes": {
+      "xs": 13,
+      "sm": 15,
+      "base": 17,
+      "lg": 20,
+      "xl": 24,
+      "2xl": 30
+    },
+    "body-weight": "normal",
+    "heading-weight": "bold",
+    "button-weight": "medium",
+    "line-height": 1.35
+  },
+  "motion": {
+    "fast-ms": 100,
+    "normal-ms": 160,
+    "slow-ms": 260,
+    "easing-standard": "ease-out",
+    "easing-emphasized": "cubic-bezier(0.2, 0, 0, 1)",
+    "enabled": true
+  }
+}

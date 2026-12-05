@@ -107,7 +107,10 @@ public static partial class UixComposerExtensions
         return composer;
     }
 
-    /// <summary>Adds a <see cref="UixTabs"/> list. Width / height 0 = content size (vertical: width 180).</summary>
+    /// <summary>
+    /// Adds a <see cref="UixTabs"/> list. Width / height 0 = content size (vertical: width 180). <paramref name="tabHeight"/> &gt; 0
+    /// overrides the theme's tab height (<see cref="UixTabs.TabHeightOverride"/>, compact strips).
+    /// </summary>
     public static GuiComposer AddUixTabs(
         this GuiComposer composer,
         IReadOnlyList<UixTabItem> items,
@@ -116,11 +119,15 @@ public static partial class UixComposerExtensions
         ElementBounds bounds,
         UixTabsVariant variant = UixTabsVariant.Underline,
         UixTabActivation activation = UixTabActivation.Automatic,
-        string? key = null)
+        string? key = null,
+        float tabHeight = 0f)
     {
         if (!composer.Composed)
         {
-            composer.AddInteractiveElement(new UixTabs(composer.Api, bounds, items, selectedIndex, onChanged, variant, activation), key);
+            composer.AddInteractiveElement(new UixTabs(composer.Api, bounds, items, selectedIndex, onChanged, variant, activation)
+            {
+                TabHeightOverride = tabHeight,
+            }, key);
         }
         return composer;
     }
@@ -241,4 +248,36 @@ public static partial class UixComposerExtensions
     public static UixPagination GetUixPagination(this GuiComposer composer, string key) => (UixPagination)composer.GetElement(key);
 
     public static UixStepper GetUixStepper(this GuiComposer composer, string key) => (UixStepper)composer.GetElement(key);
+
+    /// <summary>
+    /// Adds a <see cref="UixHotkeyInput"/> (height 0 = <see cref="UixHotkeyInput.DefaultHeight"/>). <paramref name="value"/> is the
+    /// combination text (<c>KeyCombination.ToString()</c>); <paramref name="onCaptured"/> receives a finished capture. Add a
+    /// <see cref="UixHotkeyCaptureGuard"/> first (<see cref="AddUixHotkeyCaptureGuard"/>) when the composer has other clickables.
+    /// </summary>
+    public static GuiComposer AddUixHotkeyInput(
+        this GuiComposer composer,
+        ElementBounds bounds,
+        string? value,
+        Action<KeyCombination>? onCaptured,
+        bool enabled = true,
+        string? key = null)
+    {
+        if (!composer.Composed)
+        {
+            composer.AddInteractiveElement(new UixHotkeyInput(composer.Api, bounds, value, onCaptured, enabled), key);
+        }
+        return composer;
+    }
+
+    /// <summary>Adds the <see cref="UixHotkeyCaptureGuard"/> (call before any other interactive element of the composer).</summary>
+    public static GuiComposer AddUixHotkeyCaptureGuard(this GuiComposer composer, string? key = null)
+    {
+        if (!composer.Composed)
+        {
+            composer.AddInteractiveElement(new UixHotkeyCaptureGuard(composer.Api), key);
+        }
+        return composer;
+    }
+
+    public static UixHotkeyInput GetUixHotkeyInput(this GuiComposer composer, string key) => (UixHotkeyInput)composer.GetElement(key);
 }

@@ -1,0 +1,16 @@
+{
+  "maplayers-title": "Map layers",
+  "settings-noresults": "No settings match \"{0}\".",
+  "settings-pressakey": "Press a key...",
+  "settings-restart-changed": "Changed:",
+  "settings-section-display": "Display",
+  "settings-section-performance": "Performance",
+  "settings-section-output": "Output",
+  "settings-section-chat": "Chat",
+  "settings-section-firstperson": "First person",
+  "settings-advanced": "Advanced Settings",
+  "textdialog-ink": "Ink: {0}",
+  "handbook-result": "1 result",
+  "handbook-results": "{0} results",
+  "barber-note": "Unchanged parts are free. Closing without confirming restores your old look."
+}

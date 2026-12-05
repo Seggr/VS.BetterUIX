@@ -237,7 +237,8 @@ public static class UixMenuLogic
     public static bool IsSelectable(UixMenuItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return item.Enabled && item.Kind is UixMenuItemKind.Action or UixMenuItemKind.Checkbox or UixMenuItemKind.Radio;
+        return item.Enabled && item.Kind is UixMenuItemKind.Action or UixMenuItemKind.Checkbox or UixMenuItemKind.Radio
+            or UixMenuItemKind.Switch;
     }
 
     public static bool[] Selectable(IReadOnlyList<UixMenuItem> items)
@@ -265,7 +266,7 @@ public static class UixMenuLogic
 
     /// <summary>
     /// Activates item <paramref name="index"/>, updating <paramref name="checkedStates"/> in place: a checkbox
-    /// flips (menu stays open), a radio becomes the only checked item of its group (menu closes), a command
+    /// or switch flips (menu stays open), a radio becomes the only checked item of its group (menu closes), a command
     /// just closes the menu.
     /// </summary>
     public static UixMenuActivationResult Activate(IReadOnlyList<UixMenuItem> items, bool[] checkedStates, int index)
@@ -280,6 +281,7 @@ public static class UixMenuLogic
         switch (item.Kind)
         {
             case UixMenuItemKind.Checkbox:
+            case UixMenuItemKind.Switch:
                 checkedStates[index] = !checkedStates[index];
                 return UixMenuActivationResult.StayOpen;
             case UixMenuItemKind.Radio:

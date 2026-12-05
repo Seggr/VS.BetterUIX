@@ -1,4 +1,5 @@
 using System;
+using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Theme;
 using Vintagestory.API.Client;
 using Xunit;
@@ -14,7 +15,8 @@ public class UixGuiStyleBridgeTests
         double[] DialogBorderColor, double[] DialogHighlightColor, double[] DialogDefaultTextColor,
         double[] TitleBarColor, double[] ButtonBackColor, double[] ButtonTextColor, double[] ActiveButtonTextColor,
         double[] DisabledTextColor, double[] SuccessTextColor, string SuccessTextColorHex, double[] ErrorTextColor,
-        string ErrorTextColorHex, double[] WarningTextColor, double[] LinkTextColor)
+        string ErrorTextColorHex, double[] WarningTextColor, double[] LinkTextColor,
+        double[] DialogSlotBackColor, double[] DialogSlotFrontColor, double[] ActiveSlotColor)
     {
         public static Values Read() => new(
             GuiStyle.StandardFontName, GuiStyle.DecorativeFontName, GuiStyle.DialogBGRadius, GuiStyle.ElementBGRadius,
@@ -22,7 +24,8 @@ public class UixGuiStyleBridgeTests
             GuiStyle.DialogBorderColor, GuiStyle.DialogHighlightColor, GuiStyle.DialogDefaultTextColor,
             GuiStyle.TitleBarColor, GuiStyle.ButtonBackColor, GuiStyle.ButtonTextColor, GuiStyle.ActiveButtonTextColor,
             GuiStyle.DisabledTextColor, GuiStyle.SuccessTextColor, GuiStyle.SuccessTextColorHex, GuiStyle.ErrorTextColor,
-            GuiStyle.ErrorTextColorHex, GuiStyle.WarningTextColor, GuiStyle.LinkTextColor);
+            GuiStyle.ErrorTextColorHex, GuiStyle.WarningTextColor, GuiStyle.LinkTextColor,
+            GuiStyle.DialogSlotBackColor, GuiStyle.DialogSlotFrontColor, GuiStyle.ActiveSlotColor);
     }
 
     [Fact]
@@ -70,6 +73,75 @@ public class UixGuiStyleBridgeTests
         {
             snapshot.Restore();
         }
+    }
+
+    [Fact]
+    public void Apply_WritesThemedSlotColours()
+    {
+        UixTheme theme = UixDefaultTheme.Dark;
+        double[] back = GuiStyle.DialogSlotBackColor;
+        double[] front = GuiStyle.DialogSlotFrontColor;
+        GuiStyleSnapshot snapshot = UixGuiStyleBridge.Apply(theme);
+        try
+        {
+            Assert.Equal(UixSlotStyles.VanillaSlotBack(theme).ToDoubles(), GuiStyle.DialogSlotBackColor);
+            Assert.Equal(UixSlotStyles.VanillaSlotFront(theme).ToDoubles(), GuiStyle.DialogSlotFrontColor);
+            Assert.NotSame(back, GuiStyle.DialogSlotBackColor);
+            Assert.NotSame(front, GuiStyle.DialogSlotFrontColor);
+        }
+        finally
+        {
+            snapshot.Restore();
+        }
+
+        // Restore puts back the original array instances (not copies).
+        Assert.Same(back, GuiStyle.DialogSlotBackColor);
+        Assert.Same(front, GuiStyle.DialogSlotFrontColor);
+    }
+
+    [Fact]
+    public void Apply_WritesThemedActiveSlotColour_RestoreReturnsSameArray()
+    {
+        UixTheme theme = UixDefaultTheme.Dark;
+        double[] active = GuiStyle.ActiveSlotColor;
+        GuiStyleSnapshot snapshot = UixGuiStyleBridge.Apply(theme);
+        try
+        {
+            Assert.Equal(UixSlotStyles.VanillaActiveSlot(theme).ToDoubles(), GuiStyle.ActiveSlotColor);
+            Assert.Equal(theme.Colors.Primary.WithAlpha(1f).ToDoubles(), GuiStyle.ActiveSlotColor);
+            Assert.Equal(1.0, GuiStyle.ActiveSlotColor[3], 5);
+            Assert.NotSame(active, GuiStyle.ActiveSlotColor);
+        }
+        finally
+        {
+            snapshot.Restore();
+        }
+
+        Assert.Same(active, GuiStyle.ActiveSlotColor);
+    }
+
+    [Fact]
+    public void Apply_Twice_RestoreInReverseOrder_ReturnsOriginalActiveSlotColour()
+    {
+        double[] active = GuiStyle.ActiveSlotColor;
+        UixTheme first = UixDefaultTheme.Dark;
+        UixTheme second = first with { Colors = first.Colors with { Primary = new UixColor(1f, 0f, 0f, 0.5f) } };
+
+        GuiStyleSnapshot outer = UixGuiStyleBridge.Apply(first);
+        double[] firstWritten = GuiStyle.ActiveSlotColor;
+        GuiStyleSnapshot inner = UixGuiStyleBridge.Apply(second);
+        try
+        {
+            Assert.Equal(new double[] { 1, 0, 0, 1 }, GuiStyle.ActiveSlotColor);
+        }
+        finally
+        {
+            inner.Restore();
+            Assert.Same(firstWritten, GuiStyle.ActiveSlotColor);
+            outer.Restore();
+        }
+
+        Assert.Same(active, GuiStyle.ActiveSlotColor);
     }
 
     [Fact]

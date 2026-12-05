@@ -20,6 +20,12 @@ public enum UixMenuItemKind
 
     /// <summary>A small uppercase group label (not selectable).</summary>
     Header,
+
+    /// <summary>
+    /// A toggle drawn as a trailing switch (BetterUIX addition, not in the playground): flips like
+    /// <see cref="Checkbox"/> and keeps the menu open.
+    /// </summary>
+    Switch,
 }
 
 /// <summary>One entry of a menu or popup list. Create with the static factories.</summary>
@@ -40,7 +46,7 @@ public sealed record UixMenuItem
     /// <summary>Destructive command: tinted red, red highlight.</summary>
     public bool Danger { get; init; }
 
-    /// <summary>Initial checked state of a checkbox / radio item.</summary>
+    /// <summary>Initial checked state of a checkbox / radio / switch item.</summary>
     public bool Checked { get; init; }
 
     /// <summary>Radio group name.</summary>
@@ -54,6 +60,10 @@ public sealed record UixMenuItem
 
     public static UixMenuItem Radio(string label, string group, bool isChecked = false, bool enabled = true)
         => new() { Kind = UixMenuItemKind.Radio, Label = label ?? "", Group = group, Checked = isChecked, Enabled = enabled };
+
+    /// <summary>A row with a trailing switch (on = <paramref name="isOn"/>); toggles in place like a checkbox.</summary>
+    public static UixMenuItem Switch(string label, bool isOn, bool enabled = true)
+        => new() { Kind = UixMenuItemKind.Switch, Label = label ?? "", Checked = isOn, Enabled = enabled };
 
     public static UixMenuItem Separator() => new() { Kind = UixMenuItemKind.Separator };
 
@@ -94,7 +104,11 @@ public sealed record UixSelectOption(string Label, UixIcon? Icon = null, string?
 /// <param name="Icon">Optional leading icon.</param>
 /// <param name="Count">Optional count badge after the label.</param>
 /// <param name="Enabled">Disabled tabs are faded and skipped by the keyboard.</param>
-public sealed record UixTabItem(string Label, UixIcon? Icon = null, int? Count = null, bool Enabled = true);
+/// <param name="GapBefore">
+/// Extra space (unscaled) before this tab along the list axis: starts a new group (vanilla <c>GuiTab.PaddingTop</c>, e.g. the
+/// handbook's 20 px after "Tutorials"). Negative, NaN or infinite values count as 0.
+/// </param>
+public sealed record UixTabItem(string Label, UixIcon? Icon = null, int? Count = null, bool Enabled = true, float GapBefore = 0f);
 
 /// <summary>An accordion section: a header and a muted text body.</summary>
 public sealed record UixAccordionItem(string Title, string Body);

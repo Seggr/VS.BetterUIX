@@ -1,0 +1,154 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using BetterUIX.Controls.Controls;
+using BetterUIX.Controls.Core;
+using BetterUIX.Controls.Theme;
+using BetterUIX.Controls.Vanilla;
+using HarmonyLib;
+using Vintagestory.API.Client;
+using Vintagestory.API.Config;
+using Vintagestory.GameContent;
+using GuiDialogToolMode = Vintagestory.Client.NoObf.GuiDialogToolMode;
+
+namespace BetterUIX.Vanilla;
+
+/// <summary>
+/// Composes the BetterUIX versions of the vanilla selector dialogs (<see cref="GuiDialogToolMode"/>, F key;
+/// <see cref="GuiDialogBlockEntityRecipeSelector"/>, knapping / clay forming / smithing recipe picker) into the dialog's
+/// <c>SingleComposer</c> under the composer key vanilla used. Every vanilla element key is kept with a compatible element:
+/// <c>"skillitemgrid-N"</c> / <c>"skillitemgrid"</c> = <see cref="UixSkillItemGrid"/> (a <see cref="GuiElementSkillItemGrid"/>),
+/// <c>"name"</c> / <c>"desc"</c> / <c>"ingredient"</c> = <see cref="GuiElementDynamicText"/> with themed fonts, so the
+/// dialogs' own private click / hover handlers (bound as delegates) keep driving them: tool mode selection (packet, keep-open
+/// recompose, close), recipe selection (callback, close; cancel on close). Like vanilla, the tool mode dialog has no title bar
+/// and the recipe selector has one (<see cref="UixThemedDialogTitleBar"/>, close = <c>TryClose</c>). Geometry:
+/// <see cref="UixSelectorDialogLayout"/>. Called by <see cref="SelectorDialogPatch"/>; exceptions propagate to it.
+/// </summary>
+internal static class UixSelectorDialogs
+{
+    public const string InsetKey = "betteruix-inset";
+
+    // Vanilla element keys.
+    public const string ToolModeGridKeyPrefix = "skillitemgrid-";
+    public const string RecipeGridKey = "skillitemgrid";
+    public const string NameKey = "name";
+    public const string DescriptionKey = "desc";
+    public const string IngredientKey = "ingredient";
+
+    private static readonly FieldInfo? ToolModeLinesField = AccessTools.Field(typeof(GuiDialogToolMode), "multilineItems");
+    private static readonly MethodInfo? ToolModeClickMethod = AccessTools.Method(typeof(GuiDialogToolMode), "OnSlotClick", new[] { typeof(int) });
+    private static readonly MethodInfo? ToolModeOverMethod =
+        AccessTools.Method(typeof(GuiDialogToolMode), "OnSlotOver", new[] { typeof(int), typeof(int) });
+
+    private static readonly FieldInfo? RecipeItemsField = AccessTools.Field(typeof(GuiDialogBlockEntityRecipeSelector), "skillItems");
+    private static readonly MethodInfo? RecipeClickMethod =
+        AccessTools.Method(typeof(GuiDialogBlockEntityRecipeSelector), "OnSlotClick", new[] { typeof(int) });
+    private static readonly MethodInfo? RecipeOverMethod =
+        AccessTools.Method(typeof(GuiDialogBlockEntityRecipeSelector), "OnSlotOver", new[] { typeof(int) });
+
+    /// <summary>The first private vanilla member a dialog kind needs that was not found, or null when all exist.</summary>
+    public static string? MissingMember(SelectorDialogKind kind) => kind switch
+    {
+        SelectorDialogKind.ToolMode => ToolModeLinesField is null ? "GuiDialogToolMode.multilineItems"
+            : ToolModeClickMethod is null ? "GuiDialogToolMode.OnSlotClick(int)"
+            : ToolModeOverMethod is null ? "GuiDialogToolMode.OnSlotOver(int, int)" : null,
+        SelectorDialogKind.RecipeSelector => RecipeItemsField is null ? "GuiDialogBlockEntityRecipeSelector.skillItems"
+            : RecipeClickMethod is null ? "GuiDialogBlockEntityRecipeSelector.OnSlotClick(int)"
+            : RecipeOverMethod is null ? "GuiDialogBlockEntityRecipeSelector.OnSlotOver(int)" : null,
+        _ => "unknown dialog kind",
+    };
+
+    /// <summary>
+    /// Tool modes: one <see cref="UixSkillItemGrid"/> per line of vanilla's <c>multilineItems</c> (keys
+    /// <c>"skillitemgrid-N"</c>; a click reports the mode's overall index, a hover its line and index, both to vanilla's
+    /// handlers), then the hovered mode's <c>"name"</c>. No title bar (vanilla has none).
+    /// </summary>
+    public static void ComposeToolMode(GuiDialogToolMode dialog, ICoreClientAPI capi, ElementBounds vanillaBounds, Action<Exception> log)
+    {
+        var lines = ToolModeLinesField!.GetValue(dialog) as List<List<SkillItem>>
+            ?? throw new InvalidOperationException("The tool mode dialog has no tool modes.");
+        Action<int> click = UixMachineDialogs.Bind<Action<int>>(dialog, ToolModeClickMethod!);
+        Action<int, int> over = UixMachineDialogs.Bind<Action<int, int>>(dialog, ToolModeOverMethod!);
+        UixTheme theme = UixMachineDialogs.Theme();
+        CairoFont nameFont = NameFont(theme);
+        string name = UixMachineDialogs.TextOf(dialog.SingleComposer, NameKey);
+
+        var counts = new int[lines.Count];
+        float maxNameWidth = 0f;
+        for (int k = 0; k < lines.Count; k++)
+        {
+            List<SkillItem>? line = lines[k];
+            counts[k] = line?.Count ?? 0;
+            if (line is null)
+            {
+                continue;
+            }
+            foreach (SkillItem? item in line)
+            {
+                if (!string.IsNullOrEmpty(item?.Name))
+                {
+                    maxNameWidth = Math.Max(maxNameWidth, (float)(nameFont.GetTextExtents(item.Name).Width / RuntimeEnv.GUIScale));
+                }
+            }
+        }
+        UixToolModeLayout layout = UixSelectorDialogLayout.ToolMode(counts, maxNameWidth);
+
+        GuiComposer composer = UixMachineDialogs.BeginShell(dialog, capi, vanillaBounds, layout.Width, layout.Height, "", log,
+            withTitleBar: false);
+        int firstIndex = 0;
+        for (int k = 0; k < lines.Count; k++)
+        {
+            int lineIndex = k;
+            int first = firstIndex;
+            List<SkillItem> items = lines[k] ?? new List<SkillItem>();
+            var grid = new UixSkillItemGrid(capi, items, items.Count, 1, n => click(first + n),
+                UixMachineDialogs.Bounds(layout.Line(k, items.Count)))
+            {
+                OnSlotOver = n => over(lineIndex, n),
+            };
+            composer.AddInteractiveElement(grid, ToolModeGridKeyPrefix + k);
+            firstIndex += items.Count;
+        }
+        composer.AddDynamicText(name, nameFont, UixMachineDialogs.Bounds(layout.Name), NameKey);
+        dialog.SingleComposer = composer.Compose();
+    }
+
+    /// <summary>
+    /// Recipe selector: themed title bar ("Select Recipe", like vanilla), the recipe grid (<c>"skillitemgrid"</c>, vanilla's
+    /// <c>skillItems</c> list, so later <c>SetIngredientCounts</c> calls are seen) in an inset well, then the hovered
+    /// recipe's <c>"name"</c>, <c>"desc"</c> and <c>"ingredient"</c> texts (carried over on a theme recompose).
+    /// </summary>
+    public static void ComposeRecipeSelector(GuiDialogBlockEntityRecipeSelector dialog, ICoreClientAPI capi, ElementBounds vanillaBounds,
+        Action<Exception> log)
+    {
+        var items = RecipeItemsField!.GetValue(dialog) as List<SkillItem>
+            ?? throw new InvalidOperationException("The recipe selector has no recipes.");
+        Action<int> click = UixMachineDialogs.Bind<Action<int>>(dialog, RecipeClickMethod!);
+        Action<int> over = UixMachineDialogs.Bind<Action<int>>(dialog, RecipeOverMethod!);
+        UixTheme theme = UixMachineDialogs.Theme();
+        GuiComposer? previous = dialog.SingleComposer;
+        string name = UixMachineDialogs.TextOf(previous, NameKey);
+        string description = UixMachineDialogs.TextOf(previous, DescriptionKey);
+        string ingredient = UixMachineDialogs.TextOf(previous, IngredientKey);
+        UixRecipeSelectorLayout layout = UixSelectorDialogLayout.RecipeSelector(items.Count);
+
+        GuiComposer composer = UixMachineDialogs.BeginShell(dialog, capi, vanillaBounds, layout.Width, layout.Height,
+            Lang.Get("Select Recipe"), log);
+        composer.AddUixPanel(UixMachineDialogs.Bounds(layout.Inset), key: InsetKey);
+        var grid = new UixSkillItemGrid(capi, items, layout.Columns, layout.Rows, click, UixMachineDialogs.Bounds(layout.Grid))
+        {
+            OnSlotOver = over,
+        };
+        composer.AddInteractiveElement(grid, RecipeGridKey);
+        composer.AddDynamicText(name, NameFont(theme), UixMachineDialogs.Bounds(layout.Name), NameKey);
+        composer.AddDynamicText(description, UixMachineDialogs.BodyFont(theme, theme.Typography.Sizes.Sm, theme.Colors.TextMuted),
+            UixMachineDialogs.Bounds(layout.Description), DescriptionKey);
+        composer.AddDynamicText(ingredient, UixMachineDialogs.BodyFont(theme, theme.Typography.Sizes.Sm, theme.Colors.Text),
+            UixMachineDialogs.Bounds(layout.Ingredient), IngredientKey);
+        dialog.SingleComposer = composer.Compose();
+    }
+
+    /// <summary>The hovered entry's name: theme Base size, medium weight, text colour.</summary>
+    internal static CairoFont NameFont(UixTheme theme)
+        => UixFonts.Create(theme.Typography, theme.Typography.Sizes.Base, UixFontWeight.Medium, theme.Colors.Text);
+}

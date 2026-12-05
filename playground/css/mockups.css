@@ -1,0 +1,772 @@
+/* ---------------------------------------------------------------------------------------------
+ * Mockups view (playground only): previews of the not-yet-converted vanilla windows after their BetterUIX conversion.
+ * Window mockups reuse the Interfaces classes (.uix-iface-window / -titlebar / -inset / -scrollbar) and the shipped
+ * controls; this file adds the card layout, the HUD frame (dim game scene) and the gap elements (statbar, item tooltip,
+ * key hints, rich text, entity preview, HUD overlay panel). All sizes are unscaled game px; colours are theme tokens
+ * except the game scene itself. Helpers: js/views/mockups/kit.js.
+ * ------------------------------------------------------------------------------------------- */
+
+/* ---------- page: batches + cards ---------- */
+
+.mk-batch {
+  margin-bottom: var(--uix-space-8);
+}
+
+.mk-batch > h3 {
+  display: flex;
+  align-items: baseline;
+  gap: var(--uix-space-2);
+  margin: 0 0 var(--uix-space-1);
+  font-family: var(--uix-font-heading);
+  font-weight: var(--uix-weight-heading);
+  font-size: var(--uix-text-lg);
+}
+
+.mk-batch > h3 small {
+  font-family: var(--uix-font-body);
+  font-weight: var(--uix-weight-body);
+  font-size: var(--uix-text-sm);
+  color: var(--uix-color-text-muted);
+}
+
+.mk-batch > .pg-note {
+  margin: 0 0 var(--uix-space-4);
+}
+
+.mk-cards {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--uix-space-4);
+}
+
+.mk-card {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--uix-space-2);
+  padding: var(--uix-space-3);
+  border-radius: var(--uix-radius-lg);
+  border: 1px solid color-mix(in srgb, var(--uix-color-border) 60%, transparent);
+  background: color-mix(in srgb, var(--uix-color-surface-raised) 22%, transparent);
+}
+
+.mk-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--uix-space-1) var(--uix-space-2);
+}
+
+.mk-card__title {
+  margin: 0;
+  font-family: var(--uix-font-heading);
+  font-weight: var(--uix-weight-heading);
+  font-size: var(--uix-text-base);
+}
+
+.mk-card__head code {
+  font-size: var(--uix-text-xs);
+}
+
+.mk-card__uses {
+  margin: 0;
+  max-width: 900px;
+  font-size: var(--uix-text-xs);
+  line-height: 1.5;
+  color: var(--uix-color-text-muted);
+}
+
+.mk-card__uses b {
+  font-weight: 600;
+  color: var(--uix-color-text);
+}
+
+.mk-gap {
+  display: inline-block;
+  margin: 0 2px;
+  padding: 0 5px;
+  border-radius: var(--uix-radius-sm);
+  border: 1px solid color-mix(in srgb, var(--uix-color-warning) 60%, transparent);
+  background: color-mix(in srgb, var(--uix-color-warning) 14%, transparent);
+  color: var(--uix-color-text);
+  white-space: nowrap;
+}
+
+/* The mockup itself: 1:1, scrolls instead of shrinking when wider than the card. */
+.mk-card__stage {
+  max-width: 100%;
+  overflow: auto;
+  padding: 2px 2px 8px;
+}
+
+.mk-card__stage > .mk-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--uix-space-4);
+  width: max-content;
+}
+
+.mk-card__note {
+  margin: 0;
+  max-width: 900px;
+  font-size: var(--uix-text-xs);
+  color: var(--uix-color-text-muted);
+}
+
+.mk-coming {
+  display: grid;
+  place-items: center;
+  min-height: 72px;
+  padding: var(--uix-space-4);
+  border-radius: var(--uix-radius-lg);
+  border: 1px dashed color-mix(in srgb, var(--uix-color-border) 80%, transparent);
+  color: var(--uix-color-text-muted);
+  font-size: var(--uix-text-sm);
+  text-align: center;
+}
+
+/* ---------- placement inside windows / panels / HUD screens ---------- */
+
+.mk-abs,
+.mk-place,
+.mk-text {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+}
+
+.mk-place {
+  display: flex;
+}
+
+.mk-place > .uix-check {
+  align-self: center;
+}
+
+.mk-place > .uix-select,
+.mk-place > .uix-slider {
+  flex: 1;
+  min-width: 0;
+}
+
+.mk-window {
+  overflow: visible;
+}
+
+.mk-tabpanel {
+  position: relative;
+}
+
+.mk-tabpanel > * {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+}
+
+.mk-tabs .uix-tabs__panel:focus-visible {
+  outline: none;
+}
+
+.mk-textarea {
+  resize: none;
+  padding: var(--uix-space-2) var(--uix-space-3);
+  font-family: var(--uix-font-body);
+  line-height: var(--uix-line-height);
+}
+
+.mk-divider {
+  position: absolute;
+  height: 1px;
+  background: color-mix(in srgb, var(--uix-color-border) 70%, transparent);
+}
+
+/* UixLabel */
+.mk-text {
+  font-family: var(--uix-font-body);
+  font-weight: var(--uix-weight-body);
+  line-height: var(--uix-line-height);
+  color: var(--uix-color-text);
+}
+
+.mk-text--muted { color: var(--uix-color-text-muted); }
+.mk-text--center { text-align: center; }
+.mk-text--right { text-align: right; }
+.mk-text--nowrap { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mk-text--medium { font-family: var(--uix-font-family-medium); }
+
+.mk-text--heading {
+  font-family: var(--uix-font-heading);
+  font-weight: var(--uix-weight-heading);
+}
+
+/* Slots: passive slot without background (held stack), tinted well (bag / gear colours). */
+.mk-slot--bare {
+  border-color: transparent;
+  background: none;
+}
+
+.mk-slot--tint {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--mk-tint) 22%, var(--_s-from)), color-mix(in srgb, var(--mk-tint) 22%, var(--_s-to))) border-box;
+}
+
+/* ---------- HUD frame: a dim game scene (not themed: it is the world) cropped to the view ---------- */
+
+.mk-hud {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  border-radius: var(--uix-radius-md);
+  border: 1px solid color-mix(in srgb, var(--uix-color-border) 50%, transparent);
+  color: var(--uix-color-text);
+  user-select: none;
+}
+
+.mk-hud__screen {
+  position: absolute;
+}
+
+.mk-hud__screen > * {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+}
+
+.mk-hud__scene {
+  inset: 0;
+  background:
+    linear-gradient(90deg, transparent 63.8%, #4a3423 63.8% 65%, transparent 65%) 0 0 / 100% 100% no-repeat,
+    radial-gradient(ellipse 9% 16% at 64.4% 47%, #2f5a2a 55%, transparent 57%),
+    radial-gradient(ellipse 7% 12% at 21% 50%, #2d5527 55%, transparent 57%),
+    radial-gradient(ellipse 5% 9% at 27% 53%, #3a6d31 55%, transparent 57%),
+    radial-gradient(ellipse 6% 11% at 86% 54%, #356a2c 55%, transparent 57%),
+    linear-gradient(180deg, transparent 58%, #567a3a 58% 61%, #6b5236 61% 70%, #5d6064 70%),
+    radial-gradient(ellipse 22% 14% at 30% 16%, rgb(255 236 200 / 0.55), transparent 70%),
+    linear-gradient(180deg, #5f86b4, #a9c3d9 58%);
+  filter: brightness(0.5) saturate(0.85);
+}
+
+.mk-hud__scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.1) 0 32px, transparent 32px 64px),
+    repeating-linear-gradient(0deg, rgb(0 0 0 / 0.08) 0 32px, transparent 32px 64px);
+  mix-blend-mode: multiply;
+}
+
+/* Underwater tint (oxygen scenes). */
+.mk-hud__scene--water {
+  background: linear-gradient(180deg, #1d4f78, #0d2d48 70%, #10202c);
+}
+
+.mk-hud__crosshair {
+  width: 14px;
+  height: 14px;
+  translate: -50% -50%;
+  background:
+    linear-gradient(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.85)) center / 2px 100% no-repeat,
+    linear-gradient(rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.85)) center / 100% 2px no-repeat;
+  mix-blend-mode: difference;
+}
+
+.mk-hud__caption {
+  position: absolute;
+  left: 6px;
+  top: 3px;
+  font-size: 10px;
+  color: rgb(255 255 255 / 0.5);
+  pointer-events: none;
+}
+
+.mk-hud__block {
+  border: 2px solid rgb(0 0 0 / 0.55);
+  outline: 1px solid rgb(255 255 255 / 0.35);
+  background: linear-gradient(160deg, #6f6a64, #4a4642);
+}
+
+.mk-cursor {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.5));
+}
+
+.mk-tooltip {
+  z-index: 4;
+  animation: none;
+}
+
+/* ---------- gap: HUD overlay panel (AddGameOverlay -> raised surface 80 %, border, radius md, elevation 2) ---------- */
+
+.mk-overlay {
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: var(--uix-radius-md);
+  border: 1px solid color-mix(in srgb, var(--uix-color-border) 75%, transparent);
+  background: color-mix(in srgb, var(--uix-color-surface) 82%, transparent);
+  box-shadow: var(--uix-elevation-2);
+  color: var(--uix-color-text);
+}
+
+.mk-overlay > * {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+}
+
+.mk-overlay--flow > * {
+  position: static;
+}
+
+/* ---------- gap: statbar (GuiElementStatbar parity) ---------- */
+
+.mk-statbar {
+  --_c: var(--uix-color-danger);
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: var(--uix-radius-sm);
+  border: 1px solid color-mix(in srgb, var(--uix-color-shadow) 75%, transparent);
+  background: color-mix(in srgb, var(--uix-color-background) 78%, transparent);
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--uix-color-shadow) 70%, transparent), 0 0 0 1px color-mix(in srgb, var(--uix-color-border) 45%, transparent);
+}
+
+.mk-statbar > i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: calc(var(--uix-radius-sm) - 1px);
+}
+
+.mk-statbar__fill {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0) 50%, rgb(0 0 0 / 0.2)),
+    var(--_c);
+}
+
+/* Value lost just now (vanilla: previous value at 35 % alpha, shrinks after 2 s). */
+.mk-statbar__prev {
+  background: color-mix(in srgb, var(--_c) 45%, white);
+  opacity: 0.45;
+}
+
+/* Regeneration target (vanilla: translucent green). */
+.mk-statbar__future {
+  background: color-mix(in srgb, var(--uix-color-success) 45%, transparent);
+}
+
+/* Line interval: one hairline every max / lineInterval (max 50). */
+.mk-statbar__ticks {
+  left: 0;
+  right: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--n) - 1px), rgb(0 0 0 / 0.5) calc(100% / var(--n) - 1px) calc(100% / var(--n)));
+}
+
+.mk-statbar__value {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 3px);
+  translate: -50% 0;
+  padding: 0 6px;
+  border-radius: var(--uix-radius-sm);
+  background: color-mix(in srgb, var(--uix-color-surface) 85%, transparent);
+  font-size: var(--uix-text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--uix-motion-fast) var(--uix-ease-standard);
+}
+
+.mk-statbar:hover .mk-statbar__value,
+.mk-statbar.is-showvalue .mk-statbar__value {
+  opacity: 1;
+}
+
+/* Low value: a pulsing glow ring in the bar colour (vanilla flash texture, 6 rad/s). */
+.mk-statbar.is-flash {
+  animation: mk-statbar-flash 1.05s var(--uix-ease-standard) infinite;
+}
+
+@keyframes mk-statbar-flash {
+  0%, 100% {
+    box-shadow: inset 0 1px 2px color-mix(in srgb, var(--uix-color-shadow) 70%, transparent), 0 0 0 1px color-mix(in srgb, var(--uix-color-border) 45%, transparent);
+  }
+  40% {
+    box-shadow: inset 0 1px 2px color-mix(in srgb, var(--uix-color-shadow) 70%, transparent), 0 0 0 2px color-mix(in srgb, var(--_c) 80%, white), 0 0 12px 2px color-mix(in srgb, var(--_c) 70%, transparent);
+  }
+}
+
+/* ---------- gap: item tooltip (GuiElementItemstackInfo) ---------- */
+
+.mk-itemtip {
+  position: absolute;
+  z-index: 4;
+  box-sizing: border-box;
+  width: max-content;
+  padding: 10px;
+  border-radius: var(--uix-radius-md);
+  border: 1px solid var(--uix-card-raised-border);
+  background: linear-gradient(180deg, var(--uix-card-raised-from), var(--uix-card-raised-to)) border-box;
+  box-shadow: var(--uix-elevation-3);
+  color: var(--uix-color-text);
+  pointer-events: none;
+}
+
+.mk-itemtip__name {
+  margin: 0 0 6px;
+  font-family: var(--uix-font-heading);
+  font-weight: var(--uix-weight-heading);
+  font-size: var(--uix-text-base);
+  line-height: 18px;
+}
+
+.mk-itemtip__body {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+/* Passive item slot well: 64 px item + 40 (vanilla DialogSlotBackColor box). */
+.mk-itemtip__well {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 104px;
+  box-sizing: border-box;
+  border-radius: var(--uix-radius-md);
+  border: 1px solid var(--uix-slot-normal-border);
+  background: linear-gradient(180deg, var(--uix-slot-normal-from), var(--uix-slot-normal-to)) border-box;
+}
+
+.mk-itemtip__lines {
+  min-width: 0;
+  max-width: 271px;
+  font-size: var(--uix-text-sm);
+  line-height: var(--uix-line-height);
+}
+
+.mk-itemtip__lines p {
+  margin: 0;
+}
+
+.mk-itemtip__lines .mk-muted {
+  color: var(--uix-color-text-muted);
+}
+
+/* ---------- gap: key hints (HotkeyComponent / WorldInteraction) ---------- */
+
+.mk-kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  padding: 0 6px;
+  border-radius: var(--uix-radius-sm);
+  border: 1px solid var(--uix-color-border);
+  border-bottom-width: 2px;
+  background: color-mix(in srgb, var(--uix-color-surface-raised) 90%, transparent);
+  color: var(--uix-color-text);
+  font-family: var(--uix-font-button);
+  font-weight: var(--uix-weight-button);
+  font-size: var(--uix-text-xs);
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+.mk-mouse {
+  vertical-align: middle;
+  color: var(--uix-color-text);
+}
+
+.mk-mouse__hl {
+  fill: var(--uix-color-primary);
+}
+
+.mk-plus {
+  margin: 0 3px;
+  color: var(--uix-color-text-muted);
+}
+
+/* ---------- gap: rich text (VTML) ---------- */
+
+.mk-rich {
+  color: var(--uix-color-text);
+  font-family: var(--uix-font-body);
+  line-height: 1.5;
+}
+
+.mk-rich p {
+  margin: 0 0 0.5em;
+}
+
+.mk-rich .uix-icon,
+.mk-itemchip .uix-icon {
+  display: inline-block;
+  vertical-align: -2px;
+}
+
+.mk-rich a {
+  color: var(--uix-color-focus-ring);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.mk-itemchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 4px;
+  border-radius: var(--uix-radius-sm);
+  background: color-mix(in srgb, var(--uix-color-surface-raised) 80%, transparent);
+  color: var(--uix-color-text);
+  white-space: nowrap;
+  vertical-align: baseline;
+}
+
+/* ---------- gap: entity preview frame ---------- */
+
+.mk-entity {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.mk-entity__figure {
+  color: var(--uix-color-text-muted);
+  opacity: 0.8;
+}
+
+.mk-entity__label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6px;
+  text-align: center;
+  font-size: var(--uix-text-xs);
+  color: var(--uix-color-text-muted);
+}
+
+/* ---------- batch 2 HUD pieces ---------- */
+
+/* Interaction help: lines of 30 px, 8 apart, centred on the projected block point. */
+.mk-help {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  translate: -50% 0;
+}
+
+.mk-help__line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  box-sizing: border-box;
+  padding: 0 10px 0 6px;
+  border-radius: var(--uix-radius-full);
+  background: color-mix(in srgb, var(--uix-color-surface) 62%, transparent);
+  font-family: var(--uix-font-family-medium);
+  font-size: var(--uix-text-base);
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+}
+
+/* Block / entity info: auto width up to 500 + padding, centred on the anchor x. */
+.mk-info {
+  width: max-content;
+  max-width: 516px;
+  padding: 6px 8px;
+  translate: -50% 0;
+}
+
+.mk-info__title {
+  margin: 0;
+  font-family: var(--uix-font-family-medium);
+  font-size: var(--uix-text-base);
+  line-height: 24px;
+}
+
+.mk-info__detail {
+  margin: 4px 0 0;
+  font-size: var(--uix-text-sm);
+  line-height: var(--uix-line-height);
+  color: var(--uix-color-text-muted);
+}
+
+.mk-coords {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+}
+
+.mk-coords p {
+  margin: 0;
+}
+
+.mk-coords__xyz {
+  font-family: var(--uix-font-family-medium);
+  font-size: var(--uix-text-base);
+  font-variant-numeric: tabular-nums;
+}
+
+.mk-coords__facing {
+  font-size: var(--uix-text-sm);
+  color: var(--uix-color-text-muted);
+}
+
+/* In-game error: danger toast centred in the 600 x 30 lane. */
+.mk-error-lane {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.mk-error {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  box-sizing: border-box;
+  max-width: 600px;
+  padding: 0 12px;
+  border-radius: var(--uix-radius-md);
+  border: 1px solid color-mix(in srgb, var(--uix-color-danger) 70%, transparent);
+  background: color-mix(in srgb, var(--uix-color-danger) 22%, color-mix(in srgb, var(--uix-color-surface) 88%, transparent));
+  box-shadow: var(--uix-elevation-2);
+  font-size: var(--uix-text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+  animation: mk-shake 420ms var(--uix-ease-standard);
+}
+
+.mk-error .uix-icon {
+  color: var(--uix-color-danger);
+}
+
+.mk-error.is-shaking {
+  animation: mk-shake 420ms var(--uix-ease-standard);
+}
+
+@keyframes mk-shake {
+  20% { translate: -4px 2px; }
+  40% { translate: 4px -2px; }
+  60% { translate: -3px -1px; }
+  80% { translate: 2px 1px; }
+}
+
+/* Discovery: decorative font, warning-tinted, centred, a smaller hint line. */
+.mk-discovery {
+  text-align: center;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
+}
+
+.mk-discovery__title {
+  margin: 0;
+  font-family: var(--uix-font-decorative);
+  font-size: var(--uix-text-xl);
+  line-height: 30px;
+  color: color-mix(in srgb, var(--uix-color-warning) 70%, var(--uix-color-text));
+}
+
+.mk-discovery__title::before,
+.mk-discovery__title::after {
+  content: "";
+  display: inline-block;
+  width: 40px;
+  height: 1px;
+  margin: 0 12px;
+  vertical-align: middle;
+  background: color-mix(in srgb, var(--uix-color-warning) 60%, transparent);
+}
+
+.mk-discovery__hint {
+  margin: 4px 0 0;
+  font-size: var(--uix-text-sm);
+  color: var(--uix-color-text);
+}
+
+.mk-boss__name {
+  font-family: var(--uix-font-family-medium);
+  font-size: var(--uix-text-sm);
+  line-height: 18px;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
+}
+
+/* Tutorial: finished steps smaller, faded, with a success check. */
+.mk-tut__done {
+  font-size: var(--uix-text-xs);
+  opacity: 0.7;
+}
+
+.mk-tut__done > .uix-icon {
+  color: var(--uix-color-success);
+  vertical-align: -2px;
+}
+
+.mk-tut__now {
+  font-size: var(--uix-text-sm);
+}
+
+/* Minimap: themed frame (card border, radius md, elevation 2) around the map, padding 2. */
+.mk-minimap {
+  padding: 2px;
+  border-radius: var(--uix-radius-md);
+  border: 1px solid var(--uix-card-border);
+  background: linear-gradient(180deg, var(--uix-card-from), var(--uix-card-to)) border-box;
+  box-shadow: var(--uix-elevation-2);
+}
+
+.mk-minimap__map {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: calc(var(--uix-radius-md) - 2px);
+}
+
+.mk-minimap__n {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  translate: -50% 0;
+  font-family: var(--uix-font-family-medium);
+  font-size: var(--uix-text-xs);
+  color: var(--uix-color-text);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.8);
+}
+
+.mk-map__wp,
+.mk-map__player {
+  display: grid;
+  place-items: center;
+  translate: -50% -50%;
+}
+
+.mk-map__wp {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid rgb(0 0 0 / 0.6);
+  background: var(--_c);
+  color: #fff;
+}
+
+.mk-map__player {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--uix-color-primary);
+  color: var(--uix-color-on-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--uix-color-background) 70%, transparent);
+  rotate: 35deg;
+}

@@ -15,7 +15,8 @@ namespace BetterUIX.Controls.Controls;
 /// of selects and menus and the static list menu. Not an element: the owning control composes, renders
 /// and hit-tests it. Rows are sm text with an optional leading icon, a right-aligned muted shortcut /
 /// hint and, in listbox mode (selects), a trailing primary check on selected options; in menu mode
-/// checkbox / radio items show the check in the leading slot. The active row (hover or keyboard) gets
+/// checkbox / radio items show the check in the leading slot and switch items a trailing switch (track and thumb
+/// as <see cref="UixSwitch"/>, sliding with motion-normal). The active row (hover or keyboard) gets
 /// the raised-surface highlight (danger rows a red wash), fading with motion-fast.
 /// <para>
 /// With a finite <see cref="MaxHeight"/> (popup lists: <see cref="UixMenuMetrics.PopupMaxHeight"/>, the
@@ -36,6 +37,7 @@ public sealed class UixMenuPanel : IDisposable
     private UixTextTexture[] labels = Array.Empty<UixTextTexture>();
     private UixTextTexture[] shortcuts = Array.Empty<UixTextTexture>();
     private AnimatedValue<float>[] highlight = Array.Empty<AnimatedValue<float>>();
+    private AnimatedValue<float>[] switchProgress = Array.Empty<AnimatedValue<float>>();
     private float[] heights = Array.Empty<float>();
     private float[] tops = Array.Empty<float>();
     private bool composed;
@@ -128,6 +130,7 @@ public sealed class UixMenuPanel : IDisposable
         labels = items.Select(_ => new UixTextTexture(capi)).ToArray();
         shortcuts = items.Select(_ => new UixTextTexture(capi)).ToArray();
         highlight = items.Select(_ => AnimatedValue.Float(0f)).ToArray();
+        switchProgress = checkedStates.Select(on => AnimatedValue.Float(on ? 1f : 0f)).ToArray();
         ActiveIndex = -1;
         if (composed)
         {
@@ -193,7 +196,7 @@ public sealed class UixMenuPanel : IDisposable
                         shortcuts[i].Generate(item.Shortcut, smallFont);
                     }
                     float lead = HasLead(item) ? UixMenuMetrics.IconSize : 0f;
-                    float trail = Listbox ? UixMenuMetrics.IconSize : 0f;
+                    float trail = Listbox ? UixMenuMetrics.IconSize : item.Kind == UixMenuItemKind.Switch ? UixFormMetrics.SwitchWidth : 0f;
                     widest = Math.Max(widest, UixMenuLayout.RowWidth(
                         padX, gap, lead, labels[i].Width / scale, shortcuts[i].Width / scale, shortcutPad, trail));
                     break;
@@ -355,6 +358,15 @@ public sealed class UixMenuPanel : IDisposable
             labels[i].RenderScaled(x, cy - labels[i].Height * animScale * 0.5f, textColor, z, animScale);
 
             float right = row.Right - padX;
+            if (item.Kind == UixMenuItemKind.Switch && !Listbox)
+            {
+                switchProgress[i].AnimateTo(checkedStates[i] ? 1f : 0f, motion.Seconds(UixDuration.Normal), standard);
+                switchProgress[i].Update(deltaTime);
+                float trackW = UixFormMetrics.SwitchWidth * unit;
+                DrawSwitch(runtime, new UixRect(right - trackW, cy - UixFormMetrics.SwitchHeight * unit * 0.5f, trackW,
+                    UixFormMetrics.SwitchHeight * unit), switchProgress[i].Value, rowOpacity, z, unit);
+                right -= trackW + gap;
+            }
             if (Listbox)
             {
                 if (checkedStates[i])
@@ -371,12 +383,39 @@ public sealed class UixMenuPanel : IDisposable
         }
     }
 
-    /// <summary>Jumps the row highlights to their targets (e.g. when a popup opens).</summary>
+    /// <summary>
+    /// A switch item's track and thumb (the <see cref="UixSwitch"/> look: <see cref="UixFormStyles.Switch"/> off / on visuals
+    /// blended by <paramref name="progress"/>, the thumb sliding by <see cref="UixToggleLayout.SwitchThumbX"/>).
+    /// </summary>
+    private static void DrawSwitch(UixRuntime runtime, UixRect track, float progress, float opacity, float z, float unit)
+    {
+        UixTheme theme = runtime.Theme;
+        float p = Math.Clamp(progress, 0f, 1f);
+        UixVisual trackVisual = UixVisual.Lerp(UixFormStyles.Switch(theme, false).Normal, UixFormStyles.Switch(theme, true).Normal, p);
+        runtime.Shapes.Draw((trackVisual with { Opacity = trackVisual.Opacity * opacity }).ToShapeStyle(track, theme, unit), z);
+        float size = UixFormMetrics.SwitchThumbSize * unit;
+        float x = track.X + UixToggleLayout.SwitchThumbX(p) * unit;
+        float y = track.Y + UixFormMetrics.SwitchThumbInset * unit;
+        UixColorTokens c = theme.Colors;
+        UixVisual thumb = new UixVisual
+        {
+            Radius = UixFormMetrics.SwitchThumbSize * 0.5f,
+            Elevation = 1f,
+            Opacity = opacity,
+        }.WithFill(UixColor.Lerp(UixFormStyles.SwitchThumb(c, false), UixFormStyles.SwitchThumb(c, true), p));
+        runtime.Shapes.Draw(thumb.ToShapeStyle(new UixRect(x, y, size, size), theme, unit), z);
+    }
+
+    /// <summary>Jumps the row highlights (and switch thumbs) to their targets (e.g. when a popup opens).</summary>
     public void SnapHighlights()
     {
         for (int i = 0; i < highlight.Length; i++)
         {
             highlight[i].SnapTo(i == ActiveIndex && IsSelectable(i) ? 1f : 0f);
+        }
+        for (int i = 0; i < switchProgress.Length && i < checkedStates.Length; i++)
+        {
+            switchProgress[i].SnapTo(checkedStates[i] ? 1f : 0f);
         }
     }
 

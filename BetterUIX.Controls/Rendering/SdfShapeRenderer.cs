@@ -6,7 +6,7 @@ using Vintagestory.API.MathTools;
 namespace BetterUIX.Controls.Rendering;
 
 /// <summary>
-/// Draws rounded rectangles with gradient fill, border and soft shadow using the <c>uixshape</c>
+/// Draws rounded (and/or chamfered) rectangles with gradient fill, optional vignette, border and soft shadow using the <c>uixshape</c>
 /// SDF shader. Call <see cref="Draw"/> only from inside a GUI render callback
 /// (e.g. <see cref="GuiElement.RenderInteractiveElements"/>), where the ortho matrices are current.
 /// One instance is shared by all elements through <c>UixRuntime</c>.
@@ -93,6 +93,7 @@ public sealed class SdfShapeRenderer : IDisposable
         IShaderProgram prog = program!;
         UixRect quadRect = style.ComputeQuad();
         UixCornerRadii radii = style.Radii.ClampTo(style.Rect.Width, style.Rect.Height);
+        UixCornerCuts cuts = style.Cuts.ClampTo(style.Rect.Width, style.Rect.Height);
         (float gx, float gy) = UixShapeStyle.GradientDirection(style.GradientAngleDegrees);
         float opacity = Math.Clamp(style.Opacity, 0f, 1f);
 
@@ -107,9 +108,13 @@ public sealed class SdfShapeRenderer : IDisposable
             prog.Uniform("zDepth", z);
             prog.Uniform("shapeRect", style.Rect.X, style.Rect.Y, style.Rect.Width, style.Rect.Height);
             prog.Uniform("cornerRadii", radii.TopLeft, radii.TopRight, radii.BottomRight, radii.BottomLeft);
+            prog.Uniform("cornerCuts", cuts.TopLeft, cuts.TopRight, cuts.BottomRight, cuts.BottomLeft);
             SetColor(prog, "fillFrom", style.FillFrom);
             SetColor(prog, "fillTo", style.FillTo);
             prog.Uniform("gradientDir", gx, gy);
+            // Uniforms keep their last value per program, so the defaults (no vignette) are sent every draw.
+            SetColor(prog, "vignetteColor", style.VignetteColor);
+            prog.Uniform("vignetteRange", Math.Clamp(style.VignetteRange, 0f, 1f));
             SetColor(prog, "borderColor", style.BorderColor);
             prog.Uniform("borderWidth", Math.Max(0f, style.BorderWidth));
             SetColor(prog, "shadowColor", style.ShadowColor);

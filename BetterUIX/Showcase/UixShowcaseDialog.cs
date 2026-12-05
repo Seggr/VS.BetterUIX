@@ -46,15 +46,17 @@ public sealed class UixShowcaseDialog : GuiDialog
     private const double SidebarGap = 16;
     private const double CloseWidth = 72;
 
+    private readonly ThemeHost themeHost;
     private string selectedViewId = ShowcaseViews.All[0].Id;
     private string status = IdleStatus;
     private ElementBounds? contentArea;
     private double offsetX;
     private double offsetY;
 
-    public UixShowcaseDialog(ICoreClientAPI capi)
+    internal UixShowcaseDialog(ICoreClientAPI capi, ThemeHost themeHost)
         : base(capi)
     {
+        this.themeHost = themeHost;
     }
 
     public override string? ToggleKeyCombinationCode => null;
@@ -162,7 +164,15 @@ public sealed class UixShowcaseDialog : GuiDialog
     /// the showcase takes the key (and the showcase ignores it).
     /// </summary>
     public override bool OnEscapePressed()
-        => !UixOverlays.ShouldIgnoreEscape() && !UixPopups.HandleEscape() && base.OnEscapePressed();
+    {
+        // A key field capturing in a preview: Escape cancels the capture (the GUI manager hands Escape to dialogs first).
+        if (UixHotkeyInput.ActiveCapture is { } capture)
+        {
+            capture.CancelCapture();
+            return false;
+        }
+        return !UixOverlays.ShouldIgnoreEscape() && !UixPopups.HandleEscape() && base.OnEscapePressed();
+    }
 
     public override void OnGuiClosed()
     {
@@ -183,13 +193,42 @@ public sealed class UixShowcaseDialog : GuiDialog
         // Fresh bounds each time: bounds are parented into a composer's tree on compose.
         ElementBounds area = ElementBounds.Fixed(contentArea.fixedX, contentArea.fixedY, contentArea.fixedWidth, contentArea.fixedHeight);
         var context = new ShowcaseViewContext(capi, Theme, area.fixedWidth - UixScrollView.Gutter, area.fixedHeight, SetStatus,
-            c => IsOpened() && ReferenceEquals(Content, c));
+            c => IsOpened() && ReferenceEquals(Content, c), themeHost.Preset, SwitchPreset);
 
         GuiComposer composer = capi.Gui.CreateCompo(ContentKey, DialogBounds());
         composer.BeginUixScroll(area, key: ScrollKey);
         view.Compose(composer, composer.GetUixScrollView(ScrollKey).ContentBounds, context);
         composer.EndUixScroll();
         Composers[ContentKey] = composer.Compose(focusFirstElement: false);
+    }
+
+    /// <summary>
+    /// Switches the session's theme preset and rebuilds the whole dialog with it. Deferred to the next main-thread
+    /// tick: this is called from an element of the content composer, which the rebuild disposes.
+    /// </summary>
+    private void SwitchPreset(string presetId)
+    {
+        capi.Event.EnqueueMainThreadTask(() =>
+        {
+            try
+            {
+                if (!themeHost.SwitchPreset(presetId))
+                {
+                    return;
+                }
+                SetStatus($"Theme preset: {themeHost.Preset.Label}");
+                if (IsOpened())
+                {
+                    UixPopups.CloseAll();
+                    ComposeShell();
+                    ComposeContent();
+                }
+            }
+            catch (Exception ex)
+            {
+                capi.Logger.Error("[BetterUIX] Switching the theme preset to '{0}' failed: {1}", presetId, ex);
+            }
+        }, "betteruix-switch-preset");
     }
 
     private bool SelectView(string id)

@@ -1,0 +1,57 @@
+{
+  "format": "betteruix-style",
+  "version": 1,
+  "name": "button.secondary",
+  "states": {
+    "normal": {
+      "fill": "secondary",
+      "gradient-angle": 180,
+      "border-color": "alpha(border, 0.6)",
+      "border-width": 1,
+      "text-color": "on-secondary",
+      "radius": "md",
+      "elevation": 1,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "hover": {
+      "fill": "lighten(secondary, 0.08)",
+      "gradient-angle": 180,
+      "border-color": "alpha(border, 0.6)",
+      "border-width": 1,
+      "text-color": "on-secondary",
+      "radius": "md",
+      "elevation": 1,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "active": {
+      "fill": "darken(secondary, 0.15)",
+      "gradient-angle": 180,
+      "border-color": "alpha(border, 0.6)",
+      "border-width": 1,
+      "text-color": "on-secondary",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 1,
+      "opacity": 1
+    },
+    "disabled": {
+      "fill": "secondary",
+      "gradient-angle": 180,
+      "border-color": "alpha(border, 0.6)",
+      "border-width": 1,
+      "text-color": "on-secondary",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 0.5
+    }
+  },
+  "report": [],
+  "source": {
+    "element": "button.uix-btn.uix-btn--secondary.uix-btn--md",
+    "theme": "ember-ash",
+    "exported": "2026-12-05T03:06:30.767Z"
+  }
+}

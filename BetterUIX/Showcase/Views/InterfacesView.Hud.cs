@@ -1,0 +1,239 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using BetterUIX.Controls.Controls;
+using BetterUIX.Controls.Core;
+using BetterUIX.Controls.Vanilla;
+using BetterUIX.Vanilla;
+using Cairo;
+using HarmonyLib;
+using Vintagestory.API.Client;
+using Vintagestory.API.Common;
+using Vintagestory.API.Config;
+
+namespace BetterUIX.Showcase.Views;
+
+/// <summary>
+/// The HUD section of the Interfaces view (batch 2): REAL vanilla HUD elements drawn through the tier-B restyles
+/// (<c>AddStatbar</c> / <c>AddInvStatbar</c>, <c>AddGameOverlay</c>, <c>HotkeyComponent.DrawHotkey</c>,
+/// <c>DrawWorldInteractionUtil.drawHelp</c>, <c>GuiElementItemstackInfo</c>), a <see cref="UixStatbar"/> for converted windows, and
+/// buttons that raise the real in-game error / discovery HUDs. Mirrors the playground's HUD section.
+/// </summary>
+public sealed partial class InterfacesView
+{
+    /// <summary>Demo sizes (unscaled; the HUD bars are 348.5 x 10 in game).</summary>
+    private const double HudBarWidth = 300;
+    private const double HudBarHeight = 10;
+    private const double HudOverlayWidth = 200;
+    private const double HudOverlayHeight = 58;
+    private const double HudLightWidth = 220;
+    private const double HudLightHeight = 90;
+    private const double HudHelpWidth = 300;
+    private const double HudHelpHeight = 36;
+    private const double HudTooltipReserve = 200;
+
+    /// <summary>A mod's own bar colour (kept as given by the restyle).</summary>
+    private static readonly double[] ModBarColor = { 0.25, 0.55, 0.85, 1.0 };
+
+    private static void ComposeHudSection(GuiComposer composer, ShowcaseViewContext context, ShowcaseText t, double y, double width)
+    {
+        ICoreClientAPI capi = context.Capi;
+        y = t.Header(composer, "HUD (batch 2: global restyle + HUD replacements)", 0, y, width);
+        y = t.Hint(composer, "REAL vanilla HUD elements drawn through RestyleStatbars / RestyleGameOverlays / RestyleKeyHints / RestyleItemTooltips; UixStatbar is the themed bar for converted windows. Health flashes every 4 s after a hit (previous-value ghost), oxygen shows a future value, satiety fills right to left, the blue bar keeps a mod's own colour. Hover a bar for its value.", 0, y, width);
+        y = t.Hint(composer, "The two buttons raise the real in-game error (ReplaceIngameError: danger toast, hides after 5 s) and discovery banner (ReplaceIngameDiscovery) HUDs at their in-game place.", 0, y, width)
+            + ShowcaseText.HeaderGap;
+        var row = new Flow(composer, t, width, y);
+
+        // Stat bars: real vanilla elements (restyled in place) + one UixStatbar.
+        var bars = new List<(string Key, float Value, float Max, float Interval)>();
+        (double x, double by) = row.Place("AddStatbar health", HudBarWidth, HudBarHeight);
+        ElementBounds healthBounds = ElementBounds.Fixed(x, by, HudBarWidth, HudBarHeight);
+        composer.AddStatbar(healthBounds, GuiStyle.HealthBarColor, "hud-health");
+        bars.Add(("hud-health", 2.5f, 15f, 1f));
+        (x, by) = row.Place("AddStatbar oxygen (hideable)", HudBarWidth, HudBarHeight);
+        composer.AddStatbar(ElementBounds.Fixed(x, by, HudBarWidth, HudBarHeight), GuiStyle.OxygenBarColor, true, "hud-oxygen");
+        bars.Add(("hud-oxygen", 9000f, 40000f, 1000f));
+        (x, by) = row.Place("AddInvStatbar satiety", HudBarWidth, HudBarHeight);
+        composer.AddInvStatbar(ElementBounds.Fixed(x, by, HudBarWidth, HudBarHeight), GuiStyle.FoodBarColor, "hud-satiety");
+        bars.Add(("hud-satiety", 1120f, 1500f, 100f));
+        (x, by) = row.Place("AddStatbar mod colour", HudBarWidth, HudBarHeight);
+        composer.AddStatbar(ElementBounds.Fixed(x, by, HudBarWidth, HudBarHeight), ModBarColor, "hud-mod");
+        bars.Add(("hud-mod", 37f, 50f, 5f));
+        (x, by) = row.Place("UixStatbar (converted)", HudBarWidth, HudBarHeight);
+        composer.AddUixStatbar(ElementBounds.Fixed(x, by, HudBarWidth, HudBarHeight), GuiStyle.FoodBarColor, key: "hud-uix");
+        bars.Add(("hud-uix", 600f, 1500f, 100f));
+
+        // Game overlays (static: hosted so they scroll with the view).
+        (x, by) = row.Place("AddGameOverlay (coordinates)", HudOverlayWidth, HudOverlayHeight);
+        composer.AddInteractiveElement(new ShowcaseStaticHost(capi, ElementBounds.Fixed(x, by, HudOverlayWidth, HudOverlayHeight), 0,
+            b => new GuiElementGameOverlay(capi, b, GuiStyle.DialogDefaultBgColor)));
+        (x, by) = row.Place("AddGameOverlay light (chat, tutorial)", HudLightWidth, HudLightHeight);
+        composer.AddInteractiveElement(new ShowcaseStaticHost(capi, ElementBounds.Fixed(x, by, HudLightWidth, HudLightHeight), 0,
+            b => new GuiElementGameOverlay(capi, b, GuiStyle.DialogLightBgColor)));
+
+        // Key hints: the real static HotkeyComponent.DrawHotkey and DrawWorldInteractionUtil.drawHelp.
+        (x, by) = row.Place("HotkeyComponent.DrawHotkey", HudHelpWidth, HudHelpHeight);
+        composer.AddInteractiveElement(new ShowcaseStaticHost(capi, ElementBounds.Fixed(x, by, HudHelpWidth, HudHelpHeight), 0,
+            b => new GuiElementCustomDraw(capi, b, (ctx, _, bounds) => DrawHotkeyChips(capi, ctx, bounds))));
+        (x, by) = row.Place("drawHelp: Shift + right mouse", HudHelpWidth, HudHelpHeight);
+        composer.AddInteractiveElement(new ShowcaseStaticHost(capi, ElementBounds.Fixed(x, by, HudHelpWidth, HudHelpHeight), 0,
+            b => new GuiElementCustomDraw(capi, b, (ctx, surface, bounds) => DrawHelpLine(capi, ctx, surface, bounds,
+                new WorldInteraction { ActionLangCode = "blockhelp-firepit-refuel", HotKeyCode = "shift", MouseButton = EnumMouseButton.Right }))));
+        (x, by) = row.Place("drawHelp: item well + right mouse", HudHelpWidth, HudHelpHeight);
+        composer.AddInteractiveElement(new ShowcaseStaticHost(capi, ElementBounds.Fixed(x, by, HudHelpWidth, HudHelpHeight), 0,
+            b => new GuiElementCustomDraw(capi, b, (ctx, surface, bounds) => DrawHelpLine(capi, ctx, surface, bounds,
+                new WorldInteraction { ActionLangCode = "blockhelp-firepit-ignite", MouseButton = EnumMouseButton.Right, RequireFreeHand = true }))));
+
+        // Item tooltip: the real GuiElementItemstackInfo (vanilla bounds: BoxWidth wide, padding 10).
+        ItemSlot? tooltipSlot = null;
+        double tooltipWidth = GuiElementItemstackInfo.BoxWidth + 20;
+        (x, by) = row.Place("GuiElementItemstackInfo (item tooltip)", tooltipWidth, HudTooltipReserve);
+        if (InventoryView.Stack(capi, new InventoryView.SampleItem(0, "game:pickaxe-copper", false, 1, 0.75f)) is { } stack)
+        {
+            var inventory = new DummyInventory(capi, 1);
+            inventory[0].Itemstack = stack;
+            tooltipSlot = inventory[0];
+            composer.AddInteractiveElement(new GuiElementItemstackInfo(capi,
+                ElementBounds.Fixed(x, by, GuiElementItemstackInfo.BoxWidth, 0).WithFixedPadding(10),
+                slot => slot.GetStackDescription(capi.World, false)), "hud-tooltip");
+        }
+        else
+        {
+            t.Hint(composer, "(game:pickaxe-copper is not available)", x, by, tooltipWidth);
+        }
+
+        // The real error / discovery HUDs.
+        (x, by) = row.Place("HUD replacements", 200, 76);
+        composer.AddUixButton("Trigger in-game error", () =>
+        {
+            capi.TriggerIngameError(context, "showcase", L("ingameerror-noprivilege-buildbreak-tobias", "I cannot build or destroy here. It belongs to Tobias."));
+            context.ReportClick("In-game error raised");
+            return true;
+        }, ElementBounds.Fixed(x, by, 200, 34), UixButtonVariant.Secondary);
+        composer.AddUixButton("Trigger discovery", () =>
+        {
+            string text = Lang.HasTranslation("ingamediscovery-lore-blindbatrickhart")
+                ? Lang.Get("ingamediscovery-lore-blindbatrickhart", 2, 6)
+                : "Discovered lore 'Blind Bat Rickhart', Part 2 / 6";
+            capi.TriggerIngameDiscovery(context, "showcase", text);
+            context.ReportClick("Discovery raised");
+            return true;
+        }, ElementBounds.Fixed(x, by + 42, 200, 34), UixButtonVariant.Secondary);
+
+        // Values (needs calculated bounds) and the periodic flash: after the bars, at the health bar's place so it renders with it.
+        composer.AddInteractiveElement(new ShowcaseHudFeeder(capi, composer, healthBounds.FlatCopy(), bars, tooltipSlot));
+        row.End();
+    }
+
+    private static void DrawHotkeyChips(ICoreClientAPI capi, Context ctx, ElementBounds bounds)
+    {
+        CairoFont font = CairoFont.WhiteSmallText();
+        font.SetupContext(ctx);
+        double textHeight = font.GetFontExtents().Height;
+        double plus = font.GetTextExtents("+").Width;
+        int lineHeight = (int)textHeight;
+        double x = bounds.drawX;
+        double y = bounds.drawY + 4;
+        // Vanilla's own call pattern (HotkeyComponent.GenHotkeyTexture: spacing 3, padding 4).
+        foreach (string key in new[] { "Ctrl", "Shift", "E" })
+        {
+            x = HotkeyComponent.DrawHotkey(capi, key, x, y, ctx, font, lineHeight, textHeight, plus, 3.0, 4.0, font.Color);
+        }
+    }
+
+    /// <summary>Calls the real (internal) DrawWorldInteractionUtil.drawHelp for one line; logs and draws nothing when unavailable.</summary>
+    private static void DrawHelpLine(ICoreClientAPI capi, Context ctx, ImageSurface surface, ElementBounds bounds, WorldInteraction wi)
+    {
+        try
+        {
+            Type? type = AccessTools.TypeByName("Vintagestory.Client.NoObf.DrawWorldInteractionUtil");
+            ConstructorInfo? ctor = type is null ? null
+                : AccessTools.Constructor(type, new[] { typeof(ICoreClientAPI), typeof(GuiDialog.DlgComposers), typeof(string) });
+            MethodInfo? draw = type is null ? null : AccessTools.Method(type, "drawHelp");
+            if (ctor is null || draw is null)
+            {
+                return;
+            }
+            object util = ctor.Invoke(new object?[] { capi, null, "-showcase" });
+            double lineHeight = GuiElement.scaled(30.0);
+            draw.Invoke(util, new object?[] { ctx, surface, bounds, null, lineHeight, wi });
+        }
+        catch (Exception ex)
+        {
+            capi.Logger.Warning("[BetterUIX] Showcase interaction help preview failed: {0}", ex.Message);
+        }
+    }
+}
+
+/// <summary>
+/// Feeds the showcase's real HUD elements once their bounds are calculated (values, line intervals, previous / future values,
+/// the tooltip's slot) and re-arms the health bar's flash and previous-value ghost every few seconds. Invisible; placed at the
+/// health bar so it renders (and ticks) whenever the bars are on screen.
+/// </summary>
+internal sealed class ShowcaseHudFeeder : UixElement
+{
+    private const long RearmMs = 4000;
+    private const float HealthPrevious = 8f;
+    private const float OxygenFuture = 14000f;
+
+    private readonly IReadOnlyList<(string Key, float Value, float Max, float Interval)> bars;
+    private readonly ItemSlot? tooltipSlot;
+    private readonly GuiComposer composer;
+    private long lastArm;
+
+    public ShowcaseHudFeeder(ICoreClientAPI capi, GuiComposer composer, ElementBounds bounds, IReadOnlyList<(string, float, float, float)> bars,
+        ItemSlot? tooltipSlot)
+        : base(capi, bounds, UixFeedbackStyles.PanelClass)
+    {
+        this.composer = composer ?? throw new ArgumentNullException(nameof(composer));
+        this.bars = bars ?? throw new ArgumentNullException(nameof(bars));
+        this.tooltipSlot = tooltipSlot;
+    }
+
+    public override void ComposeElements(Context ctxStatic, ImageSurface surfaceStatic)
+    {
+        Bounds.CalcWorldBounds();
+        foreach ((string key, float value, float max, float interval) in bars)
+        {
+            if (composer.GetElement(key) is GuiElementStatbar bar)
+            {
+                bar.Bounds.CalcWorldBounds();
+                bar.SetLineInterval(interval);
+                bar.SetValues(value, 0f, max);
+            }
+        }
+        if (composer.GetElement("hud-oxygen") is GuiElementStatbar oxygen)
+        {
+            oxygen.SetFutureValues(OxygenFuture, 1f);
+        }
+        if (tooltipSlot is not null && composer.GetElement("hud-tooltip") is GuiElementItemstackInfo info)
+        {
+            info.Bounds.CalcWorldBounds();
+            info.SetSourceSlot(tooltipSlot, forceRecompose: true);
+        }
+        Arm();
+    }
+
+    protected override void RenderElement(float deltaTime, UixVisual visual, UixRuntime runtime)
+    {
+        if (api.World.ElapsedMilliseconds - lastArm >= RearmMs)
+        {
+            Arm();
+        }
+    }
+
+    /// <summary>A hit on the health bar: previous value shown (and later shrinking) plus the low-value flash.</summary>
+    private void Arm()
+    {
+        lastArm = api.World.ElapsedMilliseconds;
+        if (composer.GetElement("hud-health") is not GuiElementStatbar health)
+        {
+            return;
+        }
+        long now = api.World.ElapsedMilliseconds;
+        health.SetPrevValue(HealthPrevious, now, () => api.World.ElapsedMilliseconds);
+        health.SetValues(2.5f, 0f, 15f);
+        health.ShouldFlash = true;
+        health.FlashTime = 0f;
+    }
+}

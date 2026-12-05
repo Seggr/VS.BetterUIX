@@ -60,7 +60,8 @@ public sealed class UixVariant
 /// <c>button.outline</c>, <c>button.ghost</c>, <c>button.danger</c>, <c>card</c>, <c>card.raised</c>,
 /// <c>input</c>, <c>input.invalid</c>, <c>checkbox</c>, <c>checkbox.checked</c>, <c>radio</c>,
 /// <c>radio.checked</c>, <c>switch</c>, <c>switch.checked</c>, <c>slider</c>, <c>label</c>, <c>nav</c>,
-/// <c>badge.{variant}</c>, <c>alert.{tone}</c>, <c>callout.{tone}</c>, <c>chip</c>, <c>chip.selected</c>, <c>panel</c>.
+/// <c>badge.{variant}</c>, <c>alert.{tone}</c>, <c>callout.{tone}</c>, <c>chip</c>, <c>chip.selected</c>, <c>panel</c>,
+/// <c>button.ornate.{palette}</c> (one per <see cref="UixOrnatePalette.All"/>; fixed colours, the theme is ignored).
 /// Registering an existing name replaces it (restyles every element using that class).
 /// </summary>
 public static class UixStyleRegistry
@@ -80,6 +81,24 @@ public static class UixStyleRegistry
         {
             Variants[name] = variant;
         }
+    }
+
+    /// <summary>
+    /// Registers a data-defined class (a parsed <c>UixVisualJson</c> document) under <see cref="UixStyleDocument.Name"/>,
+    /// usable by name like the built-in classes and re-resolved per theme (token colours follow the preset).
+    /// The base class, when the document names one, is captured now: it must already be registered
+    /// (<see cref="KeyNotFoundException"/> otherwise), and a document may name itself as base to restyle a class on top
+    /// of its current definition. Later re-registrations of the base do not affect this class.
+    /// </summary>
+    public static void Register(UixStyleDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        UixVariant? baseVariant = null;
+        if (document.Base is { } baseName && !TryGet(baseName, out baseVariant))
+        {
+            throw new KeyNotFoundException($"Style '{document.Name}': unknown base style class '{baseName}'.");
+        }
+        Register(document.Name, theme => document.Resolve(theme, baseVariant?.Resolve(theme)));
     }
 
     public static bool TryGet(string name, out UixVariant variant)
@@ -116,6 +135,11 @@ public static class UixStyleRegistry
         {
             UixButtonVariant captured = v;
             Register(UixButtonStyles.ClassName(captured), theme => UixButtonStyles.For(captured, theme));
+        }
+        foreach (UixOrnatePalette palette in UixOrnatePalette.All)
+        {
+            UixOrnatePalette captured = palette;
+            Register(UixOrnateButtonStyles.ClassName(captured), _ => UixOrnateButtonStyles.For(captured));
         }
         Register(UixCardStyles.DefaultClass, theme => UixCardStyles.Card(theme, raised: false));
         Register(UixCardStyles.RaisedClass, theme => UixCardStyles.Card(theme, raised: true));

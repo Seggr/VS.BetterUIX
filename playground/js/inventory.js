@@ -1,0 +1,212 @@
+// Inventory controls (DES-0010): item slot frames, the hotbar and the choice grid.
+//
+// SYNC: every constant in this file mirrors a C# constant. C# is the source of truth; a sync test compares them
+// (flat `export const NAME = { key: value, ... };` object literals, keys = the C# names in camelCase / kebab tokens).
+//   SLOT_GRID              <- UixSlotGridLayout   (SlotSize, SlotPadding, Pitch, ItemSize, DefaultMaxVisibleRows)
+//   SLOT_STYLE             <- UixSlotStyles       (every public float const)
+//   SLOT_STATE_BORDER      <- UixSlotStyles.Resolve: border colour token per UixSlotState
+//   SLOT_STATE_BORDER_WIDTH<- UixSlotStyles.Resolve: border width per UixSlotState
+//   SLOT_STATE_FILL        <- UixSlotStyles.Resolve: fill recipe per UixSlotState (see slotStyles below)
+//   HOTBAR_LAYOUT          <- UixHotbarLayout     (every public const)
+//   HOTBAR_PANEL           <- UixHotbarStyles.Panel (radius token, elevation)
+//   CHOICE_GRID            <- UixChoiceGrid       (every public float const)
+//   WAYPOINT_CELLS         <- UixWaypointDialogLayout (ColorCell, ColorGap, IconCell, IconGap)
+//   VANILLA_UI_SWITCHES    <- UixVanillaUiConfigJson.Keys (order) + UixVanillaUiConfig.Default (values)
+
+import * as C from './color.js';
+
+export const SLOT_GRID = {
+  slotSize: 48,
+  slotPadding: 3,
+  pitch: 51,
+  itemSize: 25.6,
+  defaultMaxVisibleRows: 7,
+};
+
+export const SLOT_STYLE = {
+  emphasisBorderWidth: 2,
+  backgroundTintAmount: 0.45,
+  wellAlpha: 0.85,
+  wellTopMix: 0.35,
+  hoverDarken: 0.15,
+  highlightMix: 0.25,
+};
+
+/** UixSlotState (camelCase) -> theme colour token of the frame border. */
+export const SLOT_STATE_BORDER = {
+  normal: 'border',
+  hover: 'text-muted',
+  highlighted: 'primary',
+  selected: 'focus-ring',
+};
+
+/** UixSlotState -> border width (unscaled px); 2 = SLOT_STYLE.emphasisBorderWidth. */
+export const SLOT_STATE_BORDER_WIDTH = {
+  normal: 1,
+  hover: 1,
+  highlighted: 2,
+  selected: 2,
+};
+
+/**
+ * UixSlotState -> fill recipe:
+ *   well         = background mixed wellTopMix toward surface-raised -> background
+ *   raised       = surface-raised -> surface-raised darkened by hoverDarken
+ *   well-primary = both well stops mixed highlightMix toward primary
+ * every stop at alpha wellAlpha, gradient top to bottom (180deg), radius = theme radius sm.
+ */
+export const SLOT_STATE_FILL = {
+  normal: 'well',
+  hover: 'raised',
+  highlighted: 'well-primary',
+  selected: 'raised',
+};
+
+export const HOTBAR_LAYOUT = {
+  hotbarSlotCount: 10,
+  backpackSlotCount: 4,
+  skillSlotId: 10,
+  offhandSlotId: 11,
+  vanillaBarWidth: 850,
+  vanillaBarHeight: 80,
+  vanillaComposerGrowY: 20,
+  vanillaAlignOffsetY: 5,
+  vanillaSlotY: 10,
+  vanillaOffhandX: 10,
+  vanillaHotbarX: 110,
+  vanillaBackpackRightInset: 10,
+  panelPadding: 6,
+  popupGap: 74,
+  popupPaddingX: 10,
+  popupPaddingY: 4,
+  tooltipOffsetX: 10,
+  tooltipOffsetY: 15,
+  tooltipPaddingX: 8,
+  tooltipPaddingY: 4,
+  popupFadeInSeconds: 0.15,
+  popupFadeOutSeconds: 0.35,
+  popupShowSeconds: 3.5,
+};
+
+/** UixHotbarStyles.Panel = UixSelectionStyles.RaisedSurface(theme, Radii.Lg, 3): the raised-card gradient + border. */
+export const HOTBAR_PANEL = {
+  radius: 'lg',
+  elevation: 3,
+};
+
+export const CHOICE_GRID = {
+  glyphInset: 3,
+  ringOffset: 2,
+  swatchHoverGrow: 0.08,
+};
+
+export const WAYPOINT_CELLS = {
+  colorCell: 22,
+  colorGap: 6,
+  iconCell: 30,
+  iconGap: 4,
+};
+
+/** betteruix-vanilla.json switches in file order (UixVanillaUiConfigJson.Keys) with their defaults (UixVanillaUiConfig.Default). */
+export const VANILLA_UI_SWITCHES = {
+  replaceContainerDialog: true,
+  replaceHotbar: true,
+  replaceWaypointDialogs: true,
+  replaceWorldMapFrame: true,
+  replaceTitleBarMovableMenu: true,
+  replaceMachineDialogs: true,
+  replaceSelectorDialogs: true,
+  replaceInventoryDialog: true,
+  replaceCharacterDialog: true,
+  replaceDeathScreen: true,
+  replaceCharacterStatsPanel: true,
+  replaceSettingsWindow: true,
+  replaceTextInputDialogs: true,
+  replaceBookDialogs: true,
+  replaceJournalDialog: true,
+  replaceConfirmDialog: true,
+  replaceHandbookDialog: true,
+  replaceCharacterCreation: true,
+  replaceNpcDialogue: true,
+  replaceSystemDialogs: true,
+};
+
+export const SLOT_STATES = Object.keys(SLOT_STATE_BORDER);
+
+const rgb = (theme, token) => C.parseHex(theme.colors[token]);
+
+/**
+ * UixSlotStyles.Resolve for every state: { [state]: { from, to, border, width } } (hex colours, unscaled width).
+ * Same float32 colour maths as C# (color.js). With tintHex, UixSlotStyles.Tint is applied to the fills: both stops
+ * mixed backgroundTintAmount toward the slot's own colour (ItemSlot.HexBackgroundColor), keeping their alpha.
+ */
+export function slotStyles(theme, tintHex = null) {
+  const S = SLOT_STYLE;
+  const bg = rgb(theme, 'background');
+  const raised = rgb(theme, 'surface-raised');
+  const primary = rgb(theme, 'primary');
+  const tint = tintHex ? C.tryParseHex(tintHex) : null;
+  const wellTop = C.withAlpha(C.mix(bg, raised, S.wellTopMix), S.wellAlpha);
+  const wellBottom = C.withAlpha(bg, S.wellAlpha);
+  const fills = {
+    well: [wellTop, wellBottom],
+    raised: [C.withAlpha(raised, S.wellAlpha), C.withAlpha(C.darken(raised, S.hoverDarken), S.wellAlpha)],
+    'well-primary': [
+      C.withAlpha(C.mix(wellTop, primary, S.highlightMix), S.wellAlpha),
+      C.withAlpha(C.mix(wellBottom, primary, S.highlightMix), S.wellAlpha),
+    ],
+  };
+  const tinted = (c) => (tint ? C.withAlpha(C.mix(c, tint, S.backgroundTintAmount), c.a) : c);
+  const out = {};
+  for (const state of SLOT_STATES) {
+    const [from, to] = fills[SLOT_STATE_FILL[state]];
+    out[state] = {
+      from: C.toHex(tinted(from)),
+      to: C.toHex(tinted(to)),
+      border: C.toHex(rgb(theme, SLOT_STATE_BORDER[state])),
+      width: SLOT_STATE_BORDER_WIDTH[state],
+    };
+  }
+  return out;
+}
+
+/** Inline CSS overriding the --uix-slot-* state variables (e.g. for a tinted slot). */
+export function slotStyleVars(styles) {
+  return Object.entries(styles)
+    .map(([state, s]) => `--uix-slot-${state}-from:${s.from};--uix-slot-${state}-to:${s.to}`)
+    .join(';');
+}
+
+/**
+ * The hotbar preview geometry (mirrors the showcase's ShowcaseHotbarPreview.Geometry, built on
+ * UixHotbarLayout.VanillaFallback + PanelRect): unscaled px, panel at (0, 0), offhand + 10 hotbar slots inside it.
+ * withBackpack adds the 4 backpack slots right-aligned like vanilla (the in-game preview omits them).
+ */
+export function hotbarGeometry({ withBackpack = false } = {}) {
+  const H = HOTBAR_LAYOUT;
+  const { slotSize: size, pitch } = SLOT_GRID;
+  const pad = H.panelPadding;
+  const slot = (x) => ({ x, y: 0, w: size, h: size });
+  const offhand = slot(H.vanillaOffhandX);
+  const hotbar = Array.from({ length: H.hotbarSlotCount }, (_, i) => slot(H.vanillaHotbarX + i * pitch));
+  const backpackLeft = H.vanillaBarWidth - H.backpackSlotCount * pitch - H.vanillaBackpackRightInset;
+  const backpack = withBackpack ? Array.from({ length: H.backpackSlotCount }, (_, i) => slot(backpackLeft + i * pitch)) : [];
+  const all = [offhand, ...hotbar, ...backpack];
+  const left = Math.min(...all.map((r) => r.x));
+  const right = Math.max(...all.map((r) => r.x + r.w));
+  const move = (r) => ({ ...r, x: r.x - left + pad, y: r.y + pad });
+  return {
+    panel: { x: 0, y: 0, w: right - left + 2 * pad, h: size + 2 * pad },
+    offhand: move(offhand),
+    hotbar: hotbar.map(move),
+    backpack: backpack.map(move),
+    offhandGap: H.vanillaHotbarX - H.vanillaOffhandX - size, // UixHotbarLayout.OffhandGap: 52
+  };
+}
+
+/** UixChoiceGrid.ColumnsFor: cells per row (at least 1); negative / NaN / infinite gap = 0. */
+export function choiceColumns(width, cell, gap) {
+  if (!(cell > 0) || !(width > 0)) return 1;
+  const g = Number.isFinite(gap) && gap > 0 ? gap : 0;
+  return Math.max(1, Math.floor((width + g) / (cell + g)));
+}

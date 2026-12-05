@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace BetterUIX.Controls.Theme;
@@ -46,7 +47,140 @@ public static class UixThemeJson
             return UixDefaultTheme.Dark;
         }
         UixTheme? theme = JsonSerializer.Deserialize<UixTheme>(json, Options);
-        return Normalize(theme ?? UixDefaultTheme.Dark);
+        return Normalize(theme ?? UixDefaultTheme.Dark, UixDefaultTheme.Dark);
+    }
+
+    /// <summary>
+    /// Parses <paramref name="json"/> as overrides on top of <paramref name="baseTheme"/> (a preset): every key the
+    /// document sets replaces the base value, objects merge key by key (case-insensitively), arrays such as
+    /// <c>elevation.levels</c> replace the whole list, and an explicit JSON <c>null</c> keeps the base value.
+    /// Top-level keys in <paramref name="ignoredKeys"/> (e.g. a config file's <c>preset</c>) are skipped.
+    /// An empty document or a JSON <c>null</c> yields <paramref name="baseTheme"/>. Throws
+    /// <see cref="JsonException"/> on malformed JSON, a non-object document or invalid values.
+    /// </summary>
+    public static UixTheme DeserializeOver(UixTheme baseTheme, string? json, params string[] ignoredKeys)
+    {
+        ArgumentNullException.ThrowIfNull(baseTheme);
+        JsonObject? overrides = ParseObject(json);
+        if (overrides is null)
+        {
+            return baseTheme;
+        }
+        JsonObject merged = JsonSerializer.SerializeToNode(baseTheme, Options)?.AsObject()
+            ?? throw new InvalidOperationException("The base theme did not serialise to a JSON object.");
+        MergeInto(merged, overrides, ignoredKeys);
+        UixTheme? theme = merged.Deserialize<UixTheme>(Options);
+        return Normalize(theme ?? baseTheme, baseTheme);
+    }
+
+    /// <summary>
+    /// Parses a theme or config document (comments and trailing commas allowed). Returns null for an empty
+    /// document or a JSON <c>null</c>; throws <see cref="JsonException"/> when it is not a JSON object.
+    /// Duplicate keys (exact or differing only in case) resolve last-wins, like <see cref="JsonSerializer"/>:
+    /// a later duplicate replaces the earlier value wholesale (objects are not merged).
+    /// </summary>
+    internal static JsonObject? ParseObject(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return null;
+        }
+        // Built by hand rather than JsonNode.Parse: a case-insensitive JsonObject parsed that way initialises lazily
+        // and throws ArgumentException on the first enumeration when the document repeats a key.
+        JsonElement root;
+        using (JsonDocument document = JsonDocument.Parse(json, DocumentOptions))
+        {
+            root = document.RootElement.Clone();
+        }
+        return root.ValueKind switch
+        {
+            JsonValueKind.Null => null,
+            JsonValueKind.Object => ToObject(root),
+            _ => throw new JsonException($"A theme must be a JSON object, not {root.ValueKind}."),
+        };
+    }
+
+    private static JsonNode? ToNode(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.Null => null,
+        JsonValueKind.Object => ToObject(element),
+        JsonValueKind.Array => ToArray(element),
+        _ => JsonValue.Create(element, NodeOptions),
+    };
+
+    private static JsonObject ToObject(JsonElement element)
+    {
+        var obj = new JsonObject(NodeOptions);
+        foreach (JsonProperty property in element.EnumerateObject())
+        {
+            // Last wins; Remove is case-insensitive (NodeOptions), so "Primary" replaces an earlier "primary".
+            obj.Remove(property.Name);
+            obj.Add(property.Name, ToNode(property.Value));
+        }
+        return obj;
+    }
+
+    private static JsonArray ToArray(JsonElement element)
+    {
+        var array = new JsonArray(NodeOptions);
+        foreach (JsonElement item in element.EnumerateArray())
+        {
+            array.Add(ToNode(item));
+        }
+        return array;
+    }
+
+    private static readonly JsonNodeOptions NodeOptions = new() { PropertyNameCaseInsensitive = true };
+
+    private static readonly JsonDocumentOptions DocumentOptions = new()
+    {
+        CommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+    };
+
+    /// <summary>Finds a property name case-insensitively (the serializer reads keys that way too).</summary>
+    internal static string? FindKey(JsonObject obj, string key)
+    {
+        foreach (KeyValuePair<string, JsonNode?> property in obj)
+        {
+            if (string.Equals(property.Key, key, StringComparison.OrdinalIgnoreCase))
+            {
+                return property.Key;
+            }
+        }
+        return null;
+    }
+
+    private static void MergeInto(JsonObject target, JsonObject source, IReadOnlyCollection<string> ignoredKeys)
+    {
+        foreach (KeyValuePair<string, JsonNode?> property in source)
+        {
+            if (property.Value is null || IsIgnored(property.Key, ignoredKeys))
+            {
+                continue;
+            }
+            string key = FindKey(target, property.Key) ?? property.Key;
+            if (property.Value is JsonObject sourceChild && target[key] is JsonObject targetChild)
+            {
+                MergeInto(targetChild, sourceChild, Array.Empty<string>());
+            }
+            else
+            {
+                target[key] = property.Value.DeepClone();
+            }
+        }
+    }
+
+    private static bool IsIgnored(string key, IReadOnlyCollection<string> ignoredKeys)
+    {
+        foreach (string ignored in ignoredKeys)
+        {
+            if (string.Equals(key, ignored, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static bool TryDeserialize(string json, out UixTheme theme, out string? error)
@@ -65,10 +199,9 @@ public static class UixThemeJson
         }
     }
 
-    /// <summary>Replaces token groups that were explicitly set to null in JSON with their defaults.</summary>
-    private static UixTheme Normalize(UixTheme theme)
+    /// <summary>Replaces token groups that were explicitly set to null in JSON with those of <paramref name="defaults"/>.</summary>
+    private static UixTheme Normalize(UixTheme theme, UixTheme defaults)
     {
-        UixTheme defaults = UixDefaultTheme.Dark;
         return theme with
         {
             Name = theme.Name ?? defaults.Name,

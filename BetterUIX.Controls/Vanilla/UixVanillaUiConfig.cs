@@ -1,0 +1,703 @@
+using System;
+using System.Collections.Generic;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace BetterUIX.Controls.Vanilla;
+
+/// <summary>
+/// Which vanilla UI the BetterUIX mod replaces (<c>ModConfig/betteruix-vanilla.json</c>). Every switch defaults to
+/// true. Lives in the library (not the mod) only so its parsing can be unit tested; the mod owns the file.
+/// </summary>
+public sealed record UixVanillaUiConfig
+{
+    /// <summary>
+    /// Default <see cref="HotbarIncompatibleMods"/>: mods that restyle or move the hotbar themselves (modinfo ids of
+    /// HUD UI, Open Hand and ES Config GUI). HUD Shelf Essentials is not listed: the BetterUIX hotbar follows vanilla's
+    /// slot bounds every frame, so a moved bar is followed. Users can edit the list.
+    /// </summary>
+    public static IReadOnlyList<string> DefaultHotbarIncompatibleMods { get; } =
+        Array.AsReadOnly(new[] { "hudui", "openhand", "esconfiggui" });
+
+    /// <summary>
+    /// Chests, crates, labelled chests and other generic containers, plus the creature contents dialog (pack animal /
+    /// saddlebag inventories, carcass harvesting: vanilla <c>GuiDialogCreatureContents</c>).
+    /// </summary>
+    public bool ReplaceContainerDialog { get; init; } = true;
+
+    /// <summary>The hotbar HUD.</summary>
+    public bool ReplaceHotbar { get; init; } = true;
+
+    /// <summary>The add / edit waypoint dialogs of the world map.</summary>
+    public bool ReplaceWaypointDialogs { get; init; } = true;
+
+    /// <summary>The world map dialog and minimap frame.</summary>
+    public bool ReplaceWorldMapFrame { get; init; } = true;
+
+    /// <summary>
+    /// Every vanilla dialog title bar: the menu icon and its Fixed / Movable list become an inline "Movable" label and
+    /// switch (BetterUIX's own themed title bars always use the switch).
+    /// </summary>
+    public bool ReplaceTitleBarMovableMenu { get; init; } = true;
+
+    /// <summary>The machine dialogs: quern, barrel and firepit.</summary>
+    public bool ReplaceMachineDialogs { get; init; } = true;
+
+    /// <summary>
+    /// The selector dialogs: the tool mode dialog (F key, vanilla <c>GuiDialogToolMode</c>) and the knapping / clay
+    /// forming / smithing recipe selector (vanilla <c>GuiDialogBlockEntityRecipeSelector</c>).
+    /// </summary>
+    public bool ReplaceSelectorDialogs { get; init; } = true;
+
+    /// <summary>
+    /// The survival / guest "Inventory and Crafting" window (vanilla <c>GuiDialogInventory</c>; the creative inventory stays
+    /// vanilla).
+    /// </summary>
+    public bool ReplaceInventoryDialog { get; init; } = true;
+
+    /// <summary>
+    /// The character window (vanilla <c>GuiDialogCharacter</c>): themed frame and tabs, themed character tab; mod tabs keep
+    /// their own content.
+    /// </summary>
+    public bool ReplaceCharacterDialog { get; init; } = true;
+
+    /// <summary>The death / respawn screen (vanilla <c>GuiDialogDead</c>).</summary>
+    public bool ReplaceDeathScreen { get; init; } = true;
+
+    /// <summary>
+    /// The character window's stats panel (vanilla <c>CharacterExtraDialogs.ComposeStatsGui</c>): a collapsible drawer attached to
+    /// the BetterUIX character window instead of a separate "Stats" window (needs <see cref="ReplaceCharacterDialog"/>).
+    /// </summary>
+    public bool ReplaceCharacterStatsPanel { get; init; } = true;
+
+    /// <summary>
+    /// The in-game settings window (vanilla <c>GuiCompositeSettings</c> hosted by the escape menu): a themed window with a page
+    /// list, a global search and grouped rows instead of vanilla's toggle-button pages. The main-menu settings screen stays vanilla.
+    /// </summary>
+    public bool ReplaceSettingsWindow { get; init; } = true;
+
+    /// <summary>
+    /// The text dialogs: sign / label / chiseled block name text (vanilla <c>GuiDialogTextInput</c> and
+    /// <c>GuiDialogBlockEntityTextInput</c>) and the sign post directions (vanilla <c>GuiDialogSignPost</c>).
+    /// </summary>
+    public bool ReplaceTextInputDialogs { get; init; } = true;
+
+    /// <summary>The book dialogs: reading a book (vanilla <c>GuiDialogReadonlyBook</c>) and writing one (<c>GuiDialogEditableBook</c>).</summary>
+    public bool ReplaceBookDialogs { get; init; } = true;
+
+    /// <summary>The lore journal (vanilla <c>GuiDialogJournal</c>): the entry list and the reading window.</summary>
+    public bool ReplaceJournalDialog { get; init; } = true;
+
+    /// <summary>The generic yes / no confirmation dialog (vanilla <c>GuiDialogConfirm</c>).</summary>
+    public bool ReplaceConfirmDialog { get; init; } = true;
+
+    /// <summary>
+    /// The survival handbook (vanilla <c>GuiDialogSurvivalHandbook</c>): overview list and detail pages in one themed window with the
+    /// category tabs inside. The command handbook and mods' handbook subclasses stay vanilla.
+    /// </summary>
+    public bool ReplaceHandbookDialog { get; init; } = true;
+
+    /// <summary>
+    /// Character creation (vanilla <c>GuiDialogCreateCharacter</c>: first join and <c>.charsel</c>) and the barber (vanilla
+    /// <c>GuiDialogHairStyling</c>): themed window with the tabs inside, colour swatches, arrow pickers and a compact barber with
+    /// per-part costs. Mods' subclasses stay vanilla; any failure composes the vanilla dialog.
+    /// </summary>
+    public bool ReplaceCharacterCreation { get; init; } = true;
+
+    /// <summary>
+    /// NPC dialogue (vanilla <c>GuiDialogueDialog</c>): themed window with a portrait column (the NPC rendered live) and the player
+    /// answers as numbered buttons (number keys 1 - 8 still answer). Mods' subclasses stay vanilla; any failure composes the vanilla
+    /// dialog.
+    /// </summary>
+    public bool ReplaceNpcDialogue { get; init; } = true;
+
+    /// <summary>
+    /// Minor system dialogs on the compact themed shell: first launch info (<c>GuiDialogFirstlaunchInfo</c>), story generation
+    /// failed (<c>GuiDialogStoryGenFailed</c>), confirm remapping (<c>GuiDialogConfirmRemapping</c>), the startup log viewer
+    /// (<c>GuiDialogLogViewer</c>) and the "host not responding" HUD (<c>HudDisconnected</c>).
+    /// </summary>
+    public bool ReplaceSystemDialogs { get; init; } = true;
+
+    /// <summary>
+    /// Global restyle (tier B): every vanilla scrollbar (<c>GuiElementScrollbar</c>, and <c>GuiElementCompactScrollbar</c> in
+    /// dropdown popups and chat) is drawn as a thin themed pill instead of vanilla's brown track and handle.
+    /// </summary>
+    public bool RestyleScrollbars { get; init; } = true;
+
+    /// <summary>
+    /// Global restyle (tier B): vanilla slots with their own background colour (bag slots, gear slots) get a themed well
+    /// tinted toward that colour instead of a solid fill in the raw colour.
+    /// </summary>
+    public bool RestyleSlotTints { get; init; } = true;
+
+    /// <summary>Global restyle (tier B): vanilla insets (<c>AddInset</c>) are drawn as themed wells.</summary>
+    public bool RestyleInsets { get; init; } = true;
+
+    /// <summary>Global restyle (tier B): vanilla switches (<c>AddSwitch</c>) are drawn as compact themed toggles.</summary>
+    public bool RestyleSwitches { get; init; } = true;
+
+    /// <summary>
+    /// Global restyle (tier B): vanilla dialog backgrounds (<c>AddDialogBG</c> / <c>AddShadedDialogBG</c>) get the themed card
+    /// look instead of the dirt pattern and brown stroke.
+    /// </summary>
+    public bool RestyleDialogBackgrounds { get; init; } = true;
+
+    /// <summary>
+    /// Global restyle (tier B): vanilla HUD overlay panels (<c>AddGameOverlay</c>: block info, coordinates, tutorial, chat
+    /// backdrop) get the themed translucent panel instead of the flat brown rectangle.
+    /// </summary>
+    public bool RestyleGameOverlays { get; init; } = true;
+
+    /// <summary>
+    /// Global restyle (tier B): vanilla stat bars (health, oxygen, satiety, boss bars, nutrition, mod bars) are drawn as themed
+    /// bars (theme colours for the vanilla bar colours, ticks, previous-value ghost, flash ring). Bounds never move.
+    /// </summary>
+    public bool RestyleStatbars { get; init; } = true;
+
+    /// <summary>
+    /// Global restyle (tier B): item tooltips (slot hover info everywhere, handbook stacks) get a themed card and preview well.
+    /// </summary>
+    public bool RestyleItemTooltips { get; init; } = true;
+
+    /// <summary>
+    /// Global restyle (tier B): key hints (<c>HotkeyComponent.DrawHotkey</c>: interaction help, VTML hotkeys, handbook, tutorial)
+    /// become themed key chips, and the world interaction help lines get translucent pills.
+    /// </summary>
+    public bool RestyleKeyHints { get; init; } = true;
+
+    /// <summary>The in-game error HUD (vanilla <c>HudIngameError</c>): a themed danger toast in vanilla's lane.</summary>
+    public bool ReplaceIngameError { get; init; } = true;
+
+    /// <summary>The discovery banner HUD (vanilla <c>HudIngameDiscovery</c>): themed font and colour, centred, flanking rules.</summary>
+    public bool ReplaceIngameDiscovery { get; init; } = true;
+
+    /// <summary>
+    /// Mod ids (lower case, trimmed, no duplicates) that disable the hotbar replacement while any of them is enabled.
+    /// Compared by content in <see cref="Equals(UixVanillaUiConfig?)"/>.
+    /// </summary>
+    public IReadOnlyList<string> HotbarIncompatibleMods { get; init; } = DefaultHotbarIncompatibleMods;
+
+    public static UixVanillaUiConfig Default { get; } = new();
+
+    public bool Equals(UixVanillaUiConfig? other)
+    {
+        if (other is null)
+        {
+            return false;
+        }
+        if (ReferenceEquals(this, other))
+        {
+            return true;
+        }
+        return ReplaceContainerDialog == other.ReplaceContainerDialog
+            && ReplaceHotbar == other.ReplaceHotbar
+            && ReplaceWaypointDialogs == other.ReplaceWaypointDialogs
+            && ReplaceWorldMapFrame == other.ReplaceWorldMapFrame
+            && ReplaceTitleBarMovableMenu == other.ReplaceTitleBarMovableMenu
+            && ReplaceMachineDialogs == other.ReplaceMachineDialogs
+            && ReplaceSelectorDialogs == other.ReplaceSelectorDialogs
+            && ReplaceInventoryDialog == other.ReplaceInventoryDialog
+            && ReplaceCharacterDialog == other.ReplaceCharacterDialog
+            && ReplaceDeathScreen == other.ReplaceDeathScreen
+            && ReplaceCharacterStatsPanel == other.ReplaceCharacterStatsPanel
+            && ReplaceSettingsWindow == other.ReplaceSettingsWindow
+            && ReplaceTextInputDialogs == other.ReplaceTextInputDialogs
+            && ReplaceBookDialogs == other.ReplaceBookDialogs
+            && ReplaceJournalDialog == other.ReplaceJournalDialog
+            && ReplaceConfirmDialog == other.ReplaceConfirmDialog
+            && ReplaceHandbookDialog == other.ReplaceHandbookDialog
+            && ReplaceCharacterCreation == other.ReplaceCharacterCreation
+            && ReplaceNpcDialogue == other.ReplaceNpcDialogue
+            && ReplaceSystemDialogs == other.ReplaceSystemDialogs
+            && RestyleScrollbars == other.RestyleScrollbars
+            && RestyleSlotTints == other.RestyleSlotTints
+            && RestyleInsets == other.RestyleInsets
+            && RestyleSwitches == other.RestyleSwitches
+            && RestyleDialogBackgrounds == other.RestyleDialogBackgrounds
+            && RestyleGameOverlays == other.RestyleGameOverlays
+            && RestyleStatbars == other.RestyleStatbars
+            && RestyleItemTooltips == other.RestyleItemTooltips
+            && RestyleKeyHints == other.RestyleKeyHints
+            && ReplaceIngameError == other.ReplaceIngameError
+            && ReplaceIngameDiscovery == other.ReplaceIngameDiscovery
+            && SameList(HotbarIncompatibleMods, other.HotbarIncompatibleMods);
+    }
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(ReplaceContainerDialog);
+        hash.Add(ReplaceHotbar);
+        hash.Add(ReplaceWaypointDialogs);
+        hash.Add(ReplaceWorldMapFrame);
+        hash.Add(ReplaceTitleBarMovableMenu);
+        hash.Add(ReplaceMachineDialogs);
+        hash.Add(ReplaceSelectorDialogs);
+        hash.Add(ReplaceInventoryDialog);
+        hash.Add(ReplaceCharacterDialog);
+        hash.Add(ReplaceDeathScreen);
+        hash.Add(ReplaceCharacterStatsPanel);
+        hash.Add(ReplaceSettingsWindow);
+        hash.Add(ReplaceTextInputDialogs);
+        hash.Add(ReplaceBookDialogs);
+        hash.Add(ReplaceJournalDialog);
+        hash.Add(ReplaceConfirmDialog);
+        hash.Add(ReplaceHandbookDialog);
+        hash.Add(ReplaceCharacterCreation);
+        hash.Add(ReplaceNpcDialogue);
+        hash.Add(ReplaceSystemDialogs);
+        hash.Add(RestyleScrollbars);
+        hash.Add(RestyleSlotTints);
+        hash.Add(RestyleInsets);
+        hash.Add(RestyleSwitches);
+        hash.Add(RestyleDialogBackgrounds);
+        hash.Add(RestyleGameOverlays);
+        hash.Add(RestyleStatbars);
+        hash.Add(RestyleItemTooltips);
+        hash.Add(RestyleKeyHints);
+        hash.Add(ReplaceIngameError);
+        hash.Add(ReplaceIngameDiscovery);
+        if (HotbarIncompatibleMods is not null)
+        {
+            foreach (string id in HotbarIncompatibleMods)
+            {
+                hash.Add(id, StringComparer.Ordinal);
+            }
+        }
+        return hash.ToHashCode();
+    }
+
+    private static bool SameList(IReadOnlyList<string>? a, IReadOnlyList<string>? b)
+    {
+        if (ReferenceEquals(a, b))
+        {
+            return true;
+        }
+        if (a is null || b is null || a.Count != b.Count)
+        {
+            return false;
+        }
+        for (int i = 0; i < a.Count; i++)
+        {
+            if (!string.Equals(a[i], b[i], StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+}
+
+/// <summary>The outcome of reading the vanilla-replacement config.</summary>
+/// <param name="Config">The sanitised settings (defaults for anything missing or invalid).</param>
+/// <param name="NeedsRewrite">
+/// True when the file parsed but lacks known switch keys (e.g. written by an older version): the host may rewrite it
+/// with <see cref="UixVanillaUiConfigJson.Serialize"/> so every switch is visible. False for a malformed file (left
+/// for the user to fix) and for a complete one. The optional <see cref="UixVanillaUiConfigJson.HotbarIncompatibleModsKey"/>
+/// does not count as missing.
+/// </param>
+/// <param name="Warnings">Non-fatal problems: malformed JSON, invalid values, unknown or duplicate keys.</param>
+public sealed record UixVanillaUiConfigResult(UixVanillaUiConfig Config, bool NeedsRewrite, IReadOnlyList<string> Warnings)
+{
+    /// <summary>
+    /// True when the file parsed but lacks some <see cref="UixVanillaUiConfigJson.RestyleKeys"/> (written before the global
+    /// restyle existed). Kept apart from <see cref="NeedsRewrite"/> (which covers the replacement switches only); the host
+    /// rewrites the file when either is set so every switch becomes visible.
+    /// </summary>
+    public bool MissingRestyleKeys { get; init; }
+
+    /// <summary>
+    /// True when the file parsed but lacks some <see cref="UixVanillaUiConfigJson.HudKeys"/> (written before the HUD replacements
+    /// existed). Independent of the other flags; the host rewrites the file when any flag is set.
+    /// </summary>
+    public bool MissingHudKeys { get; init; }
+}
+
+/// <summary>
+/// Reads and writes <see cref="UixVanillaUiConfig"/>. Lenient: comments and trailing commas are allowed, key names
+/// are matched case-insensitively (a key given more than once keeps its first value, with a warning),
+/// <c>"true"</c> / <c>"false"</c> strings are accepted (with a warning), and any other invalid value keeps that
+/// setting's default (with a warning). It never throws for bad input.
+/// </summary>
+public static class UixVanillaUiConfigJson
+{
+    public const string ReplaceContainerDialogKey = nameof(UixVanillaUiConfig.ReplaceContainerDialog);
+    public const string ReplaceHotbarKey = nameof(UixVanillaUiConfig.ReplaceHotbar);
+    public const string ReplaceWaypointDialogsKey = nameof(UixVanillaUiConfig.ReplaceWaypointDialogs);
+    public const string ReplaceWorldMapFrameKey = nameof(UixVanillaUiConfig.ReplaceWorldMapFrame);
+    public const string ReplaceTitleBarMovableMenuKey = nameof(UixVanillaUiConfig.ReplaceTitleBarMovableMenu);
+    public const string ReplaceMachineDialogsKey = nameof(UixVanillaUiConfig.ReplaceMachineDialogs);
+    public const string ReplaceSelectorDialogsKey = nameof(UixVanillaUiConfig.ReplaceSelectorDialogs);
+    public const string ReplaceInventoryDialogKey = nameof(UixVanillaUiConfig.ReplaceInventoryDialog);
+    public const string ReplaceCharacterDialogKey = nameof(UixVanillaUiConfig.ReplaceCharacterDialog);
+    public const string ReplaceDeathScreenKey = nameof(UixVanillaUiConfig.ReplaceDeathScreen);
+    public const string ReplaceCharacterStatsPanelKey = nameof(UixVanillaUiConfig.ReplaceCharacterStatsPanel);
+    public const string ReplaceSettingsWindowKey = nameof(UixVanillaUiConfig.ReplaceSettingsWindow);
+    public const string ReplaceTextInputDialogsKey = nameof(UixVanillaUiConfig.ReplaceTextInputDialogs);
+    public const string ReplaceBookDialogsKey = nameof(UixVanillaUiConfig.ReplaceBookDialogs);
+    public const string ReplaceJournalDialogKey = nameof(UixVanillaUiConfig.ReplaceJournalDialog);
+    public const string ReplaceConfirmDialogKey = nameof(UixVanillaUiConfig.ReplaceConfirmDialog);
+    public const string ReplaceHandbookDialogKey = nameof(UixVanillaUiConfig.ReplaceHandbookDialog);
+    public const string ReplaceCharacterCreationKey = nameof(UixVanillaUiConfig.ReplaceCharacterCreation);
+    public const string ReplaceNpcDialogueKey = nameof(UixVanillaUiConfig.ReplaceNpcDialogue);
+    public const string ReplaceSystemDialogsKey = nameof(UixVanillaUiConfig.ReplaceSystemDialogs);
+    public const string RestyleScrollbarsKey = nameof(UixVanillaUiConfig.RestyleScrollbars);
+    public const string RestyleSlotTintsKey = nameof(UixVanillaUiConfig.RestyleSlotTints);
+    public const string RestyleInsetsKey = nameof(UixVanillaUiConfig.RestyleInsets);
+    public const string RestyleSwitchesKey = nameof(UixVanillaUiConfig.RestyleSwitches);
+    public const string RestyleDialogBackgroundsKey = nameof(UixVanillaUiConfig.RestyleDialogBackgrounds);
+    public const string RestyleGameOverlaysKey = nameof(UixVanillaUiConfig.RestyleGameOverlays);
+    public const string RestyleStatbarsKey = nameof(UixVanillaUiConfig.RestyleStatbars);
+    public const string RestyleItemTooltipsKey = nameof(UixVanillaUiConfig.RestyleItemTooltips);
+    public const string RestyleKeyHintsKey = nameof(UixVanillaUiConfig.RestyleKeyHints);
+    public const string ReplaceIngameErrorKey = nameof(UixVanillaUiConfig.ReplaceIngameError);
+    public const string ReplaceIngameDiscoveryKey = nameof(UixVanillaUiConfig.ReplaceIngameDiscovery);
+
+    /// <summary>Optional list setting (not in <see cref="Keys"/>; missing does not request a rewrite).</summary>
+    public const string HotbarIncompatibleModsKey = nameof(UixVanillaUiConfig.HotbarIncompatibleMods);
+
+    /// <summary>The known switch keys, in file order.</summary>
+    public static IReadOnlyList<string> Keys { get; } = new[]
+    {
+        ReplaceContainerDialogKey, ReplaceHotbarKey, ReplaceWaypointDialogsKey, ReplaceWorldMapFrameKey, ReplaceTitleBarMovableMenuKey,
+        ReplaceMachineDialogsKey, ReplaceSelectorDialogsKey, ReplaceInventoryDialogKey, ReplaceCharacterDialogKey, ReplaceDeathScreenKey,
+        ReplaceCharacterStatsPanelKey, ReplaceSettingsWindowKey, ReplaceTextInputDialogsKey, ReplaceBookDialogsKey, ReplaceJournalDialogKey,
+        ReplaceConfirmDialogKey, ReplaceHandbookDialogKey, ReplaceCharacterCreationKey, ReplaceNpcDialogueKey, ReplaceSystemDialogsKey,
+    };
+
+    /// <summary>
+    /// The global restyle switches (tier B), in file order after <see cref="Keys"/>. Read and written like the replacement
+    /// switches; a missing one sets <see cref="UixVanillaUiConfigResult.MissingRestyleKeys"/> instead of
+    /// <see cref="UixVanillaUiConfigResult.NeedsRewrite"/>.
+    /// </summary>
+    public static IReadOnlyList<string> RestyleKeys { get; } = new[]
+    {
+        RestyleScrollbarsKey, RestyleSlotTintsKey, RestyleInsetsKey, RestyleSwitchesKey, RestyleDialogBackgroundsKey,
+        RestyleGameOverlaysKey, RestyleStatbarsKey, RestyleItemTooltipsKey, RestyleKeyHintsKey,
+    };
+
+    /// <summary>
+    /// The per-HUD replacement switches (batch 2 HUD), in file order after <see cref="RestyleKeys"/>. Read and written like the
+    /// other switches; a missing one sets <see cref="UixVanillaUiConfigResult.MissingHudKeys"/> only.
+    /// </summary>
+    public static IReadOnlyList<string> HudKeys { get; } = new[]
+    {
+        ReplaceIngameErrorKey, ReplaceIngameDiscoveryKey,
+    };
+
+    private static readonly JsonDocumentOptions DocumentOptions = new()
+    {
+        CommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+    };
+
+    private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
+
+    /// <summary>Parses a config document; null / blank / malformed input gives the defaults (see the result's flags).</summary>
+    public static UixVanillaUiConfigResult Parse(string? json)
+    {
+        var warnings = new List<string>();
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            warnings.Add("The file is empty; using the defaults.");
+            return new UixVanillaUiConfigResult(UixVanillaUiConfig.Default, NeedsRewrite: true, warnings);
+        }
+
+        // JsonDocument (unlike JsonObject) tolerates duplicate property names, so enumeration cannot throw.
+        JsonDocument document;
+        try
+        {
+            document = JsonDocument.Parse(json, DocumentOptions);
+        }
+        catch (Exception ex) when (ex is JsonException or ArgumentException)
+        {
+            warnings.Add($"The file is not valid JSON ({ex.Message}); using the defaults.");
+            return new UixVanillaUiConfigResult(UixVanillaUiConfig.Default, NeedsRewrite: false, warnings);
+        }
+
+        using (document)
+        {
+            JsonElement obj = document.RootElement;
+            if (obj.ValueKind != JsonValueKind.Object)
+            {
+                warnings.Add("The file must contain a JSON object; using the defaults.");
+                return new UixVanillaUiConfigResult(UixVanillaUiConfig.Default, NeedsRewrite: false, warnings);
+            }
+
+            UixVanillaUiConfig defaults = UixVanillaUiConfig.Default;
+            bool missing = false;
+            bool missingRestyle = false;
+            bool missingHud = false;
+
+            bool Find(string key, out JsonElement value)
+            {
+                value = default;
+                bool found = false;
+                bool duplicate = false;
+                foreach (JsonProperty property in obj.EnumerateObject())
+                {
+                    if (!string.Equals(property.Name, key, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+                    if (found)
+                    {
+                        duplicate = true;
+                        break;
+                    }
+                    value = property.Value;
+                    found = true;
+                }
+                if (duplicate)
+                {
+                    warnings.Add($"\"{key}\" is given more than once; using the first value.");
+                }
+                return found;
+            }
+
+            bool Read(string key, bool fallback)
+            {
+                if (!Find(key, out JsonElement node))
+                {
+                    missing = true;
+                    return fallback;
+                }
+                if (TryReadBool(node, out bool value, out bool lenient))
+                {
+                    if (lenient)
+                    {
+                        warnings.Add($"\"{key}\" should be true or false without quotes; read it as {(value ? "true" : "false")}.");
+                    }
+                    return value;
+                }
+                warnings.Add($"\"{key}\" must be true or false; using the default ({(fallback ? "true" : "false")}).");
+                return fallback;
+            }
+
+            bool ReadRestyle(string key, bool fallback)
+            {
+                // A missing restyle key sets missingRestyle (never NeedsRewrite), even when replacement keys are missing too.
+                bool before = missing;
+                missing = false;
+                bool value = Read(key, fallback);
+                if (missing)
+                {
+                    missingRestyle = true;
+                }
+                missing = before;
+                return value;
+            }
+
+            bool ReadHud(string key, bool fallback)
+            {
+                // A missing HUD key sets missingHud only (never NeedsRewrite / MissingRestyleKeys).
+                bool before = missing;
+                missing = false;
+                bool value = Read(key, fallback);
+                if (missing)
+                {
+                    missingHud = true;
+                }
+                missing = before;
+                return value;
+            }
+
+            IReadOnlyList<string> ReadModList(string key, IReadOnlyList<string> fallback)
+            {
+                if (!Find(key, out JsonElement node))
+                {
+                    return fallback;
+                }
+                if (node.ValueKind != JsonValueKind.Array)
+                {
+                    warnings.Add($"\"{key}\" must be a list of mod ids; using the default.");
+                    return fallback;
+                }
+                var ids = new List<string>();
+                bool invalid = false;
+                foreach (JsonElement item in node.EnumerateArray())
+                {
+                    if (item.ValueKind != JsonValueKind.String)
+                    {
+                        invalid = true;
+                        continue;
+                    }
+                    string? id = SanitizeModId(item.GetString());
+                    if (id is null)
+                    {
+                        invalid = true;
+                        continue;
+                    }
+                    if (!ids.Contains(id))
+                    {
+                        ids.Add(id);
+                    }
+                }
+                if (invalid)
+                {
+                    warnings.Add($"\"{key}\" contains entries that are not mod ids; they are ignored.");
+                }
+                return ids.AsReadOnly();
+            }
+
+            var config = new UixVanillaUiConfig
+            {
+                ReplaceContainerDialog = Read(ReplaceContainerDialogKey, defaults.ReplaceContainerDialog),
+                ReplaceHotbar = Read(ReplaceHotbarKey, defaults.ReplaceHotbar),
+                ReplaceWaypointDialogs = Read(ReplaceWaypointDialogsKey, defaults.ReplaceWaypointDialogs),
+                ReplaceWorldMapFrame = Read(ReplaceWorldMapFrameKey, defaults.ReplaceWorldMapFrame),
+                ReplaceTitleBarMovableMenu = Read(ReplaceTitleBarMovableMenuKey, defaults.ReplaceTitleBarMovableMenu),
+                ReplaceMachineDialogs = Read(ReplaceMachineDialogsKey, defaults.ReplaceMachineDialogs),
+                ReplaceSelectorDialogs = Read(ReplaceSelectorDialogsKey, defaults.ReplaceSelectorDialogs),
+                ReplaceInventoryDialog = Read(ReplaceInventoryDialogKey, defaults.ReplaceInventoryDialog),
+                ReplaceCharacterDialog = Read(ReplaceCharacterDialogKey, defaults.ReplaceCharacterDialog),
+                ReplaceDeathScreen = Read(ReplaceDeathScreenKey, defaults.ReplaceDeathScreen),
+                ReplaceCharacterStatsPanel = Read(ReplaceCharacterStatsPanelKey, defaults.ReplaceCharacterStatsPanel),
+                ReplaceSettingsWindow = Read(ReplaceSettingsWindowKey, defaults.ReplaceSettingsWindow),
+                ReplaceTextInputDialogs = Read(ReplaceTextInputDialogsKey, defaults.ReplaceTextInputDialogs),
+                ReplaceBookDialogs = Read(ReplaceBookDialogsKey, defaults.ReplaceBookDialogs),
+                ReplaceJournalDialog = Read(ReplaceJournalDialogKey, defaults.ReplaceJournalDialog),
+                ReplaceConfirmDialog = Read(ReplaceConfirmDialogKey, defaults.ReplaceConfirmDialog),
+                ReplaceHandbookDialog = Read(ReplaceHandbookDialogKey, defaults.ReplaceHandbookDialog),
+                ReplaceCharacterCreation = Read(ReplaceCharacterCreationKey, defaults.ReplaceCharacterCreation),
+                ReplaceNpcDialogue = Read(ReplaceNpcDialogueKey, defaults.ReplaceNpcDialogue),
+                ReplaceSystemDialogs = Read(ReplaceSystemDialogsKey, defaults.ReplaceSystemDialogs),
+                RestyleScrollbars = ReadRestyle(RestyleScrollbarsKey, defaults.RestyleScrollbars),
+                RestyleSlotTints = ReadRestyle(RestyleSlotTintsKey, defaults.RestyleSlotTints),
+                RestyleInsets = ReadRestyle(RestyleInsetsKey, defaults.RestyleInsets),
+                RestyleSwitches = ReadRestyle(RestyleSwitchesKey, defaults.RestyleSwitches),
+                RestyleDialogBackgrounds = ReadRestyle(RestyleDialogBackgroundsKey, defaults.RestyleDialogBackgrounds),
+                RestyleGameOverlays = ReadRestyle(RestyleGameOverlaysKey, defaults.RestyleGameOverlays),
+                RestyleStatbars = ReadRestyle(RestyleStatbarsKey, defaults.RestyleStatbars),
+                RestyleItemTooltips = ReadRestyle(RestyleItemTooltipsKey, defaults.RestyleItemTooltips),
+                RestyleKeyHints = ReadRestyle(RestyleKeyHintsKey, defaults.RestyleKeyHints),
+                ReplaceIngameError = ReadHud(ReplaceIngameErrorKey, defaults.ReplaceIngameError),
+                ReplaceIngameDiscovery = ReadHud(ReplaceIngameDiscoveryKey, defaults.ReplaceIngameDiscovery),
+                HotbarIncompatibleMods = ReadModList(HotbarIncompatibleModsKey, defaults.HotbarIncompatibleMods),
+            };
+
+            foreach (JsonProperty property in obj.EnumerateObject())
+            {
+                if (!IsKnownKey(property.Name))
+                {
+                    warnings.Add($"Unknown setting \"{property.Name}\" is ignored.");
+                }
+            }
+            return new UixVanillaUiConfigResult(config, missing, warnings) { MissingRestyleKeys = missingRestyle, MissingHudKeys = missingHud };
+        }
+    }
+
+    /// <summary>The file text for <paramref name="config"/> (indented, every key).</summary>
+    public static string Serialize(UixVanillaUiConfig config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        // Same normalisation as Parse: sanitised, blanks dropped, duplicates (case-insensitive) removed, first wins.
+        var mods = new JsonArray();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string id in config.HotbarIncompatibleMods ?? UixVanillaUiConfig.DefaultHotbarIncompatibleMods)
+        {
+            if (SanitizeModId(id) is { } clean && seen.Add(clean))
+            {
+                mods.Add(clean);
+            }
+        }
+        var obj = new JsonObject
+        {
+            [ReplaceContainerDialogKey] = config.ReplaceContainerDialog,
+            [ReplaceHotbarKey] = config.ReplaceHotbar,
+            [ReplaceWaypointDialogsKey] = config.ReplaceWaypointDialogs,
+            [ReplaceWorldMapFrameKey] = config.ReplaceWorldMapFrame,
+            [ReplaceTitleBarMovableMenuKey] = config.ReplaceTitleBarMovableMenu,
+            [ReplaceMachineDialogsKey] = config.ReplaceMachineDialogs,
+            [ReplaceSelectorDialogsKey] = config.ReplaceSelectorDialogs,
+            [ReplaceInventoryDialogKey] = config.ReplaceInventoryDialog,
+            [ReplaceCharacterDialogKey] = config.ReplaceCharacterDialog,
+            [ReplaceDeathScreenKey] = config.ReplaceDeathScreen,
+            [ReplaceCharacterStatsPanelKey] = config.ReplaceCharacterStatsPanel,
+            [ReplaceSettingsWindowKey] = config.ReplaceSettingsWindow,
+            [ReplaceTextInputDialogsKey] = config.ReplaceTextInputDialogs,
+            [ReplaceBookDialogsKey] = config.ReplaceBookDialogs,
+            [ReplaceJournalDialogKey] = config.ReplaceJournalDialog,
+            [ReplaceConfirmDialogKey] = config.ReplaceConfirmDialog,
+            [ReplaceHandbookDialogKey] = config.ReplaceHandbookDialog,
+            [ReplaceCharacterCreationKey] = config.ReplaceCharacterCreation,
+            [ReplaceNpcDialogueKey] = config.ReplaceNpcDialogue,
+            [ReplaceSystemDialogsKey] = config.ReplaceSystemDialogs,
+            [RestyleScrollbarsKey] = config.RestyleScrollbars,
+            [RestyleSlotTintsKey] = config.RestyleSlotTints,
+            [RestyleInsetsKey] = config.RestyleInsets,
+            [RestyleSwitchesKey] = config.RestyleSwitches,
+            [RestyleDialogBackgroundsKey] = config.RestyleDialogBackgrounds,
+            [RestyleGameOverlaysKey] = config.RestyleGameOverlays,
+            [RestyleStatbarsKey] = config.RestyleStatbars,
+            [RestyleItemTooltipsKey] = config.RestyleItemTooltips,
+            [RestyleKeyHintsKey] = config.RestyleKeyHints,
+            [ReplaceIngameErrorKey] = config.ReplaceIngameError,
+            [ReplaceIngameDiscoveryKey] = config.ReplaceIngameDiscovery,
+            [HotbarIncompatibleModsKey] = mods,
+        };
+        return obj.ToJsonString(WriteOptions);
+    }
+
+    /// <summary>Whether <paramref name="key"/> names a known setting (case-insensitive).</summary>
+    public static bool IsKnownKey(string? key)
+    {
+        if (key is null)
+        {
+            return false;
+        }
+        foreach (string known in Keys)
+        {
+            if (string.Equals(known, key, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+        foreach (string known in RestyleKeys)
+        {
+            if (string.Equals(known, key, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+        foreach (string known in HudKeys)
+        {
+            if (string.Equals(known, key, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+        return string.Equals(HotbarIncompatibleModsKey, key, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>A mod id trimmed and lower-cased; null when blank.</summary>
+    public static string? SanitizeModId(string? id)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            return null;
+        }
+        return id.Trim().ToLowerInvariant();
+    }
+
+    private static bool TryReadBool(JsonElement node, out bool value, out bool lenient)
+    {
+        value = false;
+        lenient = false;
+        switch (node.ValueKind)
+        {
+            case JsonValueKind.True:
+                value = true;
+                return true;
+            case JsonValueKind.False:
+                value = false;
+                return true;
+            case JsonValueKind.String when bool.TryParse(node.GetString()?.Trim(), out bool parsed):
+                value = parsed;
+                lenient = true;
+                return true;
+            default:
+                return false;
+        }
+    }
+}

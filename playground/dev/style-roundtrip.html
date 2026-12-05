@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>BetterUIX dev: style export round-trip</title>
+  <!--
+    DEV ONLY (not linked from the playground). Exports every built-in control style the playground mirrors from C#
+    (button.* variants, card, card.raised) with the real exporter, renders each exported state back to CSS through
+    specToCss (the exporter's C#-mirror preview path) and places original and re-render side by side for a pixel diff.
+    Open: http://localhost:5174/playground/dev/style-roundtrip.html?theme=<preset id>  (default | ember-ash | ...)
+    Batch run (fixtures + screenshots + diff table): node --experimental-websocket playground/dev/style-roundtrip.mjs
+  -->
+  <link rel="stylesheet" href="../css/fonts.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/controls.css">
+  <style>
+    html, body { height: auto; overflow: visible; }
+    body { display: block; padding: 16px; background: var(--rt-backdrop, #8c8c94); }
+    .rt-head { font: 14px/1.4 system-ui, sans-serif; color: #111; margin: 0 0 12px; }
+    .rt-grid { display: grid; grid-template-columns: 150px repeat(4, auto); gap: 8px 24px; align-items: start; }
+    .rt-label { font: 12px/1.3 system-ui, sans-serif; color: #111; padding-top: 8px; }
+    .rt-colhead { font: 12px/1.3 system-ui, sans-serif; color: #111; font-weight: 600; }
+    .rt-pair { display: flex; gap: 0; }
+    .rt-cell { position: relative; flex: none; overflow: hidden; }
+    .rt-cell > * { position: absolute; left: var(--rt-m); top: var(--rt-m); margin: 0; }
+    .rt-source { position: absolute; left: -10000px; top: 0; }
+    .rt-freeze *, .rt-freeze *::before, .rt-freeze *::after { transition: none !important; animation: none !important; }
+  </style>
+  <script type="module" src="style-roundtrip.js"></script>
+</head>
+<body class="rt-freeze">
+  <p class="rt-head" id="rt-head">Loading…</p>
+  <div class="rt-grid" id="rt-grid"></div>
+  <div class="rt-source" id="rt-source"></div>
+</body>
+</html>

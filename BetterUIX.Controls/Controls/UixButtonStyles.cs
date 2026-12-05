@@ -62,7 +62,19 @@ public static class UixButtonStyles
         };
     }
 
-    /// <summary>Solid accent button with a subtle top-to-bottom sheen; lighter on hover, darker and pressed-in when active.</summary>
+    /// <summary>
+    /// Hover direction for a filled control: true (darken the fill) when the text is lighter than the fill, since
+    /// lightening the fill would then cut the text contrast (light text on a red danger button); false (lighten, the
+    /// classic hover) when the text is darker. Compares WCAG relative luminance; mirrored by the playground's
+    /// <c>hoverDarkens</c> in theme.js.
+    /// </summary>
+    public static bool HoverDarkens(UixColor fill, UixColor text) => text.RelativeLuminance() > fill.RelativeLuminance();
+
+    /// <summary>
+    /// Solid accent button with a subtle top-to-bottom sheen; darker and pressed-in when active. Hover shifts the fill
+    /// away from the text colour (<see cref="HoverDarkens"/>): lighter (white 16% top to 2% bottom) under dark text,
+    /// darker (black 2% top to 16% bottom, the mirror image, keeping the lighter top edge) under light text.
+    /// </summary>
     private static UixStateStyles Filled(UixColor fill, UixColor text)
     {
         UixVisual normal = new UixVisual
@@ -71,7 +83,9 @@ public static class UixButtonStyles
             Elevation = 1f,
         }.WithGradient(fill.Lighten(0.08f), fill.Darken(0.06f));
 
-        UixVisual hover = normal.WithGradient(fill.Lighten(0.16f), fill.Lighten(0.02f)) with { Elevation = 2f };
+        UixVisual hover = (HoverDarkens(fill, text)
+            ? normal.WithGradient(fill.Darken(0.02f), fill.Darken(0.16f))
+            : normal.WithGradient(fill.Lighten(0.16f), fill.Lighten(0.02f))) with { Elevation = 2f };
         UixVisual active = normal.WithGradient(fill.Darken(0.12f), fill.Darken(0.04f)) with { Elevation = 0f, OffsetY = 1f };
         UixVisual disabled = normal with { Elevation = 0f, Opacity = 0.5f };
         return new UixStateStyles(normal, hover, active, disabled);

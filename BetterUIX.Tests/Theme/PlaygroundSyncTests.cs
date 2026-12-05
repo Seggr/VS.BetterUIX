@@ -60,4 +60,35 @@ public class PlaygroundSyncTests
 
         Assert.Equal(fileText, roundTripped);
     }
+
+    private static string ReadPlaygroundFile(params string[] relative)
+    {
+        string path = Path.Combine(FindRepoRoot(), Path.Combine(relative));
+        Assert.True(File.Exists(path), $"Missing playground file at '{path}'.");
+        return Normalize(File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void EmberAshPreset_EmbeddedJson_EqualsPlaygroundFile()
+    {
+        string file = ReadPlaygroundFile("playground", "themes", "ember-ash.json");
+        Assert.Equal(file, Normalize(UixThemePresets.EmberAsh.Json));
+    }
+
+    [Fact]
+    public void EmberAshPreset_SerializedTheme_EqualsPlaygroundFile()
+    {
+        // The parsed preset must re-serialise to the exact playground bytes, i.e. the file uses the
+        // serializer's canonical format and every token survives the round trip.
+        string file = ReadPlaygroundFile("playground", "themes", "ember-ash.json");
+        Assert.Equal(file, Normalize(UixThemeJson.Serialize(UixThemePresets.EmberAsh.Theme)));
+    }
+
+    [Fact]
+    public void DefaultPreset_JsonAndSerializedTheme_EqualPlaygroundDefaultFile()
+    {
+        string file = ReadPlaygroundTheme();
+        Assert.Equal(file, Normalize(UixThemePresets.Default.Json));
+        Assert.Equal(file, Normalize(UixThemeJson.Serialize(UixThemePresets.Default.Theme)));
+    }
 }

@@ -1,0 +1,314 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using BetterUIX.Controls.Vanilla;
+using HarmonyLib;
+using Vintagestory.API.Client;
+using Vintagestory.API.Common;
+
+namespace BetterUIX.Vanilla;
+
+/// <summary>
+/// Owns the Harmony patches that replace vanilla UI with BetterUIX UI (one patch per replaced piece, each behind a
+/// <see cref="UixVanillaUiConfig"/> switch). Every patch is applied through <see cref="TryPatch"/>: a failure is
+/// logged as a warning and leaves that piece vanilla. All patches use the unique Harmony id <see cref="HarmonyId"/>;
+/// <see cref="Dispose"/> removes only this id's patches from the methods it patched, never other mods' patches.
+/// Static patch code reaches the session through <see cref="Current"/>.
+/// </summary>
+internal sealed class VanillaUiHost : IDisposable
+{
+    public const string HarmonyId = "betteruix.vanilla";
+
+    private readonly List<MethodBase> patchedMethods = new();
+    private readonly List<string> applied = new();
+    private Harmony? harmony;
+    private bool disposed;
+
+    private VanillaUiHost(ICoreClientAPI api, ILogger logger, UixVanillaUiConfig config)
+    {
+        Api = api;
+        Logger = logger;
+        Config = config;
+    }
+
+    /// <summary>The running host, or null outside a client session.</summary>
+    public static VanillaUiHost? Current { get; private set; }
+
+    public ICoreClientAPI Api { get; }
+
+    public ILogger Logger { get; }
+
+    public UixVanillaUiConfig Config { get; }
+
+    /// <summary>Names of the patches that were applied (for logs / diagnostics).</summary>
+    public IReadOnlyList<string> AppliedPatches => applied;
+
+    /// <summary>Creates the host (disposing any previous one), makes it <see cref="Current"/> and applies the enabled patches.</summary>
+    public static VanillaUiHost Start(ICoreClientAPI api, ILogger logger, UixVanillaUiConfig config)
+    {
+        ArgumentNullException.ThrowIfNull(api);
+        ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(config);
+        Current?.Dispose();
+        var host = new VanillaUiHost(api, logger, config);
+        Current = host;
+
+        if (config.ReplaceContainerDialog)
+        {
+            host.TryPatch(ContainerDialogPatch.Name, ContainerDialogPatch.Apply);
+            host.TryPatch(MachineDialogPatch.CreatureName, MachineDialogPatch.ApplyCreature);
+        }
+        if (config.ReplaceHotbar)
+        {
+            string? blocker = HotbarPatch.FindIncompatibleMod(api, config.HotbarIncompatibleMods);
+            if (blocker is not null)
+            {
+                logger.Notification("[BetterUIX] Hotbar replacement skipped: mod '{0}' is enabled (listed in {1} of {2}).",
+                    blocker, UixVanillaUiConfigJson.HotbarIncompatibleModsKey, VanillaUiConfig.FileName);
+            }
+            else
+            {
+                host.TryPatch(HotbarPatch.Name, HotbarPatch.Apply);
+            }
+        }
+        if (config.ReplaceWaypointDialogs)
+        {
+            host.TryPatch(WaypointDialogPatch.AddName, WaypointDialogPatch.ApplyAdd);
+            host.TryPatch(WaypointDialogPatch.EditName, WaypointDialogPatch.ApplyEdit);
+        }
+        if (config.ReplaceWorldMapFrame)
+        {
+            host.TryPatchMany(WorldMapFramePatch.Name, WorldMapFramePatch.Apply);
+            host.TryPatch(WorldMapSizePatch.Name, WorldMapSizePatch.Apply);
+            // The in-map ore filter lives in the sidebar: only with the sidebar.
+            if (host.TryPatchMany(WorldMapSidebarPatch.Name, WorldMapSidebarPatch.Apply))
+            {
+                host.TryPatch(WorldMapProspectingPatch.Name, WorldMapProspectingPatch.Apply);
+            }
+        }
+        if (config.ReplaceTitleBarMovableMenu)
+        {
+            host.TryPatchMany(TitleBarMovablePatch.Name, TitleBarMovablePatch.Apply);
+        }
+        if (config.ReplaceMachineDialogs)
+        {
+            host.TryPatch(MachineDialogPatch.QuernName, MachineDialogPatch.ApplyQuern);
+            host.TryPatch(MachineDialogPatch.BarrelName, MachineDialogPatch.ApplyBarrel);
+            host.TryPatch(MachineDialogPatch.FirepitName, MachineDialogPatch.ApplyFirepit);
+        }
+        if (config.ReplaceSelectorDialogs)
+        {
+            host.TryPatch(SelectorDialogPatch.ToolModeName, SelectorDialogPatch.ApplyToolMode);
+            host.TryPatch(SelectorDialogPatch.RecipeSelectorName, SelectorDialogPatch.ApplyRecipeSelector);
+        }
+        if (config.ReplaceInventoryDialog)
+        {
+            host.TryPatch(CoreWindowPatch.InventoryName, CoreWindowPatch.ApplyInventory);
+        }
+        if (config.ReplaceCharacterDialog)
+        {
+            host.TryPatch(CoreWindowPatch.CharacterName, CoreWindowPatch.ApplyCharacter);
+        }
+        if (config.ReplaceDeathScreen)
+        {
+            host.TryPatch(CoreWindowPatch.DeathScreenName, CoreWindowPatch.ApplyDeathScreen);
+        }
+        if (config.ReplaceCharacterStatsPanel && config.ReplaceCharacterDialog)
+        {
+            // The drawer attaches to the BetterUIX character window: only with it.
+            host.TryPatch(CharacterStatsDrawerPatch.Name, CharacterStatsDrawerPatch.Apply);
+        }
+        if (config.ReplaceSettingsWindow)
+        {
+            // In-game host only (the escape menu); the main-menu settings screen stays vanilla.
+            host.TryPatchMany(SettingsWindowPatch.Name, SettingsWindowPatch.Apply);
+        }
+        if (config.ReplaceTextInputDialogs)
+        {
+            host.TryPatchMany(TextDialogPatch.TextInputName, TextDialogPatch.ApplyTextInput);
+            host.TryPatchMany(TextDialogPatch.SignPostName, TextDialogPatch.ApplySignPost);
+        }
+        if (config.ReplaceBookDialogs)
+        {
+            host.TryPatchMany(TextDialogPatch.ReadonlyBookName, TextDialogPatch.ApplyReadonlyBook);
+            host.TryPatchMany(TextDialogPatch.EditableBookName, TextDialogPatch.ApplyEditableBook);
+        }
+        if (config.ReplaceJournalDialog)
+        {
+            host.TryPatchMany(TextDialogPatch.JournalName, TextDialogPatch.ApplyJournal);
+        }
+        if (config.ReplaceConfirmDialog)
+        {
+            host.TryPatchMany(TextDialogPatch.ConfirmName, TextDialogPatch.ApplyConfirm);
+        }
+        if (config.ReplaceHandbookDialog)
+        {
+            host.TryPatchMany(HandbookDialogPatch.Name, HandbookDialogPatch.Apply);
+        }
+        if (config.ReplaceCharacterCreation)
+        {
+            host.TryPatchMany(CharacterCreationPatch.Name, CharacterCreationPatch.Apply);
+        }
+        if (config.ReplaceNpcDialogue)
+        {
+            host.TryPatchMany(NpcDialoguePatch.Name, NpcDialoguePatch.Apply);
+        }
+        if (config.ReplaceSystemDialogs)
+        {
+            host.TryPatchMany(SystemDialogPatch.FirstLaunchName, SystemDialogPatch.ApplyFirstLaunch);
+            host.TryPatchMany(SystemDialogPatch.StoryGenFailedName, SystemDialogPatch.ApplyStoryGenFailed);
+            host.TryPatchMany(SystemDialogPatch.ConfirmRemappingName, SystemDialogPatch.ApplyConfirmRemapping);
+            host.TryPatchMany(SystemDialogPatch.LogViewerName, SystemDialogPatch.ApplyLogViewer);
+            host.TryPatchMany(SystemDialogPatch.DisconnectedName, SystemDialogPatch.ApplyDisconnected);
+        }
+
+        // Tier B: global restyle of legacy vanilla elements in every unconverted vanilla / mod window (one switch each).
+        if (config.RestyleScrollbars)
+        {
+            host.TryPatchMany(LegacyScrollbarPatch.Name, LegacyScrollbarPatch.Apply);
+        }
+        if (config.RestyleSlotTints)
+        {
+            host.TryPatch(LegacySlotTintPatch.Name, LegacySlotTintPatch.Apply);
+        }
+        if (config.RestyleInsets)
+        {
+            host.TryPatch(LegacyInsetPatch.Name, LegacyInsetPatch.Apply);
+        }
+        if (config.RestyleSwitches)
+        {
+            host.TryPatchMany(LegacySwitchPatch.Name, LegacySwitchPatch.Apply);
+        }
+        if (config.RestyleDialogBackgrounds)
+        {
+            host.TryPatch(LegacyDialogBackgroundPatch.Name, LegacyDialogBackgroundPatch.Apply);
+        }
+        if (config.RestyleGameOverlays)
+        {
+            host.TryPatch(LegacyGameOverlayPatch.Name, LegacyGameOverlayPatch.Apply);
+        }
+        if (config.RestyleStatbars)
+        {
+            host.TryPatch(LegacyStatbarPatch.Name, LegacyStatbarPatch.Apply);
+        }
+        if (config.RestyleItemTooltips)
+        {
+            host.TryPatch(LegacyItemTooltipPatch.Name, LegacyItemTooltipPatch.Apply);
+        }
+        if (config.RestyleKeyHints)
+        {
+            // Two independent pieces: the chips (public API method) and the help-line pills (VintagestoryLib).
+            host.TryPatch(LegacyKeyHintPatch.Name, LegacyKeyHintPatch.Apply);
+            host.TryPatch(LegacyInteractionHelpPatch.Name, LegacyInteractionHelpPatch.Apply);
+        }
+
+        // Per-HUD replacements (batch 2 HUD).
+        if (config.ReplaceIngameError)
+        {
+            host.TryPatch(IngameErrorPatch.Name, IngameErrorPatch.Apply);
+        }
+        if (config.ReplaceIngameDiscovery)
+        {
+            host.TryPatchMany(IngameDiscoveryPatch.Name, IngameDiscoveryPatch.Apply);
+        }
+        return host;
+    }
+
+    /// <summary>
+    /// Applies one patch. <paramref name="apply"/> returns the patched method, or null when it decided not to patch
+    /// (it logs why). Any exception is logged as a warning; that piece of UI then stays vanilla.
+    /// </summary>
+    public bool TryPatch(string name, System.Func<Harmony, ILogger, MethodBase?> apply)
+    {
+        ArgumentNullException.ThrowIfNull(apply);
+        return TryPatchMany(name, (h, log) => apply(h, log) is { } method ? new[] { method } : null);
+    }
+
+    /// <summary>
+    /// Like <see cref="TryPatch"/> for a piece of UI that needs several patched methods: <paramref name="apply"/> returns
+    /// all of them (it must undo its own partial patches before throwing), or null / empty when it decided not to patch.
+    /// </summary>
+    public bool TryPatchMany(string name, System.Func<Harmony, ILogger, IReadOnlyList<MethodBase>?> apply)
+    {
+        ArgumentNullException.ThrowIfNull(apply);
+        if (disposed)
+        {
+            return false;
+        }
+        try
+        {
+            harmony ??= new Harmony(HarmonyId);
+            IReadOnlyList<MethodBase>? originals = apply(harmony, Logger);
+            if (originals is null || originals.Count == 0)
+            {
+                return false;
+            }
+            patchedMethods.AddRange(originals);
+            applied.Add(name);
+            Logger.Notification("[BetterUIX] Vanilla UI patch '{0}' applied ({1}).", name,
+                string.Join(", ", originals.Select(m => m.DeclaringType?.Name + "." + m.Name)));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Logger.Warning("[BetterUIX] Vanilla UI patch '{0}' failed; keeping the vanilla UI: {1}", name, ex);
+            return false;
+        }
+    }
+
+    public void Dispose()
+    {
+        if (disposed)
+        {
+            return;
+        }
+        disposed = true;
+        if (harmony is not null)
+        {
+            foreach (MethodBase method in patchedMethods)
+            {
+                try
+                {
+                    harmony.Unpatch(method, HarmonyPatchType.All, HarmonyId);
+                }
+                catch (Exception ex)
+                {
+                    Logger.Warning("[BetterUIX] Could not remove the vanilla UI patch of {0}.{1}: {2}",
+                        method.DeclaringType?.Name, method.Name, ex.Message);
+                }
+            }
+        }
+        patchedMethods.Clear();
+        applied.Clear();
+        harmony = null;
+        HotbarPatch.Reset();
+        WaypointDialogPatch.Reset();
+        WorldMapFramePatch.Reset();
+        WorldMapSizePatch.Reset();
+        WorldMapSidebarPatch.Reset();
+        WorldMapProspectingPatch.Reset();
+        TitleBarMovablePatch.Reset();
+        MachineDialogPatch.Reset();
+        SelectorDialogPatch.Reset();
+        CoreWindowPatch.Reset();
+        CharacterStatsDrawerPatch.Reset();
+        SettingsWindowPatch.Reset();
+        TextDialogPatch.Reset();
+        HandbookDialogPatch.Reset();
+        CharacterCreationPatch.Reset();
+        NpcDialoguePatch.Reset();
+        SystemDialogPatch.Reset();
+        DialogSizeStore.Reset();
+        LegacyScrollbarPatch.Reset();
+        LegacySwitchPatch.Reset();
+        LegacyStatbarPatch.Reset();
+        IngameErrorPatch.Reset();
+        IngameDiscoveryPatch.Reset();
+        LegacyRestyle.Reset();
+        if (ReferenceEquals(Current, this))
+        {
+            Current = null;
+        }
+    }
+}

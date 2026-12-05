@@ -3,6 +3,7 @@
 
 import * as C from './color.js';
 import { resolveEasing } from './easing.js';
+import { SLOT_GRID, slotStyles } from './inventory.js';
 
 // ---------------------------------------------------------------------------------------------
 // Schema (declaration order == C# property order == System.Text.Json output order)
@@ -268,6 +269,30 @@ export function formatFloat(v) {
   return String(f);
 }
 
+/**
+ * Canonical number text of style colour expressions (UixNumberText.Format): the float32's shortest round-trip digits
+ * as a plain decimal, never exponent form, no trailing zeros, -0 as "0" (0.00001, 0.08, 1, -0.5).
+ */
+export function formatPlainFloat(v) {
+  const f = Math.fround(v);
+  if (!Number.isFinite(f)) throw new RangeError(`Only finite numbers have a canonical text: ${v}`);
+  if (f === 0) return '0';
+  let s = String(f);
+  for (let p = 1; p <= 9; p++) {
+    const t = f.toPrecision(p);
+    if (Math.fround(Number(t)) === f) { s = t; break; }
+  }
+  const m = /^(-?)(\d+)(?:\.(\d*))?(?:e([-+]?\d+))?$/i.exec(s);
+  const digits = m[2] + (m[3] ?? '');
+  const point = m[2].length + Number(m[4] ?? 0);
+  let out = point <= 0 ? `0.${'0'.repeat(-point)}${digits}`
+    : point >= digits.length ? digits + '0'.repeat(point - digits.length)
+      : `${digits.slice(0, point)}.${digits.slice(point)}`;
+  if (out.includes('.')) out = out.replace(/0+$/, '').replace(/\.$/, '');
+  out = out.replace(/^0+(?=\d)/, '');
+  return m[1] + out;
+}
+
 /** Rounds to the nearest float32 and back to its shortest decimal (what the C# float property holds). */
 export const f32 = (v) => Number(formatFloat(v));
 
@@ -392,6 +417,12 @@ export const spaceName = (n) => String(n).replace('.', '-');
 // C#-derived control styles (UixButtonStyles / UixCardStyles), resolved to exact colours
 // ---------------------------------------------------------------------------------------------
 
+/**
+ * Hover direction for a filled control (UixButtonStyles.HoverDarkens): darken the fill when the text is lighter
+ * than it (lightening would cut the text contrast, e.g. light text on red danger), otherwise lighten.
+ */
+export const hoverDarkens = (fill, text) => C.relativeLuminance(text) > C.relativeLuminance(fill);
+
 export function buttonStyles(theme) {
   const c = Object.fromEntries(COLOR_KEYS.map((k) => [k, C.parseHex(theme.colors[k])]));
   const CLEAR = { r: 0, g: 0, b: 0, a: 0 };
@@ -403,7 +434,10 @@ export function buttonStyles(theme) {
     const n = { from: C.lighten(fill, 0.08), to: C.darken(fill, 0.06), border: CLEAR, text, elev: 1, y: 0, opacity: 1 };
     return {
       n,
-      h: { ...n, from: C.lighten(fill, 0.16), to: C.lighten(fill, 0.02), elev: 2 },
+      // Hover shifts away from the text colour; the darkening gradient mirrors the lightening one (lighter top kept).
+      h: hoverDarkens(fill, text)
+        ? { ...n, from: C.darken(fill, 0.02), to: C.darken(fill, 0.16), elev: 2 }
+        : { ...n, from: C.lighten(fill, 0.16), to: C.lighten(fill, 0.02), elev: 2 },
       a: { ...n, from: C.darken(fill, 0.12), to: C.darken(fill, 0.04), elev: 0, y: 1 },
       d: { ...n, elev: 0, opacity: 0.5 },
     };
@@ -527,6 +561,17 @@ export function themeToCssVars(theme) {
   v['--uix-card-raised-to'] = card.raised.to;
   v['--uix-card-raised-border'] = card.raised.border;
   v['--uix-card-hover-border'] = card.hoverBorder;
+
+  // Inventory slot frames (UixSlotStyles.Resolve) and slot geometry (UixSlotGridLayout); see js/inventory.js.
+  v['--uix-slot-size'] = `${SLOT_GRID.slotSize}px`;
+  v['--uix-slot-padding'] = `${SLOT_GRID.slotPadding}px`;
+  v['--uix-slot-item'] = `${SLOT_GRID.itemSize}px`;
+  for (const [state, s] of Object.entries(slotStyles(theme))) {
+    v[`--uix-slot-${state}-from`] = s.from;
+    v[`--uix-slot-${state}-to`] = s.to;
+    v[`--uix-slot-${state}-border`] = s.border;
+    v[`--uix-slot-${state}-bw`] = `${s.width}px`;
+  }
   return v;
 }
 

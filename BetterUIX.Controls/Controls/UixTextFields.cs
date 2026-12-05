@@ -512,7 +512,8 @@ public class UixTextArea : UixTextFieldBase
         Action<string>? onChanged = null,
         int maxLength = 0,
         bool showCounter = false,
-        bool enabled = true)
+        bool enabled = true,
+        CairoFont? editorFont = null)
         : base(capi, bounds, placeholder, text, UixFormMetrics.Input(UixInputSize.Md, CurrentTheme).FontSize)
     {
         UixTheme theme = CurrentTheme;
@@ -520,8 +521,8 @@ public class UixTextArea : UixTextFieldBase
         EnsureHeight(bounds, UixFormMetrics.TextAreaMinHeight(theme));
         MaxLength = Math.Max(0, maxLength);
         ShowCounter = showCounter && MaxLength > 0;
-        UixInsets insets = UixInputLayout.TextArea(m.PaddingX, UixFormMetrics.TextAreaPaddingY(theme), TextInset);
-        editor = new UixTextAreaEditor(capi, EditorBounds(bounds, insets), EditorFont(m.FontSize));
+        FitsLinesToHeight = editorFont is null;
+        editor = new UixTextAreaEditor(capi, EditorBounds(bounds, EditorInsets(theme)), editorFont ?? EditorFont(m.FontSize));
         if (MaxLength > 0)
         {
             editor.SetMaxLength(MaxLength);
@@ -535,14 +536,35 @@ public class UixTextArea : UixTextFieldBase
 
     public bool ShowCounter { get; }
 
+    /// <summary>
+    /// The editor is limited to the lines that fit its height (default). False when the area was given its own editor font
+    /// (vanilla text dialogs): the caller sets the editor's line limit itself (e.g. vanilla <c>SetMaxHeight</c>).
+    /// </summary>
+    public bool FitsLinesToHeight { get; }
+
     public override GuiElementEditableTextBase Editor => editor;
 
     public UixTextAreaEditor TextAreaEditor => editor;
+
+    /// <summary>
+    /// The editor's insets inside the field (unscaled, at the current GUI scale): a field of a given editor size is the
+    /// editor size plus these. Lets callers size the field around an editor of an exact width (vanilla wrap widths).
+    /// </summary>
+    public static UixInsets EditorInsets(UixTheme? theme = null)
+    {
+        theme ??= CurrentTheme;
+        UixInputMetrics m = UixFormMetrics.Input(UixInputSize.Md, theme);
+        return UixInputLayout.TextArea(m.PaddingX, UixFormMetrics.TextAreaPaddingY(theme), TextInset);
+    }
 
     protected override void SetEditorEnabled(bool value) => editor.SetEnabledState(value);
 
     protected override void OnCompose()
     {
+        if (!FitsLinesToHeight)
+        {
+            return;
+        }
         double lineHeight = editor.Font.GetFontExtents().Height;
         editor.SetMaxLines(UixInputLayout.MaxVisibleLines(editor.Bounds.InnerHeight, lineHeight));
     }

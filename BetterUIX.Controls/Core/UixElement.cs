@@ -270,8 +270,13 @@ public abstract class UixElement : GuiElement
         if (ring > 0.001f)
         {
             (UixRect shapeRect, float radius) = FocusRingShape(current);
-            runtime.Shapes.Draw(
-                UixFocusRing.Build(shapeRect, radius, FocusRingColor(theme), GuiScale, ring), ZDepth);
+            UixShapeStyle ringStyle = UixFocusRing.Build(shapeRect, radius, FocusRingColor(theme), GuiScale, ring);
+            float cut = FocusRingCut(current);
+            if (cut > 0f)
+            {
+                ringStyle = UixFocusRing.Chamfer(ringStyle, cut, GuiScale);
+            }
+            runtime.Shapes.Draw(ringStyle, ZDepth);
         }
     }
 
@@ -293,6 +298,12 @@ public abstract class UixElement : GuiElement
     /// </summary>
     protected virtual (UixRect Rect, float Radius) FocusRingShape(UixVisual current)
         => (current.Translate(LayoutRect, GuiScale), current.Radius);
+
+    /// <summary>
+    /// Unscaled 45-degree corner cut of the focus-ring shape (chamfered controls such as <c>UixOrnateButton</c>);
+    /// the ring then follows the chamfer instead of the radius. Default 0: a rounded ring.
+    /// </summary>
+    protected virtual float FocusRingCut(UixVisual current) => 0f;
 
     /// <summary>Focus ring colour. Default: the focus-ring token.</summary>
     protected virtual UixColor FocusRingColor(UixTheme theme) => theme.Colors.FocusRing;

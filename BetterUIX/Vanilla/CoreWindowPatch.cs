@@ -1,0 +1,232 @@
+using System;
+using System.Reflection;
+using BetterUIX.Controls.Vanilla;
+using HarmonyLib;
+using Vintagestory.API.Client;
+using Vintagestory.API.Common;
+using Vintagestory.Client.NoObf;
+
+namespace BetterUIX.Vanilla;
+
+/// <summary>The core vanilla windows converted by <see cref="CoreWindowPatch"/>.</summary>
+internal enum CoreWindowKind
+{
+    Inventory,
+    Character,
+    DeathScreen,
+}
+
+/// <summary>
+/// Converts three core vanilla windows (tier C): the survival / guest "Inventory and Crafting" window
+/// (<see cref="GuiDialogInventory"/>, private <c>ComposeSurvivalInvDialog</c>, gated by
+/// <see cref="UixVanillaUiConfig.ReplaceInventoryDialog"/>), the character window (<see cref="GuiDialogCharacter"/>,
+/// <c>ComposeGuis</c>, <see cref="UixVanillaUiConfig.ReplaceCharacterDialog"/>) and the death screen
+/// (<see cref="GuiDialogDead"/>, private <c>ComposeDialog</c>, <see cref="UixVanillaUiConfig.ReplaceDeathScreen"/>).
+/// None of them has a <c>SingleComposer</c>; each keeps vanilla's named composers (and composer keys, so saved positions
+/// keep working) and every element key vanilla reads back.
+/// <para>
+/// Each patch is a REPLACING prefix: it builds the BetterUIX composer(s), mirrors the vanilla method's side effects on the
+/// dialog's private state and returns false. Only the exact vanilla type is converted (mods derive from these dialogs). Any
+/// exception while building is logged (once per window, then as warnings), the instance stays vanilla for the rest of the
+/// session and the prefix returns true so the vanilla method runs (its composer creation disposes anything we created
+/// under the same key). The character window is also left vanilla when another Harmony owner patches <c>ComposeGuis</c>
+/// or <c>ComposeCharacterTab</c>. A BetterUIX theme change recomposes the open converted windows.
+/// </para>
+/// </summary>
+internal static class CoreWindowPatch
+{
+    public const string InventoryName = "inventory dialog";
+    public const string CharacterName = "character dialog";
+    public const string DeathScreenName = "death screen";
+
+    private static readonly VanillaDialogPatchKit<WindowState> Kit =
+        new("window", ThemeRecomposeTiming.NextTick, "betteruix-corewindows-theme", RecomposeOpenWindows);
+
+    /// <summary>Per dialog instance: whether it fell back to vanilla.</summary>
+    private sealed class WindowState : VanillaDialogState
+    {
+    }
+
+    public static MethodBase? ApplyInventory(Harmony harmony, ILogger logger)
+        => Apply(harmony, logger, CoreWindowKind.Inventory, UixInventoryWindow.TargetMethod, UixInventoryWindow.MissingMember(),
+            nameof(InventoryPrefix));
+
+    public static MethodBase? ApplyCharacter(Harmony harmony, ILogger logger)
+        => Apply(harmony, logger, CoreWindowKind.Character, UixCharacterWindow.TargetMethod, UixCharacterWindow.MissingMember(),
+            nameof(CharacterPrefix));
+
+    public static MethodBase? ApplyDeathScreen(Harmony harmony, ILogger logger)
+        => Apply(harmony, logger, CoreWindowKind.DeathScreen, UixDeathScreen.TargetMethod, UixDeathScreen.MissingMember(),
+            nameof(DeathScreenPrefix));
+
+    private static MethodBase? Apply(Harmony harmony, ILogger logger, CoreWindowKind kind, MethodInfo? target, string? missing, string prefix)
+    {
+        if (target is null)
+        {
+            logger.Warning("[BetterUIX] {0}: the vanilla compose method was not found; keeping the vanilla window.", NameOf(kind));
+            return null;
+        }
+        if (missing is not null)
+        {
+            logger.Warning("[BetterUIX] {0}: {1} was not found; keeping the vanilla window.", NameOf(kind), missing);
+            return null;
+        }
+        harmony.Patch(target, prefix: new HarmonyMethod(typeof(CoreWindowPatch), prefix));
+        return target;
+    }
+
+    public static string NameOf(CoreWindowKind kind) => kind switch
+    {
+        CoreWindowKind.Inventory => InventoryName,
+        CoreWindowKind.Character => CharacterName,
+        _ => DeathScreenName,
+    };
+
+    private static bool Enabled(CoreWindowKind kind)
+    {
+        if (VanillaDialogPatchKit.ActiveConfig is not { } config)
+        {
+            return false;
+        }
+        return kind switch
+        {
+            CoreWindowKind.Inventory => config.ReplaceInventoryDialog,
+            CoreWindowKind.Character => config.ReplaceCharacterDialog,
+            _ => config.ReplaceDeathScreen,
+        };
+    }
+
+    /// <summary>The kind of an exact vanilla window type, or null (subclasses and other dialogs).</summary>
+    private static CoreWindowKind? KindOf(GuiDialog dialog)
+    {
+        Type type = dialog.GetType();
+        if (type == typeof(GuiDialogInventory))
+        {
+            return CoreWindowKind.Inventory;
+        }
+        if (type == typeof(GuiDialogCharacter))
+        {
+            return CoreWindowKind.Character;
+        }
+        if (type == typeof(GuiDialogDead))
+        {
+            return CoreWindowKind.DeathScreen;
+        }
+        return null;
+    }
+
+    /// <summary>The state of an exact-type window that should be converted now, or null (run vanilla).</summary>
+    private static WindowState? StateFor(GuiDialog dialog, CoreWindowKind kind)
+        => Kit.StateFor(dialog, Enabled(kind) && KindOf(dialog) == kind);
+
+    /// <summary>Replaces <c>GuiDialogInventory.ComposeSurvivalInvDialog</c> (survival and guest; creative never calls it).</summary>
+    public static bool InventoryPrefix(GuiDialogInventory __instance)
+    {
+        if (StateFor(__instance, CoreWindowKind.Inventory) is not { } state)
+        {
+            return true;
+        }
+        ICoreClientAPI capi = VanillaUiHost.Current!.Api;
+        try
+        {
+            UixInventoryWindow.Compose(__instance, capi, ex => VanillaDialogPatchKit.LogElementFailure(InventoryName, ex));
+            Kit.EnsureThemeSubscription();
+            return false;
+        }
+        catch (Exception ex)
+        {
+            Kit.Fail(state, CoreWindowKind.Inventory, InventoryName, ex);
+            return true;
+        }
+    }
+
+    /// <summary>Replaces <c>GuiDialogCharacter.ComposeGuis</c> (exact type, no other Harmony owner on it or the character tab).</summary>
+    public static bool CharacterPrefix(GuiDialogCharacter __instance)
+    {
+        if (StateFor(__instance, CoreWindowKind.Character) is not { } state || HasForeignCharacterPatches())
+        {
+            return true;
+        }
+        ICoreClientAPI capi = VanillaUiHost.Current!.Api;
+        try
+        {
+            UixCharacterWindow.Compose(__instance, capi, ex => VanillaDialogPatchKit.LogElementFailure(CharacterName, ex));
+            Kit.EnsureThemeSubscription();
+        }
+        catch (Exception ex)
+        {
+            Kit.Fail(state, CoreWindowKind.Character, CharacterName, ex);
+            return true;
+        }
+        // Outside the try: the extra panels (environment / stats) are other code; their exceptions behave as in vanilla.
+        UixCharacterWindow.AfterCompose(__instance);
+        return false;
+    }
+
+    /// <summary>Replaces <c>GuiDialogDead.ComposeDialog</c>.</summary>
+    public static bool DeathScreenPrefix(GuiDialogDead __instance)
+    {
+        if (StateFor(__instance, CoreWindowKind.DeathScreen) is not { } state)
+        {
+            return true;
+        }
+        ICoreClientAPI capi = VanillaUiHost.Current!.Api;
+        try
+        {
+            UixDeathScreen.Compose(__instance, capi);
+            Kit.EnsureThemeSubscription();
+            return false;
+        }
+        catch (Exception ex)
+        {
+            Kit.Fail(state, CoreWindowKind.DeathScreen, DeathScreenName, ex);
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Whether a Harmony owner other than <see cref="VanillaUiHost.HarmonyId"/> patches <c>ComposeGuis</c> or
+    /// <c>ComposeCharacterTab</c> (another mod reshaping the character window: leave it vanilla). Checked on the first
+    /// compose (all mods have started by then) and cached for the session; logged once.
+    /// </summary>
+    private static bool HasForeignCharacterPatches()
+        => Kit.HasForeignPatches(CoreWindowKind.Character, CharacterName, "the character window", UixCharacterWindow.TargetMethod,
+            UixCharacterWindow.CharacterTabMethod);
+
+    /// <summary>
+    /// Recomposes the open converted windows (fonts and metrics are baked at compose time), queued to the next main-thread
+    /// tick by <see cref="Kit"/> so the change never runs inside another composer's event loop.
+    /// </summary>
+    private static void RecomposeOpenWindows(ICoreClientAPI capi)
+    {
+        foreach (GuiDialog dialog in VanillaDialogPatchKit.OpenDialogs(capi))
+        {
+            if (KindOf(dialog) is not { } kind || !Enabled(kind) || !Kit.TryGetLive(dialog, out _))
+            {
+                continue;
+            }
+            try
+            {
+                switch (kind)
+                {
+                    case CoreWindowKind.Inventory:
+                        UixInventoryWindow.Recompose((GuiDialogInventory)dialog);
+                        break;
+                    case CoreWindowKind.Character:
+                        UixCharacterWindow.Recompose((GuiDialogCharacter)dialog);
+                        break;
+                    case CoreWindowKind.DeathScreen:
+                        UixDeathScreen.Recompose((GuiDialogDead)dialog);
+                        break;
+                }
+            }
+            catch (Exception ex)
+            {
+                VanillaUiHost.Current?.Logger.Warning("[BetterUIX] Recomposing the {0} after a theme change failed: {1}", NameOf(kind), ex.Message);
+            }
+        }
+    }
+
+    /// <summary>Unsubscribes from the theme, forgets window states and clears the once-per-session flags (host disposal).</summary>
+    public static void Reset() => Kit.Reset();
+}

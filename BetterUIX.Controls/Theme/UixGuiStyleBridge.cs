@@ -1,4 +1,5 @@
 using System;
+using BetterUIX.Controls.Controls;
 using Vintagestory.API.Client;
 
 namespace BetterUIX.Controls.Theme;
@@ -32,6 +33,11 @@ public static class UixGuiStyleBridge
         GuiStyle.DialogHighlightColor = c.Primary.ToDoubles();
         GuiStyle.DialogDefaultTextColor = c.Text.ToDoubles();
         GuiStyle.TitleBarColor = c.SurfaceRaised.WithAlpha(0.6f).ToDoubles();
+        // Vanilla slot grids: dark recessed wells like BetterUIX slots (vanilla: pale parchment squares).
+        GuiStyle.DialogSlotBackColor = UixSlotStyles.VanillaSlotBack(theme).ToDoubles();
+        GuiStyle.DialogSlotFrontColor = UixSlotStyles.VanillaSlotFront(theme).ToDoubles();
+        // Hover / highlight glow around vanilla slots (vanilla: green).
+        GuiStyle.ActiveSlotColor = UixSlotStyles.VanillaActiveSlot(theme).ToDoubles();
 
         GuiStyle.ButtonBackColor = c.Secondary.ToDoubles();
         GuiStyle.ButtonTextColor = c.Text.ToDoubles();
@@ -63,6 +69,9 @@ public sealed class GuiStyleSnapshot
     private double[] dialogHighlightColor = Array.Empty<double>();
     private double[] dialogDefaultTextColor = Array.Empty<double>();
     private double[] titleBarColor = Array.Empty<double>();
+    private double[] dialogSlotBackColor = Array.Empty<double>();
+    private double[] dialogSlotFrontColor = Array.Empty<double>();
+    private double[] activeSlotColor = Array.Empty<double>();
     private double[] buttonBackColor = Array.Empty<double>();
     private double[] buttonTextColor = Array.Empty<double>();
     private double[] activeButtonTextColor = Array.Empty<double>();
@@ -89,6 +98,9 @@ public sealed class GuiStyleSnapshot
         dialogHighlightColor = GuiStyle.DialogHighlightColor,
         dialogDefaultTextColor = GuiStyle.DialogDefaultTextColor,
         titleBarColor = GuiStyle.TitleBarColor,
+        dialogSlotBackColor = GuiStyle.DialogSlotBackColor,
+        dialogSlotFrontColor = GuiStyle.DialogSlotFrontColor,
+        activeSlotColor = GuiStyle.ActiveSlotColor,
         buttonBackColor = GuiStyle.ButtonBackColor,
         buttonTextColor = GuiStyle.ButtonTextColor,
         activeButtonTextColor = GuiStyle.ActiveButtonTextColor,
@@ -114,6 +126,9 @@ public sealed class GuiStyleSnapshot
         GuiStyle.DialogHighlightColor = dialogHighlightColor;
         GuiStyle.DialogDefaultTextColor = dialogDefaultTextColor;
         GuiStyle.TitleBarColor = titleBarColor;
+        GuiStyle.DialogSlotBackColor = dialogSlotBackColor;
+        GuiStyle.DialogSlotFrontColor = dialogSlotFrontColor;
+        GuiStyle.ActiveSlotColor = activeSlotColor;
         GuiStyle.ButtonBackColor = buttonBackColor;
         GuiStyle.ButtonTextColor = buttonTextColor;
         GuiStyle.ActiveButtonTextColor = activeButtonTextColor;

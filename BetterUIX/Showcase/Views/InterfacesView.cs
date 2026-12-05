@@ -1,0 +1,814 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using BetterUIX.Controls.Controls;
+using BetterUIX.Controls.Core;
+using BetterUIX.Controls.Rendering;
+using BetterUIX.Controls.Theme;
+using BetterUIX.Controls.Vanilla;
+using BetterUIX.Vanilla;
+using Vintagestory.API.Client;
+using Vintagestory.API.Common;
+using Vintagestory.API.Config;
+using Vintagestory.API.Util;
+using Sample = BetterUIX.Showcase.Views.InventoryView.SampleItem;
+
+namespace BetterUIX.Showcase.Views;
+
+/// <summary>
+/// The BetterUIX replacement windows (DES-0010 / DES-0011), previewed display-only at the geometry of the real pure layout
+/// classes: the compact frame (<see cref="UixDialogShellLayout"/>, themed title bar with ellipsized title + tooltip and the
+/// Movable switch), the resizable container / creature windows (<see cref="UixSlotGridDialogLayout"/>, drag to resize),
+/// quern / barrel / firepit (<see cref="UixMachineDialogLayout"/>), tool mode / recipe selector
+/// (<see cref="UixSelectorDialogLayout"/>), the core windows (survival inventory <see cref="UixInventoryDialogLayout"/>, character
+/// window <see cref="UixCharacterDialogLayout"/>, death screen <see cref="UixDeathScreenLayout"/>), the waypoint dialogs (<see cref="UixWaypointDialogLayout"/>), the world map
+/// frame with the layer sidebar and ore filter (<see cref="UixMapSidebarLayout"/>) and the hotbar. Items live in
+/// client-only <see cref="DummyInventory"/>s; nothing is sent to the server. Mirrors the playground's "Interfaces" view.
+/// </summary>
+public sealed partial class InterfacesView : IShowcaseView
+{
+    private const double SectionGap = 18;
+    private const double ItemGap = 16;
+
+    /// <summary>The container preview: an ellipsized title, 18 slots opening at 4 x 3 (scrolls), at most 310 high.</summary>
+    private const string ContainerTitle = "Tree Hollow Contents of the Old Oak";
+    private const int ContainerSlots = 18;
+    private const int ContainerColumns = 4;
+    private const int ContainerRows = 3;
+    private const float ReservedHeight = 310f;
+
+    private const int CreatureSlots = 8;
+
+    /// <summary>Tool mode lines (split like vanilla's <c>SkillItem.Linebreak</c>) with stand-in glyphs.</summary>
+    private static readonly (string Name, UixIcon Glyph)[][] ToolModes =
+    {
+        new[] { ("Single voxel", UixIcon.Hammer), ("Two voxels", UixIcon.Pickaxe), ("Four voxels", UixIcon.Axe), ("Eight voxels", UixIcon.Shovel) },
+        new[] { ("Rotate", UixIcon.Refresh), ("Flip", UixIcon.Layers), ("Rename", UixIcon.Edit) },
+    };
+
+    private static readonly (string Name, string Code)[] Recipes =
+    {
+        ("Knife blade", "game:knifeblade-flint"), ("Axe head", "game:axehead-flint"), ("Shovel head", "game:shovelhead-flint"),
+        ("Spear head", "game:spearhead-flint"), ("Arrowhead", "game:arrowhead-flint"), ("Hoe head", "game:hoehead-flint"),
+        ("Scythe head", "game:scythehead-flint"), ("Hammer head", "game:hammerhead-flint"), ("Saw blade", "game:sawblade-flint"),
+    };
+
+    /// <summary>Waypoint colours (sample palette) and the vanilla icon names (drawn with the game's "wp…" icons when registered).</summary>
+    private static readonly string[] WaypointColors =
+    {
+        "#e6194b", "#f58231", "#ffe119", "#bfef45", "#3cb44b", "#42d4f4", "#4363d8", "#911eb4", "#f032e6", "#a9a9a9", "#ffffff", "#000000",
+        "#800000", "#9a6324", "#808000", "#469990", "#000075", "#fabed4", "#ffd8b1", "#fffac8", "#aaffc3", "#dcbeff",
+    };
+
+    private static readonly string[] WaypointIcons =
+    {
+        "circle", "home", "cave", "pick", "rocks", "ruins", "star1", "star2", "trader", "vessel", "bee", "ladder", "spiral",
+    };
+
+    private static readonly string[] OreNames = { "Native copper", "Cassiterite", "Galena" };
+
+    private static readonly (float X, float Y, int Ore)[] OreMarkers =
+    {
+        (300, 60, 1), (340, 95, 1), (420, 70, 2), (470, 120, 3), (250, 200, 2), (520, 220, 1), (380, 255, 3), (210, 120, 1),
+    };
+
+    private const string WaterHex = "#3a6ea5";
+
+    public string Id => "interfaces";
+
+    public string Title => "Interfaces";
+
+    public UixIcon Icon => UixIcon.PanelTop;
+
+    public void Compose(GuiComposer composer, ElementBounds contentBounds, ShowcaseViewContext context)
+    {
+        var t = new ShowcaseText(context.Theme);
+        double width = context.Width;
+        double y = 0;
+
+        // Window shell + resizable slot grid windows.
+        y = t.Header(composer, "Window shell (UixDialogShellLayout)", 0, y, width);
+        y = t.Hint(composer, $"Compact frame: padding {UixDialogShellLayout.Padding}, title bar {UixDialogShellLayout.TitleBarHeight}, content at {UixDialogShellLayout.ContentTop}, inset padding {UixDialogShellLayout.InsetPadding} (vanilla 20 / 31 / 50 / 6).", 0, y, width);
+        y = t.Hint(composer, "Long titles end in … (hover for the full title). Movable switch and close only act on the preview.", 0, y, width);
+        y = t.Hint(composer, "Container / creature: drag the right edge, bottom edge or corner grip; snaps to whole slots.", 0, y, width)
+            + ShowcaseText.HeaderGap;
+        var row = new Flow(composer, t, width, y);
+        float creatureWidth = UixSlotGridDialogLayout.NaturalWidth(UixMachineDialogLayout.CreatureColumns, false);
+        float containerWidth = (float)Math.Max(UixSlotGridDialogLayout.MinWidth, width - creatureWidth - ItemGap);
+        ComposeSlotGridWindow(composer, context, row, "Container (resizable)", ContainerTitle, ContainerInventory(context.Capi),
+            new UixGridSize(ContainerColumns, ContainerRows), containerWidth);
+        ComposeSlotGridWindow(composer, context, row, "Creature contents", "Pack goat", CreatureInventory(context.Capi),
+            UixSlotGridDialogLayout.DefaultSize(CreatureSlots, UixMachineDialogLayout.CreatureColumns, int.MaxValue), creatureWidth);
+        y = row.End() + SectionGap;
+
+        // Machines.
+        y = t.Header(composer, "Machines (UixMachineDialogLayout)", 0, y, width);
+        y = t.Hint(composer, "Quern progress arrow, barrel liquid meter + Seal, firepit fuel flame, cooking arrow and temperatures (gauges loop).", 0, y, width)
+            + ShowcaseText.HeaderGap;
+        row = new Flow(composer, t, width, y);
+        ComposeQuern(composer, context, row);
+        ComposeBarrel(composer, context, row);
+        ComposeFirepit(composer, context, row);
+        y = row.End() + SectionGap;
+
+        // Selectors.
+        y = t.Header(composer, "Selectors (UixSelectorDialogLayout)", 0, y, width);
+        y = t.Hint(composer, "Tool modes (no title bar; hover a mode for its name) and the recipe selector (hover a recipe).", 0, y, width)
+            + ShowcaseText.HeaderGap;
+        row = new Flow(composer, t, width, y);
+        ComposeToolMode(composer, context, row);
+        ComposeRecipeSelector(composer, context, row);
+        y = row.End() + SectionGap;
+
+        // Core windows (batch 4).
+        y = t.Header(composer, "Core windows (UixInventoryDialogLayout / UixCharacterDialogLayout / UixDeathScreenLayout)", 0, y, width);
+        y = t.Hint(composer, "Survival inventory (backpack 6 x 7 visible + scrollbar, crafting grid + output), character window (compact tabs, gear and armour slots, player model well) with its stats drawer open and closed (the tab on the right edge toggles it in game), and the death screen card on its backdrop.", 0, y, width)
+            + ShowcaseText.HeaderGap;
+        row = new Flow(composer, t, width, y);
+        ComposeInventoryWindow(composer, context, row);
+        ComposeCharacterWindow(composer, context, row, drawerOpen: true);
+        ComposeCharacterWindow(composer, context, row, drawerOpen: false);
+        ComposeDeathScreen(composer, context, row, width);
+        y = row.End() + SectionGap;
+
+        // Settings window.
+        y = ComposeSettingsSection(composer, context, t, y, width) + SectionGap;
+
+        // Text dialogs (batch 5).
+        y = ComposeTextDialogsSection(composer, context, t, y, width) + SectionGap;
+
+        // Survival handbook (batch 6a).
+        y = ComposeHandbookSection(composer, context, t, y, width) + SectionGap;
+
+        // Character creation and barber (batch 6b).
+        y = ComposeCharacterCreationSection(composer, context, t, y, width) + SectionGap;
+
+        // NPC dialogue and minor system dialogs (batch 6c).
+        y = ComposeNpcDialogueSection(composer, context, t, y, width) + SectionGap;
+        y = ComposeSystemDialogsSection(composer, context, t, y, width) + SectionGap;
+
+        // Waypoints.
+        y = t.Header(composer, "Waypoints (UixWaypointDialogLayout)", 0, y, width);
+        y = t.Hint(composer, "Add / edit waypoint with real BetterUIX controls; buttons only report the click.", 0, y, width) + ShowcaseText.HeaderGap;
+        row = new Flow(composer, t, width, y);
+        ComposeWaypoint(composer, context, row, edit: false);
+        ComposeWaypoint(composer, context, row, edit: true);
+        y = row.End() + SectionGap;
+
+        // World map.
+        y = t.Header(composer, "World map (UixWorldMapSizing / UixMapSidebarLayout)", 0, y, width);
+        y = t.Hint(composer, "Layer sidebar inside the map: click rows to toggle, the header to collapse; Prospecting shows the ore filter.", 0, y, width)
+            + ShowcaseText.HeaderGap;
+        row = new Flow(composer, t, width, y);
+        ComposeWorldMap(composer, context, row);
+        y = row.End() + SectionGap;
+
+        // Hotbar.
+        y = t.Header(composer, "Hotbar (UixHotbarStyles / UixHotbarLayout)", 0, y, width);
+        y = t.Hint(composer, "Themed panel, offhand, skill-item gap, 10 slots, slot 3 active (backpack slots omitted).", 0, y, width) + ShowcaseText.HeaderGap;
+        (float fit, double barWidth, double barHeight) = ShowcaseHotbarPreview.Measure(width);
+        DummyInventory hotbar = ContainerInventory(context.Capi);
+        ItemSlot?[] hotbarItems = Enumerable.Range(0, UixHotbarLayout.HotbarSlotCount)
+            .Select(i => hotbar[i].Itemstack is not null ? hotbar[i] : null).ToArray();
+        composer.AddInteractiveElement(new ShowcaseHotbarPreview(context.Capi, ElementBounds.Fixed(0, y, barWidth, barHeight), hotbarItems, 2, fit));
+        y += barHeight + SectionGap;
+
+        // Restyled vanilla elements (tier B global restyle).
+        y = t.Header(composer, "Restyled vanilla elements (global restyle, tier B)", 0, y, width);
+        y = t.Hint(composer, "REAL vanilla elements drawn through the RestyleX switches of betteruix-vanilla.json; a switch set to false shows vanilla's look.", 0, y, width);
+        y = t.Hint(composer, "Shaded BG: stroke 5, alpha 0.75. Scrollbars: drag or hover the thumb (it widens). Switches: off, on, disabled, disabled on (click to toggle). Slots: plain, mining bag, sturdy mining bag, quiver and gear colours, tinted 45 % into the themed well.", 0, y, width)
+            + ShowcaseText.HeaderGap;
+        row = new Flow(composer, t, width, y);
+        ComposeLegacyElements(composer, context, row);
+        y = row.End() + SectionGap;
+
+        // HUD (batch 2): tier B restyles of HUD elements + the per-HUD replacements.
+        ComposeHudSection(composer, context, t, y, width);
+    }
+
+    // ---------- Core windows ----------
+
+    /// <summary>Backpack slots of the inventory preview (bag slots excluded): 8 rows, 7 visible, so it scrolls.</summary>
+    private const int BackpackSlots = 48;
+
+    /// <summary>The death screen preview's backdrop (stands in for the screen).</summary>
+    private const double DeathBackdropHeight = 330;
+
+    private static void ComposeInventoryWindow(GuiComposer composer, ShowcaseViewContext context, Flow row)
+    {
+        UixInventoryDialogGeometry g = UixInventoryDialogLayout.Compute(BackpackSlots);
+        DummyInventory backpack = ContainerInventory(context.Capi);
+        DummyInventory crafting = Inventory(context.Capi, UixInventoryDialogLayout.CraftingSlotCount + 1,
+            new Sample(0, "game:flint", false, 1), new Sample(3, "game:stick", false, 1), new Sample(9, "game:knife-generic-flint", false, 1));
+        const float pitch = UixSlotGridDialogLayout.Pitch;
+        var parts = new List<PreviewPart> { new InsetPart(g.Inset) };
+        int visible = Math.Min(g.SlotCount, UixInventoryDialogLayout.Columns * g.VisibleRows);
+        for (int i = 0; i < visible; i++)
+        {
+            parts.Add(new SlotPart(new UixRect(g.Grid.X + i % UixInventoryDialogLayout.Columns * pitch, g.Grid.Y + i / UixInventoryDialogLayout.Columns * pitch,
+                pitch, pitch), i < backpack.Count ? backpack[i] : null));
+        }
+        parts.Add(new ScrollbarPart(g.Scrollbar, g.IsScrollable ? (float)g.VisibleRows / g.Rows : 1f));
+        for (int i = 0; i < UixInventoryDialogLayout.CraftingSlotCount; i++)
+        {
+            parts.Add(new SlotPart(new UixRect(g.CraftingGrid.X + i % UixInventoryDialogLayout.CraftingColumns * pitch,
+                g.CraftingGrid.Y + i / UixInventoryDialogLayout.CraftingColumns * pitch, pitch, pitch), crafting[i]));
+        }
+        parts.Add(new SlotPart(g.OutputSlot, crafting[UixInventoryDialogLayout.OutputSlotId]));
+        parts.Add(new GaugePart(g.CraftingArrow, UixMachineGaugeKind.CraftingArrow, static _ => 0f));
+        (double x, double y) = row.Place("Inventory and Crafting (survival)", g.Width, g.Height);
+        composer.AddInteractiveElement(new ShowcaseWindowPreview(context.Capi, ElementBounds.Fixed(x, y, g.Width, g.Height),
+            L("Inventory and Crafting", "Inventory and Crafting"), g.Width, g.Height, parts, context.ReportClick));
+    }
+
+    private static void ComposeCharacterWindow(GuiComposer composer, ShowcaseViewContext context, Flow row, bool drawerOpen)
+    {
+        UixTheme theme = context.Theme;
+        UixCharacterDialogGeometry g = UixCharacterDialogLayout.Compute(UixCharacterDialogLayout.TabStripHeight, true);
+        UixCharacterStatsDrawerGeometry d = UixCharacterStatsDrawerLayout.Compute(g.Height, DrawerRows.Select(r => r.Kind).ToArray());
+        DummyInventory gear = Inventory(context.Capi, 15,
+            new Sample(1, "game:clothes-upperbody-tailor-shirt-linen", false, 1), new Sample(4, "game:clothes-lowerbody-tailor-trousers-linen", false, 1),
+            new Sample(12, "game:armor-head-chain-copper", false, 1), new Sample(13, "game:armor-body-chain-copper", false, 1));
+        var parts = new List<PreviewPart>();
+        if (g.ShowArmorSlots)
+        {
+            int[] armor = UixCharacterDialogLayout.ArmorSlotIds();
+            parts.Add(new SlotPart(g.ArmorHead, gear[armor[0]]));
+            parts.Add(new SlotPart(g.ArmorBody, gear[armor[1]]));
+            parts.Add(new SlotPart(g.ArmorLegs, gear[armor[2]]));
+        }
+        AddColumn(parts, g.LeftSlots, gear, UixCharacterDialogLayout.LeftSlotIds());
+        parts.Add(new InsetPart(g.Inset));
+        AddColumn(parts, g.RightSlots, gear, UixCharacterDialogLayout.RightSlotIds());
+        float itemWidth = g.Width + (drawerOpen ? d.Width : 0f) + UixCharacterStatsDrawerLayout.ToggleWidth;
+        (double x, double y) = row.Place(drawerOpen ? "Character window + stats drawer (open)" : "Character window (stats drawer closed)",
+            itemWidth, g.Height);
+        composer.AddInteractiveElement(new ShowcaseWindowPreview(context.Capi, ElementBounds.Fixed(x, y, g.Width, g.Height),
+            "Tyron - Commoner", g.Width, g.Height, parts, context.ReportClick));
+        string[] tabNames = { L("charactertab-character", "Character"), L("charactertab-traits", "Traits") };
+        composer.AddUixTabs(tabNames.Select(n => new UixTabItem(n)).ToArray(), 0,
+            i => context.ReportClick($"Character window: tab {tabNames[i]} (preview only)"), At(x, y, g.Tabs), UixTabsVariant.Underline,
+            tabHeight: UixCharacterDialogLayout.TabHeight);
+        AddCentredLabel(composer, theme, "(player model)", x, y, g.Inset with { Y = g.Inset.Y + g.Inset.Height / 2f - 10f, Height = 20f },
+            UixTextSize.Sm, UixLabelTone.Muted);
+
+        Action toggle = () => context.ReportClick($"Character window: stats drawer {(drawerOpen ? "close" : "open")} tab (preview only)");
+        if (!drawerOpen)
+        {
+            composer.AddInteractiveElement(new UixDrawerToggle(context.Capi, At(x, y, UixCharacterStatsDrawerLayout.ToggleRect(g.Width, g.Height)),
+                expanded: false, toggle));
+            return;
+        }
+        ComposeStatsDrawer(composer, context, d, x + g.Width, y, toggle);
+    }
+
+    /// <summary>The preview drawer's rows (labels and sample values like a fresh survival character; bars: value / 1500).</summary>
+    private static readonly (UixStatsDrawerRowKind Kind, string LangKey, string Fallback, string Value)[] DrawerRows =
+    {
+        (UixStatsDrawerRowKind.Header, "playerinfo-nutrition", "Nutrition", ""),
+        (UixStatsDrawerRowKind.Bar, "playerinfo-nutrition-Freeza", "Fruit", "900"),
+        (UixStatsDrawerRowKind.Bar, "playerinfo-nutrition-Vegita", "Vegetables", "420"),
+        (UixStatsDrawerRowKind.Bar, "playerinfo-nutrition-Krillin", "Grain", "1250"),
+        (UixStatsDrawerRowKind.Bar, "playerinfo-nutrition-Cell", "Protein", "260"),
+        (UixStatsDrawerRowKind.Bar, "playerinfo-nutrition-Dairy", "Dairy", "0"),
+        (UixStatsDrawerRowKind.Header, "Physical", "Physical", ""),
+        (UixStatsDrawerRowKind.Value, "Health Points", "Health Points", "12.5 / 15"),
+        (UixStatsDrawerRowKind.Value, "Satiety", "Satiety", "1120 / 1500"),
+        (UixStatsDrawerRowKind.Value, "Body Temperature", "Body Temperature", "37°C"),
+        (UixStatsDrawerRowKind.Value, "Walk speed", "Walk speed", "100%"),
+        (UixStatsDrawerRowKind.Value, "Healing effectivness", "Healing effectiveness", "100%"),
+        (UixStatsDrawerRowKind.Value, "Hunger rate", "Hunger rate", "100%"),
+        (UixStatsDrawerRowKind.Value, "Ranged Accuracy", "Ranged Accuracy", "100%"),
+        (UixStatsDrawerRowKind.Value, "Ranged Charge Speed", "Ranged Charge Speed", "100%"),
+    };
+
+    /// <summary>Max of the preview's nutrition bars (vanilla: max saturation, ticks every max / 10).</summary>
+    private const float DrawerBarMax = 1500f;
+
+    /// <summary>The stats drawer at (x, y) like <c>UixCharacterStatsDrawer</c> composes it (real UixStatbars and the real toggle tab).</summary>
+    private static void ComposeStatsDrawer(GuiComposer composer, ShowcaseViewContext context, UixCharacterStatsDrawerGeometry d, double x, double y,
+        Action toggle)
+    {
+        UixTheme theme = context.Theme;
+        composer.AddInteractiveElement(new ShowcaseWindowPreview(context.Capi, ElementBounds.Fixed(x, y, d.Width, d.Height), null, d.Width, d.Height,
+            Array.Empty<PreviewPart>(), context.ReportClick));
+        float lineHeight = (float)UixLabel.LineHeight(UixTextSize.Sm, null, theme);
+        float textOffset = MathF.Max(0f, MathF.Floor((UixCharacterStatsDrawerLayout.RowHeight - lineHeight) / 2f));
+        double cx = x + d.Viewport.X;
+        double cy = y + d.Viewport.Y;
+        var bars = new List<(UixStatbar Bar, float Value)>();
+        for (int i = 0; i < DrawerRows.Length && i < d.Rows.Count; i++)
+        {
+            (UixStatsDrawerRowKind kind, string langKey, string fallback, string value) = DrawerRows[i];
+            UixStatsDrawerRow r = d.Rows[i];
+            string label = L(langKey, fallback);
+            float labelY = kind == UixStatsDrawerRowKind.Header
+                ? r.Label.Y + MathF.Max(0f, r.Label.Height - UixCharacterStatsDrawerLayout.RowHeight) + textOffset
+                : r.Label.Y + textOffset;
+            composer.AddUixLabel(label, ElementBounds.Fixed(cx + r.Label.X, cy + labelY, r.Label.Width, 0), UixTextSize.Sm,
+                kind == UixStatsDrawerRowKind.Header ? theme.Typography.ButtonWeight : null,
+                kind == UixStatsDrawerRowKind.Header ? UixLabelTone.Default : UixLabelTone.Muted);
+            if (kind == UixStatsDrawerRowKind.Bar)
+            {
+                var bar = new UixStatbar(context.Capi, ElementBounds.Fixed(cx + r.Value.X, cy + r.Value.Y, r.Value.Width, r.Value.Height), GuiStyle.FoodBarColor);
+                composer.AddInteractiveElement(bar);
+                bars.Add((bar, float.Parse(value, System.Globalization.CultureInfo.InvariantCulture)));
+            }
+            else if (kind == UixStatsDrawerRowKind.Value)
+            {
+                composer.AddUixLabel(value, ElementBounds.Fixed(cx + r.Value.X, cy + r.Value.Y + textOffset, r.Value.Width, 0), UixTextSize.Sm);
+            }
+        }
+        composer.AddInteractiveElement(new ShowcaseStatbarValues(context.Capi, bars, DrawerBarMax));
+        composer.AddInteractiveElement(new UixDrawerToggle(context.Capi, At(x, y, d.Toggle), expanded: true, toggle));
+    }
+
+    private static void AddColumn(List<PreviewPart> parts, UixRect column, DummyInventory inventory, int[] slotIds)
+    {
+        for (int i = 0; i < slotIds.Length; i++)
+        {
+            parts.Add(new SlotPart(new UixRect(column.X, column.Y + i * UixSlotGridDialogLayout.Pitch, UixSlotGridDialogLayout.Pitch,
+                UixSlotGridDialogLayout.Pitch), inventory[slotIds[i]]));
+        }
+    }
+
+    /// <summary>The death screen card (3 lives left, multiplayer: Respawn + Rage Quit) centred on a backdrop standing in for the screen.</summary>
+    private static void ComposeDeathScreen(GuiComposer composer, ShowcaseViewContext context, Flow row, double width)
+    {
+        UixTheme theme = context.Theme;
+        const int lives = 3;
+        float scale = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+        double areaWidth = Math.Min(width, 480);
+        string title = Lang.Get(UixDeathScreenLayout.TitleLangKey(UixDeathScreenLayout.TitleKind(lives)), lives);
+        float cardWidth = UixDeathScreenLayout.Width((float)areaWidth);
+        float titleHeight = (float)Math.Ceiling(UixLabel.Measure(title, UixTextSize.Lg, theme.Typography.HeadingWeight,
+            UixDeathScreenLayout.ContentWidth(cardWidth), theme).Height);
+        float lineHeight = (float)Math.Ceiling(UixLabel.LineHeight(UixTextSize.Sm, null, theme));
+        UixDeathScreenGeometry g = UixDeathScreenLayout.Compute(UixDeathScreenLayout.Actions(lives, singleplayer: false), titleHeight, lineHeight,
+            UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height, (float)areaWidth * scale, (float)DeathBackdropHeight * scale, scale);
+
+        (double x, double y) = row.Place("Death screen (3 lives left)", areaWidth, DeathBackdropHeight);
+        composer.AddInteractiveElement(new ShowcaseBackdrop(context.Capi, ElementBounds.Fixed(x, y, areaWidth, DeathBackdropHeight)));
+        double cx = x + Math.Floor((areaWidth - g.Width) / 2);
+        double cy = y + Math.Floor((DeathBackdropHeight - g.Height) / 2 + g.OffsetY);
+        composer.AddInteractiveElement(new ShowcaseWindowPreview(context.Capi, ElementBounds.Fixed(cx, cy, g.Width, g.Height), null, g.Width, g.Height,
+            Array.Empty<PreviewPart>(), context.ReportClick));
+        AddCentredLabel(composer, theme, title, cx, cy, g.Title, UixTextSize.Lg, UixLabelTone.Default, theme.Typography.HeadingWeight);
+        AddCentredLabel(composer, theme, Lang.Get("ingame-minutes-left-for-player-revival", 42), cx, cy, g.Countdown, UixTextSize.Sm, UixLabelTone.Muted);
+        foreach (UixDeathScreenButton button in g.Buttons)
+        {
+            bool respawn = button.Action == UixDeathScreenAction.Respawn;
+            string label = Lang.Get(respawn ? UixDeathScreenLayout.RespawnLangKey(false) : "Rage Quit");
+            AddReportButton(composer, context, label, $"Death screen: {label} (preview only)", cx + button.Rect.X, cy + button.Rect.Y, button.Rect.Width,
+                button.Rect.Height, respawn ? UixButtonVariant.Primary : UixButtonVariant.Outline);
+        }
+    }
+
+    /// <summary>A label centred (horizontally, wrapped to the rect's width) in a layout rect at (x, y).</summary>
+    private static void AddCentredLabel(GuiComposer composer, UixTheme theme, string text, double x, double y, UixRect r, UixTextSize size,
+        UixLabelTone tone, UixFontWeight? weight = null)
+    {
+        (double w, _) = UixLabel.Measure(text, size, weight, r.Width, theme);
+        double width = Math.Min(r.Width, Math.Ceiling(w) + 2);
+        composer.AddUixLabel(text, ElementBounds.Fixed(x + r.X + Math.Max(0, (r.Width - width) / 2), y + r.Y, width, 0), size, weight, tone);
+    }
+
+    // ---------- Restyled vanilla elements ----------
+
+    /// <summary>Vanilla defaults of the restyled elements (not BetterUIX constants): switch square, slot padding, scrollbar width.</summary>
+    private const double VanillaSwitchSize = 30;
+    private const double VanillaSwitchPadding = 4;
+    private const double CompactScrollbarWidth = 10;
+    private const double LegacyHeight = 130;
+    private const double ShadePadding = 8;
+    private const double LegacyInsetWidth = 180;
+    private const double LegacyBarGap = 4;
+    private const double LegacySwitchGap = 12;
+
+    /// <summary>Slot background colours of real vanilla slots (ItemSlot.HexBackgroundColor); null = plain slot.</summary>
+    private static readonly string?[] LegacySlotColors = { null, "#c2ffe8", "#74ffca", "#b3975b", "#5fbed4" };
+
+    /// <summary>The demo switches: initial state, enabled, and the name used in the click report.</summary>
+    private static readonly (bool On, bool Enabled, string Name)[] LegacySwitches =
+    {
+        (false, true, "1 (starts off)"), (true, true, "2 (starts on)"), (false, false, "3 (disabled off)"), (true, false, "4 (disabled on)"),
+    };
+
+    private static void ComposeLegacyElements(GuiComposer composer, ShowcaseViewContext context, Flow row)
+    {
+        ICoreClientAPI capi = context.Capi;
+
+        // Dialog backgrounds (static: hosted so they scroll with the view). Details (stroke 5, alpha 0.75) are in the hint.
+        (double x, double y) = row.Place("AddShadedDialogBG", 200, LegacyHeight);
+        composer.AddInteractiveElement(new ShowcaseStaticHost(capi, ElementBounds.Fixed(x, y, 200, LegacyHeight), ShadePadding,
+            b => new GuiElementDialogBackground(capi, b, withTitlebar: false, strokeWidth: 5, alpha: 0.75f)));
+        (x, y) = row.Place("AddDialogBG (no shade)", 200, LegacyHeight);
+        composer.AddInteractiveElement(new ShowcaseStaticHost(capi, ElementBounds.Fixed(x, y, 200, LegacyHeight), ShadePadding,
+            b => new GuiElementDialogBackground(capi, b, withTitlebar: false, strokeWidth: 0, alpha: 1f) { Shade = false }));
+
+        // Inset + vertical scrollbar, inset + compact scrollbar: each scrollbar right next to its inset.
+        var scrollbars = new List<(GuiElementScrollbar, float, float)>();
+        double full = GuiElementScrollbar.DefaultScrollbarWidth;
+        (x, y) = row.Place("AddInset 0.85 + scrollbar", LegacyInsetWidth + LegacyBarGap + full, LegacyHeight);
+        composer.AddInteractiveElement(new ShowcaseStaticHost(capi, ElementBounds.Fixed(x, y, LegacyInsetWidth, LegacyHeight), 0,
+            b => new GuiElementInset(capi, b, 4, 0.85f)));
+        composer.AddVerticalScrollbar(_ => { }, ElementBounds.Fixed(x + LegacyInsetWidth + LegacyBarGap, y, full, LegacyHeight), "legacy-scrollbar");
+        scrollbars.Add((composer.GetScrollbar("legacy-scrollbar"), (float)LegacyHeight, (float)LegacyHeight * 3f));
+        (x, y) = row.Place("AddInset 0.5 + compact bar", LegacyInsetWidth + LegacyBarGap + CompactScrollbarWidth, LegacyHeight);
+        composer.AddInteractiveElement(new ShowcaseStaticHost(capi, ElementBounds.Fixed(x, y, LegacyInsetWidth, LegacyHeight), 0,
+            b => new GuiElementInset(capi, b, 3, 0.5f)));
+        composer.AddCompactVerticalScrollbar(_ => { }, ElementBounds.Fixed(x + LegacyInsetWidth + LegacyBarGap, y, CompactScrollbarWidth, LegacyHeight),
+            "legacy-compact-scrollbar");
+        scrollbars.Add((composer.GetCompactScrollbar("legacy-compact-scrollbar"), (float)LegacyHeight, (float)LegacyHeight * 2f));
+        composer.AddInteractiveElement(new ShowcaseScrollbarFeeder(capi, scrollbars));
+
+        // Switches: off, on, disabled off, disabled on (vanilla square 30, padding 4). The restyle reads GuiElementSwitch.On
+        // every frame; a click (or Enter / Space while the switch has focus) toggles the enabled ones, as in vanilla.
+        (x, y) = row.Place("AddSwitch (4 states)", LegacySwitches.Length * (VanillaSwitchSize + LegacySwitchGap) - LegacySwitchGap, VanillaSwitchSize);
+        for (int i = 0; i < LegacySwitches.Length; i++)
+        {
+            (bool on, bool enabled, string name) = LegacySwitches[i];
+            string key = "legacy-switch-" + i;
+            composer.AddSwitch(value => context.ReportClick($"Vanilla switch {name}: {(value ? "on" : "off")}"),
+                ElementBounds.Fixed(x + i * (VanillaSwitchSize + LegacySwitchGap), y, VanillaSwitchSize, VanillaSwitchSize), key, VanillaSwitchSize,
+                VanillaSwitchPadding);
+            GuiElementSwitch sw = composer.GetSwitch(key);
+            sw.SetValue(on);
+            sw.Enabled = enabled;
+        }
+
+        // Vanilla slot grid with hex-tinted slots (empty, display only). Vanilla only renders the slots that lie inside the grid's
+        // PARENT bounds (GuiElementItemSlotGridBase.RenderInteractiveElements: SlotBounds.PartiallyInside(Bounds.ParentBounds));
+        // the scroll view's content bounds are one viewport high, so the grid gets its own parent bounds of exactly its size.
+        int count = LegacySlotColors.Length;
+        double slot = GuiElementPassiveItemSlot.unscaledSlotSize;
+        double pitch = slot + GuiElementItemSlotGridBase.unscaledSlotPadding;
+        double gridWidth = count * pitch - GuiElementItemSlotGridBase.unscaledSlotPadding;
+        var inventory = new DummyInventory(capi, count);
+        for (int i = 0; i < count; i++)
+        {
+            inventory[i].HexBackgroundColor = LegacySlotColors[i];
+        }
+        (x, y) = row.Place("AddItemSlotGrid, hex tints", gridWidth, slot);
+        composer.BeginChildElements(ElementBounds.Fixed(x, y, gridWidth, slot))
+            .AddItemSlotGrid(inventory, _ => { }, count, ElementBounds.Fixed(0, 0, gridWidth, slot), "legacy-slotgrid")
+            .EndChildElements();
+        GuiElementItemSlotGrid grid = composer.GetSlotGrid("legacy-slotgrid");
+        grid.CanClickSlot = _ => false;
+        grid.KeyboardControlEnabled = false;
+        GuiElementItemSlotGridBase.UpdateLastSlotGridFlag(composer);
+    }
+
+    // ---------- Windows ----------
+
+    private static void ComposeSlotGridWindow(GuiComposer composer, ShowcaseViewContext context, Flow row, string caption, string title,
+        DummyInventory inventory, UixGridSize start, float reservedWidth)
+    {
+        (double x, double y) = row.Place(caption, reservedWidth, ReservedHeight);
+        composer.AddInteractiveElement(new ShowcaseSlotGridWindow(context.Capi, ElementBounds.Fixed(x, y, reservedWidth, ReservedHeight), title,
+            inventory, start, reservedWidth, ReservedHeight, context.ReportClick));
+    }
+
+    private static void ComposeQuern(GuiComposer composer, ShowcaseViewContext context, Flow row)
+    {
+        UixQuernLayout l = UixMachineDialogLayout.Quern();
+        DummyInventory inv = Inventory(context.Capi, 2, new Sample(0, "game:grain-spelt", false, 16), new Sample(1, "game:flour-spelt", false, 3));
+        (double x, double y) = row.Place("Quern", l.Width, l.Height);
+        var parts = new PreviewPart[]
+        {
+            new GaugePart(l.Progress, UixMachineGaugeKind.ProgressArrow, t => t % 4f / 4f),
+            new SlotPart(l.InputSlot, inv[0]),
+            new SlotPart(l.OutputSlot, inv[1]),
+        };
+        composer.AddInteractiveElement(new ShowcaseWindowPreview(context.Capi, ElementBounds.Fixed(x, y, l.Width, l.Height), L("Quern", "Quern"),
+            l.Width, l.Height, parts, context.ReportClick));
+    }
+
+    private static void ComposeBarrel(GuiComposer composer, ShowcaseViewContext context, Flow row)
+    {
+        UixBarrelLayout l = UixMachineDialogLayout.Barrel();
+        DummyInventory inv = Inventory(context.Capi, 2, new Sample(0, "game:redmeat-raw", false, 4));
+        (double x, double y) = row.Place("Barrel", l.Width, l.Height);
+        // 10 of 50 litres (vanilla formula: stack / items per litre / capacity).
+        float level = UixMachineGauges.LiquidFraction(1000, 100f, UixMachineGauges.LiquidCapacity(50, null));
+        var parts = new PreviewPart[]
+        {
+            new SlotPart(l.InputSlot, inv[0]),
+            new LiquidPart(l.Meter, level, UixColor.FromHex(WaterHex)),
+            new InsetPart(l.ContentPanel),
+        };
+        composer.AddInteractiveElement(new ShowcaseWindowPreview(context.Capi, ElementBounds.Fixed(x, y, l.Width, l.Height), L("Barrel", "Barrel"),
+            l.Width, l.Height, parts, context.ReportClick));
+        composer.AddUixButton(L("barrel-seal", "Seal"), () =>
+        {
+            context.ReportClick("Barrel: Seal (preview only)");
+            return true;
+        }, At(x, y, l.SealButton), UixButtonVariant.Secondary, UixButtonSize.Sm);
+        double line = Math.Ceiling(UixLabel.LineHeight(UixTextSize.Sm, null, context.Theme));
+        composer.AddUixLabel("Contents:", At(x, y, l.ContentText, line), UixTextSize.Sm);
+        composer.AddUixLabel("10 litres of Water", ElementBounds.Fixed(x + l.ContentText.X, y + l.ContentText.Y + line, l.ContentText.Width, 0),
+            UixTextSize.Sm);
+        composer.AddUixLabel("Contents will seal into a recipe after the curing time.",
+            ElementBounds.Fixed(x + l.ContentText.X, y + l.ContentText.Y + 3 * line, l.ContentText.Width, 0), UixTextSize.Sm, tone: UixLabelTone.Muted);
+    }
+
+    private static void ComposeFirepit(GuiComposer composer, ShowcaseViewContext context, Flow row)
+    {
+        UixFirepitLayout l = UixMachineDialogLayout.Firepit(4, true);
+        DummyInventory inv = Inventory(context.Capi, 7,
+            new Sample(0, "game:firewood", false, 6), new Sample(1, "game:claypot-burned", true, 1),
+            new Sample(3, "game:redmeat-raw", false, 1), new Sample(4, "game:vegetable-carrot", false, 1), new Sample(5, "game:vegetable-carrot", false, 1));
+        (double x, double y) = row.Place("Firepit (with a cooking pot)", l.Width, l.Height);
+        var parts = new List<PreviewPart>
+        {
+            new GaugePart(l.Flame, UixMachineGaugeKind.Flame, t => 1f - t % 12f / 12f),
+            new GaugePart(l.Progress, UixMachineGaugeKind.ProgressArrow, t => t % 6f / 6f),
+        };
+        for (int i = 0; i < 4; i++)
+        {
+            parts.Add(new SlotPart(new UixRect(l.CookingSlots.X + i % l.CookingColumns * UixMachineDialogLayout.Pitch,
+                l.CookingSlots.Y + i / l.CookingColumns * UixMachineDialogLayout.Pitch, UixMachineDialogLayout.Pitch, UixMachineDialogLayout.Pitch), inv[3 + i]));
+        }
+        parts.Add(new SlotPart(l.FuelSlot, inv[0]));
+        parts.Add(new SlotPart(l.OreSlot, inv[1]));
+        parts.Add(new SlotPart(l.OutputSlot, inv[2]));
+        composer.AddInteractiveElement(new ShowcaseWindowPreview(context.Capi, ElementBounds.Fixed(x, y, l.Width, l.Height), L("Firepit", "Firepit"),
+            l.Width, l.Height, parts, context.ReportClick));
+        composer.AddUixLabel("Contents: 3 ingredients. Will create 1 serving of Meat stew.", At(x, y, l.OutputText, 0),
+            UixTextSize.Sm);
+        AddCentred(composer, context.Theme, "612°C", x, y, l.OreTemperature);
+        composer.AddUixLabel("740°C", At(x, y, l.FuelTemperature), UixTextSize.Sm, tone: UixLabelTone.Muted);
+    }
+
+    private static void ComposeToolMode(GuiComposer composer, ShowcaseViewContext context, Flow row)
+    {
+        CairoFont nameFont = UixSelectorDialogs.NameFont(context.Theme);
+        float scale = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+        float maxName = ToolModes.SelectMany(line => line).Max(m => (float)(nameFont.GetTextExtents(m.Name).Width / scale));
+        UixToolModeLayout l = UixSelectorDialogLayout.ToolMode(ToolModes.Select(line => line.Length).ToArray(), maxName);
+        var parts = new List<PreviewPart>();
+        for (int k = 0; k < ToolModes.Length; k++)
+        {
+            UixRect line = l.Line(k, ToolModes[k].Length);
+            for (int n = 0; n < ToolModes[k].Length; n++)
+            {
+                parts.Add(new SlotPart(new UixRect(line.X + n * UixSelectorDialogLayout.Pitch, line.Y, UixSelectorDialogLayout.Pitch, UixSelectorDialogLayout.Pitch),
+                    Glyph: ToolModes[k][n].Glyph, Name: ToolModes[k][n].Name));
+            }
+        }
+        parts.Add(new HoverNamePart(l.Name, ToolModes[0][0].Name));
+        (double x, double y) = row.Place("Tool mode", l.Width, l.Height);
+        composer.AddInteractiveElement(new ShowcaseWindowPreview(context.Capi, ElementBounds.Fixed(x, y, l.Width, l.Height), null, l.Width, l.Height,
+            parts, context.ReportClick));
+    }
+
+    private static void ComposeRecipeSelector(GuiComposer composer, ShowcaseViewContext context, Flow row)
+    {
+        UixRecipeSelectorLayout l = UixSelectorDialogLayout.RecipeSelector(Recipes.Length);
+        DummyInventory inv = Inventory(context.Capi, Recipes.Length, Recipes.Select((r, i) => new Sample(i, r.Code, false, 1)).ToArray());
+        var parts = new List<PreviewPart> { new InsetPart(l.Inset) };
+        for (int i = 0; i < Recipes.Length; i++)
+        {
+            parts.Add(new SlotPart(new UixRect(l.Grid.X + i % l.Columns * UixSelectorDialogLayout.Pitch, l.Grid.Y + i / l.Columns * UixSelectorDialogLayout.Pitch,
+                UixSelectorDialogLayout.Pitch, UixSelectorDialogLayout.Pitch), inv[i], Name: Recipes[i].Name));
+        }
+        parts.Add(new HoverNamePart(l.Name, Recipes[0].Name));
+        (double x, double y) = row.Place("Recipe selector", l.Width, l.Height);
+        composer.AddInteractiveElement(new ShowcaseWindowPreview(context.Capi, ElementBounds.Fixed(x, y, l.Width, l.Height), L("Select Recipe", "Select Recipe"),
+            l.Width, l.Height, parts, context.ReportClick));
+        composer.AddUixLabel("Knap a flint stone into the outlined shape.", At(x, y, l.Description, 0), UixTextSize.Sm,
+            tone: UixLabelTone.Muted);
+        composer.AddUixLabel("Requires 1 x Flint", At(x, y, l.Ingredient, 0), UixTextSize.Sm);
+    }
+
+    /// <summary>The waypoint add / edit dialog with the same controls and rows as <c>UixWaypointDialogs.Build</c>.</summary>
+    private static void ComposeWaypoint(GuiComposer composer, ShowcaseViewContext context, Flow row, bool edit)
+    {
+        ICoreClientAPI capi = context.Capi;
+        UixTheme theme = context.Theme;
+        string[] icons = AvailableIcons(capi);
+        int iconCount = Math.Max(1, icons.Length);
+        const double pad = UixWaypointDialogLayout.Padding;
+        const double contentWidth = UixWaypointDialogLayout.ContentWidth;
+        double width = UixWaypointDialogLayout.DialogWidth;
+        double line = UixLabel.LineHeight(UixTextSize.Sm, null, theme);
+        double inputHeight = UixFormMetrics.Input(UixInputSize.Md, theme).Height;
+        double buttonHeight = UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height;
+        double switchRow = Math.Max(UixFormMetrics.SwitchHeight, line);
+        float colorHeight = UixChoiceGrid.MeasureHeight((float)contentWidth, WaypointColors.Length, UixWaypointDialogLayout.ColorCell, UixWaypointDialogLayout.ColorGap);
+        float iconHeight = UixChoiceGrid.MeasureHeight((float)contentWidth, iconCount, UixWaypointDialogLayout.IconCell, UixWaypointDialogLayout.IconGap);
+
+        double ly = UixWaypointDialogLayout.ContentTop;
+        double nameY = ly;
+        ly += inputHeight + UixWaypointDialogLayout.RowGap;
+        double switchY = ly;
+        ly += switchRow + UixWaypointDialogLayout.RowGap;
+        double colorLabelY = ly;
+        ly += line + UixWaypointDialogLayout.LabelGap;
+        double colorY = ly;
+        ly += colorHeight + UixWaypointDialogLayout.RowGap + UixChoiceGrid.RingOffset + 2;
+        double iconLabelY = ly;
+        ly += line + UixWaypointDialogLayout.LabelGap;
+        double iconY = ly;
+        ly += iconHeight + UixWaypointDialogLayout.RowGap + 4;
+        double buttonY = ly;
+        double height = buttonY + buttonHeight + pad;
+
+        string title = edit ? L("Modify waypoint", "Modify waypoint") : L("Add waypoint", "Add waypoint");
+        (double x, double y) = row.Place(edit ? "Edit waypoint" : "Add waypoint", width, height);
+        string Report(string what) => $"{(edit ? "Edit" : "Add")} waypoint: {what} (preview only)";
+
+        composer.AddUixCard(ElementBounds.Fixed(x, y, width, height), elevation: 4f);
+        composer.AddUixButton("", () =>
+        {
+            context.ReportClick(Report("close"));
+            return true;
+        }, ElementBounds.Fixed(x + width - UixWaypointDialogLayout.CloseRightInset - UixWaypointDialogLayout.CloseSize,
+            y + (UixWaypointDialogLayout.TitleBarHeight - 1 - UixWaypointDialogLayout.CloseSize) / 2, UixWaypointDialogLayout.CloseSize,
+            UixWaypointDialogLayout.CloseSize), UixButtonVariant.Ghost, UixButtonSize.Sm, icon: UixIcon.Close);
+        composer.AddInteractiveElement(new UixTitleBar(capi, ElementBounds.Fixed(x, y, width, UixWaypointDialogLayout.TitleBarHeight), title,
+            divider: true, draggable: false));
+
+        composer.AddUixLabel(L("Name", "Name"), ElementBounds.Fixed(x + pad, y + nameY + (inputHeight - line) / 2, UixWaypointDialogLayout.LabelWidth, line),
+            UixTextSize.Sm);
+        composer.AddUixTextInput(ElementBounds.Fixed(x + pad + UixWaypointDialogLayout.LabelWidth, y + nameY, contentWidth - UixWaypointDialogLayout.LabelWidth,
+            inputHeight), edit ? "Copper deposit" : "Home");
+        composer.AddUixSwitch(L("Pinned", "Pinned"), edit, null, ElementBounds.Fixed(x + pad, y + switchY, 0, 0));
+        if (!edit)
+        {
+            composer.AddUixSwitch(L("Suggest saved", "Suggest saved"), true, null, ElementBounds.Fixed(x + pad + contentWidth / 2, y + switchY, 0, 0));
+        }
+
+        composer.AddUixLabel(L("waypoint-color", "Colour"), ElementBounds.Fixed(x + pad, y + colorLabelY, contentWidth, line), UixTextSize.Sm);
+        UixColor[] swatches = WaypointColors.Select(h => UixColor.FromHex(h)).ToArray();
+        composer.AddUixChoiceGrid(ElementBounds.Fixed(x + pad, y + colorY, contentWidth, colorHeight), swatches.Length, UixWaypointDialogLayout.ColorCell,
+            UixWaypointDialogLayout.ColorGap, swatches, selectedIndex: edit ? 1 : 6, onSelected: i => context.ReportClick(Report($"colour {WaypointColors[i]}")));
+
+        composer.AddUixLabel(L("Icon", "Icon"), ElementBounds.Fixed(x + pad, y + iconLabelY, contentWidth, line), UixTextSize.Sm);
+        if (icons.Length > 0)
+        {
+            var white = new double[] { 1, 1, 1, 1 };
+            composer.AddUixChoiceGrid(ElementBounds.Fixed(x + pad, y + iconY, contentWidth, iconHeight), icons.Length, UixWaypointDialogLayout.IconCell,
+                UixWaypointDialogLayout.IconGap, drawGlyph: (i, ctx, gx, gy, size) => capi.Gui.Icons.DrawIcon(ctx, IconKey(icons[i]), gx, gy, size, size, white),
+                selectedIndex: Math.Min(edit ? 3 : 1, icons.Length - 1), onSelected: i => context.ReportClick(Report($"icon {icons[i]}")));
+        }
+        else
+        {
+            composer.AddUixLabel("No waypoint icons registered.", ElementBounds.Fixed(x + pad, y + iconY, contentWidth, line), UixTextSize.Sm,
+                tone: UixLabelTone.Muted);
+        }
+
+        double buttonWidth = UixWaypointDialogLayout.ButtonWidth;
+        AddReportButton(composer, context, L("Cancel", "Cancel"), Report("Cancel"), x + pad, y + buttonY, buttonWidth, buttonHeight, UixButtonVariant.Outline);
+        if (edit)
+        {
+            AddReportButton(composer, context, L("Delete", "Delete"), Report("Delete"), x + pad + (contentWidth - buttonWidth) / 2, y + buttonY, buttonWidth,
+                buttonHeight, UixButtonVariant.Danger);
+        }
+        AddReportButton(composer, context, L("Save", "Save"), Report("Save"), x + pad + contentWidth - buttonWidth, y + buttonY, buttonWidth, buttonHeight,
+            UixButtonVariant.Primary);
+    }
+
+    /// <summary>The world map window: frame chrome around a mock map, the layer sidebar and the real ore filter select.</summary>
+    private static void ComposeWorldMap(GuiComposer composer, ShowcaseViewContext context, Flow row)
+    {
+        UixTheme theme = context.Theme;
+        float scale = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+        int mapWidth = (int)Math.Min(560, context.Width - UixWorldMapSizing.ChromeWidth);
+        var mapSize = new UixMapSize(mapWidth, 300);
+        (double dialogWidth, double dialogHeight) = UixWorldMapSizing.DialogSize(mapSize);
+        var map = new UixRect((float)UixWorldMapSizing.VanillaPadding, (float)(UixWorldMapSizing.VanillaMapTop + UixWorldMapSizing.VanillaPadding),
+            mapSize.Width, mapSize.Height);
+
+        var rows = new List<MapLayerRow>
+        {
+            new("Players", true), new("Creatures", false), new(L("maplayer-waypoints", "Waypoints"), true),
+            new(L("maplayer-prospecting", "Prospecting"), true, hasExtras: true), new("Translocators", false),
+        };
+        string header = L("betteruix:maplayers-title", "Map layers");
+        string extrasTitle = L("maplayer-prospecting", "Prospecting");
+        CairoFont labelFont = UixMapLayerSidebar.LabelFont(theme);
+        double widest = rows.Max(r => UixTextTexture.Measure(r.Name, labelFont).Width / (double)scale);
+        double headerWidth = UixTextTexture.Measure(header, UixMapLayerSidebar.SectionFont(theme)).Width / (double)scale;
+        float panelWidth = (float)UixMapSidebarLayout.Width(widest, headerWidth);
+        double titleHeight = UixMapLayerSidebar.MeasureSectionTitle(extrasTitle, theme);
+        double controlHeight = UixFormMetrics.Input(UixInputSize.Md, theme).Height;
+        double extrasHeight = UixMapSidebarLayout.ExtrasHeight(titleHeight, controlHeight);
+
+        (double x, double y) = row.Place("World map", dialogWidth, dialogHeight);
+        var window = new ShowcaseMapWindow(context.Capi, ElementBounds.Fixed(x, y, dialogWidth, dialogHeight), L("World Map", "World Map"),
+            (float)dialogWidth, (float)dialogHeight, map, panelWidth, rows, header, extrasTitle, extrasHeight, OreMarkers, context.ReportClick);
+        composer.AddInteractiveElement(window);
+
+        // The ore filter (vanilla OreMapLayer dropdown entries: "everything" + one entry per ore of the readings).
+        UixOreFilterOptions options = UixOreFilterOptions.Build(new[] { new[] { "nativecopper", "cassiterite" }, new[] { "galena", "nativecopper" } },
+            code => OreNames[Array.IndexOf(new[] { "nativecopper", "cassiterite", "galena" }, code)], L("worldmap-ores-everything", "Everything"), null);
+        double sx = x + map.X + UixMapSidebarLayout.Inset + UixMapSidebarLayout.Padding;
+        double sy = y + map.Y + UixMapSidebarLayout.Inset + UixMapSidebarLayout.RowsHeight(rows.Count, false) + UixMapSidebarLayout.ExtrasControlTop(titleHeight);
+        composer.AddUixSelect(ElementBounds.Fixed(sx, sy, Math.Max(1, panelWidth - 2 * UixMapSidebarLayout.Padding), controlHeight),
+            options.Labels.Select(l => new UixSelectOption(l)).ToArray(), options.SelectedIndex, index =>
+            {
+                window.OreFilterIndex = index;
+                context.ReportClick($"Ore filter: {options.Labels[index]}");
+            }, key: "iface-orefilter");
+        window.OreFilter = composer.GetUixSelect("iface-orefilter");
+    }
+
+    // ---------- Helpers ----------
+
+    /// <summary>Places captioned items left to right, wrapping to a new row when the width is used up.</summary>
+    private sealed class Flow
+    {
+        private readonly GuiComposer composer;
+        private readonly ShowcaseText text;
+        private readonly double width;
+        private readonly double top;
+        private double x;
+        private double y;
+        private double rowHeight;
+
+        public Flow(GuiComposer composer, ShowcaseText text, double width, double top)
+        {
+            this.composer = composer;
+            this.text = text;
+            this.width = width;
+            this.top = top;
+            y = top;
+        }
+
+        /// <summary>Adds the caption and returns where the item (below it) goes.</summary>
+        public (double X, double Y) Place(string caption, double itemWidth, double itemHeight)
+        {
+            if (x > 0 && x + itemWidth > width)
+            {
+                y += rowHeight + ItemGap;
+                x = 0;
+                rowHeight = 0;
+            }
+            double itemY = text.Label(composer, caption, x, y, Math.Max(itemWidth, 120));
+            double placedX = x;
+            rowHeight = Math.Max(rowHeight, itemY - y + itemHeight);
+            x += itemWidth + ItemGap;
+            return (placedX, itemY);
+        }
+
+        public double End() => y == top && rowHeight == 0 ? top : y + rowHeight;
+    }
+
+    private static ElementBounds At(double x, double y, UixRect r) => ElementBounds.Fixed(x + r.X, y + r.Y, r.Width, r.Height);
+
+    /// <summary>A layout rect at (x, y) with another height (0 = sized from the content).</summary>
+    private static ElementBounds At(double x, double y, UixRect r, double height) => ElementBounds.Fixed(x + r.X, y + r.Y, r.Width, height);
+
+    /// <summary>The game's translation of <paramref name="key"/>, or <paramref name="fallback"/> when the key is unknown.</summary>
+    private static string L(string key, string fallback) => Lang.HasTranslation(key) ? Lang.Get(key) : fallback;
+
+    private static void AddCentred(GuiComposer composer, UixTheme theme, string text, double x, double y, UixRect r)
+    {
+        float scale = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+        double w = UixTextTexture.Measure(text, UixFonts.Create(theme.Typography, theme.Typography.Sizes.Sm, theme.Typography.BodyWeight)).Width / (double)scale;
+        composer.AddUixLabel(text, ElementBounds.Fixed(x + r.X + Math.Max(0, (r.Width - w) / 2), y + r.Y, Math.Ceiling(w) + 2, r.Height), UixTextSize.Sm,
+            tone: UixLabelTone.Muted);
+    }
+
+    private static void AddReportButton(GuiComposer composer, ShowcaseViewContext context, string label, string report, double x, double y, double w,
+        double h, UixButtonVariant variant)
+        => composer.AddUixButton(label, () =>
+        {
+            context.ReportClick(report);
+            return true;
+        }, ElementBounds.Fixed(x, y, w, h), variant, UixButtonSize.Md);
+
+    private static DummyInventory Inventory(ICoreClientAPI capi, int size, params Sample[] samples)
+    {
+        var inventory = new DummyInventory(capi, size);
+        foreach (Sample sample in samples)
+        {
+            if (sample.Slot >= 0 && sample.Slot < size && InventoryView.Stack(capi, sample) is { } stack)
+            {
+                inventory[sample.Slot].Itemstack = stack;
+            }
+        }
+        return inventory;
+    }
+
+    private static DummyInventory ContainerInventory(ICoreClientAPI capi) => Inventory(capi, ContainerSlots,
+        new Sample(0, "game:stick", false, 24), new Sample(1, "game:flint", false, 7), new Sample(2, "game:pickaxe-copper", false, 1, 0.6f),
+        new Sample(3, "game:ingot-copper", false, 5), new Sample(4, "game:cobblestone-granite", true, 32), new Sample(5, "game:grain-spelt", false, 12),
+        new Sample(6, "game:firewood", false, 8), new Sample(7, "game:charcoal", false, 10), new Sample(8, "game:knife-generic-flint", false, 1, 0.3f),
+        new Sample(9, "game:bone", false, 3), new Sample(10, "game:drygrass", false, 20), new Sample(11, "game:redmeat-raw", false, 4),
+        new Sample(12, "game:vegetable-carrot", false, 6), new Sample(13, "game:fruit-blueberry", false, 9),
+        new Sample(14, "game:nugget-nativecopper", false, 14), new Sample(16, "game:flour-spelt", false, 4));
+
+    private static DummyInventory CreatureInventory(ICoreClientAPI capi) => Inventory(capi, CreatureSlots,
+        new Sample(0, "game:drygrass", false, 32), new Sample(1, "game:stick", false, 16), new Sample(2, "game:firewood", false, 12),
+        new Sample(5, "game:flint", false, 4));
+
+    private static string IconKey(string icon) => "wp" + icon.UcFirst();
+
+    private static string[] AvailableIcons(ICoreClientAPI capi)
+    {
+        var custom = capi.Gui.Icons?.CustomIcons;
+        return custom is null ? Array.Empty<string>() : WaypointIcons.Where(i => custom.ContainsKey(IconKey(i))).ToArray();
+    }
+}

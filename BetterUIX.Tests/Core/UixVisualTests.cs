@@ -229,4 +229,30 @@ public class UixVisualTests
     {
         Assert.True(UixFocusRing.Build(new UixRect(0f, 0f, 10f, 10f), 0f, UixColor.White, 1f, 0f).IsInvisible);
     }
+    [Theory]
+    [InlineData(10f, 1f)]
+    [InlineData(10f, 2f)]
+    [InlineData(7f, 1.5f)]
+    [InlineData(0f, 2f)]
+    public void FocusRing_Chamfer_ZeroRadiiAndCutsOffsetByRingGrowth(float cut, float scale)
+    {
+        UixShapeStyle ring = UixFocusRing.Build(new UixRect(10f, 10f, 100f, 40f), 6f, Theme, scale, 1f);
+        UixShapeStyle chamfered = UixFocusRing.Chamfer(ring, cut, scale);
+
+        Assert.Equal(default(UixCornerRadii), chamfered.Radii);
+        // Offset leaves uncut corners at 0, so a zero cut stays uncut.
+        float expected = cut > 0f ? cut * scale + 4f * scale * (2f - MathF.Sqrt(2f)) : 0f;
+        Assert.Equal(expected, chamfered.Cuts.TopLeft, 4);
+        Assert.Equal(expected, chamfered.Cuts.TopRight, 4);
+        Assert.Equal(expected, chamfered.Cuts.BottomRight, 4);
+        Assert.Equal(expected, chamfered.Cuts.BottomLeft, 4);
+    }
+
+    [Fact]
+    public void FocusRing_Chamfer_KeepsRectBorderAndColour()
+    {
+        UixShapeStyle ring = UixFocusRing.Build(new UixRect(10f, 10f, 100f, 40f), 6f, Theme, 2f, 0.5f);
+        UixShapeStyle chamfered = UixFocusRing.Chamfer(ring, 10f, 2f);
+        Assert.Equal(ring with { Radii = default, Cuts = chamfered.Cuts }, chamfered);
+    }
 }

@@ -39,10 +39,17 @@ public interface IShowcaseView
 /// Whether a view composer is still the one on screen (the dialog is open and the view was not switched);
 /// timers started by a view stop when it returns false.
 /// </param>
+/// <param name="Preset">The theme preset <see cref="Theme"/> was built on (before the config's token overrides).</param>
+/// <param name="SwitchPreset">
+/// Switches the session to another preset id (keeping the config's overrides) and rebuilds the showcase; the
+/// config file is not changed.
+/// </param>
 public sealed record ShowcaseViewContext(
     ICoreClientAPI Capi,
     UixTheme Theme,
     double Width,
     double Height,
     Action<string> ReportClick,
-    Func<GuiComposer, bool> IsShowing);
+    Func<GuiComposer, bool> IsShowing,
+    UixThemePreset Preset,
+    Action<string> SwitchPreset);

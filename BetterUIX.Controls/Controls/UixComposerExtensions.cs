@@ -62,6 +62,95 @@ public static partial class UixComposerExtensions
     public static UixButton GetUixButton(this GuiComposer composer, string key)
         => (UixButton)composer.GetElement(key);
 
+    /// <summary>
+    /// Adds a <see cref="UixTextButton"/>: the <see cref="UixButton"/> look on a vanilla <see cref="GuiElementTextButton"/>, for keys
+    /// that vanilla reads back with <c>GetButton(key)</c> (Enabled / Visible / Text). Leave the bounds' fixed width / height at 0 to
+    /// auto-size from the label and the size token. <paramref name="enabled"/> is applied before the composer assigns tab indices.
+    /// </summary>
+    public static GuiComposer AddUixTextButton(
+        this GuiComposer composer,
+        string text,
+        ActionConsumable onClick,
+        ElementBounds bounds,
+        UixButtonVariant variant = UixButtonVariant.Secondary,
+        UixButtonSize size = UixButtonSize.Md,
+        bool enabled = true,
+        string? key = null)
+    {
+        if (!composer.Composed)
+        {
+            composer.AddInteractiveElement(new UixTextButton(composer.Api, text, onClick, bounds, variant, size) { Enabled = enabled }, key);
+        }
+        return composer;
+    }
+
+    public static UixTextButton GetUixTextButton(this GuiComposer composer, string key)
+        => (UixTextButton)composer.GetElement(key);
+
+    /// <summary>
+    /// Adds a <see cref="UixAnswerButton"/> (ghost choice button with a key cap and a wrapping label). Height 0 = sized from the
+    /// wrapped label (<see cref="Vanilla.UixNpcDialogueLayout.AnswerHeight"/>).
+    /// </summary>
+    public static GuiComposer AddUixAnswerButton(
+        this GuiComposer composer,
+        string keyCap,
+        string text,
+        ActionConsumable? onClick,
+        ElementBounds bounds,
+        bool muted = false,
+        string? key = null)
+    {
+        if (!composer.Composed)
+        {
+            composer.AddInteractiveElement(new UixAnswerButton(composer.Api, keyCap, text, onClick, bounds, muted), key);
+        }
+        return composer;
+    }
+
+    public static UixAnswerButton GetUixAnswerButton(this GuiComposer composer, string key)
+        => (UixAnswerButton)composer.GetElement(key);
+
+    /// <summary>
+    /// Adds a <see cref="UixOrnateButton"/> (fantasy menu bar, fixed <paramref name="palette"/>; Adventure when null).
+    /// Leave the bounds' fixed width/height at 0 to auto-size from the label and size. The gems stick out half a gem
+    /// above and below the bounds.
+    /// </summary>
+    public static GuiComposer AddUixOrnateButton(
+        this GuiComposer composer,
+        string text,
+        ActionConsumable? onClick,
+        ElementBounds bounds,
+        UixOrnatePalette? palette = null,
+        UixButtonSize size = UixButtonSize.Md,
+        bool enabled = true,
+        string? key = null)
+    {
+        if (!composer.Composed)
+        {
+            composer.AddInteractiveElement(new UixOrnateButton(composer.Api, text, onClick, bounds, palette, size, enabled), key);
+        }
+        return composer;
+    }
+
+    /// <summary>
+    /// Adds a <see cref="UixOrnateButton"/> in a custom panel <paramref name="color"/>: the palette is
+    /// <see cref="UixOrnatePalette.FromColor"/>(<paramref name="color"/>) (gold frame, ink by the panel's luminance).
+    /// For a custom frame or ink pass <c>UixOrnatePalette.FromColor(panel, frame, ink)</c> to the palette overload.
+    /// </summary>
+    public static GuiComposer AddUixOrnateButton(
+        this GuiComposer composer,
+        string text,
+        ActionConsumable? onClick,
+        ElementBounds bounds,
+        UixColor color,
+        UixButtonSize size = UixButtonSize.Md,
+        bool enabled = true,
+        string? key = null)
+        => composer.AddUixOrnateButton(text, onClick, bounds, UixOrnatePalette.FromColor(color), size, enabled, key);
+
+    public static UixOrnateButton GetUixOrnateButton(this GuiComposer composer, string key)
+        => (UixOrnateButton)composer.GetElement(key);
+
     public static UixCard GetUixCard(this GuiComposer composer, string key)
         => (UixCard)composer.GetElement(key);
 

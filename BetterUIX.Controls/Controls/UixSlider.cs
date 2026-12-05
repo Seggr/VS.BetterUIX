@@ -36,7 +36,10 @@ public class UixSlider : UixElement
     private string? format;
     private int activeThumb;
     private int dragThumb = NoThumb;
+    private float dragStartValue;
     private bool composed;
+    private Func<float, string>? valueFormatter;
+    private float? alarmValue;
 
     public UixSlider(
         ICoreClientAPI capi,
@@ -91,6 +94,37 @@ public class UixSlider : UixElement
     /// <summary>Range slider: raised with (lower, upper) when the user moves a thumb.</summary>
     public Action<float, float>? OnRangeChanged { get; set; }
 
+    /// <summary>
+    /// Single slider: raised with the value when a user change is complete (vanilla <c>TriggerOnlyOnMouseUp</c>): at the end
+    /// of a pointer drag / track press when the value differs from where the drag started, and at once for keyboard steps.
+    /// Use it for settings that are expensive to apply; <see cref="OnValueChanged"/> still follows every step.
+    /// </summary>
+    public Action<float>? OnValueCommitted { get; set; }
+
+    /// <summary>
+    /// Formats a value for the tooltip and the value label instead of <see cref="Format"/> (named steps such as
+    /// "Off" / "High quality", "unlimited" at the maximum). Null uses <see cref="Format"/>.
+    /// </summary>
+    public Func<float, string>? ValueFormatter
+    {
+        get => valueFormatter;
+        set
+        {
+            valueFormatter = value;
+            RegenerateTexts();
+        }
+    }
+
+    /// <summary>
+    /// Values above this are marked on the track in the danger colour (vanilla <c>SetAlarmValue</c>: the view distance a
+    /// multiplayer server does not provide). Null = no mark.
+    /// </summary>
+    public float? AlarmValue
+    {
+        get => alarmValue;
+        set => alarmValue = value;
+    }
+
     public bool IsRange => values.Length == 2;
 
     public float Min => min;
@@ -131,8 +165,10 @@ public class UixSlider : UixElement
 
     /// <summary>The formatted value (or "lo – hi" range) as shown in the value label.</summary>
     public string ValueText => IsRange
-        ? UixSliderMath.FormatRange(values[0], values[1], step, format)
-        : UixSliderMath.Format(values[0], step, format);
+        ? (valueFormatter is not null ? valueFormatter(values[0]) + " – " + valueFormatter(values[1]) : UixSliderMath.FormatRange(values[0], values[1], step, format))
+        : FormatValue(values[0]);
+
+    private string FormatValue(float value) => valueFormatter?.Invoke(value) ?? UixSliderMath.Format(value, step, format);
 
     protected override bool IsClickable => true;
 
@@ -200,7 +236,7 @@ public class UixSlider : UixElement
             CairoFont tipFont = UixFonts.Create(theme.Typography, theme.Typography.Sizes.Xs, theme.Typography.BodyWeight);
             for (int i = 0; i < values.Length; i++)
             {
-                string text = UixSliderMath.Format(values[i], step, format);
+                string text = FormatValue(values[i]);
                 if (tips[i].IsEmpty || tips[i].Text != text)
                 {
                     tips[i].Generate(text, tipFont);
@@ -257,6 +293,7 @@ public class UixSlider : UixElement
         int thumb = IsRange ? UixSliderMath.NearestThumb(v, values[0], values[1]) : 0;
         activeThumb = thumb;
         dragThumb = thumb;
+        dragStartValue = values[thumb];
         SetValue(thumb, v, notify: true);
     }
 
@@ -272,7 +309,12 @@ public class UixSlider : UixElement
     {
         if (dragThumb != NoThumb && args.Button == EnumMouseButton.Left)
         {
+            int ended = dragThumb;
             dragThumb = NoThumb;
+            if (!IsRange && values[ended] != dragStartValue)
+            {
+                OnValueCommitted?.Invoke(values[ended]);
+            }
         }
         base.OnMouseUp(capi, args);
     }
@@ -301,7 +343,12 @@ public class UixSlider : UixElement
         }
         args.Handled = true;
         float target = UixSliderMath.ApplyKey(key, values[activeThumb], min, max, step, args.ShiftPressed);
+        float before = values[activeThumb];
         SetValue(activeThumb, target, notify: true);
+        if (!IsRange && values[activeThumb] != before)
+        {
+            OnValueCommitted?.Invoke(values[activeThumb]);
+        }
     }
 
     private static UixSliderKey MapKey(int keyCode) => keyCode switch
@@ -330,6 +377,10 @@ public class UixSlider : UixElement
     public override void OnFocusLost()
     {
         base.OnFocusLost();
+        if (dragThumb != NoThumb && !IsRange && values[dragThumb] != dragStartValue)
+        {
+            OnValueCommitted?.Invoke(values[dragThumb]);
+        }
         dragThumb = NoThumb;
     }
 
@@ -403,6 +454,25 @@ public class UixSlider : UixElement
                 FillTo = rangeTo,
                 Opacity = visual.Opacity,
             }, ZDepth);
+        }
+
+        // Alarm zone: the part of the track above AlarmValue, in the danger colour.
+        if (alarmValue is float alarm && alarm < max)
+        {
+            float ax = rect.X + UixSliderMath.ThumbCenter(UixSliderMath.Fraction(Math.Max(alarm, min), min, max), 0f, trackWidth,
+                UixFormMetrics.SliderThumbSize * scale);
+            float right = track.X + track.Width;
+            if (right - ax > 0.5f)
+            {
+                runtime.Shapes.Draw(new UixShapeStyle
+                {
+                    Rect = new UixRect(ax, track.Y, right - ax, trackH),
+                    Radii = UixCornerRadii.All(trackH * 0.5f),
+                    FillFrom = c.Danger.MultiplyAlpha(0.6f),
+                    FillTo = c.Danger.MultiplyAlpha(0.6f),
+                    Opacity = visual.Opacity,
+                }, ZDepth);
+            }
         }
 
         // Per-thumb emphasis (hover / drag), drag scale and tooltip visibility.

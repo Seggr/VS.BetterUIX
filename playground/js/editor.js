@@ -8,7 +8,8 @@ const SCALES = [1, 1.25, 1.5, 2];
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 /**
- * store: { getTheme(), setTheme(theme, reason), getDefault(), getEnv(), setEnv(patch) }
+ * store: { getTheme(), setTheme(theme, reason), getDefault(), getBase() -> { theme, label }, getEnv(), setEnv(patch) }
+ * getDefault() is theme.default.json (fallback for missing keys when loading); getBase() is the selected preset.
  */
 export function initEditor(store) {
   const drawer = document.getElementById('drawer');
@@ -55,9 +56,10 @@ export function initEditor(store) {
     fileInput.value = '';
   });
   drawer.querySelector('[data-act=reset]').addEventListener('click', () => {
-    store.setTheme(clone(store.getDefault()), 'reset');
+    const base = store.getBase();
+    store.setTheme(clone(base.theme), 'reset');
     render();
-    setStatus('Reset to the default theme (theme.default.json).', 'ok');
+    setStatus(`Reset to the “${base.label}” preset.`, 'ok');
   });
   drawer.querySelector('[data-act=export]').addEventListener('click', () => {
     const blob = new Blob([serializeTheme(store.getTheme())], { type: 'application/json' });

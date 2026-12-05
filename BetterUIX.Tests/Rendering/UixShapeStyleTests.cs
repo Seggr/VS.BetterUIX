@@ -1,3 +1,4 @@
+using System;
 using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Theme;
 using Xunit;
@@ -123,5 +124,101 @@ public class UixShapeStyleTests
         Assert.Equal(45f, R.CenterY);
         Assert.Equal(new UixRect(7f, 17f, 106f, 56f), R.Inflate(3f));
         Assert.Equal(new UixRect(12f, 17f, 100f, 50f), R.Offset(2f, -3f));
+    }
+    // ---------- Chamfer (UixCornerCuts) and vignette defaults ----------
+
+    private static readonly float ChamferOffsetFactor = 2f - MathF.Sqrt(2f);
+
+    [Fact]
+    public void Defaults_NoCutsAndVignetteOff()
+    {
+        var s = new UixShapeStyle();
+        Assert.Equal(default(UixCornerCuts), s.Cuts);
+        Assert.False(s.Cuts.Any);
+        Assert.Equal(0f, s.VignetteColor.A);
+        Assert.Equal(0.65f, UixShapeStyle.DefaultVignetteRange);
+        Assert.Equal(UixShapeStyle.DefaultVignetteRange, s.VignetteRange);
+    }
+
+    [Fact]
+    public void Solid_KeepsChamferAndVignetteDefaults()
+    {
+        UixShapeStyle s = UixShapeStyle.Solid(R, UixColor.White, 4f);
+        Assert.Equal(default(UixCornerCuts), s.Cuts);
+        Assert.Equal(0f, s.VignetteColor.A);
+        Assert.Equal(UixShapeStyle.DefaultVignetteRange, s.VignetteRange);
+    }
+
+    [Fact]
+    public void CornerCuts_AllSetsEveryCorner()
+    {
+        Assert.Equal(new UixCornerCuts(3f, 3f, 3f, 3f), UixCornerCuts.All(3f));
+    }
+
+    [Theory]
+    [InlineData(0f, 0f, 0f, 0f, false)]
+    [InlineData(1f, 0f, 0f, 0f, true)]
+    [InlineData(0f, 1f, 0f, 0f, true)]
+    [InlineData(0f, 0f, 1f, 0f, true)]
+    [InlineData(0f, 0f, 0f, 1f, true)]
+    [InlineData(-1f, -2f, -3f, -4f, false)]
+    public void CornerCuts_Any_TrueWhenAnyCornerPositive(float tl, float tr, float br, float bl, bool expected)
+    {
+        Assert.Equal(expected, new UixCornerCuts(tl, tr, br, bl).Any);
+    }
+
+    [Fact]
+    public void CornerCuts_ClampTo_CapsEachCutAtHalfShorterSide()
+    {
+        var cuts = new UixCornerCuts(5f, 30f, 100f, -2f);
+        Assert.Equal(new UixCornerCuts(5f, 25f, 25f, 0f), cuts.ClampTo(200f, 50f));
+        Assert.Equal(new UixCornerCuts(5f, 25f, 25f, 0f), cuts.ClampTo(50f, 200f));
+    }
+
+    [Fact]
+    public void CornerCuts_ClampTo_SquareWithHalfSideCutStaysDiamond()
+    {
+        UixCornerCuts diamond = UixCornerCuts.All(8f);
+        Assert.Equal(diamond, diamond.ClampTo(16f, 16f));
+        Assert.Equal(diamond, UixCornerCuts.All(20f).ClampTo(16f, 16f));
+    }
+
+    [Fact]
+    public void CornerCuts_ClampTo_NegativeSizeClampsToZero()
+    {
+        Assert.Equal(default(UixCornerCuts), UixCornerCuts.All(8f).ClampTo(-10f, 5f));
+    }
+
+    [Theory]
+    [InlineData(10f, 4f)]
+    [InlineData(10f, -4f)]
+    [InlineData(10f, 0f)]
+    [InlineData(2.5f, -1.5f)]
+    public void CornerCuts_Offset_ChangesLegByAmountTimesTwoMinusRootTwo(float cut, float amount)
+    {
+        UixCornerCuts result = UixCornerCuts.All(cut).Offset(amount);
+        float expected = cut + amount * ChamferOffsetFactor;
+        Assert.Equal(expected, result.TopLeft, 4);
+        Assert.Equal(expected, result.TopRight, 4);
+        Assert.Equal(expected, result.BottomRight, 4);
+        Assert.Equal(expected, result.BottomLeft, 4);
+    }
+
+    [Fact]
+    public void CornerCuts_Offset_FlooredAtZero()
+    {
+        // 2 - 10 * 0.5858 < 0
+        Assert.Equal(default(UixCornerCuts), UixCornerCuts.All(2f).Offset(-10f));
+    }
+
+    [Fact]
+    public void CornerCuts_Offset_UncutCornersStayZero()
+    {
+        UixCornerCuts result = new UixCornerCuts(6f, 0f, 6f, 0f).Offset(5f);
+        Assert.Equal(0f, result.TopRight);
+        Assert.Equal(0f, result.BottomLeft);
+        Assert.Equal(6f + 5f * ChamferOffsetFactor, result.TopLeft, 4);
+        Assert.Equal(6f + 5f * ChamferOffsetFactor, result.BottomRight, 4);
+        Assert.Equal(default(UixCornerCuts), default(UixCornerCuts).Offset(5f));
     }
 }

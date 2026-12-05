@@ -1,0 +1,238 @@
+using System;
+using BetterUIX.Controls.Rendering;
+using BetterUIX.Controls.Vanilla;
+using Xunit;
+
+namespace BetterUIX.Tests.Vanilla;
+
+public class UixHandbookLayoutTests
+{
+    private const float P = UixDialogShellLayout.Padding;
+
+    private static void AssertRect(UixRect expected, UixRect actual, int precision = 4)
+    {
+        Assert.Equal(expected.X, actual.X, precision);
+        Assert.Equal(expected.Y, actual.Y, precision);
+        Assert.Equal(expected.Width, actual.Width, precision);
+        Assert.Equal(expected.Height, actual.Height, precision);
+    }
+
+    private static UixRect ContentArea(UixHandbookGeometry g) => new(P, P, g.Width - 2 * P, g.Height - 2 * P);
+
+    private static UixRect[] OverviewRects(UixHandbookGeometry g) =>
+        new[] { g.Nav, g.Pause, g.Search, g.ResultCount, g.ListWell, g.ListScrollbar, g.Back, g.CloseHandbook };
+
+    private static UixRect[] DetailRects(UixHandbookGeometry g) =>
+        new[] { g.Nav, g.Pause, g.PageWell, g.PageScrollbar, g.Back, g.Overview, g.Close };
+
+    private static void AssertNoOverlaps(UixRect[] rects)
+    {
+        for (int i = 0; i < rects.Length; i++)
+        {
+            for (int j = i + 1; j < rects.Length; j++)
+            {
+                Assert.False(rects[i].Intersects(rects[j]), $"{rects[i]} overlaps {rects[j]}");
+            }
+        }
+    }
+
+    // ---------- Constants ----------
+
+    [Fact]
+    public void Constants_MatchHandover()
+    {
+        Assert.Equal(180f, UixHandbookLayout.NavWidth);
+        Assert.Equal(500f, UixHandbookLayout.ListWidth);
+        Assert.Equal(500f, UixHandbookLayout.DefaultListHeight);
+        Assert.Equal(4096f, UixHandbookLayout.MaxListHeight);
+        Assert.Equal(300f, UixHandbookLayout.SearchWidth);
+        Assert.Equal(24f, UixHandbookLayout.MinNavTabHeight);
+    }
+
+    // ---------- Compute ----------
+
+    [Fact]
+    public void Compute_Default_ExactNumbers()
+    {
+        UixHandbookGeometry g = UixHandbookLayout.Compute(36f, 500f);
+        Assert.Equal(738f, g.Width);
+        Assert.Equal(640f, g.Height);
+        AssertRect(new UixRect(10, 32, 180, 552), g.Nav);
+        AssertRect(new UixRect(10, 594, 180, 36), g.Pause);
+        AssertRect(new UixRect(202, 32, 300, 36), g.Search);
+        AssertRect(new UixRect(514, 32, 214, 36), g.ResultCount);
+        AssertRect(new UixRect(202, 76, 508, 508), g.ListWell);
+        AssertRect(new UixRect(206, 80, 500, 500), g.List);
+        AssertRect(new UixRect(714, 76, 14, 508), g.ListScrollbar);
+        AssertRect(new UixRect(202, 594, 110, 36), g.Back);
+        AssertRect(new UixRect(578, 594, 150, 36), g.CloseHandbook);
+        AssertRect(new UixRect(202, 32, 508, 552), g.PageWell);
+        AssertRect(new UixRect(206, 36, 500, 544), g.Page);
+        AssertRect(new UixRect(714, 32, 14, 552), g.PageScrollbar);
+        AssertRect(new UixRect(400, 594, 130, 36), g.Overview);
+        AssertRect(new UixRect(618, 594, 110, 36), g.Close);
+    }
+
+    [Theory]
+    [InlineData(float.NaN)]
+    [InlineData(-36f)]
+    [InlineData(float.PositiveInfinity)]
+    public void Compute_InvalidControlHeight_CountsAsZero(float controlHeight)
+    {
+        UixHandbookGeometry g = UixHandbookLayout.Compute(controlHeight, 500f);
+        Assert.Equal(UixHandbookLayout.Compute(0f, 500f), g);
+        Assert.Equal(0f, g.Search.Height);
+        Assert.Equal(0f, g.Back.Height);
+        AssertRect(new UixRect(202, 40, 508, 508), g.ListWell);
+    }
+
+    [Theory]
+    [InlineData(float.NaN)]
+    [InlineData(-500f)]
+    [InlineData(float.NegativeInfinity)]
+    public void Compute_InvalidListHeight_CountsAsZero(float listHeight)
+    {
+        UixHandbookGeometry g = UixHandbookLayout.Compute(36f, listHeight);
+        Assert.Equal(UixHandbookLayout.Compute(36f, 0f), g);
+        Assert.Equal(0f, g.List.Height);
+        Assert.Equal(8f, g.ListWell.Height);
+        Assert.Equal(140f, g.Height);
+    }
+
+    [Fact]
+    public void Compute_HugeListHeight_Clamps()
+    {
+        UixHandbookGeometry g = UixHandbookLayout.Compute(36f, 100000f);
+        Assert.Equal(UixHandbookLayout.Compute(36f, UixHandbookLayout.MaxListHeight), g);
+        Assert.Equal(4096f, g.List.Height);
+        Assert.Equal(UixHandbookLayout.Compute(36f, float.MaxValue), g);
+    }
+
+    [Fact]
+    public void Compute_AllZero_StaysFiniteAndNonNegative()
+    {
+        UixHandbookGeometry g = UixHandbookLayout.Compute(0f, 0f);
+        foreach (UixRect r in new[] { g.Nav, g.Pause, g.Search, g.ResultCount, g.ListWell, g.List, g.ListScrollbar, g.Back,
+                     g.CloseHandbook, g.PageWell, g.Page, g.PageScrollbar, g.Overview, g.Close })
+        {
+            Assert.True(float.IsFinite(r.X) && float.IsFinite(r.Y) && float.IsFinite(r.Width) && float.IsFinite(r.Height), r.ToString());
+            Assert.True(r.Width >= 0f && r.Height >= 0f, r.ToString());
+        }
+        Assert.Equal(8f, g.Page.Height);
+    }
+
+    [Theory]
+    [InlineData(36f, 500f)]
+    [InlineData(28f, 300f)]
+    [InlineData(44f, 900f)]
+    [InlineData(0f, 0f)]
+    public void Compute_Invariants_InsidePaddingAndNoOverlaps(float controlHeight, float listHeight)
+    {
+        UixHandbookGeometry g = UixHandbookLayout.Compute(controlHeight, listHeight);
+        UixRect content = ContentArea(g);
+        foreach (UixRect r in OverviewRects(g))
+        {
+            Assert.True(content.Contains(r), $"overview {r} outside {content}");
+            Assert.True(r.Y >= UixDialogShellLayout.ContentTop, r.ToString());
+        }
+        foreach (UixRect r in DetailRects(g))
+        {
+            Assert.True(content.Contains(r), $"detail {r} outside {content}");
+            Assert.True(r.Y >= UixDialogShellLayout.ContentTop, r.ToString());
+        }
+        Assert.True(g.ListWell.Contains(g.List));
+        Assert.True(g.PageWell.Contains(g.Page));
+        AssertNoOverlaps(OverviewRects(g));
+        AssertNoOverlaps(DetailRects(g));
+    }
+
+    [Fact]
+    public void Compute_OverviewAndDetailShareTheFrame()
+    {
+        UixHandbookGeometry g = UixHandbookLayout.Compute(36f, 500f);
+        // Main area: search row + list well (overview) spans exactly the page well (detail).
+        Assert.Equal(g.Search.Y, g.PageWell.Y);
+        Assert.Equal(g.ListWell.Bottom, g.PageWell.Bottom);
+        Assert.Equal(g.ListWell.X, g.PageWell.X);
+        Assert.Equal(g.ListWell.Width, g.PageWell.Width);
+        Assert.Equal(g.ListScrollbar.X, g.PageScrollbar.X);
+        Assert.Equal(g.ResultCount.Right, g.PageScrollbar.Right);
+        Assert.Equal(g.Nav.Height, g.PageWell.Height);
+        // Button row: shared y, the right-aligned buttons end at the same edge.
+        Assert.Equal(g.Back.Y, g.Overview.Y);
+        Assert.Equal(g.Back.Y, g.CloseHandbook.Y);
+        Assert.Equal(g.Back.Y, g.Close.Y);
+        Assert.Equal(g.Back.Y, g.Pause.Y);
+        Assert.Equal(g.CloseHandbook.Right, g.Close.Right);
+        Assert.Equal(g.List.Width, g.Page.Width);
+    }
+
+    // ---------- NavTabHeight ----------
+
+    [Theory]
+    [InlineData(4, 20f, 552f, 36f, 2f, 36f)]   // fits: theme height
+    [InlineData(30, 20f, 552f, 36f, 2f, 24f)]  // does not fit: min height
+    [InlineData(20, 0f, 552f, 36f, 2f, 25f)]   // floor((552 - 38) / 20)
+    [InlineData(0, 20f, 552f, 36f, 2f, 36f)]   // no tabs: theme height
+    [InlineData(-3, 20f, 552f, 36f, 2f, 36f)]  // negative count: theme height
+    [InlineData(30, 20f, 552f, 20f, 2f, 20f)]  // theme below min stays theme
+    [InlineData(0, 0f, 552f, float.NaN, 2f, 0f)] // NaN theme counts as 0
+    public void NavTabHeight_ExactNumbers(int count, float groupGaps, float available, float theme, float gap, float expected)
+    {
+        Assert.Equal(expected, UixHandbookLayout.NavTabHeight(count, groupGaps, available, theme, gap));
+    }
+
+    [Fact]
+    public void NavTabHeight_InvalidGroupGapsAndGap_CountAsZero()
+    {
+        // room 552 / 20 = 27.6 -> 27
+        Assert.Equal(27f, UixHandbookLayout.NavTabHeight(20, float.NaN, 552f, 36f, -2f));
+    }
+
+    // ---------- InitialPageScroll ----------
+
+    [Theory]
+    [InlineData(12f)]
+    [InlineData(-5f)]
+    public void InitialPageScroll_RememberedPosition_Returned(float remembered)
+    {
+        bool called = false;
+        float result = UixHandbookLayout.InitialPageScroll(remembered, 1000f, 500f, () => { called = true; return 0.5f; });
+        Assert.Equal(remembered, result);
+        Assert.False(called);
+    }
+
+    [Theory]
+    [InlineData(400f, 500f)]
+    [InlineData(500f, 500f)]
+    [InlineData(float.NaN, 500f)]
+    public void InitialPageScroll_PageFits_ZeroAndFuncNotCalled(float page, float visible)
+    {
+        bool called = false;
+        float result = UixHandbookLayout.InitialPageScroll(0f, page, visible, () => { called = true; return 0.5f; });
+        Assert.Equal(0f, result);
+        Assert.False(called);
+    }
+
+    [Theory]
+    [InlineData(0.5f, 490f)]
+    [InlineData(0f, 0f)]
+    [InlineData(1f, 980f)]
+    [InlineData(-0.2f, 0f)]
+    [InlineData(float.NaN, 0f)]
+    [InlineData(float.PositiveInfinity, 0f)]
+    public void InitialPageScroll_PageOverflows_UsesSearchTextPosition(float rel, float expected)
+    {
+        bool called = false;
+        float result = UixHandbookLayout.InitialPageScroll(0f, 1000f, 500f, () => { called = true; return rel; });
+        Assert.Equal(expected, result, 3);
+        Assert.True(called);
+    }
+
+    [Fact]
+    public void InitialPageScroll_NullFunc_Throws()
+    {
+        Assert.Throws<ArgumentNullException>(() => UixHandbookLayout.InitialPageScroll(0f, 1000f, 500f, null!));
+        Assert.Throws<ArgumentNullException>(() => UixHandbookLayout.InitialPageScroll(12f, 100f, 500f, null!));
+    }
+}

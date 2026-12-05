@@ -1,0 +1,70 @@
+using System;
+using System.IO;
+using BetterUIX.Controls.Vanilla;
+using Vintagestory.API.Common;
+using Vintagestory.API.Config;
+
+namespace BetterUIX.Vanilla;
+
+/// <summary>
+/// Loads <c>ModConfig/betteruix-vanilla.json</c> (which vanilla UI BetterUIX replaces). A missing file is created
+/// with every switch on; a valid file that lacks some switches is rewritten with them added; a malformed file is
+/// left alone (the defaults are used meanwhile). Parsing and sanitising are in <see cref="UixVanillaUiConfigJson"/>.
+/// </summary>
+internal static class VanillaUiConfig
+{
+    public const string FileName = "betteruix-vanilla.json";
+
+    public static string FilePath => Path.Combine(GamePaths.ModConfig, FileName);
+
+    public static UixVanillaUiConfig Load(ILogger logger)
+    {
+        string path = FilePath;
+        try
+        {
+            if (!File.Exists(path))
+            {
+                Write(path, UixVanillaUiConfig.Default);
+                logger.Notification("[BetterUIX] Wrote vanilla UI replacement config to {0}", path);
+                return UixVanillaUiConfig.Default;
+            }
+
+            UixVanillaUiConfigResult result = UixVanillaUiConfigJson.Parse(File.ReadAllText(path));
+            foreach (string warning in result.Warnings)
+            {
+                logger.Warning("[BetterUIX] {0}: {1}", path, warning);
+            }
+            if (result.NeedsRewrite || result.MissingRestyleKeys || result.MissingHudKeys)
+            {
+                Write(path, result.Config);
+                logger.Notification("[BetterUIX] Added missing settings to {0}", path);
+            }
+            UixVanillaUiConfig c = result.Config;
+            logger.Notification("[BetterUIX] Vanilla UI replacement: containers={0}, hotbar={1}, waypoints={2}, world map={3}, title bar switch={4}, "
+                + "machine dialogs={5}, selector dialogs={6}, inventory={7}, character={8}, death screen={9}, character stats drawer={10}, "
+                + "settings window={11}, text input dialogs={12}, book dialogs={13}, journal={14}, confirm dialog={15}, handbook={16}, "
+                + "character creation={17}, NPC dialogue={18}, system dialogs={19}; hotbar-incompatible mods: [{20}]",
+                c.ReplaceContainerDialog, c.ReplaceHotbar, c.ReplaceWaypointDialogs, c.ReplaceWorldMapFrame, c.ReplaceTitleBarMovableMenu,
+                c.ReplaceMachineDialogs, c.ReplaceSelectorDialogs, c.ReplaceInventoryDialog, c.ReplaceCharacterDialog, c.ReplaceDeathScreen,
+                c.ReplaceCharacterStatsPanel, c.ReplaceSettingsWindow, c.ReplaceTextInputDialogs, c.ReplaceBookDialogs, c.ReplaceJournalDialog,
+                c.ReplaceConfirmDialog, c.ReplaceHandbookDialog, c.ReplaceCharacterCreation, c.ReplaceNpcDialogue, c.ReplaceSystemDialogs,
+                string.Join(", ", c.HotbarIncompatibleMods));
+            logger.Notification("[BetterUIX] Vanilla UI global restyle: scrollbars={0}, slot tints={1}, insets={2}, switches={3}, dialog backgrounds={4}, "
+                + "game overlays={5}, stat bars={6}, item tooltips={7}, key hints={8}; HUD: in-game error={9}, discovery={10}",
+                c.RestyleScrollbars, c.RestyleSlotTints, c.RestyleInsets, c.RestyleSwitches, c.RestyleDialogBackgrounds, c.RestyleGameOverlays,
+                c.RestyleStatbars, c.RestyleItemTooltips, c.RestyleKeyHints, c.ReplaceIngameError, c.ReplaceIngameDiscovery);
+            return c;
+        }
+        catch (Exception ex)
+        {
+            logger.Error("[BetterUIX] Could not read/write {0}: {1}. Using the defaults.", path, ex.Message);
+            return UixVanillaUiConfig.Default;
+        }
+    }
+
+    private static void Write(string path, UixVanillaUiConfig config)
+    {
+        Directory.CreateDirectory(GamePaths.ModConfig);
+        File.WriteAllText(path, UixVanillaUiConfigJson.Serialize(config));
+    }
+}

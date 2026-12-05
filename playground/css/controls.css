@@ -1,7 +1,9 @@
 /*
  * BetterUIX controls in CSS.
  *
- * Shipped controls (C# is the truth, this file mirrors it):  .uix-btn, .uix-card, focus ring.
+ * Shipped controls (C# is the truth, this file mirrors it):  .uix-btn, .uix-btn--ornate, .uix-card, focus ring,
+ * the inventory controls .uix-slot / .uix-slotgrid, .uix-hotbar, .uix-choicegrid (constants in js/inventory.js) and the
+ * replacement-window previews .uix-iface-* (geometry in js/interfaces.js).
  * Everything else is the DESIGN SPEC for controls not built in C# yet: change it here first.
  *
  * Shader semantics mirrored everywhere:
@@ -88,7 +90,7 @@
 
 /* ---------------------------------------------------------------------------------------------
  * Card / surfaces (UixCardStyles.Card: gradient Lighten(0.02) -> fill, hairline border, radius lg,
- * elevation 1; hover-lift = elevation + 1, OffsetY -2, border Lighten(0.12))
+ * elevation 1; hover-lift = elevation + 1, OffsetY -2, border Lighten(0.12); pressed = normal)
  * ------------------------------------------------------------------------------------------- */
 
 .uix-card {
@@ -120,8 +122,9 @@
 .uix-card[data-elevation="3"] { --_e: var(--uix-elevation-3); --_eh: var(--uix-elevation-4); }
 .uix-card[data-elevation="4"] { --_e: var(--uix-elevation-4); --_eh: var(--uix-elevation-4); }
 
-.uix-card--lift:hover,
-.uix-card--lift.is-hover {
+/* Pressed is flat (UixCardStyles.Card: Active == Normal), so the lift applies only while not pressed. */
+.uix-card--lift:hover:not(:active, .is-active),
+.uix-card--lift.is-hover:not(:active, .is-active) {
   box-shadow: var(--_eh);
   translate: 0 -2px;
   border-color: var(--uix-card-hover-border);
@@ -428,6 +431,262 @@
 
 .uix-segmented > button:focus-visible {
   outline-color: var(--uix-color-focus-ring);
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Ornate button (UixOrnateButton / UixOrnateButtonStyles / UixOrnament). C# is the truth.
+ * Fixed palettes (not theme-derived): js/ornate.js loads ornate-palettes.json and installs one
+ * .uix-btn--ornate-<name> rule per palette with its colours as --orn-* properties. Elevation
+ * drop-shadows (--orn-shadow-n/h/a/d) come from ornateShadowVars(theme) on a container.
+ * Sizes: data-size="sm|md|lg" = UixOrnateButtonStyles.Metrics (unscaled px).
+ * Layers in C# draw order: rim (135deg frame-light -> frame-dark, carries the shadow); bevel ring
+ * inset 45% of the rim (reversed gradient); panel (180deg panel -> panel-dark, edge vignette, 1px
+ * dark edge); thin inset line (.85 opacity); top / bottom gems (diamond, 1px frame-dark border,
+ * 44% dark core); uppercase label with emboss (ink-highlight 1px above, ink-shadow 2px below).
+ * A 45deg cut inset by d shrinks by d * (2 - sqrt 2) = d * .586 (UixCornerCuts.Offset).
+ * States: hover panel brightness 1.14 + lift 1px; active brightness .82 + press 1px; disabled 50%.
+ * The focus ring is a chamfered 2px frame-light ring 2px outside the shape.
+ * Not ported from playground/fantasy-buttons.html: icons, noise texture, sheen, flourishes, sparkles.
+ * ------------------------------------------------------------------------------------------- */
+
+.uix-btn--ornate {
+  --orn-h: 44px;
+  --orn-minw: 240px;
+  --orn-px: 30px;
+  --orn-fs: 17px;
+  --orn-rim: 2.25px;
+  --orn-cut: 10px;
+  --orn-lo: 4.25px;
+  --orn-lw: 1.25px;
+  --orn-gem: 10px;
+  --_shadow: var(--orn-shadow-n, none);
+  --_bright: 1;
+  --_y: 0px;
+  all: unset;
+  position: relative;
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  height: var(--orn-h);
+  min-width: var(--orn-minw);
+  padding: 0 var(--orn-px);
+  color: var(--orn-ink);
+  font-family: var(--uix-font-family);
+  font-weight: 700;
+  font-size: var(--orn-fs);
+  line-height: 1;
+  white-space: nowrap;
+  text-transform: uppercase;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  translate: 0 var(--_y);
+  transition: translate var(--uix-motion-normal) var(--uix-ease-standard),
+    opacity var(--uix-motion-normal) var(--uix-ease-standard);
+}
+
+.uix-btn--ornate[data-size="sm"] {
+  --orn-h: 33px;
+  --orn-minw: 180px;
+  --orn-px: 24px;
+  --orn-fs: 13px;
+  --orn-rim: 2px;
+  --orn-cut: 7px;
+  --orn-lo: 3.25px;
+  --orn-lw: 1px;
+  --orn-gem: 8px;
+}
+
+.uix-btn--ornate[data-size="lg"] {
+  --orn-h: 55px;
+  --orn-minw: 300px;
+  --orn-px: 36px;
+  --orn-fs: 21px;
+  --orn-rim: 2.75px;
+  --orn-cut: 12px;
+  --orn-lo: 5.25px;
+  --orn-lw: 1.5px;
+  --orn-gem: 12px;
+}
+
+.uix-btn--ornate > span,
+.uix-btn--ornate::after,
+.uix-ornate__rim::before,
+.uix-ornate__rim::after,
+.uix-ornate__gem::before,
+.uix-ornate__gem::after {
+  position: absolute;
+  pointer-events: none;
+}
+
+.uix-ornate__rim::before,
+.uix-ornate__rim::after,
+.uix-ornate__gem::before,
+.uix-ornate__gem::after {
+  content: "";
+}
+
+/* Solid chamfered layers: each sets its own --c (corner leg). */
+.uix-ornate__rim::before,
+.uix-ornate__rim::after,
+.uix-ornate__panel {
+  clip-path: polygon(var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)),
+    calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c)), 0 var(--c));
+}
+
+/* Chamfered rings (--c outer leg, --t width, --k = inner leg measured from the outer box). */
+.uix-ornate__line,
+.uix-btn--ornate::after {
+  --k: calc(var(--c) + var(--t) * 0.414);
+  clip-path: polygon(evenodd,
+    var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)),
+    calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c)), 0 var(--c), var(--c) 0,
+    var(--k) var(--t), calc(100% - var(--k)) var(--t), calc(100% - var(--t)) var(--k),
+    calc(100% - var(--t)) calc(100% - var(--k)), calc(100% - var(--k)) calc(100% - var(--t)),
+    var(--k) calc(100% - var(--t)), var(--t) calc(100% - var(--k)), var(--t) var(--k), var(--k) var(--t));
+}
+
+/* The rim wrapper carries the elevation shadow (a clip-path would clip a filter on the shape itself). */
+.uix-ornate__rim {
+  inset: 0;
+  filter: var(--_shadow);
+  transition: filter var(--uix-motion-normal) var(--uix-ease-standard);
+}
+
+.uix-ornate__rim::before {
+  --c: var(--orn-cut);
+  inset: 0;
+  background: linear-gradient(135deg, var(--orn-frame-light), var(--orn-frame-dark));
+}
+
+.uix-ornate__rim::after {
+  --_i: calc(var(--orn-rim) * 0.45);
+  --c: calc(var(--orn-cut) - var(--_i) * 0.586);
+  inset: var(--_i);
+  background: linear-gradient(135deg, var(--orn-frame-dark), var(--orn-frame-light));
+}
+
+/*
+ * Panel. The shader's vignette darkens by distance to the nearest edge (full strength at the edge, clear
+ * 65% of the way to the centre line of the short axis). Approximated with edge bands: top / bottom 32.5%
+ * of the height, left / right the same length in px (the bands add up a little in the corners).
+ */
+.uix-ornate__panel {
+  --c: calc(var(--orn-cut) - var(--orn-rim) * 0.586);
+  --_band: calc((var(--orn-h) - 2 * var(--orn-rim)) * 0.325);
+  inset: var(--orn-rim);
+  background:
+    linear-gradient(to bottom, var(--orn-vignette), transparent 32.5%, transparent 67.5%, var(--orn-vignette)),
+    linear-gradient(to right, var(--orn-vignette), transparent var(--_band), transparent calc(100% - var(--_band)), var(--orn-vignette)),
+    linear-gradient(180deg, var(--orn-panel), var(--orn-panel-dark));
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.55);
+  filter: brightness(var(--_bright));
+  transition: filter var(--uix-motion-normal) var(--uix-ease-standard);
+}
+
+.uix-ornate__line {
+  --c: calc(var(--orn-cut) - var(--orn-lo) * 0.586);
+  --t: var(--orn-lw);
+  inset: var(--orn-lo);
+  background: var(--orn-line);
+  opacity: 0.85;
+}
+
+/* Gems: diamonds centred on the outer top / bottom edge (they stick out half a gem). */
+.uix-ornate__gem {
+  left: 50%;
+  width: var(--orn-gem);
+  height: var(--orn-gem);
+  translate: -50% -50%;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  background: var(--orn-frame-dark);
+}
+
+.uix-ornate__gem--top {
+  top: 0;
+}
+
+.uix-ornate__gem--bottom {
+  top: 100%;
+}
+
+.uix-ornate__gem::before,
+.uix-ornate__gem::after {
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+/* Frame-coloured body inside the 1px border (a 1px diamond border insets the corners by sqrt 2). */
+.uix-ornate__gem::before {
+  inset: 1.414px;
+  background: linear-gradient(135deg, var(--orn-frame-light), var(--orn-frame-dark));
+}
+
+.uix-ornate__gem::after {
+  inset: 28%;
+  background: linear-gradient(135deg, var(--orn-gem-core), var(--orn-gem-core-dark));
+}
+
+/* The label is centred on its capitals (UixOrnateButtonStyles.LabelTop): trimmed to cap height above the
+   baseline, the flex centring puts the midpoint of baseline and cap top at the button's (= the panel's) centre.
+   Labels are all capitals, so a centred line box would leave them visibly low. Browsers without text-box get
+   --orn-cap-shift from applyOrnateCapShift (js/ornate.js), the same offset measured from the font. */
+.uix-btn--ornate > .uix-ornate__label {
+  position: relative;
+  text-shadow: 0 -1px 0 var(--orn-ink-highlight), 0 2px 0 var(--orn-ink-shadow);
+  text-box: trim-both cap alphabetic;
+}
+
+@supports not (text-box: trim-both cap alphabetic) {
+  .uix-btn--ornate > .uix-ornate__label {
+    translate: 0 var(--orn-cap-shift, 0px);
+  }
+}
+
+/* Small caps (UixOrnateButtonStyles.SmallCapsRuns): each word's following letters are smaller capitals on the
+   same baseline. Explicit spans at --orn-sc (ORNATE_SMALL_CAPS_SCALE, set by ornateBtn) rather than synthesized
+   font-variant: small-caps, so the ratio matches the C# bake. */
+.uix-ornate__label > .uix-ornate__sc {
+  font-size: calc(var(--orn-sc, 0.70) * 1em);
+  text-transform: uppercase;
+}
+
+/* Focus ring: chamfered, 2px wide, 2px outside, frame-light; fades with motion-fast. */
+.uix-btn--ornate::after {
+  --c: calc(var(--orn-cut) + 4px * 0.586);
+  --t: 2px;
+  content: "";
+  inset: -4px;
+  background: var(--orn-frame-light);
+  opacity: 0;
+  transition: opacity var(--uix-motion-fast) var(--uix-ease-standard);
+}
+
+.uix-btn--ornate:focus-visible::after,
+.uix-btn--ornate.is-focus::after {
+  opacity: 1;
+}
+
+.uix-btn--ornate:hover:not(:disabled),
+.uix-btn--ornate.is-hover {
+  --_shadow: var(--orn-shadow-h, none);
+  --_bright: 1.14;
+  --_y: -1px;
+}
+
+.uix-btn--ornate:active:not(:disabled),
+.uix-btn--ornate.is-active {
+  --_shadow: var(--orn-shadow-a, none);
+  --_bright: 0.82;
+  --_y: 1px;
+  transition-duration: var(--uix-motion-fast);
+}
+
+.uix-btn--ornate:disabled {
+  --_shadow: var(--orn-shadow-d, none);
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 /* ---------------------------------------------------------------------------------------------
@@ -1308,6 +1567,11 @@
 
 .uix-tab--vertical[aria-selected="true"] {
   background: var(--uix-color-surface-raised);
+}
+
+/* Tab group gap (UixTabItem.GapBefore, e.g. the handbook's 20 px after "Tutorials"). */
+.uix-tabs--vertical .uix-tab--group {
+  margin-top: var(--_gap, 20px);
 }
 
 .uix-tabs--vertical .uix-tabs__indicator {
@@ -2485,6 +2749,1020 @@ button.uix-chip:hover {
 }
 
 /* ---------------------------------------------------------------------------------------------
+ * Inventory (shipped, C# is the truth). Values that must match C# live in js/inventory.js only;
+ * the --uix-slot-* variables come from it through theme.js (themeToCssVars).
+ *
+ * Item slot (UixSlotStyles / UixSlotGridLayout): a --uix-slot-size well with --uix-slot-padding between
+ * slots, radius sm, top-to-bottom gradient, border inside. States switch instantly (no transition), priority
+ * selected > highlighted > hover > normal (StateFor). Items are --uix-slot-item (25.6px) centred.
+ * ------------------------------------------------------------------------------------------- */
+
+.uix-slotgrid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 8), var(--uix-slot-size));
+  gap: var(--uix-slot-padding);
+  width: max-content;
+}
+
+.uix-slot {
+  --_s-from: var(--uix-slot-normal-from);
+  --_s-to: var(--uix-slot-normal-to);
+  --_s-border: var(--uix-slot-normal-border);
+  --_s-bw: var(--uix-slot-normal-bw);
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: var(--uix-slot-size);
+  height: var(--uix-slot-size);
+  border-radius: var(--uix-radius-sm);
+  border: var(--_s-bw) solid var(--_s-border);
+  background: linear-gradient(180deg, var(--_s-from), var(--_s-to)) border-box;
+  color: var(--uix-color-text);
+}
+
+.uix-slot:hover,
+.uix-slot.is-hover {
+  --_s-from: var(--uix-slot-hover-from);
+  --_s-to: var(--uix-slot-hover-to);
+  --_s-border: var(--uix-slot-hover-border);
+  --_s-bw: var(--uix-slot-hover-bw);
+}
+
+.uix-slot.is-highlighted {
+  --_s-from: var(--uix-slot-highlighted-from);
+  --_s-to: var(--uix-slot-highlighted-to);
+  --_s-border: var(--uix-slot-highlighted-border);
+  --_s-bw: var(--uix-slot-highlighted-bw);
+}
+
+.uix-slot.is-selected {
+  --_s-from: var(--uix-slot-selected-from);
+  --_s-to: var(--uix-slot-selected-to);
+  --_s-border: var(--uix-slot-selected-border);
+  --_s-bw: var(--uix-slot-selected-bw);
+}
+
+/* Item stand-in (the game renders the 3D item here). */
+.uix-slot__item {
+  width: var(--uix-slot-item);
+  height: var(--uix-slot-item);
+}
+
+.uix-slot__item .uix-icon {
+  width: 100%;
+  height: 100%;
+}
+
+/* Stack size: bottom right, like vanilla. */
+.uix-slot__count {
+  position: absolute;
+  right: 4px;
+  bottom: 1px;
+  font-size: var(--uix-text-sm);
+  font-weight: 700;
+  line-height: 1.1;
+  color: #fff;
+  text-shadow: 0 1px 2px #000, 0 0 2px #000;
+}
+
+/* Vanilla durability bar (drawn by the game, not themed): green -> yellow -> red by remaining durability. */
+.uix-slot__durability {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 4px;
+  height: 3px;
+  background: #000a;
+}
+
+.uix-slot__durability::after {
+  content: "";
+  display: block;
+  height: 100%;
+  width: var(--d, 100%);
+  background: hsl(calc(var(--h, 120) * 1deg) 75% 45%);
+}
+
+.uix-slot-states {
+  display: flex;
+  gap: var(--uix-space-6);
+  align-items: flex-start;
+}
+
+.uix-slot-states figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--uix-space-1-5);
+  margin: 0;
+  min-width: 88px;
+  font-size: var(--uix-text-sm);
+  color: var(--uix-color-text-muted);
+}
+
+/* Hotbar (UixHotbarStyles.Panel = raised surface: card-raised gradient, border, radius lg, elevation 3).
+ * Slot positions come from hotbarGeometry() in js/inventory.js (absolute, unscaled px). */
+.uix-hotbar {
+  position: relative;
+  box-sizing: border-box;
+  border-radius: var(--uix-radius-lg);
+  border: 1px solid var(--uix-color-border);
+  background: linear-gradient(180deg, var(--uix-card-raised-from), var(--uix-card-raised-to)) border-box;
+  box-shadow: var(--uix-elevation-3);
+}
+
+.uix-hotbar > .uix-slot {
+  position: absolute;
+}
+
+/* Choice grid (UixChoiceGrid): fixed cells wrapping to the width (auto-fill = ColumnsFor: floor((w + gap) / (cell + gap)));
+ * arrows / Home / End move, Enter / Space choose. */
+.uix-choicegrid {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, var(--_cell));
+  gap: var(--_gap);
+  width: 100%;
+  /* room for the selection ring (RingOffset + 2) */
+  padding: 4px;
+}
+
+.uix-choicegrid__cell {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: var(--_cell);
+  height: var(--_cell);
+  padding: 0;
+  border-radius: var(--uix-radius-sm);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  cursor: pointer;
+  transition: scale var(--uix-motion-fast) var(--uix-ease-standard), background-color var(--uix-motion-fast) var(--uix-ease-standard),
+    border-color var(--uix-motion-fast) var(--uix-ease-standard), color var(--uix-motion-fast) var(--uix-ease-standard),
+    outline-color var(--uix-motion-fast) var(--uix-ease-standard);
+}
+
+.uix-choicegrid__cell:focus-visible {
+  outline-color: var(--uix-color-focus-ring);
+}
+
+/* Swatch: SwatchBorder (white 15%), hover grows by SwatchHoverGrow, selection = 2px text ring RingOffset outside. */
+.uix-choicegrid__cell--swatch {
+  border: 1px solid rgb(255 255 255 / 0.15);
+  background: var(--_c);
+}
+
+.uix-choicegrid__cell--swatch:hover {
+  scale: 1.08;
+}
+
+.uix-choicegrid__cell--swatch[aria-checked="true"],
+.uix-choicegrid__cell--swatch[aria-checked="true"]:focus-visible {
+  outline-color: var(--uix-color-text);
+}
+
+/* Glyph: IconItemFill / IconItemBorder / IconItemColor (muted -> text; hover raised wash; selected primary 20%, border 65%). */
+.uix-choicegrid__cell--glyph {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--uix-color-text-muted);
+}
+
+.uix-choicegrid__cell--glyph .uix-icon {
+  width: calc(var(--_cell) - 6px);
+  height: calc(var(--_cell) - 6px);
+}
+
+.uix-choicegrid__cell--glyph:hover {
+  background: var(--uix-color-surface-raised);
+  color: var(--uix-color-text);
+}
+
+.uix-choicegrid__cell--glyph[aria-checked="true"] {
+  background: color-mix(in srgb, var(--uix-color-primary) 20%, transparent);
+  border-color: color-mix(in srgb, var(--uix-color-primary) 65%, transparent);
+  color: var(--uix-color-text);
+}
+
+/* betteruix-vanilla.json switches (read-only list). */
+.uix-kv {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--uix-space-1-5) var(--uix-space-6);
+  margin: 0;
+  font-size: var(--uix-text-sm);
+}
+
+.uix-kv dt {
+  font-family: ui-monospace, Consolas, monospace;
+}
+
+.uix-kv dd {
+  margin: 0;
+  color: var(--uix-color-text-muted);
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Interfaces (DES-0010 / DES-0011): previews of the BetterUIX replacement windows. Every position and size comes from
+ * js/interfaces.js (ports of UixDialogShellLayout, UixTitleBarMovableLayout, UixSlotGridDialogLayout,
+ * UixMachineDialogLayout, UixSelectorDialogLayout, UixWaypointDialogLayout, UixMapSidebarLayout) as inline px.
+ * ------------------------------------------------------------------------------------------- */
+
+.uix-iface-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.uix-iface-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--uix-space-1-5);
+  margin: 0;
+}
+
+.uix-iface-item > figcaption {
+  font-size: var(--uix-text-sm);
+  font-family: var(--uix-font-family-medium);
+  color: var(--uix-color-text);
+}
+
+/* Reserved area of a resizable window (the window never grows past it). */
+.uix-iface-reserve {
+  position: relative;
+  flex: none;
+}
+
+/* The window: UixCard (card gradient, card border, radius lg, elevation 4), children placed absolutely. */
+.uix-iface-window {
+  position: relative;
+  box-sizing: border-box;
+  flex: none;
+  border-radius: var(--uix-radius-lg);
+  border: 1px solid var(--uix-card-border);
+  background: linear-gradient(180deg, var(--uix-card-from), var(--uix-card-to)) border-box;
+  box-shadow: var(--uix-elevation-4);
+  color: var(--uix-color-text);
+  user-select: none;
+}
+
+/* Children use window coordinates (the C# rects are relative to the outer edge, border included). */
+.uix-iface-window > *,
+.uix-iface-titlebar > * {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  translate: -1px -1px;
+}
+
+.uix-iface-titlebar > * {
+  translate: none;
+}
+
+.uix-iface-window[data-handle="right"] { cursor: ew-resize; }
+.uix-iface-window[data-handle="bottom"] { cursor: ns-resize; }
+.uix-iface-window[data-handle="corner"] { cursor: nwse-resize; }
+
+/* UixThemedDialogTitleBar: divider (border 70%), title (lg heading, ellipsized), "Movable" label (xs, muted -> text on
+ * hover), compact switch (UixTitleBarMovableLayout), close icon (muted -> danger, raised wash). */
+.uix-iface-titlebar {
+  left: 0;
+  top: 0;
+}
+
+.uix-iface-titlebar::after {
+  content: "";
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  bottom: 0;
+  height: 1px;
+  background: color-mix(in srgb, var(--uix-color-border) 70%, transparent);
+}
+
+.uix-iface-titlebar__title {
+  top: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--uix-font-heading);
+  font-weight: var(--uix-weight-heading);
+  font-size: var(--uix-text-lg);
+}
+
+.uix-iface-titlebar__label {
+  font-family: var(--uix-font-body);
+  font-weight: var(--uix-weight-body);
+  font-size: var(--uix-text-xs);
+  line-height: 1;
+  color: var(--uix-color-text-muted);
+  translate: 0 -50%;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--uix-motion-fast) var(--uix-ease-standard);
+}
+
+.uix-iface-titlebar__label:hover,
+.uix-iface-titlebar:has(.uix-iface-switch:hover) .uix-iface-titlebar__label {
+  color: var(--uix-color-text);
+}
+
+.uix-iface-titlebar__label[hidden] {
+  display: none;
+}
+
+/* Compact switch: the UixFormStyles.Switch look at --_u (unit) of the 36 x 20 form switch. */
+.uix-iface-switch {
+  padding: 0;
+  border-radius: var(--uix-radius-full);
+  border: calc(1px * var(--_u)) solid var(--uix-color-border);
+  background: var(--uix-color-surface-raised);
+  cursor: pointer;
+  transition: background-color var(--uix-motion-normal) var(--uix-ease-standard), border-color var(--uix-motion-normal) var(--uix-ease-standard);
+}
+
+.uix-iface-switch:hover {
+  border-color: color-mix(in srgb, var(--uix-color-border) 70%, white);
+}
+
+.uix-iface-switch[aria-checked="true"] {
+  background: var(--uix-color-primary);
+  border-color: var(--uix-color-primary);
+}
+
+.uix-iface-switch::before {
+  content: "";
+  position: absolute;
+  top: calc(1px * var(--_u));
+  left: calc(1px * var(--_u));
+  width: calc(16px * var(--_u));
+  height: calc(16px * var(--_u));
+  border-radius: 50%;
+  background: var(--uix-color-text);
+  box-shadow: var(--uix-elevation-1);
+  transition: translate var(--uix-motion-normal) var(--uix-ease-standard), background-color var(--uix-motion-normal) var(--uix-ease-standard);
+}
+
+.uix-iface-switch[aria-checked="true"]::before {
+  translate: calc(16px * var(--_u)) 0;
+  background: var(--uix-color-on-primary);
+}
+
+.uix-iface-titlebar__close {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--uix-color-text-muted);
+  cursor: pointer;
+  transition: color var(--uix-motion-fast) var(--uix-ease-standard);
+}
+
+.uix-iface-titlebar__close::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: var(--uix-radius-sm);
+  background: color-mix(in srgb, var(--uix-color-surface-raised) 70%, transparent);
+  opacity: 0;
+  transition: opacity var(--uix-motion-fast) var(--uix-ease-standard);
+}
+
+.uix-iface-titlebar__close:hover {
+  color: var(--uix-color-danger);
+}
+
+.uix-iface-titlebar__close:hover::before {
+  opacity: 1;
+}
+
+.uix-iface-titlebar__close .uix-icon {
+  position: relative;
+}
+
+/* Inset well around slot grids (UixPanel: raised surface 55%, border 70%, radius md). */
+.uix-iface-inset {
+  border-radius: var(--uix-radius-md);
+  border: 1px solid color-mix(in srgb, var(--uix-color-border) 70%, transparent);
+  background: color-mix(in srgb, var(--uix-color-surface-raised) 55%, transparent);
+}
+
+.uix-iface-glyph {
+  color: var(--uix-color-text-muted);
+}
+
+.uix-slot:hover .uix-iface-glyph {
+  color: var(--uix-color-text);
+}
+
+/* Text dialogs (batch 5): ink swatch, book / journal page text, journal entry list. */
+.uix-iface-ink {
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--uix-color-border);
+}
+
+.uix-iface-book {
+  overflow: hidden;
+  white-space: normal;
+}
+
+.uix-iface-journal-list {
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.uix-iface-text {
+  font-family: var(--uix-font-body);
+  font-weight: var(--uix-weight-body);
+  font-size: var(--uix-text-sm);
+  line-height: var(--uix-line-height);
+}
+
+.uix-iface-text--muted {
+  color: var(--uix-color-text-muted);
+}
+
+.uix-iface-text--center {
+  text-align: center;
+}
+
+.uix-iface-name {
+  font-family: var(--uix-font-family-medium);
+  font-size: var(--uix-text-base);
+  line-height: var(--uix-line-height);
+  white-space: nowrap;
+}
+
+/* Gauges (UixMachineSymbols): --v = value 0..1 (set by the view's animation loop). Track = progress track (raised surface,
+ * pill); arrow fill = success progress bar; head chevron muted -> success; flame warning (danger-tinted when low, muted
+ * when out); fuel bar warning -> danger. */
+.uix-iface-gauge {
+  --v: 0;
+}
+
+.uix-iface-gauge > * {
+  position: absolute;
+}
+
+.uix-iface-gauge__track {
+  border-radius: var(--uix-radius-full);
+  background: var(--uix-color-surface-raised);
+  overflow: hidden;
+}
+
+.uix-iface-gauge__fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: calc(var(--v) * 100%);
+  border-radius: var(--uix-radius-full);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--uix-color-success) 90%, white), color-mix(in srgb, var(--uix-color-success) 94%, black));
+}
+
+.uix-iface-gauge__head {
+  display: grid;
+  place-items: center;
+  color: color-mix(in srgb, var(--uix-color-success) calc(var(--v) * 100%), var(--uix-color-text-muted));
+}
+
+.uix-iface-gauge__flame {
+  display: grid;
+  place-items: center;
+  color: color-mix(in srgb, var(--uix-color-warning) calc(var(--v) * 100%), color-mix(in srgb, var(--uix-color-warning), var(--uix-color-danger) 35%));
+}
+
+.uix-iface-gauge[data-out] .uix-iface-gauge__flame {
+  color: color-mix(in srgb, var(--uix-color-text-muted) 45%, transparent);
+}
+
+.uix-iface-gauge__fill--fuel {
+  background: linear-gradient(90deg, var(--uix-color-warning), var(--uix-color-danger));
+}
+
+/* Static crafting arrow (inventory: crafting grid -> output slot): solid muted pill + muted chevron, no value. */
+.uix-iface-gauge--static .uix-iface-gauge__track {
+  background: var(--uix-color-text-muted);
+}
+
+.uix-iface-gauge--static .uix-iface-gauge__head {
+  color: var(--uix-color-text-muted);
+}
+
+/* Barrel liquid meter (UixLiquidMeter): panel well (radius md), liquid (flat colour here; the game draws the liquid
+ * texture), faint level line (text 35%), 1px border rim. */
+.uix-iface-liquid {
+  overflow: hidden;
+  border-radius: var(--uix-radius-md);
+  background: color-mix(in srgb, var(--uix-color-surface-raised) 55%, transparent);
+}
+
+.uix-iface-liquid::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1px solid var(--uix-color-border);
+}
+
+.uix-iface-liquid__fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--level) * 100%);
+  background: var(--_liquid);
+}
+
+.uix-iface-liquid__line {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: calc(var(--level) * 100% - 0.75px);
+  height: 1.5px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--uix-color-text) 35%, transparent);
+}
+
+/* Core windows: the death screen backdrop (UixScreenBackdrop: overlay colour over the screen) and tabs placed in a window. */
+.uix-iface-backdrop {
+  position: relative;
+  flex: none;
+  border-radius: var(--uix-radius-lg);
+  background:
+    linear-gradient(var(--uix-color-overlay), var(--uix-color-overlay)),
+    color-mix(in srgb, var(--uix-color-surface-raised) 80%, transparent);
+}
+
+.uix-iface-window > .uix-iface-tabs {
+  translate: -1px -1px;
+}
+
+/* Character window: compact tab strip (UixCharacterDialogLayout.TabHeight, set inline as --uix-iface-tab-height). */
+.uix-iface-tabs .uix-tab {
+  height: var(--uix-iface-tab-height, calc(var(--uix-space-base) * 10));
+}
+
+/* Character window + stats drawer (UixCharacterStatsDrawerLayout): drawer and toggle tab placed next to the window. */
+.uix-iface-drawer-host {
+  position: relative;
+  flex: none;
+}
+
+.uix-iface-window.uix-iface-drawer {
+  box-shadow: var(--uix-elevation-2);
+}
+
+/* UixDrawerToggle: surface tab, right corners rounded, hairline border, chevron muted -> text on hover. */
+.uix-iface-drawer-toggle {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--uix-color-border);
+  border-radius: 0 var(--uix-radius-md) var(--uix-radius-md) 0;
+  background: var(--uix-color-surface);
+  color: var(--uix-color-text-muted);
+  cursor: pointer;
+  translate: none;
+}
+
+.uix-iface-drawer-toggle:hover {
+  background: var(--uix-color-surface-raised);
+  color: var(--uix-color-text);
+}
+
+/* Static scrollbar (UixScrollbar: 6px pill, border 25% track, border thumb). */
+.uix-iface-scrollbar__track,
+.uix-iface-scrollbar__thumb {
+  border-radius: var(--uix-radius-full);
+}
+
+.uix-iface-scrollbar__track {
+  background: color-mix(in srgb, var(--uix-color-border) 25%, transparent);
+}
+
+.uix-iface-scrollbar__thumb {
+  background: var(--uix-color-border);
+}
+
+/* Resize grip dots (UixResizeGrip: 3 + 2 + 1 dots, muted 55% -> text while hovered / dragged). */
+.uix-iface-grip {
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--uix-color-text-muted) 55%, transparent);
+  pointer-events: none;
+  transition: background-color var(--uix-motion-fast) var(--uix-ease-standard);
+}
+
+.uix-iface-window[data-handle="right"] .uix-iface-grip,
+.uix-iface-window[data-handle="bottom"] .uix-iface-grip,
+.uix-iface-window[data-handle="corner"] .uix-iface-grip,
+.uix-iface-window.is-resizing .uix-iface-grip {
+  background: var(--uix-color-text);
+}
+
+/* World map: map well (UixDataStyles.Well: background 45%, border, radius md) and a mock terrain. */
+.uix-iface-mapwell {
+  border-radius: var(--uix-radius-md);
+  border: 1px solid var(--uix-color-border);
+  background: color-mix(in srgb, var(--uix-color-background) 45%, transparent);
+}
+
+.uix-iface-map {
+  overflow: hidden;
+  background: color-mix(in srgb, var(--uix-color-success) 28%, var(--uix-color-background));
+}
+
+.uix-iface-map > * {
+  position: absolute;
+}
+
+.uix-iface-map__hill {
+  background: color-mix(in srgb, var(--uix-color-warning) 25%, var(--uix-color-background));
+  border-radius: 45%;
+}
+
+.uix-iface-map__water {
+  background: color-mix(in srgb, #3a6ea5 65%, var(--uix-color-background));
+  border-radius: 999px;
+}
+
+.uix-iface-map__marker {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid var(--uix-color-background);
+  translate: -50% -50%;
+}
+
+.uix-iface-map__marker[hidden] {
+  display: none;
+}
+
+/* Layer sidebar (UixMapLayerSidebar: raised surface, radius md, elevation 2, opacity 0.88). */
+.uix-iface-sidebar {
+  border-radius: var(--uix-radius-md);
+  border: 1px solid var(--uix-color-border);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--uix-color-surface-raised), white 2%), var(--uix-color-surface-raised)) border-box;
+  box-shadow: var(--uix-elevation-2);
+  opacity: 0.88;
+}
+
+.uix-iface-sidebar > * {
+  position: absolute;
+  box-sizing: border-box;
+}
+
+.uix-iface-sidebar__header,
+.uix-iface-sidebar__row {
+  display: flex;
+  align-items: center;
+  padding: 0 3px;
+  border: 0;
+  border-radius: var(--uix-radius-sm);
+  background: transparent;
+  color: var(--uix-color-text-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--uix-motion-fast) var(--uix-ease-standard);
+}
+
+.uix-iface-sidebar__header:hover,
+.uix-iface-sidebar__row:hover {
+  background: var(--uix-color-surface-raised);
+}
+
+.uix-iface-sidebar__header {
+  justify-content: space-between;
+  font-family: var(--uix-font-button);
+  font-weight: var(--uix-weight-button);
+  font-size: var(--uix-text-xs);
+}
+
+.uix-iface-sidebar__row {
+  gap: 8px;
+  font-family: var(--uix-font-body);
+  font-size: var(--uix-text-sm);
+}
+
+.uix-iface-sidebar__row[aria-checked="true"] {
+  color: var(--uix-color-text);
+}
+
+.uix-iface-sidebar__check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--uix-radius-sm);
+  border: 1px solid var(--uix-color-border);
+  background: var(--uix-color-surface-raised);
+  color: transparent;
+}
+
+.uix-iface-sidebar__row[aria-checked="true"] .uix-iface-sidebar__check {
+  border-color: var(--uix-color-primary);
+  background: var(--uix-color-primary);
+  color: var(--uix-color-on-primary);
+}
+
+.uix-iface-sidebar__divider {
+  height: 1px;
+  background: color-mix(in srgb, var(--uix-color-border) 70%, transparent);
+}
+
+.uix-iface-sidebar__title {
+  font-family: var(--uix-font-button);
+  font-weight: var(--uix-weight-button);
+  font-size: var(--uix-text-xs);
+  color: var(--uix-color-text-muted);
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Restyled vanilla elements (tier B global restyle: UixLegacyStyles / UixLegacyScrollbarLayout / UixLegacySwitchLayout /
+ * UixSlotStyles.VanillaSlotTint). Geometry and computed colours come from js/interfaces.js as inline px / colours.
+ * ------------------------------------------------------------------------------------------- */
+
+.uix-iface-legacy-host {
+  position: relative;
+  flex: none;
+}
+
+.uix-iface-legacy-host > * {
+  position: absolute;
+  box-sizing: border-box;
+}
+
+/* GuiElementDialogBackground: the converted shells' card (card gradient, card border, radius lg), no dirt pattern or brown
+ * stroke. Shaded = soft outer shade (stroke 2 x 5 px in the shadow colour at DialogShadeAlpha 0.45, blurred) and the border
+ * at alpha 0.75^2 (vanilla's Alpha semantics). */
+.uix-iface-legacy-bg {
+  border-radius: var(--uix-radius-lg);
+  border: 1px solid var(--uix-card-border);
+  background: linear-gradient(180deg, var(--uix-card-from), var(--uix-card-to)) border-box;
+}
+
+.uix-iface-legacy-bg--shaded {
+  border-color: color-mix(in srgb, var(--uix-card-border) 56%, transparent);
+  box-shadow: 0 0 9px 5px color-mix(in srgb, var(--uix-color-shadow) 45%, transparent);
+}
+
+/* GuiElementInset: the panel well (fill per vanilla brightness from legacyInsetFill, inline), border 70 %, radius md. */
+.uix-iface-legacy-inset {
+  top: 0;
+  left: 0;
+  border-radius: var(--uix-radius-md);
+  border: 1px solid color-mix(in srgb, var(--uix-color-border) 70%, transparent);
+}
+
+/* Vanilla scrollbars: faint pill track (border 25 -> 40 %) + pill thumb (border, lightened 18 % on hover), widening from
+ * --w0 to --w1 while hovered or dragged. */
+.uix-iface-legacy-sb {
+  cursor: pointer;
+  touch-action: none;
+}
+
+.uix-iface-legacy-sb__track,
+.uix-iface-legacy-sb__thumb {
+  position: absolute;
+  left: var(--x0);
+  width: var(--w0);
+  border-radius: var(--uix-radius-full);
+  transition: left var(--uix-motion-fast) var(--uix-ease-standard), width var(--uix-motion-fast) var(--uix-ease-standard),
+    background-color var(--uix-motion-fast) var(--uix-ease-standard);
+}
+
+.uix-iface-legacy-sb__track {
+  top: 0;
+  background: color-mix(in srgb, var(--uix-color-border) 25%, transparent);
+}
+
+.uix-iface-legacy-sb__thumb {
+  background: var(--uix-color-border);
+}
+
+.uix-iface-legacy-sb:hover > *,
+.uix-iface-legacy-sb.is-dragging > * {
+  left: var(--x1);
+  width: var(--w1);
+}
+
+.uix-iface-legacy-sb:hover .uix-iface-legacy-sb__track,
+.uix-iface-legacy-sb.is-dragging .uix-iface-legacy-sb__track {
+  background: color-mix(in srgb, var(--uix-color-border) 40%, transparent);
+}
+
+.uix-iface-legacy-sb:hover .uix-iface-legacy-sb__thumb,
+.uix-iface-legacy-sb.is-dragging .uix-iface-legacy-sb__thumb {
+  background: color-mix(in srgb, var(--uix-color-border) 82%, white);
+}
+
+/* Vanilla switches: the compact form switch (.uix-iface-switch) inside vanilla's 30 px square; disabled fades to 0.5. */
+.uix-iface-legacy-switches {
+  display: flex;
+}
+
+.uix-iface-legacy-square {
+  position: relative;
+  flex: none;
+}
+
+.uix-iface-legacy-square > .uix-iface-switch {
+  position: absolute;
+  box-sizing: border-box;
+}
+
+.uix-iface-legacy-square > .uix-iface-switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Vanilla slot grid slots: fill = VanillaSlotBack, or VanillaSlotTint for HexBackgroundColor slots (inline); hairline rim;
+ * primary glow on hover (the bridged GuiStyle.ActiveSlotColor). */
+.uix-iface-legacy-slot {
+  top: 0;
+  border-radius: var(--uix-radius-sm);
+  border: 1px solid var(--uix-color-border);
+  box-shadow: inset 0 0 4px color-mix(in srgb, black 45%, transparent);
+  transition: box-shadow var(--uix-motion-fast) var(--uix-ease-standard);
+}
+
+.uix-iface-legacy-slot:hover {
+  box-shadow: inset 0 0 4px color-mix(in srgb, black 45%, transparent), 0 0 6px 1px var(--uix-color-primary);
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * HUD (batch 2: UixHudPanelStyles, UixStatbarLayout / UixStatbarStyles, UixItemTooltipLayout, UixKeyHintLayout,
+ * UixIngameErrorLayout, UixIngameDiscoveryLayout). Geometry and computed colours come from js/interfaces.js inline.
+ * ------------------------------------------------------------------------------------------- */
+
+.uix-iface-hud-host {
+  position: relative;
+  flex: none;
+}
+
+.uix-iface-hud-host > *,
+.uix-iface-hud-bar > *,
+.uix-iface-hud-help > *,
+.uix-iface-hud-tip > *,
+.uix-iface-hud-lane > * {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+}
+
+/* GuiElementGameOverlay / UixHudPanel: surface 82 % (light 72 %), border 75 %, radius md, elevation 2. */
+.uix-iface-hud-panel {
+  border-radius: var(--uix-radius-md);
+  border: 1px solid transparent;
+  box-shadow: var(--uix-elevation-2);
+}
+
+/* GuiElementStatbar: track, ghost, fill, future, ticks (flat), flash ring (opacity + jitter set per frame). */
+.uix-iface-hud-bar {
+  position: relative;
+  box-sizing: border-box;
+  border-radius: var(--uix-radius-sm);
+  border: 1px solid transparent;
+}
+
+.uix-iface-hud-bar__seg {
+  border-radius: max(0px, calc(var(--uix-radius-sm) - 1px));
+}
+
+.uix-iface-hud-bar__ring {
+  inset: -3px;
+  border-radius: calc(var(--uix-radius-sm) + 2px);
+  border: 2px solid transparent;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Key chips (HotkeyComponent.DrawHotkey) and interaction help pills (DrawWorldInteractionUtil.drawHelp). */
+.uix-iface-hud-chip {
+  border-radius: var(--uix-radius-sm);
+  border: 1px solid transparent;
+  border-bottom-width: 2px;
+}
+
+.uix-iface-hud-text {
+  white-space: nowrap;
+  line-height: 1;
+  color: var(--uix-color-text);
+}
+
+.uix-iface-hud-help {
+  position: relative;
+  flex: none;
+}
+
+.uix-iface-hud-pill {
+  border-radius: var(--uix-radius-full);
+}
+
+.uix-iface-hud-well {
+  border-radius: 50%;
+  border: 1px solid var(--uix-slot-normal-border);
+  background: linear-gradient(180deg, var(--uix-slot-normal-from), var(--uix-slot-normal-to)) border-box;
+}
+
+.uix-iface-hud-help .uix-iface-hud-text {
+  text-shadow: 0 1px 2px color-mix(in srgb, var(--uix-color-shadow) 60%, transparent);
+}
+
+/* GuiElementItemstackInfo: raised card (radius md, elevation 3) + preview well (slot well, radius md). */
+.uix-iface-hud-tip {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  border-radius: var(--uix-radius-md);
+  border: 1px solid var(--uix-card-raised-border);
+  background: linear-gradient(180deg, var(--uix-card-raised-from), var(--uix-card-raised-to)) border-box;
+  box-shadow: var(--uix-elevation-3);
+  color: var(--uix-color-text);
+}
+
+.uix-iface-hud-tip__well {
+  display: grid;
+  place-items: center;
+  border-radius: var(--uix-radius-md);
+  border: 1px solid var(--uix-slot-normal-border);
+  background: linear-gradient(180deg, var(--uix-slot-normal-from), var(--uix-slot-normal-to)) border-box;
+}
+
+.uix-iface-hud-tip__name {
+  font-family: var(--uix-font-heading);
+  font-weight: var(--uix-weight-heading);
+  font-size: var(--uix-text-sm);
+}
+
+.uix-iface-hud-tip__lines {
+  font-size: var(--uix-text-sm);
+  line-height: var(--uix-line-height);
+}
+
+.uix-iface-hud-tip__lines p {
+  margin: 0;
+}
+
+/* In-game error lane (600 x 30) with the danger toast; discovery banner with flanking rules. */
+.uix-iface-hud-lane {
+  position: relative;
+  flex: none;
+  outline: 1px dashed color-mix(in srgb, var(--uix-color-border) 50%, transparent);
+}
+
+.uix-iface-hud-toast {
+  border-radius: var(--uix-radius-md);
+  border: 1px solid transparent;
+  box-shadow: var(--uix-elevation-2);
+  cursor: pointer;
+}
+
+.uix-iface-hud-toast__icon {
+  display: grid;
+  place-items: center;
+  color: var(--uix-color-danger);
+}
+
+.uix-iface-hud-toast.is-shaking {
+  animation: uix-iface-hud-shake 500ms linear;
+}
+
+@keyframes uix-iface-hud-shake {
+  20% { translate: -1px 1px; }
+  40% { translate: 1px -1px; }
+  60% { translate: -1px -1px; }
+  80% { translate: 1px 1px; }
+}
+
+.uix-iface-hud-discovery__text {
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: var(--uix-font-decorative);
+  font-size: var(--uix-text-xl);
+  line-height: 30px;
+  text-shadow: 0 1px 3px color-mix(in srgb, var(--uix-color-shadow) 80%, transparent);
+}
+
+.uix-iface-hud-discovery__hint {
+  display: block;
+  font-size: var(--uix-text-sm);
+  line-height: 20px;
+}
+
+/* ---------------------------------------------------------------------------------------------
  * Motion off (motion.enabled = false): mirrors UixMotion.Seconds() == 0 for state transitions;
  * also stops the decorative loops.
  * ------------------------------------------------------------------------------------------- */
@@ -2503,3 +3781,146 @@ body[data-motion="off"] .uix-toast:not(.is-leaving),
 body[data-motion="off"] .uix-tooltip {
   animation: none;
 }
+
+/* Interfaces: settings window (UixSettingsWindowLayout / UixSettingsPanel / UixHotkeyInput) */
+.uix-iface-settings-search .uix-input-group { width: 100%; height: 100%; box-sizing: border-box; }
+.uix-iface-settings-nav { display: block; }
+.uix-iface-settings-nav .uix-tabs__list { border-right: 0; padding-right: 0; }
+.uix-iface-settings-nav .uix-tab--vertical { width: 100%; }
+.uix-iface-settings-back { width: 100%; height: 100%; }
+.uix-iface-settings-banner { margin: 0; overflow: hidden; }
+.uix-iface-settings-rows { overflow: auto; scrollbar-width: thin; }
+.uix-iface-settings-rows > div > * { position: absolute; box-sizing: border-box; margin: 0; }
+.uix-iface-settings-header {
+  display: flex; align-items: flex-end; padding-bottom: 4px;
+  font-family: var(--uix-font-heading); font-weight: var(--uix-weight-heading); font-size: var(--uix-text-sm);
+  color: var(--uix-color-text-muted);
+}
+.uix-iface-settings-text { display: flex; flex-direction: column; gap: 2px; }
+.uix-iface-settings-text.is-disabled { opacity: 0.5; }
+.uix-iface-settings-label { font-weight: var(--uix-weight-button); font-size: var(--uix-text-base); line-height: 1.35; }
+.uix-iface-settings-desc { font-size: var(--uix-text-sm); line-height: 1.35; color: var(--uix-color-text-muted); }
+.uix-iface-settings-desc.is-conflict { color: color-mix(in srgb, var(--uix-color-danger) 70%, white); }
+.uix-iface-settings-control { display: flex; align-items: center; justify-content: flex-end; }
+.uix-iface-settings-control .uix-select { width: 100%; }
+.uix-iface-settings-slider { gap: var(--uix-space-3); position: absolute; }
+.uix-iface-settings-slider .uix-slider { flex: 1; }
+.uix-iface-settings-value { flex: none; width: var(--_label); text-align: right; font-size: var(--uix-text-sm); font-variant-numeric: tabular-nums; }
+.uix-iface-settings-alarm {
+  position: absolute; left: calc(var(--_from) * (100% - var(--_label) - var(--uix-space-3))); right: calc(var(--_label) + var(--uix-space-3));
+  top: calc(50% - 3px); height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--uix-color-danger) 60%, transparent); pointer-events: none; z-index: 1;
+}
+.uix-iface-hotkey {
+  justify-content: flex-start; gap: 4px; padding: 0 8px; cursor: pointer;
+  border-radius: var(--uix-radius-md); border: 1px solid var(--uix-color-border);
+  background: color-mix(in srgb, var(--uix-color-background) 55%, transparent); color: var(--uix-color-text);
+  font: inherit;
+}
+.uix-iface-hotkey:hover { border-color: color-mix(in srgb, var(--uix-color-border) 70%, white); }
+.uix-iface-hotkey[data-state="conflict"] { border: 1.5px solid var(--uix-color-warning); }
+.uix-iface-hotkey[data-capturing] {
+  border: 1.5px solid var(--uix-color-primary);
+  background: color-mix(in srgb, var(--uix-color-primary) 10%, transparent);
+  animation: uix-iface-hotkey-breathe 1.6s ease-in-out infinite;
+}
+@keyframes uix-iface-hotkey-breathe { 50% { border-color: color-mix(in srgb, var(--uix-color-primary) 70%, transparent); } }
+.uix-iface-hotkey__cap {
+  display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: var(--uix-radius-sm);
+  background: var(--uix-color-surface-raised); box-shadow: 0 2px 0 var(--uix-color-border);
+  font-family: var(--uix-font-button); font-weight: var(--uix-weight-button); font-size: var(--uix-text-xs); line-height: 1;
+}
+.uix-iface-hotkey__prompt { font-size: var(--uix-text-sm); color: var(--uix-color-text-muted); }
+
+/* Survival handbook (batch 6a): themed flat list rows (UixFlatListStyles), nav column, page text. */
+.uix-flatlist {
+  position: absolute;
+  overflow: hidden;
+}
+
+.uix-flatlist__row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border-radius: var(--uix-radius-sm);
+  font-family: var(--uix-font-body);
+  font-size: var(--uix-text-sm);
+  color: var(--uix-color-text);
+  cursor: pointer;
+}
+
+.uix-flatlist__row {
+  isolation: isolate;
+}
+
+.uix-flatlist__row::before {
+  content: '';
+  position: absolute;
+  inset: 0 2px;
+  z-index: -1;
+  border-radius: inherit;
+  opacity: 0;
+  background: color-mix(in srgb, var(--uix-color-surface-raised) 75%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--uix-color-border) 60%, transparent);
+  transition: opacity var(--uix-motion-fast) var(--uix-ease-standard);
+}
+
+.uix-flatlist__row:hover::before {
+  opacity: 1;
+}
+
+.uix-flatlist__icon {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  color: var(--uix-color-text-muted);
+}
+
+.uix-iface-handbook-nav { display: block; }
+.uix-iface-handbook-nav .uix-tabs__list { padding-right: var(--uix-space-2); }
+.uix-iface-handbook-page {
+  overflow: hidden;
+  white-space: normal;
+}
+.uix-iface-handbook-page h5 { margin: 0 0 4px; font-family: var(--uix-font-heading); font-weight: var(--uix-weight-heading); font-size: var(--uix-text-lg); }
+.uix-iface-handbook-page h6 { margin: 12px 0 4px; font-family: var(--uix-font-heading); font-weight: var(--uix-weight-heading); font-size: var(--uix-text-base); }
+.uix-iface-handbook-page p { margin: 0 0 6px; }
+
+/* Character creation / barber (batch 6b, UixCharacterCreationLayout). */
+.uix-iface-cc-label { font-weight: var(--uix-weight-button); white-space: nowrap; overflow: hidden; }
+.uix-iface-cc-cost { translate: -100% -50% !important; }
+.uix-iface-cc-picker > * { position: absolute; box-sizing: border-box; margin: 0; }
+.uix-iface-cc-select > .uix-select { width: 100%; }
+.uix-iface-cc-classname { text-align: center; font-size: var(--uix-text-lg); font-weight: var(--uix-weight-button); line-height: 1.2; }
+.uix-iface-cc-desc { overflow: hidden; white-space: normal; font-size: var(--uix-text-xs); }
+.uix-iface-cc-desc p { margin: 0 0 8px; }
+.uix-iface-cc-quote { color: color-mix(in srgb, var(--uix-color-focus-ring) var(--_mix, 65%), var(--uix-color-text)); }
+.uix-iface-cc-pos { color: var(--uix-color-success); }
+.uix-iface-cc-neg { color: var(--uix-color-danger); }
+.uix-iface-cc-attr { opacity: 0.6; }
+
+/* NPC dialogue (batch 6c, UixNpcDialogueLayout / UixAnswerButton). */
+.uix-iface-npc-portrait { display: grid; place-items: end center; overflow: hidden; color: color-mix(in srgb, var(--uix-color-text-muted) 60%, transparent); }
+.uix-iface-npc-transcript { overflow: hidden; white-space: normal; font-size: var(--uix-text-sm); display: flex; flex-direction: column; justify-content: flex-end; }
+.uix-iface-npc-transcript p { margin: 0 0 8px; }
+.uix-iface-npc-quote { font-style: italic; color: var(--uix-color-text-muted); }
+.uix-btn.uix-iface-answer { position: absolute; display: block; padding: 0; text-align: left; white-space: normal; font-weight: var(--uix-weight-body); }
+.uix-iface-answer > span { position: absolute; }
+.uix-iface-answer__cap { box-sizing: border-box; display: grid; place-items: center; font-size: var(--uix-text-xs); font-weight: var(--uix-weight-button);
+  color: var(--uix-color-text); border: 1px solid var(--uix-color-border); border-bottom-width: 2px; border-radius: var(--uix-radius-sm);
+  background: color-mix(in srgb, var(--uix-color-surface-raised) 90%, transparent); }
+.uix-iface-answer__text { font-size: var(--uix-text-sm); line-height: var(--uix-line-height, 1.5); color: var(--uix-color-text); overflow-wrap: anywhere; }
+.uix-iface-answer.is-used .uix-iface-answer__text { color: var(--uix-color-text-muted); }
+
+/* Minor system dialogs (batch 6c, UixSystemDialogLayout). */
+.uix-iface-sys-rich { white-space: normal; font-size: var(--uix-text-sm); }
+.uix-iface-sys-rich p { margin: 0 0 6px; }
+.uix-iface-sys-log { margin: 0; overflow: hidden; white-space: pre-wrap; word-break: break-word; font-size: var(--uix-text-sm); }
+.uix-iface-signal { position: absolute; }
+.uix-iface-signal__bar { position: absolute; border-radius: 1px; background: color-mix(in srgb, var(--uix-color-text-muted) 35%, transparent); }
+.uix-iface-signal__bar.is-on { background: var(--uix-color-danger); }
