@@ -27,6 +27,10 @@
 # Shell scripts must stay LF
 *.sh       text eol=lf
 
+# GitHub Actions workflows/actions: LF (they run on Linux runners)
+*.yml      text eol=lf
+*.yaml     text eol=lf
+
 # Binary
 *.ttf  binary
 *.otf  binary

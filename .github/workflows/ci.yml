@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main, '*.*.x']
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    outputs:
+      version:
+        description: The mod version from BetterUIX/modinfo.json.
+        value: ${{ jobs.build.outputs.version }}
+      zip-name:
+        description: The mod zip's file name, betteruix_<version>.zip.
+        value: ${{ jobs.build.outputs.zip-name }}
+      artifact-name:
+        description: The name of the workflow artifact holding the zip.
+        value: ${{ jobs.build.outputs.artifact-name }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    env:
+      DOTNET_NOLOGO: '1'
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+      zip-name: ${{ steps.package.outputs.zip-name }}
+      artifact-name: ${{ steps.package.outputs.artifact-name }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      # Downloads the game assemblies from the official CDN (cached) and exports VINTAGE_STORY,
+      # which the csproj HintPaths use. Pinned to the 1.22.7 the mod is developed and tested on;
+      # modinfo.json's dependencies.game (1.22.0) stays the minimum the mod declares.
+      - name: Set up Vintage Story assemblies
+        uses: ./.github/actions/setup-vintagestory
+        with:
+          game-version: '1.22.7'
+
+      # The mod project only: BetterUIX.Controls' sources are compiled into BetterUIX.dll. The unit
+      # tests need native game libraries and run locally, not in CI.
+      - name: Build
+        run: dotnet build BetterUIX/BetterUIX.csproj -c Release
+
+      - name: Package
+        id: package
+        run: bash .github/scripts/package.sh BetterUIX/bin/Release/Mods/betteruix dist
+
+      - name: Upload the mod zip
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.package.outputs.artifact-name }}
+          path: ${{ steps.package.outputs.zip-path }}
+          if-no-files-found: error

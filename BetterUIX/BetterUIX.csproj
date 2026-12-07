@@ -6,46 +6,46 @@
     <RootNamespace>BetterUIX</RootNamespace>
     <!-- Keep in step with modinfo.json "version" (modder API consumers see it as the assembly version). -->
     <Version>0.1.0</Version>
-    <OutputPath>bin\$(Configuration)\Mods\betteruix</OutputPath>
+    <OutputPath>bin/$(Configuration)/Mods/betteruix</OutputPath>
     <!-- A mod folder/zip does not need a deps.json. -->
     <GenerateDependencyFile>false</GenerateDependencyFile>
   </PropertyGroup>
 
   <ItemGroup>
     <Reference Include="VintagestoryAPI">
-      <HintPath>$(VINTAGE_STORY)\VintagestoryAPI.dll</HintPath>
+      <HintPath>$(VINTAGE_STORY)/VintagestoryAPI.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="VintagestoryLib">
-      <HintPath>$(VINTAGE_STORY)\VintagestoryLib.dll</HintPath>
+      <HintPath>$(VINTAGE_STORY)/VintagestoryLib.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="VSEssentials">
-      <HintPath>$(VINTAGE_STORY)\Mods\VSEssentials.dll</HintPath>
+      <HintPath>$(VINTAGE_STORY)/Mods/VSEssentials.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <!-- Vanilla UI replacement: BlockEntityOpenableContainer and the generic container types (TODO-0077). -->
     <Reference Include="VSSurvivalMod">
-      <HintPath>$(VINTAGE_STORY)\Mods\VSSurvivalMod.dll</HintPath>
+      <HintPath>$(VINTAGE_STORY)/Mods/VSSurvivalMod.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <!-- Harmony patches of the vanilla UI live only in this project (see Vanilla/VanillaUiHost.cs). -->
     <Reference Include="0Harmony">
-      <HintPath>$(VINTAGE_STORY)\Lib\0Harmony.dll</HintPath>
+      <HintPath>$(VINTAGE_STORY)/Lib/0Harmony.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="cairo-sharp">
-      <HintPath>$(VINTAGE_STORY)\Lib\cairo-sharp.dll</HintPath>
+      <HintPath>$(VINTAGE_STORY)/Lib/cairo-sharp.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <!-- Main menu logo: the game's ImageSurface.Image(BitmapRef) overloads mention SKBitmap (game assembly, not shipped). -->
     <Reference Include="SkiaSharp">
-      <HintPath>$(VINTAGE_STORY)\Lib\SkiaSharp.dll</HintPath>
+      <HintPath>$(VINTAGE_STORY)/Lib/SkiaSharp.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <!-- Used by the compiled-in BetterUIX.Controls sources (GL state guard). -->
     <Reference Include="OpenTK.Graphics">
-      <HintPath>$(VINTAGE_STORY)\Lib\OpenTK.Graphics.dll</HintPath>
+      <HintPath>$(VINTAGE_STORY)/Lib/OpenTK.Graphics.dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>
@@ -56,22 +56,45 @@
     own (unit tests reference it); its embedded theme presets keep their logical names, so UixThemePresets finds them here too.
   -->
   <ItemGroup>
-    <Compile Include="..\BetterUIX.Controls\**\*.cs" Exclude="..\BetterUIX.Controls\obj\**;..\BetterUIX.Controls\bin\**" LinkBase="BetterUIX.Controls" />
-    <EmbeddedResource Include="..\playground\themes\ember-ash.json" LogicalName="BetterUIX.Controls.Theme.Presets.ember-ash.json" Link="BetterUIX.Controls\Theme\Presets\ember-ash.json" />
-    <EmbeddedResource Include="..\playground\themes\ash-blood.json" LogicalName="BetterUIX.Controls.Theme.Presets.ash-blood.json" Link="BetterUIX.Controls\Theme\Presets\ash-blood.json" />
+    <Compile Include="../BetterUIX.Controls/**/*.cs" Exclude="../BetterUIX.Controls/obj/**;../BetterUIX.Controls/bin/**" LinkBase="BetterUIX.Controls" />
+    <EmbeddedResource Include="../playground/themes/ember-ash.json" LogicalName="BetterUIX.Controls.Theme.Presets.ember-ash.json" Link="BetterUIX.Controls/Theme/Presets/ember-ash.json" />
+    <EmbeddedResource Include="../playground/themes/ash-blood.json" LogicalName="BetterUIX.Controls.Theme.Presets.ash-blood.json" Link="BetterUIX.Controls/Theme/Presets/ash-blood.json" />
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="assets\**">
+    <Content Include="assets/**">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="modinfo.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <!-- Shipped in the zip root next to modinfo.json (build.ps1 allowlist). -->
-    <Content Include="..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md">
+    <!-- Shipped in the zip root next to modinfo.json (build.ps1 / .github/scripts/package.sh allowlist). -->
+    <Content Include="../THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="../LICENSE" Link="LICENSE">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>
+
+  <!-- This is the Vintage Story 1.22 build. Compiling it against another game version (e.g. a 1.23 install
+       VINTAGE_STORY happens to point at) would produce a mod that compiles but patches the wrong engine, so refuse
+       anything but 1.22.x. VintagestoryLib's FILE version is used: VintagestoryAPI's file version lags the game's. -->
+  <UsingTask TaskName="BetterUixGetFileVersion" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <File ParameterType="System.String" Required="true" />
+      <Version ParameterType="System.String" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Code Type="Fragment" Language="cs">Version = System.Diagnostics.FileVersionInfo.GetVersionInfo(File).FileVersion ?? "";</Code>
+    </Task>
+  </UsingTask>
+  <Target Name="CheckGameVersion" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(VINTAGE_STORY)/VintagestoryLib.dll')" Text="No VintagestoryLib.dll under VINTAGE_STORY='$(VINTAGE_STORY)'. Point VINTAGE_STORY at a Vintage Story 1.22 install." />
+    <BetterUixGetFileVersion File="$(VINTAGE_STORY)/VintagestoryLib.dll">
+      <Output TaskParameter="Version" PropertyName="_VintagestoryLibVersion" />
+    </BetterUixGetFileVersion>
+    <Error Condition="!$(_VintagestoryLibVersion.StartsWith('1.22.'))" Text="VINTAGE_STORY='$(VINTAGE_STORY)' is Vintage Story $(_VintagestoryLibVersion); this branch only builds against 1.22.x. Point VINTAGE_STORY at a 1.22 install." />
+  </Target>
 
 </Project>

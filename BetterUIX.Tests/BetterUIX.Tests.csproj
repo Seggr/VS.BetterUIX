@@ -21,42 +21,42 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\BetterUIX.Controls\BetterUIX.Controls.csproj" />
+    <ProjectReference Include="../BetterUIX.Controls/BetterUIX.Controls.csproj" />
     <!-- Build order only: MainMenuApiGuardTests scans the built mod dll's IL (not referenced: it compiles the Controls sources too). -->
-    <ProjectReference Include="..\BetterUIX\BetterUIX.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="../BetterUIX/BetterUIX.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
   <ItemGroup>
     <Reference Include="VintagestoryAPI">
-      <HintPath>$(VINTAGE_STORY)\VintagestoryAPI.dll</HintPath>
+      <HintPath>$(VINTAGE_STORY)/VintagestoryAPI.dll</HintPath>
       <Private>true</Private>
     </Reference>
     <Reference Include="cairo-sharp">
-      <HintPath>$(VINTAGE_STORY)\Lib\cairo-sharp.dll</HintPath>
+      <HintPath>$(VINTAGE_STORY)/Lib/cairo-sharp.dll</HintPath>
       <Private>true</Private>
     </Reference>
     <Reference Include="OpenTK.Graphics">
-      <HintPath>$(VINTAGE_STORY)\Lib\OpenTK.Graphics.dll</HintPath>
+      <HintPath>$(VINTAGE_STORY)/Lib/OpenTK.Graphics.dll</HintPath>
       <Private>true</Private>
     </Reference>
     <Reference Include="OpenTK.Core">
-      <HintPath>$(VINTAGE_STORY)\Lib\OpenTK.Core.dll</HintPath>
+      <HintPath>$(VINTAGE_STORY)/Lib/OpenTK.Core.dll</HintPath>
       <Private>true</Private>
     </Reference>
     <Reference Include="OpenTK.Mathematics">
-      <HintPath>$(VINTAGE_STORY)\Lib\OpenTK.Mathematics.dll</HintPath>
+      <HintPath>$(VINTAGE_STORY)/Lib/OpenTK.Mathematics.dll</HintPath>
       <Private>true</Private>
     </Reference>
     <Reference Include="Newtonsoft.Json">
-      <HintPath>$(VINTAGE_STORY)\Lib\Newtonsoft.Json.dll</HintPath>
+      <HintPath>$(VINTAGE_STORY)/Lib/Newtonsoft.Json.dll</HintPath>
       <Private>true</Private>
     </Reference>
     <Reference Include="protobuf-net">
-      <HintPath>$(VINTAGE_STORY)\Lib\protobuf-net.dll</HintPath>
+      <HintPath>$(VINTAGE_STORY)/Lib/protobuf-net.dll</HintPath>
       <Private>true</Private>
     </Reference>
     <Reference Include="SkiaSharp">
-      <HintPath>$(VINTAGE_STORY)\Lib\SkiaSharp.dll</HintPath>
+      <HintPath>$(VINTAGE_STORY)/Lib/SkiaSharp.dll</HintPath>
       <Private>true</Private>
     </Reference>
   </ItemGroup>

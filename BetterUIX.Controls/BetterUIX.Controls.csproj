@@ -12,16 +12,16 @@
 
   <ItemGroup>
     <Reference Include="VintagestoryAPI">
-      <HintPath>$(VINTAGE_STORY)\VintagestoryAPI.dll</HintPath>
+      <HintPath>$(VINTAGE_STORY)/VintagestoryAPI.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="cairo-sharp">
-      <HintPath>$(VINTAGE_STORY)\Lib\cairo-sharp.dll</HintPath>
+      <HintPath>$(VINTAGE_STORY)/Lib/cairo-sharp.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <!-- Raw GL queries for the GL state guard (blend func, scissor box, ...); IRenderAPI cannot read state back. -->
     <Reference Include="OpenTK.Graphics">
-      <HintPath>$(VINTAGE_STORY)\Lib\OpenTK.Graphics.dll</HintPath>
+      <HintPath>$(VINTAGE_STORY)/Lib/OpenTK.Graphics.dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>
@@ -35,8 +35,8 @@
     they are embedded as-is, so the mod ships exactly the bytes the playground edits and previews.
   -->
   <ItemGroup>
-    <EmbeddedResource Include="..\playground\themes\ember-ash.json" LogicalName="BetterUIX.Controls.Theme.Presets.ember-ash.json" Link="Theme\Presets\ember-ash.json" />
-    <EmbeddedResource Include="..\playground\themes\ash-blood.json" LogicalName="BetterUIX.Controls.Theme.Presets.ash-blood.json" Link="Theme\Presets\ash-blood.json" />
+    <EmbeddedResource Include="../playground/themes/ember-ash.json" LogicalName="BetterUIX.Controls.Theme.Presets.ember-ash.json" Link="Theme/Presets/ember-ash.json" />
+    <EmbeddedResource Include="../playground/themes/ash-blood.json" LogicalName="BetterUIX.Controls.Theme.Presets.ash-blood.json" Link="Theme/Presets/ash-blood.json" />
   </ItemGroup>
 
 </Project>

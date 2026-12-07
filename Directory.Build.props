@@ -12,4 +12,11 @@
     <VINTAGE_STORY Condition="'$(VINTAGE_STORY)' == ''">A:\Vintagestory-1.22.7</VINTAGE_STORY>
   </PropertyGroup>
 
+  <!-- Release builds map the repository root to /_/ so shipped binaries carry no local paths (this covers the
+       BetterUIX.Controls sources compiled into BetterUIX.dll too). .github/scripts/package.sh checks it. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <PathMap>$([System.IO.Path]::GetDirectoryName('$(MSBuildThisFileDirectory)'))=/_/</PathMap>
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
 </Project>
