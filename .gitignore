@@ -25,6 +25,28 @@ TestResults/
 Thumbs.db
 .DS_Store
 
-# Claude: generated scribe renders and local settings
-.claude/scribe/md/
-.claude/settings.local.json
+# Local helper scripts (not part of the public tree)
+build.ps1
+deploy.ps1
+test.ps1
+
+# AI-assistant and editor-assistant artefacts
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+**/CLAUDE.md
+AGENTS.md
+.cursor/
+.cursorrules
+.aider*
+.copilot/
+
+# Merge leftovers and editor backups
+*.orig
+*.bak
+
+# Local reference material: decompiled game code is proprietary and never committed
+right.cs
+
+# Unshipped art of unknown source/licence (kept local only)
+art/unshipped/

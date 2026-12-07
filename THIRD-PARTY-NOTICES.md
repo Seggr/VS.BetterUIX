@@ -3,16 +3,16 @@
 ## Scope
 
 This file lists the third-party material that BetterUIX ships, the components it builds against or works with,
-and the material used only for development. BetterUIX's own licence has not been chosen yet. Whatever it turns out
-to be, it covers **BetterUIX's own work only** and grants **no rights** in anything listed below: those components belong
-to their own owners and come with their own licences and terms, which anyone using, modifying or redistributing
-BetterUIX must also follow.
+and the material used only for development. BetterUIX's own work is released under the Zero-Clause BSD licence
+(SPDX `0BSD`, see [`LICENSE`](LICENSE)). That licence covers **BetterUIX's own work only** and grants **no rights**
+in anything listed below: those components belong to their own owners and come with their own licences and terms,
+which anyone using, modifying or redistributing BetterUIX must also follow.
 
 ## What BetterUIX redistributes
 
 A release zip (`Releases/betteruix_<version>.zip`) holds an allowlist only: `BetterUIX.dll`, `BetterUIX.pdb`,
-`modinfo.json`, `modicon.png` (when present), this file and the `assets/` folder. Everything in it is BetterUIX's
-own work except the fonts below.
+`modinfo.json`, `modicon.png` (when present), `LICENSE`, this file and the `assets/` folder. Everything in it is
+BetterUIX's own work except the fonts below.
 
 | Component | Files | Owner | Licence |
 |---|---|---|---|
