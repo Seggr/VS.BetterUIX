@@ -1626,9 +1626,9 @@ const MM_FIT_WIDTH = 1180;
 const MM_SIDEBAR = 303;
 /** Vanilla's "click the logo to go home" zone (GuiCompositeMainMenuLeft.OnMouseDown): x < 260, 50 px < y < 230 (unscaled). */
 const MM_HOME_ZONE = { w: 260, top: 50, bottom: 230 };
-/** The shipped logo (assets/betteruix/textures/gui/mainmenu/logo.png: the user's full 2000 x 1022 canvas, transparent, never cropped) and its aspect; drawn with object-fit: contain (uniform scale, centred). */
+/** The shipped logo (assets/betteruix/textures/gui/mainmenu/logo.png: the user's full 2322 x 1187 canvas, transparent, never cropped) and its aspect; drawn with object-fit: contain (uniform scale, centred). */
 const MM_LOGO_SRC = 'assets/mainmenu-logo.png';
-const MM_LOGO_ASPECT = 2000 / 1022;
+const MM_LOGO_ASPECT = 2322 / 1187;
 /** Ornate Md bar height (UixOrnateButtonStyles.Metrics(Md).Height). */
 const MM_BUTTON_H = 44;
 const MM_BUTTONS = [['Worlds', 'worlds'], ['Settings', 'settings'], ['Mods', 'mods'], ['Quit', 'quit']];

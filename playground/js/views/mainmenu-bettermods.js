@@ -29,7 +29,7 @@ const GAME = '1.22.7';
 const W = BM_MOCK.screenWidth;
 const H = BM_MOCK.screenHeight;
 const MENU_BUTTONS = [['Worlds', 'worlds'], ['Settings', 'settings'], ['Mods', 'mods'], ['Quit', 'quit']];
-const LOGO_ASPECT = 2000 / 1022;
+const LOGO_ASPECT = 2322 / 1187;
 
 // ---------- sample data ----------
 

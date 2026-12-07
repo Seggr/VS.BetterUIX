@@ -23,7 +23,7 @@ if (typeof document !== 'undefined' && !document.querySelector('link[data-mods-c
 const GAME = '1.22.7';
 const MENU_BUTTONS = [['Worlds', 'worlds'], ['Settings', 'settings'], ['Mods', 'mods'], ['Quit', 'quit']];
 const MENU_BUTTON_H = 44;
-const LOGO_ASPECT = 2000 / 1022;
+const LOGO_ASPECT = 2322 / 1187;
 const FIT_WIDTH = 1180;
 
 // ---------- sample data (stand-in authors; versions and states invented for the mock) ----------

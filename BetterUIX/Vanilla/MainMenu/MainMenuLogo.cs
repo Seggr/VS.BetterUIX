@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
+using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Vanilla;
 using Cairo;
 using Vintagestory.API.Client;
@@ -12,9 +13,11 @@ namespace BetterUIX.Vanilla.MainMenu;
 /// <summary>
 /// The BetterUIX title logo (<c>assets/betteruix/textures/gui/mainmenu/logo.png</c> next to the mod dll: the game unpacks a zip mod
 /// fully, and mod assets are not in the asset manager before the first world), decoded the way vanilla loads its logo
-/// (<c>Platform.CreateBitmapFromPng</c> -> Cairo <c>ImageSurface</c>) once and kept for the process. The shipped PNG has real
-/// transparency; a logo without it on a flat background colour is still colour-keyed (<see cref="UixChromaKey"/>, a no-op for an
-/// image with transparent corners). <see cref="CreateTexture"/> bakes it at the exact displayed size with Cairo's best filter (a
+/// (<c>Platform.CreateBitmapFromPng</c> -> Cairo <c>ImageSurface</c>) once and kept for the process. The decoder yields straight
+/// alpha and the game's <c>ImageSurface.Image</c> extension copies it unchanged (checked in cairo-sharp / VintagestoryAPI 1.22.7),
+/// so the pixels are premultiplied here (<see cref="UixPixelAlpha.Premultiply"/>) before anything filters or uploads them, else
+/// anti-aliased edges render too bright. The shipped PNG has real transparency; a logo without it on a flat background colour is
+/// still colour-keyed (<see cref="UixChromaKey"/>, a no-op for an image with transparent corners). <see cref="CreateTexture"/> bakes it at the exact displayed size with Cairo's best filter (a
 /// GL-scaled large texture would alias without mipmaps). Missing / unreadable file: no logo (logged once).
 /// </summary>
 internal static class MainMenuLogo
@@ -22,7 +25,7 @@ internal static class MainMenuLogo
     public const string RelativePath = "assets/betteruix/textures/gui/mainmenu/logo.png";
 
     /// <summary>Aspect (width / height) of the shipped logo, used while the file is missing so the layout does not jump.</summary>
-    public const float FallbackAspect = 2000f / 1022f;
+    public const float FallbackAspect = 2322f / 1187f;
 
     private static readonly object Gate = new();
     private static ImageSurface? source;
@@ -115,7 +118,7 @@ internal static class MainMenuLogo
                 {
                     bitmap.Dispose();
                 }
-                KeyBackground(surface);
+                PrepareAlpha(surface, logger);
                 source = surface;
             }
             catch (Exception ex)
@@ -126,8 +129,12 @@ internal static class MainMenuLogo
         }
     }
 
-    /// <summary>Colour-keys a flat, opaque background (fallback for a logo without transparency; no-op otherwise).</summary>
-    private static void KeyBackground(ImageSurface surface)
+    /// <summary>
+    /// Premultiplies the freshly decoded (straight alpha) pixels, then colour-keys a flat, opaque background (fallback for a logo
+    /// without transparency; no-op otherwise). Runs once, right after <c>Image()</c> and before the surface is scaled or uploaded;
+    /// the key only touches opaque pixels, which premultiplying leaves alone, so the two do not interfere.
+    /// </summary>
+    private static void PrepareAlpha(ImageSurface surface, ILogger logger)
     {
         surface.Flush();
         int width = surface.Width;
@@ -135,11 +142,12 @@ internal static class MainMenuLogo
         int stride = surface.Stride;
         var pixels = new byte[stride * height];
         Marshal.Copy(surface.DataPtr, pixels, 0, pixels.Length);
-        if (!UixChromaKey.ShouldKey(pixels, width, height, stride))
-        {
-            return;
-        }
-        if (UixChromaKey.Apply(pixels, width, height, stride, pixels[0], pixels[1], pixels[2]) > 0)
+        int premultiplied = UixPixelAlpha.Premultiply(pixels, width, height, stride);
+        int keyed = UixChromaKey.ShouldKey(pixels, width, height, stride)
+            ? UixChromaKey.Apply(pixels, width, height, stride, pixels[0], pixels[1], pixels[2])
+            : 0;
+        logger.Debug("[BetterUIX] Main menu logo: premultiplied {0} straight-alpha pixels, colour-keyed {1}.", premultiplied, keyed);
+        if (premultiplied > 0 || keyed > 0)
         {
             Marshal.Copy(pixels, 0, surface.DataPtr, pixels.Length);
             surface.MarkDirty();

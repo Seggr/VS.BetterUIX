@@ -4197,7 +4197,7 @@ body[data-motion="off"] .uix-tooltip {
   font-family: var(--uix-font-body);
 }
 .uix-mainmenu > * { position: absolute; box-sizing: border-box; margin: 0; }
-.uix-mainmenu__logo { object-fit: contain; pointer-events: none; will-change: transform; user-select: none; -webkit-user-drag: none; }
+.uix-mainmenu__logo { object-fit: contain; pointer-events: none; user-select: none; -webkit-user-drag: none; }
 /* Vanilla's invisible "click the logo to go home" zone (top left), kept: the only way home from the other screens. */
 .uix-mainmenu__homezone { cursor: pointer; }
 .uix-mainmenu__btn { display: flex; }

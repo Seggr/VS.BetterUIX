@@ -191,8 +191,8 @@ internal sealed class MainMenuOrnateButton : GuiElementTextButton
 /// <summary>
 /// The BetterUIX logo on the main menu's home screen (drawn by <see cref="MainMenuHomePatch"/> full-window at <see cref="HomeZ"/>,
 /// before everything else of the screen, so the buttons, credits, greeting box and bar lie over it; it is a plain draw, not an
-/// element, so it never takes a click) and on the loading screens: a texture baked at the displayed size (<see cref="MainMenuLogo.CreateTexture"/>, uniform
-/// scale, centred) and re-baked when that size changes. It is static (user decision 2026-12-05: no bob, sway or other motion; it
+/// element, so it never takes a click; the loading screens show no logo): a texture baked at the displayed size
+/// (<see cref="MainMenuLogo.CreateTexture"/>, uniform scale, centred, premultiplied) and re-baked when that size changes. It is static (user decision 2026-12-05: no bob, sway or other motion; it
 /// moves only when the layout rect does, i.e. on a window / GUI scale change). Vanilla's own title logo, which sways and follows
 /// the mouse, is hidden while the menu shows (<see cref="MainMenuLeftPatch"/>).
 /// </summary>

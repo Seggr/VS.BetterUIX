@@ -581,7 +581,7 @@ const SIZES = [
 ];
 const SIDEBAR = 303; // vanilla sidebar width (BetterMods' 303 px maths); only the button column is drawn
 const BUTTON_H = 44; // ornate Md
-const LOGO_ASPECT = 2000 / 1022;
+const LOGO_ASPECT = 2322 / 1187;
 const MENU_BUTTONS = [['Worlds', 'worlds'], ['Settings', 'settings'], ['Mods', 'mods'], ['Quit', 'quit']];
 
 let ctxSize = 0;
