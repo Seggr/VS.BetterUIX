@@ -23,7 +23,7 @@ namespace BetterUIX.Vanilla.MainMenu.LoadingScreens;
 /// <summary>Shared Cairo helpers of the loading screen elements.</summary>
 internal static class LoadingDraw
 {
-    public static float Scale => ClientSettings.GUIScale > 0f ? ClientSettings.GUIScale : 1f;
+    public static float Scale => MainMenuUi.GuiScale;
 
     /// <summary>The <see cref="UixStyleRegistry"/> visual of <paramref name="className"/> for the menu theme (normal state).</summary>
     public static UixVisual Visual(string className) => UixStyleRegistry.Resolve(className, MainMenuHost.Theme).Normal;
@@ -61,7 +61,7 @@ internal static class LoadingDraw
         FontExtents fe = ctx.FontExtents;
         double baseline = y + Math.Max(0.0, (lineHeight - fe.Height) / 2.0) + fe.Ascent;
         ctx.SetSourceRGBA(color.R, color.G, color.B, color.A);
-        ctx.MoveTo(Math.Round(x), Math.Round(baseline));
+        ctx.MoveTo(UixPixel.RoundHalfUp(x), UixPixel.RoundHalfUp(baseline));
         ctx.ShowText(text);
         ctx.NewPath();
     }
@@ -136,7 +136,7 @@ internal static class LoadingDraw
     {
         if (texture is { TextureId: not 0 })
         {
-            api.Render.Render2DTexturePremultipliedAlpha(texture.TextureId, Math.Round(x), Math.Round(y), texture.Width, texture.Height);
+            api.Render.Render2DTexturePremultipliedAlpha(texture.TextureId, UixPixel.RoundHalfUp(x), UixPixel.RoundHalfUp(y), texture.Width, texture.Height);
         }
     }
 }
@@ -176,7 +176,7 @@ internal sealed class LoadingBarElement : GuiElement
             }
             if (visual.BorderWidth > 0f && visual.BorderColor.A > 0f)
             {
-                double line = Math.Max(1.0, Math.Round(visual.BorderWidth * LoadingDraw.Scale));
+                double line = Math.Max(1.0, UixPixel.RoundHalfUp(visual.BorderWidth * LoadingDraw.Scale));
                 ctxStatic.NewPath();
                 ctxStatic.Rectangle(x, y, w, line);
                 ctxStatic.SetSourceRGBA(visual.BorderColor.R, visual.BorderColor.G, visual.BorderColor.B, visual.BorderColor.A * opacity);
@@ -271,8 +271,8 @@ internal sealed class LoadingPanelElement : GuiElement
 
     private LoadedTexture? Bake(string className, UixRect? icon)
     {
-        int w = (int)Math.Round(Bounds.OuterWidth);
-        int h = (int)Math.Round(Bounds.OuterHeight);
+        int w = (int)UixPixel.RoundHalfUp(Bounds.OuterWidth);
+        int h = (int)UixPixel.RoundHalfUp(Bounds.OuterHeight);
         if (w <= 0 || h <= 0)
         {
             return null;
@@ -652,8 +652,8 @@ internal sealed class LoadingScrollbar : GuiElementScrollbar
 
     private LoadedTexture? Pill(UixRect rect, bool thumb, bool hot, UixTheme theme)
     {
-        int w = Math.Max(1, (int)Math.Round(rect.Width));
-        int h = Math.Max(1, (int)Math.Round(rect.Height));
+        int w = Math.Max(1, (int)UixPixel.RoundHalfUp(rect.Width));
+        int h = Math.Max(1, (int)UixPixel.RoundHalfUp(rect.Height));
         if (pills.TryGetValue((w, h, thumb, hot), out LoadedTexture? cached))
         {
             return cached;
@@ -762,8 +762,8 @@ internal sealed class LoadingGhostButton : GuiElementTextButton
 
     private LoadedTexture? Bake(UixVisual visual)
     {
-        int w = Math.Max(1, (int)Math.Round(Bounds.OuterWidth));
-        int h = Math.Max(1, (int)Math.Round(Bounds.OuterHeight));
+        int w = Math.Max(1, (int)UixPixel.RoundHalfUp(Bounds.OuterWidth));
+        int h = Math.Max(1, (int)UixPixel.RoundHalfUp(Bounds.OuterHeight));
         float scale = LoadingDraw.Scale;
         LoadedTexture? texture = null;
         using (var surface = new ImageSurface(Format.Argb32, w, h))

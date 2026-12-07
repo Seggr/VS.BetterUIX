@@ -73,7 +73,7 @@ public class UixSelect : UixPopupElement
         }
     }
 
-    protected override float PopupMinWidth => Math.Max(UixMenuMetrics.MinWidth, (float)(Bounds.OuterWidth / RuntimeEnv.GUIScale));
+    protected override float PopupMinWidth => Math.Max(UixMenuMetrics.MinWidth, (float)(Bounds.OuterWidth / UixPixel.SafeScale(RuntimeEnv.GUIScale)));
 
     /// <summary>Selects <paramref name="index"/> (out of range clears to the placeholder).</summary>
     public void Select(int index, bool notify)
@@ -118,7 +118,7 @@ public class UixSelect : UixPopupElement
         {
             CairoFont font = ValueFont(theme);
             double widest = options.Select(o => o.Label).Append(placeholder)
-                .Max(l => UixTextTexture.Measure(l, font).Width) / RuntimeEnv.GUIScale;
+                .Max(l => UixTextTexture.Measure(l, font).Width) / UixPixel.SafeScale(RuntimeEnv.GUIScale);
             Bounds.fixedWidth = Math.Ceiling(widest + 2 * m.PaddingX + ChevronSpace(theme));
         }
     }
@@ -255,7 +255,7 @@ public class UixMultiSelect : UixPopupElement
     /// <summary>Selected indices in option order.</summary>
     public IReadOnlyList<int> SelectedIndices => order.OrderBy(i => i).ToArray();
 
-    protected override float PopupMinWidth => Math.Max(UixMenuMetrics.MinWidth, (float)(Bounds.OuterWidth / RuntimeEnv.GUIScale));
+    protected override float PopupMinWidth => Math.Max(UixMenuMetrics.MinWidth, (float)(Bounds.OuterWidth / UixPixel.SafeScale(RuntimeEnv.GUIScale)));
 
     /// <summary>Replaces the selection without raising <see cref="OnChanged"/>.</summary>
     public void SetSelected(IEnumerable<int> indices)

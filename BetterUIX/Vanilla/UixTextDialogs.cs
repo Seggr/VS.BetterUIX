@@ -426,7 +426,7 @@ internal static class UixTextDialogs
 
     /// <summary>Vanilla's unscaled book line height: font height x line height multiplier / GUI scale.</summary>
     public static float BookLineHeight(CairoFont font)
-        => (float)(font.GetFontExtents().Height * font.LineHeightMultiplier / RuntimeEnv.GUIScale);
+        => (float)(font.GetFontExtents().Height * font.LineHeightMultiplier / UixPixel.SafeScale(RuntimeEnv.GUIScale));
 
     private static string PageNumberOf(GuiComposer current)
         => UixMachineDialogs.TextOf(current, PageNumberKey) is { Length: > 0 } text ? text : "1/1";

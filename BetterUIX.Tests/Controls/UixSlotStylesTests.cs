@@ -449,6 +449,34 @@ public class UixSlotStylesTests
         Assert.Equal(90f, s.GradientAngleDegrees);
     }
 
+    public static IEnumerable<object[]> StatesAtScales() =>
+        from state in Enum.GetValues<UixSlotState>()
+        from scale in new[] { 1f, 1.125f, 1.25f, 1.375f, 1.5f, 2f }
+        select new object[] { state, scale };
+
+    [Theory]
+    [MemberData(nameof(StatesAtScales))]
+    public void ToShape_FractionalRect_WholePixelRectAndBorder(UixSlotState state, float scale)
+    {
+        // Pixel snapping (STYLE-GUIDE R2 / R3): a slot laid out on fractional scaled coordinates draws on whole pixels.
+        UixVisual v = UixSlotStyles.Resolve(Theme, state);
+        var rect = new UixRect(10.4f * scale, 20.6f * scale, 47.3f * scale, 47.3f * scale);
+
+        UixShapeStyle s = UixSlotStyles.ToShape(v, rect, scale);
+
+        Assert.Equal(UixPixel.Snap(rect), s.Rect);
+        foreach (float c in new[] { s.Rect.X, s.Rect.Y, s.Rect.Width, s.Rect.Height })
+        {
+            Assert.Equal(MathF.Floor(c), c);
+        }
+        Assert.Equal(UixPixel.Line(v.BorderWidth, scale), s.BorderWidth);
+        Assert.Equal(MathF.Floor(s.BorderWidth), s.BorderWidth);
+        if (v.BorderWidth > 0f)
+        {
+            Assert.True(s.BorderWidth >= 1f);
+        }
+    }
+
     // ---------- Vanilla slot colours (GuiStyle.DialogSlotBackColor / DialogSlotFrontColor) ----------
 
     public static IEnumerable<object[]> PresetIds() => UixThemePresets.Ids.Select(id => new object[] { id });

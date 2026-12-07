@@ -152,6 +152,7 @@ embedded into `BetterUIX.Controls.dll` unchanged (see `UixThemePresets`): edit t
 | `css/mockups.css` | Mockups view: cards, HUD frame, gap-element mockups (`mk-*`) |
 | `js/theme.js` | Parse, normalise and serialise like `UixThemeJson`; token → CSS variables |
 | `js/color.js`, `js/easing.js` | Ports of `UixColor` and `UixEasing` |
+| `js/pixel.js` | Port of `UixPixel` (pixel snapping: round half up, edge snap, line width, centring, stack pitch); `PIXEL` constants synced with C# |
 | `js/editor.js` | Theme drawer |
 | `js/style-export.js` | Style exporter panel: per-state capture, CSS -> `UixVisualJson` mapping, report; constants synced with C# |
 | `js/presets.js` | Preset list and loader for the toolbar preset picker |

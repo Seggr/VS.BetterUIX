@@ -684,7 +684,7 @@ public static class UixDeathScreenLayout
         float buttonHeight, float frameWidth, float frameHeight, float guiScale)
     {
         ArgumentNullException.ThrowIfNull(actions);
-        float scale = float.IsFinite(guiScale) && guiScale > 0f ? guiScale : 1f;
+        float scale = UixPixel.SafeScale(guiScale);
         float availableWidth = frameWidth / scale;
         float availableHeight = frameHeight / scale;
         float width = Width(availableWidth);

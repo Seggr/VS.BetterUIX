@@ -252,9 +252,7 @@ internal static class MainMenuLeftPatch
     }
 
     private static (int Width, int Height, float Scale, UixTheme? Theme) CurrentLayoutKey(ScreenManager manager)
-        => (manager.GamePlatform.WindowSize.Width, manager.GamePlatform.WindowSize.Height, GuiScale, MainMenuHost.Theme);
-
-    private static float GuiScale => ClientSettings.GUIScale > 0f ? ClientSettings.GUIScale : 1f;
+        => (manager.GamePlatform.WindowSize.Width, manager.GamePlatform.WindowSize.Height, MainMenuUi.GuiScale, MainMenuHost.Theme);
 
     /// <summary>Builds our sidebar composer (after vanilla's compose, or again for a new window size / scale / theme).</summary>
     private static void Rebuild(GuiCompositeMainMenuLeft left, ScreenManager manager, bool refreshTheme, bool relayout)
@@ -355,7 +353,7 @@ internal static class MainMenuLeftPatch
     private static void ComposeSidebar(GuiCompositeMainMenuLeft left, ScreenManager manager)
     {
         ICoreClientAPI api = manager.api;
-        float scale = GuiScale;
+        float scale = MainMenuUi.GuiScale;
         float sidebarWidth = CurrentSidebarWidth(left);
         CairoFont loginFont = CairoFont.WhiteDetailText().WithFontSize(LoginFontSize);
         loginFont.Color = UixStyleRegistry.Resolve(UixMainMenuStyles.FooterClass, MainMenuHost.Theme).Normal.TextColor.ToDoubles();

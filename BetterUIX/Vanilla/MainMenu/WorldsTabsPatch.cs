@@ -198,7 +198,7 @@ internal static class WorldsTabsPatch
             return strip;
         }
 
-        float scale = ClientSettings.GUIScale > 0f ? ClientSettings.GUIScale : 1f;
+        float scale = MainMenuUi.GuiScale;
         ElementBounds bounds = dialog.Bounds;
         var dialogRect = new UixRect((float)bounds.renderX, (float)bounds.renderY, (float)bounds.OuterWidth, (float)bounds.OuterHeight);
         UixRect[] tabs = UixMainMenuLayout.WorldTabs(dialogRect, Screens.Length, scale);
@@ -252,7 +252,7 @@ internal static class WorldsTabsPatch
         public void DrawTabs(Context ctx, ImageSurface surface, ElementBounds bounds)
         {
             UixTheme theme = Theme ?? MainMenuHost.Theme;
-            float scale = ClientSettings.GUIScale > 0f ? ClientSettings.GUIScale : 1f;
+            float scale = MainMenuUi.GuiScale;
             UixVisual panel = UixStyleRegistry.Resolve(UixMainMenuStyles.WorldTabsClass, theme).Normal;
             UixCairo.FillVisual(ctx, panel, 0, 0, Area.Width, Area.Height, scale);
             if (Tabs.Length > 0)

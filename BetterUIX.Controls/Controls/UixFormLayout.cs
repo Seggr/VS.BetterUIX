@@ -1,4 +1,5 @@
 using System;
+using BetterUIX.Controls.Rendering;
 
 namespace BetterUIX.Controls.Controls;
 
@@ -59,7 +60,7 @@ public static class UixInputLayout
     public const float EditorTextInsetPx = 3f;
 
     /// <summary>The vanilla text inset in unscaled pixels at <paramref name="guiScale"/>.</summary>
-    public static float TextInset(float guiScale) => guiScale > 0f ? EditorTextInsetPx / guiScale : EditorTextInsetPx;
+    public static float TextInset(float guiScale) => EditorTextInsetPx / UixPixel.SafeScale(guiScale);
 
     /// <summary>Extra width kept right of the text in a centred number editor, room for the caret.</summary>
     public const float CaretSlack = 6f;

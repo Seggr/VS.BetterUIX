@@ -197,12 +197,12 @@ public static class UixStatbarLayout
         {
             return Array.Empty<UixRect>();
         }
-        float s = ValidScale(scale);
-        float w = Math.Max(1f, UixLegacyMath.RoundHalfUp(TickWidth * s));
+        float s = UixPixel.SafeScale(scale);
+        float w = UixPixel.Line(TickWidth, s);
         var rects = new UixRect[count - 1];
         for (int i = 1; i < count; i++)
         {
-            float x = UixLegacyMath.RoundHalfUp(inner.X + inner.Width * i / count - w * 0.5f);
+            float x = UixPixel.RoundHalfUp(inner.X + inner.Width * i / count - w * 0.5f);
             rects[i - 1] = new UixRect(x, inner.Y, w, inner.Height);
         }
         return rects;
@@ -231,7 +231,7 @@ public static class UixStatbarLayout
     public static UixStatbarGeometry Compute(UixRect bar, float scale, float valueFraction, float? ghostFraction, float? futureDelta,
         bool rightToLeft)
     {
-        float s = ValidScale(scale);
+        float s = UixPixel.SafeScale(scale);
         float border = BorderWidth * s;
         float iw = Math.Max(0f, bar.Width - 2f * border);
         float ih = Math.Max(0f, bar.Height - 2f * border);
@@ -285,8 +285,6 @@ public static class UixStatbarLayout
 
     /// <summary>Vanilla's <c>HideWhenFull</c>: the bar is not drawn while the value equals the maximum.</summary>
     public static bool IsHidden(float value, float max, bool hideWhenFull) => hideWhenFull && value == max;
-
-    private static float ValidScale(float scale) => scale > 0f && float.IsFinite(scale) ? scale : 1f;
 }
 
 /// <summary>Which GuiStyle bar colour a vanilla stat bar was created with (matched by reference; the bridge never swaps these).</summary>
@@ -438,7 +436,7 @@ public static class UixStatbarStyles
     public static UixShapeStyle FlashRing(UixTheme theme, UixRect track, UixColor bar, float strength, float scale)
     {
         ArgumentNullException.ThrowIfNull(theme);
-        float s = scale > 0f && float.IsFinite(scale) ? scale : 1f;
+        float s = UixPixel.SafeScale(scale);
         float outset = UixStatbarLayout.FlashRingOutset * s;
         return new UixShapeStyle
         {
@@ -477,7 +475,7 @@ public static class UixItemTooltipLayout
     /// </summary>
     public static UixRect Well(float contentX, float contentY, float marginTop, float itemStackSize, float scale)
     {
-        float s = scale > 0f && float.IsFinite(scale) ? scale : 1f;
+        float s = UixPixel.SafeScale(scale);
         float size = MathF.Floor((Math.Max(0f, itemStackSize) + WellExtra) * s);
         return new UixRect(contentX, contentY + marginTop * s, size, size);
     }
@@ -681,7 +679,7 @@ public static class UixIngameErrorLayout
     /// <summary>The widest the text may be (render pixels) to keep the toast inside a lane <paramref name="laneWidth"/> wide.</summary>
     public static float MaxTextWidth(float laneWidth, float scale)
     {
-        float s = scale > 0f && float.IsFinite(scale) ? scale : 1f;
+        float s = UixPixel.SafeScale(scale);
         return Math.Max(1f, laneWidth - (2f * PaddingX + IconSize + IconGap) * s);
     }
 
@@ -691,7 +689,7 @@ public static class UixIngameErrorLayout
     /// </summary>
     public static UixIngameErrorGeometry Compute(UixRect lane, float textWidth, float textHeight, float scale)
     {
-        float s = scale > 0f && float.IsFinite(scale) ? scale : 1f;
+        float s = UixPixel.SafeScale(scale);
         float tw = Math.Max(0f, UixLegacyMath.Finite(textWidth));
         float th = Math.Max(0f, UixLegacyMath.Finite(textHeight));
         float icon = IconSize * s;
@@ -699,12 +697,12 @@ public static class UixIngameErrorLayout
         float height = Math.Max(MinHeight * s, th + 2f * PaddingY * s);
         float x = lane.X + (lane.Width - width) * 0.5f;
         float y = lane.Y + (lane.Height - height) * 0.5f;
-        var toast = new UixRect(UixLegacyMath.RoundHalfUp(x), UixLegacyMath.RoundHalfUp(y), UixLegacyMath.RoundHalfUp(width), UixLegacyMath.RoundHalfUp(height));
+        var toast = new UixRect(UixPixel.RoundHalfUp(x), UixPixel.RoundHalfUp(y), UixPixel.RoundHalfUp(width), UixPixel.RoundHalfUp(height));
         float iconCx = toast.X + PaddingX * s + icon * 0.5f;
         float cy = toast.Y + toast.Height * 0.5f;
         float textX = toast.X + (PaddingX + IconSize + IconGap) * s;
         float textY = cy - th * 0.5f;
-        return new UixIngameErrorGeometry(toast, iconCx, cy, UixLegacyMath.RoundHalfUp(textX), UixLegacyMath.RoundHalfUp(textY));
+        return new UixIngameErrorGeometry(toast, iconCx, cy, UixPixel.RoundHalfUp(textX), UixPixel.RoundHalfUp(textY));
     }
 
     /// <summary>The toast: theme surface at <see cref="SurfaceAlpha"/> tinted toward danger, danger border, radius md, elevation 2.</summary>
@@ -761,13 +759,13 @@ public static class UixIngameDiscoveryLayout
     /// <summary>The two rules (render pixels) flanking a line <paramref name="textWidth"/> wide centred on (<paramref name="centerX"/>, <paramref name="centerY"/>).</summary>
     public static (UixRect Left, UixRect Right) Rules(float centerX, float centerY, float textWidth, float scale)
     {
-        float s = scale > 0f && float.IsFinite(scale) ? scale : 1f;
+        float s = UixPixel.SafeScale(scale);
         float half = Math.Max(0f, UixLegacyMath.Finite(textWidth)) * 0.5f;
         float w = RuleWidth * s;
-        float h = Math.Max(1f, UixLegacyMath.RoundHalfUp(RuleThickness * s));
-        float y = UixLegacyMath.RoundHalfUp(centerY - h * 0.5f);
+        float h = UixPixel.Line(RuleThickness, s);
+        float y = UixPixel.RoundHalfUp(centerY - h * 0.5f);
         float gap = RuleGap * s;
-        return (new UixRect(UixLegacyMath.RoundHalfUp(centerX - half - gap - w), y, w, h), new UixRect(UixLegacyMath.RoundHalfUp(centerX + half + gap), y, w, h));
+        return (new UixRect(UixPixel.RoundHalfUp(centerX - half - gap - w), y, w, h), new UixRect(UixPixel.RoundHalfUp(centerX + half + gap), y, w, h));
     }
 
     /// <summary>The text colour: theme warning mixed <see cref="WarningMix"/> into theme text (opaque).</summary>

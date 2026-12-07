@@ -403,7 +403,7 @@ internal sealed class WorldEditNewWorldView : WorldEditView
         }
         float boxW = width + 2f * TipPaddingX;
         float boxH = textH + 2f * TipPaddingY;
-        float scale = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+        float scale = MainMenuUi.GuiScale;
         UixRect card = cardsElement.CardScreenRect(tipCard);
         float screenW = Manager.GamePlatform.WindowSize.Width / scale;
         float screenH = Manager.GamePlatform.WindowSize.Height / scale;

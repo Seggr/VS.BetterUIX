@@ -98,7 +98,7 @@ internal static partial class ModsCardPatch
         UixRect icon = parts.Icon;
         if (mod?.Icon is not null)
         {
-            bridge.DrawIcon(surface, mod.Icon, (int)Math.Round(icon.X * s), (int)Math.Round(icon.Y * s), (int)(icon.Width * s), (int)(icon.Height * s));
+            bridge.DrawIcon(surface, mod.Icon, (int)UixPixel.RoundHalfUp(icon.X * s), (int)UixPixel.RoundHalfUp(icon.Y * s), (int)(icon.Width * s), (int)(icon.Height * s));
         }
 
         // Title line: the name, then the badges as far as they fit (the name gives way down to a third of the text column).

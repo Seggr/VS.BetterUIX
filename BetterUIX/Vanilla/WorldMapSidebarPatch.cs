@@ -425,7 +425,7 @@ internal sealed class UixMapLayerSidebar : GuiElementVerticalTabs
     /// <summary>The extras composer's cursor when it is shown (for the dialog's cursor fix-up).</summary>
     public string? ExtrasCursor => ExtrasShown ? extras!.MouseOverCursor : null;
 
-    private static float UnitScale => RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+    private static float UnitScale => UixPixel.SafeScale(RuntimeEnv.GUIScale);
 
     private static UixTheme CurrentTheme => UixRuntime.Current?.Theme ?? UixDefaultTheme.Dark;
 
@@ -783,7 +783,7 @@ internal sealed class UixMapLayerSidebar : GuiElementVerticalTabs
         if (showExtras)
         {
             float top = y0 + (float)(UixMapSidebarLayout.RowsHeight(tabs.Length, false) * scale);
-            float line = Math.Max(1f, MathF.Round(scale));
+            float line = UixPixel.Line(1f, scale);
             runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(x0 + pad, top, width - 2f * pad, line), UixFeedbackStyles.Divider(c), 0f), PanelZ);
             extrasTitleText.Render(x0 + pad, top + (float)UixMapSidebarLayout.SectionGap * scale, c.TextMuted, PanelZ);
         }

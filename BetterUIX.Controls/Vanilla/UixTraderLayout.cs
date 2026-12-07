@@ -227,7 +227,7 @@ public static class UixTraderLayout
         {
             (float ww, float wh) = GridWell(cols, rws);
             (float cw, float chh) = GridWell(cols, 1);
-            float x = columnX + MathF.Round((half - ww) / 2f);
+            float x = columnX + UixPixel.RoundHalfUp((half - ww) / 2f);
             float textW = columnX + half - x;
             var heading = new UixRect(x, nh + SectionGap, textW, lh);
             var gridWell = new UixRect(x, heading.Bottom + LabelGap, ww, wh);
@@ -265,7 +265,7 @@ public static class UixTraderLayout
         float listTop = 0f;
         if (hasSearch)
         {
-            float cy = MathF.Round((ch - CurrencySize) / 2f);
+            float cy = UixPixel.RoundHalfUp((ch - CurrencySize) / 2f);
             float x = w - ch;
             reset = new UixRect(x, 0f, ch, ch);
             x -= FilterGap + CurrencySize;
@@ -351,7 +351,7 @@ public static class UixTraderLayout
     /// <summary>The item icon box of an auction cell (render pixels): its top-left corner, <see cref="CellIconSize"/> scaled, no taller than the cell.</summary>
     public static UixRect CellIconWell(UixRect cell, float scale)
     {
-        float s = float.IsFinite(scale) && scale > 0f ? scale : 1f;
+        float s = UixPixel.SafeScale(scale);
         float size = CellIconSize * s;
         return new UixRect(cell.X, cell.Y, Math.Min(size, Math.Max(0f, cell.Width)), Math.Min(size, Math.Max(0f, cell.Height)));
     }

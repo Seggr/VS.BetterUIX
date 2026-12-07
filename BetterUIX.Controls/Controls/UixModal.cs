@@ -246,7 +246,7 @@ public class UixTitleBar : UixElement
         }
         if (Divider)
         {
-            var line = new UixRect(rect.X + scale, rect.Bottom - Math.Max(1f, MathF.Round(scale)), rect.Width - 2f * scale, Math.Max(1f, MathF.Round(scale)));
+            var line = new UixRect(rect.X + scale, rect.Bottom - UixPixel.Line(1f, scale), rect.Width - 2f * scale, UixPixel.Line(1f, scale));
             runtime.Shapes.Draw(UixShapeStyle.Solid(line, UixFeedbackStyles.Divider(c), 0f) with { Opacity = visual.Opacity }, ZDepth);
         }
     }
@@ -296,7 +296,7 @@ public static class UixModalContent
         UixTheme theme = UixRuntime.Current?.Theme ?? UixDefaultTheme.Dark;
         ICoreClientAPI capi = composer.Api;
         float width = UixModalLayout.Width((float)options.Width, (float)maxWidth);
-        float titleLine = (float)(UixTextTexture.Measure("Ag", UixTitleBar.TitleFont(theme)).Height / (double)RuntimeEnv.GUIScale);
+        float titleLine = (float)(UixTextTexture.Measure("Ag", UixTitleBar.TitleFont(theme)).Height / (double)UixPixel.SafeScale(RuntimeEnv.GUIScale));
         float titleBar = MathF.Ceiling(UixModalLayout.TitleBarHeight(titleLine));
         double bodyWidth = width - 2 * UixModalLayout.BodyPadding;
         double bodyHeight = options.ComposeBody is not null

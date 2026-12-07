@@ -146,7 +146,7 @@ public class UixScrollView : UixElement
     private void Apply(float value)
     {
         float scale = GuiScale;
-        float rounded = MathF.Round(value * scale) / scale;
+        float rounded = UixPixel.RoundHalfUp(value * scale) / scale;
         if (rounded == appliedOffset)
         {
             return;

@@ -18,7 +18,8 @@ internal static class ModsPaint
     /// <summary>ASCII ellipsis (Cairo's toy font API does no glyph fallback; BetterMods uses the same).</summary>
     public const string Ellipsis = "...";
 
-    public static double Scale => RuntimeEnv.GUIScale > 0.01f ? RuntimeEnv.GUIScale : 1.0;
+    /// <summary>The menu GUI scale: <see cref="MainMenuUi.GuiScale"/>, the one menu-side accessor (STYLE-GUIDE §9.1).</summary>
+    public static double Scale => MainMenuUi.GuiScale;
 
     public static double Scaled(double unscaled) => unscaled * Scale;
 
@@ -43,7 +44,7 @@ internal static class ModsPaint
             font.SetupContext(ctx);
             FontExtents extents = ctx.FontExtents;
             double baseline = centreY - (extents.Ascent + extents.Descent) / 2.0 + extents.Ascent;
-            ctx.MoveTo(x, Math.Round(baseline));
+            ctx.MoveTo(x, UixPixel.RoundHalfUp(baseline));
             ctx.ShowText(text);
         }
         finally

@@ -1,4 +1,5 @@
 using System;
+using BetterUIX.Controls.Rendering;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -65,7 +66,7 @@ public static class UixWorldMapSizing
     public static UixMapSize FitMapSize(int mapWidth, int mapHeight, double frameWidth, double frameHeight, float guiScale,
         double margin = DefaultScreenMargin, double alignOffsetX = VanillaAlignOffsetX)
     {
-        float scale = float.IsFinite(guiScale) && guiScale > 0f ? guiScale : 1f;
+        float scale = UixPixel.SafeScale(guiScale);
         double m = double.IsFinite(margin) && margin > 0 ? margin : 0;
         double offset = double.IsFinite(alignOffsetX) ? Math.Abs(alignOffsetX) : 0;
         int width = FitSide(mapWidth, frameWidth, scale, 2 * (m + offset) + ChromeWidth, MinMapWidth);

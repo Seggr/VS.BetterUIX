@@ -15,6 +15,7 @@
 // Logic ports: layout -> UixWorldsWindowLayout / UixWorldsListLayout; lists, formatting, servers -> UixWorldListFormat.
 
 import { DIALOG_SHELL } from './interfaces.js';
+import { safeScale } from './pixel.js';
 
 /** The window on the main menu (GUI units) and its shell: one size policy for both modes. */
 export const WORLDS_WINDOW = {
@@ -157,7 +158,7 @@ const fin = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
  * 1280x720 s1 -> 900x640; 1920x1080 s1 -> 900x680; 1920x1080 s2 -> 609x460; 2560x1440 s2 -> 900x640.
  */
 export function worldsWindowRect(screenW, screenH, scale, sidebarW, barH) {
-  const s = scale > 0 ? scale : 1;
+  const s = safeScale(scale);
   const W = WORLDS_WINDOW;
   const left = fin(sidebarW) / s;
   const areaW = Math.max(0, fin(screenW) / s - left);

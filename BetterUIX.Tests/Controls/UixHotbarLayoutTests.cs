@@ -327,7 +327,8 @@ public class UixHotbarLayoutTests
         var panel = new UixRect(500, slotTop - UixHotbarLayout.PanelPadding * scale, 600, 60 * scale);
         float helpLastLineBottom = screenH - (95f + 80f - 25f) * scale;
         UixRect r = UixHotbarLayout.PopupRect(panel, 200, 30 * scale, UixHotbarLayout.PopupGap * scale, 1920);
-        Assert.Equal(MathF.Round(barBottom - 150f * scale), r.Y);
+        // R1 round half up: at 1.5 the raw top is 862.5 -> 863 (banker's gave 862); still well below the help line (855).
+        Assert.Equal(UixPixel.RoundHalfUp(barBottom - 150f * scale), r.Y);
         Assert.True(r.Y >= helpLastLineBottom, $"popup top {r.Y} above the help line bottom {helpLastLineBottom}");
     }
 

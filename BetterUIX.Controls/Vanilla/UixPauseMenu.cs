@@ -141,7 +141,7 @@ public static class UixPauseMenuLayout
         IReadOnlyList<int> groups)
     {
         ArgumentNullException.ThrowIfNull(groups);
-        float s = float.IsFinite(guiScale) && guiScale > 0f ? guiScale : 1f;
+        float s = UixPixel.SafeScale(guiScale);
         float w = Fin(windowWidth);
         float h = Fin(windowHeight);
         int rows = Math.Max(0, statusRows);
@@ -310,7 +310,7 @@ public static class UixPauseConfirmLayout
     /// <summary>The confirm for a window <paramref name="windowWidth"/> x <paramref name="windowHeight"/> (render pixels).</summary>
     public static UixPauseConfirmRects Compute(float windowWidth, float windowHeight, float guiScale, bool checkbox)
     {
-        float s = float.IsFinite(guiScale) && guiScale > 0f ? guiScale : 1f;
+        float s = UixPixel.SafeScale(guiScale);
         float w = Fin(windowWidth);
         float h = Fin(windowHeight);
         float padX = UixPauseMenuLayout.PanelPaddingX * s;

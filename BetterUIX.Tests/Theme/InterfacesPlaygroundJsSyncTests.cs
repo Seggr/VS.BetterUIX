@@ -433,6 +433,72 @@ public class InterfacesPlaygroundJsSyncTests
         AssertConstBlock("MAIN_MENU_SCREEN", typeof(UixMainMenuScreenLayout), 16);
     }
 
+    // ---------- R13 stack in the main-menu JS ports (no JS engine: whitespace-normalised source checked) ----------
+
+    /// <summary>Whitespace-normalised body (line comments stripped) of <c>export function {name}(...) { ... }</c> in interfaces.js.</summary>
+    private static string JsFunctionBody(string name)
+    {
+        Match fn = Regex.Match(ReadInterfacesJs(),
+            @"(?ms)^export\s+function\s+" + Regex.Escape(name) + @"\s*\([^)]*\)\s*\{(?<body>.*?)^\}");
+        Assert.True(fn.Success, $"{InterfacesJsRelativePath}: export function {name}(...) not found.");
+        return Regex.Replace(Regex.Replace(fn.Groups["body"].Value, @"//[^\n]*", ""), @"\s+", " ").Trim();
+    }
+
+    private static void AssertJsContains(string function, string body, params string[] statements)
+    {
+        foreach (string statement in statements)
+        {
+            Assert.True(body.Contains(statement, StringComparison.Ordinal),
+                $"{InterfacesJsRelativePath}: {function} no longer contains '{statement}'; body: {body}");
+        }
+    }
+
+    [Fact]
+    public void InterfacesJs_ImportsStackHelpersFromPixelJs()
+    {
+        Match m = Regex.Match(ReadInterfacesJs(), @"(?m)^import\s*\{(?<names>[^}]*)\}\s*from\s*'\./pixel\.js'\s*;");
+        Assert.True(m.Success, $"{InterfacesJsRelativePath}: no named import from './pixel.js'.");
+        string[] names = m.Groups["names"].Value.Split(',').Select(n => n.Trim()).Where(n => n.Length > 0).ToArray();
+        foreach (string needed in new[] { "roundHalfUp", "safeScale", "stack", "stackStart", "stackTotal" })
+        {
+            Assert.Contains(needed, names);
+        }
+    }
+
+    /// <summary>mainMenuScreen mirrors <see cref="UixMainMenuScreenLayout.Compute"/>'s R13 column: rounded total, Stack from the clamped top.</summary>
+    [Fact]
+    public void MainMenuScreen_JsPort_UsesPixelStack()
+    {
+        string body = JsFunctionBody("mainMenuScreen");
+        AssertJsContains("mainMenuScreen", body,
+            "const s = safeScale(scale);",
+            "const colLeft = roundHalfUp(M.padding * s);",
+            "const colW = Math.max(0, roundHalfUp(side - M.padding * s) - colLeft);",
+            "const total = stackTotal(stack(0, fin(buttonHeight), M.buttonGap, s), n);",
+            "const latest = barTop - M.buttonsBarGap * s - total;",
+            "const buttonsTop = Math.max(M.top * s, Math.min(H / 2 - total / 2, latest));",
+            "const column = stack(buttonsTop, fin(buttonHeight), M.buttonGap, s);",
+            "rect(colLeft, stackStart(column, i), colW, column.size)");
+        Assert.DoesNotMatch(@"scale\s*>\s*0\s*\?", body);
+    }
+
+    /// <summary>mainMenuWorldTabs / mainMenuWorldTabStrip mirror <see cref="UixMainMenuLayout.WorldTabs"/> / <c>WorldTabStrip</c> (R13 row).</summary>
+    [Fact]
+    public void MainMenuWorldTabs_JsPort_UsesPixelStack()
+    {
+        string tabs = JsFunctionBody("mainMenuWorldTabs");
+        AssertJsContains("mainMenuWorldTabs", tabs,
+            "const s = safeScale(scale);",
+            "const y = roundHalfUp(Math.max(0, dialog.y - (M.worldTabDialogGap + M.worldTabStripPadding + M.worldTabHeight) * s - pad) + pad);",
+            "const h = roundHalfUp(y + M.worldTabHeight * s) - y;",
+            "const row = stack(dialog.x + (M.worldTabIndent + M.worldTabStripPadding) * s, M.worldTabWidth, M.worldTabSpacing, s);",
+            "rect(stackStart(row, i), y, row.size, h)");
+        Assert.DoesNotMatch(@"scale\s*>\s*0\s*\?", tabs);
+
+        string strip = JsFunctionBody("mainMenuWorldTabStrip");
+        AssertJsContains("mainMenuWorldTabStrip", strip, "const pad = roundHalfUp(MAIN_MENU.worldTabStripPadding * safeScale(scale));");
+    }
+
     [Fact]
     public void CreditsRoll_MatchesUixCreditsRoll()
     {

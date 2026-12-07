@@ -68,7 +68,7 @@ public static class UixMainMenuSettingsLayout
     /// </summary>
     public static UixMainMenuSettingsPlacement Compute(float windowWidth, float windowHeight, float scale, float sidebarWidth)
     {
-        float s = float.IsFinite(scale) && scale > 0f ? scale : 1f;
+        float s = UixPixel.SafeScale(scale);
         float screenW = Positive(windowWidth);
         float screenH = Positive(windowHeight);
         float side = Positive(sidebarWidth);

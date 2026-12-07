@@ -103,7 +103,7 @@ public static class UixStatbarRenderer
             UixColor c = UixStatbarStyles.Tick(theme);
             int argb = ColorUtil.ToRgba((int)(c.A * 255f), (int)(c.R * 255f), (int)(c.G * 255f), (int)(c.B * 255f));
             IRenderAPI render = runtime.Api.Render;
-            float ox = MathF.Round(g.Inner.X);
+            float ox = UixPixel.RoundHalfUp(g.Inner.X);
             float oy = g.Inner.Y;
             foreach (UixRect r in rects)
             {

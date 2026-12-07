@@ -216,7 +216,7 @@ public class UixTextButton : GuiElementTextButton
             return;
         }
         UixRect rect = v.Translate(layout, scale);
-        float x = MathF.Round(rect.X + (rect.Width - label.Width) * 0.5f);
+        float x = UixPixel.RoundHalfUp(rect.X + (rect.Width - label.Width) * 0.5f);
         float y = rect.Y + (rect.Height - label.Height) * 0.5f;
         label.Render(x, y, v.TextColor.MultiplyAlpha(v.Opacity), ZDepth);
     }

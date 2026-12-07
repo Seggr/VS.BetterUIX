@@ -91,6 +91,17 @@ public class UixInputLayoutTests
         Assert.Equal(expected, UixInputLayout.TextInset(scale));
     }
 
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    [InlineData(float.NegativeInfinity)]
+    public void TextInset_InvalidScale_FallsBackToScaleOne(float scale)
+    {
+        Assert.Equal(3f, UixInputLayout.TextInset(scale));
+        Assert.Equal(UixInputLayout.TextInset(1f), UixInputLayout.TextInset(scale));
+    }
+
     [Fact]
     public void TextInput_TextStartsAtPadding()
     {

@@ -5,6 +5,7 @@ using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Theme;
 using BetterUIX.Controls.Vanilla;
+using BetterUIX.Controls.Rendering;
 using HarmonyLib;
 using Vintagestory.API.Client;
 using Vintagestory.API.Config;
@@ -87,7 +88,7 @@ internal static class UixSelectorDialogs
             {
                 if (!string.IsNullOrEmpty(item?.Name))
                 {
-                    maxNameWidth = Math.Max(maxNameWidth, (float)(nameFont.GetTextExtents(item.Name).Width / RuntimeEnv.GUIScale));
+                    maxNameWidth = Math.Max(maxNameWidth, (float)(nameFont.GetTextExtents(item.Name).Width / UixPixel.SafeScale(RuntimeEnv.GUIScale)));
                 }
             }
         }

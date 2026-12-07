@@ -232,13 +232,13 @@ public sealed class UixTooltipPresenter : IDisposable
         UixPopupPlacement placement = Side == UixTooltipSide.Top ? UixPopupPlacement.Top : UixPopupPlacement.Bottom;
         UixPopupPosition pos = UixPopupLayout.Place(anchor, w, h, screen, placement,
             UixFeedbackStyles.TooltipOffset * scale, UixPopupLayout.Margin * scale);
-        var rest = new UixRect(MathF.Round(pos.X), MathF.Round(pos.Y), w, h);
+        var rest = new UixRect(UixPixel.RoundHalfUp(pos.X), UixPixel.RoundHalfUp(pos.Y), w, h);
         float animScale = 0.96f + 0.04f * p;
         (float ox, float oy) = UixPopupLayout.Origin(rest, placement, pos.Above);
         UixRect rect = UixPopupLayout.ScaleAbout(rest, ox, oy, animScale);
         float unit = scale * animScale;
 
-        runtime.Shapes.Draw((UixFeedbackStyles.Tooltip(theme) with { Opacity = p }).ToShapeStyle(rect, theme, unit), ZDepth);
+        runtime.Shapes.Draw((UixFeedbackStyles.Tooltip(theme) with { Opacity = p }).ToShapeStyle(rect, theme, unit, animScale), ZDepth);
         float x = rect.X + PaddingX * unit;
         float cy = rect.CenterY;
         textTexture.RenderScaled(x, cy - textTexture.Height * animScale * 0.5f, theme.Colors.Text.MultiplyAlpha(p), ZDepth, animScale);

@@ -24,7 +24,7 @@ internal static class WorldEditFonts
     /// <summary>Unscaled height of a settings row's text block: the label (one line) and the wrapped description.</summary>
     public static float RowTextHeight(string label, string? description, float width, UixTheme theme)
     {
-        float scale = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+        float scale = MainMenuUi.GuiScale;
         float h = (float)UixTextTexture.Measure(string.IsNullOrEmpty(label) ? "Ag" : label, Label(theme)).Height / scale;
         if (!string.IsNullOrEmpty(description))
         {
@@ -129,7 +129,7 @@ internal sealed class WorldEditHeaderElement : UixElement
 
         // Hairline under the row (the tab strip's place).
         UixRect header = Screen(shell.Header);
-        float thickness = Math.Max(1f, MathF.Round(scale));
+        float thickness = UixPixel.Line(1f, scale);
         if (visual.BorderColor.A > 0f)
         {
             runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(header.X, header.Bottom - thickness, header.Width, thickness), visual.BorderColor, 0f)
@@ -138,7 +138,7 @@ internal sealed class WorldEditHeaderElement : UixElement
         UixRect tr = Screen(shell.Title);
         if (!title.IsEmpty)
         {
-            title.Render(tr.X, MathF.Round(tr.CenterY - title.Height * 0.5f), visual.TextColor.MultiplyAlpha(opacity), ZDepth);
+            title.Render(tr.X, UixPixel.RoundHalfUp(tr.CenterY - title.Height * 0.5f), visual.TextColor.MultiplyAlpha(opacity), ZDepth);
         }
         UixRect cr = Screen(shell.Context);
         float x = cr.Right;
@@ -146,7 +146,7 @@ internal sealed class WorldEditHeaderElement : UixElement
         if (!context.IsEmpty)
         {
             x -= context.Width;
-            context.Render(x, MathF.Round(cr.CenterY - context.Height * 0.5f), muted, ZDepth);
+            context.Render(x, UixPixel.RoundHalfUp(cr.CenterY - context.Height * 0.5f), muted, ZDepth);
         }
         if (ContextLock)
         {
@@ -236,12 +236,12 @@ internal sealed class WorldEditTextElement : UixElement
         float opacity = visual.Opacity;
         if (!text.IsEmpty)
         {
-            float y = AlignBottom ? r.Bottom - text.Height - 4f * scale : MathF.Round(r.CenterY - text.Height * 0.5f);
-            text.Render(r.X, MathF.Round(y), visual.TextColor.MultiplyAlpha(opacity), ZDepth);
+            float y = AlignBottom ? r.Bottom - text.Height - 4f * scale : UixPixel.RoundHalfUp(r.CenterY - text.Height * 0.5f);
+            text.Render(r.X, UixPixel.RoundHalfUp(y), visual.TextColor.MultiplyAlpha(opacity), ZDepth);
             if (!aside.IsEmpty)
             {
-                float ay = AlignBottom ? r.Bottom - aside.Height - 4f * scale : MathF.Round(r.CenterY - aside.Height * 0.5f);
-                aside.Render(r.X + text.Width + 10f * scale, MathF.Round(ay), theme.Colors.TextMuted.MultiplyAlpha(opacity), ZDepth);
+                float ay = AlignBottom ? r.Bottom - aside.Height - 4f * scale : UixPixel.RoundHalfUp(r.CenterY - aside.Height * 0.5f);
+                aside.Render(r.X + text.Width + 10f * scale, UixPixel.RoundHalfUp(ay), theme.Colors.TextMuted.MultiplyAlpha(opacity), ZDepth);
             }
         }
     }
@@ -461,14 +461,14 @@ internal sealed class WorldEditFactsElement : UixElement
             float cy = r.Y + (cell.Y + cell.Height / 2f) * scale;
             float x = r.X + cell.X * scale;
             (UixTextTexture l, UixTextTexture v, WorldsBadge? b) = textures[i];
-            l.Render(x, MathF.Round(cy - l.Height * 0.5f), label, ZDepth);
+            l.Render(x, UixPixel.RoundHalfUp(cy - l.Height * 0.5f), label, ZDepth);
             x += UixWorldEditLayout.FactsLabelWidth * scale;
             if (facts[i].Glyph is { } g)
             {
                 glyphs.Draw(g, 14f, x + 7f * scale, cy, theme.Colors.TextMuted.MultiplyAlpha(opacity), ZDepth);
                 x += 20f * scale;
             }
-            v.Render(x, MathF.Round(cy - v.Height * 0.5f), value, ZDepth);
+            v.Render(x, UixPixel.RoundHalfUp(cy - v.Height * 0.5f), value, ZDepth);
             x += v.Width + 6f * scale;
             b?.Draw(runtime, glyphs, x, cy, opacity, ZDepth);
         }
@@ -695,7 +695,7 @@ internal sealed class WorldEditCardsElement : UixElement
             float lineH = Math.Max(title.Height, WorldsBadge.Height * scale);
             if (!title.IsEmpty)
             {
-                title.Render(tx, MathF.Round(ty + (lineH - title.Height) * 0.5f), theme.Colors.Text.MultiplyAlpha(content), ZDepth);
+                title.Render(tx, UixPixel.RoundHalfUp(ty + (lineH - title.Height) * 0.5f), theme.Colors.Text.MultiplyAlpha(content), ZDepth);
             }
             float cy = ty + lineH * 0.5f;
             if (custom is not null)

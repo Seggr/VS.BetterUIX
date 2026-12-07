@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
+using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Theme;
 using BetterUIX.Controls.Vanilla;
 using Cairo;
@@ -763,7 +764,7 @@ internal sealed class BetterModsTitleIcon : GuiElement
         Bounds.CalcWorldBounds();
         if (icon is null)
         {
-            double line = Math.Max(1.0, Math.Round(scaled(1.0)));
+            double line = Math.Max(1.0, UixPixel.RoundHalfUp(scaled(1.0)));
             ctx.SetSourceRGBA(color.R, color.G, color.B, color.A);
             ctx.Rectangle(Bounds.drawX, Bounds.drawY + Bounds.OuterHeight - line, Bounds.OuterWidth, line);
             ctx.Fill();

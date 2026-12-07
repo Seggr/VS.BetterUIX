@@ -39,9 +39,9 @@ internal sealed class UixCaret
             return;
         }
         float scale = Vintagestory.API.Config.RuntimeEnv.GUIScale;
-        float width = Math.Max(1f, MathF.Round(1.25f * scale));
+        float width = UixPixel.Line(1.25f, scale);
         UixColor color = runtime.Theme.Colors.Text.MultiplyAlpha(opacity);
-        runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(MathF.Round(x), MathF.Round(y), width, height), color, 0f), z);
+        runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(UixPixel.RoundHalfUp(x), UixPixel.RoundHalfUp(y), width, height), color, 0f), z);
     }
 
     /// <summary>The shortened caret height (80% of the font's line box) and its offset inside the line box.</summary>

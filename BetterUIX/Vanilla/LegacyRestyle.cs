@@ -100,39 +100,11 @@ internal static class LegacyRestyle
     /// <summary>
     /// Paints <paramref name="visual"/> (gradient fill top to bottom, hairline border inside the rect, radius) into a Cairo
     /// context at (<paramref name="x"/>, <paramref name="y"/>) of <paramref name="w"/> x <paramref name="h"/> context pixels;
-    /// lengths of the visual are unscaled and multiplied by <paramref name="scale"/>.
+    /// lengths of the visual are unscaled and multiplied by <paramref name="scale"/>. Delegates to the one pixel-snapped Cairo
+    /// fill, <see cref="UixCairo.FillVisual"/> (STYLE-GUIDE R2, R3, R5; audit PX-02).
     /// </summary>
     public static void FillVisual(Context ctx, in UixVisual visual, double x, double y, double w, double h, double scale)
-    {
-        if (w <= 0 || h <= 0)
-        {
-            return;
-        }
-        double opacity = Math.Clamp(visual.Opacity, 0f, 1f);
-        double r = Math.Max(0, Math.Min(visual.Radius * scale, Math.Min(w, h) * 0.5));
-        ctx.NewPath();
-        RoundedRect(ctx, x, y, w, h, r);
-        using (var gradient = new LinearGradient(x, y, x, y + h))
-        {
-            gradient.AddColorStop(0, ToCairo(visual.FillFrom, opacity));
-            gradient.AddColorStop(1, ToCairo(visual.FillTo, opacity));
-            ctx.SetSource(gradient);
-            ctx.Fill();
-        }
-        double bw = visual.BorderWidth * scale;
-        if (bw > 0 && visual.BorderColor.A > 0f)
-        {
-            ctx.NewPath();
-            RoundedRect(ctx, x + bw * 0.5, y + bw * 0.5, Math.Max(0, w - bw), Math.Max(0, h - bw), Math.Max(0, r - bw * 0.5));
-            UixColor border = visual.BorderColor;
-            ctx.SetSourceRGBA(border.R, border.G, border.B, border.A * opacity);
-            ctx.LineWidth = bw;
-            ctx.Stroke();
-        }
-        ctx.NewPath();
-    }
-
-    private static Color ToCairo(UixColor c, double opacity) => new(c.R, c.G, c.B, c.A * opacity);
+        => UixCairo.FillVisual(ctx, visual, x, y, w, h, scale);
 
     /// <summary>Appends a rounded rectangle sub-path (radius clamped to half the shorter side).</summary>
     public static void RoundedRect(Context ctx, double x, double y, double w, double h, double r)

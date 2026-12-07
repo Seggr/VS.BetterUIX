@@ -166,7 +166,7 @@ public class UixBadge : UixElement
         bool count = variant == UixBadgeVariant.Count;
         float height = count ? UixFeedbackStyles.CountBadgeHeight : UixFeedbackStyles.BadgeHeight;
         float padX = count ? UixFeedbackStyles.CountBadgePaddingX : theme.Spacing.Get(2);
-        double textWidth = string.IsNullOrEmpty(text) ? 0 : UixTextTexture.Measure(text, Font(theme)).Width / (double)RuntimeEnv.GUIScale;
+        double textWidth = string.IsNullOrEmpty(text) ? 0 : UixTextTexture.Measure(text, Font(theme)).Width / (double)UixPixel.SafeScale(RuntimeEnv.GUIScale);
         double lead = (hasIcon ? UixFeedbackStyles.BadgeIconSize : 0) + (dot ? UixFeedbackStyles.BadgeDotSize : 0);
         double content = textWidth + lead + (lead > 0 && textWidth > 0 ? UixFeedbackStyles.BadgeGap : 0);
         double width = Math.Ceiling(2 * padX + content);
@@ -234,7 +234,7 @@ public class UixBadge : UixElement
             lead += UixFeedbackStyles.BadgeDotSize * scale;
         }
         float content = lead + label.Width + (lead > 0f && !label.IsEmpty ? gap : 0f);
-        float x = MathF.Round(rect.CenterX - content * 0.5f);
+        float x = UixPixel.RoundHalfUp(rect.CenterX - content * 0.5f);
         float cy = rect.CenterY;
         if (dot)
         {
@@ -363,7 +363,7 @@ public class UixChip : UixElement
     {
         theme ??= CurrentTheme;
         (float left, float right) = UixFeedbackStyles.ChipPadding(size, theme);
-        double textWidth = string.IsNullOrEmpty(text) ? 0 : UixTextTexture.Measure(text, Font(theme, size)).Width / (double)RuntimeEnv.GUIScale;
+        double textWidth = string.IsNullOrEmpty(text) ? 0 : UixTextTexture.Measure(text, Font(theme, size)).Width / (double)UixPixel.SafeScale(RuntimeEnv.GUIScale);
         double w = left + right + textWidth;
         if (hasIcon)
         {

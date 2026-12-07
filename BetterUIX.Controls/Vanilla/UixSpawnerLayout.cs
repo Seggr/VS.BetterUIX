@@ -193,7 +193,7 @@ public static class UixSpawnerLayout
         float cell = (ColumnWidth - CellGap * (count - 1)) / count;
         for (int i = 0; i < count; i++)
         {
-            float cx = MathF.Round(x + i * (cell + CellGap));
+            float cx = UixPixel.RoundHalfUp(x + i * (cell + CellGap));
             float field = MathF.Floor(Math.Max(0f, cell - lw - CellLabelGap));
             labels[offset + i] = new UixRect(cx, y + (ch - lh) / 2f, lw, lh);
             inputs[offset + i] = new UixRect(cx + lw + CellLabelGap, y, field, ch);

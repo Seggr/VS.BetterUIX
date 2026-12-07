@@ -186,10 +186,10 @@ internal sealed class WorldsShellElement : UixElement
 
         // Title bar: title, hairline, close.
         UixRect bar = Screen(Shell.TitleBar);
-        float thickness = Math.Max(1f, MathF.Round(scale));
+        float thickness = UixPixel.Line(1f, scale);
         runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(bar.X + scale, bar.Bottom - thickness, bar.Width - 2f * scale, thickness),
             UixFeedbackStyles.Divider(c), 0f) with { Opacity = opacity }, ZDepth);
-        title.Render(bar.X + UixModalLayout.TitlePaddingLeft * scale, MathF.Round(bar.Y + (bar.Height - thickness - title.Height) * 0.5f),
+        title.Render(bar.X + UixModalLayout.TitlePaddingLeft * scale, UixPixel.RoundHalfUp(bar.Y + (bar.Height - thickness - title.Height) * 0.5f),
             c.Text.MultiplyAlpha(opacity), ZDepth);
         int mx = api.Input.MouseX;
         int my = api.Input.MouseY;
@@ -230,18 +230,18 @@ internal sealed class WorldsShellElement : UixElement
             UixColor text = v.TextColor.MultiplyAlpha(o);
             float countW = tabCounts[i].IsEmpty ? 0f : tabCounts[i].Width + 8f * scale;
             float contentW = TabGlyphSize * scale + TabInnerGap * scale + tabLabels[i].Width + (countW > 0f ? TabInnerGap * scale + countW : 0f);
-            float x = MathF.Round(tab.CenterX - contentW * 0.5f);
+            float x = UixPixel.RoundHalfUp(tab.CenterX - contentW * 0.5f);
             glyphs.Draw(tabs[i].Glyph, TabGlyphSize, x + TabGlyphSize * scale * 0.5f, tab.CenterY, text, ZDepth);
             x += (TabGlyphSize + TabInnerGap) * scale;
-            tabLabels[i].Render(x, MathF.Round(tab.CenterY - tabLabels[i].Height * 0.5f), text, ZDepth);
+            tabLabels[i].Render(x, UixPixel.RoundHalfUp(tab.CenterY - tabLabels[i].Height * 0.5f), text, ZDepth);
             x += tabLabels[i].Width + TabInnerGap * scale;
             if (countW > 0f)
             {
                 // A small count pill (the playground's .uix-tab__count).
                 float h = 16f * scale;
-                var pill = new UixRect(x, MathF.Round(tab.CenterY - h * 0.5f), countW, h);
+                var pill = new UixRect(x, UixPixel.RoundHalfUp(tab.CenterY - h * 0.5f), countW, h);
                 runtime.Shapes.Draw(UixShapeStyle.Solid(pill, c.SurfaceRaised.MultiplyAlpha(0.8f), h * 0.5f) with { Opacity = o }, ZDepth);
-                tabCounts[i].Render(MathF.Round(pill.CenterX - tabCounts[i].Width * 0.5f), MathF.Round(pill.CenterY - tabCounts[i].Height * 0.5f),
+                tabCounts[i].Render(UixPixel.RoundHalfUp(pill.CenterX - tabCounts[i].Width * 0.5f), UixPixel.RoundHalfUp(pill.CenterY - tabCounts[i].Height * 0.5f),
                     c.TextMuted.MultiplyAlpha(o), ZDepth);
             }
         }
@@ -255,7 +255,7 @@ internal sealed class WorldsShellElement : UixElement
                 count.Generate(WorldsFonts.Fit(countText, font, CountRect.Width * scale), font);
             }
             UixRect r = Screen(CountRect);
-            count.Render(r.X, MathF.Round(r.CenterY - count.Height * 0.5f), c.TextMuted.MultiplyAlpha(opacity), ZDepth);
+            count.Render(r.X, UixPixel.RoundHalfUp(r.CenterY - count.Height * 0.5f), c.TextMuted.MultiplyAlpha(opacity), ZDepth);
         }
         if (ExtraLabelRect.Width > 0f && ExtraLabelText.Length > 0)
         {
@@ -264,7 +264,7 @@ internal sealed class WorldsShellElement : UixElement
                 extraLabel.Generate(ExtraLabelText, WorldsFonts.Body(theme));
             }
             UixRect r = Screen(ExtraLabelRect);
-            extraLabel.Render(r.X, MathF.Round(r.CenterY - extraLabel.Height * 0.5f), c.TextMuted.MultiplyAlpha(opacity), ZDepth);
+            extraLabel.Render(r.X, UixPixel.RoundHalfUp(r.CenterY - extraLabel.Height * 0.5f), c.TextMuted.MultiplyAlpha(opacity), ZDepth);
         }
     }
 
@@ -339,7 +339,7 @@ internal sealed class WorldsDetailElement : UixElement
     /// <summary>Panel-relative top of the password field (unscaled) for a theme: under the name and the field's label.</summary>
     public static float PasswordFieldTop(UixTheme theme)
     {
-        float scale = RuntimeEnv.GUIScale;
+        float scale = GuiScale;
         float nameH = UixTextTexture.Measure("Ag", WorldsFonts.Title(theme)).Height / scale;
         float labelH = UixTextTexture.Measure("Ag", WorldsFonts.Body(theme)).Height / scale;
         return Padding + nameH + Gap + labelH + LabelGap;
@@ -405,7 +405,7 @@ internal sealed class WorldsDetailElement : UixElement
             glyphs.Draw(WorldsGlyphs.Globe, 28f, rect.CenterX, rect.CenterY - 24f * scale, c.TextMuted.MultiplyAlpha(opacity), ZDepth);
             if (!hint.IsEmpty)
             {
-                hint.Render(MathF.Round(rect.CenterX - hint.Width * 0.5f), rect.CenterY, c.TextMuted.MultiplyAlpha(opacity), ZDepth);
+                hint.Render(UixPixel.RoundHalfUp(rect.CenterX - hint.Width * 0.5f), rect.CenterY, c.TextMuted.MultiplyAlpha(opacity), ZDepth);
             }
             return;
         }
@@ -502,7 +502,7 @@ internal sealed class WorldsModalElement : UixElement
 
     /// <summary>Card-relative top of the first row under the title (unscaled).</summary>
     public static float BodyTop(UixTheme theme)
-        => UixWorldsModalLayout.Padding + UixTextTexture.Measure("Ag", UixTitleBar.TitleFont(theme)).Height / RuntimeEnv.GUIScale + UixWorldsModalLayout.RowGap;
+        => UixWorldsModalLayout.Padding + UixTextTexture.Measure("Ag", UixTitleBar.TitleFont(theme)).Height / GuiScale + UixWorldsModalLayout.RowGap;
 
     public override void ComposeElements(Context ctxStatic, ImageSurface surfaceStatic)
     {
@@ -523,7 +523,7 @@ internal sealed class WorldsModalElement : UixElement
     /// <summary>Unscaled height of <paramref name="text"/> wrapped at <paramref name="width"/>.</summary>
     public static float MeasureHeight(string text, float width, UixTheme theme, bool small = false)
     {
-        float scale = RuntimeEnv.GUIScale;
+        float scale = GuiScale;
         if (string.IsNullOrEmpty(text))
         {
             return 0f;
@@ -585,7 +585,7 @@ internal sealed class WorldsModalElement : UixElement
         {
             UixRect br = Screen(new UixRect(card.X + block.Rect.X, card.Y + block.Rect.Y, block.Rect.Width, block.Rect.Height));
             UixColor color = block.Danger ? c.Danger.Mix(UixColor.White, 0.15f) : block.Muted ? c.TextMuted : c.Text;
-            float ty = block.Rect.Height > 0f ? MathF.Round(br.CenterY - texture.Height * 0.5f) : br.Y;
+            float ty = block.Rect.Height > 0f ? UixPixel.RoundHalfUp(br.CenterY - texture.Height * 0.5f) : br.Y;
             float tx = br.X;
             if (block.Danger)
             {

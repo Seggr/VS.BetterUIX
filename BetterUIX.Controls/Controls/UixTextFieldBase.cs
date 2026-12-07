@@ -384,7 +384,7 @@ public abstract class UixTextFieldBase : UixElement
     {
         ElementBounds e = Editor.Bounds;
         UixRect field = LayoutRect;
-        return ((float)e.renderX + UixInputLayout.EditorTextInsetPx, field.Y + MathF.Round((field.Height - textureHeight) * 0.5f));
+        return ((float)e.renderX + UixInputLayout.EditorTextInsetPx, field.Y + UixPixel.RoundHalfUp((field.Height - textureHeight) * 0.5f));
     }
 
     private void RenderHelper(UixVisual visual, UixRuntime runtime)

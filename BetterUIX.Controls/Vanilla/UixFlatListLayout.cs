@@ -32,12 +32,12 @@ public static class UixFlatListLayout
     public static float RowY(double listAbsY, double offset) => (float)(RowTopOffset + listAbsY + offset);
 
     /// <summary>The running offset step between two visible rows: <c>scaled(cellHeight + cellSpacing)</c>.</summary>
-    public static double RowStep(float cellHeight, float cellSpacing, float guiScale) => (cellHeight + cellSpacing) * Sanitize(guiScale);
+    public static double RowStep(float cellHeight, float cellSpacing, float guiScale) => (cellHeight + cellSpacing) * UixPixel.SafeScale(guiScale);
 
     /// <summary>The hover / hit band of a row (vanilla's mouse test): x .. x + width, rowY - yPad .. rowY - yPad + cellHeight.</summary>
     public static UixRect RowBand(double x, float rowY, double innerWidth, float cellHeight, float yPad, float guiScale)
     {
-        float s = Sanitize(guiScale);
+        float s = UixPixel.SafeScale(guiScale);
         return new UixRect((float)x, rowY - yPad * s, (float)Math.Max(0.0, innerWidth), Math.Max(0f, cellHeight) * s);
     }
 
@@ -57,12 +57,10 @@ public static class UixFlatListLayout
     /// </summary>
     public static UixRect Highlight(UixRect band, float insetX, float guiScale)
     {
-        float d = Math.Max(0f, float.IsFinite(insetX) ? insetX : 0f) * Sanitize(guiScale);
+        float d = Math.Max(0f, float.IsFinite(insetX) ? insetX : 0f) * UixPixel.SafeScale(guiScale);
         float w = Math.Max(0f, band.Width - 2f * d);
         return new UixRect(band.X + Math.Min(d, band.Width * 0.5f), band.Y, w, band.Height);
     }
-
-    private static float Sanitize(float guiScale) => float.IsFinite(guiScale) && guiScale > 0f ? guiScale : 1f;
 }
 
 /// <summary>Theme colours of the themed flat list rows (playground <c>.uix-flatlist__row</c>).</summary>

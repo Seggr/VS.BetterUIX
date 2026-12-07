@@ -104,15 +104,15 @@ public static class UixNutritionBarLayout
     /// </summary>
     public static UixRect Strip(UixRect satietyBar, float guiScale)
     {
-        float scale = Scale(guiScale);
+        float scale = UixPixel.SafeScale(guiScale);
         float width = float.IsFinite(satietyBar.Width) ? Math.Max(0f, satietyBar.Width) : 0f;
-        float height = Math.Max(MinThickness, MathF.Round(Thickness * scale));
+        float height = Math.Max(MinThickness, UixPixel.RoundHalfUp(Thickness * scale));
         return new UixRect(satietyBar.X, satietyBar.Bottom + Gap * scale, width, height);
     }
 
     /// <summary>The hover area of <paramref name="strip"/>: the strip extended <see cref="HoverExtra"/> x scale downward.</summary>
     public static UixRect HoverRect(UixRect strip, float guiScale)
-        => strip with { Height = strip.Height + HoverExtra * Scale(guiScale) };
+        => strip with { Height = strip.Height + HoverExtra * UixPixel.SafeScale(guiScale) };
 
     /// <summary>
     /// Lays the five category segments of <paramref name="levels"/> end to end inside <paramref name="strip"/> into
@@ -134,7 +134,7 @@ public static class UixNutritionBarLayout
         for (int i = 0; i < CategoryCount; i++)
         {
             sum += Fraction(levels.Get((UixNutritionCategory)i), levels.Max);
-            float end = MathF.Round(width * sum / CategoryCount);
+            float end = UixPixel.RoundHalfUp(width * sum / CategoryCount);
             float x = rightToLeft ? strip.Right - end : strip.X + start;
             segments[i] = new UixRect(x, strip.Y, end - start, strip.Height);
             start = end;
@@ -149,7 +149,7 @@ public static class UixNutritionBarLayout
     /// </summary>
     public static UixRect TooltipRect(float mouseX, float mouseY, float textWidth, float textHeight, float guiScale, float screenWidth, float screenHeight)
     {
-        float scale = Scale(guiScale);
+        float scale = UixPixel.SafeScale(guiScale);
         float pad = TooltipPadding * scale;
         float w = Math.Max(0f, Finite(textWidth)) + 2f * pad;
         float h = Math.Max(0f, Finite(textHeight)) + 2f * pad;
@@ -159,8 +159,6 @@ public static class UixNutritionBarLayout
         y = Math.Clamp(y, 0f, Math.Max(0f, Finite(screenHeight) - h));
         return new UixRect(x, y, w, h);
     }
-
-    private static float Scale(float guiScale) => float.IsFinite(guiScale) && guiScale > 0f ? guiScale : 1f;
 
     private static float Finite(float value) => float.IsFinite(value) ? value : 0f;
 }

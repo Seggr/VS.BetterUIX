@@ -378,7 +378,7 @@ public class UixList : UixElement
             float x = row.X + padX;
             if (hasAvatar)
             {
-                var box = new UixRect(x, MathF.Round(cy - avatar * 0.5f), avatar, avatar);
+                var box = new UixRect(x, UixPixel.RoundHalfUp(cy - avatar * 0.5f), avatar, avatar);
                 runtime.Shapes.Draw(avatarVisual.ToShapeStyle(box, theme, scale) with { Opacity = rowOpacity }, ZDepth);
                 if (item.Icon.HasValue && icons.TryGetValue(item.Icon.Value, out UixIconTexture? icon))
                 {

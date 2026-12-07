@@ -285,7 +285,7 @@ public static class UixMachineDialogLayout
     /// </summary>
     public static UixRect ToRender(UixRect rect, float originX, float originY, float scale)
     {
-        float s = float.IsFinite(scale) && scale > 0f ? scale : 1f;
+        float s = UixPixel.SafeScale(scale);
         return new UixRect(originX + rect.X * s, originY + rect.Y * s, rect.Width * s, rect.Height * s);
     }
 

@@ -17,6 +17,7 @@
 // vanillaPauseRows is a playground-only port of EscapeMenuHome's button visibility (C# reads vanilla's composed buttons).
 
 import * as C from './color.js';
+import { safeScale } from './pixel.js';
 
 /** The home screen (GUI units): a centred panel holding heading, status lines and the button column (no logo). */
 export const PAUSE_MENU = {
@@ -149,7 +150,7 @@ export function pauseButtonGroups(ys) {
  */
 export function pauseMenuLayout(windowWidth, windowHeight, scale, { mode = 'panel', statusLines = 0, groups = [] } = {}) {
   const P = PAUSE_MENU;
-  const s = Number.isFinite(scale) && scale > 0 ? scale : 1;
+  const s = safeScale(scale);
   const W = fin(windowWidth);
   const H = fin(windowHeight);
   const n = groups.length;
@@ -200,7 +201,7 @@ export function pauseMenuLayout(windowWidth, windowHeight, scale, { mode = 'pane
 export function pauseConfirmLayout(windowWidth, windowHeight, scale, { checkbox = false } = {}) {
   const P = PAUSE_MENU;
   const K = PAUSE_CONFIRM;
-  const s = Number.isFinite(scale) && scale > 0 ? scale : 1;
+  const s = safeScale(scale);
   const W = fin(windowWidth);
   const H = fin(windowHeight);
   const padX = P.panelPaddingX * s;

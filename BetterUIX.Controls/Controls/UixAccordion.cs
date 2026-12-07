@@ -160,7 +160,7 @@ public class UixAccordion : UixElement
     {
         Bounds.CalcWorldBounds();
         UixTheme theme = CurrentTheme;
-        double width = Bounds.OuterWidth / RuntimeEnv.GUIScale;
+        double width = Bounds.OuterWidth / UixPixel.SafeScale(RuntimeEnv.GUIScale);
         if (!measured)
         {
             Measure(theme, width);

@@ -676,7 +676,12 @@ public class UixOrnamentTests
         Assert.Equal(2f * one.Cut, two.Cut, 5);
         Assert.Equal(2f * one.BevelInset, two.BevelInset, 5);
         Assert.Equal(2f * one.LineInset, two.LineInset, 5);
-        Assert.Equal(2f * one.LineWidth, two.LineWidth, 5);
+        // Line widths are whole device px rounded per scale (STYLE-GUIDE R3, App. A D2: max(1, R(lw * s))), not scaled
+        // linearly: Md's 1.25 design width is 1 px at scale 1 and R(2.5) = 3 px at scale 2.
+        Assert.Equal(1f, one.LineWidth);
+        Assert.Equal(3f, two.LineWidth);
+        Assert.Equal(UixPixel.Line(Md.LineWidth, 1f), one.LineWidth);
+        Assert.Equal(UixPixel.Line(Md.LineWidth, 2f), two.LineWidth);
         Assert.Equal(2f * one.GemSize, two.GemSize, 5);
         Assert.Equal(2f * one.GemCoreSize, two.GemCoreSize, 5);
     }

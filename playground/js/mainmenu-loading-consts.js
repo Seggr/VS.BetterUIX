@@ -17,6 +17,7 @@
 
 import { MAIN_MENU_SCREEN } from './interfaces.js';
 import * as C from './color.js';
+import { safeScale } from './pixel.js';
 
 /** The loading stack (GUI units): status line, panel, button, logs link; centred between the top and the bar (no logo). */
 export const LOADING_SCREEN = {
@@ -108,7 +109,7 @@ export function loadingScreenLayout(windowWidth, windowHeight, scale, {
   kind = 'log', status = kind === 'log', button = true, logsLink = kind === 'log', panelHeight = 0,
 } = {}) {
   const L = LOADING_SCREEN;
-  const s = Number.isFinite(scale) && scale > 0 ? scale : 1;
+  const s = safeScale(scale);
   const W = fin(windowWidth);
   const H = fin(windowHeight);
 

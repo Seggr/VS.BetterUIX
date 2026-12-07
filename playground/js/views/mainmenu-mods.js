@@ -9,6 +9,7 @@ import {
   MODS_CARD, MODS_MOCK, MODS_STYLE, MODS_TEXT, MODS_WINDOW, SORT_LABELS, SORT_MODES, compareVersions, filterMods, fitCardButtons,
   headerStatus, masterState, modCardLayout, modCardMinRowHeight, modsCountText, modsWindowLayout, modsWindowRect, sortMods,
 } from '../mainmenu-mods-consts.js';
+import { safeScale } from '../pixel.js';
 
 // Own stylesheet (kept out of the shared controls.css / index.html while in showcase phase).
 const CSS_HREF = new URL('../../css/mainmenu-mods.css', import.meta.url).href;
@@ -359,7 +360,7 @@ export function mainMenuModsSection(theme) {
  */
 export function mainMenuModsWelcomeScreen(theme, { w, h, scale = 1, barH } = {}) {
   if (theme) lastTheme = theme;
-  const s = scale > 0 ? scale : 1;
+  const s = safeScale(scale);
   const bar = (barH ?? I.MAIN_MENU_SCREEN.barHeight * s) / s;
   return `<div class="uix-mods-embed" data-mods-embed data-w="${w / s}" data-h="${h / s}" data-bar="${bar}" `
     + `style="width:${w / s}px;height:${h / s}px;transform:scale(${s});${styleVars()}">${embedWindow(w / s, h / s, bar)}</div>`;

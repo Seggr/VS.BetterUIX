@@ -166,7 +166,7 @@ public class UixSliderControl : GuiElementSlider
                 restingFor = text;
             }
             UixVisual v = UixStyleRegistry.Resolve(UixVanillaControlStyles.SliderValueClass, theme).Resolve(state);
-            restingText.Render(MathF.Round(bounds.CenterX - restingText.Width / 2f), MathF.Round(bounds.CenterY - restingText.Height / 2f),
+            restingText.Render(UixPixel.RoundHalfUp(bounds.CenterX - restingText.Width / 2f), UixPixel.RoundHalfUp(bounds.CenterY - restingText.Height / 2f),
                 v.TextColor.MultiplyAlpha(v.Opacity), ZDepth + 1f);
         }
     }
@@ -194,7 +194,7 @@ public class UixSliderControl : GuiElementSlider
         try
         {
             runtime.Shapes.Draw(v.ToShapeStyle(bubble, theme, RuntimeEnv.GUIScale), 300f);
-            bubbleText.Render(MathF.Round(bubble.CenterX - bubbleText.Width / 2f), MathF.Round(bubble.CenterY - bubbleText.Height / 2f),
+            bubbleText.Render(UixPixel.RoundHalfUp(bubble.CenterX - bubbleText.Width / 2f), UixPixel.RoundHalfUp(bubble.CenterY - bubbleText.Height / 2f),
                 v.TextColor.MultiplyAlpha(v.Opacity), 301f);
         }
         finally

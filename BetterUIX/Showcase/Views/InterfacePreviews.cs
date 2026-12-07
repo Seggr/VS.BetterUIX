@@ -129,7 +129,7 @@ internal class ShowcaseWindowPreview : UixElement
     protected Action<string>? Report => report;
 
     /// <summary>Render px per unscaled px.</summary>
-    protected static float UnitScale => GuiScale > 0f ? GuiScale : 1f;
+    protected static float UnitScale => GuiScale;
 
     /// <summary>Converts an absolute mouse position to window-relative unscaled coordinates.</summary>
     protected (float X, float Y) ToLocal(int x, int y)
@@ -244,7 +244,7 @@ internal class ShowcaseWindowPreview : UixElement
         float height = barHeight * s;
 
         // UixThemedDialogTitleBar.RenderThemed: divider, title, close button, tooltip, switch.
-        float thickness = Math.Max(1f, MathF.Round(s));
+        float thickness = UixPixel.Line(1f, s);
         runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(x + s, y + height - thickness, width - 2f * s, thickness),
             UixFeedbackStyles.Divider(c), 0f), z);
         if (!titleText.IsEmpty)
@@ -482,7 +482,7 @@ internal sealed class ShowcaseBackdrop : UixElement
     protected override void RenderElement(float deltaTime, UixVisual visual, UixRuntime runtime)
     {
         UixTheme theme = runtime.Theme;
-        float s = GuiScale > 0f ? GuiScale : 1f;
+        float s = GuiScale;
         var rect = new UixRect((float)Bounds.renderX, (float)Bounds.renderY, (float)Bounds.OuterWidth, (float)Bounds.OuterHeight);
         // A faint "screen" behind the overlay so the dimming reads in the light themes too.
         runtime.Shapes.Draw(UixShapeStyle.Solid(rect, theme.Colors.SurfaceRaised, 6f * s), ZDepth);
@@ -888,7 +888,7 @@ internal sealed class ShowcaseMapWindow : ShowcaseWindowPreview
         if (showExtras)
         {
             float top = y0 + (float)(UixMapSidebarLayout.RowsHeight(rows.Count, false) * scale);
-            float line = Math.Max(1f, MathF.Round(scale));
+            float line = UixPixel.Line(1f, scale);
             runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(x0 + pad, top, width - 2f * pad, line), UixFeedbackStyles.Divider(c), 0f), z);
             extrasTitleText.Render(x0 + pad, top + (float)UixMapSidebarLayout.SectionGap * scale, c.TextMuted, z);
         }

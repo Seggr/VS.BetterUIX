@@ -74,7 +74,7 @@ internal static class UixJsonDialogs
     {
         float m = Multiplier(settings);
         CairoFont labelFont = LabelFont(theme, m);
-        float lineHeight = (float)(labelFont.GetFontExtents().Height / RuntimeEnv.GUIScale);
+        float lineHeight = (float)(labelFont.GetFontExtents().Height / UixPixel.SafeScale(RuntimeEnv.GUIScale));
         var rows = new List<UixJsonRowSpec>();
         var elements = new List<DialogElement>();
         foreach (DialogRow row in settings.Rows)

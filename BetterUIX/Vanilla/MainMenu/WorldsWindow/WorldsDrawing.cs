@@ -211,9 +211,9 @@ internal sealed class WorldsBadge : IDisposable
     public void Draw(UixRuntime runtime, WorldsGlyphCache glyphs, float x, float centerY, float opacity, float z)
     {
         UixTheme theme = runtime.Theme;
-        float scale = RuntimeEnv.GUIScale;
+        float scale = MainMenuUi.GuiScale;
         float h = Height * scale;
-        var rect = new UixRect(MathF.Round(x), MathF.Round(centerY - h * 0.5f), Width(scale), h);
+        var rect = new UixRect(UixPixel.RoundHalfUp(x), UixPixel.RoundHalfUp(centerY - h * 0.5f), Width(scale), h);
         UixVisual v = UixStyleRegistry.Resolve(UixFeedbackStyles.BadgeClass(Variant), theme).Normal;
         runtime.Shapes.Draw(v.ToShapeStyle(rect, theme, scale) with { Opacity = v.Opacity * opacity }, z);
         UixColor color = v.TextColor.MultiplyAlpha(opacity * Math.Clamp(v.Opacity, 0f, 1f));
@@ -225,7 +225,7 @@ internal sealed class WorldsBadge : IDisposable
         }
         if (!text.IsEmpty)
         {
-            text.Render(cx, MathF.Round(rect.CenterY - text.Height * 0.5f), color, z);
+            text.Render(cx, UixPixel.RoundHalfUp(rect.CenterY - text.Height * 0.5f), color, z);
         }
     }
 

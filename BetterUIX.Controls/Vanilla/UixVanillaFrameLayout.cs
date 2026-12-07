@@ -75,7 +75,7 @@ public static class UixWorldMapFrameLayout
     /// </summary>
     public static UixRect CloseIconRect(double outerWidth, float scale)
     {
-        float s = SanitizeScale(scale);
+        float s = UixPixel.SafeScale(scale);
         float icon = VanillaCloseIconSize * s;
         float box = (VanillaCloseIconSize + 2f) * s;
         return new UixRect((float)outerWidth - icon - 12f * s, 5f * s, box, box);
@@ -87,7 +87,7 @@ public static class UixWorldMapFrameLayout
     /// </summary>
     public static UixRect MenuIconRect(double outerWidth, float scale)
     {
-        float s = SanitizeScale(scale);
+        float s = UixPixel.SafeScale(scale);
         float icon = VanillaCloseIconSize * s;
         float box = (VanillaCloseIconSize + 2f) * s;
         return new UixRect((float)outerWidth - icon - box - 20f * s, 6f * s, icon, icon);
@@ -104,6 +104,4 @@ public static class UixWorldMapFrameLayout
 
     /// <summary>The vanilla list menu index of Fixed (0) / Movable (1).</summary>
     public static int MenuIndexFor(bool movable) => movable ? 1 : 0;
-
-    private static float SanitizeScale(float scale) => float.IsFinite(scale) && scale > 0f ? scale : 1f;
 }

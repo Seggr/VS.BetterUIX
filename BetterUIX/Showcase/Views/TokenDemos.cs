@@ -146,7 +146,7 @@ internal sealed class ShowcaseEasingCurve : UixElement
             return;
         }
         UixColor p = tint.Premultiplied();
-        api.Render.Render2DTexturePremultipliedAlpha(texture.TextureId, MathF.Round(rect.X), MathF.Round(rect.Y),
+        api.Render.Render2DTexturePremultipliedAlpha(texture.TextureId, UixPixel.RoundHalfUp(rect.X), UixPixel.RoundHalfUp(rect.Y),
             texture.Width, texture.Height, ZDepth, new Vec4f(p.R, p.G, p.B, p.A));
     }
 

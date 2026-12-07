@@ -8,6 +8,7 @@
 //   settingsWindowLayoutForSize <- UixSettingsWindowLayout.ComputeForSize (BetterUIX.Controls/Vanilla/UixSettingsModel.cs)
 
 import { DIALOG_SHELL, MAIN_MENU_SCREEN, SETTINGS_WINDOW } from './interfaces.js';
+import { safeScale } from './pixel.js';
 
 export const MAIN_MENU_SETTINGS = {
   columnGap: 24,
@@ -41,7 +42,7 @@ export function mainMenuSettingsSize(areaWidth, areaHeight) {
  */
 export function mainMenuSettingsLayout(windowWidth, windowHeight, scale, sidebarWidth) {
   const M = MAIN_MENU_SETTINGS;
-  const s = Number.isFinite(scale) && scale > 0 ? scale : 1;
+  const s = safeScale(scale);
   const W = fin(windowWidth);
   const H = fin(windowHeight);
   const side = fin(sidebarWidth);

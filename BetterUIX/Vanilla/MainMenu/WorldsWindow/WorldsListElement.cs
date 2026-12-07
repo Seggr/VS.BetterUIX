@@ -162,7 +162,7 @@ internal sealed class WorldsListElement : UixElement
     /// <summary>The empty state's geometry for a well of <paramref name="listW"/> x <paramref name="listH"/> (unscaled, well coordinates).</summary>
     public static WorldsEmptyLayout EmptyLayout(WorldsEmptyState state, float listW, float listH, UixTheme theme)
     {
-        float scale = RuntimeEnv.GUIScale;
+        float scale = GuiScale;
         float bodyW = Math.Max(40f, Math.Min(EmptyMaxBodyWidth, listW - 40f));
         float titleH = UixTextTexture.Measure(state.Title, WorldsFonts.Title(theme), (int)(bodyW * scale)).Height / scale;
         float bodyH = string.IsNullOrEmpty(state.Body) ? 0f : UixTextTexture.Measure(state.Body, WorldsFonts.Body(theme), (int)(bodyW * scale)).Height / scale;
@@ -315,7 +315,7 @@ internal sealed class WorldsListElement : UixElement
 
     private static float ThumbHeight(UixRect rect, float contentHeight)
     {
-        float scale = RuntimeEnv.GUIScale;
+        float scale = GuiScale;
         float track = rect.Height - 2f * UixScrollView.EdgeInset * scale;
         return Math.Max(24f * scale, track * Math.Min(1f, rect.Height / Math.Max(1f, contentHeight * scale)));
     }
@@ -427,7 +427,7 @@ internal sealed class WorldsListElement : UixElement
                 FillFrom = UixColor.Transparent,
                 FillTo = UixColor.Transparent,
                 BorderColor = sel.BorderColor,
-                BorderWidth = Math.Max(1f, scale),
+                BorderWidth = UixPixel.Line(1f, scale),
                 Opacity = opacity,
             }, ZDepth);
         }
@@ -446,7 +446,7 @@ internal sealed class WorldsListElement : UixElement
         }
         else if (tex.Monogram is { IsEmpty: false } mono)
         {
-            mono.Render(MathF.Round(iconRect.CenterX - mono.Width * 0.5f), MathF.Round(iconRect.CenterY - mono.Height * 0.5f), glyphColor, ZDepth);
+            mono.Render(UixPixel.RoundHalfUp(iconRect.CenterX - mono.Width * 0.5f), UixPixel.RoundHalfUp(iconRect.CenterY - mono.Height * 0.5f), glyphColor, ZDepth);
         }
 
         // Name + badges, detail line.
@@ -454,7 +454,7 @@ internal sealed class WorldsListElement : UixElement
         float textW = part.Text.Width * scale;
         float detailH = tex.DetailHeight;
         float blockH = tex.Name.Height + (detailH > 0f ? LineGap * scale + detailH : 0f);
-        float top = MathF.Round(screen.CenterY - blockH * 0.5f);
+        float top = UixPixel.RoundHalfUp(screen.CenterY - blockH * 0.5f);
         tex.Name.Render(textX, top, c.Text.MultiplyAlpha(opacity), ZDepth);
         float bx = textX + tex.Name.Width + UixWorldsListLayout.BadgeGap * scale;
         float nameMid = top + tex.Name.Height * 0.5f;
@@ -546,14 +546,14 @@ internal sealed class WorldsListElement : UixElement
         runtime.Shapes.Draw(circle.ToShapeStyle(icon, theme, scale) with { Opacity = circle.Opacity * opacity }, ZDepth);
         glyphs.Draw(empty.Icon, 24f, icon.CenterX, icon.CenterY, circle.TextColor.MultiplyAlpha(opacity), ZDepth);
         float cx = rect.X + rect.Width * 0.5f;
-        emptyTitle.Render(MathF.Round(cx - emptyTitle.Width * 0.5f), rect.Y + layout.TitleTop * scale, theme.Colors.Text.MultiplyAlpha(opacity), ZDepth);
+        emptyTitle.Render(UixPixel.RoundHalfUp(cx - emptyTitle.Width * 0.5f), rect.Y + layout.TitleTop * scale, theme.Colors.Text.MultiplyAlpha(opacity), ZDepth);
         if (!emptyBody.IsEmpty && !string.IsNullOrEmpty(empty.Body))
         {
-            emptyBody.Render(MathF.Round(cx - emptyBody.Width * 0.5f), rect.Y + layout.BodyTop * scale, circle.TextColor.MultiplyAlpha(opacity), ZDepth);
+            emptyBody.Render(UixPixel.RoundHalfUp(cx - emptyBody.Width * 0.5f), rect.Y + layout.BodyTop * scale, circle.TextColor.MultiplyAlpha(opacity), ZDepth);
         }
         if (!emptyHint.IsEmpty && !string.IsNullOrEmpty(empty.Hint))
         {
-            emptyHint.Render(MathF.Round(cx - emptyHint.Width * 0.5f), rect.Y + layout.HintTop * scale, circle.TextColor.MultiplyAlpha(opacity * 0.85f), ZDepth);
+            emptyHint.Render(UixPixel.RoundHalfUp(cx - emptyHint.Width * 0.5f), rect.Y + layout.HintTop * scale, circle.TextColor.MultiplyAlpha(opacity * 0.85f), ZDepth);
         }
     }
 

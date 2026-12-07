@@ -149,7 +149,7 @@ public class UixChatTabs : GuiElementHorizontalTabs
             for (int i = 0; i < count; i++)
             {
                 float x = left + UixChatLayout.TabX(widthBuffer, i, spacing, scroll);
-                var rect = new UixRect(MathF.Round(x), top, widthBuffer[i], innerHeight);
+                var rect = new UixRect(UixPixel.RoundHalfUp(x), top, widthBuffer[i], innerHeight);
                 if (rect.Right < left || rect.X > left + innerWidth)
                 {
                     continue;
@@ -162,8 +162,8 @@ public class UixChatTabs : GuiElementHorizontalTabs
                 UixTextTexture label = labels[i];
                 if (!label.IsEmpty)
                 {
-                    float lx = MathF.Round(rect.X + (rect.Width - label.Width) * 0.5f);
-                    float ly = MathF.Round(rect.Y + (rect.Height - label.Height) * 0.5f);
+                    float lx = UixPixel.RoundHalfUp(rect.X + (rect.Width - label.Width) * 0.5f);
+                    float ly = UixPixel.RoundHalfUp(rect.Y + (rect.Height - label.Height) * 0.5f);
                     label.Render(lx, ly, v.TextColor.MultiplyAlpha(v.Opacity), ZDepth);
                 }
                 if (i < alarms.Length && alarms[i])
@@ -195,7 +195,7 @@ public class UixChatTabs : GuiElementHorizontalTabs
         runtime.Shapes.Draw(v.ToShapeStyle(rect, theme, scale), ZDepth + 1f);
         if (glyph is { IsEmpty: false })
         {
-            glyph.Render(MathF.Round(rect.X + (rect.Width - glyph.Width) * 0.5f), MathF.Round(rect.Y + (rect.Height - glyph.Height) * 0.5f),
+            glyph.Render(UixPixel.RoundHalfUp(rect.X + (rect.Width - glyph.Width) * 0.5f), UixPixel.RoundHalfUp(rect.Y + (rect.Height - glyph.Height) * 0.5f),
                 v.TextColor.MultiplyAlpha(v.Opacity), ZDepth + 1f);
         }
     }

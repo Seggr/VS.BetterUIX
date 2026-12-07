@@ -199,8 +199,8 @@ public class UixChatInput : GuiElementChatInput
         UixScissor.Push(api, new UixRect(chip.X + pad * 0.5f, chip.Y, MathF.Max(0f, chip.Width - pad), chip.Height));
         try
         {
-            float x = MathF.Round(chip.X + MathF.Max(pad, (chip.Width - chipLabel.Width) * 0.5f));
-            float y = MathF.Round(chip.Y + (chip.Height - chipLabel.Height) * 0.5f);
+            float x = UixPixel.RoundHalfUp(chip.X + MathF.Max(pad, (chip.Width - chipLabel.Width) * 0.5f));
+            float y = UixPixel.RoundHalfUp(chip.Y + (chip.Height - chipLabel.Height) * 0.5f);
             chipLabel.Render(x, y, v.TextColor.MultiplyAlpha(v.Opacity), ZDepth);
         }
         finally

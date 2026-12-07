@@ -139,7 +139,7 @@ public class UixOrnateButton : UixElement
             return UixOrnateButtonStyles.AutoWidth(0f, metrics);
         }
         double widthPx = UixTextTexture.MeasureRuns(runs, CreateFont(size, theme), CreateSmallFont(size, theme));
-        return UixOrnateButtonStyles.AutoWidth((float)(widthPx / RuntimeEnv.GUIScale), metrics);
+        return UixOrnateButtonStyles.AutoWidth((float)(widthPx / UixPixel.SafeScale(RuntimeEnv.GUIScale)), metrics);
     }
 
     public override void BeforeCalcBounds()
@@ -202,11 +202,11 @@ public class UixOrnateButton : UixElement
         }
         UixRect rect = body.Rect;
         // Round half up (not banker's MathF.Round) so the label moves in lockstep with the body on whole-pixel moves.
-        float x = UixOrnateButtonStyles.RoundHalfUp(rect.X + (rect.Width - label.Width) * 0.5f);
+        float x = UixPixel.RoundHalfUp(rect.X + (rect.Width - label.Width) * 0.5f);
         // Centre the capitals (cap height), not the line box; fall back to the box if no cap height was measured.
         float y = label.CapHeight > 0f
             ? UixOrnateButtonStyles.LabelTop(rect.Y, rect.Height, label.Baseline, label.CapHeight)
-            : UixOrnateButtonStyles.RoundHalfUp(rect.Y + (rect.Height - label.Height) * 0.5f);
+            : UixPixel.RoundHalfUp(rect.Y + (rect.Height - label.Height) * 0.5f);
         float opacity = visual.Opacity;
         // Emboss: highlight pass above, shadow pass below, then the ink on top.
         label.Render(x, y - o.EmbossHighlightOffset, palette.InkHighlight.MultiplyAlpha(opacity), ZDepth);

@@ -56,7 +56,7 @@ public static class UixKeyHint
             return;
         }
         UixVisual chip = UixKeyHintStyles.Chip(theme);
-        double s = scale > 0 ? scale : 1;
+        double s = UixPixel.SafeScale(scale);
         double r = Math.Min(chip.Radius * s, Math.Min(rect.Width, rect.Height) * 0.5);
         double b = Math.Max(1.0, chip.BorderWidth * s);
         UixColor border = chip.BorderColor;
@@ -119,8 +119,9 @@ public static class UixKeyHint
         {
             return;
         }
-        UixVisual well = UixItemTooltipStyles.Well(theme) with { Radius = (float)(size * 0.5 / (scale > 0 ? scale : 1)) };
-        UixCairo.FillVisual(ctx, well, x, y, size, size, scale > 0 ? scale : 1);
+        double s = UixPixel.SafeScale(scale);
+        UixVisual well = UixItemTooltipStyles.Well(theme) with { Radius = (float)(size * 0.5 / s) };
+        UixCairo.FillVisual(ctx, well, x, y, size, size, s);
     }
 
     /// <summary>Draws one text line in <paramref name="color"/> (a stroked font is cloned with that fill colour).</summary>
@@ -163,11 +164,18 @@ public static class UixCairo
     /// <summary>
     /// Paints <paramref name="visual"/> (vertical gradient fill, hairline border inside the rect, radius; no shadow) at
     /// (<paramref name="x"/>, <paramref name="y"/>) of <paramref name="w"/> x <paramref name="h"/> render pixels; the visual's
-    /// lengths are unscaled and multiplied by <paramref name="scale"/>.
+    /// lengths are unscaled and multiplied by <paramref name="scale"/>. Pixel-snapped (STYLE-GUIDE R2, R3, R5): the rect's
+    /// edges are rounded half up, the border is <see cref="UixPixel.Line"/> wide and stroked on the path inset by half its width.
     /// </summary>
     public static void FillVisual(Context ctx, in UixVisual visual, double x, double y, double w, double h, double scale)
     {
         ArgumentNullException.ThrowIfNull(ctx);
+        double left = UixPixel.RoundHalfUp(x);
+        double top = UixPixel.RoundHalfUp(y);
+        w = UixPixel.RoundHalfUp(x + w) - left;
+        h = UixPixel.RoundHalfUp(y + h) - top;
+        x = left;
+        y = top;
         if (w <= 0 || h <= 0)
         {
             return;
@@ -183,11 +191,12 @@ public static class UixCairo
             ctx.SetSource(gradient);
             ctx.Fill();
         }
-        double bw = visual.BorderWidth * scale;
+        double bw = UixPixel.Line(visual.BorderWidth, (float)scale);
         if (bw > 0 && visual.BorderColor.A > 0f)
         {
+            double inset = UixPixel.StrokeInset(bw);
             ctx.NewPath();
-            RoundedRect(ctx, x + bw * 0.5, y + bw * 0.5, Math.Max(0, w - bw), Math.Max(0, h - bw), Math.Max(0, r - bw * 0.5));
+            RoundedRect(ctx, x + inset, y + inset, Math.Max(0, w - 2 * inset), Math.Max(0, h - 2 * inset), Math.Max(0, r - inset));
             UixColor border = visual.BorderColor;
             ctx.SetSourceRGBA(border.R, border.G, border.B, border.A * opacity);
             ctx.LineWidth = bw;
@@ -226,12 +235,14 @@ public static class UixCairo
     /// <summary>
     /// Paints one SDF draw call with Cairo (for places without the shader, e.g. the main menu): soft drop shadow (a few widening
     /// passes), the fill gradient at its CSS angle, the edge vignette, and the border inside the outline, all times
-    /// <see cref="UixShapeStyle.Opacity"/>. Render pixels of the target surface.
+    /// <see cref="UixShapeStyle.Opacity"/>. Render pixels of the target surface. Pixel-snapped (STYLE-GUIDE R2, R3, R5): the rect
+    /// is edge-snapped (a no-op for rects from <see cref="UixVisual.ToShapeStyle(UixRect, UixTheme, float)"/>), the border width
+    /// is rounded half up to at least 1 px and stroked on the outline inset by half its width.
     /// </summary>
     public static void FillShape(Context ctx, in UixShapeStyle shape)
     {
         ArgumentNullException.ThrowIfNull(ctx);
-        UixRect r = shape.Rect;
+        UixRect r = UixPixel.Snap(shape.Rect);
         if (r.Width <= 0f || r.Height <= 0f || shape.IsInvisible)
         {
             return;
@@ -288,10 +299,10 @@ public static class UixCairo
             ctx.NewPath();
         }
 
-        float bw = shape.BorderWidth;
+        float bw = UixPixel.Line(shape.BorderWidth, 1f);
         if (bw > 0f && shape.BorderColor.A > 0f)
         {
-            float inset = bw * 0.5f;
+            float inset = UixPixel.StrokeInset(bw);
             ShapePath(ctx, r.Inflate(-inset), Grow(shape.Radii, -inset), shape.Cuts.Offset(-inset));
             SetColor(ctx, shape.BorderColor, opacity);
             ctx.LineWidth = bw;

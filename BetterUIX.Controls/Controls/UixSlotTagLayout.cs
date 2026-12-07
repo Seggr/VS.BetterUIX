@@ -43,7 +43,7 @@ public static class UixSlotTagLayout
     /// </summary>
     public static UixSlotTagGeometry Compute(UixRect slot, float textWidth, bool withIcon, float scale)
     {
-        float s = float.IsFinite(scale) && scale > 0f ? scale : 1f;
+        float s = UixPixel.SafeScale(scale);
         float text = float.IsFinite(textWidth) && textWidth > 0f ? textWidth : 0f;
         float pad = PaddingX * s;
         float icon = withIcon ? IconSize * s : 0f;

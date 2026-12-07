@@ -358,7 +358,7 @@ public class UixListMenu : GuiElementListMenu
                 if (!label.IsEmpty)
                 {
                     float x = UixVanillaControlLayout.ListTextX(row.X, multiSelect, checkSize, unit);
-                    label.Render(x, MathF.Round(row.CenterY - label.Height / 2f), v.TextColor.MultiplyAlpha(v.Opacity), ListZ + 2f);
+                    label.Render(x, UixPixel.RoundHalfUp(row.CenterY - label.Height / 2f), v.TextColor.MultiplyAlpha(v.Opacity), ListZ + 2f);
                 }
             }
         }
@@ -426,7 +426,7 @@ public class UixListMenu : GuiElementListMenu
         if (!checkSize.Equals(checkFor))
         {
             checkFor = checkSize;
-            check.Generate(UixIcon.Check, (float)(checkSize / RuntimeEnv.GUIScale * 0.8), strokeWidth: 3.0);
+            check.Generate(UixIcon.Check, (float)(checkSize / UixPixel.SafeScale(RuntimeEnv.GUIScale) * 0.8), strokeWidth: 3.0);
         }
     }
 

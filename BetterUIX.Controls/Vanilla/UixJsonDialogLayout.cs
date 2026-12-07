@@ -126,7 +126,7 @@ public static class UixJsonDialogLayout
     public static float LabelWidth(double measuredPx, double guiScale, double sizeMultiplier)
     {
         double px = double.IsFinite(measuredPx) && measuredPx > 0 ? measuredPx : 0;
-        double gs = double.IsFinite(guiScale) && guiScale > 0 ? guiScale : 1;
+        double gs = UixPixel.SafeScale(guiScale);
         double m = double.IsFinite(sizeMultiplier) && sizeMultiplier > 0 ? sizeMultiplier : 1;
         return (float)(px / (gs * m)) + LabelExtra;
     }

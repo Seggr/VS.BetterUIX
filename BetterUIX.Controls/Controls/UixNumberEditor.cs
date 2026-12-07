@@ -208,7 +208,7 @@ public class UixNumberEditor : GuiElementNumberInput
         float sw = (float)scaled(StepperWidth);
         float top = rect.Y + border;
         float innerHeight = Math.Max(0f, rect.Height - 2f * border);
-        float upHeight = MathF.Round(innerHeight / 2f);
+        float upHeight = UixPixel.RoundHalfUp(innerHeight / 2f);
         float x = rect.Right - sw;
         float width = Math.Max(0f, sw - border);
         float radius = Math.Max(0f, fieldVisual.Radius * scale - border);
@@ -220,7 +220,7 @@ public class UixNumberEditor : GuiElementNumberInput
         DrawHalf(runtime, upRect, new UixCornerRadii(0f, radius, 0f, 0f), u, opacity, upIcon);
         DrawHalf(runtime, downRect, new UixCornerRadii(0f, 0f, radius, 0f), d, opacity, downIcon);
         UixColor line = fieldVisual.BorderColor;
-        float hair = Math.Max(1f, scale);
+        float hair = UixPixel.Line(1f, scale);
         runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(x, top, hair, innerHeight), line, 0f) with { Opacity = opacity }, ZDepth);
         runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(x, top + upHeight, width, hair), line, 0f) with { Opacity = opacity }, ZDepth);
     }

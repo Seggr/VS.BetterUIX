@@ -129,7 +129,7 @@ public static class UixLoadingScreenLayout
     public static UixLoadingScreenRects Compute(float windowWidth, float windowHeight, float guiScale, UixLoadingScreenKind kind,
         bool status, bool button, bool logsLink, float panelHeight = 0f)
     {
-        float s = float.IsFinite(guiScale) && guiScale > 0f ? guiScale : 1f;
+        float s = UixPixel.SafeScale(guiScale);
         float w = Fin(windowWidth);
         float h = Fin(windowHeight);
 
@@ -249,14 +249,14 @@ public static class UixDisconnectedLayout
     /// <summary>The title row in a content box <paramref name="content"/> (render pixels) at <paramref name="guiScale"/>.</summary>
     public static UixRect TitleRect(UixRect content, float guiScale)
     {
-        float s = float.IsFinite(guiScale) && guiScale > 0f ? guiScale : 1f;
+        float s = UixPixel.SafeScale(guiScale);
         return new UixRect(content.X, content.Y, content.Width, Math.Min(content.Height, TitleHeight * s));
     }
 
     /// <summary>The reason area below the title in a content box <paramref name="content"/> (render pixels).</summary>
     public static UixRect ReasonRect(UixRect content, float guiScale)
     {
-        float s = float.IsFinite(guiScale) && guiScale > 0f ? guiScale : 1f;
+        float s = UixPixel.SafeScale(guiScale);
         float top = content.Y + (TitleHeight + TitleGap) * s;
         return new UixRect(content.X, top, content.Width, Math.Max(0f, content.Bottom - top));
     }

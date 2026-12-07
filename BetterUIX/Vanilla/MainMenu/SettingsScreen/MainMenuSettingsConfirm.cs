@@ -66,7 +66,7 @@ internal sealed class MainMenuSettingsConfirm
 
     private void Compose()
     {
-        float scale = RuntimeEnv.GUIScale;
+        float scale = MainMenuUi.GuiScale;
         double screenW = capi.Render.FrameWidth / scale;
         double screenH = capi.Render.FrameHeight / scale;
         GuiComposer c = composers.Create(ComposerKey, ElementBounds.Fixed(0, 0, screenW, screenH));
@@ -93,7 +93,7 @@ internal sealed class MainMenuSettingsConfirm
         {
             return;
         }
-        float scale = RuntimeEnv.GUIScale;
+        float scale = MainMenuUi.GuiScale;
         (float x, float y) = UixDragLogic.Clamp((float)(parts.Panel.fixedX + dx), (float)(parts.Panel.fixedY + dy),
             (float)parts.Width, capi.Render.FrameWidth / scale, capi.Render.FrameHeight / scale);
         parts.Panel.fixedX = x;
@@ -187,7 +187,7 @@ internal sealed class MainMenuSettingsConfirm
         runtime.Shapes.Draw(UixShapeStyle.Solid(screen, theme.Colors.Overlay, 0f) with { Opacity = p }, 40f);
 
         float animScale = closing ? 0.97f + 0.03f * p : 0.95f + 0.05f * p;
-        float rise = closing ? 0f : 8f * (1f - p) * RuntimeEnv.GUIScale;
+        float rise = closing ? 0f : 8f * (1f - p) * MainMenuUi.GuiScale;
         ElementBounds panel = parts.Panel;
         float cx = (float)(panel.renderX + panel.OuterWidth * 0.5);
         float cy = (float)(panel.renderY + panel.OuterHeight * 0.5);

@@ -226,7 +226,7 @@ internal static class UixPauseMenuBuilder
         return composer;
     }
 
-    private static float Scale() => RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+    private static float Scale() => UixPixel.SafeScale(RuntimeEnv.GUIScale);
 
     private static ElementBounds Bounds(UixRect r, float scale) => ElementBounds.Fixed(r.X / scale, r.Y / scale, r.Width / scale, r.Height / scale);
 

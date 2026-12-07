@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Theme;
 using Cairo;
 using Vintagestory.API.Client;
@@ -319,6 +320,8 @@ public sealed class UixIconTexture : IDisposable
     /// <summary>
     /// Non-uniform variant: <paramref name="scaleY"/> squashes the icon vertically, which is how chevrons
     /// "rotate" by 180 degrees (a flip through zero height; textures cannot rotate in the 2D GUI pass).
+    /// At rest (both scales 1) the top-left is <c>R(center - size / 2)</c> on whole pixels (STYLE-GUIDE R6, audit PX-09);
+    /// while either scale animates the icon is placed unrounded so the motion stays smooth (R7).
     /// </summary>
     public void RenderCentered(float centerX, float centerY, UixColor color, float z, float scaleX, float scaleY)
     {
@@ -329,9 +332,12 @@ public sealed class UixIconTexture : IDisposable
         float w = texture.Width * scaleX;
         float h = texture.Height * scaleY;
         UixColor p = color.Premultiplied();
+        bool rest = UixPixel.IsAtRest(scaleX) && UixPixel.IsAtRest(scaleY);
+        float x = rest ? UixPixel.Center(centerX, w) : centerX - w * 0.5f;
+        float y = rest ? UixPixel.Center(centerY, h) : centerY - h * 0.5f;
         capi.Render.Render2DTexturePremultipliedAlpha(
             texture.TextureId,
-            centerX - w * 0.5f, centerY - h * 0.5f, w, h, z,
+            x, y, w, h, z,
             new Vec4f(p.R, p.G, p.B, p.A));
     }
 

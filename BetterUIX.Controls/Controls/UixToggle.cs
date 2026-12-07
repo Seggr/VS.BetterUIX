@@ -209,7 +209,7 @@ public abstract class UixToggle : UixElement
         CairoFont labelFont = LabelFont(theme);
         labelText.Generate(label, labelFont);
         descriptionText.Generate(description ?? "", DescriptionFont(theme));
-        firstLineHeight = (float)(UixTextTexture.Measure("Ag", labelFont).Height / RuntimeEnv.GUIScale);
+        firstLineHeight = (float)(UixTextTexture.Measure("Ag", labelFont).Height / UixPixel.SafeScale(RuntimeEnv.GUIScale));
     }
 
     /// <summary>The control part's rectangle in render pixels.</summary>
@@ -220,7 +220,7 @@ public abstract class UixToggle : UixElement
             float scale = GuiScale;
             UixRect row = LayoutRect;
             float top = labelText.IsEmpty ? (row.Height / scale - ControlHeight) * 0.5f : UixToggleLayout.ControlTop(ControlHeight, firstLineHeight);
-            return new UixRect(row.X, row.Y + MathF.Round(top * scale), ControlWidth * scale, ControlHeight * scale);
+            return new UixRect(row.X, row.Y + UixPixel.RoundHalfUp(top * scale), ControlWidth * scale, ControlHeight * scale);
         }
     }
 

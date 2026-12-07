@@ -15,6 +15,7 @@ import {
   fonts, item, windowHtml, layoutTitleBar, settingsControl, settingsControlSize, settingsTextHeight,
   mainMenuBar, MM_SIZES, MM_SIDEBAR, MM_BUTTONS, MM_BUTTON_H, MM_FIT_WIDTH,
 } from './interfaces.js';
+import { safeScale } from '../pixel.js';
 
 // ---------- sample model (labels / short descriptions = vanilla en.json; values are samples) ----------
 
@@ -359,7 +360,7 @@ function windowAt(set, s, theme, marks, attrs) {
  * <w>, <h>, <sidebarW> in screen px, <scale> = GUI scale.
  */
 export function mainMenuSettingsWelcomeScreen(theme, { w, h, scale, sidebarW }) {
-  const s = scale > 0 ? scale : 1;
+  const s = safeScale(scale);
   const set = mainMenuSettingsLayout(w, h, s, sidebarW);
   embedSize = { w, h, scale: s, sidebarW };
   setTimeout(() => {

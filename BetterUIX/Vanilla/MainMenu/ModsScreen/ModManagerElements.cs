@@ -249,14 +249,14 @@ internal sealed class ModsLayoutChrome : GuiElement
             UixColor rule = bar.BorderColor;
             double rw = Math.Max(1, bar.BorderWidth * s);
             ctxStatic.SetSourceRGBA(rule.R, rule.G, rule.B, rule.A);
-            ctxStatic.Rectangle(Math.Round(ox + divider.X * s), oy + divider.Y * s, rw, divider.Height * s);
+            ctxStatic.Rectangle(UixPixel.RoundHalfUp(ox + divider.X * s), oy + divider.Y * s, rw, divider.Height * s);
             ctxStatic.Fill();
             if (bar.FillFrom.A > 0.001f || bar.FillTo.A > 0.001f)
             {
                 ModsPaint.Fill(ctxStatic, bar with { BorderWidth = 0f }, ox + statusBar.X * s, oy + statusBar.Y * s, statusBar.Width * s, statusBar.Height * s);
             }
             ctxStatic.SetSourceRGBA(rule.R, rule.G, rule.B, rule.A);
-            ctxStatic.Rectangle(ox + statusBar.X * s, Math.Round(oy + statusBar.Y * s), statusBar.Width * s, rw);
+            ctxStatic.Rectangle(ox + statusBar.X * s, UixPixel.RoundHalfUp(oy + statusBar.Y * s), statusBar.Width * s, rw);
             ctxStatic.Fill();
         }
         catch (Exception ex)

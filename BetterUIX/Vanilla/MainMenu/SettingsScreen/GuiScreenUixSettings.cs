@@ -99,7 +99,7 @@ internal sealed class GuiScreenUixSettings : GuiScreenSettings, IUixSettingsWind
             CloseConfirm();
             window ??= new UixSettingsWindow(this, this, StartupLanguage());
             seenVersion = MainMenuUi.Version;
-            seenScale = RuntimeEnv.GUIScale;
+            seenScale = MainMenuUi.GuiScale;
             uix = true;
             if (open)
             {
@@ -228,11 +228,11 @@ internal sealed class GuiScreenUixSettings : GuiScreenSettings, IUixSettingsWind
             ShowVanilla();
             return;
         }
-        if (RuntimeEnv.GUIScale != seenScale)
+        if (MainMenuUi.GuiScale != seenScale)
         {
             // A GUI scale commit: vanilla only marks the composers for recompose; the menu's sidebar is laid out in screen pixels at
             // compose time, so rebuild it (the window follows through its ticker, placed against the new sidebar).
-            seenScale = RuntimeEnv.GUIScale;
+            seenScale = MainMenuUi.GuiScale;
             MainMenuHost.Recompose();
         }
         if (MainMenuUi.Poll(Api, ref seenVersion))
@@ -501,7 +501,7 @@ internal sealed class GuiScreenUixSettings : GuiScreenSettings, IUixSettingsWind
 
     GuiComposer IUixSettingsWindowHost.CreateComposer(string name, UixSettingsWindowGeometry g)
     {
-        float scale = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+        float scale = MainMenuUi.GuiScale;
         UixMainMenuSettingsPlacement p = Placement();
         return GuiComposers.Create(name, ElementBounds.Fixed(p.Window.X / scale, p.Window.Y / scale, g.Width, g.Height));
     }
@@ -536,7 +536,7 @@ internal sealed class GuiScreenUixSettings : GuiScreenSettings, IUixSettingsWind
     /// <summary>The window placement for the current frame, GUI scale and sidebar width.</summary>
     private UixMainMenuSettingsPlacement Placement()
     {
-        float scale = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+        float scale = MainMenuUi.GuiScale;
         float sidebar = MainMenuLeftPatch.SidebarWidth;
         try
         {

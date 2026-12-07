@@ -223,7 +223,7 @@ public class UixCard : UixElement
     }
 
     private static double MeasureUnscaled(string? text, CairoFont font, int wrapWidthPx)
-        => UixTextTexture.Measure(text, font, wrapWidthPx).Height / (double)RuntimeEnv.GUIScale;
+        => UixTextTexture.Measure(text, font, wrapWidthPx).Height / (double)UixPixel.SafeScale(RuntimeEnv.GUIScale);
 
     // CairoFonts are deliberately not disposed (see UixFonts.Create).
     private static CairoFont TitleFont(UixTheme theme)

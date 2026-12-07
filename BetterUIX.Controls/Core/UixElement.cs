@@ -155,8 +155,11 @@ public abstract class UixElement : GuiElement
 
     public override string MouseOverCursor => IsClickable && Enabled ? ClickableCursor : null!;
 
-    /// <summary>Current GUI scale (render pixels per unscaled pixel).</summary>
-    protected static float GuiScale => RuntimeEnv.GUIScale;
+    /// <summary>
+    /// Current GUI scale (render pixels per unscaled pixel): the in-game scale accessor of every UixElement subclass
+    /// (STYLE-GUIDE §9.1, D10), <c>RuntimeEnv.GUIScale</c> sanitised by <see cref="UixPixel.SafeScale(float)"/>.
+    /// </summary>
+    protected static float GuiScale => UixPixel.SafeScale(RuntimeEnv.GUIScale);
 
     protected static UixRuntime? Runtime => UixRuntime.Current;
 

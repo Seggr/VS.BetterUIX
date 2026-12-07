@@ -76,34 +76,39 @@ public class UixMainMenuScreenLayoutSweepTests
     public void Compute_Buttons_CentredWhenTheyFit_ClearOfBar_ClampedAtTop(float w, float h, float s, int count)
     {
         UixMainMenuScreen m = Compute(w, h, s, count);
-        float stack = count * Md * s + (count - 1) * 10f * s;
+        // R13: the stack is whole-px button heights and gaps (each rounded), its top snapped to a whole px, so centring and the
+        // bar gap hold within half a pixel.
+        const float Half = 0.5f + Eps;
+        float stack = count * UixPixel.RoundHalfUp(Md * s) + (count - 1) * UixPixel.RoundHalfUp(10f * s);
         float barTop = m.Bar.Y;
         float centredTop = h / 2f - stack / 2f;
         Assert.Equal(count, m.Buttons.Length);
         float top = m.Buttons[0].Y;
         float bottom = m.Buttons[^1].Bottom;
         Near(stack, bottom - top, "stack height");
+        Assert.Equal(MathF.Round(top), top);
+        Near(UixPixel.RoundHalfUp(Math.Max(24f * s, Math.Min(centredTop, barTop - 16f * s - stack))), top, "stack top");
 
         if (centredTop >= 24f * s && centredTop + stack <= barTop - 16f * s)
         {
             // Fits: centred on the window's middle.
-            Near(h / 2f, (top + bottom) / 2f, "stack centre");
+            Assert.True(Math.Abs(h / 2f - (top + bottom) / 2f) <= Half, $"stack centre {(top + bottom) / 2f} vs {h / 2f}");
         }
         else if (barTop - 16f * s - stack >= 24f * s)
         {
             // Too low for centring: pushed up to keep the bar gap.
-            Near(barTop - 16f * s, bottom, "stack bottom at the bar gap");
+            Assert.True(Math.Abs(barTop - 16f * s - bottom) <= Half, $"stack bottom {bottom} vs bar gap {barTop - 16f * s}");
         }
         else
         {
             // Tiny window: clamped at Top.
-            Near(24f * s, top, "stack top at Top");
+            Near(UixPixel.RoundHalfUp(24f * s), top, "stack top at Top");
         }
 
-        Assert.True(top >= 24f * s - Eps, $"stack top {top} above Top");
+        Assert.True(top >= 24f * s - Half, $"stack top {top} above Top");
         if (barTop - 16f * s - stack >= 24f * s)
         {
-            Assert.True(bottom <= barTop - 16f * s + Eps, $"stack bottom {bottom} reaches into the bar gap");
+            Assert.True(bottom <= barTop - 16f * s + Half, $"stack bottom {bottom} reaches into the bar gap");
             Assert.All(m.Buttons, b => Assert.False(b.Intersects(m.Bar), $"button {b} overlaps the bar"));
         }
     }

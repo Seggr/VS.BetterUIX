@@ -146,7 +146,7 @@ public static class UixCreditsRoll
     public static float[] LineTops(IReadOnlyList<UixCreditLine> lines, float scale)
     {
         ArgumentNullException.ThrowIfNull(lines);
-        float s = scale > 0f && float.IsFinite(scale) ? scale : 1f;
+        float s = UixPixel.SafeScale(scale);
         var tops = new float[lines.Count + 1];
         float y = 0f;
         for (int i = 0; i < lines.Count; i++)
@@ -290,15 +290,17 @@ public static class UixMainMenuLayout
     /// </summary>
     public static UixRect[] WorldTabs(UixRect dialog, int count, float guiScale)
     {
-        float s = guiScale > 0f && float.IsFinite(guiScale) ? guiScale : 1f;
+        float s = UixPixel.SafeScale(guiScale);
         var tabs = new UixRect[Math.Max(0, count)];
-        float height = WorldTabHeight * s;
         float pad = WorldTabStripPadding * s;
-        float y = Math.Max(0f, dialog.Y - (WorldTabDialogGap + WorldTabStripPadding + WorldTabHeight) * s - pad) + pad;
+        // Top and bottom edges snapped (R2); the tabs stacked left to right by the whole-px pitch (R13: width and spacing rounded
+        // each), so every space between two tabs is equal.
+        float y = UixPixel.RoundHalfUp(Math.Max(0f, dialog.Y - (WorldTabDialogGap + WorldTabStripPadding + WorldTabHeight) * s - pad) + pad);
+        float height = UixPixel.RoundHalfUp(y + WorldTabHeight * s) - y;
+        UixPixelStack row = UixPixel.Stack(dialog.X + (WorldTabIndent + WorldTabStripPadding) * s, WorldTabWidth, WorldTabSpacing, s);
         for (int i = 0; i < tabs.Length; i++)
         {
-            float x = dialog.X + (WorldTabIndent + WorldTabStripPadding + i * (WorldTabWidth + WorldTabSpacing)) * s;
-            tabs[i] = new UixRect(x, y, WorldTabWidth * s, height);
+            tabs[i] = new UixRect(row.Start(i), y, row.Size, height);
         }
         return tabs;
     }
@@ -311,8 +313,7 @@ public static class UixMainMenuLayout
         {
             return default;
         }
-        float s = guiScale > 0f && float.IsFinite(guiScale) ? guiScale : 1f;
-        return Union(tabs).Inflate(WorldTabStripPadding * s);
+        return Union(tabs).Inflate(UixPixel.RoundHalfUp(WorldTabStripPadding * UixPixel.SafeScale(guiScale)));
     }
 
     /// <summary>
@@ -480,7 +481,7 @@ public static class UixMainMenuScreenLayout
     public static UixMainMenuScreen Compute(float windowWidth, float windowHeight, float guiScale, float sidebarWidth, int buttonCount,
         float buttonHeight, float logoAspect)
     {
-        float s = guiScale > 0f && float.IsFinite(guiScale) ? guiScale : 1f;
+        float s = UixPixel.SafeScale(guiScale);
         float w = Finite(windowWidth);
         float h = Finite(windowHeight);
         float side = Finite(sidebarWidth);
@@ -490,20 +491,22 @@ public static class UixMainMenuScreenLayout
         float barTop = h - barH;
         var bar = new UixRect(0f, barTop, w, barH);
 
-        // Left column: the buttons only.
-        float colW = Math.Max(0f, side - 2f * Padding * s);
-        float x = Padding * s;
+        // Left column: the buttons only, on whole device px (R13: button height and gap rounded each, then stacked by the whole-px
+        // pitch, so every gap is equal; R2 for the column's left and right edges). The buttons draw these rects without re-rounding.
+        float colLeft = UixPixel.RoundHalfUp(Padding * s);
+        float colW = Math.Max(0f, UixPixel.RoundHalfUp(side - Padding * s) - colLeft);
         int count = Math.Max(0, buttonCount);
-        float bh = Finite(buttonHeight) * s;
-        float gap = ButtonGap * s;
-        float stack = count == 0 ? 0f : count * bh + (count - 1) * gap;
-        // Vertically centred in the window; a window too short for that keeps the stack clear of the bar, then below Top.
+        UixPixelStack pitch = UixPixel.Stack(0f, Finite(buttonHeight), ButtonGap, s);
+        float stack = pitch.Total(count);
+        // Vertically centred in the window by the rounded total; a window too short for that keeps the stack clear of the bar,
+        // then below Top.
         float latest = barTop - ButtonsBarGap * s - stack;
         float buttonsTop = Math.Max(Top * s, Math.Min(h / 2f - stack / 2f, latest));
+        UixPixelStack column = UixPixel.Stack(buttonsTop, Finite(buttonHeight), ButtonGap, s);
         var buttons = new UixRect[count];
         for (int i = 0; i < count; i++)
         {
-            buttons[i] = new UixRect(x, buttonsTop + i * (bh + gap), colW, bh);
+            buttons[i] = new UixRect(colLeft, column.Start(i), colW, column.Size);
         }
 
         // Right: the credits column, from the window top to the bar.

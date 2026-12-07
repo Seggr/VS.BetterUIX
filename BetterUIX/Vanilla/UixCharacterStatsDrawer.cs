@@ -227,7 +227,7 @@ internal static class UixCharacterStatsDrawer
     /// </summary>
     public static UixDrawerPlacementResult Place(ICoreClientAPI capi, ElementBounds window, double drawerHeight)
     {
-        float scale = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         return UixDrawerPlacement.Compute(
             new UixRect((float)window.renderX, (float)window.renderY, (float)window.OuterWidth, (float)window.OuterHeight),
             UixCharacterStatsDrawerLayout.Width * scale, (float)drawerHeight,
@@ -250,7 +250,7 @@ internal static class UixCharacterStatsDrawer
 
         GuiComposer window = dialog.Composers[UixCharacterWindow.ComposerKey]
             ?? throw new InvalidOperationException("The character window has no composer.");
-        float scale = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         ElementBounds wb = window.Bounds;
         List<RowSpec> specs = Rows(extra, capi);
         UixCharacterStatsDrawerGeometry g = UixCharacterStatsDrawerLayout.Compute((float)(wb.OuterHeight / scale), specs.Select(s => s.Kind).ToArray());
@@ -444,7 +444,7 @@ internal sealed class StatsDrawerFollower : GuiElement
             toggle.PlaceOn(UixCharacterStatsDrawer.Place(api, w, w.OuterHeight).Side);
             return;
         }
-        float scale = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         ElementBounds d = drawer.Bounds;
         UixDrawerPlacementResult placement = UixCharacterStatsDrawer.Place(api, w, d.OuterHeight);
         toggle.PlaceOn(placement.Side);
@@ -551,7 +551,7 @@ internal sealed class UixDrawerToggle : UixElement
             FillFrom = UixColor.Lerp(c.Surface, c.SurfaceRaised, hover.Value),
             FillTo = UixColor.Lerp(c.Surface, c.SurfaceRaised, hover.Value),
             BorderColor = c.Border,
-            BorderWidth = Math.Max(1f, MathF.Round(s)),
+            BorderWidth = UixPixel.Line(1f, s),
             Opacity = visual.Opacity,
         }, ZDepth);
         icon.RenderCentered(r.CenterX, r.CenterY, UixColor.Lerp(c.TextMuted, c.Text, hover.Value).MultiplyAlpha(visual.Opacity), ZDepth);

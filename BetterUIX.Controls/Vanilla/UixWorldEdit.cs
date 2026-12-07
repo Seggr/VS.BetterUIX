@@ -146,7 +146,7 @@ public static class UixWorldEditLayout
         UixRect c = content;
         float navW = float.IsFinite(navWidth) && navWidth > 0f
             ? UixCustomizeDialogLayout.NavWidth(c.Width, navWidth)
-            : UixWorldsWindowLayout.Clamp(RoundHalfUp(c.Width * NavRatio), NavMinWidth, NavMaxWidth);
+            : UixWorldsWindowLayout.Clamp(UixPixel.RoundHalfUp(c.Width * NavRatio), NavMinWidth, NavMaxWidth);
         var search = new UixRect(c.X, c.Y, navW, SearchHeight);
         var nav = new UixRect(c.X, search.Bottom + NavGap, navW, Math.Max(0f, c.Bottom - search.Bottom - NavGap));
         float rx = c.X + navW + ColumnGap;
@@ -160,7 +160,7 @@ public static class UixWorldEditLayout
 
     /// <summary>Width of the control column for a row width: <see cref="ControlRatio"/> of it, clamped (272 = the settings window's column).</summary>
     public static float ControlWidth(float rowWidth)
-        => UixWorldsWindowLayout.Clamp(RoundHalfUp(Math.Max(0f, Fin(rowWidth)) * ControlRatio), ControlMinWidth, ControlMaxWidth);
+        => UixWorldsWindowLayout.Clamp(UixPixel.RoundHalfUp(Math.Max(0f, Fin(rowWidth)) * ControlRatio), ControlMinWidth, ControlMaxWidth);
 
     /// <summary>Modify World's facts grid: 2 columns when both get <see cref="FactsColumnMinWidth"/>, else 1.</summary>
     public static int FactsColumns(float width) => Fin(width) >= 2f * FactsColumnMinWidth ? 2 : 1;
@@ -177,7 +177,7 @@ public static class UixWorldEditLayout
         {
             int col = i % cols;
             int row = i / cols;
-            cards[i] = new UixRect(RoundHalfUp(col * (cw + CardGap)), row * (CardHeight + CardGap), MathF.Floor(Math.Max(0f, cw)), CardHeight);
+            cards[i] = new UixRect(UixPixel.RoundHalfUp(col * (cw + CardGap)), row * (CardHeight + CardGap), MathF.Floor(Math.Max(0f, cw)), CardHeight);
         }
         int rows = (n + cols - 1) / cols;
         return new UixPlaystyleGrid(cols, cards, rows > 0 ? rows * CardHeight + (rows - 1) * CardGap : 0f);
@@ -225,9 +225,6 @@ public static class UixWorldEditLayout
         }
         return new UixWorldEditRows(rows, texts, controls, Math.Max(0f, y - (items.Count > 0 ? RowGap : 0f)));
     }
-
-    /// <summary>JavaScript's <c>Math.round</c> (half up), so the ports agree on .5 values.</summary>
-    internal static float RoundHalfUp(float v) => MathF.Floor(v + 0.5f);
 
     private static float Fin(float v) => UixWorldsWindowLayout.Fin(v);
 }
@@ -292,7 +289,7 @@ public static class UixCustomizeDialogLayout
         float areaH = Math.Max(0f, h - top);
         float cardW = Math.Max(0f, Math.Min(PreferredWidth, w - 2f * Margin));
         float cardH = Math.Max(0f, Math.Min(PreferredHeight, areaH - 2f * Margin));
-        var card = new UixRect(UixWorldEditLayout.RoundHalfUp((w - cardW) / 2f), UixWorldEditLayout.RoundHalfUp(top + (areaH - cardH) / 2f), cardW, cardH);
+        var card = new UixRect(UixPixel.RoundHalfUp((w - cardW) / 2f), UixPixel.RoundHalfUp(top + (areaH - cardH) / 2f), cardW, cardH);
 
         float innerW = Math.Max(0f, cardW - 2f * Padding);
         var header = new UixRect(card.X + Padding, card.Y + Padding, innerW, Math.Min(UixWorldEditLayout.HeaderHeight, Math.Max(0f, cardH - 2f * Padding)));
@@ -320,7 +317,7 @@ public static class UixCustomizeDialogLayout
     public static float NavWidth(float contentWidth, float preferred)
     {
         float max = Math.Max(UixWorldEditLayout.NavMinWidth,
-            Math.Min(NavFitMaxWidth, UixWorldEditLayout.RoundHalfUp(UixWorldsWindowLayout.Fin(contentWidth) * NavFitMaxRatio)));
+            Math.Min(NavFitMaxWidth, UixPixel.RoundHalfUp(UixWorldsWindowLayout.Fin(contentWidth) * NavFitMaxRatio)));
         return UixWorldsWindowLayout.Clamp(MathF.Ceiling(UixWorldsWindowLayout.Fin(preferred)), UixWorldEditLayout.NavMinWidth, max);
     }
 }

@@ -126,8 +126,6 @@ internal static class MainMenuHomePatch
 
     private static bool Live => !failed && MainMenuLeftPatch.IsLive;
 
-    private static float GuiScale => ClientSettings.GUIScale > 0f ? ClientSettings.GUIScale : 1f;
-
     /// <summary>The layout for the live window (the sidebar values are the last composed ones).</summary>
     private static UixMainMenuScreen Layout(ScreenManager manager, float scale)
         => UixMainMenuScreenLayout.Compute(manager.GamePlatform.WindowSize.Width, manager.GamePlatform.WindowSize.Height, scale,
@@ -156,7 +154,7 @@ internal static class MainMenuHomePatch
             {
                 return;
             }
-            float scale = GuiScale;
+            float scale = MainMenuUi.GuiScale;
             UixMainMenuScreen layout = Layout(__instance.ScreenManager, scale);
             EnsureGreeting(__instance, api, layout.Greeting, layout.GreetingClose, scale);
             (logo ??= new MainMenuLogoRenderer(api)).Render(layout.Logo, MainMenuLogoRenderer.HomeZ);
@@ -345,7 +343,7 @@ internal static class MainMenuHomePatch
             return;
         }
         ICoreClientAPI api = screen.ScreenManager.api;
-        float scale = GuiScale;
+        float scale = MainMenuUi.GuiScale;
         UixTheme theme = MainMenuHost.Theme;
         if (quoteTexture is null || quoteKey.Text != quote || quoteKey.Scale != scale || !ReferenceEquals(quoteKey.Theme, theme))
         {
@@ -363,8 +361,8 @@ internal static class MainMenuHomePatch
         {
             return;
         }
-        float x = MathF.Round(left + (right - left - quoteTexture.Width) / 2f);
-        float y = MathF.Round(bar.Y + (bar.Height - quoteTexture.Height) / 2f);
+        float x = UixPixel.RoundHalfUp(left + (right - left - quoteTexture.Width) / 2f);
+        float y = UixPixel.RoundHalfUp(bar.Y + (bar.Height - quoteTexture.Height) / 2f);
         api.Render.Render2DTexturePremultipliedAlpha(quoteTexture.TextureId, x, y, quoteTexture.Width, quoteTexture.Height);
     }
 
@@ -397,7 +395,7 @@ internal sealed class MainMenuGreetingBackground : GuiElement
     public override void ComposeElements(Context ctxStatic, ImageSurface surfaceStatic)
     {
         Bounds.CalcWorldBounds();
-        float scale = ClientSettings.GUIScale > 0f ? ClientSettings.GUIScale : 1f;
+        float scale = MainMenuUi.GuiScale;
         UixCairo.FillVisual(ctxStatic, visual, Bounds.drawX, Bounds.drawY, Bounds.OuterWidth, Bounds.OuterHeight, scale);
     }
 }
@@ -434,12 +432,12 @@ internal sealed class MainMenuGreetingClose : GuiElement
         DisposeTextures();
         try
         {
-            int size = (int)Math.Round(Math.Min(Bounds.OuterWidth, Bounds.OuterHeight));
+            int size = (int)UixPixel.RoundHalfUp(Math.Min(Bounds.OuterWidth, Bounds.OuterHeight));
             if (size <= 0)
             {
                 return;
             }
-            float scale = ClientSettings.GUIScale > 0f ? ClientSettings.GUIScale : 1f;
+            float scale = MainMenuUi.GuiScale;
             UixStateStyles styles = UixStyleRegistry.Resolve(UixMainMenuStyles.GreetingCloseClass, theme);
             normal = Bake(styles.Normal, size, scale);
             hover = Bake(styles.Hover, size, scale);
@@ -485,8 +483,8 @@ internal sealed class MainMenuGreetingClose : GuiElement
                 pressed = false;
             }
             LoadedTexture? texture = over && pressed ? active : over ? hover : normal;
-            double x = Math.Round(Bounds.renderX);
-            double y = Math.Round(Bounds.renderY);
+            double x = UixPixel.RoundHalfUp(Bounds.renderX);
+            double y = UixPixel.RoundHalfUp(Bounds.renderY);
             if (texture is not null)
             {
                 api.Render.Render2DTexturePremultipliedAlpha(texture.TextureId, x, y, texture.Width, texture.Height);
@@ -582,13 +580,13 @@ internal sealed class MainMenuBarElement : GuiElement
     {
         Bounds.CalcWorldBounds();
         DisposeTextures();
-        int w = (int)Math.Round(Bounds.OuterWidth);
-        int h = (int)Math.Round(Bounds.OuterHeight);
+        int w = (int)UixPixel.RoundHalfUp(Bounds.OuterWidth);
+        int h = (int)UixPixel.RoundHalfUp(Bounds.OuterHeight);
         if (w <= 0 || h <= 0)
         {
             return;
         }
-        float scale = ClientSettings.GUIScale > 0f ? ClientSettings.GUIScale : 1f;
+        float scale = MainMenuUi.GuiScale;
         UixVisual visual = UixStyleRegistry.Resolve(UixMainMenuStyles.BarClass, MainMenuHost.Theme).Normal;
         double opacity = Math.Clamp(visual.Opacity, 0f, 1f);
         using (var surface = new ImageSurface(Format.Argb32, w, h))
@@ -603,7 +601,7 @@ internal sealed class MainMenuBarElement : GuiElement
                     ctx.SetSource(gradient);
                     ctx.Fill();
                 }
-                double line = Math.Max(1.0, Math.Round(visual.BorderWidth * scale));
+                double line = Math.Max(1.0, UixPixel.RoundHalfUp(visual.BorderWidth * scale));
                 if (visual.BorderWidth > 0f && visual.BorderColor.A > 0f)
                 {
                     ctx.Rectangle(0, 0, w, line);
@@ -623,13 +621,13 @@ internal sealed class MainMenuBarElement : GuiElement
     {
         if (fill is not null)
         {
-            api.Render.Render2DTexturePremultipliedAlpha(fill.TextureId, Math.Round(Bounds.renderX), Math.Round(Bounds.renderY), fill.Width, fill.Height);
+            api.Render.Render2DTexturePremultipliedAlpha(fill.TextureId, UixPixel.RoundHalfUp(Bounds.renderX), UixPixel.RoundHalfUp(Bounds.renderY), fill.Width, fill.Height);
         }
         if (version is not null)
         {
-            float scale = ClientSettings.GUIScale > 0f ? ClientSettings.GUIScale : 1f;
-            double x = Math.Round(Bounds.renderX + Bounds.OuterWidth - UixMainMenuScreenLayout.BarPadding * scale - version.Width);
-            double y = Math.Round(Bounds.renderY + (Bounds.OuterHeight - version.Height) / 2.0);
+            float scale = MainMenuUi.GuiScale;
+            double x = UixPixel.RoundHalfUp(Bounds.renderX + Bounds.OuterWidth - UixMainMenuScreenLayout.BarPadding * scale - version.Width);
+            double y = UixPixel.RoundHalfUp(Bounds.renderY + (Bounds.OuterHeight - version.Height) / 2.0);
             VersionLeft = (float)x;
             api.Render.Render2DTexturePremultipliedAlpha(version.TextureId, x, y, version.Width, version.Height);
         }

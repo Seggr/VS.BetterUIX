@@ -64,7 +64,7 @@ public static class UixModsScreenLayout
     /// </summary>
     public static double AvailableWidthPx(double windowWidthPx, double guiScale, bool sidebarShown)
     {
-        double scale = SafeScale(guiScale);
+        double scale = UixPixel.SafeScale(guiScale);
         double left = sidebarShown ? (MenuColumn + SidebarGap) * scale : ScreenMargin * scale;
         return Math.Max(0, windowWidthPx - left - ScreenMargin * scale);
     }
@@ -80,7 +80,7 @@ public static class UixModsScreenLayout
         {
             return false;
         }
-        return listWidth >= DetailMinListWidth && dialogWidthPx + PaneExtent * SafeScale(guiScale) <= availableWidthPx;
+        return listWidth >= DetailMinListWidth && dialogWidthPx + PaneExtent * UixPixel.SafeScale(guiScale) <= availableWidthPx;
     }
 
     /// <summary>
@@ -133,8 +133,6 @@ public static class UixModsScreenLayout
         double max = Math.Max(0, contentHeight - viewportHeight);
         return double.IsFinite(offset) ? Math.Clamp(offset, 0, max) : 0;
     }
-
-    internal static double SafeScale(double guiScale) => double.IsFinite(guiScale) && guiScale > 0.01 ? guiScale : 1.0;
 }
 
 /// <summary>Result of <see cref="UixModsScreenLayout.Detail"/> (pane-local, unscaled). <see cref="Version"/> is empty without a version row.</summary>
@@ -203,10 +201,10 @@ public static class UixModCardLayout
 
     /// <summary>BetterMods' fixed card height (the cell's fixedHeight, padding on top): <c>max(73, 88 - 4 + 10 / scale)</c>.</summary>
     public static double MinRowHeight(double guiScale)
-        => Math.Max(VanillaMinRowHeight, IconSize - CellPadding + 10.0 / UixModsScreenLayout.SafeScale(guiScale));
+        => Math.Max(VanillaMinRowHeight, IconSize - CellPadding + 10.0 / UixPixel.SafeScale(guiScale));
 
     /// <summary>The locked icon side in px (ModCellLayout.LockedIconSize).</summary>
-    public static int IconPx(double guiScale) => (int)Math.Max(1.0, IconSize * UixModsScreenLayout.SafeScale(guiScale));
+    public static int IconPx(double guiScale) => (int)Math.Max(1.0, IconSize * UixPixel.SafeScale(guiScale));
 
     /// <summary>The icon box (raw <c>(int)absPadding + 5</c> corner).</summary>
     public static UixRect Icon(double absPaddingX, double absPaddingY, double guiScale)
@@ -220,21 +218,21 @@ public static class UixModCardLayout
         => absPaddingX + (hasIcon ? IconPx(guiScale) + IconTextGap : 0);
 
     /// <summary>Where the row splits into its left (card) and right (on/off) click halves (ModCellLayout.ClickSplit).</summary>
-    public static double ClickSplit(double innerWidth, double guiScale) => innerWidth - SwitchColumn * UixModsScreenLayout.SafeScale(guiScale);
+    public static double ClickSplit(double innerWidth, double guiScale) => innerWidth - SwitchColumn * UixPixel.SafeScale(guiScale);
 
     /// <summary>Right edge of the version slot and the button row, never past the click split (ModCellLayout.ContentRight).</summary>
     public static double ContentRight(double absPaddingX, double innerWidth, double guiScale)
     {
-        double s = UixModsScreenLayout.SafeScale(guiScale);
+        double s = UixPixel.SafeScale(guiScale);
         double right = absPaddingX + innerWidth - SwitchColumn * s - VersionTextGap * s;
         return Math.Min(right, ClickSplit(innerWidth, guiScale));
     }
 
     /// <summary>The y every top-line element is centred on: the centre of vanilla's on/off box (ModCellLayout.TopLineCentreY).</summary>
-    public static double TopLineCentre(double absPaddingY, double guiScale) => 2 * absPaddingY + SwitchBox * UixModsScreenLayout.SafeScale(guiScale) / 2;
+    public static double TopLineCentre(double absPaddingY, double guiScale) => 2 * absPaddingY + SwitchBox * UixPixel.SafeScale(guiScale) / 2;
 
     /// <summary>Bottom of the top line's band (ModCellLayout.TopLineBottom).</summary>
-    public static double TopLineBottom(double absPaddingY, double guiScale) => TopLineCentre(absPaddingY, guiScale) + SwitchBox * UixModsScreenLayout.SafeScale(guiScale) / 2;
+    public static double TopLineBottom(double absPaddingY, double guiScale) => TopLineCentre(absPaddingY, guiScale) + SwitchBox * UixPixel.SafeScale(guiScale) / 2;
 
     /// <summary>
     /// The button row band (ModCard.TryGetRowBand): bottom = the icon's bottom (clamped 5 raw px above the cell's bottom), height =
@@ -242,7 +240,7 @@ public static class UixModCardLayout
     /// </summary>
     public static (double Top, double Height)? ButtonRow(double absPaddingY, double outerHeight, double buttonInkHeight, double guiScale)
     {
-        double s = UixModsScreenLayout.SafeScale(guiScale);
+        double s = UixPixel.SafeScale(guiScale);
         double height = buttonInkHeight + 2 * ButtonPadY * s;
         double bottom = Math.Min((int)absPaddingY + IconOffset + IconPx(guiScale), outerHeight - IconOffset);
         double top = bottom - height;
@@ -267,7 +265,7 @@ public static class UixModCardLayout
     /// </summary>
     public static UixRect Switch(double absPaddingX, double absPaddingY, double innerWidth, double guiScale)
     {
-        double s = UixModsScreenLayout.SafeScale(guiScale);
+        double s = UixPixel.SafeScale(guiScale);
         double box = SwitchBox * s;
         double cx = absPaddingX + innerWidth - box - 4 * s + box / 2;
         double cy = 2 * absPaddingY + box / 2;

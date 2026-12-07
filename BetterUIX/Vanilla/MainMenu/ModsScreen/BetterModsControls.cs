@@ -239,7 +239,7 @@ internal static class BetterModsControls
 
     /// <summary>Height of the track / fill stripe: 45 % of vanilla's inner fill height, at least 4 px.</summary>
     private static double StripeHeight(GuiElementSlider slider)
-        => Math.Max(4.0, Math.Round((slider.Bounds.InnerHeight - 2 * SliderPadding(slider)) * 0.45));
+        => Math.Max(4.0, UixPixel.RoundHalfUp((slider.Bounds.InnerHeight - 2 * SliderPadding(slider)) * 0.45));
 
     private static void PaintSliderTrack(Context ctx, GuiElementSlider slider, UixTheme theme)
     {

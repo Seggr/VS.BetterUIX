@@ -483,48 +483,77 @@ vertical tab 36, chip / badge 22, count badge 18, close button 28, table header 
 | R12 | Cull with the 32 unscaled margin (`UixElement` `CullMargin`) |
 | R13 | **Stacked pitch** (refines R2 for stacks): for stacked repeated elements of equal size (e.g. the main-menu button stack) round the element size and the gap **each** to whole device px first (`h = R(unscaledH * s)`, `g = R(unscaledGap * s)`), then position by accumulating the rounded pitch: `top(i) = R(origin) + i * (h + g)`. Snapping each element's edges independently (R2 alone) still yields uneven gaps (11/11/12/11/11 at scale 1.125). Centre or align the stack by its rounded total `n * h + (n - 1) * g`. Audit PX-06 |
 
-### 8.2 Target helper API (TODO-0220, planned, not built)
+### 8.2 Helper API (TODO-0220, `UixPixel`)
 
-A public, Harmony-free static class in `BetterUIX.Controls/Rendering/` (proposed name `UixPixel`) with unit tests at
-GUI scales 1, 1.125, 1.25, 1.375, 1.5, 2, and a JS port in the playground. It replaces the current copies of
-`RoundHalfUp` (`UixOrnateButtonStyles`, `UixLegacyMath`, `UixWorldEditLayout` in `UixWorldEdit.cs`) and the ad-hoc
-hairline variants.
+A public, Harmony-free static class `UixPixel` in `BetterUIX.Controls/Rendering/UixPixel.cs` (unit tests at GUI scales 1,
+1.125, 1.25, 1.375, 1.5, 2), mirrored in `playground/js/pixel.js` (same names in camelCase, const block `PIXEL`). It
+replaces the former copies of `RoundHalfUp` (`UixLegacyMath`, `UixWorldEditLayout`; `UixOrnateButtonStyles.RoundHalfUp`
+stays public and forwards to it) and the ad-hoc hairline variants.
 
-| Member (proposed) | Returns |
+| Member | Returns |
 |---|---|
-| `float RoundHalfUp(float v)` | `floor(v + 0.5)` (R1) |
-| `UixRect Snap(UixRect r)` | Edge-snapped rect (R2) |
-| `float Line(float unscaled, float scale)` | `max(1, RoundHalfUp(unscaled * scale))` (R3) |
-| `float StrokeInset(float lw)` | `lw / 2` for Cairo outlines (R5) |
-| `float Position(float v, float animScale)` | `RoundHalfUp(v)` at rest, `v` while animating (R7) |
-| `float SafeScale(float raw)` | `raw` when finite and > 0, else 1 (one GUI-scale sanitiser, §9.1) |
+| `float RoundHalfUp(float v)` / `double RoundHalfUp(double v)` | Nearest whole, halves up (R1), exactly: `r = floor(v); v - r >= 0.5 ? r + 1 : r` (not `floor(v + 0.5)`, which rounds 0.49999997f up) |
+| `UixRect Snap(UixRect r)` / `Snap(UixRect r, float animScale)` | Edge-snapped rect (R2); the overload snaps only at rest (R7) |
+| `float Line(float unscaled, float scale)` | `max(1, RoundHalfUp(unscaled * scale))` (R3); `0` when `unscaled <= 0` (no line) |
+| `float StrokeInset(float lw)` (+ double) | `lw / 2` for Cairo outlines (R5) |
+| `float Position(float v, float animScale = 1)` | `RoundHalfUp(v)` at rest, `v` while animating (R6, R7) |
+| `float Center(float center, float size, float animScale = 1)` | `R(center - size / 2)` at rest (R6, R7) |
+| `float CenterUnscaled(float container, float size)` (+ double) | `floor((container - size) / 2)` for `fixed*` bounds (R9) |
+| `float SafeScale(float raw)` / `double SafeScale(double raw)` | `raw` when finite and > `MinScale` 0.01, else `FallbackScale` 1 (the one GUI-scale sanitiser, §9.1); the double overload serves bounds maths |
+| `bool IsAtRest(float animScale)` | `abs(animScale - 1) < RestEpsilon` (0.0005) (R7) |
+| `UixPixelStack Stack(float origin, float unscaledSize, float unscaledGap, float scale)` | R13 stack: `R(origin)`, `R(size * s)`, `R(gap * s)` each rounded first |
+| `UixPixelStack` (readonly record struct `Origin`, `Size`, `Gap`) | `Pitch` = `Size + Gap`; `Start(i)` = `Origin + i * Pitch`; `Total(n)` = `n * Size + (n - 1) * Gap`, 0 for `n <= 0` |
 
-Stacks (R13) need no extra member: `RoundHalfUp` of size and gap, then integer accumulation of the pitch; a
-convenience member MAY be added with TODO-0220 and then joins this table.
+Constants: `MinLineWidth` 1, `FallbackScale` 1, `MinScale` 0.01, `RestEpsilon` 0.0005. `Line` and `StrokeInset` return 0 for "no line"
+(width <= 0 or NaN), so a borderless visual stays borderless; `Line` uses the scale as given (pass a `SafeScale`d one).
+JS mirror: `roundHalfUp`, `snap(r, animScale)`, `line`, `strokeInset`, `position`, `center`, `centerUnscaled`,
+`safeScale`, `isAtRest`, `stack` (+ `stackStart`, `stackTotal` for the struct members).
 
-Adoption order: `UixVisual.ToShapeStyle` (SDF path), `UixCairo.FillVisual` / `FillShape`, `LegacyRestyle` fills,
-`UixIconTexture.RenderCentered`, `UixTextTexture.Render` (banker's today), then `*Layout.Compute` and HUD patches. The HUD
-idiom `max(1, UixLegacyMath.RoundHalfUp(unscaled * s))` (`UixHudRestyle`, `SlotGridWindow`, `UixNutritionBar`) is the
-reference behaviour.
+Adopted (wave 1, 2026-12-07; in-game check pending): `UixVisual.ToShapeStyle` (SDF path; an `animScale` overload keeps
+animated popovers unsnapped), `UixFocusRing.Build` / `Chamfer`, `UixSlotStyles.ToShape`, `UixCairo.FillVisual` /
+`FillShape` (`LegacyRestyle.FillVisual` delegates), `UixIconTexture.RenderCentered`, `UixTextTexture.Render`, the
+device-px rounding in layouts and HUD patches, the ornament line widths (`UixOrnament.Create`: `LineWidth`,
+`PanelEdgeWidth`, `GemBorderWidth` via `Line`), the hairline sites of PX-03 (b) (`UixConfigList`, `UixMenuPanel`,
+`UixTable`, `UixNumberEditor`, `UixAlert`, `UixModal`, `UixTextEditors`, Worlds list/panels/edit, title bar, stats
+drawer, map sidebar, `SlotGridWindow`, `UixHudRestyle`, `InterfacePreviews`), the main-menu button stack and the Worlds
+tab strip via `Stack` (PX-06, mirrored in `playground/js/interfaces.js`), and `SafeScale` for every scale read
+(SC-04: `UixElement.GuiScale`, `MainMenuUi.GuiScale`, §9.1). The former HUD idiom `max(1, RoundHalfUp(unscaled * s))`
+(`UixHudRestyle`, `SlotGridWindow`) is now `UixPixel.Line`. The playground ornament line width rounds per scale in CSS
+(`--orn-s`, `--orn-line-w`, R11).
+
+Remaining follow-ups (not yet adopted):
+
+- Shapes built directly with `UixShapeStyle.Solid` / `new UixShapeStyle` bypass `Snap` (e.g. `UixModal` divider x, slider
+  halos).
+- `UixFocusRing.Build` snaps even inside an animating `UixMenuPanel` (should pass the panel's anim scale, R7).
+- Worlds list rows scroll in unscaled content; R13 there needs a device-px content height, hit test and scroll offset.
+- Pause-menu stack (`UixPauseMenuLayout`, group gaps) is an R13 candidate.
+- `UixPopups` rounds the scissor size separately instead of snapping its edges (R2).
+- Ornate CSS panel-edge / gem borders are still a fixed 1px, not rounded per scale; ornate rim / line inset stay
+  fractional (PX-04 rest).
+- ~40 in-game raw `RuntimeEnv.GUIScale` reads that only multiply (no division) still bypass `SafeScale` (§9.1).
 
 ### 8.3 Known deviations (migrate via TODO-0220)
 
-**General statement:** until TODO-0220 lands, every `MathF.Round` / `Math.Round` and every `Math.Max(1, scale)` /
+**General statement:** every remaining `MathF.Round` / `Math.Round` and every `Math.Max(1, scale)` /
 `Math.Max(1f, x * s)` in code that produces device-pixel positions, sizes or line widths is a deviation from R1 / R3,
-whether or not it is listed here. About 46 files in `BetterUIX.Controls` call `MathF.Round` / `Math.Round` (not all of
-them for device px; check each on touch). Representative examples:
+whether or not it is listed here. Wave 1 (2026-12-07) cleared the library's device-px `MathF.Round` calls; about 14
+files in `BetterUIX.Controls` still call `MathF.Round` / `Math.Round`, almost all for values, not device px (check each
+on touch). Rows fixed in wave 1 are removed from this table (button label / icon size, popup / scroll / text-texture
+rounding, `UixOrnament` line widths and emboss offset, `UixVisual.ToShapeStyle`, `LegacyRestyle`, the `max(1, scale)`
+hairlines except `UixFlatList`, `UixIconTexture.RenderCentered`, `UixMainMenuScreenLayout` stack); in-game check
+pending. Remaining examples:
 
 | Where | What |
 |---|---|
-| `UixButton` (label x), `UixButton.IconSize` | banker's `MathF.Round` for the label position and icon size |
-| `UixPopupElement` (screen clamp / placement), `UixScrollView` (scroll offset), `UixChatTabs`, `UixToggleButton`, `UixSliderControl`, `UixAlert`, `UixModal`, `UixTextEditors`, `UixTextTexture.Render` | banker's `MathF.Round` for device-px positions |
-| `UixOrnament.Create` (`UixOrnateButtonStyles.cs`) | `PanelEdgeWidth` / `GemBorderWidth = Math.Max(1, s)` (fractional at 1.125 etc., breaks R3); `EmbossShadowOffset = Math.Max(1, MathF.Round(1.5 * s))` (banker's); `LineWidth = Math.Max(1, lw * s)` unrounded |
-| `UixVisual.ToShapeStyle` | SDF `BorderWidth * guiScale` unrounded |
-| `LegacyRestyle` | dialog / inset borders unsnapped |
-| `UixConfigList`, `UixTable`, `UixNumberEditor`, `UixMenuPanel`, `UixFlatList` | `max(1, scale)` hairlines |
-| `UixIconTexture.RenderCentered` | unrounded centring |
-| several tier C layouts | half-unit centring into `fixed*` (R9) |
-| `UixMainMenuScreenLayout` | button stack pitch alternates 60/61 px at scale 1.125 (size and position rounded separately); fix per R13 (PX-06) |
+| `UixToggleButton` | icon texture size via banker's `(int)Math.Round` |
+| `UixOrnament.Create` (`UixOrnateButtonStyles.cs`) | `Rim` / `LineInset` / `Cut` stay fractional (`metrics * s`, e.g. rim 2.25); playground ornate panel-edge / gem borders a fixed 1px, not per scale (PX-04 rest) |
+| `UixFlatList` (`BorderWidth = scale`), `WorldsTabsPatch` / `WorldsPanels` indicators (`max(1, bw * scale)`), `UixTabs`, `UixAccordion`, `UixPagination`, `UixToasts`, `UixMachineGaugeElements`, `MainMenuScreen` | hairlines not yet on `UixPixel.Line` (PX-03 (a)/(c) rest) |
+| Shapes built via `UixShapeStyle.Solid` / `new UixShapeStyle` | bypass `UixVisual.ToShapeStyle`, so unsnapped (e.g. `UixModal` divider x, slider halos) |
+| `UixFocusRing.Build` inside `UixMenuPanel` | snaps while the panel animates (R7) |
+| `UixPopups` | scissor size rounded separately instead of edge-snapped (R2) |
+| Worlds list rows, `UixPauseMenuLayout` (group gaps) | stacks not on R13 pitch; Worlds rows scroll in unscaled content (needs device-px content height, hit test and scroll) |
+| several tier C layouts | half-unit centring into `fixed*` (R9, PX-07) |
 
 ## 9. Scaling, resolution and responsive behaviour
 
@@ -540,11 +569,18 @@ them for device px; check each on touch). Representative examples:
   (`UixSettingsPages`, `guiMax`).
 - Effective viewport = `FrameWidth / scale` x `FrameHeight / scale`: 1920x1080 @1.5 = 1280x720; 1280x720 @2 = 640x360;
   5120x1440 @3 ~ 1707x480.
-- **Scale source (MUST)**: in-game code reads `RuntimeEnv.GUIScale` (UixElement subclasses: `UixElement.GuiScale`);
-  main-menu code reads `ClientSettings.GUIScale`. Each through one sanitising accessor (`SafeScale`, §8.2, for in-game
-  code; one menu-side accessor, proposed `MainMenuUi.GuiScale`, for menu code), never a copied `x > 0 ? x : 1` ternary,
-  never an unguarded division. Known deviation (App. A D10): ~41 copied ternaries, menu code reading
-  `RuntimeEnv.GUIScale` (e.g. `MainMenuOrnateButton`, `ModsPaint`, Worlds, Settings) and unguarded divisions by the scale.
+- **Scale source (MUST)**: one source everywhere: `RuntimeEnv.GUIScale`, via `UixElement.GuiScale` (library) /
+  `MainMenuUi.GuiScale` (menu, `BetterUIX/Vanilla/MainMenu/MainMenuUi.cs`), both through `UixPixel.SafeScale` (§8.2;
+  other in-game code `UixPixel.SafeScale(RuntimeEnv.GUIScale)`); never a copied `x > 0 ? x : 1` ternary, never an
+  unguarded division. `ClientSettings.GUIScale` only as the stored setting (the settings slider read/write). Why one
+  source: VS 1.22.7's `ScreenManager.registerSettingsWatchers` adds a `guiScale` watcher that sets `RuntimeEnv.GUIScale`
+  synchronously when `ClientSettings.GUIScale` changes, so they agree; only a brand-new settings file's first session
+  auto-picks `ClientSettings.GUIScale` before that watcher exists, leaving `RuntimeEnv` at 1 (vanilla renders at 1 too)
+  until the slider moves or a restart, and menu code on `ClientSettings` would then mismatch the library controls.
+  Implemented in wave 1 (SC-04, 2026-12-07; ~103 copied ternaries replaced; single source per D10 revision).
+  Known deviation (App. A D10): ~40 in-game raw `RuntimeEnv.GUIScale` reads that only multiply (no division) still
+  bypass `SafeScale` (follow-up). `UixSettingsWindow.cs:201` keeps its own guard on purpose: its fallback is the current
+  scale, not 1.
 
 ### 9.2 Rules (MUST)
 
@@ -885,6 +921,7 @@ spinner (`UixProgress`), item-tooltip card (`UixItemTooltipStyles`, listed above
 | `playground/fantasy-buttons.html` | Standalone source mock-up of the ornate button art (`UixOrnatePalette`, `button.ornate.*`); playground-only by design, uses web font Cinzel which is not shipped; `ornate-palettes.json` + `OrnatePlaygroundJsSyncTests` carry the synced values |
 | `js/interfaces.js`, `inventory.js`, `ornate.js` | Synced const mirrors (windows + legacy restyle, slots, ornate) |
 | `js/theme.js`, `presets.js`, `color.js`, `easing.js`, `icons.js`, `editor.js`, `section-nav.js` | Theme maths (float32 mirror), presets, colour, easing, icons, toolbar, section nav |
+| `js/pixel.js` | Port of `UixPixel` (§8.2): `PIXEL` const block + `roundHalfUp`, `snap`, `line`, `strokeInset`, `position`, `center`, `centerUnscaled`, `safeScale`, `isAtRest`, `stack` |
 | `css/base.css`, `controls.css`, `mockups.css`, `fonts.css`, `ingame-pause.css`, `mainmenu-*.css` | Styles |
 | `playground/README.md` | Shipped C# wins on disagreement; playground is spec for unbuilt controls |
 
@@ -899,7 +936,7 @@ spinner (`UixProgress`), item-tooltip card (`UixItemTooltipStyles`, listed above
   Spinner, Statbar, Stepper, Swatch, Switch, Table, Tabs, TextArea, TextButton, TextInput, TitleBar, ToggleButton,
   Tooltip, TooltipForLast.
 - Rendering (`BetterUIX.Controls/Rendering/`): `SdfShapeRenderer`, `UixShapeStyle`, `Tween`, `AnimatedValue`, `UixEasing`,
-  `UixGlStateGuard`, `UixPixelAlpha`; shaders `BetterUIX/assets/betteruix/shaders/uixshape.{vsh,fsh}`.
+  `UixGlStateGuard`, `UixPixelAlpha`, `UixPixel` (pixel snapping, §8.2); shaders `BetterUIX/assets/betteruix/shaders/uixshape.{vsh,fsh}`.
 - Core: `UixSafeApi`, `UixEscapeRouting`, `UixOverlays`, `UixPopups`, `UixTextTexture` / `UixTextLayout`, `UixIconTexture`.
 - Vanilla helpers (Controls): `UixDialogShellLayout`, `UixBoundsPlacement`, `UixComposeFallback`, `UixVtmlColors`,
   `UixDialogSizeMemory`, `UixLegacyScrollbarLayout`, `UixNavItemLayout`, `UixScrollLogic`.
@@ -1007,7 +1044,7 @@ Design within these or fix the tool.
 - Mod side: `*Patch.cs` Harmony patch, `Uix*Dialog(s).cs` replacement windows, `Legacy*Patch.cs` tier B restyles.
 - Harmony only in `BetterUIX`, id `betteruix.vanilla`; failures log and fall back, never `UnpatchAll`.
 - No colour literals, z literals, font-size literals, spacing literals or ad-hoc rounding in new draw code (§3, §6-§8, §11).
-- One helper per concern: rounding/snapping (`UixPixel`, planned), GUI scale (`SafeScale`), truncation (ellipsis +
+- One helper per concern: rounding/snapping (`UixPixel`), GUI scale (`SafeScale` / `MainMenuUi.GuiScale`), truncation (ellipsis +
   tooltip), divider colour (`UixFeedbackStyles.Divider`), bounds re-placement (`UixBoundsPlacement`).
 - Lang keys kebab-case in `en.json`; element/composer keys prefixed `betteruix-`.
 - Fonts: Alegreya Sans only; shader `uixshape` only.
@@ -1064,7 +1101,7 @@ alternative column is kept as the rejected option. Each: chosen rule / alternati
 | D7 | Opacity-only disabled fails §4.4 on filled/ghost buttons; filled disabled = `surface-raised` + `text-muted`, ghost disabled `text-muted` >= .6 | Keep opacity .5 and relax the disabled floor | Computed 1.65:1 / 2.59:1 on Ash & Blood |
 | D8 | Close buttons hover neutral, not `danger` | Keep danger-on-hover as a menu convention | `danger` is reserved for destructive actions; closing is not destructive |
 | D9 | Main-menu screens may use absolute screen-px layouts with a (w, h, scale, theme) rebuild key | Force `EnumDialogArea` | Deliberate (c22); vanilla composes the menu once |
-| D10 | Scale source: in-game `RuntimeEnv.GUIScale`, menu `ClientSettings.GUIScale`, each via one `SafeScale` accessor | One source everywhere | Menu runtime may not reflect `RuntimeEnv` (previous guide); stops ~15 copied ternaries and unguarded divisions |
+| D10 | **Revised 2026-12-07 (user decision).** Scale source: one source everywhere, `RuntimeEnv.GUIScale` via `UixElement.GuiScale` (library) / `MainMenuUi.GuiScale` (menu), both through `UixPixel.SafeScale`; `ClientSettings.GUIScale` only as the stored setting (slider) | Split source: in-game `RuntimeEnv.GUIScale`, menu `ClientSettings.GUIScale` (previous D10) | VS 1.22.7 `ScreenManager.registerSettingsWatchers` sets `RuntimeEnv.GUIScale` synchronously from a `guiScale` watcher, so both agree; only a new settings file's first session auto-picks `ClientSettings.GUIScale` before the watcher exists, leaving `RuntimeEnv` at 1 like vanilla, where a split source would mismatch menu and library controls; stops ~15 copied ternaries and unguarded divisions |
 | D11 | One measure method `ceil(UixTextTexture.Measure / scale)` (no `+1`); designed containers keep >= 4 slack | `ceil + 1` (tier C idiom) or old ">= 4 slack" everywhere | Library controls already use it and the texture has 2 px slack; 4 px still needed where browser metrics drove the mock |
 | D12 | Config verbs beyond `Replace*` / `Restyle*` allowed for pure feature toggles; world edit gets its own key later | Rename existing keys | Renaming breaks user config files |
 | D13 | Scrollbars: two sets only (full 6/8 gutter 12, compact 4/6), min thumb 24 | One width everywhere | Popups and chat need compact; vanilla lane 10 is a hit lane |

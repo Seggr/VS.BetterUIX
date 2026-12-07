@@ -1,11 +1,14 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
 using BetterUIX.Controls.Core;
+using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Theme;
 using BetterUIX.Controls.Vanilla;
 using Vintagestory.API.Client;
+using Vintagestory.API.Config;
 using Vintagestory.Client;
 using Vintagestory.Client.Gui;
+using Vintagestory.Client.NoObf;
 
 namespace BetterUIX.Vanilla.MainMenu;
 
@@ -69,6 +72,18 @@ internal static class MainMenuUi
 
     /// <summary>The menu's API (<c>MainMenuAPI</c>) of a screen manager.</summary>
     public static ICoreClientAPI? Api(ScreenManager? manager) => manager?.api;
+
+    /// <summary>
+    /// The GUI scale for main-menu code (STYLE-GUIDE §9.1, App. A D10): the one menu-side accessor. Reads
+    /// <c>RuntimeEnv.GUIScale</c>, the same source as the library (<c>UixElement.GuiScale</c>), sanitised by
+    /// <see cref="UixPixel.SafeScale(float)"/> (finite and &gt; <see cref="UixPixel.MinScale"/> 0.01, else 1). VS 1.22.7's
+    /// <c>ScreenManager.registerSettingsWatchers</c> sets <c>RuntimeEnv.GUIScale</c> synchronously whenever <c>ClientSettings.GUIScale</c>
+    /// changes, so the two agree; only a brand-new settings file's first session auto-picks <c>ClientSettings.GUIScale</c> before that
+    /// watcher exists, leaving <c>RuntimeEnv</c> (and vanilla) at 1 until the slider moves or a restart. Reading the stored setting here
+    /// would mismatch the library controls then. Every main-menu screen, element and patch reads the scale here; never a copied
+    /// <c>x &gt; 0 ? x : 1</c> ternary, never the raw value in a division.
+    /// </summary>
+    public static float GuiScale => UixPixel.SafeScale(RuntimeEnv.GUIScale);
 
     /// <summary>
     /// The theme for main-menu UI (also for Cairo fallbacks): the menu's (or a running session's) theme host, with theme font families

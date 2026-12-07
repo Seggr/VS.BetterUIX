@@ -188,7 +188,7 @@ public class UixTabs : UixElement
     /// <summary>Unscaled width of a count badge showing <paramref name="count"/>.</summary>
     private static float CountWidth(int count, CairoFont countFont)
     {
-        float scale = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         float textW = (float)(UixTextTexture.Measure(count.ToString(), countFont).Width / scale);
         return Math.Max(UixNavigationStyles.CountMinWidth, textW + 2f * UixNavigationStyles.CountPaddingX);
     }
@@ -201,7 +201,7 @@ public class UixTabs : UixElement
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(theme);
-        float scale = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         CairoFont labelFont = LabelFont(theme);
         CairoFont countFont = CountFont(theme);
         var labelWidths = new float[items.Count];
@@ -271,7 +271,7 @@ public class UixTabs : UixElement
         }
         CairoFont labelFont = LabelFont(theme);
         CairoFont countFont = CountFont(theme);
-        float scale = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         truncated = new bool[items.Length];
         DropLabelTip();
         for (int i = 0; i < items.Length; i++)
@@ -298,7 +298,7 @@ public class UixTabs : UixElement
     /// <summary>Width of a vertical tab (unscaled): the list minus its right padding and rail.</summary>
     private float VerticalTabWidth(UixTheme theme)
     {
-        float width = (float)(Bounds.OuterWidth / RuntimeEnv.GUIScale);
+        float width = (float)(Bounds.OuterWidth / UixPixel.SafeScale(RuntimeEnv.GUIScale));
         return ShowRail ? width - UixNavigationStyles.VerticalListPaddingRight(theme) - 1f : width;
     }
 
@@ -737,7 +737,7 @@ public class UixSegmented : UixElement
         if (Bounds.fixedWidth <= 0)
         {
             CairoFont font = Font(theme);
-            float widest = items.Length == 0 ? 0f : items.Max(l => (float)(UixTextTexture.Measure(l, font).Width / RuntimeEnv.GUIScale));
+            float widest = items.Length == 0 ? 0f : items.Max(l => (float)(UixTextTexture.Measure(l, font).Width / UixPixel.SafeScale(RuntimeEnv.GUIScale)));
             Bounds.fixedWidth = UixSegmentedLayout.AutoWidth(widest, UixNavigationStyles.SegmentPaddingX(theme), items.Length, UixNavigationStyles.TrackInset);
         }
     }

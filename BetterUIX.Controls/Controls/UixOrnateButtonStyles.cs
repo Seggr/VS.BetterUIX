@@ -79,9 +79,10 @@ public static class UixOrnateButtonStyles
     /// <summary>
     /// Rounds to the nearest whole pixel with halves going up (<c>Floor(x + 0.5)</c>). Unlike
     /// <see cref="MathF.Round(float)"/> (banker's rounding) this commutes with whole-pixel translation, so a position
-    /// derived from a moving body keeps a fixed offset to it.
+    /// derived from a moving body keeps a fixed offset to it. Kept for API compatibility; forwards to the one rounding
+    /// function <see cref="UixPixel.RoundHalfUp(float)"/> (STYLE-GUIDE R1), which new code calls directly.
     /// </summary>
-    public static float RoundHalfUp(float value) => MathF.Floor(value + 0.5f);
+    public static float RoundHalfUp(float value) => UixPixel.RoundHalfUp(value);
 
     /// <summary>Auto width: the label plus padding on both sides, never narrower than the size's minimum width.</summary>
     public static float AutoWidth(float textWidth, UixOrnateButtonMetrics metrics)
@@ -229,7 +230,7 @@ public sealed record UixOrnament
     public static UixOrnament Create(UixOrnatePalette palette, UixOrnateButtonMetrics metrics, float guiScale)
     {
         ArgumentNullException.ThrowIfNull(palette);
-        float s = guiScale > 0f ? guiScale : 1f;
+        float s = UixPixel.SafeScale(guiScale);
         float rim = metrics.Rim * s;
         float gem = metrics.GemSize * s;
         return new UixOrnament
@@ -240,13 +241,15 @@ public sealed record UixOrnament
             Cut = metrics.Cut * s,
             BevelInset = rim * BevelFraction,
             LineInset = metrics.LineInset * s,
-            LineWidth = Math.Max(1f, metrics.LineWidth * s),
-            PanelEdgeWidth = Math.Max(1f, s),
+            // Lines are whole device px at every scale (STYLE-GUIDE R3 / R11, App. A D2): the fractional design width
+            // (1.25) is rounded per scale here, at draw-time geometry.
+            LineWidth = UixPixel.Line(metrics.LineWidth, s),
+            PanelEdgeWidth = UixPixel.Line(1f, s),
             GemSize = gem,
             GemCoreSize = gem * GemCoreFraction,
-            GemBorderWidth = Math.Max(1f, s),
-            EmbossShadowOffset = Math.Max(1f, MathF.Round(1.5f * s)),
-            EmbossHighlightOffset = Math.Max(1f, MathF.Round(s)),
+            GemBorderWidth = UixPixel.Line(1f, s),
+            EmbossShadowOffset = Math.Max(1f, UixPixel.RoundHalfUp(1.5f * s)),
+            EmbossHighlightOffset = Math.Max(1f, UixPixel.RoundHalfUp(s)),
         };
     }
 

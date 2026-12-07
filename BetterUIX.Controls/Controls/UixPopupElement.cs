@@ -105,12 +105,12 @@ public abstract class UixPopupElement : UixElement, IUixPopupLayerHost
         UixRect anchor = PopupAnchor;
         float min = Math.Max(PopupMinWidth, 0f);
         float width = UixMenuLayout.PanelWidth(Panel.ContentWidth - 2f * UixMenuMetrics.Inset(theme), UixMenuMetrics.Inset(theme), min, UixMenuMetrics.MaxWidth);
-        float w = MathF.Round(width * scale);
-        float h = MathF.Round(Panel.Height * scale);
+        float w = UixPixel.RoundHalfUp(width * scale);
+        float h = UixPixel.RoundHalfUp(Panel.Height * scale);
         var screen = new UixRect(0f, 0f, api.Render.FrameWidth, api.Render.FrameHeight);
         UixPopupPosition pos = UixPopupLayout.Place(anchor, w, h, screen, Placement,
             UixPopupLayout.Offset * scale, UixPopupLayout.Margin * scale);
-        popupRect = new UixRect(MathF.Round(pos.X), MathF.Round(pos.Y), w, h);
+        popupRect = new UixRect(UixPixel.RoundHalfUp(pos.X), UixPixel.RoundHalfUp(pos.Y), w, h);
         openedPlacement = Placement;
         openedAbove = pos.Above;
 

@@ -8,6 +8,7 @@
 import { esc, icon, section } from './_html.js';
 import { applyOrnateCapShift, loadOrnatePalettes, ornateBtn, ornateShadowVars } from '../ornate.js';
 import { MM_SIZES } from './interfaces.js';
+import { line } from '../pixel.js';
 import {
   PAUSE_CONFIRM, PAUSE_MENU, PAUSE_MOCK, PAUSE_TEXT, pauseButtonGroups, pauseColors, pauseConfirmLayout, pauseMenuLayout, vanillaPauseRows,
 } from '../ingame-pause-consts.js';
@@ -139,7 +140,7 @@ function homeInner(size, colors) {
   const lay = pauseMenuLayout(size.w, size.h, s, { mode: state.layout, statusLines: lines.length, groups });
   let html = `<div class="uix-pm-scrim" data-uix-style="pause.scrim" style="${px(lay.scrim)};background:${colors.scrim}"></div>`;
   if (!lay.floating) {
-    html += `<div class="uix-pm-panel" data-uix-style="pause.panel" style="${px(lay.panel)};border-width:${Math.max(1, Math.round(s))}px;border-color:${colors.panelBorder};background:${colors.panelFill}"></div>`;
+    html += `<div class="uix-pm-panel" data-uix-style="pause.panel" style="${px(lay.panel)};border-width:${line(1, s)}px;border-color:${colors.panelBorder};background:${colors.panelFill}"></div>`;
   }
   const heading = ctx.singleplayer && !ctx.lan ? PAUSE_TEXT.paused : PAUSE_TEXT.running;
   html += `<div class="uix-pm-heading${lay.floating ? ' is-floating' : ''}" data-uix-style="pause.heading" style="${px(lay.heading)};font-size:${PAUSE_MENU.headingFontSize * s}px;color:${colors.heading};--pm-shadow:${colors.headingShadow};--pm-s:${s}">${esc(heading)}</div>`;
@@ -160,7 +161,7 @@ function confirmInner(size, colors) {
   const lay = pauseConfirmLayout(size.w, size.h, s, { checkbox: inet });
   const T = PAUSE_TEXT;
   let html = `<div class="uix-pm-scrim" data-uix-style="pause.scrim" style="${px(lay.scrim)};background:${colors.scrim}"></div>`
-    + `<div class="uix-pm-panel" data-uix-style="pause.panel" style="${px(lay.panel)};border-width:${Math.max(1, Math.round(s))}px;border-color:${colors.panelBorder};background:${colors.panelFill}"></div>`
+    + `<div class="uix-pm-panel" data-uix-style="pause.panel" style="${px(lay.panel)};border-width:${line(1, s)}px;border-color:${colors.panelBorder};background:${colors.panelFill}"></div>`
     + `<div class="uix-pm-heading is-left" data-uix-style="pause.heading" style="${px(lay.title)};font-size:${K.titleFontSize * s}px;color:${colors.heading}">${esc(T.pleaseConfirm)}</div>`
     + `<div class="uix-pm-body" data-uix-style="pause.body" style="${px(lay.body)};font-size:${K.bodyFontSize * s}px;line-height:${K.bodyLineHeight * s}px;color:${colors.text}">${esc(inet ? T.confirmInternet : T.confirmLan)}</div>`;
   if (inet) {

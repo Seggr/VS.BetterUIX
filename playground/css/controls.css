@@ -459,6 +459,12 @@
   --orn-lo: 4.25px;
   --orn-lw: 1.25px;
   --orn-gem: 10px;
+  /* GUI scale the button is drawn at: the stage zoom (--uix-gui-scale); menu mocks set their own (--mm-s). */
+  --orn-s: var(--uix-gui-scale, 1);
+  /* R3 / R11: the inset line is whole device px at every GUI scale, like C# UixOrnament.LineWidth = UixPixel.Line(lw, s)
+   * = max(1, RoundHalfUp(lw * s)) device px; that / s CSS px under the zoom (round(nearest) breaks ties upward, as
+   * RoundHalfUp does). --orn-lw stays the unscaled design width (sync-tested against UixOrnateButtonStyles.Metrics). */
+  --orn-line-w: calc(max(1px, round(nearest, var(--orn-lw) * var(--orn-s), 1px)) / var(--orn-s));
   --_shadow: var(--orn-shadow-n, none);
   --_bright: 1;
   --_y: 0px;
@@ -588,7 +594,7 @@
 
 .uix-ornate__line {
   --c: calc(var(--orn-cut) - var(--orn-lo) * 0.586);
-  --t: var(--orn-lw);
+  --t: var(--orn-line-w);
   inset: var(--orn-lo);
   background: var(--orn-line);
   opacity: 0.85;
@@ -4201,8 +4207,10 @@ body[data-motion="off"] .uix-tooltip {
 /* Vanilla's invisible "click the logo to go home" zone (top left), kept: the only way home from the other screens. */
 .uix-mainmenu__homezone { cursor: pointer; }
 .uix-mainmenu__btn { display: flex; }
-/* The ornate CSS is unscaled: draw it at GUI scale 1 and scale it to the bar (GUI scale --mm-s). */
+/* The ornate CSS is unscaled: draw it at GUI scale 1 and scale it to the bar (GUI scale --mm-s, also the scale its line width
+ * rounds at: --orn-s). */
 .uix-mainmenu__btn > .uix-btn--ornate {
+  --orn-s: var(--mm-s, 1);
   flex: none; width: calc(100% / var(--mm-s, 1)); min-width: 0; height: calc(100% / var(--mm-s, 1));
   transform: scale(var(--mm-s, 1)); transform-origin: 0 0;
 }

@@ -201,7 +201,7 @@ public static class UixHotbarLayout
     /// </summary>
     public static UixHotbarSlotRects VanillaFallback(float frameWidth, float frameHeight, float guiScale)
     {
-        float s = float.IsFinite(guiScale) && guiScale > 0f ? guiScale : 1f;
+        float s = UixPixel.SafeScale(guiScale);
         float w = float.IsFinite(frameWidth) ? frameWidth : 0f;
         float h = float.IsFinite(frameHeight) ? frameHeight : 0f;
         float barLeft = (w - VanillaBarWidth * s) / 2f;
@@ -245,7 +245,7 @@ public static class UixHotbarLayout
         }
         x = Math.Max(0f, x);
         float y = Math.Max(0f, panel.Y - Math.Max(0f, gap));
-        return new UixRect(MathF.Round(x), MathF.Round(y), w, h);
+        return new UixRect(UixPixel.RoundHalfUp(x), UixPixel.RoundHalfUp(y), w, h);
     }
 
     /// <summary>
@@ -267,7 +267,7 @@ public static class UixHotbarLayout
         {
             y = screenHeight - h;
         }
-        return new UixRect(MathF.Round(Math.Max(0f, x)), MathF.Round(Math.Max(0f, y)), w, h);
+        return new UixRect(UixPixel.RoundHalfUp(Math.Max(0f, x)), UixPixel.RoundHalfUp(Math.Max(0f, y)), w, h);
     }
 
     /// <summary>

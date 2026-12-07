@@ -383,7 +383,7 @@ internal sealed class UixThemedDialogTitleBar : GuiElementDialogTitleBar
         }
         try
         {
-            float scale = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+            float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
             double x = dialog.fixedX + dialog.fixedOffsetX;
             double y = dialog.fixedY + dialog.fixedOffsetY;
             (double nx, double ny) = UixWorldMapSizing.ClampPosition(x, y, dialog.OuterWidth / scale, dialog.OuterHeight / scale,
@@ -416,7 +416,7 @@ internal sealed class UixThemedDialogTitleBar : GuiElementDialogTitleBar
         float height = (float)Bounds.OuterHeight;
         float z = ownerComposer.zDepth;
 
-        float thickness = Math.Max(1f, MathF.Round(scale));
+        float thickness = UixPixel.Line(1f, scale);
         runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(x + scale, y + height - thickness, width - 2f * scale, thickness),
             UixFeedbackStyles.Divider(c), 0f), z);
         if (!titleText.IsEmpty)

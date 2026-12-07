@@ -92,7 +92,7 @@ public static class UixWorldsWindowLayout
     /// </summary>
     public static UixRect WindowRect(float screenW, float screenH, float scale, float sidebarW, float barH)
     {
-        float s = float.IsFinite(scale) && scale > 0f ? scale : 1f;
+        float s = UixPixel.SafeScale(scale);
         float left = Fin(sidebarW) / s;
         float areaW = Math.Max(0f, Fin(screenW) / s - left);
         float areaH = Math.Max(0f, (Fin(screenH) - Fin(barH)) / s);
@@ -134,7 +134,7 @@ public static class UixWorldsWindowLayout
         {
             return new UixWorldsPane(shell, toolbar, extra, body, new UixRect(body.Right, body.Y, 0f, body.Height));
         }
-        float dw = Clamp(MathF.Round(body.Width * UixWorldsPublicLayout.DetailRatio), UixWorldsPublicLayout.DetailMinWidth,
+        float dw = Clamp(UixPixel.RoundHalfUp(body.Width * UixWorldsPublicLayout.DetailRatio), UixWorldsPublicLayout.DetailMinWidth,
             UixWorldsPublicLayout.DetailMaxWidth);
         var list = new UixRect(body.X, body.Y, Math.Max(0f, body.Width - dw - UixWorldsPublicLayout.DetailGap), body.Height);
         return new UixWorldsPane(shell, toolbar, extra, list, new UixRect(list.Right + UixWorldsPublicLayout.DetailGap, body.Y, dw, body.Height));

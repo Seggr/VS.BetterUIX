@@ -15,6 +15,7 @@ import { initWidgets } from '../widgets/index.js';
 import { applyOrnateCapShift, loadOrnatePalettes, ornateBtn, ornateShadowVars } from '../ornate.js';
 import * as I from '../interfaces.js';
 import * as W from '../mainmenu-worlds-consts.js';
+import { safeScale } from '../pixel.js';
 
 // Own stylesheet (kept out of the shared controls.css / index.html while in showcase phase).
 const CSS_HREF = new URL('../../css/mainmenu-worlds.css', import.meta.url).href;
@@ -678,7 +679,7 @@ export function worldsSection(theme) {
  */
 export function worldsWelcomeScreen(theme, { w, h, scale, sidebarW, barH }) {
   if (theme) lastTheme = theme;
-  const s = scale > 0 ? scale : 1;
+  const s = safeScale(scale);
   const win = W.worldsWindowRect(w, h, s, sidebarW, barH);
   const st = instance('mm');
   sizes.set('mm', { w: win.w, h: win.h });

@@ -430,7 +430,7 @@ public class UixPanel : UixElement
             descriptionText.Render(x, y, c.TextMuted.MultiplyAlpha(visual.Opacity), ZDepth);
         }
         float dividerY = rect.Y + UixPanelLayout.DividerY(DefaultPadding, th, dh) * scale;
-        var line = new UixRect(rect.X + scale, MathF.Round(dividerY), rect.Width - 2f * scale, Math.Max(1f, MathF.Round(scale)));
+        var line = new UixRect(rect.X + scale, UixPixel.RoundHalfUp(dividerY), rect.Width - 2f * scale, UixPixel.Line(1f, scale));
         runtime.Shapes.Draw(UixShapeStyle.Solid(line, UixFeedbackStyles.Divider(c), 0f) with { Opacity = visual.Opacity }, ZDepth);
     }
 

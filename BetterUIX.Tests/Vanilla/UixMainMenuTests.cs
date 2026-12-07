@@ -706,6 +706,52 @@ public class UixMainMenuLayoutTests
         Assert.Throws<ArgumentNullException>(() => UixMainMenuLayout.WorldTabStrip(null!, 1f));
     }
 
+    // R13: tab width and spacing rounded each, tabs placed by the whole-px pitch, so every space between two tabs is equal.
+    [Theory]
+    [InlineData(1.125f, 180f, 5f)]
+    [InlineData(1.25f, 200f, 5f)]
+    [InlineData(1.375f, 220f, 6f)]
+    [InlineData(1.5f, 240f, 6f)]
+    public void WorldTabs_FractionalScale_WholePx_EqualSpacing(float scale, float width, float spacing)
+    {
+        static bool Whole(float v) => float.IsFinite(v) && v == MathF.Floor(v);
+        foreach (UixRect dialog in new[] { Dialog, new UixRect(100.3f, 200.7f, 600f, 400f), new UixRect(33.6f, 512.25f, 640f, 480f) })
+        {
+            UixRect[] tabs = UixMainMenuLayout.WorldTabs(dialog, 4, scale);
+            Assert.Equal(4, tabs.Length);
+            foreach (UixRect t in tabs)
+            {
+                Assert.True(Whole(t.X) && Whole(t.Y) && Whole(t.Width) && Whole(t.Height), $"tab {t} not on whole px at scale {scale}");
+                Assert.Equal(width, t.Width);
+                Assert.Equal(tabs[0].Y, t.Y);
+                Assert.Equal(tabs[0].Height, t.Height);
+            }
+            for (int i = 1; i < tabs.Length; i++)
+            {
+                Assert.Equal(spacing, tabs[i].X - tabs[i - 1].Right);
+                Assert.Equal(width + spacing, tabs[i].X - tabs[i - 1].X);
+            }
+
+            UixRect strip = UixMainMenuLayout.WorldTabStrip(tabs, scale);
+            Assert.True(Whole(strip.X) && Whole(strip.Y) && Whole(strip.Width) && Whole(strip.Height), $"strip {strip} not on whole px");
+            float pad = UixPixel.RoundHalfUp(4f * scale);
+            Assert.Equal(UixMainMenuLayout.Union(tabs).Inflate(pad), strip);
+        }
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(-1f)]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    [InlineData(float.NegativeInfinity)]
+    public void WorldTabs_AndStrip_NonFiniteScale_TreatedAsOne(float scale)
+    {
+        UixRect[] tabs = UixMainMenuLayout.WorldTabs(Dialog, 3, scale);
+        Assert.Equal(UixMainMenuLayout.WorldTabs(Dialog, 3, 1f), tabs);
+        Assert.Equal(UixMainMenuLayout.WorldTabStrip(tabs, 1f), UixMainMenuLayout.WorldTabStrip(tabs, scale));
+    }
+
     [Theory]
     [InlineData(0f)]
     [InlineData(-1f)]
@@ -1056,15 +1102,82 @@ public class UixMainMenuScreenLayoutTests
     public void Compute_Buttons_LeftColumn_GapApart_CentredOnWindow(float w, float h, float s, int count)
     {
         UixMainMenuScreen m = Compute(w, h, s, count);
-        float stack = count * Md * s + (count - 1) * 10f * s;
+        // R13: button height and gap rounded each, stacked by the whole-px pitch; column edges snapped (R2).
+        float bh = UixPixel.RoundHalfUp(Md * s);
+        float gap = UixPixel.RoundHalfUp(10f * s);
+        float stack = count * bh + (count - 1) * gap;
         float latest = m.Bar.Y - 16f * s - stack;
+        float x = UixPixel.RoundHalfUp(24f * s);
+        float width = UixPixel.RoundHalfUp(Sidebar * s - 24f * s) - x;
         Assert.Equal(count, m.Buttons.Length);
         for (int i = 0; i < count; i++)
         {
-            NearRect(new UixRect(24f * s, m.Buttons[0].Y + i * (Md + 10f) * s, (Sidebar - 48f) * s, Md * s), m.Buttons[i], $"button {i}");
+            NearRect(new UixRect(x, m.Buttons[0].Y + i * (bh + gap), width, bh), m.Buttons[i], $"button {i}");
         }
-        // Centred on the window (not on the space above the bar), kept clear of the bar, never above Top.
-        Near(Math.Max(24f * s, Math.Min(h / 2f - stack / 2f, latest)), m.Buttons[0].Y, "buttons top");
+        // Centred on the window (not on the space above the bar), kept clear of the bar, never above Top; the top snapped.
+        Near(UixPixel.RoundHalfUp(Math.Max(24f * s, Math.Min(h / 2f - stack / 2f, latest))), m.Buttons[0].Y, "buttons top");
+        // Every gap between two buttons is the same whole-px gap.
+        for (int i = 1; i < count; i++)
+        {
+            Near(gap, m.Buttons[i].Y - m.Buttons[i - 1].Bottom, $"gap {i}");
+        }
+    }
+
+    // ---------- R13 button stack at fractional GUI scales ----------
+
+    private static bool Whole(float v) => float.IsFinite(v) && v == MathF.Floor(v);
+
+    [Theory]
+    [InlineData(1.125f, 50f, 61f)] // R(49.5) = 50, R(11.25) = 11
+    [InlineData(1.25f, 55f, 68f)] // 55, R(12.5) = 13
+    [InlineData(1.375f, 61f, 75f)] // R(60.5) = 61, R(13.75) = 14
+    public void Compute_Buttons_FractionalScale_EqualPitch_WholePx(float s, float height, float pitch)
+    {
+        foreach ((float w, float h) in new[] { (1280f, 720f), (1920f, 1080f), (1366f, 768f), (2560f, 1440f), (1105f, 721f) })
+        {
+            foreach (int count in new[] { 4, 5, 6 })
+            {
+                UixMainMenuScreen m = Compute(w, h, s, count);
+                Assert.Equal(count, m.Buttons.Length);
+                foreach (UixRect b in m.Buttons)
+                {
+                    Assert.True(Whole(b.X) && Whole(b.Y) && Whole(b.Width) && Whole(b.Height), $"button {b} not on whole px at {w}x{h} s{s}");
+                    Assert.Equal(height, b.Height);
+                    Assert.Equal(m.Buttons[0].X, b.X);
+                    Assert.Equal(m.Buttons[0].Width, b.Width);
+                }
+                for (int i = 1; i < count; i++)
+                {
+                    Assert.Equal(pitch, m.Buttons[i].Y - m.Buttons[i - 1].Y);
+                    Assert.Equal(pitch - height, m.Buttons[i].Y - m.Buttons[i - 1].Bottom);
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void Compute_Buttons_Scale1125_ExactRects()
+    {
+        // 1920 x 1080, 5 buttons at 1.125: h 50, gap 11, stack 5 x 50 + 4 x 11 = 294, centred: 540 - 147 = 393. Column x R(27) = 27,
+        // right edge R(303 x 1.125 - 27) = R(313.875) = 314 -> width 287.
+        UixMainMenuScreen m = Compute(1920f, 1080f, 1.125f, 5);
+        Assert.Equal(
+            new[] { 393f, 454f, 515f, 576f, 637f }.Select(y => new UixRect(27f, y, 287f, 50f)).ToArray(),
+            m.Buttons);
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(-1f)]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    [InlineData(float.NegativeInfinity)]
+    public void Compute_InvalidScale_ButtonsAsAtScaleOne(float s)
+    {
+        UixMainMenuScreen bad = UixMainMenuScreenLayout.Compute(1920f, 1080f, s, Sidebar, 5, Md, Aspect);
+        UixMainMenuScreen one = UixMainMenuScreenLayout.Compute(1920f, 1080f, 1f, Sidebar, 5, Md, Aspect);
+        Assert.Equal(one.Buttons, bad.Buttons);
+        Assert.Equal(one.Bar, bad.Bar);
     }
 
     [Theory]

@@ -230,7 +230,7 @@ internal static class UixMachineDialogs
         int lines = text.QuantityTextLines;
         if (UixMachineGauges.FirepitOutputTextShrinks(lines))
         {
-            text.Bounds.fixedOffsetY = UixMachineGauges.FirepitOutputTextOffsetY(lines, text.Font.GetFontExtents().Height / RuntimeEnv.GUIScale);
+            text.Bounds.fixedOffsetY = UixMachineGauges.FirepitOutputTextOffsetY(lines, text.Font.GetFontExtents().Height / UixPixel.SafeScale(RuntimeEnv.GUIScale));
             text.Font.WithFontSize(theme.Typography.Sizes.Xs);
             text.RecomposeText();
         }

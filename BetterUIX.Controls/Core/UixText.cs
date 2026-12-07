@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Theme;
 using Cairo;
 using Vintagestory.API.Client;
@@ -246,7 +247,11 @@ public sealed class UixTextTexture : IDisposable
         }
     }
 
-    /// <summary>Draws the texture with its top-left at (x, y) render pixels, tinted by <paramref name="color"/>.</summary>
+    /// <summary>
+    /// Draws the texture with its top-left at (x, y) render pixels, tinted by <paramref name="color"/>. The position is
+    /// rounded half up (<see cref="UixPixel.RoundHalfUp(float)"/>, STYLE-GUIDE R1 / R6, App. A D1), so a label moving with its
+    /// frame by n whole pixels moves exactly n.
+    /// </summary>
     public void Render(float x, float y, UixColor color, float z = 50f)
     {
         if (texture is null || texture.TextureId == 0 || color.A <= 0f)
@@ -257,7 +262,7 @@ public sealed class UixTextTexture : IDisposable
         UixColor p = color.Premultiplied();
         capi.Render.Render2DTexturePremultipliedAlpha(
             texture.TextureId,
-            MathF.Round(x), MathF.Round(y), texture.Width, texture.Height, z,
+            UixPixel.RoundHalfUp(x), UixPixel.RoundHalfUp(y), texture.Width, texture.Height, z,
             new Vec4f(p.R, p.G, p.B, p.A));
     }
 
@@ -267,7 +272,7 @@ public sealed class UixTextTexture : IDisposable
     /// </summary>
     public void RenderScaled(float x, float y, UixColor color, float z, float scale)
     {
-        if (MathF.Abs(scale - 1f) < 0.0005f)
+        if (UixPixel.IsAtRest(scale))
         {
             Render(x, y, color, z);
             return;

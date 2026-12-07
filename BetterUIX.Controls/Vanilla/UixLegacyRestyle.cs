@@ -39,7 +39,7 @@ public static class UixLegacyScrollbarLayout
     public static UixLegacyScrollbarGeometry Compute(UixRect inner, float handlePosition, float handleHeight, float hover, bool compact,
         float scale)
     {
-        float s = scale > 0f && float.IsFinite(scale) ? scale : 1f;
+        float s = UixPixel.SafeScale(scale);
         float innerW = Math.Max(0f, Finite(inner.Width));
         float innerH = Math.Max(0f, Finite(inner.Height));
         float width = Math.Min(innerW, ThumbWidth(compact, hover) * s);
@@ -214,10 +214,4 @@ internal static class UixLegacyMath
 
     /// <summary><paramref name="v"/> when finite, else 0.</summary>
     public static float Finite(float v) => float.IsFinite(v) ? v : 0f;
-
-    /// <summary>
-    /// Rounds half up (<c>floor(v + 0.5)</c>) like the playground's JS <c>Math.round</c>; <see cref="MathF.Round(float)"/> rounds
-    /// half to even, which makes pixel-snapped positions alternate by 1 px (uneven ticks, text jumping inside a shaking toast).
-    /// </summary>
-    public static float RoundHalfUp(float v) => MathF.Floor(v + 0.5f);
 }

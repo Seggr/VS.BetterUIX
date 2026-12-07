@@ -10,6 +10,8 @@
 //   BM_TEXT    -> UixBetterModsText          (BetterMods strings BetterUIX matches on; verbatim)
 // BM_MOCK is playground-only. The functions below are ports for BetterUIX.Controls (public, Harmony-free, unit-testable).
 
+import { safeScale } from './pixel.js';
+
 export const BM_POPUP = {
   titleHeight: 34,
   titleGap: 10,
@@ -144,7 +146,7 @@ export const BM_MOCK = {
 /** Widest a BetterMods popup's content may be (unscaled): the window minus dialogBase's padding and BetterMods' margins. */
 export function popupMaxWidth(windowW, scale = 1) {
   const P = BM_POPUP;
-  const s = scale > 0.01 ? scale : 1;
+  const s = safeScale(scale);
   return windowW / s - 2 * P.dialogPadding - 2 * P.windowMargin;
 }
 
@@ -163,7 +165,7 @@ export function confirmDialogWidth(windowW, scale, buttonRowWidth) {
 /** GuiScreenProfileMismatch's content width: half the window (at least 400) + 40, capped by the window. */
 export function mismatchDialogWidth(windowW, scale = 1) {
   const P = BM_POPUP;
-  const s = scale > 0.01 ? scale : 1;
+  const s = safeScale(scale);
   const minW = P.minBodyWidth + P.scrollbarGutter;
   return Math.max(minW, Math.min(Math.max(P.mismatchMinWidth, windowW * P.mismatchWidthFactor) / s + P.mismatchExtraWidth, popupMaxWidth(windowW, scale)));
 }
@@ -181,7 +183,7 @@ export function popupBodyWidth(dialogW) {
 /** Tallest the scrolling body may get before it scrolls (confirm and mismatch share it). */
 export function popupBodyMaxHeight(windowH, scale = 1) {
   const P = BM_POPUP;
-  const s = scale > 0.01 ? scale : 1;
+  const s = safeScale(scale);
   const maxContent = Math.max(P.minWindowHeight, windowH) / s - P.heightReserve;
   return Math.max(P.minBodyHeight, maxContent - (P.titleHeight + P.titleGap + P.buttonGap + P.buttonRowHeight));
 }
@@ -301,7 +303,7 @@ export function mismatchButtons(p) {
 /** GuiScreenConfigEditor's content size (unscaled). */
 export function editorSize(windowW, windowH, scale = 1) {
   const E = BM_EDITOR;
-  const s = scale > 0.01 ? scale : 1;
+  const s = safeScale(scale);
   const maxW = popupMaxWidth(windowW, scale);
   const width = Math.max(Math.min(E.minWidth, maxW), Math.min(E.preferredWidth, maxW));
   const contentHeight = Math.min(E.maxContentHeight, Math.max(E.minContentHeight, Math.max(BM_POPUP.minWindowHeight, windowH) / s - BM_POPUP.heightReserve));
@@ -331,7 +333,7 @@ export function rangeLine(min, max) {
 /** GuiScreenModDbBrowser.Rebuild: content size (unscaled) and the screen rect it is centred in right of the sidebar. */
 export function browserLayout(windowW, windowH, scale = 1, sidebarShown = true) {
   const B = BM_BROWSER;
-  const s = scale > 0.01 ? scale : 1;
+  const s = safeScale(scale);
   const sidebar = sidebarShown ? B.sidebarWidth * s : 0;
   const clearLeft = sidebarShown ? sidebar + B.sidebarGap * s : B.windowMargin * s;
   const availPx = windowW - clearLeft - B.windowMargin * s;

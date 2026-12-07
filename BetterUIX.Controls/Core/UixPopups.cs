@@ -275,10 +275,10 @@ public static class UixScissor
             return;
         }
         ElementBounds top = render.ScissorStack.Peek();
-        int x = (int)Math.Round(top.renderX);
-        int y = (int)Math.Round(top.renderY);
-        int w = Math.Max(0, (int)Math.Round(top.InnerWidth));
-        int h = Math.Max(0, (int)Math.Round(top.InnerHeight));
+        int x = (int)UixPixel.RoundHalfUp(top.renderX);
+        int y = (int)UixPixel.RoundHalfUp(top.renderY);
+        int w = Math.Max(0, (int)UixPixel.RoundHalfUp(top.InnerWidth));
+        int h = Math.Max(0, (int)UixPixel.RoundHalfUp(top.InnerHeight));
         render.GlScissor(x, render.FrameHeight - y - h, w, h);
         render.GlScissorFlag(true);
     }

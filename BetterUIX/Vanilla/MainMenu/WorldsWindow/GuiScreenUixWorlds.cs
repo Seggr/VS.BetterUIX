@@ -307,7 +307,7 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
 
     private void ComposeWindow(UixTheme theme)
     {
-        float scale = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+        float scale = MainMenuUi.GuiScale;
         int screenW = ScreenManager.GamePlatform.WindowSize.Width;
         int screenH = ScreenManager.GamePlatform.WindowSize.Height;
         float sidebar = MainMenuLeftPatch.SidebarWidth > 0f ? MainMenuLeftPatch.SidebarWidth : 303f * scale;
@@ -1458,7 +1458,7 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
         float cardH = y + bh + pad;
         float titleBarH = UixDialogShellLayout.TitleBarHeight;
         var scrim = new UixRect(0f, titleBarH, w, Math.Max(0f, h - titleBarH));
-        var card = new UixRect(MathF.Round((w - cardW) / 2f), MathF.Round(Math.Max(scrim.Y + 8f, scrim.Y + (scrim.Height - cardH) / 2f)), cardW, cardH);
+        var card = new UixRect(UixPixel.RoundHalfUp((w - cardW) / 2f), UixPixel.RoundHalfUp(Math.Max(scrim.Y + 8f, scrim.Y + (scrim.Height - cardH) / 2f)), cardW, cardH);
 
         GuiComposer c = ScreenManager.GuiComposers.Create(ModalComposerName, ElementBounds.Fixed(windowRect.X, windowRect.Y, w, h));
         c.AddInteractiveElement(new WorldsModalElement(Api, ElementBounds.Fixed(0, 0, w, h), scrim, card, title, glyph, blocks), "modal");
@@ -1675,7 +1675,7 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
         {
             return;
         }
-        float scale = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+        float scale = MainMenuUi.GuiScale;
         ElementBounds b = tipComposer.Bounds;
         float column = list?.ActionColumnLeft() ?? float.PositiveInfinity;
         (float x, float y) = UixWorldsTooltipLayout.Place(tipX / scale, tipY / scale, (float)b.fixedWidth, (float)b.fixedHeight,
@@ -1941,7 +1941,7 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
 
     private bool SizeChanged()
     {
-        float scale = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+        float scale = MainMenuUi.GuiScale;
         float sidebar = MainMenuLeftPatch.SidebarWidth > 0f ? MainMenuLeftPatch.SidebarWidth : 303f * scale;
         return scale != composedScale || ScreenManager.GamePlatform.WindowSize.Width != composedWidth
             || ScreenManager.GamePlatform.WindowSize.Height != composedHeight || Math.Abs(sidebar - composedSidebar) > 0.5f;

@@ -129,7 +129,7 @@ public static class UixChatLayout
     /// </summary>
     public static UixRect Chip(UixRect chrome, float labelWidth, float chipLane, float scale)
     {
-        float s = float.IsNaN(scale) || scale <= 0f ? 1f : scale;
+        float s = UixPixel.SafeScale(scale);
         float label = NonNegative(labelWidth);
         float lane = NonNegative(chipLane) * s;
         float height = MathF.Min(ChipHeight * s, chrome.Height);
@@ -214,7 +214,7 @@ public static class UixChatLayout
     /// <summary>The unread dot of a tab (render pixels): <see cref="UnreadDotSize"/> square, <see cref="UnreadDotInset"/> from the top-right.</summary>
     public static UixRect UnreadDot(UixRect tab, float scale)
     {
-        float s = float.IsNaN(scale) || scale <= 0f ? 1f : scale;
+        float s = UixPixel.SafeScale(scale);
         float size = UnreadDotSize * s;
         return new UixRect(tab.Right - (UnreadDotInset * s) - size, tab.Y + UnreadDotInset * s, size, size);
     }

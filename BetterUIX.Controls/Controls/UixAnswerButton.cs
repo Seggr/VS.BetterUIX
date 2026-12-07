@@ -132,14 +132,14 @@ public class UixAnswerButton : UixElement
             runtime.Shapes.Draw(chip.ToShapeStyle(capRect, theme, scale), ZDepth);
             if (!number.IsEmpty)
             {
-                number.Render(MathF.Round(capRect.CenterX - number.Width * 0.5f), MathF.Round(capRect.CenterY - number.Height * 0.5f),
+                number.Render(UixPixel.RoundHalfUp(capRect.CenterX - number.Width * 0.5f), UixPixel.RoundHalfUp(capRect.CenterY - number.Height * 0.5f),
                     theme.Colors.Text.MultiplyAlpha(opacity), ZDepth);
             }
         }
         if (!label.IsEmpty)
         {
             UixColor color = (Muted ? theme.Colors.TextMuted : visual.TextColor).MultiplyAlpha(opacity);
-            label.Render(MathF.Round(textBox.X * scale), MathF.Round(textBox.Y * scale), color, ZDepth);
+            label.Render(UixPixel.RoundHalfUp(textBox.X * scale), UixPixel.RoundHalfUp(textBox.Y * scale), color, ZDepth);
         }
     }
 

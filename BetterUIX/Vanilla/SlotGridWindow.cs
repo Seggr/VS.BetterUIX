@@ -111,7 +111,7 @@ internal sealed class SlotGridResizer
 
     private bool Immersive => capi.Settings.Bool["immersiveMouseMode"];
 
-    private static float Scale => RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+    private static float Scale => UixPixel.SafeScale(RuntimeEnv.GUIScale);
 
     /// <summary>Starts dragging <paramref name="handle"/> at the given (absolute) mouse position.</summary>
     public void Begin(UixResizeHandle handle, int mouseX, int mouseY)
@@ -256,7 +256,7 @@ internal sealed class UixResizeGrip : GuiElement
 
     private UixResizeHandle HandleAt(int x, int y)
     {
-        float s = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+        float s = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         (float w, float h) = WindowSize;
         return UixSlotGridDialogLayout.HitTest(w, h, (float)((x - Bounds.absX) / s), (float)((y - Bounds.absY) / s));
     }
@@ -318,7 +318,7 @@ internal sealed class UixResizeGrip : GuiElement
         float h = Math.Clamp(hover.Value, 0f, 1f);
         UixColor color = UixColor.Lerp(theme.Colors.TextMuted.MultiplyAlpha(0.55f), theme.Colors.Text, h);
 
-        float s = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+        float s = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         (float windowWidth, float windowHeight) = WindowSize;
         UixRect grip = UixSlotGridDialogLayout.GripRect(windowWidth, windowHeight);
         DrawDots(runtime, (float)Bounds.renderX + grip.Right * s, (float)Bounds.renderY + grip.Bottom * s, s, color, composer.zDepth);
@@ -330,13 +330,13 @@ internal sealed class UixResizeGrip : GuiElement
     /// </summary>
     internal static void DrawDots(UixRuntime runtime, float right, float bottom, float s, UixColor color, float z)
     {
-        float dot = MathF.Max(1f, MathF.Round(DotSize * s));
+        float dot = UixPixel.Line(DotSize, s);
         // A triangle of 3 + 2 + 1 dots in the corner.
         for (int a = 0; a < 3; a++)
         {
             for (int b = 0; a + b < 3; b++)
             {
-                var r = new UixRect(MathF.Round(right - dot - a * DotStep * s), MathF.Round(bottom - dot - b * DotStep * s), dot, dot);
+                var r = new UixRect(UixPixel.RoundHalfUp(right - dot - a * DotStep * s), UixPixel.RoundHalfUp(bottom - dot - b * DotStep * s), dot, dot);
                 runtime.Shapes.Draw(UixShapeStyle.Solid(r, color, dot * 0.5f), z);
             }
         }

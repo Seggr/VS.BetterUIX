@@ -115,7 +115,7 @@ internal static class UixChatDialog
                 max = MathF.Max(max, UixTextTexture.Measure(tab.Name, chipFont).Width);
             }
         }
-        float scale = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         return UixChatLayout.ChipLane(max / scale, inputWidth);
     }
 

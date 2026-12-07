@@ -74,7 +74,7 @@ public sealed class UixCheckerTexture : IDisposable
         }
         float a = Math.Clamp(opacity, 0f, 1f);
         capi.Render.Render2DTexturePremultipliedAlpha(
-            texture.TextureId, MathF.Round(x), MathF.Round(y), texture.Width, texture.Height, z, new Vec4f(a, a, a, a));
+            texture.TextureId, UixPixel.RoundHalfUp(x), UixPixel.RoundHalfUp(y), texture.Width, texture.Height, z, new Vec4f(a, a, a, a));
     }
 
     /// <summary>Appends a rounded rectangle path.</summary>
@@ -144,7 +144,7 @@ public sealed class UixInlineBadge : IDisposable
         UixTheme theme = runtime.Theme;
         float scale = RuntimeEnvScale;
         float h = Height(scale);
-        var rect = new UixRect(MathF.Round(x), MathF.Round(centerY - h * 0.5f), Width(theme, scale), h);
+        var rect = new UixRect(UixPixel.RoundHalfUp(x), UixPixel.RoundHalfUp(centerY - h * 0.5f), Width(theme, scale), h);
         // The registered badge class (cached per theme; honours restyled badge classes).
         UixVisual v = UixStyleRegistry.Resolve(styleClass, theme).Normal;
         runtime.Shapes.Draw(v.ToShapeStyle(rect, theme, scale) with { Opacity = v.Opacity * opacity }, z);

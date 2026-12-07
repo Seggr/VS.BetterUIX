@@ -50,6 +50,7 @@
 
 import * as C from './color.js';
 import { SLOT_STYLE, slotTintColor } from './inventory.js';
+import { line, roundHalfUp, safeScale, stack, stackStart, stackTotal } from './pixel.js';
 
 export const DIALOG_SHELL = {
   padding: 10,
@@ -943,8 +944,8 @@ export function statbarTickCount(min, max, interval) {
 /** UixStatbarLayout.TickRects (scale 1): one line at inner.w * i / count for i = 1 .. count - 1. */
 export function statbarTickRects(inner, count) {
   if (count < 2 || !(inner.w > 0) || !(inner.h > 0)) return [];
-  const w = Math.max(1, Math.round(HUD_STATBAR.tickWidth));
-  return Array.from({ length: count - 1 }, (_, k) => rect(Math.round(inner.x + (inner.w * (k + 1)) / count - w / 2), inner.y, w, inner.h));
+  const w = line(HUD_STATBAR.tickWidth, 1);
+  return Array.from({ length: count - 1 }, (_, k) => rect(roundHalfUp(inner.x + (inner.w * (k + 1)) / count - w / 2), inner.y, w, inner.h));
 }
 
 /** UixStatbarLayout.GhostFraction. */
@@ -1031,8 +1032,8 @@ export function nutritionFraction(level, max) {
 /** UixNutritionBarLayout.Strip: under the satiety bar, flush, same x / width, max(minThickness, round(thickness * scale)) tall. */
 export function nutritionStrip(bar, scale = 1) {
   const N = NUTRITION_BAR;
-  const s = Number.isFinite(scale) && scale > 0 ? scale : 1;
-  return rect(bar.x, bar.y + bar.h + N.gap * s, Number.isFinite(bar.w) ? Math.max(0, bar.w) : 0, Math.max(N.minThickness, Math.round(N.thickness * s)));
+  const s = safeScale(scale);
+  return rect(bar.x, bar.y + bar.h + N.gap * s, Number.isFinite(bar.w) ? Math.max(0, bar.w) : 0, Math.max(N.minThickness, roundHalfUp(N.thickness * s)));
 }
 
 /**
@@ -1046,7 +1047,7 @@ export function nutritionSegments(strip, levels, max, rtl = false) {
   const out = [];
   for (let i = 0; i < n; i++) {
     sum += nutritionFraction(levels[i] ?? 0, max);
-    const end = Math.round(strip.w * sum / n);
+    const end = roundHalfUp(strip.w * sum / n);
     out.push(rect(rtl ? strip.x + strip.w - end : strip.x + start, strip.y, end - start, strip.h));
     start = end;
   }
@@ -1121,14 +1122,14 @@ export function ingameErrorGeometry(lane, textWidth, textHeight) {
   const th = Math.max(0, fin(textHeight));
   const width = Math.min(Math.max(0, lane.w), tw + 2 * E.paddingX + E.iconSize + E.iconGap);
   const height = Math.max(E.minHeight, th + 2 * E.paddingY);
-  const toast = rect(Math.round(lane.x + (lane.w - width) / 2), Math.round(lane.y + (lane.h - height) / 2), Math.round(width), Math.round(height));
+  const toast = rect(roundHalfUp(lane.x + (lane.w - width) / 2), roundHalfUp(lane.y + (lane.h - height) / 2), roundHalfUp(width), roundHalfUp(height));
   const cy = toast.y + toast.h / 2;
   return {
     toast,
     iconCenterX: toast.x + E.paddingX + E.iconSize / 2,
     iconCenterY: cy,
-    textX: Math.round(toast.x + E.paddingX + E.iconSize + E.iconGap),
-    textY: Math.round(cy - th / 2),
+    textX: roundHalfUp(toast.x + E.paddingX + E.iconSize + E.iconGap),
+    textY: roundHalfUp(cy - th / 2),
   };
 }
 
@@ -1145,11 +1146,11 @@ export const discoveryCenteredX = () => (INGAME_DISCOVERY.vanillaBoxWidth - INGA
 export function discoveryRules(centerX, centerY, textWidth) {
   const D = INGAME_DISCOVERY;
   const half = Math.max(0, fin(textWidth)) / 2;
-  const h = Math.max(1, Math.round(D.ruleThickness));
-  const y = Math.round(centerY - h / 2);
+  const h = line(D.ruleThickness, 1);
+  const y = roundHalfUp(centerY - h / 2);
   return {
-    left: rect(Math.round(centerX - half - D.ruleGap - D.ruleWidth), y, D.ruleWidth, h),
-    right: rect(Math.round(centerX + half + D.ruleGap), y, D.ruleWidth, h),
+    left: rect(roundHalfUp(centerX - half - D.ruleGap - D.ruleWidth), y, D.ruleWidth, h),
+    right: rect(roundHalfUp(centerX + half + D.ruleGap), y, D.ruleWidth, h),
   };
 }
 
@@ -1367,7 +1368,7 @@ export const deathOffsetY = (availableHeight, cardHeight) => (Number.isFinite(av
 /** UixDeathScreenLayout.Compute: { width, height, offsetY, title, countdown, buttons: [{ action, rect }] } (frame in render px). */
 export function deathScreenLayout(actions, titleHeight, countdownHeight, buttonHeight, frameWidth, frameHeight, guiScale = 1) {
   const S = DEATH_SCREEN;
-  const scale = Number.isFinite(guiScale) && guiScale > 0 ? guiScale : 1;
+  const scale = safeScale(guiScale);
   const cleanH = (v) => (Number.isFinite(v) ? Math.max(0, v) : 0);
   const width = deathCardWidth(frameWidth / scale);
   const content = Math.max(0, width - 2 * S.padding);
@@ -2225,7 +2226,7 @@ export function traderGoodsLayout(columns, rows, controlHeight, lineHeight, noti
   const column = (columnX) => {
     const well = traderGridWell(cols, rws);
     const cart = traderGridWell(cols, 1);
-    const x = columnX + Math.round((half - well.w) / 2);
+    const x = columnX + roundHalfUp((half - well.w) / 2);
     const textW = columnX + half - x;
     const heading = rect(x, nh + T.sectionGap, textW, lh);
     const gridWell = rect(x, bottom(heading) + T.labelGap, well.w, well.h);
@@ -2256,7 +2257,7 @@ export function traderAuctionsLayout(hasSearch, paneHeight, controlHeight, minLa
   const g = { hasSearch, search: none, minLabel: none, minInput: none, minCurrency: none, maxLabel: none, maxInput: none, maxCurrency: none, reset: none };
   let listTop = 0;
   if (hasSearch) {
-    const cy = Math.round((ch - T.currencySize) / 2);
+    const cy = roundHalfUp((ch - T.currencySize) / 2);
     let x = w - ch;
     g.reset = rect(x, 0, ch, ch);
     x -= T.filterGap + T.currencySize; g.maxCurrency = rect(x, cy, T.currencySize, T.currencySize);
@@ -2547,7 +2548,7 @@ export function lootRandomizerLayout(controlHeight, closeWidth, saveWidth) {
   y += ch + T.footerGap;
   return {
     width: content + 2 * P, height: y + ch + P, well, grid, chances, close: rect(P, y, cw0, ch),
-    total: rect(P + Math.round((content - T.totalWidth) / 2), y, T.totalWidth, ch), save: rect(P + content - sw0, y, sw0, ch),
+    total: rect(P + roundHalfUp((content - T.totalWidth) / 2), y, T.totalWidth, ch), save: rect(P + content - sw0, y, sw0, ch),
   };
 }
 
@@ -2703,7 +2704,7 @@ export function jsonDialogAllowed(code) {
 /** UixJsonDialogLayout.LabelWidth: measured px / (GUI scale x multiplier) + labelExtra. */
 export function jsonLabelWidth(measuredPx, guiScale = 1, sizeMultiplier = 1) {
   const px0 = Number.isFinite(measuredPx) && measuredPx > 0 ? measuredPx : 0;
-  const gs = Number.isFinite(guiScale) && guiScale > 0 ? guiScale : 1;
+  const gs = safeScale(guiScale);
   const m = Number.isFinite(sizeMultiplier) && sizeMultiplier > 0 ? sizeMultiplier : 1;
   return px0 / (gs * m) + JSON_DIALOG.labelExtra;
 }
@@ -2792,7 +2793,7 @@ export function spawnerCells(x, y, count, labelWidth, labelHeight, controlHeight
   const labels = [];
   const inputs = [];
   for (let i = 0; i < count; i++) {
-    const cx = Math.round(x + i * (cell + S.cellGap));
+    const cx = roundHalfUp(x + i * (cell + S.cellGap));
     const field = Math.floor(Math.max(0, cell - lw - S.cellLabelGap));
     labels.push(rect(cx, y + (ch - lh) / 2, lw, lh));
     inputs.push(rect(cx + lw + S.cellLabelGap, y, field, ch));
@@ -2924,7 +2925,7 @@ export const creditsLineHeight = (kind) => (kind === 'heading' ? CREDITS_ROLL.he
 
 /** UixCreditsRoll.LineTops: top of every line ([{ kind, text }]) plus the content height last; SectionGap above every heading but the first. */
 export function creditsLineTops(lines, scale = 1) {
-  const s = Number.isFinite(scale) && scale > 0 ? scale : 1;
+  const s = safeScale(scale);
   const tops = [];
   let y = 0;
   lines.forEach((line, i) => {
@@ -2959,18 +2960,20 @@ export function creditsFadeAlpha(centerY, viewportHeight, fadeHeight) {
 
 /** UixMainMenuLayout.WorldTabs: count tabs inside a strip panel above the dialog (panel padding around them), never above y 0. */
 export function mainMenuWorldTabs(dialog, count, scale = 1) {
-  const s = Number.isFinite(scale) && scale > 0 ? scale : 1;
+  const s = safeScale(scale);
   const M = MAIN_MENU;
   const pad = M.worldTabStripPadding * s;
-  const y = Math.max(0, dialog.y - (M.worldTabDialogGap + M.worldTabStripPadding + M.worldTabHeight) * s - pad) + pad;
-  return Array.from({ length: Math.max(0, count) }, (_, i) => rect(dialog.x + (M.worldTabIndent + M.worldTabStripPadding + i * (M.worldTabWidth + M.worldTabSpacing)) * s, y, M.worldTabWidth * s, M.worldTabHeight * s));
+  // Top and bottom edges snapped (R2); tabs stacked by the whole-px pitch (R13: width and spacing rounded each).
+  const y = roundHalfUp(Math.max(0, dialog.y - (M.worldTabDialogGap + M.worldTabStripPadding + M.worldTabHeight) * s - pad) + pad);
+  const h = roundHalfUp(y + M.worldTabHeight * s) - y;
+  const row = stack(dialog.x + (M.worldTabIndent + M.worldTabStripPadding) * s, M.worldTabWidth, M.worldTabSpacing, s);
+  return Array.from({ length: Math.max(0, count) }, (_, i) => rect(stackStart(row, i), y, row.size, h));
 }
 
 /** UixMainMenuLayout.WorldTabStrip: the mainmenu.worldtabs panel, the tabs' bounding box grown by the strip padding. */
 export function mainMenuWorldTabStrip(tabs, scale = 1) {
   if (!tabs.length) return rect(0, 0, 0, 0);
-  const s = Number.isFinite(scale) && scale > 0 ? scale : 1;
-  const pad = MAIN_MENU.worldTabStripPadding * s;
+  const pad = roundHalfUp(MAIN_MENU.worldTabStripPadding * safeScale(scale));
   const x = Math.min(...tabs.map((t) => t.x));
   const y = Math.min(...tabs.map((t) => t.y));
   const r = Math.max(...tabs.map((t) => t.x + t.w));
@@ -2996,7 +2999,7 @@ export function mainMenuWorldTabStrip(tabs, scale = 1) {
  */
 export function mainMenuScreen(windowWidth, windowHeight, scale, sidebarWidth, count, buttonHeight, logoAspect) {
   const M = MAIN_MENU_SCREEN;
-  const s = Number.isFinite(scale) && scale > 0 ? scale : 1;
+  const s = safeScale(scale);
   const fin = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
   const W = fin(windowWidth);
   const H = fin(windowHeight);
@@ -3008,17 +3011,18 @@ export function mainMenuScreen(windowWidth, windowHeight, scale, sidebarWidth, c
   const barTop = H - barH;
   const bar = rect(0, barTop, W, barH);
 
-  // Left column: the buttons only.
-  const colW = Math.max(0, side - 2 * M.padding * s);
-  const x = M.padding * s;
+  // Left column: the buttons only, on whole device px (R13: button height and gap rounded each, then stacked by the whole-px
+  // pitch, so every gap is equal; R2 for the column's left and right edges).
+  const colLeft = roundHalfUp(M.padding * s);
+  const colW = Math.max(0, roundHalfUp(side - M.padding * s) - colLeft);
   const n = Math.max(0, count | 0);
-  const bh = fin(buttonHeight) * s;
-  const gap = M.buttonGap * s;
-  const stack = n === 0 ? 0 : n * bh + (n - 1) * gap;
-  // Vertically centred in the window; a window too short for that keeps the stack clear of the bar, then below top.
-  const latest = barTop - M.buttonsBarGap * s - stack;
-  const buttonsTop = Math.max(M.top * s, Math.min(H / 2 - stack / 2, latest));
-  const buttons = Array.from({ length: n }, (_, i) => rect(x, buttonsTop + i * (bh + gap), colW, bh));
+  const total = stackTotal(stack(0, fin(buttonHeight), M.buttonGap, s), n);
+  // Vertically centred in the window by the rounded total; a window too short for that keeps the stack clear of the bar, then
+  // below top.
+  const latest = barTop - M.buttonsBarGap * s - total;
+  const buttonsTop = Math.max(M.top * s, Math.min(H / 2 - total / 2, latest));
+  const column = stack(buttonsTop, fin(buttonHeight), M.buttonGap, s);
+  const buttons = Array.from({ length: n }, (_, i) => rect(colLeft, stackStart(column, i), colW, column.size));
 
   // Right: the credits column, from the window top to the bar.
   const cg = M.centerGap * s;

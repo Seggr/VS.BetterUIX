@@ -63,7 +63,7 @@ public static class UixTitleBarMovableLayout
     /// </summary>
     public static float SwitchUnit(float barHeight, float scale)
     {
-        float s = SanitizeScale(scale);
+        float s = UixPixel.SafeScale(scale);
         if (!float.IsFinite(barHeight) || barHeight <= 0f)
         {
             return s * MaxUnit;
@@ -82,7 +82,7 @@ public static class UixTitleBarMovableLayout
     public static UixTitleBarSwitchLayout Compute(float barWidth, float barHeight, UixRect closeRect, float labelWidth, float labelHeight,
         float titleLeft, float scale)
     {
-        float s = SanitizeScale(scale);
+        float s = UixPixel.SafeScale(scale);
         barWidth = Finite(barWidth);
         barHeight = Math.Max(0f, Finite(barHeight));
         labelWidth = Math.Max(0f, Finite(labelWidth));
@@ -199,6 +199,4 @@ public static class UixTitleBarMovableLayout
     private static bool Fits(double width, float maxWidth) => width <= maxWidth;
 
     private static float Finite(float value) => float.IsFinite(value) ? value : 0f;
-
-    private static float SanitizeScale(float scale) => float.IsFinite(scale) && scale > 0f ? scale : 1f;
 }

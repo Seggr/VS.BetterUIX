@@ -39,7 +39,7 @@ public sealed class UixNutritionBarRenderer : IDisposable
     public UixRect Draw(UixRuntime runtime, UixRect satietyBar, in UixNutritionLevels levels, bool rightToLeft, float z = 50f)
     {
         ArgumentNullException.ThrowIfNull(runtime);
-        float scale = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         UixRect strip = UixNutritionBarLayout.Strip(satietyBar, scale);
         if (!valid || strip != lastStrip || rightToLeft != lastRightToLeft || !levels.Equals(lastLevels))
         {
@@ -76,7 +76,7 @@ public sealed class UixNutritionBarRenderer : IDisposable
         ArgumentNullException.ThrowIfNull(capi);
         ArgumentNullException.ThrowIfNull(runtime);
         ArgumentNullException.ThrowIfNull(labels);
-        float scale = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         UixRect hover = UixNutritionBarLayout.HoverRect(strip, scale);
         int mx = capi.Input.MouseX;
         int my = capi.Input.MouseY;

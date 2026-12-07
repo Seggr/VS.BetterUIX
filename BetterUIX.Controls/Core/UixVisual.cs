@@ -61,21 +61,31 @@ public readonly record struct UixVisual
     /// <summary>Applies <see cref="OffsetY"/> (scaled) to a layout rectangle in render pixels.</summary>
     public UixRect Translate(UixRect layoutRect, float guiScale) => layoutRect.Offset(0f, OffsetY * guiScale);
 
-    /// <summary>Builds the SDF draw call for this visual over <paramref name="layoutRect"/> (render pixels).</summary>
+    /// <summary>
+    /// Builds the SDF draw call for this visual over <paramref name="layoutRect"/> (render pixels), pixel-snapped: the
+    /// translated rect is edge-snapped (STYLE-GUIDE R2, R4) and the border is <see cref="UixPixel.Line"/> wide (R3).
+    /// </summary>
     public UixShapeStyle ToShapeStyle(UixRect layoutRect, UixTheme theme, float guiScale)
+        => ToShapeStyle(layoutRect, theme, guiScale, 1f);
+
+    /// <summary>
+    /// <see cref="ToShapeStyle(UixRect, UixTheme, float)"/> for a shape drawn under a scale animation
+    /// (<paramref name="animScale"/>, 1 at rest; e.g. a popover opening from 0.96): the rect is snapped only at rest (R7).
+    /// </summary>
+    public UixShapeStyle ToShapeStyle(UixRect layoutRect, UixTheme theme, float guiScale, float animScale)
     {
         ArgumentNullException.ThrowIfNull(theme);
         UixShadowToken shadow = theme.Elevation.Sample(Elevation);
         UixColor shadowColor = theme.Colors.Shadow.WithAlpha(theme.Colors.Shadow.A * shadow.Alpha);
         return new UixShapeStyle
         {
-            Rect = Translate(layoutRect, guiScale),
+            Rect = UixPixel.Snap(Translate(layoutRect, guiScale), animScale),
             Radii = UixCornerRadii.All(Radius * guiScale),
             FillFrom = FillFrom,
             FillTo = FillTo,
             GradientAngleDegrees = GradientAngle,
             BorderColor = BorderColor,
-            BorderWidth = BorderWidth * guiScale,
+            BorderWidth = UixPixel.Line(BorderWidth, guiScale),
             ShadowColor = shadowColor,
             ShadowBlur = shadow.Blur * guiScale,
             ShadowOffsetX = 0f,
@@ -102,21 +112,32 @@ public static class UixFocusRing
     }
 
     /// <summary>Same as the theme overload, with an explicit ring colour (e.g. the error ring of an invalid input).</summary>
+    /// <remarks>
+    /// Pixel-snapped: the shape rect is edge-snapped (R2), the ring is <see cref="UixPixel.Line"/> wide (R3) and the gap is a
+    /// whole pixel count, so the ring's edges land on whole pixels at every GUI scale.
+    /// </remarks>
     public static UixShapeStyle Build(UixRect shapeRect, float radius, UixColor color, float guiScale, float strength)
     {
-        float grow = (Width + Offset) * guiScale;
+        float grow = Grow(guiScale);
         UixColor ring = color.MultiplyAlpha(Math.Clamp(strength, 0f, 1f));
         return new UixShapeStyle
         {
-            Rect = shapeRect.Inflate(grow),
+            Rect = UixPixel.Snap(shapeRect).Inflate(grow),
             Radii = UixCornerRadii.All(radius * guiScale + grow),
             FillFrom = UixColor.Transparent,
             FillTo = UixColor.Transparent,
             BorderColor = ring,
-            BorderWidth = Width * guiScale,
+            BorderWidth = UixPixel.Line(Width, guiScale),
             ShadowColor = UixColor.Transparent,
         };
     }
+
+    /// <summary>
+    /// How far the ring's outer edge lies outside the shape, in whole device px: the ring width
+    /// (<see cref="UixPixel.Line"/> of <see cref="Width"/>) plus the rounded <see cref="Offset"/> gap (R1, R3).
+    /// </summary>
+    public static float Grow(float guiScale)
+        => UixPixel.Line(Width, guiScale) + UixPixel.RoundHalfUp(Offset * guiScale);
 
     /// <summary>
     /// Turns a ring from <see cref="Build"/> into one around a chamfered shape whose corners are cut by
@@ -127,6 +148,6 @@ public static class UixFocusRing
         => ring with
         {
             Radii = default,
-            Cuts = UixCornerCuts.All(cut * guiScale).Offset((Width + Offset) * guiScale),
+            Cuts = UixCornerCuts.All(cut * guiScale).Offset(Grow(guiScale)),
         };
 }

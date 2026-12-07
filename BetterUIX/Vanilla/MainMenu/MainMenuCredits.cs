@@ -135,14 +135,12 @@ internal sealed class MainMenuCreditsRenderer : IDisposable
         }
     }
 
-    private static float GuiScale => ClientSettings.GUIScale > 0f ? ClientSettings.GUIScale : 1f;
-
     private void Draw(UixRect viewport)
     {
         // The lines are drawn with a fade tint: without the menu quad fix vanilla's menu renders every tinted texture black.
         MainMenuApiFixes.Ensure(api);
         UixTheme current = MainMenuHost.Theme;
-        float scale = GuiScale;
+        float scale = MainMenuUi.GuiScale;
         if (!ReferenceEquals(current, theme) || scale != topsScale)
         {
             DisposeTextures();
@@ -202,8 +200,8 @@ internal sealed class MainMenuCreditsRenderer : IDisposable
             }
             // Premultiplied texture: fade all four channels.
             tint.Set(alpha, alpha, alpha, alpha);
-            float x = MathF.Round(left + (width - texture.Width) / 2f);
-            float top = MathF.Round(top0 + y + (lineHeight - texture.Height) / 2f);
+            float x = UixPixel.RoundHalfUp(left + (width - texture.Width) / 2f);
+            float top = UixPixel.RoundHalfUp(top0 + y + (lineHeight - texture.Height) / 2f);
             api.Render.Render2DTexturePremultipliedAlpha(texture.TextureId, x, top, texture.Width, texture.Height, Z, tint);
         }
     }

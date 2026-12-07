@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Theme;
@@ -254,5 +256,77 @@ public class UixVisualTests
         UixShapeStyle ring = UixFocusRing.Build(new UixRect(10f, 10f, 100f, 40f), 6f, Theme, 2f, 0.5f);
         UixShapeStyle chamfered = UixFocusRing.Chamfer(ring, 10f, 2f);
         Assert.Equal(ring with { Radii = default, Cuts = chamfered.Cuts }, chamfered);
+    }
+
+    // ---------- Pixel snapping (STYLE-GUIDE R2 / R3 / R7, UixPixel) ----------
+
+    public static IEnumerable<object[]> Scales() =>
+        new[] { 1f, 1.125f, 1.25f, 1.375f, 1.5f, 2f }.Select(s => new object[] { s });
+
+    private static bool IsWhole(float v) => float.IsFinite(v) && v == MathF.Floor(v);
+
+    private static void AssertWholeRect(UixRect r)
+        => Assert.True(IsWhole(r.X) && IsWhole(r.Y) && IsWhole(r.Width) && IsWhole(r.Height), $"rect {r} is not on whole pixels");
+
+    private static UixVisual Fractional => new UixVisual { BorderWidth = 1.25f, Radius = 4f, OffsetY = 1f }.WithFill(UixColor.White);
+
+    private static readonly UixRect FractionalRect = new(10.3f, 20.6f, 100.4f, 40.2f);
+
+    [Theory]
+    [MemberData(nameof(Scales))]
+    public void ToShapeStyle_AtRest_SnapsRectAndRoundsBorder(float scale)
+    {
+        UixVisual v = Fractional;
+        UixShapeStyle s = v.ToShapeStyle(FractionalRect, Theme, scale);
+
+        AssertWholeRect(s.Rect);
+        Assert.Equal(UixPixel.Snap(v.Translate(FractionalRect, scale)), s.Rect);
+        Assert.Equal(UixPixel.Line(1.25f, scale), s.BorderWidth);
+        Assert.True(IsWhole(s.BorderWidth) && s.BorderWidth >= 1f);
+        Assert.Equal(s, v.ToShapeStyle(FractionalRect, Theme, scale, 1f));
+        Assert.Equal(s, v.ToShapeStyle(FractionalRect, Theme, scale, 1.0004f));
+    }
+
+    [Theory]
+    [MemberData(nameof(Scales))]
+    public void ToShapeStyle_Animating_RectNotSnapped(float scale)
+    {
+        UixVisual v = Fractional;
+        UixShapeStyle s = v.ToShapeStyle(FractionalRect, Theme, scale, 0.96f);
+
+        Assert.Equal(v.Translate(FractionalRect, scale), s.Rect);
+        // Only the rect waits for rest; the line width is still whole pixels.
+        Assert.Equal(UixPixel.Line(1.25f, scale), s.BorderWidth);
+    }
+
+    [Fact]
+    public void ToShapeStyle_NoBorder_StaysBorderless()
+    {
+        UixShapeStyle s = (Fractional with { BorderWidth = 0f }).ToShapeStyle(FractionalRect, Theme, 1.375f);
+        Assert.Equal(0f, s.BorderWidth);
+    }
+
+    [Theory]
+    [InlineData(1f, 4f)] // 2 + R(2)
+    [InlineData(1.125f, 4f)] // R(2.25) + R(2.25)
+    [InlineData(1.25f, 6f)] // R(2.5) + R(2.5), half up
+    [InlineData(1.375f, 6f)] // R(2.75) + R(2.75)
+    [InlineData(1.5f, 6f)]
+    [InlineData(2f, 8f)]
+    public void FocusRing_Grow_WholePixelsPerScale(float scale, float expected)
+    {
+        Assert.Equal(expected, UixFocusRing.Grow(scale));
+        Assert.Equal(UixPixel.Line(UixFocusRing.Width, scale) + UixPixel.RoundHalfUp(UixFocusRing.Offset * scale), UixFocusRing.Grow(scale));
+    }
+
+    [Theory]
+    [MemberData(nameof(Scales))]
+    public void FocusRing_Build_FractionalShape_RingOnWholePixels(float scale)
+    {
+        UixShapeStyle ring = UixFocusRing.Build(FractionalRect, 6f, Theme, scale, 1f);
+        AssertWholeRect(ring.Rect);
+        Assert.Equal(UixPixel.Snap(FractionalRect).Inflate(UixFocusRing.Grow(scale)), ring.Rect);
+        Assert.Equal(UixPixel.Line(UixFocusRing.Width, scale), ring.BorderWidth);
+        Assert.True(IsWhole(ring.BorderWidth));
     }
 }

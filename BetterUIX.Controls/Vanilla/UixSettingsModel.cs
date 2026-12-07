@@ -630,14 +630,14 @@ public static class UixSettingsWindowLayout
         {
             return null;
         }
-        double scale = double.IsFinite(guiScale) && guiScale > 0 ? guiScale : 1;
+        double scale = UixPixel.SafeScale(guiScale);
         (double x, double y) = UixWorldMapSizing.ClampPosition(absX / scale, absY / scale, width, height, screenWidth, screenHeight,
             ScreenMargin);
         if (!double.IsFinite(x) || !double.IsFinite(y))
         {
             return null;
         }
-        return ((int)Math.Round(x), (int)Math.Round(y));
+        return ((int)UixPixel.RoundHalfUp(x), (int)UixPixel.RoundHalfUp(y));
     }
 
     /// <summary>The window geometry for a screen size (unscaled), relative to the window's top-left.</summary>

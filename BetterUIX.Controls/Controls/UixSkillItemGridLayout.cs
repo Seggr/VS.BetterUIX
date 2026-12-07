@@ -1,4 +1,5 @@
 using System;
+using BetterUIX.Controls.Rendering;
 
 namespace BetterUIX.Controls.Controls;
 
@@ -66,7 +67,7 @@ public readonly record struct UixSkillItemGridLayout
     /// </summary>
     public int HoverIndex(double x, double y, double scale = 1.0)
     {
-        double s = double.IsFinite(scale) && scale > 0 ? scale : 1.0;
+        double s = UixPixel.SafeScale(scale);
         if (double.IsNaN(x) || double.IsNaN(y) || x < 0 || y < 0 || Columns == 0 || Rows == 0)
         {
             return -1;

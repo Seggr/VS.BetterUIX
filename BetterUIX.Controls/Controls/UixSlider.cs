@@ -511,7 +511,7 @@ public class UixSlider : UixElement
             }
             UixVisual thumb = visual with { Elevation = visual.Elevation + e };
             runtime.Shapes.Draw(
-                thumb.ToShapeStyle(new UixRect(cx - size * 0.5f, cy - size * 0.5f, size, size), theme, scale), ZDepth);
+                thumb.ToShapeStyle(new UixRect(cx - size * 0.5f, cy - size * 0.5f, size, size), theme, scale, dragScale[i].Value), ZDepth);
         }
 
         // Tooltips: slide up by 4px while fading in.
@@ -529,7 +529,7 @@ public class UixSlider : UixElement
             float h = tips[i].Height + 2f * padY;
             float cx = rect.X + ThumbCenterX(i, trackWidth);
             float bottom = cy - UixFormMetrics.SliderThumbSize * 0.5f * scale - UixFormMetrics.SliderTooltipGap * scale + slide;
-            var box = new UixRect(MathF.Round(cx - w * 0.5f), MathF.Round(bottom - h), w, h);
+            var box = new UixRect(UixPixel.RoundHalfUp(cx - w * 0.5f), UixPixel.RoundHalfUp(bottom - h), w, h);
             UixVisual tipVisual = new UixVisual
             {
                 BorderColor = c.Border,

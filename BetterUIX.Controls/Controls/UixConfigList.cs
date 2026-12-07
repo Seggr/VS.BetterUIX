@@ -193,7 +193,7 @@ public class UixConfigList : UixElement
                 }, ZDepth);
             }
             // border-top on every row.
-            runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(row.X, top, row.Width, Math.Max(1f, scale)),
+            runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(row.X, top, row.Width, UixPixel.Line(1f, scale)),
                 UixDataStyles.ConfigDivider(c), 0f) with { Opacity = opacity }, ZDepth);
 
             float block = labels[i].Height + descriptions[i].Height;

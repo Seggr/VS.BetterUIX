@@ -163,7 +163,7 @@ public static class UixVanillaControlLayout
         float u = Safe(unit, 1f);
         float w = Math.Max(0f, Safe(textWidth, 0f)) + 2f * SliderBubblePaddingX * u;
         float h = Math.Max(0f, Safe(textHeight, 0f)) + 2f * SliderBubblePaddingY * u;
-        return new UixRect(MathF.Round(thumbCenterX - w / 2f), MathF.Round(sliderTop - SliderBubbleGap * u - h), w, h);
+        return new UixRect(UixPixel.RoundHalfUp(thumbCenterX - w / 2f), UixPixel.RoundHalfUp(sliderTop - SliderBubbleGap * u - h), w, h);
     }
 
     private static float Safe(float value, float fallback) => float.IsFinite(value) ? value : fallback;

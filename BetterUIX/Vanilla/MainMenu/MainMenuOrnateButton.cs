@@ -70,12 +70,14 @@ internal sealed class MainMenuOrnateButton : GuiElementTextButton
         Bounds.CalcWorldBounds();
         DisposeTextures();
         UixTheme theme = MainMenuHost.Theme;
-        float scale = (float)RuntimeEnv.GUIScale > 0f ? (float)RuntimeEnv.GUIScale : 1f;
+        float scale = MainMenuUi.GuiScale;
         UixOrnateButtonMetrics metrics = UixOrnateButtonStyles.Metrics(UixMainMenuStyles.ButtonSize);
         UixOrnament ornament = UixOrnament.Create(UixMainMenuStyles.ButtonPalette, metrics, scale);
         UixStateStyles styles = UixStyleRegistry.Resolve(UixMainMenuStyles.ButtonClass, theme);
-        int width = Math.Max(1, (int)Math.Round(Bounds.OuterWidth));
-        int height = Math.Max(1, (int)Math.Round(Bounds.OuterHeight));
+        // The layout rect is already whole device px (UixMainMenuScreenLayout.Compute, R13 stack); rounding here only strips the
+        // float noise of the rect -> fixed (/ scale) -> render (* scale) round trip, it never moves an edge (R8: snap once).
+        int width = Math.Max(1, (int)UixPixel.RoundHalfUp(Bounds.OuterWidth));
+        int height = Math.Max(1, (int)UixPixel.RoundHalfUp(Bounds.OuterHeight));
         var rect = new UixRect(0f, 0f, width, height);
 
         float grow = ornament.GemSize * 0.5f + 2f;
@@ -132,8 +134,8 @@ internal sealed class MainMenuOrnateButton : GuiElementTextButton
         }
         full.SetupContext(ctx);
         double capHeight = -ctx.TextExtents("H").YBearing;
-        double x = UixOrnateButtonStyles.RoundHalfUp((float)(body.X + (body.Width - total) / 2.0));
-        double baseline = UixOrnateButtonStyles.RoundHalfUp((float)(body.Y + (body.Height + capHeight) / 2.0));
+        double x = UixPixel.RoundHalfUp((float)(body.X + (body.Width - total) / 2.0));
+        double baseline = UixPixel.RoundHalfUp((float)(body.Y + (body.Height + capHeight) / 2.0));
         float opacity = Math.Clamp(visual.Opacity, 0f, 1f);
         UixOrnatePalette palette = UixMainMenuStyles.ButtonPalette;
         DrawRuns(ctx, runs, advances, full, small, x, baseline - ornament.EmbossHighlightOffset, palette.InkHighlight.MultiplyAlpha(opacity));
@@ -168,7 +170,7 @@ internal sealed class MainMenuOrnateButton : GuiElementTextButton
         {
             return;
         }
-        api.Render.Render2DTexturePremultipliedAlpha(texture.TextureId, Math.Round(Bounds.renderX) - margin, Math.Round(Bounds.renderY) - margin,
+        api.Render.Render2DTexturePremultipliedAlpha(texture.TextureId, UixPixel.RoundHalfUp(Bounds.renderX) - margin, UixPixel.RoundHalfUp(Bounds.renderY) - margin,
             texture.Width, texture.Height);
     }
 
@@ -219,8 +221,8 @@ internal sealed class MainMenuLogoRenderer : IDisposable
     /// nothing for an empty rect.</summary>
     public void Render(UixRect rect, float z = 50f)
     {
-        int w = (int)Math.Round(rect.Width);
-        int h = (int)Math.Round(rect.Height);
+        int w = (int)UixPixel.RoundHalfUp(rect.Width);
+        int h = (int)UixPixel.RoundHalfUp(rect.Height);
         if (w <= 0 || h <= 0)
         {
             return;
@@ -237,7 +239,7 @@ internal sealed class MainMenuLogoRenderer : IDisposable
         {
             return;
         }
-        api.Render.Render2DTexturePremultipliedAlpha(texture.TextureId, Math.Round(rect.X), Math.Round(rect.Y), texture.Width, texture.Height, z);
+        api.Render.Render2DTexturePremultipliedAlpha(texture.TextureId, UixPixel.RoundHalfUp(rect.X), UixPixel.RoundHalfUp(rect.Y), texture.Width, texture.Height, z);
     }
 
     public void Dispose()

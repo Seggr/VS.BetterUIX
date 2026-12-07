@@ -373,7 +373,7 @@ public class UixTable : UixElement
         float headerH = UixDataMetrics.HeaderHeight * scale;
         float rowH = rowHeight * scale;
         float padX = UixDataMetrics.CellPaddingX(theme) * scale;
-        float line = Math.Max(1f, scale);
+        float line = UixPixel.Line(1f, scale);
 
         (int hoverHeader, int hoverRow) = Enabled && Interaction.IsHovered ? HitTest(api.Input.MouseX, api.Input.MouseY) : (-1, -1);
 
@@ -470,7 +470,7 @@ public class UixTable : UixElement
             {
                 float barH = UixDataMetrics.ProgressCellHeight * scale;
                 float w = Math.Max(Math.Min(UixDataMetrics.ProgressCellMinWidth * scale, width - 2f * padX), width - 2f * padX);
-                var track = new UixRect(left + padX, MathF.Round(cy - barH * 0.5f), Math.Max(0f, w), barH);
+                var track = new UixRect(left + padX, UixPixel.RoundHalfUp(cy - barH * 0.5f), Math.Max(0f, w), barH);
                 runtime.Shapes.Draw(UixFeedbackStyles.ProgressTrack(theme).ToShapeStyle(track, theme, scale) with { Opacity = opacity }, ZDepth);
                 float fill = track.Width * Math.Clamp(cell.Progress / 100f, 0f, 1f);
                 if (fill > 0.5f)

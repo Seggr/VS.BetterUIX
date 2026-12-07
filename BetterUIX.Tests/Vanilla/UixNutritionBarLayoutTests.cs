@@ -103,7 +103,7 @@ public class UixNutritionBarLayoutTests
     [Theory]
     [InlineData(1f, 3f)]
     [InlineData(2f, 6f)]
-    [InlineData(1.5f, 4f)] // MathF.Round(4.5) is banker's rounding -> 4
+    [InlineData(1.5f, 5f)] // R(4.5) rounds half up -> 5 (STYLE-GUIDE R1, UixPixel.RoundHalfUp)
     [InlineData(0.5f, 2f)] // round(1.5) -> 2
     [InlineData(0.4f, 2f)] // round(1.2) = 1 -> MinThickness 2
     [InlineData(0f, 3f)] // invalid scale counts as 1

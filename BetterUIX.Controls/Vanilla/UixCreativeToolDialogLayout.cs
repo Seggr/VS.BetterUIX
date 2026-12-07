@@ -357,7 +357,7 @@ public static class UixCreativeToolDialogLayout
             chances[i] = new UixRect(grid.X + i * SlotPitch, y, SlotSize, ch);
         }
         y += ch + FooterGap;
-        var total = new UixRect(P + MathF.Round((content - TotalWidth) * 0.5f), y, TotalWidth, ch);
+        var total = new UixRect(P + UixPixel.RoundHalfUp((content - TotalWidth) * 0.5f), y, TotalWidth, ch);
         return new UixLootRandomizerGeometry(content + 2f * P, y + ch + P, well, grid, chances, new UixRect(P, y, cw0, ch), total,
             new UixRect(P + content - sw0, y, sw0, ch));
     }

@@ -298,7 +298,7 @@ internal static class UixCreativeInventory
     public static float NavWidth(IReadOnlyList<UixTabItem> items, UixTheme theme)
     {
         CairoFont font = UixFonts.Create(theme.Typography, theme.Typography.Sizes.Base, theme.Typography.ButtonWeight);
-        float scale = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         float widest = 0f;
         foreach (UixTabItem item in items)
         {

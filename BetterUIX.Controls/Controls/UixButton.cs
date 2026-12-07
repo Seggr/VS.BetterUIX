@@ -82,7 +82,7 @@ public class UixButton : UixElement
 
     /// <summary>Icon edge in unscaled pixels for a button size (playground: 0.95 x the font size).</summary>
     public static float IconSize(UixButtonSize size, UixTheme theme)
-        => MathF.Round(UixButtonStyles.Metrics(size, theme).FontSize * 0.95f);
+        => UixPixel.RoundHalfUp(UixButtonStyles.Metrics(size, theme).FontSize * 0.95f);
 
     /// <summary>Unscaled auto width of a button with this label, icon and size. Main thread (Cairo).</summary>
     public static double MeasureWidth(string? text, UixIcon? icon, UixButtonSize size = UixButtonSize.Md, UixTheme? theme = null)
@@ -94,7 +94,7 @@ public class UixButton : UixElement
             return icon.HasValue ? metrics.Height : UixButtonStyles.AutoWidth(0f, metrics, metrics.Height);
         }
         CairoFont font = UixFonts.Create(theme.Typography, metrics.FontSize, theme.Typography.ButtonWeight);
-        float textWidth = (float)(font.GetTextExtents(text).Width / RuntimeEnv.GUIScale);
+        float textWidth = (float)(font.GetTextExtents(text).Width / UixPixel.SafeScale(RuntimeEnv.GUIScale));
         float iconPart = icon.HasValue ? IconSize(size, theme) + theme.Spacing.Get(2) : 0f;
         return UixButtonStyles.AutoWidth(textWidth + iconPart, metrics, metrics.Height);
     }
@@ -185,7 +185,7 @@ public class UixButton : UixElement
             return;
         }
         float iconPart = hasIcon ? iconTexture.Size + runtime.Theme.Spacing.Get(2) * GuiScale : 0f;
-        float x = MathF.Round(rect.X + (rect.Width - label.Width - iconPart) * 0.5f);
+        float x = UixPixel.RoundHalfUp(rect.X + (rect.Width - label.Width - iconPart) * 0.5f);
         float y = rect.Y + (rect.Height - label.Height) * 0.5f;
         if (hasIcon)
         {

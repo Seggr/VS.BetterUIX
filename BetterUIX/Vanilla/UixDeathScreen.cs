@@ -69,7 +69,7 @@ internal static class UixDeathScreen
         string title = kind == UixDeathTitleKind.LivesLeft
             ? Lang.Get(UixDeathScreenLayout.TitleLangKey(kind), livesLeft)
             : Lang.Get(UixDeathScreenLayout.TitleLangKey(kind));
-        float scale = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         float cardWidth = UixDeathScreenLayout.Width(capi.Render.FrameWidth / scale);
         CairoFont titleFont = UixFonts.Create(theme.Typography, theme.Typography.Sizes.Lg, theme.Typography.HeadingWeight, theme.Colors.Text)
             .WithOrientation(EnumTextOrientation.Center);

@@ -127,7 +127,7 @@ public class UixToggleButton : GuiElementToggleButton
         }
         if (!label.IsEmpty)
         {
-            label.Render(MathF.Round(rect.CenterX - label.Width / 2f), MathF.Round(rect.CenterY - label.Height / 2f), tint, ZDepth);
+            label.Render(UixPixel.RoundHalfUp(rect.CenterX - label.Width / 2f), UixPixel.RoundHalfUp(rect.CenterY - label.Height / 2f), tint, ZDepth);
         }
     }
 
@@ -226,7 +226,7 @@ public sealed class UixVanillaIconTexture : IDisposable
             return;
         }
         UixColor p = color.Premultiplied();
-        capi.Render.Render2DTexturePremultipliedAlpha(texture.TextureId, MathF.Round(x), MathF.Round(y), texture.Width, texture.Height, z,
+        capi.Render.Render2DTexturePremultipliedAlpha(texture.TextureId, UixPixel.RoundHalfUp(x), UixPixel.RoundHalfUp(y), texture.Width, texture.Height, z,
             new Vec4f(p.R, p.G, p.B, p.A));
     }
 

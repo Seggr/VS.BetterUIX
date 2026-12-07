@@ -387,7 +387,7 @@ public sealed partial class InterfacesView : IShowcaseView
     {
         UixTheme theme = context.Theme;
         const int lives = 3;
-        float scale = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         double areaWidth = Math.Min(width, 480);
         string title = Lang.Get(UixDeathScreenLayout.TitleLangKey(UixDeathScreenLayout.TitleKind(lives)), lives);
         float cardWidth = UixDeathScreenLayout.Width((float)areaWidth);
@@ -593,7 +593,7 @@ public sealed partial class InterfacesView : IShowcaseView
     private static void ComposeToolMode(GuiComposer composer, ShowcaseViewContext context, Flow row)
     {
         CairoFont nameFont = UixSelectorDialogs.NameFont(context.Theme);
-        float scale = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         float maxName = ToolModes.SelectMany(line => line).Max(m => (float)(nameFont.GetTextExtents(m.Name).Width / scale));
         UixToolModeLayout l = UixSelectorDialogLayout.ToolMode(ToolModes.Select(line => line.Length).ToArray(), maxName);
         var parts = new List<PreviewPart>();
@@ -723,7 +723,7 @@ public sealed partial class InterfacesView : IShowcaseView
     private static void ComposeWorldMap(GuiComposer composer, ShowcaseViewContext context, Flow row)
     {
         UixTheme theme = context.Theme;
-        float scale = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         int mapWidth = (int)Math.Min(560, context.Width - UixWorldMapSizing.ChromeWidth);
         var mapSize = new UixMapSize(mapWidth, 300);
         (double dialogWidth, double dialogHeight) = UixWorldMapSizing.DialogSize(mapSize);
@@ -815,7 +815,7 @@ public sealed partial class InterfacesView : IShowcaseView
 
     private static void AddCentred(GuiComposer composer, UixTheme theme, string text, double x, double y, UixRect r)
     {
-        float scale = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         double w = UixTextTexture.Measure(text, UixFonts.Create(theme.Typography, theme.Typography.Sizes.Sm, theme.Typography.BodyWeight)).Width / (double)scale;
         composer.AddUixLabel(text, ElementBounds.Fixed(x + r.X + Math.Max(0, (r.Width - w) / 2), y + r.Y, Math.Ceiling(w) + 2, r.Height), UixTextSize.Sm,
             tone: UixLabelTone.Muted);

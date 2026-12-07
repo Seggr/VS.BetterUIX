@@ -264,18 +264,19 @@ public static class UixSlotStyles
     /// <summary>
     /// The SDF draw call for a frame visual over <paramref name="rect"/> (render pixels) at GUI scale
     /// <paramref name="guiScale"/>. Unlike <see cref="UixVisual.ToShapeStyle"/> it ignores elevation and offset,
-    /// so it does not allocate (slot frames are drawn every frame, many per dialog).
+    /// so it does not allocate (slot frames are drawn every frame, many per dialog). Pixel-snapped like
+    /// <see cref="UixVisual.ToShapeStyle(UixRect, UixTheme, float)"/>: edge-snapped rect (R2), <see cref="UixPixel.Line"/> border (R3).
     /// </summary>
     public static UixShapeStyle ToShape(in UixVisual visual, UixRect rect, float guiScale)
         => new()
         {
-            Rect = rect,
+            Rect = UixPixel.Snap(rect),
             Radii = UixCornerRadii.All(visual.Radius * guiScale),
             FillFrom = visual.FillFrom,
             FillTo = visual.FillTo,
             GradientAngleDegrees = visual.GradientAngle,
             BorderColor = visual.BorderColor,
-            BorderWidth = visual.BorderWidth * guiScale,
+            BorderWidth = UixPixel.Line(visual.BorderWidth, guiScale),
             ShadowColor = UixColor.Transparent,
             Opacity = visual.Opacity,
         };

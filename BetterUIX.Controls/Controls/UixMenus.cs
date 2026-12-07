@@ -83,7 +83,7 @@ public class UixMenuButton : UixPopupElement
             }
             else
             {
-                double textWidth = UixTextTexture.Measure(text, Font(theme)).Width / RuntimeEnv.GUIScale;
+                double textWidth = UixTextTexture.Measure(text, Font(theme)).Width / UixPixel.SafeScale(RuntimeEnv.GUIScale);
                 double iconPart = iconKind.HasValue ? theme.Spacing.Get(2) + UixMenuMetrics.IconSize : 0;
                 Bounds.fixedWidth = Math.Ceiling(2 * m.PaddingX + textWidth + iconPart);
             }
@@ -147,7 +147,7 @@ public class UixMenuButton : UixPopupElement
         }
         float gap = runtime.Theme.Spacing.Get(2) * scale;
         float iconPart = iconKind.HasValue ? gap + UixMenuMetrics.IconSize * scale : 0f;
-        float x = MathF.Round(rect.CenterX - (label.Width + iconPart) * 0.5f);
+        float x = UixPixel.RoundHalfUp(rect.CenterX - (label.Width + iconPart) * 0.5f);
         label.Render(x, rect.CenterY - label.Height * 0.5f, color, ZDepth);
         if (iconKind.HasValue)
         {

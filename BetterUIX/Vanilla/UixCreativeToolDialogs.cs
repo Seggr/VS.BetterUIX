@@ -503,10 +503,10 @@ internal static class UixCreativeToolDialogs
         {
             if (!string.IsNullOrEmpty(item?.Name))
             {
-                maxName = Math.Max(maxName, (float)Math.Ceiling(nameFont.GetTextExtents(item.Name).Width / RuntimeEnv.GUIScale) + 1f);
+                maxName = Math.Max(maxName, (float)Math.Ceiling(nameFont.GetTextExtents(item.Name).Width / UixPixel.SafeScale(RuntimeEnv.GUIScale)) + 1f);
             }
         }
-        float headingWidth = (float)Math.Ceiling(nameFont.GetTextExtents(ScrollToolHeading).Width / RuntimeEnv.GUIScale) + 1f;
+        float headingWidth = (float)Math.Ceiling(nameFont.GetTextExtents(ScrollToolHeading).Width / UixPixel.SafeScale(RuntimeEnv.GUIScale)) + 1f;
         float line = (float)Math.Ceiling(UixLabel.LineHeight(UixTextSize.Base, UixFontWeight.Medium, theme));
         return UixCreativeToolDialogLayout.ScrollToolMode(items.Count, headingWidth, line, maxName, line);
     }
@@ -772,7 +772,7 @@ internal static class UixCreativeToolDialogs
         {
             return;
         }
-        float line = (float)(editor.Font.GetFontExtents().Height / RuntimeEnv.GUIScale);
+        float line = (float)(editor.Font.GetFontExtents().Height / UixPixel.SafeScale(RuntimeEnv.GUIScale));
         scrollbar.SetHeights(visibleHeight, UixCreativeToolDialogLayout.TextAreaContentHeight(editor.LineCount, line, visibleHeight));
     }
 
@@ -809,7 +809,7 @@ internal static class UixCreativeToolDialogs
         => UixMachineDialogs.BodyFont(theme, UixFormMetrics.Input(UixInputSize.Md, theme).FontSize, theme.Colors.Text);
 
     private static float HotkeyLineHeight(UixTheme theme)
-        => (float)Math.Ceiling(HotkeyFont(theme).GetFontExtents().Height / RuntimeEnv.GUIScale);
+        => (float)Math.Ceiling(HotkeyFont(theme).GetFontExtents().Height / UixPixel.SafeScale(RuntimeEnv.GUIScale));
 
     private static CairoFont HeadingFont(UixTheme theme)
         => UixFonts.Create(theme.Typography, theme.Typography.Sizes.Base, UixFontWeight.Medium, theme.Colors.Text);
@@ -821,7 +821,7 @@ internal static class UixCreativeToolDialogs
     private static UixRect CenterLine(UixRect row, UixTheme theme)
     {
         float lh = LabelHeight(theme);
-        return new UixRect(row.X, row.Y + MathF.Round((row.Height - lh) * 0.5f), row.Width, lh);
+        return new UixRect(row.X, row.Y + UixPixel.RoundHalfUp((row.Height - lh) * 0.5f), row.Width, lh);
     }
 
     public static float LabelHeight(UixTheme theme) => (float)Math.Ceiling(UixLabel.LineHeight(UixTextSize.Sm, null, theme));

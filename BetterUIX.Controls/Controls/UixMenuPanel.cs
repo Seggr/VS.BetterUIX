@@ -246,7 +246,7 @@ public sealed class UixMenuPanel : IDisposable
         UixTheme theme = runtime.Theme;
         float unit = RuntimeEnv.GUIScale * animScale;
 
-        runtime.Shapes.Draw((box with { Opacity = box.Opacity * opacity }).ToShapeStyle(rect, theme, unit), z);
+        runtime.Shapes.Draw((box with { Opacity = box.Opacity * opacity }).ToShapeStyle(rect, theme, unit, animScale), z);
 
         bool scrolls = CanScroll;
         if (scrolls)
@@ -306,7 +306,7 @@ public sealed class UixMenuPanel : IDisposable
                 case UixMenuItemKind.Separator:
                 {
                     float border = UixMenuMetrics.Border * unit;
-                    var line = new UixRect(rect.X + border, top + UixMenuMetrics.SeparatorMargin(theme) * unit, rect.Width - 2f * border, Math.Max(1f, unit));
+                    var line = new UixRect(rect.X + border, top + UixMenuMetrics.SeparatorMargin(theme) * unit, rect.Width - 2f * border, UixPixel.Line(1f, unit));
                     runtime.Shapes.Draw(UixShapeStyle.Solid(line, c.Border, 0f) with { Opacity = opacity }, z);
                     continue;
                 }
@@ -364,7 +364,7 @@ public sealed class UixMenuPanel : IDisposable
                 switchProgress[i].Update(deltaTime);
                 float trackW = UixFormMetrics.SwitchWidth * unit;
                 DrawSwitch(runtime, new UixRect(right - trackW, cy - UixFormMetrics.SwitchHeight * unit * 0.5f, trackW,
-                    UixFormMetrics.SwitchHeight * unit), switchProgress[i].Value, rowOpacity, z, unit);
+                    UixFormMetrics.SwitchHeight * unit), switchProgress[i].Value, rowOpacity, z, unit, animScale);
                 right -= trackW + gap;
             }
             if (Listbox)
@@ -387,12 +387,12 @@ public sealed class UixMenuPanel : IDisposable
     /// A switch item's track and thumb (the <see cref="UixSwitch"/> look: <see cref="UixFormStyles.Switch"/> off / on visuals
     /// blended by <paramref name="progress"/>, the thumb sliding by <see cref="UixToggleLayout.SwitchThumbX"/>).
     /// </summary>
-    private static void DrawSwitch(UixRuntime runtime, UixRect track, float progress, float opacity, float z, float unit)
+    private static void DrawSwitch(UixRuntime runtime, UixRect track, float progress, float opacity, float z, float unit, float animScale)
     {
         UixTheme theme = runtime.Theme;
         float p = Math.Clamp(progress, 0f, 1f);
         UixVisual trackVisual = UixVisual.Lerp(UixFormStyles.Switch(theme, false).Normal, UixFormStyles.Switch(theme, true).Normal, p);
-        runtime.Shapes.Draw((trackVisual with { Opacity = trackVisual.Opacity * opacity }).ToShapeStyle(track, theme, unit), z);
+        runtime.Shapes.Draw((trackVisual with { Opacity = trackVisual.Opacity * opacity }).ToShapeStyle(track, theme, unit, animScale), z);
         float size = UixFormMetrics.SwitchThumbSize * unit;
         float x = track.X + UixToggleLayout.SwitchThumbX(p) * unit;
         float y = track.Y + UixFormMetrics.SwitchThumbInset * unit;
@@ -403,7 +403,7 @@ public sealed class UixMenuPanel : IDisposable
             Elevation = 1f,
             Opacity = opacity,
         }.WithFill(UixColor.Lerp(UixFormStyles.SwitchThumb(c, false), UixFormStyles.SwitchThumb(c, true), p));
-        runtime.Shapes.Draw(thumb.ToShapeStyle(new UixRect(x, y, size, size), theme, unit), z);
+        runtime.Shapes.Draw(thumb.ToShapeStyle(new UixRect(x, y, size, size), theme, unit, animScale), z);
     }
 
     /// <summary>Jumps the row highlights (and switch thumbs) to their targets (e.g. when a popup opens).</summary>

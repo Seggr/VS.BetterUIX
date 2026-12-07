@@ -9,6 +9,7 @@ import { btn, esc, icon, section } from './_html.js';
 import { applyOrnateCapShift, loadOrnatePalettes, ornateBtn, ornateShadowVars } from '../ornate.js';
 import * as I from '../interfaces.js';
 import { MM_SIZES } from './interfaces.js';
+import { line } from '../pixel.js';
 import {
   LOADING_DISCONNECTED, LOADING_MOCK, LOADING_SCREEN, LOADING_TEXT, dotsLine, loadingColors, loadingScreenLayout, splitLogLine,
 } from '../mainmenu-loading-consts.js';
@@ -111,7 +112,7 @@ const inPanel = (r, panel) => ({ x: r.x - panel.x, y: r.y - panel.y, w: r.w, h: 
 
 function panelOpen(lay, colors, s, error, attrs = '') {
   return `<div class="uix-ld-panel${error ? ' is-error' : ''}" data-uix-style="${error ? 'loading.panel.error' : 'loading.panel'}" ${attrs} `
-    + `style="${px(lay.panel)};border-width:${Math.max(1, Math.round(s))}px;border-color:${error ? colors.errorBorder : colors.panelBorder};background:${colors.panelFill}">`;
+    + `style="${px(lay.panel)};border-width:${line(1, s)}px;border-color:${error ? colors.errorBorder : colors.panelBorder};background:${colors.panelFill}">`;
 }
 
 function mpMessage() {

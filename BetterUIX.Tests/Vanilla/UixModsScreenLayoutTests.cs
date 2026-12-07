@@ -164,6 +164,44 @@ public class UixModCardLayoutTests
         Assert.Equal(expected, UixModCardLayout.IconPx(scale));
     }
 
+    [Theory]
+    [InlineData(0d)]
+    [InlineData(-1d)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    public void IconPx_MinRowHeight_InvalidScale_FallBackToScaleOne(double scale)
+    {
+        Assert.Equal(88, UixModCardLayout.IconPx(scale));
+        Assert.Equal(UixModCardLayout.IconPx(1d), UixModCardLayout.IconPx(scale));
+        Assert.Equal(94d, UixModCardLayout.MinRowHeight(scale), 6);
+        Assert.Equal(UixModCardLayout.MinRowHeight(1d), UixModCardLayout.MinRowHeight(scale));
+    }
+
+    [Theory]
+    [InlineData(0.005d)]
+    [InlineData(0.01d)]
+    [InlineData(1e-9d)]
+    [InlineData(double.Epsilon)]
+    public void IconPx_MinRowHeight_ClickSplit_TinyScale_UseScaleOneValues(double scale)
+    {
+        // At or below UixPixel.MinScale the GUI scale is unusable (10 / scale would explode the row height).
+        Assert.Equal(UixModCardLayout.IconPx(1d), UixModCardLayout.IconPx(scale));
+        Assert.Equal(88, UixModCardLayout.IconPx(scale));
+        Assert.Equal(UixModCardLayout.MinRowHeight(1d), UixModCardLayout.MinRowHeight(scale));
+        Assert.Equal(94d, UixModCardLayout.MinRowHeight(scale), 6);
+        Assert.Equal(UixModCardLayout.ClickSplit(500d, 1d), UixModCardLayout.ClickSplit(500d, scale));
+        Assert.Equal(460d, UixModCardLayout.ClickSplit(500d, scale), 6);
+    }
+
+    [Fact]
+    public void MinRowHeight_JustAboveMinScale_IsScaled()
+    {
+        // 0.011 passes SafeScale: 84 + 10 / 0.011.
+        Assert.Equal(84d + 10d / 0.011d, UixModCardLayout.MinRowHeight(0.011d), 6);
+        Assert.Equal(500d - 40d * 0.011d, UixModCardLayout.ClickSplit(500d, 0.011d), 6);
+    }
+
     [Fact]
     public void Icon_AtTruncatedPaddingPlusOffset()
     {
