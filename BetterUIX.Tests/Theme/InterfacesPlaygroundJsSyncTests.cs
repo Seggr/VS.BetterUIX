@@ -422,6 +422,30 @@ public class InterfacesPlaygroundJsSyncTests
     }
 
     [Fact]
+    public void MainMenu_MatchesUixMainMenuLayout()
+    {
+        AssertConstBlock("MAIN_MENU", typeof(UixMainMenuLayout), 7);
+    }
+
+    [Fact]
+    public void MainMenuScreen_MatchesUixMainMenuScreenLayout()
+    {
+        AssertConstBlock("MAIN_MENU_SCREEN", typeof(UixMainMenuScreenLayout), 16);
+    }
+
+    [Fact]
+    public void CreditsRoll_MatchesUixCreditsRoll()
+    {
+        AssertConstBlock("CREDITS_ROLL", typeof(UixCreditsRoll), 7);
+    }
+
+    [Fact]
+    public void MainMenuStyle_MatchesUixMainMenuStyles()
+    {
+        AssertConstBlock("MAIN_MENU_STYLE", typeof(UixMainMenuStyles), 10);
+    }
+
+    [Fact]
     public void DeathScreen_MatchesUixDeathScreenLayout()
     {
         AssertConstBlock("DEATH_SCREEN", typeof(UixDeathScreenLayout), 8);
@@ -544,7 +568,8 @@ public class InterfacesPlaygroundJsSyncTests
             "SETTINGS_WINDOW", "HOTKEY_INPUT", "TEXT_DIALOG", "HANDBOOK", "FLAT_LIST", "FLAT_LIST_STYLE",
             "CHARACTER_CREATION", "VTML_COLORS", "NPC_DIALOGUE", "SYSTEM_DIALOGS", "TRADER", "CHAT",
             "CREATIVE_INVENTORY", "CREATIVE_TOOLS", "JSON_DIALOG", "SPAWNER", "VANILLA_CONTROLS",
-            "CHARACTER_ENVIRONMENT", "NUTRITION_BAR", "NUTRITION_BAR_STYLE",
+            "CHARACTER_ENVIRONMENT", "NUTRITION_BAR", "NUTRITION_BAR_STYLE", "MAIN_MENU", "MAIN_MENU_SCREEN", "CREDITS_ROLL",
+            "MAIN_MENU_STYLE",
         };
         string[] blocks = Regex.Matches(ReadInterfacesJs(), @"(?m)^export\s+const\s+(?<name>[A-Z][A-Z0-9_]*)\s*=\s*\{")
             .Select(m => m.Groups["name"].Value).ToArray();

@@ -108,6 +108,123 @@ public static class UixTabsLayout
     }
 }
 
+/// <summary>
+/// Where the parts of one vertical navigation item go (unscaled, item-relative x): the icon at <paramref name="IconX"/>, the label
+/// from <paramref name="LabelX"/> with at most <paramref name="LabelWidth"/>, the count badge slot (right-aligned in the item,
+/// <paramref name="BadgeSlotWidth"/> 0 = no badge) from <paramref name="BadgeSlotX"/>.
+/// </summary>
+public readonly record struct UixNavItemSlots(float IconX, float LabelX, float LabelWidth, float BadgeSlotX, float BadgeSlotWidth)
+{
+    /// <summary>Right edge of the badge slot (the item width minus its right padding).</summary>
+    public float BadgeSlotRight => BadgeSlotX + BadgeSlotWidth;
+}
+
+/// <summary>
+/// Pure layout of a vertical navigation item (<see cref="UixNavList"/>, vertical <see cref="UixTabs"/>), unscaled pixels. The count
+/// badge sits in a fixed slot at the item's right edge (as wide as the list's widest badge, so the badges line up); the label gets
+/// what is left between the icon and the badge slot and is truncated with an ellipsis when it is wider, so an item can never draw
+/// past the list's own width (2026-12-06: a long label pushed its badge out of the Customize Playstyle page list).
+/// </summary>
+public static class UixNavItemLayout
+{
+    /// <summary>The badge slot width of a list: its widest badge (0 when no item has one). Invalid widths count as 0.</summary>
+    public static float BadgeSlotWidth(IReadOnlyList<float> badgeWidths)
+    {
+        ArgumentNullException.ThrowIfNull(badgeWidths);
+        float widest = 0f;
+        foreach (float w in badgeWidths)
+        {
+            if (float.IsFinite(w) && w > widest)
+            {
+                widest = w;
+            }
+        }
+        return widest;
+    }
+
+    /// <summary>
+    /// The slots of an item <paramref name="itemWidth"/> wide with <paramref name="paddingX"/> on both sides, <paramref name="gap"/>
+    /// between the parts, an icon of <paramref name="iconSize"/> (0 = none) and a badge slot of <paramref name="badgeSlotWidth"/>
+    /// (0 = this item has no badge; the label then reaches the right padding). The badge slot never starts left of the label
+    /// start; the label width is never negative.
+    /// </summary>
+    public static UixNavItemSlots Slots(float itemWidth, float paddingX, float gap, float iconSize, float badgeSlotWidth)
+    {
+        float w = Sane(itemWidth);
+        float pad = Sane(paddingX);
+        float g = Sane(gap);
+        float icon = Sane(iconSize);
+        float badge = Sane(badgeSlotWidth);
+        float left = Math.Min(pad, w);
+        float right = Math.Max(left, w - pad);
+        float labelX = Math.Min(right, icon > 0f ? left + icon + g : left);
+        if (badge <= 0f)
+        {
+            return new UixNavItemSlots(left, labelX, Math.Max(0f, right - labelX), right, 0f);
+        }
+        float slotX = Math.Max(labelX, right - badge);
+        float labelRight = Math.Max(labelX, slotX - g);
+        return new UixNavItemSlots(left, labelX, labelRight - labelX, slotX, right - slotX);
+    }
+
+    /// <summary>Left edge of a badge <paramref name="badgeWidth"/> wide, right-aligned in the item's badge slot.</summary>
+    public static float BadgeX(UixNavItemSlots slots, float badgeWidth) => slots.BadgeSlotRight - Sane(badgeWidth);
+
+    /// <summary>
+    /// The item width that shows a label of <paramref name="labelWidth"/> untruncated: both paddings, the icon (0 = none) and the badge
+    /// slot (0 = none), each with <paramref name="gap"/> before the next part (rounded up).
+    /// </summary>
+    public static float ItemWidthFor(float labelWidth, float paddingX, float gap, float iconSize, float badgeSlotWidth)
+    {
+        float icon = Sane(iconSize);
+        float badge = Sane(badgeSlotWidth);
+        float g = Sane(gap);
+        float width = 2f * Sane(paddingX) + Sane(labelWidth);
+        if (icon > 0f)
+        {
+            width += icon + g;
+        }
+        if (badge > 0f)
+        {
+            width += badge + g;
+        }
+        return MathF.Ceiling(width);
+    }
+
+    /// <summary>
+    /// The width a list needs so none of its labels (<paramref name="labelWidths"/>; an item's badge counts when its
+    /// <paramref name="hasBadge"/> entry is true) is truncated, plus <paramref name="railReserve"/> (the vertical list's right padding
+    /// and hairline). Missing <paramref name="hasBadge"/> entries count as no badge.
+    /// </summary>
+    public static float ListWidthFor(IReadOnlyList<float> labelWidths, IReadOnlyList<bool>? hasBadge, float paddingX, float gap, float iconSize,
+        float badgeSlotWidth, float railReserve)
+    {
+        ArgumentNullException.ThrowIfNull(labelWidths);
+        float widest = 0f;
+        for (int i = 0; i < labelWidths.Count; i++)
+        {
+            bool badge = hasBadge is not null && i < hasBadge.Count && hasBadge[i];
+            widest = Math.Max(widest, ItemWidthFor(labelWidths[i], paddingX, gap, iconSize, badge ? badgeSlotWidth : 0f));
+        }
+        return MathF.Ceiling(widest + Sane(railReserve));
+    }
+
+    /// <summary>
+    /// The label as drawn in <paramref name="labelWidth"/>: unchanged when it fits, else truncated with an ellipsis
+    /// (<see cref="UixTextFit.Truncate"/>); <paramref name="truncated"/> tells whether the full text needs a tooltip.
+    /// </summary>
+    public static string FitLabel(string? label, float labelWidth, Func<string, float> measure, out bool truncated)
+    {
+        ArgumentNullException.ThrowIfNull(measure);
+        string text = label ?? "";
+        string shown = UixTextFit.Truncate(text, Sane(labelWidth), measure);
+        truncated = !string.Equals(shown, text, StringComparison.Ordinal);
+        return shown;
+    }
+
+    private static float Sane(float value) => float.IsFinite(value) && value > 0f ? value : 0f;
+}
+
 /// <summary>Pure segmented-control geometry (equal segments, sliding thumb).</summary>
 public static class UixSegmentedLayout
 {

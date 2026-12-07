@@ -68,7 +68,7 @@ internal sealed class UixAuctionCell : AuctionCellEntry, IGuiElementCell
         float scale = RuntimeEnv.GUIScale;
         var cell = new UixRect((float)Bounds.renderX, (float)Bounds.renderY, (float)Bounds.OuterWidth, (float)Bounds.OuterHeight);
         bool hovered = IsPositionInside(api.Input.MouseX, api.Input.MouseY);
-        bool pressed = hovered && api.Input.MouseButton.Left;
+        bool pressed = hovered && UixSafeApi.IsLeftMouseDown(api);
         UixInteractionState state = pressed ? UixInteractionState.Active : hovered ? UixInteractionState.Hover : UixInteractionState.Normal;
         UixVisual target = UixStyleRegistry.Resolve(Selected ? UixTradeStyles.AuctionCellSelectedClass : UixTradeStyles.AuctionCellClass, theme).Resolve(state);
         if (row is null)

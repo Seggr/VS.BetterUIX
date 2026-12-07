@@ -206,6 +206,7 @@ public sealed class InventoryView : IShowcaseView
         (UixVanillaUiConfigJson.ReplaceJsonDialogsKey, c?.ReplaceJsonDialogs, new[] { JsonDialogPatch.Name }),
         (UixVanillaUiConfigJson.ShowNutritionBarKey, c?.ShowNutritionBar, new[] { NutritionBarPatch.Name }),
         (UixVanillaUiConfigJson.MergeEnvironmentPanelKey, c?.MergeEnvironmentPanel, new[] { CharacterEnvironmentPatch.Name }),
+        (UixVanillaUiConfigJson.RestylePauseMenuKey, c?.RestylePauseMenu, new[] { PauseMenuPatch.Name }),
         (UixVanillaUiConfigJson.RestyleScrollbarsKey, c?.RestyleScrollbars, new[] { LegacyScrollbarPatch.Name }),
         (UixVanillaUiConfigJson.RestyleSlotTintsKey, c?.RestyleSlotTints, new[] { LegacySlotTintPatch.Name }),
         (UixVanillaUiConfigJson.RestyleInsetsKey, c?.RestyleInsets, new[] { LegacyInsetPatch.Name }),

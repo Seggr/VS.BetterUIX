@@ -54,7 +54,7 @@ internal sealed class TitleBarTitleTooltip : IDisposable
         float ay = (float)bar.Bounds.absY + hover.Y;
         bool hovered = !UixOverlays.IsPointerCovered && mx >= ax && mx < ax + hover.Width && my >= ay && my < ay + hover.Height;
         UixRect anchor = hover.Offset((float)bar.Bounds.renderX, (float)bar.Bounds.renderY);
-        presenter.Render(runtime, anchor, hovered, false, capi.Input.MouseButton.Left, deltaTime);
+        presenter.Render(runtime, anchor, hovered, false, UixSafeApi.IsLeftMouseDown(capi), deltaTime);
     }
 
     public void Dispose() => presenter.Dispose();

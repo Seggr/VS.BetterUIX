@@ -207,8 +207,8 @@ public class UixStatbar : GuiElementStatbar
         UixRect bar = new((float)Bounds.renderX, (float)Bounds.renderY, (float)Bounds.OuterWidth, (float)Bounds.OuterHeight);
         if (flash.Alpha > 0f)
         {
-            float jx = (int)scaled((api.World.Rand.NextDouble() * 2.0 - 1.0) * UixStatbarLayout.JitterAmplitude * flash.Alpha);
-            float jy = (int)scaled((api.World.Rand.NextDouble() * 2.0 - 1.0) * UixStatbarLayout.JitterAmplitude * flash.Alpha);
+            float jx = (int)scaled((Random.Shared.NextDouble() * 2.0 - 1.0) * UixStatbarLayout.JitterAmplitude * flash.Alpha);
+            float jy = (int)scaled((Random.Shared.NextDouble() * 2.0 - 1.0) * UixStatbarLayout.JitterAmplitude * flash.Alpha);
             bar = bar.Offset(jx, jy);
         }
 

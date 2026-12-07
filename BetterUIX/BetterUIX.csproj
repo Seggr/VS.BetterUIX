@@ -1,9 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- BetterUIX: the client-side Vintage Story mod that hosts BetterUIX.Controls. -->
+  <!-- BetterUIX: the client-side Vintage Story mod; BetterUIX.Controls is compiled into it (one dll). -->
   <PropertyGroup>
     <AssemblyName>BetterUIX</AssemblyName>
     <RootNamespace>BetterUIX</RootNamespace>
+    <!-- Keep in step with modinfo.json "version" (modder API consumers see it as the assembly version). -->
+    <Version>0.1.0</Version>
     <OutputPath>bin\$(Configuration)\Mods\betteruix</OutputPath>
     <!-- A mod folder/zip does not need a deps.json. -->
     <GenerateDependencyFile>false</GenerateDependencyFile>
@@ -36,11 +38,27 @@
       <HintPath>$(VINTAGE_STORY)\Lib\cairo-sharp.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <!-- Main menu logo: the game's ImageSurface.Image(BitmapRef) overloads mention SKBitmap (game assembly, not shipped). -->
+    <Reference Include="SkiaSharp">
+      <HintPath>$(VINTAGE_STORY)\Lib\SkiaSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- Used by the compiled-in BetterUIX.Controls sources (GL state guard). -->
+    <Reference Include="OpenTK.Graphics">
+      <HintPath>$(VINTAGE_STORY)\Lib\OpenTK.Graphics.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
   </ItemGroup>
 
+  <!--
+    Single dll (FEAT-0057): BetterMods' early-load hook needs exactly ONE .dll at the mod root, so the BetterUIX.Controls sources
+    are compiled into this assembly instead of shipping BetterUIX.Controls.dll. The BetterUIX.Controls project still builds on its
+    own (unit tests reference it); its embedded theme presets keep their logical names, so UixThemePresets finds them here too.
+  -->
   <ItemGroup>
-    <!-- Copied into the mod output (and therefore into the release zip). -->
-    <ProjectReference Include="..\BetterUIX.Controls\BetterUIX.Controls.csproj" />
+    <Compile Include="..\BetterUIX.Controls\**\*.cs" Exclude="..\BetterUIX.Controls\obj\**;..\BetterUIX.Controls\bin\**" LinkBase="BetterUIX.Controls" />
+    <EmbeddedResource Include="..\playground\themes\ember-ash.json" LogicalName="BetterUIX.Controls.Theme.Presets.ember-ash.json" Link="BetterUIX.Controls\Theme\Presets\ember-ash.json" />
+    <EmbeddedResource Include="..\playground\themes\ash-blood.json" LogicalName="BetterUIX.Controls.Theme.Presets.ash-blood.json" Link="BetterUIX.Controls\Theme\Presets\ash-blood.json" />
   </ItemGroup>
 
   <ItemGroup>
@@ -48,6 +66,10 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="modinfo.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <!-- Shipped in the zip root next to modinfo.json (build.ps1 allowlist). -->
+    <Content Include="..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

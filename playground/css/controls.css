@@ -1569,6 +1569,25 @@
   background: var(--uix-color-surface-raised);
 }
 
+/* UixNavItemLayout: the label never runs past the list; it is ellipsized between the icon and the count badge, which sits
+ * right-aligned in one column (C# fits the label at compose and shows the full text in a tooltip). */
+.uix-tab--vertical {
+  min-width: 0;
+}
+
+.uix-tab--vertical > span:not(.uix-tab__count) {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+
+.uix-tab--vertical > .uix-tab__count {
+  flex: none;
+  margin-left: auto;
+}
+
 /* Tab group gap (UixTabItem.GapBefore, e.g. the handbook's 20 px after "Tutorials"). */
 .uix-tabs--vertical .uix-tab--group {
   margin-top: var(--_gap, 20px);
@@ -4165,3 +4184,65 @@ body[data-motion="off"] .uix-tooltip {
 }
 .uix-iface-vslider:not(.is-disabled):hover .uix-iface-vslider__bubble, .uix-iface-vslider.is-dragging .uix-iface-vslider__bubble { display: block; }
 .uix-iface-json__tip { cursor: help; text-decoration: underline dotted color-mix(in srgb, var(--uix-color-text-muted) 70%, transparent); text-underline-offset: 3px; }
+
+/* Main menu welcome screen (FEAT-0057, layout rework 2026-12-05): vanilla background, no sidebar panel; left column with the logo,
+   floating ornate buttons (button.ornate.adventure), credits (mainmenu.credits.*) and the account footer (mainmenu.footer); the right
+   screen is vanilla's, the Worlds dialog under the mainmenu.worldtabs strip (underline tabs). */
+.uix-mainmenu-demo { display: flex; flex-direction: column; gap: var(--uix-space-2); }
+.uix-mainmenu-sizes { align-self: flex-start; }
+.uix-mainmenu-frame { position: relative; overflow: hidden; border-radius: var(--uix-radius-md); }
+.uix-mainmenu {
+  position: absolute; left: 0; top: 0; overflow: hidden; transform-origin: 0 0;
+  background: radial-gradient(120% 90% at 70% 40%, #6f7f6a 0%, #3f4a3c 55%, #1e231c 100%);
+  font-family: var(--uix-font-body);
+}
+.uix-mainmenu > * { position: absolute; box-sizing: border-box; margin: 0; }
+.uix-mainmenu__logo { object-fit: contain; pointer-events: none; will-change: transform; user-select: none; -webkit-user-drag: none; }
+/* Vanilla's invisible "click the logo to go home" zone (top left), kept: the only way home from the other screens. */
+.uix-mainmenu__homezone { cursor: pointer; }
+.uix-mainmenu__btn { display: flex; }
+/* The ornate CSS is unscaled: draw it at GUI scale 1 and scale it to the bar (GUI scale --mm-s). */
+.uix-mainmenu__btn > .uix-btn--ornate {
+  flex: none; width: calc(100% / var(--mm-s, 1)); min-width: 0; height: calc(100% / var(--mm-s, 1));
+  transform: scale(var(--mm-s, 1)); transform-origin: 0 0;
+}
+.uix-mainmenu-credits { overflow: hidden; }
+.uix-mainmenu-credit {
+  position: absolute; left: 0; right: 0; display: block; text-align: center; white-space: nowrap; will-change: transform, opacity;
+}
+/* Edge-to-edge bottom bar (mainmenu.bar): account text left, quote centred, version right; colours come inline from the theme. */
+.uix-mainmenu__bar { display: flex; align-items: center; white-space: nowrap; overflow: hidden; }
+.uix-mainmenu__account { flex: none; }
+.uix-mainmenu__account a { color: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.uix-mainmenu__account a:hover { color: var(--uix-color-text); }
+.uix-mainmenu__quote { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: center; font-style: italic; }
+.uix-mainmenu__version { flex: none; }
+/* Vanilla's greeting box, translucent (mainmenu.greeting; fill / border / text inline from the theme). */
+.uix-mainmenu__greeting { line-height: 1.3; border-radius: var(--uix-radius-md); }
+/* The greeting close button (mainmenu.greeting.close): a muted "x" drawn with two strokes; hover raised fill + danger "x". */
+.uix-mainmenu__greeting-close {
+  position: absolute; box-sizing: border-box; margin: 0; padding: 0; border: 0; cursor: pointer;
+  border-radius: var(--uix-radius-sm); background: transparent; color: var(--mm-close-text);
+}
+.uix-mainmenu__greeting-close::before, .uix-mainmenu__greeting-close::after {
+  content: ""; position: absolute; left: 24.5%; right: 24.5%; top: 50%; height: var(--mm-close-stroke, 1.6px);
+  margin-top: calc(var(--mm-close-stroke, 1.6px) / -2); border-radius: 999px; background: currentColor; transform: rotate(45deg);
+}
+.uix-mainmenu__greeting-close::after { transform: rotate(-45deg); }
+.uix-mainmenu__greeting-close:hover { background: var(--mm-close-hover); color: var(--mm-close-hover-text); }
+.uix-mainmenu__greeting-close:active { background: var(--mm-close-active); color: var(--mm-close-hover-text); }
+.uix-mainmenu__dialog { color: #e0cfbb; border-radius: 5px; background: rgba(20, 14, 10, 0.78); }
+.uix-mainmenu__dialog p { margin: 8px 0 12px; }
+.uix-mainmenu__row { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.uix-mainmenu-tabs { border: 1px solid transparent; border-radius: var(--uix-radius-md); }
+.uix-mainmenu-tabs > * { position: absolute; box-sizing: border-box; margin: 0; }
+.uix-mainmenu-tab {
+  display: flex; align-items: center; justify-content: center; padding: 0; border: 0; cursor: pointer; white-space: nowrap;
+  font-family: var(--uix-font-body); color: var(--mm-tab-text); background: transparent;
+  border-radius: var(--uix-radius-sm) var(--uix-radius-sm) 0 0;
+  transition: background-color var(--uix-motion-normal) var(--uix-ease-standard), color var(--uix-motion-normal) var(--uix-ease-standard);
+}
+.uix-mainmenu-tab:hover { background: var(--mm-tab-hover); color: var(--mm-tab-active); }
+.uix-mainmenu-tab[aria-selected="true"] { color: var(--mm-tab-active); box-shadow: inset 0 calc(-1 * var(--mm-ind)) 0 var(--mm-tab-indicator); }
+.uix-mainmenu-tab[aria-selected="true"]:hover { background: transparent; }
+.uix-mainmenu-tab:focus-visible { outline: 2px solid var(--uix-color-focus-ring); outline-offset: -2px; }

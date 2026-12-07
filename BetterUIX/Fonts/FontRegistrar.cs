@@ -55,13 +55,24 @@ internal sealed class FontRegistrar : IDisposable
     public int RegisterModFonts(Mod mod, string domain)
     {
         ArgumentNullException.ThrowIfNull(mod);
+        return RegisterFontsFrom(mod.SourcePath, domain);
+    }
+
+    /// <summary>
+    /// Registers every .ttf/.otf under <c>assets/&lt;domain&gt;/fonts/</c> of <paramref name="sourcePath"/> (a mod folder or zip). The
+    /// main menu uses it with the folder of BetterUIX.dll, because no <see cref="Mod"/> exists before the first world (the game loads
+    /// a zipped mod's dll from its unpack folder, which holds the assets too). Returns the number of font files registered.
+    /// </summary>
+    public int RegisterFontsFrom(string sourcePath, string domain)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(sourcePath);
         string cacheDir = Path.Combine(GamePaths.Cache, "betteruix", "fonts");
         Directory.CreateDirectory(cacheDir);
 
-        List<string> files = ExtractFonts(mod.SourcePath, domain, cacheDir);
+        List<string> files = ExtractFonts(sourcePath, domain, cacheDir);
         if (files.Count == 0)
         {
-            logger.Warning("[BetterUIX] No font files found in assets/{0}/fonts of {1}", domain, mod.SourcePath);
+            logger.Warning("[BetterUIX] No font files found in assets/{0}/fonts of {1}", domain, sourcePath);
             return 0;
         }
 

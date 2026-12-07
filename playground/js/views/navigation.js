@@ -3,7 +3,7 @@ import { header, section, btn, icon, sw, slider, field } from './_html.js';
 const tabs = (cls, items, panels) => `
   <div class="uix-tabs ${cls}" data-uix="tabs">
     <div class="uix-tabs__list" role="tablist">
-      ${items.map((t, i) => `<button type="button" class="uix-tab${cls.includes('vertical') ? ' uix-tab--vertical' : ''}" role="tab" aria-selected="${i === 0}"${t.disabled ? ' disabled' : ''}>${t.icon ? icon(t.icon) : ''}<span>${t.label}</span>${t.count ? `<span class="uix-tab__count">${t.count}</span>` : ''}</button>`).join('')}
+      ${items.map((t, i) => `<button type="button" class="uix-tab${cls.includes('vertical') ? ' uix-tab--vertical' : ''}" role="tab" aria-selected="${i === 0}"${t.disabled ? ' disabled' : ''}>${t.icon ? icon(t.icon) : ''}<span title="${t.label}">${t.label}</span>${t.count ? `<span class="uix-tab__count">${t.count}</span>` : ''}</button>`).join('')}
     </div>
     ${panels.map((p) => `<div class="uix-tabs__panel" role="tabpanel">${p}</div>`).join('')}
   </div>`;

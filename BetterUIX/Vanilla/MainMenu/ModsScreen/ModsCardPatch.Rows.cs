@@ -1,0 +1,320 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using BetterUIX.Controls.Controls;
+using BetterUIX.Controls.Core;
+using BetterUIX.Controls.Rendering;
+using BetterUIX.Controls.Theme;
+using BetterUIX.Controls.Vanilla;
+using Cairo;
+using Vintagestory.API.Client;
+using Vintagestory.API.Common;
+using Vintagestory.Client.NoObf;
+using Vintagestory.Common;
+
+namespace BetterUIX.Vanilla.MainMenu.ModsScreen;
+
+/// <summary>
+/// The mod manager layout's rows (<see cref="ModManagerLayout.RowMode"/>; <see cref="UixModRowLayout"/>): a 52 px row instead of
+/// BetterMods' card. Icon in the <c>mods.card.icon</c> well, the name with its type / Core / update badges (<c>badge.*</c>) over
+/// "author - description" (<c>mods.note</c>; a failed mod's error in the danger tone), the overflow "more" button (ghost; BetterMods'
+/// card actions in <see cref="ModsRowMenu"/>), the version picker (<c>mods.card.version</c>, BetterMods' own picker) or label, the
+/// switch in vanilla's on/off column. The cell, its on/off zone and BetterMods' handlers stay; a row's left clicks are routed to its
+/// menu / version trigger here.
+/// </summary>
+internal static partial class ModsCardPatch
+{
+    /// <summary><c>GuiElementModCell.UpdateCellHeight</c> POSTFIX after <c>bettermods</c>: the row height while rows are on.</summary>
+    public static void UpdateCellHeightPostfix(GuiElementModCell __instance)
+    {
+        if (!ModManagerLayout.RowMode || !paints.TryGetValue(__instance, out _) || !ModsScreenState.Active(ModManagerLayout.Part))
+        {
+            return;
+        }
+        try
+        {
+            __instance.Bounds.fixedHeight = UixModRowLayout.CellFixedHeight(__instance.Bounds.fixedPaddingY);
+        }
+        catch (Exception ex)
+        {
+            ModsScreenState.Fail(ModManagerLayout.Part, ex);
+        }
+    }
+
+    /// <summary>
+    /// <c>ModCellLayout.TryGetVersionZone</c> POSTFIX: a row's version trigger, so BetterMods' picker hangs off it (best effort: if the
+    /// JIT inlined the method into a caller, the picker opens at BetterMods' own zone instead).
+    /// </summary>
+    public static void VersionZonePostfix(GuiElementModCell __0, ref bool __result, ref double __1, ref double __2, ref double __3, ref double __4)
+    {
+        try
+        {
+            if (__0 is null || !paints.TryGetValue(__0, out CellPaint? paint) || !paint.Row || !paint.Picker || !ModManagerLayout.RowMode)
+            {
+                return;
+            }
+            double s = ModsPaint.Scale;
+            ElementBounds b = __0.Bounds;
+            __1 = b.absX + paint.VersionRect.X * s;
+            __2 = b.absY + paint.VersionRect.Y * s;
+            __3 = paint.VersionRect.Width * s;
+            __4 = paint.VersionRect.Height * s;
+            __result = true;
+        }
+        catch (Exception ex)
+        {
+            ModsScreenState.Fail(ModManagerLayout.Part, ex);
+        }
+    }
+
+    private static void RepaintRow(GuiElementModCell cell, CellPaint paint, BetterModsBridge bridge, UixRuntime rt)
+    {
+        ICoreClientAPI capi = elementApi!(cell);
+        UixTheme theme = rt.Theme;
+        ElementBounds b = cell.Bounds;
+        b.CalcWorldBounds();
+        int w = b.OuterWidthInt;
+        int h = b.OuterHeightInt;
+        if (w <= 0 || h <= 0)
+        {
+            return;
+        }
+        double s = ModsPaint.Scale;
+        UixModRowParts parts = UixModRowLayout.Compute(b.OuterWidth / s, b.OuterHeight / s, b.fixedPaddingX);
+        ModCellEntry entry = cell.cell;
+        ModContainer? mod = entry?.Mod;
+        ModInfo? info = mod?.Info;
+        bool failed = info is null || mod!.Error.HasValue;
+        UixStateStyles card = UixStyleRegistry.Resolve(failed ? UixModsScreenStyles.CardErrorClass : UixModsScreenStyles.CardClass, theme);
+        UixVisual note = UixStyleRegistry.Resolve(UixModsScreenStyles.NoteClass, theme).Normal;
+
+        IReadOnlyList<ModsCardButton> buttons = entry is null ? Array.Empty<ModsCardButton>() : bridge.Buttons(entry);
+        IReadOnlyList<int> menu = UixModCardActions.MenuEntries(buttons.Select(x => x.Label).ToList(), buttons.Select(x => x.IsFramed).ToList());
+        string? update = buttons.Select(x => UixModCardActions.UpdateVersion(x.Label)).FirstOrDefault(v => v is not null);
+        bool updating = buttons.Any(x => x.Label == "Updating...");
+
+        using var surface = new ImageSurface(Format.Argb32, w, h);
+        using var ctx = new Context(surface);
+        UixRect icon = parts.Icon;
+        if (mod?.Icon is not null)
+        {
+            bridge.DrawIcon(surface, mod.Icon, (int)Math.Round(icon.X * s), (int)Math.Round(icon.Y * s), (int)(icon.Width * s), (int)(icon.Height * s));
+        }
+
+        // Title line: the name, then the badges as far as they fit (the name gives way down to a third of the text column).
+        var badges = new List<(string Text, UixBadgeVariant Variant)>();
+        if (info is not null)
+        {
+            badges.Add((info.Type.ToString(), UixBadgeVariant.Secondary));
+            if (info.CoreMod)
+            {
+                badges.Add(("Core", UixBadgeVariant.Info));
+            }
+        }
+        if (update is not null)
+        {
+            badges.Add(("Update " + update, UixBadgeVariant.Success));
+        }
+        else if (updating)
+        {
+            badges.Add(("Updating...", UixBadgeVariant.Info));
+        }
+        CairoFont badgeFont = ModsPaint.Font(theme, theme.Typography.Sizes.Xs, theme.Typography.ButtonWeight, UixColor.White);
+        double gap = UixModRowLayout.BadgeGap * s;
+        double[] badgeWidths = badges.Select(x => UixModRowLayout.BadgeWidth(ModsPaint.Width(badgeFont, x.Text) / s) * s).ToArray();
+        double textX = parts.Text.X * s;
+        double textW = parts.Text.Width * s;
+        double badgesW = badgeWidths.Sum(x => x + gap);
+        CairoFont titleFont = ModsPaint.Font(theme, theme.Typography.Sizes.Base, theme.Typography.HeadingWeight, card.Normal.TextColor);
+        string name = info?.Name ?? entry?.Title ?? "";
+        string shownName = ModsPaint.Elide(name, titleFont, Math.Max(textW / 3, textW - badgesW));
+        double titleY = parts.TitleCentreY * s;
+        ModsPaint.Line(ctx, titleFont, shownName, textX, titleY);
+        double bx = textX + ModsPaint.Width(titleFont, shownName) + gap;
+        double bh = UixModRowLayout.BadgeHeight * s;
+        for (int i = 0; i < badges.Count; i++)
+        {
+            if (bx + badgeWidths[i] > textX + textW)
+            {
+                break;
+            }
+            UixVisual v = UixStyleRegistry.Resolve(UixFeedbackStyles.BadgeClass(badges[i].Variant), theme).Normal;
+            ModsPaint.Fill(ctx, v, bx, titleY - bh / 2, badgeWidths[i], bh);
+            CairoFont f = ModsPaint.Font(theme, theme.Typography.Sizes.Xs, theme.Typography.ButtonWeight, v.TextColor.MultiplyAlpha(Math.Clamp(v.Opacity, 0f, 1f)));
+            ModsPaint.LineCentred(ctx, f, badges[i].Text, bx, titleY - bh / 2, badgeWidths[i], bh);
+            bx += badgeWidths[i] + gap;
+        }
+
+        // Second line: "author - description", or a failed mod's reason.
+        string sub = failed
+            ? UixModCardLayout.FirstLine(entry?.DetailText)
+            : UixModCardLayout.MiddleLine(info!.Authors, info.Description);
+        UixColor subColor = failed ? UixModsScreenStyles.ToneText(theme, UixModsTone.Danger) : note.TextColor;
+        CairoFont subFont = ModsPaint.Font(theme, theme.Typography.Sizes.Xs, theme.Typography.BodyWeight, subColor);
+        ModsPaint.Line(ctx, subFont, ModsPaint.Elide(sub, subFont, textW), textX, parts.SubCentreY * s);
+
+        // The overflow "more" button: three dots (its hover fill is drawn per frame under the texture).
+        if (menu.Count > 0)
+        {
+            UixVisual ghost = UixStyleRegistry.Resolve(UixButtonStyles.ClassName(UixButtonVariant.Ghost), theme).Normal;
+            UixRect m = parts.Menu;
+            double cx = (m.X + m.Width / 2) * s;
+            double cy = (m.Y + m.Height / 2) * s;
+            UixColor dots = ghost.TextColor.MultiplyAlpha(Math.Clamp(ghost.Opacity, 0f, 1f));
+            ctx.SetSourceRGBA(dots.R, dots.G, dots.B, dots.A);
+            foreach (double dx in new[] { -5.0, 0.0, 5.0 })
+            {
+                ctx.NewSubPath();
+                ctx.Arc(cx + dx * s, cy, 1.6 * s, 0, 2 * Math.PI);
+            }
+            ctx.Fill();
+        }
+
+        // Version: BetterMods' picker trigger (mods.card.version + chevron) or a plain label.
+        string version = entry?.RightTopText ?? "";
+        bool picker = entry is not null && bridge.HasVersionPicker(entry);
+        UixRect trigger = default;
+        if (version.Length > 0 && version != "--")
+        {
+            string label = char.IsDigit(version[0]) ? "v" + version : version;
+            UixVisual vv = UixStyleRegistry.Resolve(UixModsScreenStyles.CardVersionClass, theme).Normal;
+            CairoFont vf = ModsPaint.Font(theme, theme.Typography.Sizes.Xs, theme.Typography.BodyWeight, picker ? vv.TextColor : note.TextColor);
+            double room = (UixModRowLayout.VersionWidth - 2 * UixModRowLayout.VersionPadX - (picker ? UixModRowLayout.VersionChevronColumn : 0)) * s;
+            string shown = ModsPaint.Elide(label, vf, room);
+            trigger = UixModRowLayout.VersionTrigger(parts.Version, ModsPaint.Width(vf, shown) / s, picker);
+            double tx = trigger.X * s;
+            double ty = trigger.Y * s;
+            if (picker)
+            {
+                ModsPaint.Fill(ctx, vv, tx, ty, trigger.Width * s, trigger.Height * s);
+                ModsPaint.Line(ctx, vf, shown, tx + UixModRowLayout.VersionPadX * s, ty + trigger.Height * s / 2);
+                double chevronX = (trigger.Right - UixModRowLayout.VersionPadX - UixModRowLayout.VersionChevronColumn / 2 + 2) * s;
+                ModsPaint.Chevron(ctx, chevronX, ty + trigger.Height * s / 2, 8 * s, note.TextColor);
+            }
+            else
+            {
+                ModsPaint.Line(ctx, vf, shown, (trigger.Right - UixModRowLayout.VersionPadX) * s - ModsPaint.Width(vf, shown), ty + trigger.Height * s / 2);
+            }
+        }
+
+        capi.Gui.LoadOrUpdateCairoTexture(surface, true, ref cellTexture!(cell));
+        ModsPaint.UploadBlank(capi, ref leftHighlight!(cell));
+        ModsPaint.UploadBlank(capi, ref rightHighlight!(cell));
+        ModsPaint.UploadBlank(capi, ref switchOn!(cell));
+        paint.Row = true;
+        paint.Parts = parts;
+        paint.Menu = menu.Select(i => buttons[i]).ToList();
+        paint.VersionRect = trigger;
+        paint.Picker = picker && trigger.Width > 0;
+        paint.Painted = true;
+        paint.Runtime = true;
+        paint.Version = MainMenuUi.Version;
+    }
+
+    /// <summary>Per frame, under the row texture: the icon well and the "more" button's hover fill.</summary>
+    private static void RenderRowUnder(GuiElementModCell cell, CellPaint paint, UixModRowParts parts, UixRuntime rt, float dt)
+    {
+        UixTheme theme = rt.Theme;
+        float s = (float)ModsPaint.Scale;
+        ElementBounds b = cell.Bounds;
+        float ox = (int)b.absX;
+        float oy = (int)b.absY;
+        UixVisual well = UixStyleRegistry.Resolve(UixModsScreenStyles.CardIconClass, theme).Normal;
+        rt.Shapes.Draw(well.ToShapeStyle(Scaled(parts.Icon, ox, oy, s), theme, s), 50f);
+        if (paint.Menu.Count == 0)
+        {
+            return;
+        }
+        ICoreClientAPI api = elementApi!(cell);
+        UixMotion motion = theme.Motion;
+        bool hot = Over(cell, parts.Menu, api) && !ModManagerLayout.MenuCoversRows;
+        paint.MenuHover.AnimateTo(hot ? 1f : 0f, motion.Seconds(UixDuration.Fast), UixEasing.Resolve(motion.EasingStandard));
+        paint.MenuHover.Update(dt);
+        float t = Math.Clamp(paint.MenuHover.Value, 0f, 1f);
+        if (t > 0.001f)
+        {
+            UixStateStyles ghost = UixStyleRegistry.Resolve(UixButtonStyles.ClassName(UixButtonVariant.Ghost), theme);
+            UixVisual v = UixVisual.Lerp(ghost.Normal, ghost.Hover, t);
+            rt.Shapes.Draw(v.ToShapeStyle(Scaled(parts.Menu, ox, oy, s), theme, s), 50f);
+        }
+    }
+
+    /// <summary>Per frame, over the row texture: the version picker's hover border.</summary>
+    private static void RenderRowOver(GuiElementModCell cell, CellPaint paint, UixModRowParts parts, UixRuntime rt, float dt)
+    {
+        if (!paint.Picker)
+        {
+            return;
+        }
+        UixTheme theme = rt.Theme;
+        float s = (float)ModsPaint.Scale;
+        ElementBounds b = cell.Bounds;
+        ICoreClientAPI api = elementApi!(cell);
+        UixMotion motion = theme.Motion;
+        bool hot = Over(cell, paint.VersionRect, api) && !ModManagerLayout.MenuCoversRows;
+        paint.VersionHover.AnimateTo(hot ? 1f : 0f, motion.Seconds(UixDuration.Fast), UixEasing.Resolve(motion.EasingStandard));
+        paint.VersionHover.Update(dt);
+        float t = Math.Clamp(paint.VersionHover.Value, 0f, 1f);
+        if (t > 0.001f)
+        {
+            UixVisual hover = UixStyleRegistry.Resolve(UixModsScreenStyles.CardVersionClass, theme).Hover;
+            UixVisual ring = (hover with { BorderColor = hover.BorderColor.MultiplyAlpha(t) }).WithFill(UixColor.Transparent);
+            rt.Shapes.Draw(ring.ToShapeStyle(Scaled(paint.VersionRect, (int)b.absX, (int)b.absY, s), theme, s), 50f);
+        }
+    }
+
+    /// <summary>The switch square of a row: <see cref="UixModCardLayout.SwitchScale"/> of the base square, centred in the switch column.</summary>
+    private static UixRect RowSwitchSquare(UixModRowParts parts, double s)
+    {
+        double side = UixModCardLayout.SwitchSquare * UixModCardLayout.SwitchScale * s;
+        UixRect col = parts.Switch;
+        return ModsPaint.Rect(col.CenterX * s - side / 2, col.CenterY * s - side / 2, side, side);
+    }
+
+    /// <summary>
+    /// A row's left click (vanilla: left of the on/off column): the "more" button opens the row menu, the version trigger BetterMods'
+    /// picker; anything else does nothing (vanilla's left handler is an empty stub). Cards keep BetterMods' handler.
+    /// </summary>
+    private static void OnRowLeft(GuiElementModCell cell, int index, Action<int>? previous)
+    {
+        if (!paints.TryGetValue(cell, out CellPaint? paint) || !paint.Row || !paint.Painted || !ModManagerLayout.RowMode
+            || paint.Parts is not { } parts || ModsScreenState.Bridge is not { } bridge)
+        {
+            previous?.Invoke(index);
+            return;
+        }
+        try
+        {
+            if (ModManagerLayout.MenuCoversRows || bridge.ClickConsumed)
+            {
+                return;
+            }
+            ICoreClientAPI api = elementApi!(cell);
+            if (paint.Menu.Count > 0 && Over(cell, parts.Menu, api))
+            {
+                float s = (float)ModsPaint.Scale;
+                ModManagerLayout.OpenRowMenu(Scaled(parts.Menu, (int)cell.Bounds.absX, (int)cell.Bounds.absY, s), paint.Menu);
+                return;
+            }
+            if (paint.Picker && Over(cell, paint.VersionRect, api) && ModsScreenState.Screen is { } screen)
+            {
+                bridge.OpenVersionMenu(screen, cell);
+            }
+        }
+        catch (Exception ex)
+        {
+            ModsScreenState.Fail(ModManagerLayout.Part, ex);
+        }
+    }
+
+    private static bool Over(GuiElementModCell cell, UixRect local, ICoreClientAPI api)
+    {
+        double s = ModsPaint.Scale;
+        double x = (api.Input.MouseX - cell.Bounds.absX) / s;
+        double y = (api.Input.MouseY - cell.Bounds.absY) / s;
+        return local.Width > 0 && x >= local.X && x < local.Right && y >= local.Y && y < local.Bottom
+            && cell.Bounds.ParentBounds?.ParentBounds is { } clip && clip.PointInside(api.Input.MouseX, api.Input.MouseY);
+    }
+
+    private static UixRect Scaled(UixRect r, float ox, float oy, float s) => new(ox + r.X * s, oy + r.Y * s, r.Width * s, r.Height * s);
+}

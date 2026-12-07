@@ -81,8 +81,8 @@ public class UixScrollbar : GuiElementScrollbar
     }
 
     /// <summary>
-    /// Draws a themed scrollbar (faint pill track + pill thumb, <see cref="UixLegacyScrollbarLayout"/> geometry and
-    /// <see cref="UixLegacyStyles"/> colours) with SDF shapes at depth <paramref name="z"/>; honours the active GL scissor.
+    /// Draws a themed scrollbar (faint pill track + pill thumb, <see cref="UixLegacyScrollbarLayout"/> geometry, colours from the
+    /// <c>scrollbar.track</c> / <c>scrollbar.thumb</c> style classes of <see cref="UixScrollbarStyles"/>) with SDF shapes at depth <paramref name="z"/>; honours the active GL scissor.
     /// Shared by this element and the global restyle of vanilla scrollbars (<paramref name="compact"/> = the thinner
     /// <c>GuiElementCompactScrollbar</c> thumb). <paramref name="inner"/> is the inner render rect, the handle values are
     /// vanilla's (render pixels below the inner top).
@@ -98,10 +98,10 @@ public class UixScrollbar : GuiElementScrollbar
             return;
         }
         float radius = g.Width * 0.5f;
-        runtime.Shapes.Draw(UixShapeStyle.Solid(g.Track, UixLegacyStyles.ScrollbarTrack(theme, hover), radius), z);
+        runtime.Shapes.Draw(UixShapeStyle.Solid(g.Track, UixScrollbarStyles.TrackColor(theme, hover), radius), z);
         if (g.CanScroll && g.Thumb.Height > 0f)
         {
-            runtime.Shapes.Draw(UixShapeStyle.Solid(g.Thumb, UixLegacyStyles.ScrollbarThumb(theme, hover), radius), z);
+            runtime.Shapes.Draw(UixShapeStyle.Solid(g.Thumb, UixScrollbarStyles.ThumbColor(theme, hover), radius), z);
         }
     }
 }

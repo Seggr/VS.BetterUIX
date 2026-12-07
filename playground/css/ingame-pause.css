@@ -1,0 +1,82 @@
+/* ---------------------------------------------------------------------------------------------
+ * In-game pause (escape) menu in the BetterUIX look (js/views/ingame-pause.js; showcase phase, no C# yet).
+ * Geometry comes inline from js/ingame-pause-consts.js (pauseMenuLayout / pauseConfirmLayout); colours come inline from
+ * pauseColors(theme) (UixPauseMenuStyles defaults) or theme tokens, so this file holds no colour of its own EXCEPT the
+ * stand-in game world and HUD behind the menu (.uix-pm-world, .uix-pm-hud__*), which are not BetterUIX looks.
+ * Class map: .uix-pm-scrim (pause.scrim), .uix-pm-panel (pause.panel), .uix-pm-heading (pause.heading), .uix-pm-status
+ * (pause.status / .ok / .warn), .uix-pm-body (pause.body). Reused: button.ornate.adventure (.uix-mainmenu__btn wrapper),
+ * switch.checked.
+ * ------------------------------------------------------------------------------------------- */
+
+.uix-pm-demo { gap: var(--uix-space-2); width: 100%; }
+.uix-pm-pills { align-self: flex-start; }
+.uix-pm-pills .uix-tabs__list { border-bottom: 0; flex-wrap: wrap; }
+.uix-pm-subbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--uix-space-2); }
+.uix-pm-pills.is-sub .uix-tab { font-size: var(--uix-text-xs); }
+.uix-mainmenu.uix-pm-stage { outline: none; color: var(--uix-color-text); background: #6fa8dc; }
+.uix-pm-stage button { font: inherit; }
+
+/* Stand-in game world (not a BetterUIX look): a low-poly daylight scene like the playground's "game backdrop", unblurred. */
+.uix-pm-world {
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 16% 11% at 22% 16%, rgb(255 244 214 / 0.9), transparent 70%),
+    linear-gradient(180deg, #6fa8dc 0%, #a9cfe8 70%, #d9e7c4 100%);
+}
+/* Ground (grass blocks, then soil) below the horizon. */
+.uix-pm-world::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 52%; bottom: 0;
+  background:
+    linear-gradient(180deg, transparent 62%, #6b4a2f 62%, #5b3f28 100%),
+    repeating-conic-gradient(#6b8f3d 0 25%, #5d7f34 0 50%) 0 0 / 64px 64px;
+}
+/* Trees on the horizon, drawn over the ground. */
+.uix-pm-world::after {
+  content: ""; position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse 9% 14% at 70% 46%, #2f5a2a 40%, transparent 42%),
+    radial-gradient(ellipse 7% 12% at 77% 44%, #3a6d31 40%, transparent 42%),
+    radial-gradient(ellipse 6% 10% at 13% 48%, #2d5527 40%, transparent 42%),
+    radial-gradient(ellipse 10% 15% at 34% 46%, #356a2c 40%, transparent 42%),
+    linear-gradient(90deg, transparent 69.4%, #4a3423 69.4% 70.6%, transparent 70.6%) 0 56% / 100% 14% no-repeat,
+    linear-gradient(90deg, transparent 33.4%, #4a3423 33.4% 34.6%, transparent 34.6%) 0 58% / 100% 16% no-repeat;
+}
+/* Stand-in HUD (vanilla keeps drawing it under the escape menu): hotbar, two bars, crosshair. */
+.uix-pm-hud__slot { pointer-events: none; background: rgb(30 26 22 / 0.55); border: 1px solid rgb(255 255 255 / 0.25); border-radius: 3px; }
+.uix-pm-hud__slot.is-active { border: 2px solid rgb(255 255 255 / 0.85); }
+.uix-pm-hud__bar { pointer-events: none; border-radius: 2px; border: 1px solid rgb(0 0 0 / 0.5); }
+.uix-pm-hud__bar.is-health { background: linear-gradient(90deg, #a33 78%, rgb(0 0 0 / 0.4) 78%); }
+.uix-pm-hud__bar.is-hunger { background: linear-gradient(90deg, rgb(0 0 0 / 0.4) 35%, #c8892f 35%); }
+.uix-pm-hud__cross { pointer-events: none; background: linear-gradient(#fff, #fff) center / 100% 2px no-repeat, linear-gradient(#fff, #fff) center / 2px 100% no-repeat; opacity: 0.8; }
+
+/* pause.scrim: the theme overlay over everything behind the menu (vanilla has none). */
+.uix-pm-scrim { pointer-events: auto; }
+
+/* pause.panel: the greeting-box look (theme surface translucent, border). */
+.uix-pm-panel { border-style: solid; border-radius: var(--uix-radius-md); pointer-events: none; }
+
+/* pause.heading: vanilla's 25 px static text "Game is now Paused" / "Game is still running" (engraved register: bold). */
+.uix-pm-heading { display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; letter-spacing: 0.02em; }
+.uix-pm-heading.is-left { justify-content: flex-start; }
+.uix-pm-heading.is-floating { text-shadow: 0 calc(1px * var(--pm-s, 1)) calc(4px * var(--pm-s, 1)) var(--pm-shadow), 0 0 calc(10px * var(--pm-s, 1)) var(--pm-shadow); }
+
+/* pause.status (+ .ok / .warn): vanilla's hosting rich texts; the tone is an icon + faint fill, the text keeps the text colour. */
+.uix-pm-status { display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; border-radius: var(--uix-radius-sm); }
+.uix-pm-status__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.uix-pm-status__icon, .uix-pm-status__tip { display: flex; flex: none; }
+.uix-pm-status__tip { cursor: help; }
+.uix-pm-status a { color: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.uix-pm-status a:hover { color: var(--uix-color-primary); }
+.uix-pm-status a:focus-visible { outline: 2px solid var(--uix-color-focus-ring); outline-offset: 1px; border-radius: 2px; }
+
+/* pause.body: the confirm text (vanilla 500 wide, keeps its paragraph break). */
+.uix-pm-body { white-space: pre-line; overflow: hidden; }
+
+/* The advertise switch row (vanilla GuiElementSwitch "switch" + its label); the unscaled switch is zoomed to the GUI scale. */
+.uix-pm-switchrow { display: flex; align-items: center; cursor: pointer; }
+.uix-pm-switch { display: flex; flex: none; zoom: var(--mm-s, 1); }
+
+/* The caption list under the mock. */
+.uix-pm-notes { margin: 0; padding-left: 1.2em; display: grid; gap: var(--uix-space-1); font-size: var(--uix-text-sm); color: var(--uix-color-text-muted); max-width: 1180px; }
+.uix-pm-notes b { color: var(--uix-color-text); font-weight: 600; }

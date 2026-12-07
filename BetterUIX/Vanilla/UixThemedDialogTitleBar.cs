@@ -204,19 +204,23 @@ internal sealed class UixThemedDialogTitleBar : GuiElementDialogTitleBar
     private readonly AnimatedValue<float> menuHover = AnimatedValue.Float(0f);
     private readonly GuiComposer ownerComposer;
     private readonly Action<Exception> logFailure;
+    private readonly bool fixedOnly;
     private bool themed;
     private bool positionClamped;
 
+    /// <param name="showMovable">False: a fixed window (main menu screens): neither the Movable switch nor the menu icon is shown or
+    /// clickable while themed.</param>
     public UixThemedDialogTitleBar(ICoreClientAPI capi, string text, GuiComposer composer, Action? onClose, CairoFont? font, ElementBounds? bounds,
-        Action<Exception> logFailure)
+        Action<Exception> logFailure, bool showMovable = true)
         : base(capi, text, composer, onClose, font, bounds)
     {
         ownerComposer = composer;
         this.logFailure = logFailure ?? throw new ArgumentNullException(nameof(logFailure));
+        fixedOnly = !showMovable;
         titleText = new UixTextTexture(capi);
         closeIcon = new UixIconTexture(capi);
         menuIcon = new UixIconTexture(capi);
-        movableSwitch = TitleBarMovableSwitch.CanSetMovable ? new TitleBarMovableSwitch(capi) : null;
+        movableSwitch = showMovable && TitleBarMovableSwitch.CanSetMovable ? new TitleBarMovableSwitch(capi) : null;
         titleTooltip = new TitleBarTitleTooltip(capi);
     }
 
@@ -261,6 +265,13 @@ internal sealed class UixThemedDialogTitleBar : GuiElementDialogTitleBar
             {
                 return;
             }
+        }
+        // A fixed-only bar hides the menu icon: it must not open vanilla's Fixed / Movable list either.
+        if (fixedOnly && themed
+            && Contains(Offset(UixWorldMapFrameLayout.MenuIconRect(Bounds.OuterWidth, RuntimeEnv.GUIScale), (float)Bounds.absX, (float)Bounds.absY),
+                args.X, args.Y))
+        {
+            return;
         }
         base.OnMouseUpOnElement(capi, args);
     }
@@ -425,6 +436,10 @@ internal sealed class UixThemedDialogTitleBar : GuiElementDialogTitleBar
         if (UsesSwitch)
         {
             movableSwitch!.Render(runtime, this, deltaTime, z);
+            return;
+        }
+        if (fixedOnly)
+        {
             return;
         }
         // Fallback (vanilla handler missing): themed menu icon over vanilla's list menu.

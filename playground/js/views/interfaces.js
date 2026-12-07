@@ -3,7 +3,15 @@ import { themeToCssVars } from '../theme.js';
 import { initWidgets } from '../widgets/index.js';
 import { SLOT_GRID, SLOT_STYLE, SLOT_TAG, hotbarGeometry } from '../inventory.js';
 import { wireChoiceGrid } from './inventory.js';
+import { applyOrnateCapShift, loadOrnatePalettes, ornateBtn, ornateShadowVars } from '../ornate.js';
 import * as I from '../interfaces.js';
+import { mainMenuSettingsSection, wireMainMenuSettings, mainMenuSettingsWelcomeScreen } from './mainmenu-settings.js';
+import { worldsSection, wireWorlds, worldsWelcomeScreen } from './mainmenu-worlds.js';
+import { worldEditSection, wireWorldEdit } from './mainmenu-worldedit.js';
+import { mainMenuModsSection, wireMainMenuMods, mainMenuModsWelcomeScreen } from './mainmenu-mods.js';
+import { betterModsScreensSection, wireBetterModsScreens } from './mainmenu-bettermods.js';
+import { loadingScreensSection, wireLoadingScreens } from './mainmenu-loading.js';
+import { pauseMenuSection, wirePauseMenu } from './ingame-pause.js';
 
 // Same samples as the showcase's InterfacesView (icons are stand-ins for the rendered items). All geometry comes from
 // js/interfaces.js; nothing here is synced with C# except through that module.
@@ -210,7 +218,7 @@ function scrollbar(g) {
   const w = I.SCROLLBAR.thumbWidth;
   const track = { x: g.scrollbar.x + (g.scrollbar.w - w) / 2, y: g.scrollbar.y, w, h: g.scrollbar.h };
   const thumb = { ...track, h: track.h * Math.max(0.05, g.visibleRows / g.rows) };
-  return `<i class="uix-iface-scrollbar__track" style="${px(track)}"></i><i class="uix-iface-scrollbar__thumb" style="${px(thumb)}"></i>`;
+  return `<i class="uix-iface-scrollbar__track" data-uix-style="scrollbar.track" style="${px(track)}"></i><i class="uix-iface-scrollbar__thumb" data-uix-style="scrollbar.thumb" style="${px(thumb)}"></i>`;
 }
 
 // ---------- windows ----------
@@ -294,8 +302,8 @@ function recipeSelector() {
 function staticScrollbar(r, fraction) {
   const w = I.SCROLLBAR.thumbWidth;
   const track = { x: r.x + (r.w - w) / 2, y: r.y, w, h: r.h };
-  const thumb = fraction < 1 ? `<i class="uix-iface-scrollbar__thumb" style="${px({ ...track, h: track.h * Math.max(0.05, fraction) })}"></i>` : '';
-  return `<i class="uix-iface-scrollbar__track" style="${px(track)}"></i>${thumb}`;
+  const thumb = fraction < 1 ? `<i class="uix-iface-scrollbar__thumb" data-uix-style="scrollbar.thumb" style="${px({ ...track, h: track.h * Math.max(0.05, fraction) })}"></i>` : '';
+  return `<i class="uix-iface-scrollbar__track" data-uix-style="scrollbar.track" style="${px(track)}"></i>${thumb}`;
 }
 
 function inventoryWindow() {
@@ -540,7 +548,7 @@ function legacyScrollbar(r, compact, visible, total, name) {
   const g0 = I.legacyScrollbarGeometry(inner, 0, handle, 0, compact);
   const g1 = I.legacyScrollbarGeometry(inner, 0, handle, 1, compact);
   return `<div class="uix-iface-legacy-sb" style="${px(r)};--x0:${g0.track.x}px;--w0:${g0.width}px;--x1:${g1.track.x}px;--w1:${g1.width}px" data-legacy-sb="${name}" data-handle-height="${handle}">
-    <i class="uix-iface-legacy-sb__track" style="height:${g0.track.h}px"></i><i class="uix-iface-legacy-sb__thumb" style="height:${g0.thumb.h}px;top:0"></i></div>`;
+    <i class="uix-iface-legacy-sb__track" data-uix-style="scrollbar.track" style="height:${g0.track.h}px"></i><i class="uix-iface-legacy-sb__thumb" data-uix-style="scrollbar.thumb" style="height:${g0.thumb.h}px;top:0"></i></div>`;
 }
 
 function legacySwitch(on, enabled, name) {
@@ -1602,6 +1610,244 @@ function wireChat(root, report) {
   }));
 }
 
+// ---------- Main menu welcome screen (UixMainMenuScreenLayout / UixCreditsRoll / UixMainMenuStyles; FEAT-0057) ----------
+
+/** Window sizes to preview (CSS-scaled to fit): the in-game checks at GUI scale 1 and 2. */
+const MM_SIZES = [
+  { w: 1280, h: 720, scale: 1, label: '1280 x 720' },
+  { w: 1920, h: 1080, scale: 1, label: '1920 x 1080' },
+  { w: 2000, h: 800, scale: 1, label: '2000 x 800 (maximized)' },
+  { w: 1920, h: 1080, scale: 2, label: '1920 x 1080, GUI scale 2' },
+  { w: 2560, h: 1440, scale: 2, label: '2560 x 1440, GUI scale 2' },
+];
+/** The mock is scaled (CSS transform) to the room the row has, like a screenshot; this width until it was measured. */
+const MM_FIT_WIDTH = 1180;
+/** Vanilla sidebar width: logo 230 + 2 x 30 padding + 13 wood plank (BetterMods derives the same 303); only the column remains. */
+const MM_SIDEBAR = 303;
+/** Vanilla's "click the logo to go home" zone (GuiCompositeMainMenuLeft.OnMouseDown): x < 260, 50 px < y < 230 (unscaled). */
+const MM_HOME_ZONE = { w: 260, top: 50, bottom: 230 };
+/** The shipped logo (assets/betteruix/textures/gui/mainmenu/logo.png: the user's full 2000 x 1022 canvas, transparent, never cropped) and its aspect; drawn with object-fit: contain (uniform scale, centred). */
+const MM_LOGO_SRC = 'assets/mainmenu-logo.png';
+const MM_LOGO_ASPECT = 2000 / 1022;
+/** Ornate Md bar height (UixOrnateButtonStyles.Metrics(Md).Height). */
+const MM_BUTTON_H = 44;
+const MM_BUTTONS = [['Worlds', 'worlds'], ['Settings', 'settings'], ['Mods', 'mods'], ['Quit', 'quit']];
+/** Stand-in credits (in game: the names of vanilla's credits screen, roles dropped). */
+const MM_CREDITS = [
+  ['heading', 'Active Team Members'], ['name', 'Alex Example'], ['name', 'Bea Sample'], ['name', 'Cyrus Placeholder'], ['name', 'Dana Demo'],
+  ['name', 'Eli Mock'], ['name', 'Fern Preview'], ['heading', 'Former Contributors'], ['name', 'Gus Stand-in'], ['name', 'Hana Dummy'],
+  ['name', 'Ivo Fixture'], ['name', 'Jun Template'], ['heading', 'Moderators'], ['name', 'Kai Specimen'], ['name', 'Lena Model'],
+  ['heading', 'Wiki Contributors'], ['name', 'Milo Draft'], ['name', 'Nia Outline'], ['name', 'Otto Sketch'], ['name', 'Pia Study'],
+  ['heading', 'Major Translators'], ['name', 'Quin Proof'], ['name', 'Rhea Trial'], ['name', 'Sol Example'], ['name', 'Tess Sample'],
+  ['heading', 'Patrons'], ['name', 'Uma Placeholder'], ['name', 'Vik Sample'], ['name', 'Wren Example'], ['name', 'Xia Draft'],
+  ['name', 'Yann Mock'], ['name', 'Zoe Preview'],
+].map(([kind, text]) => ({ kind, text }));
+const MM_WORLDS = [
+  ['Rivermouth', 'Survival · 41 days · 312 MB'],
+  ['Copper Hills', 'Survival · 12 days · 96 MB'],
+  ['Creative test', 'Creative · 2 days · 18 MB'],
+];
+const MM_SERVERS = [['Homestead Friends', '3 / 16 players · 42 ms'], ['Public Survival EU', '58 / 80 players · 31 ms']];
+const MM_SCREEN_NAMES = { home: 'Home', worlds: 'Worlds', settings: 'Settings', mods: 'Mods' };
+
+let mmSize = 0;
+let mmScreen = 'home';
+let mmTab = 0;
+/** The greeting box closed ("hide until the message changes": in game the hash of the text is stored in betteruix-mainmenu.json). */
+let mmGreetingDismissed = false;
+
+/**
+ * The edge-to-edge bottom bar (mainmenu.bar): the account text inline on the left (mainmenu.footer; moved out of the sidebar),
+ * vanilla's quote in the middle (home screen only, like vanilla) and the version number on the right.
+ */
+function mainMenuBar(rectBar, s, colors, screenColors, home) {
+  const account = `<span class="uix-mainmenu__account" data-uix-style="mainmenu.footer" style="color:${colors.footer}">`
+    + `Logged in as <b>Tobias</b> · <a role="link" tabindex="0" data-report="Main menu: Account Settings">Account Settings</a> · `
+    + `<a role="link" tabindex="0" data-report="Main menu: Logout">Logout</a></span>`;
+  const quote = `<span class="uix-mainmenu__quote">${home ? '"Quote (vanilla, home screen only)"' : ''}</span>`;
+  const version = `<span class="uix-mainmenu__version">v1.22.7</span>`;
+  return `<div class="uix-mainmenu__bar" data-uix-style="mainmenu.bar" style="${px(rectBar)};font-size:${13 * s}px;padding:0 ${I.MAIN_MENU_SCREEN.barPadding * s}px;gap:${I.MAIN_MENU_SCREEN.barPadding * s}px;`
+    + `background:${screenColors.barFill};border-top:${Math.max(1, s)}px solid ${screenColors.barBorder};color:${screenColors.barText}">${account}${quote}${version}</div>`;
+}
+
+/** The right screen of a non-home button (vanilla, unobstructed): the Worlds dialog under our tab strip, or a stand-in panel. */
+function mainMenuRightScreen(size, colors) {
+  const s = size.scale;
+  const left = MM_SIDEBAR * s;
+  // Worlds: the merged Worlds window (FEAT-0061, views/mainmenu-worlds.js) replaces the vanilla screens and the tab strip.
+  if (mmScreen === 'worlds') return worldsWelcomeScreen(lastTheme, { w: size.w, h: size.h, scale: s, sidebarW: left, barH: I.MAIN_MENU_SCREEN.barHeight * s });
+  // Settings: the BetterUIX settings window (FEAT-0062, views/mainmenu-settings.js).
+  if (mmScreen === 'settings') return mainMenuSettingsWelcomeScreen(lastTheme, { w: size.w, h: size.h, scale: s, sidebarW: left });
+  // Mods: BetterMods' Mods screen restyled by BetterUIX (FEAT-0063, views/mainmenu-mods.js).
+  if (mmScreen === 'mods') return mainMenuModsWelcomeScreen(lastTheme, { w: size.w, h: size.h, scale: s, barH: I.MAIN_MENU_SCREEN.barHeight * s });
+  // Vanilla's dialogs right of the sidebar (stand-in geometry).
+  const dialog = { x: left + 15 * s + 40 * s, y: 110 * s, w: Math.min(820 * s, size.w - left - 110 * s), h: size.h - 190 * s };
+  if (mmScreen !== 'worlds') {
+    return `<div class="uix-mainmenu__dialog" style="${px(dialog)};font-size:${14 * s}px;padding:${16 * s}px ${20 * s}px"><b style="font-size:${18 * s}px">${MM_SCREEN_NAMES[mmScreen]}</b>`
+      + `<p>Vanilla ${MM_SCREEN_NAMES[mmScreen].toLowerCase()} screen (stand-in). The centred logo and the credits column are hidden on every screen but home.</p></div>`;
+  }
+  const tabs = I.mainMenuWorldTabs(dialog, 2, s);
+  const strip = I.mainMenuWorldTabStrip(tabs, s);
+  const labels = ['Singleplayer', 'Multiplayer'];
+  const tabHtml = tabs.map((r, i) => {
+    const on = i === mmTab;
+    return `<button type="button" class="uix-mainmenu-tab" role="tab" aria-selected="${on}" data-uix-style="${on ? 'mainmenu.worldtab.active' : 'mainmenu.worldtab'}" data-mm-tab="${i}" `
+      + `style="left:${r.x - strip.x}px;top:${r.y - strip.y}px;width:${r.w}px;height:${r.h}px;font-size:${I.MAIN_MENU.worldTabFontSize * s}px;`
+      + `--mm-tab-text:${colors.tabText};--mm-tab-hover:${colors.tabHover};--mm-tab-active:${colors.tabActiveText};--mm-tab-indicator:${colors.tabIndicator};--mm-ind:${2 * s}px">${labels[i]}</button>`;
+  }).join('');
+  const line = { x: tabs[0].x - strip.x, y: tabs[0].y + tabs[0].h - s - strip.y, w: tabs[1].x + tabs[1].w - tabs[0].x, h: s };
+  const rows = (mmTab ? MM_SERVERS : MM_WORLDS).map(([name, info]) => `<div class="uix-mainmenu__row" style="padding:${8 * s}px ${12 * s}px"><b>${esc(name)}</b><span>${esc(info)}</span></div>`).join('');
+  return `<div class="uix-mainmenu-tabs" role="tablist" data-uix-style="mainmenu.worldtabs" style="${px(strip)};background:${colors.stripFill};border-color:${colors.stripBorder}">`
+    + `<span class="uix-mainmenu-tabs__line" style="${px(line)};background:${colors.stripBorder}"></span>${tabHtml}</div>`
+    + `<div class="uix-mainmenu__dialog" style="${px(dialog)};font-size:${14 * s}px;padding:${16 * s}px ${20 * s}px"><b style="font-size:${18 * s}px">${mmTab ? 'Your Servers' : 'Your Worlds'}</b>`
+    + `<p>${mmTab ? "Vanilla server list (BetterMods' Connect hook unchanged)." : "Vanilla world list (BetterMods' save tooltip and Play hooks unchanged)."}</p>${rows}</div>`;
+}
+
+/** The scrolling credits column (mainmenu.credits.name / .heading), or '' when the layout hides it. */
+function mainMenuCredits(rectCredits, s, colors) {
+  if (!(rectCredits.w > 0)) return '';
+  const R = I.CREDITS_ROLL;
+  const lineTops = I.creditsLineTops(MM_CREDITS, s);
+  const lines = MM_CREDITS.map((line, i) => {
+    const heading = line.kind === 'heading';
+    const h = I.creditsLineHeight(line.kind) * s;
+    return `<span class="uix-mainmenu-credit" data-uix-style="${heading ? 'mainmenu.credits.heading' : 'mainmenu.credits.name'}" data-credit="${i}" `
+      + `style="top:${lineTops[i]}px;height:${h}px;line-height:${h}px;color:${heading ? colors.heading : colors.name};`
+      + `font-size:${(heading ? R.headingFontSize : R.nameFontSize) * s}px;font-weight:${heading ? 700 : 400}">${esc(line.text)}</span>`;
+  }).join('');
+  return `<div class="uix-mainmenu-credits" data-mm-credits data-content="${lineTops[lineTops.length - 1]}" data-scale="${s}" style="${px(rectCredits)}">${lines}</div>`;
+}
+
+/**
+ * The whole main menu (one window size, I.mainMenuScreen): no sidebar panel; the left column holds only the
+ * floating ornate buttons (button.ornate.adventure); the bottom bar (mainmenu.bar) runs edge to edge with the account text
+ * (mainmenu.footer), the quote and the version. Home screen: the static logo fitted to the whole window (contain, centred,
+ * never cropped) BEHIND everything (first child, no pointer events: clicks reach the buttons, links and the home zone),
+ * vanilla's greeting box (translucent, mainmenu.greeting) over it, the credits (mainmenu.credits.*) in a column on the right
+ * down to the bar. Other screens: vanilla's panel; no logo, no credits.
+ */
+function mainMenuMock(theme) {
+  const size = MM_SIZES[mmSize];
+  const s = size.scale;
+  const colors = I.mainMenuColors(theme);
+  const screenColors = I.mainMenuScreenColors(theme);
+  const lay = I.mainMenuScreen(size.w, size.h, s, MM_SIDEBAR * s, MM_BUTTONS.length, MM_BUTTON_H, MM_LOGO_ASPECT);
+  const home = mmScreen === 'home';
+  const fit = Math.min(1, MM_FIT_WIDTH / size.w);
+  const buttons = MM_BUTTONS.map(([label, key], i) => {
+    const active = key === mmScreen;
+    return `<div class="uix-mainmenu__btn" style="${px(lay.buttons[i])};--mm-s:${s}">`
+      + ornateBtn(label, { palette: 'adventure', size: 'md', cls: active ? 'is-active' : '', attrs: `data-uix-style="button.ornate.adventure" data-mm-nav="${key}" data-report="Main menu: ${esc(label)}"` })
+      + '</div>';
+  }).join('');
+  const homeZone = `<div class="uix-mainmenu__homezone" data-mm-home title="Vanilla's invisible home-click zone (click: home screen)" `
+    + `style="left:0;top:${MM_HOME_ZONE.top * s}px;width:${MM_HOME_ZONE.w * s}px;height:${(MM_HOME_ZONE.bottom - MM_HOME_ZONE.top) * s}px"></div>`;
+  let right;
+  let logo = '';
+  if (home) {
+    logo = lay.logo.w > 0
+      ? `<img class="uix-mainmenu__logo" data-mm-logo data-scale="${s}" src="${MM_LOGO_SRC}" alt="Vintage Story" title="logo.png (transparent), fitted to the whole window behind everything" style="${px(lay.logo)}">`
+      : '';
+    // The close button sits in the box's top-right corner (lay.greetingClose, relative to the box here).
+    const close = lay.greetingClose.w > 0
+      ? `<button type="button" class="uix-mainmenu__greeting-close" data-uix-style="mainmenu.greeting.close" data-mm-greeting-close `
+        + `title="Hide until the message changes" aria-label="Hide until the message changes" `
+        + `style="left:${lay.greetingClose.x - lay.greeting.x}px;top:${lay.greetingClose.y - lay.greeting.y}px;width:${lay.greetingClose.w}px;height:${lay.greetingClose.h}px;`
+        + `--mm-close-text:${screenColors.closeText};--mm-close-hover:${screenColors.closeHoverFill};--mm-close-hover-text:${screenColors.closeHoverText};`
+        + `--mm-close-active:${screenColors.closeActiveFill};--mm-close-stroke:${Math.max(1.5, 1.6 * s)}px"></button>`
+      : '';
+    const greeting = lay.greeting.w > 0 && !mmGreetingDismissed
+      ? `<div class="uix-mainmenu__greeting" data-uix-style="mainmenu.greeting" style="${px(lay.greeting)};font-size:${14 * s}px;padding:${20 * s}px;`
+        + `background:${screenColors.greetingFill};border:${Math.max(1, s)}px solid ${screenColors.greetingBorder};color:${screenColors.greetingText}">`
+        + `<b>Welcome, fellow player!</b><br>Vanilla greeting box (game lang entry mainmenu-greeting, translucent over the logo): forum, Discord and issue tracker links.${close}</div>`
+      : '';
+    right = greeting + mainMenuCredits(lay.credits, s, colors);
+  } else {
+    right = mainMenuRightScreen(size, colors);
+  }
+  const sizeTabs = `<div class="uix-tabs uix-tabs--pill uix-mainmenu-sizes"><div class="uix-tabs__list" role="tablist">`
+    + MM_SIZES.map((z, i) => `<button type="button" class="uix-tab" role="tab" aria-selected="${i === mmSize}" data-mm-size="${i}">${z.label}</button>`).join('')
+    + '</div></div>';
+  const screen = `<div class="uix-mainmenu" data-mm-screen style="width:${size.w}px;height:${size.h}px;transform:scale(${fit});${ornateShadowVars(theme)}">`
+    + logo + homeZone + right + buttons + mainMenuBar(lay.bar, s, colors, screenColors, home) + '</div>';
+  const hidden = home ? [lay.greeting.w > 0 ? '' : 'greeting hidden (does not fit)', lay.greeting.w > 0 && mmGreetingDismissed ? 'greeting closed until the message changes' : '',
+    lay.credits.w > 0 ? '' : 'credits hidden'].filter(Boolean).join(', ') : '';
+  const restore = home && mmGreetingDismissed
+    ? '<button type="button" class="uix-btn uix-btn--ghost uix-btn--sm" data-mm-greeting-restore>Show the greeting again (new message)</button>' : '';
+  return item(`Main menu at ${size.label}, ${MM_SCREEN_NAMES[mmScreen]} screen${hidden ? ` (${hidden})` : ''}: click Worlds / Settings / Mods; the top-left corner goes home`,
+    `<div class="uix-mainmenu-demo" data-mm-demo>${sizeTabs}${restore}<div class="uix-mainmenu-frame" data-mm-frame data-w="${size.w}" data-h="${size.h}" style="width:${size.w * fit}px;height:${size.h * fit}px">${screen}</div></div>`);
+}
+
+function mainMenuScreens(theme) {
+  return `<div class="uix-iface-row" data-mm-root>${mainMenuMock(theme)}</div>`;
+}
+
+/** Credits scroll and fade (UixCreditsRoll) while mounted (the logo is static); buttons, tabs and sizes re-render the mock. */
+function wireMainMenu(root, report) {
+  const R = I.CREDITS_ROLL;
+  const start = performance.now();
+  const animate = () => {
+    const col = root.querySelector('[data-mm-credits]');
+    if (!col) return;
+    const spans = [...col.querySelectorAll('[data-credit]')];
+    const tops = spans.map((sp) => parseFloat(sp.style.top));
+    const heights = spans.map((sp) => parseFloat(sp.style.height));
+    const scale = Number(col.dataset.scale || 1);
+    const frame = (now) => {
+      if (!root.isConnected || !col.isConnected) return;
+      const t = (now - start) / 1000;
+      const height = parseFloat(col.style.height);
+      const fade = R.fadeHeight * scale;
+      const top = I.creditsContentTop(t, R.scrollSpeed * scale, Number(col.dataset.content), height, fade);
+      spans.forEach((sp, i) => {
+        sp.style.transform = `translateY(${top}px)`;
+        sp.style.opacity = String(I.creditsFadeAlpha(top + tops[i] + heights[i] / 2, height, fade));
+      });
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  };
+  // Scale the whole window mock to the width the row has (the frame keeps the scaled size in the layout).
+  const fit = () => {
+    const host = root.querySelector('[data-mm-root]');
+    const frame = host?.querySelector('[data-mm-frame]');
+    const screen = frame?.querySelector('[data-mm-screen]');
+    if (!frame || !screen) return;
+    const w = Number(frame.dataset.w);
+    const h = Number(frame.dataset.h);
+    const k = Math.min(1, Math.max(0.2, (host.clientWidth - 40) / w));
+    frame.style.width = `${w * k}px`;
+    frame.style.height = `${h * k}px`;
+    screen.style.transform = `scale(${k})`;
+  };
+  const rerender = () => {
+    const host = root.querySelector('[data-mm-root]');
+    if (!host || !lastTheme) return;
+    host.innerHTML = mainMenuMock(lastTheme);
+    fit();
+    applyOrnateCapShift(host);
+    animate();
+  };
+  const host0 = root.querySelector('[data-mm-root]');
+  if (host0 && typeof ResizeObserver !== 'undefined') new ResizeObserver(fit).observe(host0);
+  fit();
+  root.addEventListener('click', (e) => {
+    const demo = e.target.closest('[data-mm-demo]');
+    if (!demo) return;
+    const size = e.target.closest('[data-mm-size]');
+    const nav = e.target.closest('[data-mm-nav]');
+    const tab = e.target.closest('[data-mm-tab]');
+    if (size) { mmSize = Number(size.dataset.mmSize); rerender(); return; }
+    if (e.target.closest('[data-mm-greeting-close]')) { mmGreetingDismissed = true; rerender(); report('Main menu: greeting hidden until the message changes (preview only)'); return; }
+    if (e.target.closest('[data-mm-greeting-restore]')) { mmGreetingDismissed = false; rerender(); report('Main menu: greeting shown again (a new message, preview only)'); return; }
+    if (e.target.closest('[data-mm-home]')) { mmScreen = 'home'; rerender(); report("Main menu: vanilla's top-left home-click zone (home screen, preview only)"); return; }
+    if (nav && nav.dataset.mmNav in MM_SCREEN_NAMES) { mmScreen = nav.dataset.mmNav; rerender(); return; }
+    if (tab) { mmTab = Number(tab.dataset.mmTab); rerender(); report(`Worlds: ${tab.textContent} tab (preview only)`); }
+  });
+  loadOrnatePalettes().then(() => { if (root.isConnected) applyOrnateCapShift(root.querySelector('[data-mm-root]')); }).catch(() => {});
+  animate();
+}
+
 // ---------- Creative / admin tool dialogs (UixCreativeToolDialogLayout; batch 7b) ----------
 
 const CT_COMMANDS = '/time set day\n/weather set clear\n/announce The arena opens in 5 minutes!\n/tp p[name=Lisbeth] 512040 121 511960';
@@ -2087,12 +2333,17 @@ function wireJsonDialogs(root, report) {
   });
 }
 
+// Shared with the main-menu settings screen section (js/views/mainmenu-settings.js; imported there, not copied).
+export { fonts, item, windowHtml, layoutTitleBar, settingsControl, settingsControlSize, settingsTextHeight, mainMenuBar, MM_SIZES, MM_SIDEBAR, MM_BUTTONS, MM_BUTTON_H, MM_FIT_WIDTH };
+
 export default {
   id: 'interfaces',
   title: 'Interfaces',
   icon: 'panel-top',
   // Title-bar and sidebar layouts are measured with the theme fonts.
   themeDependent: true,
+  // Long page: main.js adds the sticky in-view section list (js/section-nav.js).
+  sectionNav: true,
   render({ theme }) {
     fonts = fontVars(theme);
     lastTheme = theme;
@@ -2142,7 +2393,16 @@ export default {
       + section('Restyled vanilla elements (global restyle, tier B)', `In game these are REAL vanilla elements (AddShadedDialogBG / AddDialogBG, AddInset, AddVerticalScrollbar, AddCompactVerticalScrollbar, AddSwitch, AddItemSlotGrid) drawn by the RestyleX switches of betteruix-vanilla.json in every unconverted vanilla or mod window; a switch set to false shows vanilla's look. Shaded BG: stroke 5, alpha 0.75. Scrollbars: drag or hover the thumb (it widens; compact ${I.LEGACY_SCROLLBAR.compactThumbWidth} → ${I.LEGACY_SCROLLBAR.compactThumbHoverWidth}px). Switches: off, on, disabled off, disabled on (click to toggle), in vanilla's ${VANILLA_SWITCH.size}px square. Slots: plain, mining bag, sturdy mining bag, quiver and gear colours mixed ${SLOT_STYLE.backgroundTintAmount * 100}% into the themed well.`,
         legacyElements(theme))
       + section('HUD (batch 2: global restyle + HUD replacements)', `In game these are REAL vanilla HUD elements drawn through RestyleStatbars / RestyleGameOverlays / RestyleKeyHints / RestyleItemTooltips (UixStatbar is the themed bar for converted windows), and the in-game error / discovery HUDs replaced by ReplaceIngameError / ReplaceIngameDiscovery. Bars keep vanilla bounds: ticks every line interval (max ${I.HUD_STATBAR.maxTicks}), the health bar flashes every ${HUD_REARM_MS / 1000} s with a previous-value ghost, oxygen shows a future value, satiety fills right to left (with the stacked nutrition strip flush under it: ShowNutritionBar, one nutrition.* class per food category), the blue bar keeps a mod's own colour (hover for the value). Key chips keep vanilla's exact advance; help lines get a pill. The error toast hides after ${I.INGAME_ERROR.visibleMs / 1000} s (vanilla) and fades over the last ${I.INGAME_ERROR.fadeMs} ms; the discovery text box is re-centred (fixed x ${I.discoveryCenteredX()}).`,
-        hudElements(theme));
+        hudElements(theme))
+      + section('Main menu welcome screen (UixMainMenuScreenLayout / UixCreditsRoll / UixMainMenuStyles)', `FEAT-0057, only with BetterMods installed and enabled (ReplaceMainMenu = false keeps vanilla). Vanilla GuiElements and Cairo only. Vanilla's brown sidebar panel is gone: the left column (vanilla's ${MM_SIDEBAR} px sidebar width, ${I.MAIN_MENU_SCREEN.padding} px padding) holds only the floating ornate buttons (button.ornate.adventure, Md, ${I.MAIN_MENU_SCREEN.buttonGap} px apart, vertically centred in the window at every size; a click on a button reaches it even inside vanilla's invisible ${I.MAIN_MENU_SCREEN.homeClickBottom} px home-click zone). A ${I.MAIN_MENU_SCREEN.barHeight} px bar (mainmenu.bar) runs edge to edge along the bottom: vanilla's account text inline on the left (mainmenu.footer), vanilla's quote in the middle (home screen only) and the version on the right. Home screen: the transparent logo fills the whole window behind everything (uniform scale, centred, never cropped; static, no motion), vanilla's greeting box sits over it, centred between the window centre and the credits column, ${I.MAIN_MENU_SCREEN.greetingBarGap} px above the bar, with a close button (mainmenu.greeting.close: hides it until the message text changes), translucent (mainmenu.greeting: the theme surface at ${Math.round(I.MAIN_MENU_STYLE.greetingFillAlpha * 100)} %; hidden when it is wider than that space, e.g. 1920 x 1080 at GUI scale 2), and the game's credit names (stand-ins here) scroll up at ${I.CREDITS_ROLL.scrollSpeed} px/s in a ${I.MAIN_MENU_SCREEN.creditsWidth} px column on the right from the window top down to the bar, fading over ${I.CREDITS_ROLL.fadeHeight} px at both edges (mainmenu.credits.name / .heading). Other screens (Worlds, Settings, Mods): vanilla's panel; the logo and the credits are hidden. Worlds opens vanilla's Singleplayer screen with a tab strip (mainmenu.worldtabs panel, mainmenu.worldtab / .active underline tabs) that switches to Multiplayer. Pick a button, credit line, the greeting, the bar, the account text or a tab with the Style exporter.`,
+        mainMenuScreens(theme))
+      + worldsSection(theme)
+      + worldEditSection(theme)
+      + mainMenuModsSection(theme)
+      + betterModsScreensSection(theme)
+      + loadingScreensSection(theme)
+      + pauseMenuSection(theme)
+      + mainMenuSettingsSection(theme);
   },
   mount(root) {
     const report = (detail) => root.dispatchEvent(new CustomEvent('uix-status', { bubbles: true, detail: `Last clicked: ${detail}` }));
@@ -2165,6 +2425,14 @@ export default {
     wireCreativeTools(root, report);
     wireJsonDialogs(root, report);
     wireChat(root, report);
+    wireMainMenu(root, report);
+    wireWorlds(root, report);
+    wireWorldEdit(root, report);
+    wireMainMenuMods(root, report);
+    wireBetterModsScreens(root, report);
+    wireLoadingScreens(root, report);
+    wirePauseMenu(root, report);
+    wireMainMenuSettings(root, report, () => lastTheme);
     document.fonts?.ready.then(() => { if (root.isConnected) { layoutAll(); layoutDeath(); } });
 
     // Title bars: Movable switch (local), close (reports only).

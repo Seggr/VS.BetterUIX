@@ -644,6 +644,16 @@ public static class UixSettingsWindowLayout
     public static UixSettingsWindowGeometry Compute(float screenWidth, float screenHeight)
     {
         (float width, float height) = Size(screenWidth, screenHeight);
+        return ComputeForSize(width, height);
+    }
+
+    /// <summary>
+    /// The window geometry for a window of <paramref name="width"/> x <paramref name="height"/> (unscaled, used as given), relative to
+    /// its top-left. <see cref="Compute"/> sizes the window from the screen first; the main menu sizes it with
+    /// <see cref="UixMainMenuSettingsLayout"/>.
+    /// </summary>
+    public static UixSettingsWindowGeometry ComputeForSize(float width, float height)
+    {
         float pad = UixDialogShellLayout.Padding;
         float top = UixDialogShellLayout.ContentTop;
         float bottom = height - pad;

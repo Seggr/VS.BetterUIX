@@ -9,5 +9,9 @@
   "requiredOnServer": false,
   "dependencies": {
     "game": "1.22.0"
+  },
+  "betterMods": {
+    "earlyLoad": "BetterUIX.Vanilla.MainMenu.MainMenuEarlyEntry.Load",
+    "earlyUnload": "BetterUIX.Vanilla.MainMenu.MainMenuEarlyEntry.Unload"
   }
 }

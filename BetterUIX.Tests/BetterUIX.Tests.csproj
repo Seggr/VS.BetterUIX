@@ -22,6 +22,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\BetterUIX.Controls\BetterUIX.Controls.csproj" />
+    <!-- Build order only: MainMenuApiGuardTests scans the built mod dll's IL (not referenced: it compiles the Controls sources too). -->
+    <ProjectReference Include="..\BetterUIX\BetterUIX.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
   <ItemGroup>

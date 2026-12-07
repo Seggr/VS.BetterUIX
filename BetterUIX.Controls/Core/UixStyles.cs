@@ -60,7 +60,9 @@ public sealed class UixVariant
 /// Registry of style classes. Built-in classes: <c>button.primary</c>, <c>button.secondary</c>,
 /// <c>button.outline</c>, <c>button.ghost</c>, <c>button.danger</c>, <c>card</c>, <c>card.raised</c>,
 /// <c>input</c>, <c>input.invalid</c>, <c>checkbox</c>, <c>checkbox.checked</c>, <c>radio</c>,
-/// <c>radio.checked</c>, <c>switch</c>, <c>switch.checked</c>, <c>slider</c>, <c>label</c>, <c>nav</c>,
+/// <c>radio.checked</c>, <c>switch</c>, <c>switch.checked</c>, <c>slider</c>, <c>label</c>, <c>nav</c>, <c>nav.item</c>,
+/// <c>nav.item.selected</c> (vertical tab / nav list items, <see cref="UixNavigationStyles"/>), <c>statusbar</c> (window status bar
+/// strip, <see cref="UixStatusBarStyles"/>),
 /// <c>badge.{variant}</c>, <c>alert.{tone}</c>, <c>callout.{tone}</c>, <c>chip</c>, <c>chip.selected</c>, <c>panel</c>,
 /// <c>button.ornate.{palette}</c> (one per <see cref="UixOrnatePalette.All"/>; fixed colours, the theme is ignored),
 /// <c>input.stepper</c> (number editor step halves), <c>slot.tinted</c> (bag-colour tint layer of slots, <see cref="UixSlotStyles.TintedClass"/>), <c>slot.tag</c>, <c>currency</c>, <c>auction.cell</c>, <c>auction.cell.selected</c>,
@@ -69,12 +71,32 @@ public sealed class UixVariant
 /// <c>status.error</c> (tool dialog looks, <see cref="UixToolDialogStyles"/>), <c>toggle</c>, <c>toggle.on</c>, <c>dropdown</c>, <c>dropdown.menu</c>,
 /// <c>dropdown.option</c>, <c>slider.track</c>, <c>slider.fill</c>, <c>slider.value</c>, <c>slider.alarm</c> (castable vanilla controls, <see cref="UixVanillaControlStyles"/>),
 /// <c>nutrition.fruit</c>, <c>nutrition.vegetable</c>, <c>nutrition.grain</c>, <c>nutrition.protein</c>, <c>nutrition.dairy</c>, <c>nutrition.track</c>,
-/// <c>nutrition.tooltip</c> (HUD nutrition bar, <see cref="UixNutritionBarStyles"/>).
+/// <c>nutrition.tooltip</c> (HUD nutrition bar, <see cref="UixNutritionBarStyles"/>), <c>mainmenu.credits.name</c>,
+/// <c>mainmenu.credits.heading</c>, <c>mainmenu.footer</c>, <c>mainmenu.greeting</c>, <c>mainmenu.greeting.close</c>, <c>mainmenu.bar</c>, <c>mainmenu.worldtabs</c>, <c>mainmenu.worldtab</c>, <c>mainmenu.worldtab.active</c> (main menu welcome screen, <see cref="UixMainMenuStyles"/>),
+/// <c>scrollbar.track</c>, <c>scrollbar.thumb</c> (every themed scrollbar, <see cref="UixScrollbarStyles"/>).
+/// Main menu round 2 (registered from their own files): the Worlds window's classes (<see cref="UixWorldsStyles"/>: <c>worlds.list</c>,
+/// <c>worlds.row</c>, <c>worlds.row.selected</c>, <c>worlds.row.error</c>, <c>worlds.row.icon</c>, <c>worlds.tooltip</c>, <c>worlds.empty</c>,
+/// <c>worlds.scrim</c>; its sub-screens' <see cref="UixWorldEditStyles"/>: <c>worldedit.header</c>, <c>worldedit.section</c>, <c>worldedit.row</c>,
+/// <c>worldedit.row.disabled</c>, <c>worldedit.row.mod</c>, <c>worldedit.facts</c>, <c>worldedit.playstyle</c>, <c>worldedit.playstyle.selected</c>,
+/// <c>worldedit.playstyle.disabled</c>), the main-menu Settings
+/// screen's (<see cref="UixMainMenuSettingsStyles"/>) and the BetterMods Mods screen restyle's (<see cref="UixModsScreenStyles"/>: <c>mods.card</c>, <c>mods.card.selected</c>,
+/// <c>mods.card.off</c>, <c>mods.card.error</c>, <c>mods.card.icon</c>, <c>mods.card.version</c>, <c>mods.cardbutton</c>, <c>mods.cardbutton.warning</c>,
+/// <c>mods.cardbutton.disabled</c>, <c>mods.profiletab</c>, <c>mods.profiletab.viewed</c>, <c>mods.profiletab.applied</c>, <c>mods.detail</c>, <c>mods.empty</c>,
+/// <c>mods.version.remote</c>, <c>mods.updatestatus</c>); BetterMods' popups and screens (<see cref="UixBetterModsStyles"/>: <c>bettermods.scrim</c>,
+/// <c>bettermods.body</c>, <c>bettermods.link</c>, <c>bettermods.header</c>, <c>bettermods.status</c>, <c>bettermods.popup</c>, <c>bettermods.browse.row</c>,
+/// <c>bettermods.browse.logo</c>); the world loading screens (<see cref="UixLoadingScreenStyles"/>: <c>loading.panel</c>,
+/// <c>loading.panel.error</c>, <c>loading.status</c>, <c>loading.logline</c>, <c>loading.logline.meta</c>, <c>loading.logline.error</c>,
+/// <c>loading.message</c>, <c>loading.title</c>, <c>loading.reason</c>); the in-game pause menu (<see cref="UixPauseMenuStyles"/>:
+/// <c>pause.scrim</c>, <c>pause.panel</c>, <c>pause.heading</c>, <c>pause.status</c>, <c>pause.status.ok</c>, <c>pause.status.warn</c>,
+/// <c>pause.body</c>).
 /// Registering an existing name replaces it (restyles every element using that class).
 /// </summary>
 public static class UixStyleRegistry
 {
     private static readonly Dictionary<string, UixVariant> Variants = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Classes registered through the modder API (<c>BetterUIX.Api.BetterUixApi.RegisterStyle</c>): name to (owner mod id, build).</summary>
+    private static readonly Dictionary<string, (string Owner, Func<UixTheme, UixStateStyles> Build)> Retained = new(StringComparer.OrdinalIgnoreCase);
     private static readonly object Gate = new();
 
     static UixStyleRegistry()
@@ -127,7 +149,11 @@ public static class UixStyleRegistry
         return variant.Resolve(theme);
     }
 
-    /// <summary>Restores the built-in classes (drops custom registrations).</summary>
+    /// <summary>
+    /// Restores the built-in classes and drops custom registrations (style files, plain <see cref="Register(string, Func{UixTheme, UixStateStyles})"/>
+    /// calls). Classes other mods registered through the modder API (<c>BetterUixApi.RegisterStyle</c>) are re-applied on top, so one
+    /// caller's reset never wipes another mod's classes.
+    /// </summary>
     public static void ResetToBuiltIns()
     {
         lock (Gate)
@@ -135,6 +161,68 @@ public static class UixStyleRegistry
             Variants.Clear();
         }
         RegisterBuiltIns();
+        lock (Gate)
+        {
+            foreach (KeyValuePair<string, (string Owner, Func<UixTheme, UixStateStyles> Build)> pair in Retained)
+            {
+                Variants[pair.Key] = new UixVariant(pair.Key, pair.Value.Build);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Registers <paramref name="name"/> for <paramref name="owner"/> (a mod id) so it survives <see cref="ResetToBuiltIns"/>.
+    /// Name validation (the <c>modid:</c> prefix) is the caller's job (<c>BetterUIX.Api.UixApiValidation</c>).
+    /// </summary>
+    internal static void RegisterRetained(string owner, string name, Func<UixTheme, UixStateStyles> build)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(build);
+        lock (Gate)
+        {
+            Retained[name] = (owner, build);
+            Variants[name] = new UixVariant(name, build);
+        }
+    }
+
+    /// <summary>Removes every retained class of <paramref name="owner"/> (and its registration); returns how many.</summary>
+    internal static int RemoveRetained(string owner)
+    {
+        var names = new List<string>();
+        lock (Gate)
+        {
+            foreach (KeyValuePair<string, (string Owner, Func<UixTheme, UixStateStyles> Build)> pair in Retained)
+            {
+                if (string.Equals(pair.Value.Owner, owner, StringComparison.OrdinalIgnoreCase))
+                {
+                    names.Add(pair.Key);
+                }
+            }
+            foreach (string name in names)
+            {
+                Retained.Remove(name);
+                Variants.Remove(name);
+            }
+        }
+        return names.Count;
+    }
+
+    /// <summary>The retained class names of <paramref name="owner"/>.</summary>
+    internal static IReadOnlyList<string> RetainedNames(string owner)
+    {
+        var names = new List<string>();
+        lock (Gate)
+        {
+            foreach (KeyValuePair<string, (string Owner, Func<UixTheme, UixStateStyles> Build)> pair in Retained)
+            {
+                if (string.Equals(pair.Value.Owner, owner, StringComparison.OrdinalIgnoreCase))
+                {
+                    names.Add(pair.Key);
+                }
+            }
+        }
+        return names;
     }
 
     private static void RegisterBuiltIns()
@@ -162,6 +250,9 @@ public static class UixStyleRegistry
         Register(UixFormStyles.SliderClass, UixFormStyles.SliderThumb);
         Register(UixFormStyles.LabelClass, UixFormStyles.Label);
         Register(UixSelectionStyles.NavClass, UixSelectionStyles.Nav);
+        Register(UixNavigationStyles.ItemClass, UixNavigationStyles.Item);
+        Register(UixNavigationStyles.ItemSelectedClass, UixNavigationStyles.ItemSelected);
+        Register(UixStatusBarStyles.StatusBarClass, UixStatusBarStyles.StatusBar);
         foreach (UixBadgeVariant v in Enum.GetValues<UixBadgeVariant>())
         {
             UixBadgeVariant captured = v;
@@ -208,5 +299,24 @@ public static class UixStyleRegistry
         }
         Register(UixNutritionBarStyles.TrackClass, UixNutritionBarStyles.Track);
         Register(UixNutritionBarStyles.TooltipClass, UixNutritionBarStyles.Tooltip);
+        Register(UixMainMenuStyles.CreditsNameClass, UixMainMenuStyles.CreditsName);
+        Register(UixMainMenuStyles.CreditsHeadingClass, UixMainMenuStyles.CreditsHeading);
+        Register(UixMainMenuStyles.FooterClass, UixMainMenuStyles.Footer);
+        Register(UixMainMenuStyles.GreetingClass, UixMainMenuStyles.Greeting);
+        Register(UixMainMenuStyles.GreetingCloseClass, UixMainMenuStyles.GreetingClose);
+        Register(UixMainMenuStyles.BarClass, UixMainMenuStyles.Bar);
+        Register(UixMainMenuStyles.WorldTabsClass, UixMainMenuStyles.WorldTabs);
+        Register(UixMainMenuStyles.WorldTabClass, UixMainMenuStyles.WorldTab);
+        Register(UixMainMenuStyles.WorldTabActiveClass, UixMainMenuStyles.WorldTabActive);
+        Register(UixScrollbarStyles.TrackClass, UixScrollbarStyles.Track);
+        Register(UixScrollbarStyles.ThumbClass, UixScrollbarStyles.Thumb);
+
+        // Main menu round 2: each feature registers its own classes in its own file (no shared edits here).
+        UixWorldsStyles.RegisterBuiltIns();
+        UixMainMenuSettingsStyles.RegisterBuiltIns();
+        UixModsScreenStyles.RegisterBuiltIns();
+        UixBetterModsStyles.RegisterBuiltIns();
+        UixLoadingScreenStyles.RegisterBuiltIns();
+        UixPauseMenuStyles.RegisterBuiltIns();
     }
 }

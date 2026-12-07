@@ -42,6 +42,7 @@ float pickRadius(vec2 p, vec4 r)
 }
 
 // Signed distance to a rounded box centred on the origin (negative inside).
+// Formula after Inigo Quilez's 2D distance functions: https://iquilezles.org/articles/distfunctions2d/
 float sdRoundBox(vec2 p, vec2 halfSize, vec4 radii)
 {
 	float r = pickRadius(p, radii);

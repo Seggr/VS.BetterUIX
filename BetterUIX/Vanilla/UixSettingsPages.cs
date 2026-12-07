@@ -12,10 +12,13 @@ using Vintagestory.Client.NoObf;
 namespace BetterUIX.Vanilla;
 
 /// <summary>
-/// Builds the settings model (<see cref="UixSettingPage"/>s) for the in-game window from the live game settings, with value
-/// adapters that write <c>ClientSettings</c> / <c>ScreenManager.Platform</c> / the hotkey manager exactly like vanilla
-/// <see cref="GuiCompositeSettings"/>'s handlers (side effects included: shader reloads, frame buffer rebuilds, the custom preset,
-/// window mode, direct mouse, GL debug, language fonts + forced save, key-binding mirrors). Built fresh for every compose.
+/// Builds the settings model (<see cref="UixSettingPage"/>s) for the settings window (in game and on the main menu) from the live game
+/// settings, with value adapters that write <c>ClientSettings</c> / <c>ScreenManager.Platform</c> / the hotkey manager exactly like
+/// vanilla <see cref="GuiCompositeSettings"/>'s handlers (side effects included: shader reloads, frame buffer rebuilds, the custom
+/// preset, window mode, direct mouse, GL debug, language fonts + forced save, key-binding mirrors). Built fresh for every compose.
+/// The main menu (<see cref="IGameSettingsHandler.IsIngame"/> false) branches like vanilla's <c>onMainScreen</c>: the mouse-controls
+/// warning, no Macro Editor, the minimap switch always listed (no world), SSAO rebuilds the frame buffers, and the Theme row switches
+/// the menu's theme (<see cref="MainMenu.MainMenuUi.SelectThemePreset"/>).
 /// </summary>
 internal sealed class UixSettingsPages
 {
@@ -278,8 +281,8 @@ internal sealed class UixSettingsPages
         {
             Select("windowModeSwitch", "setting-name-windowmode", null,
                 new[] { T("windowmode-normal"), T("windowmode-fullscreen"), T("windowmode-maxborderless"), T("windowmode-fullscreen-ontop") },
-                () => SettingsWindowPatch.GetWindowModeIndex?.Invoke() ?? ClientSettings.GameWindowMode,
-                v => SettingsWindowPatch.SetWindowMode?.Invoke(v)),
+                () => UixSettingsWindowMode.GetIndex?.Invoke() ?? ClientSettings.GameWindowMode,
+                v => UixSettingsWindowMode.Set?.Invoke(v)),
             Slider("maxFpsSlider", "setting-name-maxfps", "setting-hover-maxfps", () => Math.Clamp(ClientSettings.MaxFPS, 15, 241),
                 v => ClientSettings.MaxFPS = v, Spec(15, 241, 1, UixSettingsFormat.MaxFps(T("unlimited"))), advanced: true),
             Select("vsyncMode", "setting-name-vsync", "setting-hover-vsync", new[] { T("Off"), T("On"), T("On + Sleep") },
@@ -397,6 +400,11 @@ internal sealed class UixSettingsPages
         };
         var controls = new List<UixSettingRow> { Note("mousecontrols-note", Help("hover-mousecontrols") ?? "") };
         controls.AddRange(UixHotkeyGrouping.MouseControls(HotkeyEntries()).Select(HotkeyRow));
+        if (!handler.IsIngame)
+        {
+            // Vanilla (onMainscreen): mouse button bindings do nothing on the main menu.
+            controls.Add(Note("mousecontrols-mainmenuwarning", UixSettingsText.StripVtml(T("mousecontrols-mainmenuwarning"))));
+        }
         return new UixSettingPage("mouse", T("setting-mouse-header"), UixIcon.MousePointer, "gamesettings-mouse", new[]
         {
             new UixSettingSection(T("setting-mouse-header"), mouse),
@@ -645,8 +653,8 @@ internal sealed class UixSettingsPages
             Switch("coordinatehudSwitch", "setting-name-coordinatehud", "setting-hover-coordinatehud", () => ClientSettings.ShowCoordinateHud,
                 on => ClientSettings.ShowCoordinateHud = on, suffix: Reminder("coordinateshud")),
         };
-        // Vanilla: the minimap switch only when the world allows the map.
-        if (capi.World?.Config?.GetBool("allowMap", true) ?? true)
+        // Vanilla: the minimap switch only when the world allows the map; always on the main menu (MainMenuAPI.World throws).
+        if (!handler.IsIngame || (capi.World?.Config?.GetBool("allowMap", true) ?? true))
         {
             hud.Add(Switch("minimaphudSwitch", "setting-name-minimaphud", "setting-hover-minimaphud", () => capi.Settings.Bool["showMinimapHud"],
                 on => capi.Settings.Bool["showMinimapHud"] = on, suffix: Reminder("worldmaphud")));
@@ -685,11 +693,14 @@ internal sealed class UixSettingsPages
     /// <summary>
     /// BetterUIX theme preset (by display name): applied live and saved to <c>ModConfig/betteruix-theme.json</c>
     /// (<see cref="ThemeHost.SelectAndSave"/>). The switch runs on the next tick (theme-change handlers recompose open dialogs,
-    /// this window included, via its ticker); until then the select keeps showing the choice.
+    /// this window included, via its ticker); until then the select keeps showing the choice. On the main menu (no in-game
+    /// <see cref="ThemeHost.Current"/>) it goes through the menu's theme host (<see cref="MainMenu.MainMenuUi.SelectThemePreset"/>, which
+    /// syncs the menu runtime) and rebuilds the menu's sidebar; this window follows through its ticker.
     /// </summary>
     private UixSettingRow? ThemeRow()
     {
-        if (ThemeHost.Current is null)
+        bool menu = !handler.IsIngame;
+        if (menu ? MainMenu.MainMenuUi.Preset is null : ThemeHost.Current is null)
         {
             return null;
         }
@@ -697,7 +708,7 @@ internal sealed class UixSettingsPages
         int? pending = null;
         string? help = Help("betteruix:setting-hover-theme");
         var value = new UixSettingValue<int>(
-            () => pending ?? Math.Max(0, UixThemePresets.IndexOf(ThemeHost.Current?.Preset.Id)),
+            () => pending ?? Math.Max(0, UixThemePresets.IndexOf(menu ? MainMenu.MainMenuUi.Preset?.Id : ThemeHost.Current?.Preset.Id)),
             v =>
             {
                 if (v < 0 || v >= presets.Count)
@@ -710,7 +721,15 @@ internal sealed class UixSettingsPages
                 {
                     try
                     {
-                        ThemeHost.Current?.SelectAndSave(id, "settings window");
+                        if (menu)
+                        {
+                            MainMenu.MainMenuUi.SelectThemePreset(id, "main menu settings");
+                            MainMenu.MainMenuHost.Recompose();
+                        }
+                        else
+                        {
+                            ThemeHost.Current?.SelectAndSave(id, "settings window");
+                        }
                     }
                     catch (Exception ex)
                     {

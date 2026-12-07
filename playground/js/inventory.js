@@ -165,6 +165,13 @@ export const VANILLA_UI_SWITCHES = {
   replaceJsonDialogs: true,
   showNutritionBar: true,
   mergeEnvironmentPanel: true,
+  replaceMainMenu: true,
+  replaceMainMenuWorlds: true,
+  replaceMainMenuSettings: true,
+  restyleBetterModsScreen: true,
+  restyleLoadingScreens: true,
+  restylePauseMenu: true,
+  customizePlaystyleAsDialog: true,
 };
 
 export const SLOT_STATES = Object.keys(SLOT_STATE_BORDER);

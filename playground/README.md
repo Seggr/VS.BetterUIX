@@ -58,7 +58,7 @@ embedded into `BetterUIX.Controls.dll` unchanged (see `UixThemePresets`): edit t
    **approximated** (changed), and shows the style JSON (`UixVisualJson`): colours become theme-token
    expressions where they match exactly (`primary`, `alpha(border, 0.6)`, `lighten(primary, 0.08)`), the
    shadow becomes the nearest elevation level, the radius a radius token when it matches. Look only, never layout.
-3. **Download** (or **Copy**) and put the file in `%APPDATA%\VintagestoryData\ModConfigetteruix-styles\`.
+3. **Download** (or **Copy**) and put the file in `%APPDATA%\VintagestoryData\ModConfig\betteruix-styles\`.
    On start the mod registers every `*.json` there as a style class under its `"name"` (a built-in name
    restyles that class); a bad file is logged and skipped. Re-capture after changing the theme.
 
@@ -133,7 +133,10 @@ embedded into `BetterUIX.Controls.dll` unchanged (see `UixThemePresets`): edit t
 - The **Mockups** view (playground only, listed after Interfaces; `js/views/mockups.js`, one module per batch in
   `js/views/mockups/`, shared helpers in `js/views/mockups/kit.js`, styles in `css/mockups.css`) shows how each vanilla
   window that is not converted yet will look after its conversion: 1:1 game px, live theme, HUD elements over a dim
-  game-scene placeholder. Mockup constants stay local to those modules (nothing there is synced with C#).
+  game-scene placeholder. Mockup constants stay local to those modules (nothing there is synced with C#). The **Mod manager**
+  batch (`mockups/modmanager.js`) holds three alternative layouts of the main-menu Installed mods window (A refined list,
+  B master-detail, C profiles sidebar + mod list) built only from existing controls and `mods.*` classes. `#/mockups/<batch or card id>`
+  (e.g. `#/mockups/modmanager`, `#/mockups/mm-b`) scrolls to that batch or card.
 
 ## Files
 

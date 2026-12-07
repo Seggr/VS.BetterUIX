@@ -800,3 +800,110 @@ body.is-picking .pg-stage,
 body.is-picking .pg-stage * {
   cursor: crosshair !important;
 }
+
+/*
+ * In-view section nav (js/section-nav.js, views with sectionNav: true): a sticky column of ghost sm buttons left of
+ * the sections, styled like the showcase sidebar; stacks above the content as a sticky scrolling strip when narrow.
+ */
+.view-host.pg-secnav-host {
+  container-type: inline-size;
+}
+
+.pg-secnav-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--uix-space-4);
+}
+
+.pg-secnav {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex: none;
+  width: 190px;
+  max-height: var(--pg-secnav-max, 100vh);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px; /* room for the focus ring */
+  margin: -4px 0 0 -4px;
+  scrollbar-width: thin;
+}
+
+.pg-secnav__title {
+  margin: 0 0 var(--uix-space-1);
+  padding: 0 var(--uix-space-3);
+  color: var(--uix-color-text-muted);
+  font-family: var(--uix-font-heading);
+  font-weight: var(--uix-weight-heading);
+  font-size: var(--uix-text-sm);
+}
+
+.pg-secnav .uix-btn {
+  justify-content: flex-start;
+  width: 100%;
+  flex: none;
+}
+
+.pg-secnav .uix-btn > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Section in view keeps the hover look, like the selected showcase view. */
+.pg-secnav .uix-btn[aria-current="location"] {
+  --_n-from: var(--_h-from);
+  --_n-to: var(--_h-to);
+  --_n-border: var(--_h-border);
+}
+
+.pg-secnav-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.pg-secnav-sentinel {
+  height: 1px;
+}
+
+.pg-secnav-layout .pg-section:focus {
+  outline: none;
+}
+
+@container (max-width: 720px) {
+  .pg-secnav-layout {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--uix-space-2);
+  }
+
+  .pg-secnav {
+    width: auto;
+    max-height: none;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    margin: 0 -4px;
+    background: linear-gradient(180deg, var(--uix-card-from), var(--uix-card-to)), var(--uix-color-surface);
+    border-bottom: 1px solid var(--uix-card-border);
+  }
+
+  .pg-secnav__title {
+    display: none;
+  }
+
+  /* Jumps land below the sticky strip. */
+  .pg-secnav-layout .pg-section {
+    scroll-margin-top: calc(var(--uix-space-base) * 7 + 16px);
+  }
+
+  .pg-secnav .uix-btn {
+    width: auto;
+    max-width: 220px;
+  }
+}

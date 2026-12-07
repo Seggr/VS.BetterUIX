@@ -16,13 +16,15 @@ internal sealed class ThemeHost : IDisposable
 {
     private readonly ILogger logger;
     private readonly string overridesJson;
+    private readonly bool writesGuiStyle;
     private GuiStyleSnapshot? guiStyleSnapshot;
 
-    private ThemeHost(ILogger logger, UixThemeSelection selection, string overridesJson)
+    private ThemeHost(ILogger logger, UixThemeSelection selection, string overridesJson, bool writesGuiStyle)
     {
         this.logger = logger;
         Selection = selection;
         this.overridesJson = overridesJson;
+        this.writesGuiStyle = writesGuiStyle;
     }
 
     /// <summary>The running session's host, null before load / after dispose.</summary>
@@ -37,10 +39,15 @@ internal sealed class ThemeHost : IDisposable
 
     public UixThemePreset Preset => Selection.Preset;
 
-    public static ThemeHost Load(ILogger logger)
+    /// <summary>
+    /// Reads the theme config and makes the new host <see cref="Current"/>. With <paramref name="writesGuiStyle"/> false (the main
+    /// menu's host, <see cref="Vanilla.MainMenu.MainMenuUi"/>) <see cref="ApplyToGuiStyle"/> never touches vanilla's GuiStyle statics,
+    /// so the vanilla menu screens keep their look while a preset switch still updates the BetterUIX theme.
+    /// </summary>
+    public static ThemeHost Load(ILogger logger, bool writesGuiStyle = true)
     {
         (UixThemeSelection selection, string json) = ThemeConfig.Load(logger);
-        var host = new ThemeHost(logger, selection, json);
+        var host = new ThemeHost(logger, selection, json, writesGuiStyle);
         Current = host;
         return host;
     }
@@ -48,6 +55,10 @@ internal sealed class ThemeHost : IDisposable
     /// <summary>Writes the theme into GuiStyle (restoring the previous write first), or restores vanilla when disabled.</summary>
     public void ApplyToGuiStyle()
     {
+        if (!writesGuiStyle)
+        {
+            return;
+        }
         guiStyleSnapshot?.Restore();
         guiStyleSnapshot = Theme.ApplyToGuiStyle ? UixGuiStyleBridge.Apply(Theme) : null;
     }

@@ -12,6 +12,8 @@ import * as batch6 from './mockups/batch6-large.js';
 import * as batch7 from './mockups/batch7-admin.js';
 import * as minor from './mockups/minor.js';
 import * as proposals from './mockups/proposals.js';
+import * as modmanager from './mockups/modmanager.js';
+import { sectionFromHash } from '../section-nav.js';
 
 const BATCHES = [
   { id: 'batch2', label: 'Batch 2', title: 'High-visibility HUD', mod: batch2,
@@ -24,6 +26,8 @@ const BATCHES = [
   { id: 'minor', label: 'Minor', title: 'Minor system dialogs', mod: minor, note: 'Disconnected, first launch info, story generation failed, confirm remapping, log viewer.' },
   { id: 'proposals', label: 'Proposals', title: 'Design proposals', mod: proposals,
     note: 'Ideas that change what vanilla shows (not 1:1 conversions): each card says what the vanilla window contains and what the proposal moves where. Same 1280 x 720 HUD frame at GUI scale 1 as batch 2.' },
+  { id: 'modmanager', label: 'Mod manager', title: 'Installed mods: alternative layouts', mod: modmanager,
+    note: 'Three alternative arrangements of the main-menu Mods window (vanilla GuiScreenMods as extended by BetterMods; the approved paint-only restyle is in Interfaces > Main menu Mods window). Every variant keeps all of its functions: update status + Update all, Find New Mods, profile tabs (applied dot, + copies, right-click rename), filter, Sort, count + bulk switch, per-mod version / switch / actions, Export / Import / Apply Profile, Open Mods Folder, Reload Mods. Design only: existing controls and registered style classes; highlighted labels are gaps. Window 920 x 640 (same footprint as the restyle), GUI scale 1, sample data; nothing is saved. Deep links: #/mockups/modmanager, #/mockups/mm-a, mm-b, mm-c.' },
 ];
 
 /** Each batch module: default export = array of window specs; optional `export const css` = batch-only styles. */
@@ -77,6 +81,9 @@ export default {
   mount(root) {
     const report = (detail) => root.dispatchEvent(new CustomEvent('uix-status', { bubbles: true, detail: `Last clicked: ${detail}` }));
     K.layoutTitleBars(root);
+    // #/mockups/<batch id | mockup id>: scroll that batch or card into view (the view has no section nav).
+    const jump = sectionFromHash();
+    if (jump) requestAnimationFrame(() => root.querySelector(`[data-batch="${CSS.escape(jump)}"], [data-mockup="${CSS.escape(jump)}"]`)?.scrollIntoView({ block: 'start' }));
     document.fonts?.ready.then(() => { if (root.isConnected) K.layoutTitleBars(root); });
 
     root.addEventListener('click', (e) => {

@@ -15,10 +15,12 @@ using Vintagestory.Client.NoObf;
 namespace BetterUIX.Vanilla;
 
 /// <summary>
-/// The BetterUIX in-game settings window (see <see cref="SettingsWindowPatch"/>): one per vanilla <see cref="GuiCompositeSettings"/>
-/// instance, loaded into the escape menu through <see cref="IGuiCompositeHandler.LoadComposer"/> like vanilla's pages.
+/// The BetterUIX settings window: in game one per vanilla <see cref="GuiCompositeSettings"/> instance (see <see cref="SettingsWindowPatch"/>),
+/// on the main menu one per BetterUIX Settings screen (<c>MainMenu.SettingsScreen.GuiScreenUixSettings</c>); loaded into the host through
+/// <see cref="IGuiCompositeHandler.LoadComposer"/> like vanilla's pages. Placement, navigation away, confirms and failures go through the
+/// <see cref="IUixSettingsWindowHost"/>.
 /// <para>
-/// The composer is named like vanilla's page composer (<c>gamesettings-&lt;page&gt;ingame</c>), so the escape menu's
+/// The composer is named like vanilla's page composer (<c>gamesettings-&lt;page&gt;ingame</c> / <c>...main</c>), so the escape menu's
 /// <c>enteredGraphicsDlg</c> / <c>leftGraphicsDlg</c> events (FPS readout on the graphics page) and its dispose of the named
 /// composers keep working. Pages, searches and structural changes rebuild the composer (queued one tick: the trigger is an
 /// element of the composer being replaced); plain value changes only re-sync the controls. Values are written immediately to
@@ -35,7 +37,7 @@ internal sealed partial class UixSettingsWindow
     /// <summary>Delay between the last search keystroke and the rebuild (ms).</summary>
     private const long SearchDebounceMs = 160;
 
-    private readonly GuiCompositeSettings settings;
+    private readonly IUixSettingsWindowHost host;
     private readonly IGameSettingsHandler handler;
     private readonly ICoreClientAPI capi;
     private readonly string startupLanguage;
@@ -57,20 +59,19 @@ internal sealed partial class UixSettingsWindow
     private int builtFrameHeight;
     private bool capturing;
     private bool composing;
-    private SettingsConfirmModal? modal;
+    /// <summary>Closes the open confirm modal (null = none open).</summary>
+    private Action<UixModalCloseReason>? modal;
 
-    public UixSettingsWindow(GuiCompositeSettings settings, IGameSettingsHandler handler, string startupLanguage)
+    public UixSettingsWindow(IUixSettingsWindowHost host, IGameSettingsHandler handler, string startupLanguage)
     {
-        this.settings = settings;
+        this.host = host;
         this.handler = handler;
         capi = handler.Api;
         this.startupLanguage = startupLanguage ?? "en";
     }
 
-    private GuiDialog? Dialog => handler as GuiDialog;
-
-    /// <summary>Whether our composer is the one the escape menu shows.</summary>
-    private bool IsShowing => composer is not null && Dialog is { } d && d.IsOpened() && ReferenceEquals(d.SingleComposer, composer);
+    /// <summary>Whether our composer is the one the host shows.</summary>
+    private bool IsShowing => composer is not null && host.IsShowing(composer);
 
     /// <summary>Opens the window (vanilla <c>OpenSettingsMenu</c>: always lands on a page, here the last one used).</summary>
     public void Open()
@@ -80,6 +81,13 @@ internal sealed partial class UixSettingsWindow
         searchDueMs = -1;
         searchFocused = false;
         keepScroll = 0f;
+        Compose();
+    }
+
+    /// <summary>Rebuilds at once keeping page, search and scroll (the host saw a theme or runtime change; not from an element callback).</summary>
+    internal void Rebuild()
+    {
+        keepScroll = composer?.GetElement(UixSettingsPanel.ScrollKey) is UixScrollView view ? view.TargetOffset : 0f;
         Compose();
     }
 
@@ -105,16 +113,19 @@ internal sealed partial class UixSettingsWindow
         pageId = page.Id;
 
         float scale = RuntimeEnv.GUIScale;
-        UixSettingsWindowGeometry g = UixSettingsWindowLayout.Compute(capi.Render.FrameWidth / scale, capi.Render.FrameHeight / scale);
-        string name = page.DialogName + "ingame";
-        CarryPosition(name, g, scale);
-        ElementBounds placement = UixMachineDialogs.Placement(EnumDialogArea.CenterMiddle, 0, 0);
-        GuiComposer c = UixMachineDialogs.CreateShellComposer(capi, name, placement, g.Width, g.Height);
+        UixSettingsWindowGeometry g = host.Geometry();
+        string name = page.DialogName + host.ComposerSuffix;
+        if (!host.OnMainMenu)
+        {
+            CarryPosition(name, g, scale);
+        }
+        GuiComposer c = host.CreateComposer(name, g);
         c.AddUixHotkeyCaptureGuard(GuardKey);
         c.AddInteractiveElement(new SettingsTicker(capi, this), TickerKey);
         c.AddUixCard(ElementBounds.Fixed(0, 0, g.Width, g.Height), elevation: 4f, key: UixMachineDialogs.SurfaceKey);
-        c.AddInteractiveElement(new UixThemedDialogTitleBar(capi, Lang.Get("mainmenu-settings"), c, Back, null, UixMachineDialogs.TitleBarBounds(),
-            ex => capi.Logger.Warning("[BetterUIX] Settings window title bar: {0}", ex.Message)), UixMachineDialogs.TitleBarKey);
+        c.AddInteractiveElement(new UixThemedDialogTitleBar(capi, Lang.Get("mainmenu-settings"), c, Back, null, TitleBarBounds(),
+            ex => capi.Logger.Warning("[BetterUIX] Settings window title bar: {0}", ex.Message), showMovable: !host.OnMainMenu),
+            UixMachineDialogs.TitleBarKey);
 
         (string? bannerTitle, string? bannerBody) = Banner();
         var state = new UixSettingsPanelState
@@ -200,6 +211,17 @@ internal sealed partial class UixSettingsWindow
         }
     }
 
+    /// <summary>
+    /// Vanilla's title bar bounds at the compact <see cref="UixDialogShellLayout.TitleBarHeight"/> (the same as
+    /// <c>UixMachineDialogs.TitleBarBounds</c>, which the main menu must not call: its type loads VSSurvivalMod types).
+    /// </summary>
+    private static ElementBounds TitleBarBounds()
+    {
+        ElementBounds bounds = ElementStdBounds.TitleBar();
+        bounds.fixedHeight = UixDialogShellLayout.TitleBarHeight;
+        return bounds;
+    }
+
     private static string L(string key, string fallback) => UixSettingsPages.L(key, fallback);
 
     // ---------- Events ----------
@@ -226,16 +248,16 @@ internal sealed partial class UixSettingsWindow
         searchDueMs = Environment.TickCount64 + SearchDebounceMs;
     }
 
-    /// <summary>Back / close: vanilla's Back button (cancel any capture, then the escape menu's home screen).</summary>
-    private void Back()
+    /// <summary>Back / close: vanilla's Back button (cancel any capture, then the host's home: escape menu / main menu home screen).</summary>
+    internal void Back()
     {
         UixHotkeyInput.ActiveCapture?.CancelCapture();
-        modal?.Close(UixModalCloseReason.Programmatic);
+        modal?.Invoke(UixModalCloseReason.Programmatic);
         capi.Event.EnqueueMainThreadTask(() =>
         {
             if (IsShowing)
             {
-                handler.OnBackPressed();
+                host.Leave();
             }
         }, "betteruix-settings-back");
     }
@@ -294,7 +316,7 @@ internal sealed partial class UixSettingsWindow
             }
             catch (Exception ex)
             {
-                SettingsWindowPatch.Fail(ex, settings);
+                host.Fail(ex);
             }
         }, "betteruix-settings-rebuild");
     }
@@ -331,7 +353,10 @@ internal sealed partial class UixSettingsWindow
                 QueueRebuild();
             }
         }
-        RefreshColorGrading();
+        if (!host.OnMainMenu)
+        {
+            RefreshColorGrading();
+        }
     }
 
     /// <summary>Vanilla <c>Refresh()</c>: with dynamic colour grading on, sepia / contrast follow the shader uniforms every frame.</summary>
@@ -391,7 +416,7 @@ internal sealed partial class UixSettingsWindow
     internal void Confirm(string title, string body, string confirmText, bool danger, Action onConfirm, Action? onCancel = null)
     {
         UixHotkeyInput.ActiveCapture?.CancelCapture();
-        modal?.Close(UixModalCloseReason.Programmatic);
+        modal?.Invoke(UixModalCloseReason.Programmatic);
         bool confirmed = false;
         var options = new UixModalOptions
         {
@@ -429,10 +454,10 @@ internal sealed partial class UixSettingsWindow
                 QueueRebuild();
             },
         };
-        var dialog = new SettingsConfirmModal(capi, options);
-        if (dialog.TryOpen())
+        Action<UixModalCloseReason>? close = host.OpenConfirm(options);
+        if (close is not null)
         {
-            modal = dialog;
+            modal = close;
         }
         else
         {
@@ -453,7 +478,7 @@ internal sealed partial class UixSettingsWindow
     {
         if (!composing)
         {
-            modal?.Close(UixModalCloseReason.Programmatic);
+            modal?.Invoke(UixModalCloseReason.Programmatic);
         }
     }
 
@@ -497,7 +522,7 @@ internal sealed partial class UixSettingsWindow
     /// captures all input), so this modal registers before it (input order -1), draws above it and captures all input itself;
     /// Escape closes the modal (not the escape menu).
     /// </summary>
-    private sealed class SettingsConfirmModal : UixModalDialog
+    internal sealed class SettingsConfirmModal : UixModalDialog
     {
         public SettingsConfirmModal(ICoreClientAPI capi, UixModalOptions options)
             : base(capi, options)

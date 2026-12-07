@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using BetterUIX.Controls.Controls;
 using Xunit;
 
@@ -461,5 +462,228 @@ public class UixStepperLogicTests
     public void CenterX(int index, int count, float width, float expected)
     {
         Assert.Equal(expected, UixStepperLogic.CenterX(index, count, width));
+    }
+}
+
+/// <summary>Vertical nav item slots (icon, label, right-aligned badge slot) of <see cref="UixNavItemLayout"/>.</summary>
+public class UixNavItemLayoutTests
+{
+    private const float Eps = 1e-3f;
+
+    private static void Near(float expected, float actual) =>
+        Assert.True(Math.Abs(expected - actual) <= Eps, $"expected {expected}, got {actual}");
+
+    private static void NearSlots(UixNavItemSlots expected, UixNavItemSlots actual)
+    {
+        Near(expected.IconX, actual.IconX);
+        Near(expected.LabelX, actual.LabelX);
+        Near(expected.LabelWidth, actual.LabelWidth);
+        Near(expected.BadgeSlotX, actual.BadgeSlotX);
+        Near(expected.BadgeSlotWidth, actual.BadgeSlotWidth);
+    }
+
+    // ---------- Slots ----------
+
+    [Fact]
+    public void Slots_LabelOnly_LabelReachesRightPadding()
+        => NearSlots(new UixNavItemSlots(12f, 12f, 176f, 188f, 0f), UixNavItemLayout.Slots(200f, 12f, 8f, 0f, 0f));
+
+    [Fact]
+    public void Slots_IconNoBadge_LabelAfterIconAndGap()
+        => NearSlots(new UixNavItemSlots(12f, 36f, 152f, 188f, 0f), UixNavItemLayout.Slots(200f, 12f, 8f, 16f, 0f));
+
+    [Fact]
+    public void Slots_BadgeNoIcon_BadgeSlotRightAligned_GapBeforeIt()
+        => NearSlots(new UixNavItemSlots(12f, 12f, 138f, 158f, 30f), UixNavItemLayout.Slots(200f, 12f, 8f, 0f, 30f));
+
+    [Fact]
+    public void Slots_IconAndBadge()
+    {
+        UixNavItemSlots s = UixNavItemLayout.Slots(200f, 12f, 8f, 16f, 30f);
+        NearSlots(new UixNavItemSlots(12f, 36f, 114f, 158f, 30f), s);
+        Near(188f, s.BadgeSlotRight);
+    }
+
+    [Fact]
+    public void Slots_BadgeSlotWiderThanItem_ClampsToLabelStart_LabelWidthZero()
+    {
+        UixNavItemSlots s = UixNavItemLayout.Slots(100f, 12f, 8f, 16f, 90f);
+        Near(36f, s.LabelX);
+        Near(0f, s.LabelWidth);
+        Near(s.LabelX, s.BadgeSlotX);
+        Near(52f, s.BadgeSlotWidth); // shrinks to what is left: 88 - 36
+        Near(88f, s.BadgeSlotRight);
+    }
+
+    [Theory]
+    [InlineData(0f, 12f, 8f, 16f, 30f)]
+    [InlineData(0f, 0f, 0f, 0f, 0f)]
+    [InlineData(float.NaN, 12f, 8f, 16f, 30f)]
+    [InlineData(200f, float.NaN, float.NaN, float.NaN, float.NaN)]
+    [InlineData(-50f, 12f, 8f, 16f, 30f)]
+    [InlineData(200f, -12f, -8f, -16f, -30f)]
+    [InlineData(-1f, -1f, -1f, -1f, -1f)]
+    [InlineData(float.PositiveInfinity, 12f, 8f, 16f, float.PositiveInfinity)]
+    [InlineData(10f, 12f, 8f, 16f, 30f)] // padding wider than half the item
+    public void Slots_ZeroNaNNegative_NeverNegativeWidths(float itemWidth, float padding, float gap, float icon, float badge)
+    {
+        UixNavItemSlots s = UixNavItemLayout.Slots(itemWidth, padding, gap, icon, badge);
+        foreach (float v in new[] { s.IconX, s.LabelX, s.LabelWidth, s.BadgeSlotX, s.BadgeSlotWidth })
+        {
+            Assert.True(float.IsFinite(v) && v >= 0f, $"{s} has a negative or non-finite part");
+        }
+    }
+
+    [Fact]
+    public void Slots_AllInvalid_AllZero()
+        => NearSlots(new UixNavItemSlots(0f, 0f, 0f, 0f, 0f), UixNavItemLayout.Slots(float.NaN, -1f, float.NaN, -1f, float.NegativeInfinity));
+
+    [Fact]
+    public void Slots_Invariant_LabelEndsBeforeBadgeSlot_BadgeSlotInsideItem()
+    {
+        var rng = new Random(0x5107);
+        float[] fixedValues = { 0f, 1f, 4f, 8f, 12f, 16f, 30f, 60f, 100f, 184f, 248f };
+        var cases = new List<float[]>();
+        foreach (float w in fixedValues)
+        {
+            foreach (float b in fixedValues)
+            {
+                cases.Add(new[] { w, 12f, 8f, 16f, b });
+                cases.Add(new[] { w, 12f, 8f, 0f, b });
+                cases.Add(new[] { w, 0f, 0f, 16f, b });
+            }
+        }
+        for (int i = 0; i < 2000; i++)
+        {
+            cases.Add(new[]
+            {
+                (float)(rng.NextDouble() * 320.0 - 20.0), (float)(rng.NextDouble() * 40.0 - 5.0), (float)(rng.NextDouble() * 20.0 - 2.0),
+                (float)(rng.NextDouble() * 40.0 - 5.0), (float)(rng.NextDouble() * 200.0 - 20.0),
+            });
+        }
+
+        foreach (float[] c in cases)
+        {
+            UixNavItemSlots s = UixNavItemLayout.Slots(c[0], c[1], c[2], c[3], c[4]);
+            float itemRight = Math.Max(0f, c[0]);
+            string what = $"Slots({string.Join(", ", c)}) = {s}";
+            Assert.True(s.LabelWidth >= 0f && s.BadgeSlotWidth >= 0f && s.LabelX >= 0f && s.IconX >= 0f, what);
+            Assert.True(s.LabelX + s.LabelWidth <= s.BadgeSlotX + Eps, what);
+            Assert.True(s.BadgeSlotX <= s.BadgeSlotRight + Eps, what);
+            Assert.True(s.BadgeSlotRight <= itemRight + Eps, what);
+            Assert.True(s.IconX <= s.LabelX + Eps, what);
+        }
+    }
+
+    // ---------- BadgeX / BadgeSlotWidth ----------
+
+    [Theory]
+    [InlineData(30f, 158f)] // as wide as the slot: its left edge
+    [InlineData(20f, 168f)] // narrower: right-aligned
+    [InlineData(0f, 188f)]
+    [InlineData(float.NaN, 188f)]
+    [InlineData(-5f, 188f)]
+    public void BadgeX_RightAlignsInSlot(float badgeWidth, float expected)
+    {
+        UixNavItemSlots s = UixNavItemLayout.Slots(200f, 12f, 8f, 16f, 30f);
+        Near(expected, UixNavItemLayout.BadgeX(s, badgeWidth));
+    }
+
+    [Fact]
+    public void BadgeSlotWidth_WidestFiniteWidth()
+    {
+        Near(25f, UixNavItemLayout.BadgeSlotWidth(new[] { 10f, float.NaN, 25f, -5f, 0f }));
+        Near(25f, UixNavItemLayout.BadgeSlotWidth(new[] { 10f, float.PositiveInfinity, 25f }));
+        Near(0f, UixNavItemLayout.BadgeSlotWidth(new[] { float.NaN, -3f }));
+        Near(0f, UixNavItemLayout.BadgeSlotWidth(Array.Empty<float>()));
+        Assert.Throws<ArgumentNullException>(() => UixNavItemLayout.BadgeSlotWidth(null!));
+    }
+
+    // ---------- ItemWidthFor / ListWidthFor ----------
+
+    [Theory]
+    [InlineData(100f, 0f, 0f, 124f)]      // padding + label
+    [InlineData(100f, 16f, 0f, 148f)]     // + icon + gap
+    [InlineData(100f, 0f, 30f, 162f)]     // + badge + gap
+    [InlineData(100f, 16f, 30f, 186f)]    // all parts
+    [InlineData(100.2f, 0f, 0f, 125f)]    // rounded up
+    [InlineData(float.NaN, 0f, 0f, 24f)]  // invalid label = 0
+    [InlineData(-40f, -16f, -30f, 24f)]   // negatives = 0
+    public void ItemWidthFor(float label, float icon, float badge, float expected)
+        => Near(expected, UixNavItemLayout.ItemWidthFor(label, 12f, 8f, icon, badge));
+
+    [Fact]
+    public void ItemWidthFor_FitsTheLabelInSlots()
+    {
+        float w = UixNavItemLayout.ItemWidthFor(123.4f, 12f, 8f, 16f, 30f);
+        Assert.True(UixNavItemLayout.Slots(w, 12f, 8f, 16f, 30f).LabelWidth >= 123.4f - Eps);
+    }
+
+    [Fact]
+    public void ListWidthFor_WidestItem_PlusRail()
+    {
+        float[] labels = { 100f, 80f };
+        // item 0: 24 + 100 + 24 = 148; item 1 with badge: 24 + 80 + 24 + 38 = 166.
+        Near(169f, UixNavItemLayout.ListWidthFor(labels, new[] { false, true }, 12f, 8f, 16f, 30f, 3f));
+        Near(166f, UixNavItemLayout.ListWidthFor(labels, new[] { false, true }, 12f, 8f, 16f, 30f, 0f));
+        Near(170f, UixNavItemLayout.ListWidthFor(labels, new[] { false, true }, 12f, 8f, 16f, 30f, 3.5f)); // rounded up
+    }
+
+    [Fact]
+    public void ListWidthFor_MissingHasBadgeEntries_CountAsNoBadge()
+    {
+        float[] labels = { 100f, 80f };
+        // hasBadge has no entry for item 1: 186 (item 0 with badge) vs 128 (item 1 without).
+        Near(189f, UixNavItemLayout.ListWidthFor(labels, new[] { true }, 12f, 8f, 16f, 30f, 3f));
+        Near(151f, UixNavItemLayout.ListWidthFor(labels, null, 12f, 8f, 16f, 30f, 3f));
+        Near(151f, UixNavItemLayout.ListWidthFor(labels, Array.Empty<bool>(), 12f, 8f, 16f, 30f, 3f));
+    }
+
+    [Fact]
+    public void ListWidthFor_Empty_RailOnly_NullThrows()
+    {
+        Near(3f, UixNavItemLayout.ListWidthFor(Array.Empty<float>(), null, 12f, 8f, 16f, 30f, 3f));
+        Near(0f, UixNavItemLayout.ListWidthFor(Array.Empty<float>(), null, 12f, 8f, 16f, 30f, float.NaN));
+        Assert.Throws<ArgumentNullException>(() => UixNavItemLayout.ListWidthFor(null!, null, 12f, 8f, 16f, 30f, 3f));
+    }
+
+    // ---------- FitLabel ----------
+
+    private static float Measure(string s) => s.Length * 10f;
+
+    [Fact]
+    public void FitLabel_Fits_Unchanged_NotTruncated()
+    {
+        Assert.Equal("Abcdef", UixNavItemLayout.FitLabel("Abcdef", 60f, Measure, out bool truncated));
+        Assert.False(truncated);
+    }
+
+    [Fact]
+    public void FitLabel_TooWide_EllipsizedAndFlagged()
+    {
+        string shown = UixNavItemLayout.FitLabel("Abcdef", 45f, Measure, out bool truncated);
+        Assert.Equal("Abc" + UixTextFit.Ellipsis, shown);
+        Assert.True(truncated);
+        Assert.True(Measure(shown) <= 45f);
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(-10f)]
+    [InlineData(float.NaN)]
+    public void FitLabel_NoBudget_JustTheEllipsis(float width)
+    {
+        Assert.Equal(UixTextFit.Ellipsis, UixNavItemLayout.FitLabel("Abcdef", width, Measure, out bool truncated));
+        Assert.True(truncated);
+    }
+
+    [Fact]
+    public void FitLabel_NullOrEmpty_Empty_NotTruncated_NullMeasureThrows()
+    {
+        Assert.Equal("", UixNavItemLayout.FitLabel(null, 0f, Measure, out bool t1));
+        Assert.False(t1);
+        Assert.Equal("", UixNavItemLayout.FitLabel("", 10f, Measure, out bool t2));
+        Assert.False(t2);
+        Assert.Throws<ArgumentNullException>(() => UixNavItemLayout.FitLabel("x", 10f, null!, out _));
     }
 }

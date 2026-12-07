@@ -178,6 +178,54 @@ public sealed record UixVanillaUiConfig
     public bool MergeEnvironmentPanel { get; init; } = true;
 
     /// <summary>
+    /// The main menu welcome screen (FEAT-0057): the BetterUIX logo as the title, the menu buttons grouped (Worlds = one screen with
+    /// Singleplayer / Multiplayer tabs, Mods, no Credits button) and the game's credit names slowly scrolling on the right. Only when
+    /// BetterMods is installed and enabled (its early-load hook makes it work on the first menu after launch). False: vanilla menu.
+    /// </summary>
+    public bool ReplaceMainMenu { get; init; } = true;
+
+    /// <summary>
+    /// Main menu round 2: one BetterUIX Worlds window (Singleplayer and Multiplayer merged, search / sort, direct connect, public
+    /// servers side by side) instead of vanilla's two screens. Needs the main-menu gate (<see cref="ReplaceMainMenu"/> on and
+    /// BetterMods installed and enabled). False: vanilla's Singleplayer / Multiplayer screens (with the welcome screen's tab strip).
+    /// </summary>
+    public bool ReplaceMainMenuWorlds { get; init; } = true;
+
+    /// <summary>
+    /// Main menu round 2: the main menu's Settings screen uses the BetterUIX settings window layout (as in game, see
+    /// <see cref="ReplaceSettingsWindow"/>). Needs the main-menu gate. False: vanilla's main-menu Settings screen.
+    /// </summary>
+    public bool ReplaceMainMenuSettings { get; init; } = true;
+
+    /// <summary>
+    /// Main menu round 2: Customize Playstyle (from Create New World and Modify World) opens as a modal dialog over the frozen parent
+    /// window (scrim, card sized to its content and clamped to the Worlds window) instead of a full page inside the Worlds window.
+    /// Part of <see cref="ReplaceMainMenuWorlds"/> (no effect without it). False: the full-page Customize inside the Worlds window.
+    /// </summary>
+    public bool CustomizePlaystyleAsDialog { get; init; } = true;
+
+    /// <summary>
+    /// Main menu round 2: BetterMods' Mods screen (cards, detail pane, profiles, notices) restyled with BetterUIX elements. Needs the
+    /// main-menu gate. False: the Mods screen as BetterMods draws it.
+    /// </summary>
+    public bool RestyleBetterModsScreen { get; init; } = true;
+
+    /// <summary>
+    /// World loading screens: vanilla's singleplayer load / multiplayer connect (GuiScreenConnectingToServer), leaving a world
+    /// (GuiScreenExitingServer) and the disconnected screen (GuiScreenDisconnected) repainted in place in the welcome-screen look
+    /// (logo, translucent panel, themed scrollbar, ornate button, bottom bar). Needs the main-menu gate. Developer mode's loading
+    /// dialog stays vanilla. False: vanilla's loading screens.
+    /// </summary>
+    public bool RestyleLoadingScreens { get; init; } = true;
+
+    /// <summary>
+    /// In-game pause (escape) menu: vanilla's GuiDialogEscapeMenu repainted in place (scrim over the world and HUD, small logo,
+    /// translucent panel, ornate buttons in vanilla's order and groups, themed hosting lines; the open-to-LAN / internet confirm in
+    /// the same panel, Escape there returns to the menu). Not gated on BetterMods. False: vanilla's escape menu.
+    /// </summary>
+    public bool RestylePauseMenu { get; init; } = true;
+
+    /// <summary>
     /// Global restyle (tier B): every vanilla scrollbar (<c>GuiElementScrollbar</c>, and <c>GuiElementCompactScrollbar</c> in
     /// dropdown popups and chat) is drawn as a thin themed pill instead of vanilla's brown track and handle.
     /// </summary>
@@ -231,6 +279,12 @@ public sealed record UixVanillaUiConfig
     public bool ReplaceIngameDiscovery { get; init; } = true;
 
     /// <summary>
+    /// Modder API (<c>BetterUIX.Api.BetterUixApi</c> and the <c>betteruix:toast</c> event): whether other mods may show toasts.
+    /// Off suppresses every API toast (BetterUIX's own toasts are unaffected).
+    /// </summary>
+    public bool AllowModToasts { get; init; } = true;
+
+    /// <summary>
     /// Mod ids (lower case, trimmed, no duplicates) that disable the hotbar replacement while any of them is enabled.
     /// Compared by content in <see cref="Equals(UixVanillaUiConfig?)"/>.
     /// </summary>
@@ -276,6 +330,13 @@ public sealed record UixVanillaUiConfig
             && ReplaceJsonDialogs == other.ReplaceJsonDialogs
             && ShowNutritionBar == other.ShowNutritionBar
             && MergeEnvironmentPanel == other.MergeEnvironmentPanel
+            && ReplaceMainMenu == other.ReplaceMainMenu
+            && ReplaceMainMenuWorlds == other.ReplaceMainMenuWorlds
+            && ReplaceMainMenuSettings == other.ReplaceMainMenuSettings
+            && CustomizePlaystyleAsDialog == other.CustomizePlaystyleAsDialog
+            && RestyleBetterModsScreen == other.RestyleBetterModsScreen
+            && RestyleLoadingScreens == other.RestyleLoadingScreens
+            && RestylePauseMenu == other.RestylePauseMenu
             && RestyleScrollbars == other.RestyleScrollbars
             && RestyleSlotTints == other.RestyleSlotTints
             && RestyleInsets == other.RestyleInsets
@@ -287,6 +348,7 @@ public sealed record UixVanillaUiConfig
             && RestyleKeyHints == other.RestyleKeyHints
             && ReplaceIngameError == other.ReplaceIngameError
             && ReplaceIngameDiscovery == other.ReplaceIngameDiscovery
+            && AllowModToasts == other.AllowModToasts
             && SameList(HotbarIncompatibleMods, other.HotbarIncompatibleMods);
     }
 
@@ -321,6 +383,13 @@ public sealed record UixVanillaUiConfig
         hash.Add(ReplaceJsonDialogs);
         hash.Add(ShowNutritionBar);
         hash.Add(MergeEnvironmentPanel);
+        hash.Add(ReplaceMainMenu);
+        hash.Add(ReplaceMainMenuWorlds);
+        hash.Add(ReplaceMainMenuSettings);
+        hash.Add(CustomizePlaystyleAsDialog);
+        hash.Add(RestyleBetterModsScreen);
+        hash.Add(RestyleLoadingScreens);
+        hash.Add(RestylePauseMenu);
         hash.Add(RestyleScrollbars);
         hash.Add(RestyleSlotTints);
         hash.Add(RestyleInsets);
@@ -332,6 +401,7 @@ public sealed record UixVanillaUiConfig
         hash.Add(RestyleKeyHints);
         hash.Add(ReplaceIngameError);
         hash.Add(ReplaceIngameDiscovery);
+        hash.Add(AllowModToasts);
         if (HotbarIncompatibleMods is not null)
         {
             foreach (string id in HotbarIncompatibleMods)
@@ -386,6 +456,12 @@ public sealed record UixVanillaUiConfigResult(UixVanillaUiConfig Config, bool Ne
     /// existed). Independent of the other flags; the host rewrites the file when any flag is set.
     /// </summary>
     public bool MissingHudKeys { get; init; }
+
+    /// <summary>
+    /// True when the file parsed but lacks some <see cref="UixVanillaUiConfigJson.ModApiKeys"/> (written before the modder API
+    /// existed). Independent of the other flags; the host rewrites the file when any flag is set.
+    /// </summary>
+    public bool MissingModApiKeys { get; init; }
 }
 
 /// <summary>
@@ -424,6 +500,13 @@ public static class UixVanillaUiConfigJson
     public const string ReplaceJsonDialogsKey = nameof(UixVanillaUiConfig.ReplaceJsonDialogs);
     public const string ShowNutritionBarKey = nameof(UixVanillaUiConfig.ShowNutritionBar);
     public const string MergeEnvironmentPanelKey = nameof(UixVanillaUiConfig.MergeEnvironmentPanel);
+    public const string ReplaceMainMenuKey = nameof(UixVanillaUiConfig.ReplaceMainMenu);
+    public const string ReplaceMainMenuWorldsKey = nameof(UixVanillaUiConfig.ReplaceMainMenuWorlds);
+    public const string ReplaceMainMenuSettingsKey = nameof(UixVanillaUiConfig.ReplaceMainMenuSettings);
+    public const string RestyleBetterModsScreenKey = nameof(UixVanillaUiConfig.RestyleBetterModsScreen);
+    public const string RestyleLoadingScreensKey = nameof(UixVanillaUiConfig.RestyleLoadingScreens);
+    public const string RestylePauseMenuKey = nameof(UixVanillaUiConfig.RestylePauseMenu);
+    public const string CustomizePlaystyleAsDialogKey = nameof(UixVanillaUiConfig.CustomizePlaystyleAsDialog);
     public const string RestyleScrollbarsKey = nameof(UixVanillaUiConfig.RestyleScrollbars);
     public const string RestyleSlotTintsKey = nameof(UixVanillaUiConfig.RestyleSlotTints);
     public const string RestyleInsetsKey = nameof(UixVanillaUiConfig.RestyleInsets);
@@ -435,6 +518,7 @@ public static class UixVanillaUiConfigJson
     public const string RestyleKeyHintsKey = nameof(UixVanillaUiConfig.RestyleKeyHints);
     public const string ReplaceIngameErrorKey = nameof(UixVanillaUiConfig.ReplaceIngameError);
     public const string ReplaceIngameDiscoveryKey = nameof(UixVanillaUiConfig.ReplaceIngameDiscovery);
+    public const string AllowModToastsKey = nameof(UixVanillaUiConfig.AllowModToasts);
 
     /// <summary>Optional list setting (not in <see cref="Keys"/>; missing does not request a rewrite).</summary>
     public const string HotbarIncompatibleModsKey = nameof(UixVanillaUiConfig.HotbarIncompatibleMods);
@@ -447,7 +531,9 @@ public static class UixVanillaUiConfigJson
         ReplaceCharacterStatsPanelKey, ReplaceSettingsWindowKey, ReplaceTextInputDialogsKey, ReplaceBookDialogsKey, ReplaceJournalDialogKey,
         ReplaceConfirmDialogKey, ReplaceHandbookDialogKey, ReplaceCharacterCreationKey, ReplaceNpcDialogueKey, ReplaceSystemDialogsKey,
         ReplaceTraderDialogsKey, ReplaceChatDialogKey, ReplaceCreativeInventoryKey, ReplaceCreativeToolDialogsKey, RouteEscapeToPopupsKey,
-        ReplaceJsonDialogsKey, ShowNutritionBarKey, MergeEnvironmentPanelKey,
+        ReplaceJsonDialogsKey, ShowNutritionBarKey, MergeEnvironmentPanelKey, ReplaceMainMenuKey, ReplaceMainMenuWorldsKey,
+        ReplaceMainMenuSettingsKey, RestyleBetterModsScreenKey, RestyleLoadingScreensKey, RestylePauseMenuKey,
+        CustomizePlaystyleAsDialogKey,
     };
 
     /// <summary>
@@ -468,6 +554,15 @@ public static class UixVanillaUiConfigJson
     public static IReadOnlyList<string> HudKeys { get; } = new[]
     {
         ReplaceIngameErrorKey, ReplaceIngameDiscoveryKey,
+    };
+
+    /// <summary>
+    /// The modder API switches, in file order after <see cref="HudKeys"/>. Read and written like the other switches; a missing one
+    /// sets <see cref="UixVanillaUiConfigResult.MissingModApiKeys"/> only.
+    /// </summary>
+    public static IReadOnlyList<string> ModApiKeys { get; } = new[]
+    {
+        AllowModToastsKey,
     };
 
     private static readonly JsonDocumentOptions DocumentOptions = new()
@@ -513,6 +608,7 @@ public static class UixVanillaUiConfigJson
             bool missing = false;
             bool missingRestyle = false;
             bool missingHud = false;
+            bool missingModApi = false;
 
             bool Find(string key, out JsonElement value)
             {
@@ -587,6 +683,20 @@ public static class UixVanillaUiConfigJson
                 return value;
             }
 
+            bool ReadModApi(string key, bool fallback)
+            {
+                // A missing modder API key sets missingModApi only.
+                bool before = missing;
+                missing = false;
+                bool value = Read(key, fallback);
+                if (missing)
+                {
+                    missingModApi = true;
+                }
+                missing = before;
+                return value;
+            }
+
             IReadOnlyList<string> ReadModList(string key, IReadOnlyList<string> fallback)
             {
                 if (!Find(key, out JsonElement node))
@@ -655,6 +765,13 @@ public static class UixVanillaUiConfigJson
                 ReplaceJsonDialogs = Read(ReplaceJsonDialogsKey, defaults.ReplaceJsonDialogs),
                 ShowNutritionBar = Read(ShowNutritionBarKey, defaults.ShowNutritionBar),
                 MergeEnvironmentPanel = Read(MergeEnvironmentPanelKey, defaults.MergeEnvironmentPanel),
+                ReplaceMainMenu = Read(ReplaceMainMenuKey, defaults.ReplaceMainMenu),
+                ReplaceMainMenuWorlds = Read(ReplaceMainMenuWorldsKey, defaults.ReplaceMainMenuWorlds),
+                ReplaceMainMenuSettings = Read(ReplaceMainMenuSettingsKey, defaults.ReplaceMainMenuSettings),
+                RestyleBetterModsScreen = Read(RestyleBetterModsScreenKey, defaults.RestyleBetterModsScreen),
+                RestyleLoadingScreens = Read(RestyleLoadingScreensKey, defaults.RestyleLoadingScreens),
+                RestylePauseMenu = Read(RestylePauseMenuKey, defaults.RestylePauseMenu),
+                CustomizePlaystyleAsDialog = Read(CustomizePlaystyleAsDialogKey, defaults.CustomizePlaystyleAsDialog),
                 RestyleScrollbars = ReadRestyle(RestyleScrollbarsKey, defaults.RestyleScrollbars),
                 RestyleSlotTints = ReadRestyle(RestyleSlotTintsKey, defaults.RestyleSlotTints),
                 RestyleInsets = ReadRestyle(RestyleInsetsKey, defaults.RestyleInsets),
@@ -666,6 +783,7 @@ public static class UixVanillaUiConfigJson
                 RestyleKeyHints = ReadRestyle(RestyleKeyHintsKey, defaults.RestyleKeyHints),
                 ReplaceIngameError = ReadHud(ReplaceIngameErrorKey, defaults.ReplaceIngameError),
                 ReplaceIngameDiscovery = ReadHud(ReplaceIngameDiscoveryKey, defaults.ReplaceIngameDiscovery),
+                AllowModToasts = ReadModApi(AllowModToastsKey, defaults.AllowModToasts),
                 HotbarIncompatibleMods = ReadModList(HotbarIncompatibleModsKey, defaults.HotbarIncompatibleMods),
             };
 
@@ -676,7 +794,11 @@ public static class UixVanillaUiConfigJson
                     warnings.Add($"Unknown setting \"{property.Name}\" is ignored.");
                 }
             }
-            return new UixVanillaUiConfigResult(config, missing, warnings) { MissingRestyleKeys = missingRestyle, MissingHudKeys = missingHud };
+            return new UixVanillaUiConfigResult(config, missing, warnings) {
+                MissingRestyleKeys = missingRestyle,
+                MissingHudKeys = missingHud,
+                MissingModApiKeys = missingModApi,
+            };
         }
     }
 
@@ -724,6 +846,13 @@ public static class UixVanillaUiConfigJson
             [ReplaceJsonDialogsKey] = config.ReplaceJsonDialogs,
             [ShowNutritionBarKey] = config.ShowNutritionBar,
             [MergeEnvironmentPanelKey] = config.MergeEnvironmentPanel,
+            [ReplaceMainMenuKey] = config.ReplaceMainMenu,
+            [ReplaceMainMenuWorldsKey] = config.ReplaceMainMenuWorlds,
+            [ReplaceMainMenuSettingsKey] = config.ReplaceMainMenuSettings,
+            [RestyleBetterModsScreenKey] = config.RestyleBetterModsScreen,
+            [RestyleLoadingScreensKey] = config.RestyleLoadingScreens,
+            [RestylePauseMenuKey] = config.RestylePauseMenu,
+            [CustomizePlaystyleAsDialogKey] = config.CustomizePlaystyleAsDialog,
             [RestyleScrollbarsKey] = config.RestyleScrollbars,
             [RestyleSlotTintsKey] = config.RestyleSlotTints,
             [RestyleInsetsKey] = config.RestyleInsets,
@@ -735,6 +864,7 @@ public static class UixVanillaUiConfigJson
             [RestyleKeyHintsKey] = config.RestyleKeyHints,
             [ReplaceIngameErrorKey] = config.ReplaceIngameError,
             [ReplaceIngameDiscoveryKey] = config.ReplaceIngameDiscovery,
+            [AllowModToastsKey] = config.AllowModToasts,
             [HotbarIncompatibleModsKey] = mods,
         };
         return obj.ToJsonString(WriteOptions);
@@ -762,6 +892,13 @@ public static class UixVanillaUiConfigJson
             }
         }
         foreach (string known in HudKeys)
+        {
+            if (string.Equals(known, key, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+        foreach (string known in ModApiKeys)
         {
             if (string.Equals(known, key, StringComparison.OrdinalIgnoreCase))
             {

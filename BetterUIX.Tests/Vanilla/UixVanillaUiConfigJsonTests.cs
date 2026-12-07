@@ -38,6 +38,13 @@ public class UixVanillaUiConfigJsonTests
         ReplaceJsonDialogs = false,
         ShowNutritionBar = false,
         MergeEnvironmentPanel = false,
+        ReplaceMainMenu = false,
+        ReplaceMainMenuWorlds = false,
+        ReplaceMainMenuSettings = false,
+        RestyleBetterModsScreen = false,
+        RestyleLoadingScreens = false,
+        RestylePauseMenu = false,
+        CustomizePlaystyleAsDialog = false,
     };
 
     private const string AllFalseJson = """
@@ -69,7 +76,14 @@ public class UixVanillaUiConfigJsonTests
           "RouteEscapeToPopups": false,
           "ReplaceJsonDialogs": false,
           "ShowNutritionBar": false,
-          "MergeEnvironmentPanel": false
+          "MergeEnvironmentPanel": false,
+          "ReplaceMainMenu": false,
+          "ReplaceMainMenuWorlds": false,
+          "ReplaceMainMenuSettings": false,
+          "RestyleBetterModsScreen": false,
+          "RestyleLoadingScreens": false,
+          "RestylePauseMenu": false,
+          "CustomizePlaystyleAsDialog": false
         }
         """;
 
@@ -230,7 +244,9 @@ public class UixVanillaUiConfigJsonTests
                 "ReplaceCharacterStatsPanel", "ReplaceSettingsWindow", "ReplaceTextInputDialogs", "ReplaceBookDialogs", "ReplaceJournalDialog",
                 "ReplaceConfirmDialog", "ReplaceHandbookDialog", "ReplaceCharacterCreation", "ReplaceNpcDialogue", "ReplaceSystemDialogs",
                 "ReplaceTraderDialogs", "ReplaceChatDialog", "ReplaceCreativeInventory", "ReplaceCreativeToolDialogs", "RouteEscapeToPopups",
-                "ReplaceJsonDialogs", "ShowNutritionBar", "MergeEnvironmentPanel" },
+                "ReplaceJsonDialogs", "ShowNutritionBar", "MergeEnvironmentPanel", "ReplaceMainMenu", "ReplaceMainMenuWorlds",
+                "ReplaceMainMenuSettings", "RestyleBetterModsScreen", "RestyleLoadingScreens", "RestylePauseMenu",
+                "CustomizePlaystyleAsDialog" },
             UixVanillaUiConfigJson.Keys);
         Assert.Equal("ReplaceContainerDialog", UixVanillaUiConfigJson.ReplaceContainerDialogKey);
         Assert.Equal("ReplaceHotbar", UixVanillaUiConfigJson.ReplaceHotbarKey);
@@ -362,6 +378,13 @@ public class UixVanillaUiConfigJsonTests
               "ReplaceJsonDialogs": false, // batch 7c
               "ShowNutritionBar": false, // HUD nutrition bar
               "MergeEnvironmentPanel": false,
+              "ReplaceMainMenu": false, // main menu welcome screen
+              "ReplaceMainMenuWorlds": false, // main menu round 2
+              "ReplaceMainMenuSettings": false,
+              "RestyleBetterModsScreen": false,
+              "RestyleLoadingScreens": false, // world loading screens
+              "RestylePauseMenu": false, // in-game pause menu
+              "CustomizePlaystyleAsDialog": false, // Customize Playstyle as a dialog
             }
             """;
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
@@ -402,7 +425,14 @@ public class UixVanillaUiConfigJsonTests
               "ROUTEescapeTOpopups": false,
               "replaceJSONdialogs": false,
               "SHOWnutritionBAR": false,
-              "mergeenvironmentpanel": false
+              "mergeenvironmentpanel": false,
+              "REPLACEmainMENU": false,
+              "replacemainmenuWORLDS": false,
+              "REPLACEMAINMENUsettings": false,
+              "restylebettermodsSCREEN": false,
+              "RESTYLEloadingSCREENS": false,
+              "restylePAUSEmenu": false,
+              "customizePLAYSTYLEasdialog": false
             }
             """;
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
@@ -501,13 +531,20 @@ public class UixVanillaUiConfigJsonTests
               "RouteEscapeToPopups": [],
               "ReplaceJsonDialogs": "rarely",
               "ShowNutritionBar": "thin",
-              "MergeEnvironmentPanel": 4
+              "MergeEnvironmentPanel": 4,
+              "ReplaceMainMenu": "sometimes",
+              "ReplaceMainMenuWorlds": 5,
+              "ReplaceMainMenuSettings": "later",
+              "RestyleBetterModsScreen": [1],
+              "RestyleLoadingScreens": "soon",
+              "RestylePauseMenu": {},
+              "CustomizePlaystyleAsDialog": "dialog"
             }
             """;
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
         Assert.Equal(UixVanillaUiConfig.Default, r.Config);
         Assert.False(r.NeedsRewrite);
-        Assert.Equal(28, r.Warnings.Count);
+        Assert.Equal(35, r.Warnings.Count);
         foreach (string key in UixVanillaUiConfigJson.Keys)
         {
             Assert.Contains(r.Warnings, w => w.Contains(key));
@@ -1186,7 +1223,9 @@ public class UixVanillaUiConfigJsonTests
             "ReplaceTextInputDialogs", "ReplaceBookDialogs", "ReplaceJournalDialog", "ReplaceConfirmDialog", "ReplaceHandbookDialog",
             "ReplaceCharacterCreation", "ReplaceNpcDialogue", "ReplaceSystemDialogs", "ReplaceTraderDialogs",
             "ReplaceChatDialog", "ReplaceCreativeInventory", "ReplaceCreativeToolDialogs", "RouteEscapeToPopups",
-            "ReplaceJsonDialogs", "ShowNutritionBar", "MergeEnvironmentPanel",
+            "ReplaceJsonDialogs", "ShowNutritionBar", "MergeEnvironmentPanel", "ReplaceMainMenu",
+            "ReplaceMainMenuWorlds", "ReplaceMainMenuSettings", "RestyleBetterModsScreen", "RestyleLoadingScreens",
+            "RestylePauseMenu", "CustomizePlaystyleAsDialog",
         };
 
     public static IEnumerable<object[]> CoreWindowKeyNames() => CoreWindowNames.Select(k => new object[] { k });
@@ -1214,6 +1253,13 @@ public class UixVanillaUiConfigJsonTests
         "ReplaceJsonDialogs" => c with { ReplaceJsonDialogs = value },
         "ShowNutritionBar" => c with { ShowNutritionBar = value },
         "MergeEnvironmentPanel" => c with { MergeEnvironmentPanel = value },
+        "ReplaceMainMenu" => c with { ReplaceMainMenu = value },
+        "ReplaceMainMenuWorlds" => c with { ReplaceMainMenuWorlds = value },
+        "ReplaceMainMenuSettings" => c with { ReplaceMainMenuSettings = value },
+        "RestyleBetterModsScreen" => c with { RestyleBetterModsScreen = value },
+        "RestyleLoadingScreens" => c with { RestyleLoadingScreens = value },
+        "RestylePauseMenu" => c with { RestylePauseMenu = value },
+        "CustomizePlaystyleAsDialog" => c with { CustomizePlaystyleAsDialog = value },
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, null),
     };
 
@@ -1287,7 +1333,9 @@ public class UixVanillaUiConfigJsonTests
                 ReplaceConfirmDialog = true, ReplaceHandbookDialog = true, ReplaceCharacterCreation = true, ReplaceNpcDialogue = true,
                 ReplaceSystemDialogs = true, ReplaceTraderDialogs = true, ReplaceChatDialog = true, ReplaceCreativeInventory = true,
                 ReplaceCreativeToolDialogs = true, RouteEscapeToPopups = true, ReplaceJsonDialogs = true, ShowNutritionBar = true,
-                MergeEnvironmentPanel = true },
+                MergeEnvironmentPanel = true, ReplaceMainMenu = true, ReplaceMainMenuWorlds = true, ReplaceMainMenuSettings = true,
+                RestyleBetterModsScreen = true, RestyleLoadingScreens = true, RestylePauseMenu = true,
+                CustomizePlaystyleAsDialog = true },
             r.Config);
         Assert.True(r.NeedsRewrite);
         Assert.Empty(r.Warnings);
@@ -1304,7 +1352,7 @@ public class UixVanillaUiConfigJsonTests
     {
         string json = AllFalseJson.Replace($",\n  \"{key}\": false", string.Empty).Replace($"\"{key}\": false,", string.Empty)
             .Replace($",\r\n  \"{key}\": false", string.Empty);
-        Assert.DoesNotContain(key, json);
+        Assert.DoesNotContain($"\"{key}\"", json); // quoted: ReplaceMainMenu is a prefix of ReplaceMainMenuWorlds / Settings
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
         Assert.Equal(WithCoreWindow(AllOff, key, true), r.Config);
         Assert.True(r.NeedsRewrite);

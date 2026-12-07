@@ -1,0 +1,63 @@
+/* ---------------------------------------------------------------------------------------------
+ * World loading / connecting screens in the BetterUIX look (js/views/mainmenu-loading.js; showcase phase, no C# yet).
+ * Geometry comes inline from js/mainmenu-loading-consts.js (loadingScreenLayout); colours come inline from loadingColors(theme)
+ * (UixLoadingScreenStyles defaults) or theme tokens, so this file holds no colour of its own.
+ * Class map: .uix-ld-panel (loading.panel / loading.panel.error), .uix-ld-status (loading.status), .uix-ld-line (loading.logline /
+ * loading.logline.error), .uix-ld-line__meta (loading.logline.meta), .uix-ld-message (loading.message), .uix-ld-title
+ * (loading.title), .uix-ld-reason (loading.reason). Reused: scrollbar.track / scrollbar.thumb, button.ornate.adventure,
+ * button.ghost, mainmenu.bar.
+ * ------------------------------------------------------------------------------------------- */
+
+.uix-ld-demo { gap: var(--uix-space-2); width: 100%; }
+.uix-ld-pills { align-self: flex-start; }
+.uix-ld-pills .uix-tabs__list { border-bottom: 0; flex-wrap: wrap; }
+.uix-ld-subbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--uix-space-2); }
+.uix-ld-pills.is-sub .uix-tab { font-size: var(--uix-text-xs); }
+.uix-ld-stage { outline: none; color: var(--uix-color-text); }
+.uix-ld-stage button { font: inherit; }
+
+/* loading.status: vanilla's "Loading..." line above the panel (vanilla: white at 65 %, here text-muted). */
+.uix-ld-status { display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* loading.panel: the greeting-box look (theme surface translucent, border); .is-error = loading.panel.error (danger border). */
+.uix-ld-panel { overflow: hidden; border-radius: var(--uix-radius-md); border-style: solid; }
+.uix-ld-panel > * { position: absolute; box-sizing: border-box; margin: 0; }
+
+/* The log: vanilla's dynamic text "centertext" in a clip; stays scrolled to the bottom while lines arrive (vanilla). */
+.uix-ld-log { overflow: hidden; overscroll-behavior: contain; }
+.uix-ld-line { display: block; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: var(--uix-radius-sm); }
+.uix-ld-line.is-error { margin: 1px -6px; padding: 0 6px; }
+.uix-ld-line__meta { font-variant-numeric: tabular-nums; }
+.uix-ld-line.is-dots { letter-spacing: 0.06em; }
+
+/* BetterUIX scrollbar in the panel's gutter (scrollbar.track / scrollbar.thumb; the thumb widens on hover like UixScrollbar). */
+.uix-ld-sb { cursor: default; }
+.uix-ld-sb > i { position: absolute; left: 50%; translate: -50% 0; }
+.uix-ld-sb > .uix-iface-scrollbar__thumb { transition: width var(--uix-motion-fast) var(--uix-ease-standard); }
+.uix-ld-sb:hover > .uix-iface-scrollbar__thumb { width: var(--ld-thumb-hover) !important; }
+
+/* loading.message: multiplayer's single status message (vanilla centertext, centred, keeps its line breaks). */
+.uix-ld-message { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6em; text-align: center; white-space: pre-line; }
+.uix-ld-message__icon { color: var(--uix-color-danger); display: flex; }
+.uix-ld-message__kb { font-variant-numeric: tabular-nums; }
+
+/* Disconnected: loading.title (vanilla rich text "centertext") + loading.reason ("centertextreason", scrolls when long). */
+.uix-ld-title { display: flex; align-items: center; justify-content: center; gap: 0.4em; text-align: center; font-weight: 700; }
+.uix-ld-title > .uix-icon { color: var(--uix-color-danger); flex: none; }
+.uix-ld-reason { overflow: hidden; text-align: center; white-space: pre-line; overflow-wrap: anywhere; }
+.uix-ld-reason__trace { display: block; text-align: left; margin-top: 0.8em; font-variant-numeric: tabular-nums; }
+.uix-ld-reason a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+/* The small "Open Logs folder" button (button.ghost, sm): unscaled CSS drawn at GUI scale 1, scaled like the ornate buttons. */
+.uix-ld-link { display: block; }
+.uix-ld-link > .uix-btn {
+  display: flex; justify-content: center; width: calc(100% / var(--mm-s, 1)); height: calc(100% / var(--mm-s, 1));
+  transform: scale(var(--mm-s, 1)); transform-origin: 0 0;
+}
+
+/* The bar on these screens: the version only (vanilla draws just the version number bottom right). */
+.uix-ld-bar__spacer { flex: 1 1 auto; }
+
+/* The caption list under the mock. */
+.uix-ld-notes { margin: 0; padding-left: 1.2em; display: grid; gap: var(--uix-space-1); font-size: var(--uix-text-sm); color: var(--uix-color-text-muted); max-width: 1180px; }
+.uix-ld-notes b { color: var(--uix-color-text); font-weight: 600; }

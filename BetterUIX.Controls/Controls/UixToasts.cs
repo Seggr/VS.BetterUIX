@@ -29,6 +29,14 @@ public static class UixToasts
     /// <summary>Shows a toast and returns its id (for <see cref="Dismiss"/>). <paramref name="lifeSeconds"/> 0 or less = until dismissed.</summary>
     public static int Show(ICoreClientAPI capi, UixFeedbackTone tone, string title, string? body = null,
         float lifeSeconds = UixToastStack.DefaultLifeSeconds)
+        => Show(capi, tone, title, body, lifeSeconds, null, null);
+
+    /// <summary>
+    /// Shows a toast with an optional <paramref name="icon"/> (null = the tone icon) and <paramref name="onClick"/> (called when
+    /// the body is clicked; the toast then leaves). Returns its id. Main thread only.
+    /// </summary>
+    public static int Show(ICoreClientAPI capi, UixFeedbackTone tone, string title, string? body, float lifeSeconds, UixIcon? icon,
+        Action? onClick)
     {
         ArgumentNullException.ThrowIfNull(capi);
         if (host is null || !ReferenceEquals(host.Api, capi))
@@ -36,8 +44,16 @@ public static class UixToasts
             host?.Shutdown();
             host = new UixToastHost(capi);
         }
-        return host.Add(tone, title, body, lifeSeconds);
+        return host.Add(tone, title, body, lifeSeconds, icon, onClick);
     }
+
+    /// <summary>Replaces the content of live toast <paramref name="id"/> in place (timer restarts). False when it is gone or leaving.</summary>
+    public static bool Update(int id, UixFeedbackTone tone, string title, string? body, float lifeSeconds, UixIcon? icon = null,
+        Action? onClick = null)
+        => host?.Stack.Replace(id, tone, title, body, lifeSeconds, icon, onClick) ?? false;
+
+    /// <summary>Whether toast <paramref name="id"/> is on screen and not leaving.</summary>
+    public static bool IsLive(int id) => host?.Stack.IsLive(id) ?? false;
 
     /// <summary>Starts the leave animation of toast <paramref name="id"/>.</summary>
     public static bool Dismiss(int id) => host?.Stack.Dismiss(id) ?? false;
@@ -106,9 +122,9 @@ internal sealed class UixToastHost : GuiDialog
 
     public override bool PrefersUngrabbedMouse => false;
 
-    public int Add(UixFeedbackTone tone, string title, string? body, float lifeSeconds)
+    public int Add(UixFeedbackTone tone, string title, string? body, float lifeSeconds, UixIcon? icon = null, Action? onClick = null)
     {
-        int id = Stack.Add(tone, title, body, lifeSeconds);
+        int id = Stack.Add(tone, title, body, lifeSeconds, icon, onClick);
         if (!IsOpened())
         {
             TryOpen(false);
@@ -132,6 +148,20 @@ internal sealed class UixToastHost : GuiDialog
         {
             capi.Gui.PlaySound("menubutton_press");
             Stack.Dismiss(hoveredId);
+        }
+        else if (args.Button == EnumMouseButton.Left && Stack.Find(hoveredId) is { OnClick: { } onClick })
+        {
+            capi.Gui.PlaySound("menubutton_press");
+            Stack.Dismiss(hoveredId);
+            try
+            {
+                onClick();
+            }
+            catch (Exception ex)
+            {
+                // A click handler (possibly another mod's, via the modder API) must never break the HUD.
+                capi.Logger.Error("[BetterUIX] Toast click handler failed: {0}", ex);
+            }
         }
         args.Handled = true;
     }
@@ -252,7 +282,7 @@ internal sealed class UixToastHost : GuiDialog
         try
         {
             render.GlTranslate(rect.CenterX + dx, rect.CenterY + dy, 0f);
-            render.GlScale(animScale, animScale, 1f);
+            UixSafeApi.GlScale(render, animScale, animScale, 1f);
             render.GlTranslate(-rect.CenterX, -rect.CenterY, 0f);
 
             const float z = 60f;
@@ -315,9 +345,18 @@ internal sealed class UixToastHost : GuiDialog
         }
         foreach (UixToastEntry e in Stack.Entries)
         {
-            if (!views.ContainsKey(e.Id))
+            if (!views.TryGetValue(e.Id, out ToastView? view))
             {
                 views[e.Id] = new ToastView(capi, e, theme);
+            }
+            else if (view.Revision != e.Revision)
+            {
+                // Replaced in place (UixToastStack.Replace): new textures, same slot (the stack slides to the new height).
+                var fresh = new ToastView(capi, e, theme);
+                fresh.Bottom.SnapTo(view.Bottom.Value);
+                fresh.Placed = view.Placed;
+                view.Dispose();
+                views[e.Id] = fresh;
             }
         }
     }
@@ -357,7 +396,8 @@ internal sealed class UixToastHost : GuiDialog
             Close = new UixIconTexture(capi);
             Title.Generate(entry.Title, UixFonts.Create(t, t.Sizes.Base, t.HeadingWeight), wrap);
             Body.Generate(entry.Body, UixFonts.Create(t, t.Sizes.Sm, t.BodyWeight), wrap);
-            Icon.Generate(UixFeedbackStyles.ToneIcon(entry.Tone), UixFeedbackStyles.ToastIconSize);
+            Icon.Generate(entry.Icon ?? UixFeedbackStyles.ToneIcon(entry.Tone), UixFeedbackStyles.ToastIconSize);
+            Revision = entry.Revision;
             Close.Generate(UixIcon.Close, UixButton.IconSize(UixButtonSize.Sm, theme));
             Height = MathF.Ceiling(UixToastMetrics.Height(Title.Height / scale, Body.Height / scale));
         }
@@ -372,6 +412,9 @@ internal sealed class UixToastHost : GuiDialog
 
         /// <summary>Unscaled toast height.</summary>
         public float Height { get; }
+
+        /// <summary>The entry revision these textures were drawn for.</summary>
+        public int Revision { get; }
 
         public AnimatedValue<float> Bottom { get; } = AnimatedValue.Float(0f);
 

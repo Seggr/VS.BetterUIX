@@ -301,7 +301,7 @@ internal sealed class UixResizeGrip : GuiElement
 
     public override void RenderInteractiveElements(float deltaTime)
     {
-        if (resizer.IsResizing && !api.Input.MouseButton.Left)
+        if (resizer.IsResizing && !UixSafeApi.IsLeftMouseDown(api))
         {
             // The release went elsewhere (dialog closed / another dialog took it): end the drag here.
             resizer.End();

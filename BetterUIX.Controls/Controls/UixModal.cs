@@ -646,7 +646,7 @@ public class UixModalDialog : GuiDialog
         try
         {
             render.GlTranslate(cx, cy + rise, 0f);
-            render.GlScale(animScale, animScale, 1f);
+            UixSafeApi.GlScale(render, animScale, animScale, 1f);
             render.GlTranslate(-cx, -cy, 0f);
             using (UixOverlays.EnterLayer(layer, p))
             {

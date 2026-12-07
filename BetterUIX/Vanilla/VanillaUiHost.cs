@@ -13,7 +13,9 @@ namespace BetterUIX.Vanilla;
 /// Owns the Harmony patches that replace vanilla UI with BetterUIX UI (one patch per replaced piece, each behind a
 /// <see cref="UixVanillaUiConfig"/> switch). Every patch is applied through <see cref="TryPatch"/>: a failure is
 /// logged as a warning and leaves that piece vanilla. All patches use the unique Harmony id <see cref="HarmonyId"/>;
-/// <see cref="Dispose"/> removes only this id's patches from the methods it patched, never other mods' patches.
+/// <see cref="Dispose"/> removes only this id's patches from the methods it patched, never other mods' patches, and never the
+/// main menu patches (<see cref="MainMenu.MainMenuHost"/>: same id, process lifetime, tracked separately; it runs on every return to
+/// the main menu, where those patches must stay).
 /// Static patch code reaches the session through <see cref="Current"/>.
 /// </summary>
 internal sealed class VanillaUiHost : IDisposable
@@ -215,6 +217,11 @@ internal sealed class VanillaUiHost : IDisposable
             // The environment strip lives in the BetterUIX character window: only with it.
             host.TryPatch(CharacterEnvironmentPatch.Name, CharacterEnvironmentPatch.Apply);
         }
+        if (config.RestylePauseMenu)
+        {
+            // The escape menu repainted in place (postfixes on EscapeMenuHome / RequireConfirm); not gated on BetterMods.
+            host.TryPatchMany(PauseMenuPatch.Name, PauseMenuPatch.Apply);
+        }
 
         // Tier B: global restyle of legacy vanilla elements in every unconverted vanilla / mod window (one switch each).
         if (config.RestyleScrollbars)
@@ -289,25 +296,15 @@ internal sealed class VanillaUiHost : IDisposable
         {
             return false;
         }
-        try
+        harmony ??= new Harmony(HarmonyId);
+        IReadOnlyList<MethodBase>? originals = VanillaUiPatching.TryPatch(harmony, Logger, name, apply);
+        if (originals is null)
         {
-            harmony ??= new Harmony(HarmonyId);
-            IReadOnlyList<MethodBase>? originals = apply(harmony, Logger);
-            if (originals is null || originals.Count == 0)
-            {
-                return false;
-            }
-            patchedMethods.AddRange(originals);
-            applied.Add(name);
-            Logger.Notification("[BetterUIX] Vanilla UI patch '{0}' applied ({1}).", name,
-                string.Join(", ", originals.Select(m => m.DeclaringType?.Name + "." + m.Name)));
-            return true;
-        }
-        catch (Exception ex)
-        {
-            Logger.Warning("[BetterUIX] Vanilla UI patch '{0}' failed; keeping the vanilla UI: {1}", name, ex);
             return false;
         }
+        patchedMethods.AddRange(originals);
+        applied.Add(name);
+        return true;
     }
 
     public void Dispose()
@@ -349,6 +346,7 @@ internal sealed class VanillaUiHost : IDisposable
         CharacterEnvironmentPatch.Reset();
         NutritionBarPatch.Reset();
         SettingsWindowPatch.Reset();
+        PauseMenuPatch.Reset();
         TextDialogPatch.Reset();
         HandbookDialogPatch.Reset();
         CharacterCreationPatch.Reset();

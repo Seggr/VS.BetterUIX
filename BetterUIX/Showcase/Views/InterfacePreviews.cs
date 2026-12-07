@@ -611,7 +611,7 @@ internal sealed class ShowcaseSlotGridWindow : ShowcaseWindowPreview
 
     protected override void RenderElement(float deltaTime, UixVisual visual, UixRuntime runtime)
     {
-        if (dragHandle != UixResizeHandle.None && !api.Input.MouseButton.Left)
+        if (dragHandle != UixResizeHandle.None && !UixSafeApi.IsLeftMouseDown(api))
         {
             // The release went elsewhere: end the drag here (like UixResizeGrip).
             EndDrag();

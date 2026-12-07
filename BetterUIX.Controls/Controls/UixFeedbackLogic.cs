@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Rendering;
 
 namespace BetterUIX.Controls.Controls;
@@ -26,25 +27,37 @@ public enum UixToastPhase
 /// <summary>One toast of a <see cref="UixToastStack"/>. Mutated only by the stack.</summary>
 public sealed class UixToastEntry
 {
-    internal UixToastEntry(int id, UixFeedbackTone tone, string title, string body, float lifeSeconds)
+    internal UixToastEntry(int id, UixFeedbackTone tone, string title, string body, float lifeSeconds, UixIcon? icon = null,
+        Action? onClick = null)
     {
         Id = id;
         Tone = tone;
         Title = title;
         Body = body;
         LifeSeconds = lifeSeconds;
+        Icon = icon;
+        OnClick = onClick;
     }
 
     public int Id { get; }
 
-    public UixFeedbackTone Tone { get; }
+    public UixFeedbackTone Tone { get; internal set; }
 
-    public string Title { get; }
+    public string Title { get; internal set; }
 
-    public string Body { get; }
+    public string Body { get; internal set; }
 
     /// <summary>Auto-dismiss time; 0 or less keeps the toast until dismissed.</summary>
-    public float LifeSeconds { get; }
+    public float LifeSeconds { get; internal set; }
+
+    /// <summary>Icon override; null draws the tone icon.</summary>
+    public UixIcon? Icon { get; internal set; }
+
+    /// <summary>Called when the toast body (not its close button) is clicked; the toast then leaves. Null: the body is inert.</summary>
+    public Action? OnClick { get; internal set; }
+
+    /// <summary>Bumped by <see cref="UixToastStack.Replace"/> so views know to redraw the content.</summary>
+    public int Revision { get; internal set; }
 
     /// <summary>Timer time used so far (does not advance while hovered).</summary>
     public float Elapsed { get; internal set; }
@@ -109,9 +122,10 @@ public sealed class UixToastStack
     }
 
     /// <summary>Adds a toast and returns its id. When more than <see cref="MaxVisible"/> are live, the oldest live ones start leaving.</summary>
-    public int Add(UixFeedbackTone tone, string? title, string? body = null, float lifeSeconds = DefaultLifeSeconds)
+    public int Add(UixFeedbackTone tone, string? title, string? body = null, float lifeSeconds = DefaultLifeSeconds, UixIcon? icon = null,
+        Action? onClick = null)
     {
-        var entry = new UixToastEntry(nextId++, tone, title ?? "", body ?? "", float.IsNaN(lifeSeconds) ? 0f : lifeSeconds);
+        var entry = new UixToastEntry(nextId++, tone, title ?? "", body ?? "", float.IsNaN(lifeSeconds) ? 0f : lifeSeconds, icon, onClick);
         entries.Add(entry);
         int excess = LiveCount - MaxVisible;
         for (int i = 0; i < entries.Count && excess > 0; i++)
@@ -124,6 +138,32 @@ public sealed class UixToastStack
         }
         return entry.Id;
     }
+
+    /// <summary>
+    /// Replaces the content of live toast <paramref name="id"/> in place (same id and stack position, timer restarted,
+    /// <see cref="UixToastEntry.Revision"/> bumped). False when it is unknown or already leaving.
+    /// </summary>
+    public bool Replace(int id, UixFeedbackTone tone, string? title, string? body = null, float lifeSeconds = DefaultLifeSeconds,
+        UixIcon? icon = null, Action? onClick = null)
+    {
+        UixToastEntry? e = Find(id);
+        if (e is null || e.Phase != UixToastPhase.Live)
+        {
+            return false;
+        }
+        e.Tone = tone;
+        e.Title = title ?? "";
+        e.Body = body ?? "";
+        e.LifeSeconds = float.IsNaN(lifeSeconds) ? 0f : lifeSeconds;
+        e.Icon = icon;
+        e.OnClick = onClick;
+        e.Elapsed = 0f;
+        e.Revision++;
+        return true;
+    }
+
+    /// <summary>Whether toast <paramref name="id"/> is on screen and not leaving.</summary>
+    public bool IsLive(int id) => Find(id) is { Phase: UixToastPhase.Live };
 
     /// <summary>Starts the leave phase of toast <paramref name="id"/>; false when it is unknown or already leaving.</summary>
     public bool Dismiss(int id)

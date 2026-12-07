@@ -1,0 +1,823 @@
+using System;
+using System.Collections.Generic;
+using BetterUIX.Controls.Controls;
+using BetterUIX.Controls.Core;
+using BetterUIX.Controls.Rendering;
+using BetterUIX.Controls.Theme;
+using BetterUIX.Controls.Vanilla;
+using Cairo;
+using HarmonyLib;
+using Vintagestory.API.Client;
+using Vintagestory.API.Common;
+using Vintagestory.Client;
+using Vintagestory.Client.NoObf;
+
+namespace BetterUIX.Vanilla.MainMenu.LoadingScreens;
+
+// Cairo-drawn elements of the restyled loading screens (LoadingScreensFeature). They run on the main-menu API and, for the
+// singleplayer load, while a world's mods start: no UixRuntime / SDF (the menu runtime is suspended when the session starts), only
+// Cairo textures drawn with Render2DTexturePremultipliedAlpha (no tint colour) and MouseX / MouseY. Every override contains its own
+// exceptions: the first failure is reported once (LoadingScreensFeature.Fail switches the feature off for the session) and the element
+// draws like vanilla (or nothing, for the purely decorative ones) from then on.
+
+/// <summary>Shared Cairo helpers of the loading screen elements.</summary>
+internal static class LoadingDraw
+{
+    public static float Scale => ClientSettings.GUIScale > 0f ? ClientSettings.GUIScale : 1f;
+
+    /// <summary>The <see cref="UixStyleRegistry"/> visual of <paramref name="className"/> for the menu theme (normal state).</summary>
+    public static UixVisual Visual(string className) => UixStyleRegistry.Resolve(className, MainMenuHost.Theme).Normal;
+
+    /// <summary>Unscaled fixed bounds for a rect in render pixels (parent: the full-window composer bounds).</summary>
+    public static ElementBounds Fixed(UixRect rect, float scale)
+        => ElementBounds.Fixed(rect.X / scale, rect.Y / scale, Math.Max(0f, rect.Width) / scale, Math.Max(0f, rect.Height) / scale);
+
+    /// <summary>A vanilla font at <paramref name="size"/> (unscaled) in <paramref name="color"/>.</summary>
+    public static CairoFont Font(CairoFont font, float size, UixColor color)
+    {
+        CairoFont f = font.WithFontSize(size);
+        f.Color = color.ToDoubles();
+        return f;
+    }
+
+    /// <summary>Sets the font's line height multiplier so one line is <paramref name="lineHeight"/> (unscaled) high.</summary>
+    public static CairoFont WithLineHeight(CairoFont font, float lineHeight)
+    {
+        double height = font.GetFontExtents().Height;
+        if (height > 0.0 && lineHeight > 0f)
+        {
+            font.LineHeightMultiplier = lineHeight * Scale / height;
+        }
+        return font;
+    }
+
+    /// <summary>Draws <paramref name="text"/> with its baseline centred in a line box of <paramref name="lineHeight"/> at the top-left (x, y).</summary>
+    public static void TextAt(Context ctx, string text, double x, double y, double lineHeight, UixColor color)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return;
+        }
+        FontExtents fe = ctx.FontExtents;
+        double baseline = y + Math.Max(0.0, (lineHeight - fe.Height) / 2.0) + fe.Ascent;
+        ctx.SetSourceRGBA(color.R, color.G, color.B, color.A);
+        ctx.MoveTo(Math.Round(x), Math.Round(baseline));
+        ctx.ShowText(text);
+        ctx.NewPath();
+    }
+
+    /// <summary>Strokes a 24-unit outline icon (<see cref="UixIconPaths"/>) into the square at (x, y) of <paramref name="size"/> pixels.</summary>
+    public static void Icon(Context ctx, UixIcon icon, double x, double y, double size, UixColor color)
+    {
+        IReadOnlyList<UixPathCommand>? commands = UixIconPaths.Commands(icon);
+        if (commands is null || size <= 0.0)
+        {
+            return;
+        }
+        ctx.Save();
+        ctx.Translate(x, y);
+        ctx.Scale(size / 24.0, size / 24.0);
+        ctx.LineCap = LineCap.Round;
+        ctx.LineJoin = LineJoin.Round;
+        ctx.LineWidth = 2.0;
+        ctx.NewPath();
+        foreach (UixPathCommand c in commands)
+        {
+            switch (c.Op)
+            {
+                case UixPathOp.MoveTo:
+                    ctx.MoveTo(c.X, c.Y);
+                    break;
+                case UixPathOp.LineTo:
+                    ctx.LineTo(c.X, c.Y);
+                    break;
+                case UixPathOp.CubicTo:
+                    ctx.CurveTo(c.X1, c.Y1, c.X2, c.Y2, c.X, c.Y);
+                    break;
+                case UixPathOp.Close:
+                    ctx.ClosePath();
+                    break;
+                case UixPathOp.Circle:
+                    ctx.NewSubPath();
+                    ctx.Arc(c.X, c.Y, c.X1, 0, 2 * Math.PI);
+                    ctx.ClosePath();
+                    break;
+            }
+        }
+        ctx.SetSourceRGBA(color.R, color.G, color.B, color.A);
+        ctx.Stroke();
+        ctx.Restore();
+    }
+
+    /// <summary>A rounded rect filled with <paramref name="color"/>.</summary>
+    public static void FillRounded(Context ctx, double x, double y, double w, double h, double radius, UixColor color)
+    {
+        if (w <= 0 || h <= 0 || color.A <= 0f)
+        {
+            return;
+        }
+        ctx.NewPath();
+        UixCairo.RoundedRect(ctx, x, y, w, h, Math.Max(0, Math.Min(radius, Math.Min(w, h) / 2.0)));
+        ctx.SetSourceRGBA(color.R, color.G, color.B, color.A);
+        ctx.Fill();
+    }
+
+    /// <summary>Uploads <paramref name="surface"/> into <paramref name="texture"/> (created when null).</summary>
+    public static void Upload(ICoreClientAPI api, ImageSurface surface, ref LoadedTexture? texture)
+    {
+        texture ??= new LoadedTexture(api);
+        LoadedTexture t = texture;
+        api.Gui.LoadOrUpdateCairoTexture(surface, true, ref t);
+        texture = t;
+    }
+
+    /// <summary>Draws a baked texture at its own size (whole pixels, default depth).</summary>
+    public static void Draw(ICoreClientAPI api, LoadedTexture? texture, double x, double y)
+    {
+        if (texture is { TextureId: not 0 })
+        {
+            api.Render.Render2DTexturePremultipliedAlpha(texture.TextureId, Math.Round(x), Math.Round(y), texture.Width, texture.Height);
+        }
+    }
+}
+
+/// <summary>The full-width bottom bar (static, <c>mainmenu.bar</c>: fill and top hairline). Vanilla draws the version over it.</summary>
+internal sealed class LoadingBarElement : GuiElement
+{
+    public LoadingBarElement(ICoreClientAPI capi, ElementBounds bounds)
+        : base(capi, bounds)
+    {
+    }
+
+    public override void ComposeElements(Context ctxStatic, ImageSurface surfaceStatic)
+    {
+        Bounds.CalcWorldBounds();
+        if (LoadingScreensFeature.Failed)
+        {
+            return;
+        }
+        try
+        {
+            UixVisual visual = LoadingDraw.Visual(UixMainMenuStyles.BarClass);
+            double x = Bounds.drawX, y = Bounds.drawY, w = Bounds.OuterWidth, h = Bounds.OuterHeight;
+            if (w <= 0 || h <= 0)
+            {
+                return;
+            }
+            double opacity = Math.Clamp(visual.Opacity, 0f, 1f);
+            using (var gradient = new LinearGradient(x, y, x, y + h))
+            {
+                gradient.AddColorStop(0, new Color(visual.FillFrom.R, visual.FillFrom.G, visual.FillFrom.B, visual.FillFrom.A * opacity));
+                gradient.AddColorStop(1, new Color(visual.FillTo.R, visual.FillTo.G, visual.FillTo.B, visual.FillTo.A * opacity));
+                ctxStatic.NewPath();
+                ctxStatic.Rectangle(x, y, w, h);
+                ctxStatic.SetSource(gradient);
+                ctxStatic.Fill();
+            }
+            if (visual.BorderWidth > 0f && visual.BorderColor.A > 0f)
+            {
+                double line = Math.Max(1.0, Math.Round(visual.BorderWidth * LoadingDraw.Scale));
+                ctxStatic.NewPath();
+                ctxStatic.Rectangle(x, y, w, line);
+                ctxStatic.SetSourceRGBA(visual.BorderColor.R, visual.BorderColor.G, visual.BorderColor.B, visual.BorderColor.A * opacity);
+                ctxStatic.Fill();
+            }
+            ctxStatic.NewPath();
+        }
+        catch (Exception ex)
+        {
+            LoadingScreensFeature.Fail("drawing the bottom bar", ex);
+        }
+    }
+}
+
+/// <summary>
+/// The screen's window watcher (draws nothing; these screens have no logo): every frame a window or GUI scale change asks
+/// <see cref="LoadingScreensFeature"/> to rebuild the screen (on the next main-thread tick, never inside this render).
+/// </summary>
+internal sealed class LoadingWindowWatcher : GuiElement
+{
+    private readonly WeakReference<GuiScreen> screen;
+
+    public LoadingWindowWatcher(ICoreClientAPI capi, GuiScreen screen)
+        : base(capi, ElementBounds.Fixed(0, 0, 0, 0))
+    {
+        this.screen = new WeakReference<GuiScreen>(screen);
+    }
+
+    public override bool Focusable => false;
+
+    public override void RenderInteractiveElements(float deltaTime)
+    {
+        if (LoadingScreensFeature.Failed)
+        {
+            return;
+        }
+        try
+        {
+            if (screen.TryGetTarget(out GuiScreen? owner))
+            {
+                LoadingScreensFeature.WatchWindow(owner);
+            }
+        }
+        catch (Exception ex)
+        {
+            LoadingScreensFeature.Fail("watching the window size", ex);
+        }
+    }
+}
+
+/// <summary>
+/// The panel (<c>loading.panel</c>, or <c>loading.panel.error</c> while <see cref="isError"/> says so), baked once per compose; the
+/// error texture can carry an icon (the disconnected title's x-circle, in the error border colour) at <see cref="errorIcon"/>.
+/// </summary>
+internal sealed class LoadingPanelElement : GuiElement
+{
+    private readonly Func<bool>? isError;
+    private readonly UixRect? errorIcon;
+    private LoadedTexture? normal;
+    private LoadedTexture? error;
+
+    /// <param name="isError">Null: always the normal look.</param>
+    /// <param name="errorIcon">Icon square relative to the panel's top-left (render pixels), drawn into the error texture.</param>
+    public LoadingPanelElement(ICoreClientAPI capi, ElementBounds bounds, Func<bool>? isError, UixRect? errorIcon = null)
+        : base(capi, bounds)
+    {
+        this.isError = isError;
+        this.errorIcon = errorIcon;
+    }
+
+    public override void ComposeElements(Context ctxStatic, ImageSurface surfaceStatic)
+    {
+        Bounds.CalcWorldBounds();
+        DisposeTextures();
+        if (LoadingScreensFeature.Failed)
+        {
+            return;
+        }
+        try
+        {
+            normal = Bake(UixLoadingScreenStyles.PanelClass, null);
+            if (isError is not null)
+            {
+                error = Bake(UixLoadingScreenStyles.PanelErrorClass, errorIcon);
+            }
+        }
+        catch (Exception ex)
+        {
+            LoadingScreensFeature.Fail("drawing the panel", ex);
+        }
+    }
+
+    private LoadedTexture? Bake(string className, UixRect? icon)
+    {
+        int w = (int)Math.Round(Bounds.OuterWidth);
+        int h = (int)Math.Round(Bounds.OuterHeight);
+        if (w <= 0 || h <= 0)
+        {
+            return null;
+        }
+        UixVisual visual = LoadingDraw.Visual(className);
+        LoadedTexture? texture = null;
+        using (var surface = new ImageSurface(Format.Argb32, w, h))
+        {
+            using (var ctx = new Context(surface))
+            {
+                UixCairo.FillVisual(ctx, visual, 0, 0, w, h, LoadingDraw.Scale);
+                if (icon is { } r)
+                {
+                    LoadingDraw.Icon(ctx, UixIcon.XCircle, r.X, r.Y, r.Width, visual.BorderColor);
+                }
+            }
+            LoadingDraw.Upload(api, surface, ref texture);
+        }
+        return texture;
+    }
+
+    public override void RenderInteractiveElements(float deltaTime)
+    {
+        if (LoadingScreensFeature.Failed)
+        {
+            return;
+        }
+        try
+        {
+            LoadedTexture? texture = error is not null && isError?.Invoke() == true ? error : normal;
+            LoadingDraw.Draw(api, texture, Bounds.renderX, Bounds.renderY);
+        }
+        catch (Exception ex)
+        {
+            LoadingScreensFeature.Fail("drawing the panel", ex);
+        }
+    }
+
+    private void DisposeTextures()
+    {
+        normal?.Dispose();
+        error?.Dispose();
+        normal = error = null;
+    }
+
+    public override void Dispose()
+    {
+        base.Dispose();
+        DisposeTextures();
+    }
+}
+
+/// <summary>How <see cref="LoadingText"/> draws.</summary>
+internal enum LoadingTextMode
+{
+    /// <summary>Left-aligned log lines: dimmed timestamp + [type], faint danger fill behind [Error] / [Fatal] lines.</summary>
+    Log,
+
+    /// <summary>The multiplayer message: centred lines, centred vertically, the x-circle icon above an error message.</summary>
+    Message,
+}
+
+/// <summary>
+/// Vanilla's <c>centertext</c> as a <see cref="GuiElementDynamicText"/> subclass, so <c>GetDynamicText("centertext")</c> still casts and
+/// vanilla's <c>SetNewText</c> / <c>GetText</c> / <c>Bounds.fixedY</c> scrolling and auto height work unchanged. Only the drawing
+/// differs: the text is split into lines (<see cref="UixLoadingLog.Split"/>) and baked with the <c>loading.*</c> classes whenever it
+/// changed. In <see cref="LoadingTextMode.Log"/> mode it also keeps its height in step with the text (vanilla never auto-sizes the
+/// "..." tail it appends once the world data is in) and moves the linked <see cref="Scrollbar"/> to the bottom like vanilla.
+/// </summary>
+internal sealed class LoadingText : GuiElementDynamicText
+{
+    /// <summary>Horizontal inset of the log lines inside the content box (room for the error fill; unscaled, not mirrored).</summary>
+    private const float LogPadX = 6f;
+
+    /// <summary>Size of the error icon above an error message (unscaled).</summary>
+    private const float MessageIconSize = 26f;
+
+    private readonly LoadingTextMode mode;
+    private readonly System.Func<string, bool>? isError;
+    private LoadedTexture? texture;
+    private string? bakedText;
+    private int bakedWidth, bakedHeight;
+    private bool vanilla;
+    private UixColor textColor, metaColor, errorFill, iconColor;
+    private float errorRadius;
+
+    public LoadingText(ICoreClientAPI capi, string text, CairoFont font, ElementBounds bounds, LoadingTextMode mode,
+        System.Func<string, bool>? isError = null)
+        : base(capi, text ?? "", font, bounds)
+    {
+        this.mode = mode;
+        this.isError = isError;
+        if (mode == LoadingTextMode.Log)
+        {
+            RightPadding = (float)(2.0 * LogPadX * LoadingDraw.Scale);
+        }
+    }
+
+    /// <summary>The log's scrollbar (log mode): moved to the bottom when the height follows the text.</summary>
+    public GuiElementScrollbar? Scrollbar { get; set; }
+
+    /// <summary>Whether the current message is an error (message mode; the panel switches to <c>loading.panel.error</c>).</summary>
+    public bool IsError { get; private set; }
+
+    public override void ComposeTextElements(Context ctx, ImageSurface surface)
+    {
+        base.ComposeTextElements(ctx, surface);
+        if (vanilla || LoadingScreensFeature.Failed)
+        {
+            return;
+        }
+        try
+        {
+            textColor = LoadingDraw.Visual(mode == LoadingTextMode.Log ? UixLoadingScreenStyles.LogLineClass : UixLoadingScreenStyles.MessageClass).TextColor;
+            metaColor = LoadingDraw.Visual(UixLoadingScreenStyles.LogLineMetaClass).TextColor;
+            UixVisual errorLine = LoadingDraw.Visual(UixLoadingScreenStyles.LogLineErrorClass);
+            errorFill = errorLine.FillFrom.MultiplyAlpha(Math.Clamp(errorLine.Opacity, 0f, 1f));
+            errorRadius = errorLine.Radius * LoadingDraw.Scale;
+            iconColor = LoadingDraw.Visual(UixLoadingScreenStyles.PanelErrorClass).BorderColor;
+            bakedText = null;
+        }
+        catch (Exception ex)
+        {
+            GoVanilla("resolving the loading text colours", ex);
+        }
+    }
+
+    public override void RenderInteractiveElements(float deltaTime)
+    {
+        if (vanilla || LoadingScreensFeature.Failed)
+        {
+            base.RenderInteractiveElements(deltaTime);
+            return;
+        }
+        try
+        {
+            string current = text ?? "";
+            if (!string.Equals(current, bakedText, StringComparison.Ordinal))
+            {
+                if (mode == LoadingTextMode.Log)
+                {
+                    SyncHeight();
+                }
+                else
+                {
+                    IsError = isError?.Invoke(current) == true;
+                }
+            }
+            int w = (int)Bounds.InnerWidth;
+            int h = (int)Bounds.InnerHeight;
+            if (!string.Equals(current, bakedText, StringComparison.Ordinal) || w != bakedWidth || h != bakedHeight)
+            {
+                Bake(current, w, h);
+            }
+            LoadingDraw.Draw(api, texture, (int)Bounds.renderX, (int)Bounds.renderY);
+        }
+        catch (Exception ex)
+        {
+            GoVanilla("drawing the loading text", ex);
+            base.RenderInteractiveElements(deltaTime);
+        }
+    }
+
+    private void GoVanilla(string where, Exception ex)
+    {
+        vanilla = true;
+        IsError = false;
+        LoadingScreensFeature.Fail(where, ex);
+    }
+
+    /// <summary>Vanilla's auto height for the current text (also the "..." tail), the scrollbar following like vanilla's updateLogText.</summary>
+    private void SyncHeight()
+    {
+        float scale = LoadingDraw.Scale;
+        double height = (text ?? "").Length == 0 ? 0.0 : GetMultilineTextHeight() / scale;
+        if (Math.Abs(Bounds.fixedHeight - height) < 0.01)
+        {
+            return;
+        }
+        Bounds.fixedHeight = height;
+        Bounds.CalcWorldBounds();
+        if (Scrollbar is { } bar)
+        {
+            bar.SetNewTotalHeight((float)(Bounds.OuterHeight / scale));
+            if (!bar.mouseDownOnScrollbarHandle)
+            {
+                bar.ScrollToBottom();
+            }
+        }
+    }
+
+    private void Bake(string current, int w, int h)
+    {
+        bakedText = current;
+        bakedWidth = w;
+        bakedHeight = h;
+        if (w <= 0 || h <= 0)
+        {
+            texture?.Dispose();
+            texture = null;
+            return;
+        }
+        using var surface = new ImageSurface(Format.Argb32, w, h);
+        using (Context ctx = genContext(surface))
+        {
+            Font.SetupContext(ctx);
+            double lineHeight = ctx.FontExtents.Height * Font.LineHeightMultiplier;
+            if (mode == LoadingTextMode.Log)
+            {
+                DrawLog(ctx, current, w, h, lineHeight);
+            }
+            else
+            {
+                DrawMessage(ctx, current, w, h, lineHeight);
+            }
+        }
+        LoadingDraw.Upload(api, surface, ref texture);
+    }
+
+    private void DrawLog(Context ctx, string current, int w, int h, double lineHeight)
+    {
+        double pad = LogPadX * LoadingDraw.Scale;
+        double width = Math.Max(1.0, w - RightPadding);
+        double y = 0.0;
+        foreach (string raw in current.Split('\n'))
+        {
+            if (y >= h)
+            {
+                break;
+            }
+            UixLoadingLogLine line = UixLoadingLog.Split(raw);
+            TextLine[] parts = raw.Length == 0 ? Array.Empty<TextLine>() : textUtil.Lineize(ctx, raw, width, Font.LineHeightMultiplier);
+            int count = Math.Max(1, parts.Length);
+            if (line.Tone == UixLoadingLogTone.Error)
+            {
+                LoadingDraw.FillRounded(ctx, 0.0, y + 1.0, w, count * lineHeight - 2.0, errorRadius, errorFill);
+            }
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string part = parts[i].Text ?? "";
+                double x = pad;
+                if (i == 0 && line.HasMeta && part.StartsWith(line.Meta, StringComparison.Ordinal))
+                {
+                    LoadingDraw.TextAt(ctx, line.Meta, x, y, lineHeight, metaColor);
+                    x += ctx.TextExtents(line.Meta).XAdvance;
+                    part = part[line.Meta.Length..];
+                }
+                LoadingDraw.TextAt(ctx, part, x, y, lineHeight, textColor);
+                y += lineHeight;
+            }
+            if (parts.Length == 0)
+            {
+                y += lineHeight;
+            }
+        }
+    }
+
+    private void DrawMessage(Context ctx, string current, int w, int h, double lineHeight)
+    {
+        TextLine[] lines = current.Length == 0 ? Array.Empty<TextLine>() : textUtil.Lineize(ctx, current, w, Font.LineHeightMultiplier);
+        float scale = LoadingDraw.Scale;
+        double icon = IsError ? MessageIconSize * scale : 0.0;
+        double gap = IsError ? 0.6 * Font.UnscaledFontsize * scale : 0.0;
+        double total = lines.Length * lineHeight + icon + gap;
+        double y = Math.Max(0.0, (h - total) / 2.0);
+        if (IsError)
+        {
+            LoadingDraw.Icon(ctx, UixIcon.XCircle, (w - icon) / 2.0, y, icon, iconColor);
+            y += icon + gap;
+        }
+        foreach (TextLine line in lines)
+        {
+            string t = line.Text ?? "";
+            double tw = ctx.TextExtents(t).XAdvance;
+            LoadingDraw.TextAt(ctx, t, (w - tw) / 2.0, y, lineHeight, textColor);
+            y += lineHeight;
+        }
+    }
+
+    public override void Dispose()
+    {
+        base.Dispose();
+        texture?.Dispose();
+        texture = null;
+    }
+}
+
+/// <summary>
+/// The themed scrollbar (<c>scrollbar.track</c> / <c>scrollbar.thumb</c>, the <see cref="UixLegacyScrollbarLayout"/> geometry: a thin
+/// pill track with the pill thumb, wider while hovered or dragged) as a <see cref="GuiElementScrollbar"/> subclass, so
+/// <c>GetScrollbar("scrollbar")</c>, <c>SetHeights</c>, <c>SetNewTotalHeight</c>, <c>ScrollToBottom</c>, <c>mouseDownOnScrollbarHandle</c>
+/// and the input stay vanilla's. Cairo pills baked per size and state (no runtime on these screens).
+/// </summary>
+internal sealed class LoadingScrollbar : GuiElementScrollbar
+{
+    private readonly Dictionary<(int W, int H, bool Thumb, bool Hot), LoadedTexture> pills = new();
+    private UixTheme? pillTheme;
+    private bool vanilla;
+
+    public LoadingScrollbar(ICoreClientAPI capi, Action<float> onNewScrollbarValue, ElementBounds bounds)
+        : base(capi, onNewScrollbarValue, bounds)
+    {
+    }
+
+    public override void ComposeElements(Context ctxStatic, ImageSurface surface)
+    {
+        if (vanilla || LoadingScreensFeature.Failed)
+        {
+            base.ComposeElements(ctxStatic, surface);
+            return;
+        }
+        Bounds.CalcWorldBounds();
+        DisposePills();
+    }
+
+    public override void RecomposeHandle()
+    {
+        if (vanilla || LoadingScreensFeature.Failed)
+        {
+            base.RecomposeHandle();
+            return;
+        }
+        Bounds.CalcWorldBounds();
+    }
+
+    public override void RenderInteractiveElements(float deltaTime)
+    {
+        if (vanilla || LoadingScreensFeature.Failed)
+        {
+            RenderVanilla(deltaTime);
+            return;
+        }
+        try
+        {
+            UixTheme theme = MainMenuHost.Theme;
+            if (!ReferenceEquals(theme, pillTheme))
+            {
+                DisposePills();
+                pillTheme = theme;
+            }
+            bool hot = mouseDownOnScrollbarHandle || Bounds.PointInside(api.Input.MouseX, api.Input.MouseY);
+            UixLegacyScrollbarGeometry g = UixLegacyScrollbarLayout.Compute(UixScrollbar.InnerRect(Bounds), currentHandlePosition,
+                currentHandleHeight, hot ? 1f : 0f, compact: false, LoadingDraw.Scale);
+            if (g.Width <= 0f)
+            {
+                return;
+            }
+            LoadingDraw.Draw(api, Pill(g.Track, thumb: false, hot, theme), g.Track.X, g.Track.Y);
+            if (g.CanScroll && g.Thumb.Height > 0f)
+            {
+                LoadingDraw.Draw(api, Pill(g.Thumb, thumb: true, hot, theme), g.Thumb.X, g.Thumb.Y);
+            }
+        }
+        catch (Exception ex)
+        {
+            vanilla = true;
+            LoadingScreensFeature.Fail("drawing the scrollbar", ex);
+            RenderVanilla(deltaTime);
+        }
+    }
+
+    private bool vanillaHandleComposed;
+
+    /// <summary>Vanilla's handle (composed once when the themed drawing was never used for it).</summary>
+    private void RenderVanilla(float deltaTime)
+    {
+        if (!vanillaHandleComposed)
+        {
+            vanillaHandleComposed = true;
+            if (currentHandleHeight >= 1f && Bounds.InnerWidth >= 1.0)
+            {
+                base.RecomposeHandle();
+            }
+        }
+        base.RenderInteractiveElements(deltaTime);
+    }
+
+    private LoadedTexture? Pill(UixRect rect, bool thumb, bool hot, UixTheme theme)
+    {
+        int w = Math.Max(1, (int)Math.Round(rect.Width));
+        int h = Math.Max(1, (int)Math.Round(rect.Height));
+        if (pills.TryGetValue((w, h, thumb, hot), out LoadedTexture? cached))
+        {
+            return cached;
+        }
+        if (pills.Count > 32)
+        {
+            DisposePills();
+        }
+        UixColor color = thumb ? UixScrollbarStyles.ThumbColor(theme, hot ? 1f : 0f) : UixScrollbarStyles.TrackColor(theme, hot ? 1f : 0f);
+        LoadedTexture? texture = null;
+        using (var surface = new ImageSurface(Format.Argb32, w, h))
+        {
+            using (var ctx = new Context(surface))
+            {
+                LoadingDraw.FillRounded(ctx, 0, 0, w, h, w / 2.0, color);
+            }
+            LoadingDraw.Upload(api, surface, ref texture);
+        }
+        if (texture is not null)
+        {
+            pills[(w, h, thumb, hot)] = texture;
+        }
+        return texture;
+    }
+
+    private void DisposePills()
+    {
+        foreach (LoadedTexture t in pills.Values)
+        {
+            t.Dispose();
+        }
+        pills.Clear();
+    }
+
+    public override void Dispose()
+    {
+        base.Dispose();
+        DisposePills();
+    }
+}
+
+/// <summary>
+/// The small "Open Logs folder" button in the <c>button.ghost</c> look, a <see cref="GuiElementTextButton"/> subclass (vanilla's
+/// <c>logsButton</c> key, <c>GetButton</c> castable; click, sounds and <c>Enabled</c> stay vanilla's). Cairo textures per state.
+/// </summary>
+internal sealed class LoadingGhostButton : GuiElementTextButton
+{
+    /// <summary>Label font size (unscaled; the playground's sm ghost button).</summary>
+    private const float LabelFontSize = 14f;
+
+    private static readonly AccessTools.FieldRef<GuiElementTextButton, bool>? MouseDownRef = BoolField("currentlyMouseDownOnElement");
+
+    private readonly string label;
+    private LoadedTexture? normal, hover, pressed, disabled;
+    private bool vanilla;
+
+    public LoadingGhostButton(ICoreClientAPI capi, string text, ActionConsumable onClick, ElementBounds bounds)
+        : base(capi, text ?? "", CairoFont.SmallButtonText(), CairoFont.SmallButtonText(), onClick, bounds, EnumButtonStyle.Normal)
+    {
+        label = text ?? "";
+    }
+
+    private static AccessTools.FieldRef<GuiElementTextButton, bool>? BoolField(string name)
+    {
+        try
+        {
+            return AccessTools.FieldRefAccess<GuiElementTextButton, bool>(name);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The bounds are the layout's; vanilla's text auto-size must not change them.</summary>
+    public override void BeforeCalcBounds()
+    {
+    }
+
+    public override void ComposeElements(Context ctxStatic, ImageSurface surfaceStatic)
+    {
+        if (vanilla || LoadingScreensFeature.Failed)
+        {
+            vanilla = true;
+            base.ComposeElements(ctxStatic, surfaceStatic);
+            return;
+        }
+        Bounds.CalcWorldBounds();
+        DisposeTextures();
+        try
+        {
+            UixStateStyles styles = UixStyleRegistry.Resolve(UixButtonStyles.ClassName(UixButtonVariant.Ghost), MainMenuHost.Theme);
+            normal = Bake(styles.Normal);
+            hover = Bake(styles.Hover);
+            pressed = Bake(styles.Active);
+            disabled = Bake(styles.Disabled);
+        }
+        catch (Exception ex)
+        {
+            vanilla = true;
+            DisposeTextures();
+            LoadingScreensFeature.Fail("drawing the logs button", ex);
+            base.ComposeElements(ctxStatic, surfaceStatic);
+        }
+    }
+
+    private LoadedTexture? Bake(UixVisual visual)
+    {
+        int w = Math.Max(1, (int)Math.Round(Bounds.OuterWidth));
+        int h = Math.Max(1, (int)Math.Round(Bounds.OuterHeight));
+        float scale = LoadingDraw.Scale;
+        LoadedTexture? texture = null;
+        using (var surface = new ImageSurface(Format.Argb32, w, h))
+        {
+            using (Context ctx = genContext(surface))
+            {
+                UixCairo.FillVisual(ctx, visual, 0, 0, w, h, scale);
+                CairoFont font = LoadingDraw.Font(CairoFont.WhiteSmallText(), LabelFontSize, visual.TextColor);
+                font.SetupContext(ctx);
+                double tw = ctx.TextExtents(label).XAdvance;
+                UixColor color = visual.TextColor.MultiplyAlpha(Math.Clamp(visual.Opacity, 0f, 1f));
+                LoadingDraw.TextAt(ctx, label, (w - tw) / 2.0, 0.0, h, color);
+            }
+            LoadingDraw.Upload(api, surface, ref texture);
+        }
+        return texture;
+    }
+
+    public override void RenderInteractiveElements(float deltaTime)
+    {
+        if (vanilla || normal is null)
+        {
+            base.RenderInteractiveElements(deltaTime);
+            return;
+        }
+        if (!Visible)
+        {
+            return;
+        }
+        try
+        {
+            bool down = MouseDownRef?.Invoke(this) == true;
+            bool over = Enabled && Bounds.PointInside(api.Input.MouseX, api.Input.MouseY);
+            LoadedTexture? texture = !Enabled ? disabled : down && over ? pressed : over ? hover : normal;
+            LoadingDraw.Draw(api, texture, Bounds.renderX, Bounds.renderY);
+        }
+        catch (Exception ex)
+        {
+            LoadingScreensFeature.Fail("drawing the logs button", ex);
+        }
+    }
+
+    private void DisposeTextures()
+    {
+        normal?.Dispose();
+        hover?.Dispose();
+        pressed?.Dispose();
+        disabled?.Dispose();
+        normal = hover = pressed = disabled = null;
+    }
+
+    public override void Dispose()
+    {
+        base.Dispose();
+        DisposeTextures();
+    }
+}

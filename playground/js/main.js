@@ -7,6 +7,7 @@ import { PRESETS, findPreset, loadPreset } from './presets.js';
 import { initWidgets } from './widgets/index.js';
 import { closeAllFloating, closeAllModals } from './widgets/overlay.js';
 import { icon } from './icons.js';
+import { mountSectionNav, sectionFromHash } from './section-nav.js';
 
 import buttons from './views/buttons.js';
 import ornate from './views/ornate.js';
@@ -160,13 +161,18 @@ function buildNav() {
 }
 
 function viewFromHash() {
-  const id = location.hash.replace(/^#\/?/, '');
+  // #/<view> or #/<view>/<section> (the in-view section nav's sub-anchor).
+  const id = location.hash.replace(/^#\/?/, '').split('/')[0];
   return NAV_VIEWS.find((v) => v.id === id) ?? NAV_VIEWS[0];
 }
+
+let sectionNavCleanup = null;
 
 function renderView(view, { keepScroll = false } = {}) {
   const content = $('#view');
   const scroll = keepScroll ? content.scrollTop : 0;
+  sectionNavCleanup?.();
+  sectionNavCleanup = null;
   closeAllFloating('navigate');
   if (!keepScroll) closeAllModals('navigate');
   state.view = view;
@@ -180,6 +186,8 @@ function renderView(view, { keepScroll = false } = {}) {
     host.innerHTML = view.render(ctx);
     initWidgets(host);
     view.mount?.(host, ctx);
+    // Opt-in (view.sectionNav): sticky in-view list of the view's sections.
+    if (view.sectionNav) sectionNavCleanup = mountSectionNav(host, content, { viewId: view.id, title: view.title, jumpTo: keepScroll ? '' : sectionFromHash() });
   } catch (err) {
     // Like the showcase: a broken view never takes the shell down.
     console.error(err);
@@ -261,7 +269,13 @@ async function boot() {
     $(`#nav a[data-view="${state.view.id}"]`)?.focus();
   });
 
-  window.addEventListener('hashchange', () => renderView(viewFromHash()));
+  window.addEventListener('hashchange', () => {
+    const view = viewFromHash();
+    // A typed / pasted section sub-anchor of the open view only scrolls; no re-render.
+    const target = view === state.view && sectionFromHash() && $("#view").querySelector(`.pg-secnav a[data-section="${CSS.escape(sectionFromHash())}"]`);
+    if (target) target.click();
+    else renderView(view);
+  });
   setStatus(IDLE_STATUS);
   renderView(viewFromHash());
   await document.fonts?.ready;

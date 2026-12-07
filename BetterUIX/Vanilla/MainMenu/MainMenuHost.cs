@@ -1,0 +1,429 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using BetterUIX.Controls.Theme;
+using BetterUIX.Controls.Vanilla;
+using BetterUIX.Vanilla.MainMenu.LoadingScreens;
+using BetterUIX.Vanilla.MainMenu.ModsScreen;
+using BetterUIX.Vanilla.MainMenu.SettingsScreen;
+using BetterUIX.Vanilla.MainMenu.WorldsWindow;
+using HarmonyLib;
+using Vintagestory.API.Client;
+using Vintagestory.API.Common;
+using Vintagestory.API.Config;
+using Vintagestory.Client;
+using Vintagestory.Client.NoObf;
+using Vintagestory.Common;
+
+namespace BetterUIX.Vanilla.MainMenu;
+
+/// <summary>
+/// Process-lifetime owner of the main menu welcome screen patches (FEAT-0057, gated per FEAT-0015). Unlike
+/// <see cref="VanillaUiHost"/> it lives for the whole process: the main menu exists before the first world (BetterMods' early-load
+/// hook calls <see cref="MainMenuEarlyEntry.Load"/> then) and after every world, while the in-game host is disposed on every return
+/// to the menu. It needs no game API: logging goes to <c>ScreenManager.Platform.Logger</c>, the config and theme come from
+/// <c>GamePaths.ModConfig</c>.
+/// <para>
+/// Patches (Harmony id <see cref="VanillaUiHost.HarmonyId"/>, explicit <c>Patch</c> per method, VintagestoryLib types only, each
+/// through <see cref="VanillaUiPatching.TryPatch"/>: log and stay vanilla on failure): the Worlds tab strip on the Singleplayer /
+/// Multiplayer screens (<see cref="WorldsTabsPatch"/>) and the left column (<see cref="MainMenuLeftPatch"/>: logo, ornate buttons
+/// with one Worlds button only when the tab strip is in place, else Singleplayer + Multiplayer, the scrolling credits read by
+/// <see cref="MainMenuCredits"/> without a patch, the account footer), Escape navigation (<see cref="MainMenuEscapePatch"/>) and the
+/// vanilla "2" key fix (<see cref="MainMenuKeyPressPatch"/>). Then the round-2 FEATURES (<see cref="Features"/>: Worlds window, Settings
+/// screen, BetterMods Mods screen restyle, world loading screens restyle), each behind its own <see cref="UixVanillaUiConfig"/> key and applied through the same
+/// <see cref="VanillaUiPatching.TryPatch"/>. <see cref="Activate"/> is idempotent (lock + flag; Harmony does not de-duplicate) and
+/// re-applies when another mod removed the patches; <see cref="Deactivate"/> removes exactly these methods' patches of this id.
+/// </para>
+/// <para>
+/// Theme: a main-menu <see cref="ThemeHost"/> (loaded with <c>writesGuiStyle: false</c>, so vanilla's GuiStyle statics and the vanilla
+/// menu screens stay untouched) whenever no in-game host is current; the in-game session's host wins while a world runs. The BetterUIX
+/// runtime on the menu is <see cref="MainMenuUixRuntime"/>; screens use the <see cref="MainMenuUi"/> facade.
+/// </para>
+/// </summary>
+internal static class MainMenuHost
+{
+    private static readonly object Gate = new();
+    private static readonly List<MethodBase> PatchedMethods = new();
+    private static readonly List<string> Applied = new();
+
+    /// <summary>
+    /// The round-2 feature registration point: one entry per feature, each implemented in its own file (its <c>Apply</c> patches and
+    /// returns the patched methods, or null / empty to stay vanilla; its <c>Reset</c> drops cached state when the patches are removed).
+    /// Applied in this order after the Worlds tab strip and before the sidebar (so the Worlds feature can decide the sidebar's buttons).
+    /// </summary>
+    private static readonly MainMenuFeature[] Features =
+    {
+        new(MainMenuWorldsFeature.Name, UixVanillaUiConfigJson.ReplaceMainMenuWorldsKey, c => c.ReplaceMainMenuWorlds,
+            MainMenuWorldsFeature.Apply, MainMenuWorldsFeature.Reset),
+        new(MainMenuSettingsFeature.Name, UixVanillaUiConfigJson.ReplaceMainMenuSettingsKey, c => c.ReplaceMainMenuSettings,
+            MainMenuSettingsFeature.Apply, MainMenuSettingsFeature.Reset),
+        new(MainMenuModsFeature.Name, UixVanillaUiConfigJson.RestyleBetterModsScreenKey, c => c.RestyleBetterModsScreen,
+            MainMenuModsFeature.Apply, MainMenuModsFeature.Reset),
+        new(LoadingScreensFeature.Name, UixVanillaUiConfigJson.RestyleLoadingScreensKey, c => c.RestyleLoadingScreens,
+            LoadingScreensFeature.Apply, LoadingScreensFeature.Reset),
+    };
+
+    private static Harmony? harmony;
+    private static ILogger? logger;
+    private static UixTheme? theme;
+    private static ThemeHost? menuThemeHost;
+    private static bool menuThemeFailed;
+    private static WeakReference<ScreenManager>? screenManager;
+    private static AccessTools.FieldRef<ScreenManager, GuiCompositeMainMenuLeft>? leftRef;
+    private static AccessTools.FieldRef<ScreenManager, GuiScreen>? currentScreenRef;
+    private static bool refsResolved;
+
+    /// <summary>True while the main menu patches are in place (the main-menu gate: BetterMods present, ReplaceMainMenu on).</summary>
+    public static bool IsActive { get; private set; }
+
+    /// <summary>The <c>betteruix-vanilla.json</c> switches read by the last <see cref="Activate"/> (defaults before that).</summary>
+    public static UixVanillaUiConfig Config { get; private set; } = UixVanillaUiConfig.Default;
+
+    /// <summary>True when the named patch set or round-2 feature (e.g. <see cref="MainMenuWorldsFeature.Name"/>) is applied.</summary>
+    public static bool IsApplied(string name)
+    {
+        lock (Gate)
+        {
+            return Applied.Contains(name);
+        }
+    }
+
+    /// <summary>The client log (works before any world); a null logger if the platform is not up yet.</summary>
+    public static ILogger Logger
+    {
+        get
+        {
+            ILogger? platform = ScreenManager.Platform?.Logger;
+            if (platform is not null)
+            {
+                logger = platform;
+            }
+            return logger ??= new NullLogger();
+        }
+    }
+
+    /// <summary>
+    /// The theme the main menu pieces resolve their style classes with: the current <see cref="ThemeHost"/>'s (the running session's,
+    /// else the main menu's, loaded on demand), else the config file's. Main-menu BetterUIX UI uses <see cref="MainMenuUi.Theme"/>
+    /// (this theme with the font fallback applied).
+    /// </summary>
+    public static UixTheme Theme => ActiveThemeHost?.Theme ?? theme ?? (theme = LoadTheme());
+
+    /// <summary>
+    /// The current theme host: the in-game session's while one is current, else the main menu's (created here when the gate is open
+    /// and no world runs; it re-reads the config, so a preset switched in game shows after the world). Null when none can be loaded.
+    /// </summary>
+    public static ThemeHost? ActiveThemeHost
+    {
+        get
+        {
+            if (ThemeHost.Current is { } current)
+            {
+                return current;
+            }
+            if (!IsActive || MainMenuUixRuntime.Suspended || menuThemeFailed)
+            {
+                return null;
+            }
+            LoadMenuThemeHost();
+            return ThemeHost.Current;
+        }
+    }
+
+    /// <summary>Makes sure a theme host exists (the preset may have been switched in game). Called when the sidebar composes.</summary>
+    public static void RefreshTheme()
+    {
+        _ = ActiveThemeHost;
+    }
+
+    /// <summary>A world session starts (or the patches go): drop the main menu's theme host so the in-game one owns the theme.</summary>
+    public static void ReleaseMenuTheme()
+    {
+        ThemeHost? host = menuThemeHost;
+        menuThemeHost = null;
+        host?.Dispose();
+    }
+
+    private static void LoadMenuThemeHost()
+    {
+        try
+        {
+            ReleaseMenuTheme();
+            menuThemeHost = ThemeHost.Load(Logger, writesGuiStyle: false);
+            theme = menuThemeHost.Theme;
+        }
+        catch (Exception ex)
+        {
+            // Not retried every frame; the next Activate tries again. Theme then falls back to the config file / default preset.
+            menuThemeFailed = true;
+            Logger.Warning("[BetterUIX] Could not load the theme host for the main menu: {0}", ex.Message);
+        }
+    }
+
+    /// <summary>English fallback for a BetterUIX lang key: mod translations load with the first world, the menu can come before it.</summary>
+    public static string Text(string key, string fallback)
+    {
+        try
+        {
+            return Lang.HasTranslation(key, findWildcarded: false, logErrors: false) ? Lang.Get(key) : fallback;
+        }
+        catch (Exception)
+        {
+            return fallback;
+        }
+    }
+
+    /// <summary>Remembers the game's screen manager (seen by the patches) so <see cref="Recompose"/> can reach the live menu.</summary>
+    public static void Remember(ScreenManager? manager)
+    {
+        if (manager is not null)
+        {
+            screenManager = new WeakReference<ScreenManager>(manager);
+        }
+    }
+
+    /// <summary>
+    /// Applies the patches unless they are already in place (and still there). Reads <c>ReplaceMainMenu</c> from
+    /// <c>betteruix-vanilla.json</c> first: false leaves the vanilla menu. With <paramref name="recompose"/> the live menu (if one
+    /// is showing) is rebuilt so the change is visible at once (BetterMods switching the mod back on).
+    /// </summary>
+    public static void Activate(string source, bool recompose)
+    {
+        bool changed;
+        lock (Gate)
+        {
+            if (IsActive && StillPatched())
+            {
+                return;
+            }
+            if (IsActive)
+            {
+                // Another mod removed them (UnpatchAll(null)): drop what is left of ours, then patch again.
+                Logger.Notification("[BetterUIX] Main menu patches were removed by someone else; applying them again ({0}).", source);
+                RemovePatches();
+            }
+
+            UixVanillaUiConfig config = VanillaUiConfig.Load(Logger);
+            Config = config;
+            if (!config.ReplaceMainMenu)
+            {
+                Logger.Notification("[BetterUIX] Main menu welcome screen is off ({0} is false); keeping the vanilla main menu.",
+                    UixVanillaUiConfigJson.ReplaceMainMenuKey);
+                return;
+            }
+
+            // The theme early (before any menu piece resolves a class): the main menu's ThemeHost unless an in-game one is current.
+            menuThemeFailed = false;
+            if (ThemeHost.Current is null || ReferenceEquals(ThemeHost.Current, menuThemeHost))
+            {
+                LoadMenuThemeHost();
+            }
+            theme ??= LoadTheme();
+            // Data-defined style classes (playground exports) apply to the main menu classes too.
+            StyleConfig.Load(Logger);
+
+            harmony ??= new Harmony(VanillaUiHost.HarmonyId);
+            bool tabs = TryPatch(WorldsTabsPatch.Name, WorldsTabsPatch.Apply);
+            foreach (MainMenuFeature feature in Features)
+            {
+                if (feature.IsEnabled(config))
+                {
+                    TryPatch(feature.Name, feature.Apply);
+                }
+                else
+                {
+                    Logger.Notification("[BetterUIX] Main menu {0} is off ({1} is false).", feature.Name, feature.ConfigKey);
+                }
+            }
+            MainMenuLeftPatch.UseWorldsButton = tabs || Applied.Contains(MainMenuWorldsFeature.Name);
+            MainMenuCredits.Load(Logger);
+            TryPatch(MainMenuLeftPatch.Name, MainMenuLeftPatch.Apply);
+            TryPatch(MainMenuEscapePatch.Name, MainMenuEscapePatch.Apply);
+            TryPatch(MainMenuKeyPressPatch.Name, MainMenuKeyPressPatch.Apply);
+            IsActive = PatchedMethods.Count > 0;
+            if (!IsActive)
+            {
+                ReleaseMenuTheme();
+            }
+            changed = IsActive;
+            Logger.Notification("[BetterUIX] Main menu welcome screen ({0}): {1}.", source,
+                IsActive ? string.Join(", ", Applied) : "no patch applied, vanilla main menu");
+        }
+        if (changed && recompose)
+        {
+            Recompose();
+        }
+    }
+
+    /// <summary>Removes exactly the main menu patches (this id, these methods) and rebuilds the live menu as vanilla.</summary>
+    public static void Deactivate(string source)
+    {
+        bool removed;
+        lock (Gate)
+        {
+            removed = PatchedMethods.Count > 0;
+            RemovePatches();
+            Logger.Notification("[BetterUIX] Main menu welcome screen removed ({0}).", source);
+        }
+        if (removed)
+        {
+            Recompose();
+        }
+    }
+
+    /// <summary>
+    /// Rebuilds the sidebar of the menu that is showing (not while a world runs: the next main menu composes anyway) and marks the
+    /// button of the current screen. Never throws.
+    /// </summary>
+    public static void Recompose()
+    {
+        try
+        {
+            ScreenManager? manager = FindScreenManager();
+            if (manager is null || !ResolveRefs())
+            {
+                return;
+            }
+            GuiScreen? current = currentScreenRef!(manager);
+            GuiCompositeMainMenuLeft? left = leftRef!(manager);
+            if (current is null || left is null || !current.ShowMainMenu)
+            {
+                return;
+            }
+            left.Compose();
+            left.updateButtonActiveFlag(current switch
+            {
+                GuiScreenSingleplayer => "singleplayer",
+                GuiScreenMultiplayer => "multiplayer",
+                GuiScreenSettings => "settings",
+                GuiScreenMods => "mods",
+                _ => "home",
+            });
+        }
+        catch (Exception ex)
+        {
+            Logger.Warning("[BetterUIX] Could not rebuild the main menu sidebar: {0}", ex.Message);
+        }
+    }
+
+    private static bool TryPatch(string name, System.Func<Harmony, ILogger, IReadOnlyList<MethodBase>?> apply)
+    {
+        IReadOnlyList<MethodBase>? originals = VanillaUiPatching.TryPatch(harmony!, Logger, name, apply);
+        if (originals is null)
+        {
+            return false;
+        }
+        PatchedMethods.AddRange(originals);
+        Applied.Add(name);
+        return true;
+    }
+
+    private static bool StillPatched()
+    {
+        foreach (MethodBase method in PatchedMethods)
+        {
+            Patches? info = Harmony.GetPatchInfo(method);
+            if (info is null || !info.Owners.Contains(VanillaUiHost.HarmonyId))
+            {
+                return false;
+            }
+        }
+        return PatchedMethods.Count > 0;
+    }
+
+    private static void RemovePatches()
+    {
+        if (harmony is not null)
+        {
+            foreach (MethodBase method in PatchedMethods)
+            {
+                try
+                {
+                    harmony.Unpatch(method, HarmonyPatchType.All, VanillaUiHost.HarmonyId);
+                }
+                catch (Exception ex)
+                {
+                    Logger.Warning("[BetterUIX] Could not remove the main menu patch of {0}.{1}: {2}",
+                        method.DeclaringType?.Name, method.Name, ex.Message);
+                }
+            }
+        }
+        PatchedMethods.Clear();
+        Applied.Clear();
+        IsActive = false;
+        WorldsTabsPatch.Reset();
+        MainMenuLeftPatch.Reset();
+        MainMenuEscapePatch.Reset();
+        MainMenuKeyPressPatch.Reset();
+        foreach (MainMenuFeature feature in Features)
+        {
+            try
+            {
+                feature.Reset();
+            }
+            catch (Exception ex)
+            {
+                Logger.Warning("[BetterUIX] Main menu {0}: reset failed: {1}", feature.Name, ex.Message);
+            }
+        }
+        MainMenuUixRuntime.Reset();
+        ReleaseMenuTheme();
+    }
+
+    private static UixTheme LoadTheme()
+    {
+        try
+        {
+            return ThemeConfig.Load(Logger).Selection.Theme;
+        }
+        catch (Exception ex)
+        {
+            Logger.Warning("[BetterUIX] Could not load the theme for the main menu: {0}", ex.Message);
+            return UixThemePresets.Get(ThemeConfig.DefaultPreset).Theme;
+        }
+    }
+
+    private static bool ResolveRefs()
+    {
+        if (!refsResolved)
+        {
+            refsResolved = true;
+            FieldInfo? left = AccessTools.Field(typeof(ScreenManager), "guiMainmenuLeft");
+            FieldInfo? current = AccessTools.Field(typeof(ScreenManager), "CurrentScreen");
+            if (left?.FieldType == typeof(GuiCompositeMainMenuLeft) && current?.FieldType == typeof(GuiScreen))
+            {
+                leftRef = AccessTools.FieldRefAccess<ScreenManager, GuiCompositeMainMenuLeft>(left);
+                currentScreenRef = AccessTools.FieldRefAccess<ScreenManager, GuiScreen>(current);
+            }
+            else
+            {
+                Logger.Warning("[BetterUIX] ScreenManager.guiMainmenuLeft / CurrentScreen not found; the main menu updates at its next rebuild.");
+            }
+        }
+        return leftRef is not null && currentScreenRef is not null;
+    }
+
+    /// <summary>The remembered screen manager, else the one behind the main menu API of <c>ScreenManager.GuiComposers</c>.</summary>
+    private static ScreenManager? FindScreenManager()
+    {
+        if (screenManager is not null && screenManager.TryGetTarget(out ScreenManager? known))
+        {
+            return known;
+        }
+        try
+        {
+            object? api = AccessTools.Field(typeof(GuiComposerManager), "api")?.GetValue(ScreenManager.GuiComposers);
+            if (api is not null && AccessTools.Field(api.GetType(), "screenManager")?.GetValue(api) is ScreenManager found)
+            {
+                Remember(found);
+                return found;
+            }
+        }
+        catch (Exception)
+        {
+            // Best effort only.
+        }
+        return null;
+    }
+}

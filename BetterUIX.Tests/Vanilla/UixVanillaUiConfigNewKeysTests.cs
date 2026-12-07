@@ -54,7 +54,11 @@ public class UixVanillaUiConfigNewKeysTests
     [Fact]
     public void Parse_OldFileWithoutNewKeys_DefaultsOnAndRewrite()
     {
-        string[] older = UixVanillaUiConfigJson.Keys.Take(UixVanillaUiConfigJson.Keys.Count - 2).ToArray();
+        // A file written before these two keys existed: every other switch present.
+        string[] older = UixVanillaUiConfigJson.Keys
+            .Where(k => k != UixVanillaUiConfigJson.ReplaceSettingsWindowKey && k != UixVanillaUiConfigJson.ReplaceCharacterStatsPanelKey)
+            .ToArray();
+        Assert.Equal(UixVanillaUiConfigJson.Keys.Count - 2, older.Length);
         string json = "{ " + string.Join(", ", older.Select(k => $"\"{k}\": true")) + " }";
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
         Assert.True(r.Config.ReplaceSettingsWindow);

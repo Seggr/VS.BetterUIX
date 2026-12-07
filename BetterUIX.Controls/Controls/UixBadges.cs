@@ -275,13 +275,14 @@ public class UixChip : UixElement
     private readonly UixIconTexture iconTexture;
     private readonly UixIconTexture removeIcon;
     private readonly AnimatedValue<float> removeHover = AnimatedValue.Float(0f);
-    private readonly string text;
+    private string text;
     private readonly UixIcon? icon;
     private readonly UixChipSize size;
     private readonly bool selectable;
     private readonly bool removable;
     private bool selected;
     private bool removePressed;
+    private bool labelComposed;
 
     public UixChip(ICoreClientAPI capi, string text, ElementBounds bounds, UixIcon? icon = null, UixChipSize size = UixChipSize.Md,
         bool selectable = false, bool selected = false, bool removable = false, bool enabled = true)
@@ -316,6 +317,28 @@ public class UixChip : UixElement
             }
             selected = value;
             StyleClass = selected ? UixFeedbackStyles.ChipSelectedClass : UixFeedbackStyles.ChipClass;
+        }
+    }
+
+    /// <summary>The chip's text.</summary>
+    public string Text => text;
+
+    /// <summary>
+    /// Changes the text (e.g. a count on a filter chip). The label is re-baked at once when the chip is composed (main thread); the
+    /// bounds stay, so size the chip for the widest text it will show.
+    /// </summary>
+    public void SetText(string? value)
+    {
+        string next = value ?? "";
+        if (next == text)
+        {
+            return;
+        }
+        text = next;
+        if (labelComposed)
+        {
+            UixTheme theme = CurrentTheme;
+            label.Generate(text, Font(theme, size));
         }
     }
 
@@ -383,6 +406,7 @@ public class UixChip : UixElement
         Bounds.CalcWorldBounds();
         UixTheme theme = CurrentTheme;
         label.Generate(text, Font(theme, size));
+        labelComposed = true;
         if (icon.HasValue)
         {
             iconTexture.Generate(icon.Value, UixFeedbackStyles.ChipIconSize);
@@ -469,9 +493,15 @@ public class UixChip : UixElement
         }
     }
 
+    /// <summary>
+    /// Single-select mode of a filter chip group (radio semantics): activating the selected chip keeps it selected and raises nothing;
+    /// the caller deselects the group's other chips in <see cref="OnToggled"/>.
+    /// </summary>
+    public bool Exclusive { get; set; }
+
     protected override void OnActivated()
     {
-        if (!Enabled || !selectable)
+        if (!Enabled || !selectable || (Exclusive && selected))
         {
             return;
         }

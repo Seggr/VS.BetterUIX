@@ -1,9 +1,13 @@
 using System;
 using System.Collections.Generic;
+using BetterUIX.Api;
 using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Theme;
 using Vintagestory.API.Client;
+using Vintagestory.API.Common;
+using Vintagestory.API.Config;
+using Vintagestory.API.Datastructures;
 
 namespace BetterUIX.Showcase.Views;
 
@@ -11,11 +15,22 @@ namespace BetterUIX.Showcase.Views;
 /// The playground's Feedback view: badges and chips (count badges on buttons, filter and removable chips),
 /// alerts and callouts in four tones (dismissible, with actions), toast buttons, progress bars (determinate
 /// with steppers and a "Run", tones, large, indeterminate), spinners, a skeleton card with a loaded state,
-/// and tooltips. The playground's HUD stat bars are not part of Batch C. Interactions are reported in the
-/// status line.
+/// and tooltips, plus a "Modder API" section that drives the public API (<see cref="BetterUixApi"/>) the way another mod would:
+/// toasts and a modal through the event bus (zero-reference path) and a toast through the typed facade. The playground's HUD stat
+/// bars are not part of Batch C. Interactions are reported in the status line.
 /// </summary>
 public sealed class FeedbackView : IShowcaseView
 {
+    /// <summary>Mod id the Modder API demo acts as (a pretend third-party mod).</summary>
+    private const string DemoModId = "uixshowcase";
+    private const string DemoClickEvent = "uixshowcase:toast-click";
+    private const string DemoConfirmEvent = "uixshowcase:modal-confirm";
+    private const string DemoCloseEvent = "uixshowcase:modal-closed";
+
+    private static ICoreClientAPI? demoListenersFor;
+    private static Action<string>? demoReport;
+    private static int demoCounter;
+
     private const double SectionGap = 20;
     private const double RowGap = 12;
     private const double ItemGap = 8;
@@ -61,6 +76,7 @@ public sealed class FeedbackView : IShowcaseView
         double y = ComposeBadges(composer, context, t, 0, width) + SectionGap;
         y = ComposeAlerts(composer, context, t, y, width) + SectionGap;
         y = ComposeToasts(composer, context, t, y, width) + SectionGap;
+        y = ComposeModderApi(composer, context, t, y, width) + SectionGap;
         y = ComposeProgress(composer, context, t, y, width) + SectionGap;
         ComposeTooltips(composer, context, t, y, width);
     }
@@ -237,6 +253,134 @@ public sealed class FeedbackView : IShowcaseView
         y += UixButtonStyles.Metrics(UixButtonSize.Sm, theme).Height + ItemGap;
         return t.Hint(composer, "Toasts stack bottom-right of the screen (max 4) and auto-dismiss after 5 s; hover pauses the timer.", 0, y, width);
     }
+
+    /// <summary>
+    /// Modder API demo: buttons acting as mod "uixshowcase". Bus buttons build TreeAttributes exactly like a mod without a
+    /// BetterUIX reference would and report what BetterUIX wrote back; the facade button calls <see cref="BetterUixApi"/> directly.
+    /// </summary>
+    private static double ComposeModderApi(GuiComposer composer, ShowcaseViewContext context, ShowcaseText t, double y, double width)
+    {
+        UixTheme theme = context.Theme;
+        ICoreClientAPI capi = context.Capi;
+        Action<string> report = context.ReportClick;
+        demoReport = report;
+        EnsureDemoListeners(capi);
+        y = t.Header(composer, "Modder API", 0, y, width);
+
+        static string Reply(ITreeAttribute tree) => tree.GetBool(BetterUixEvents.KeyHandled)
+            ? $"handled, id={tree.GetInt(BetterUixEvents.KeyId)}, apiVersion={tree.GetInt(BetterUixEvents.KeyApiVersion)}"
+              + (tree.GetString(BetterUixEvents.KeyError) is { } error ? $", error={error}" : "")
+            : "not handled (BetterUIX absent?)";
+
+        var buttons = new (string Text, UixButtonVariant Variant, UixIcon? Icon, Func<string> Run)[]
+        {
+            ("Bus toast", UixButtonVariant.Secondary, UixIcon.Bell, () =>
+            {
+                var tree = new TreeAttribute();
+                tree.SetString(BetterUixEvents.KeyModId, DemoModId);
+                tree.SetString(BetterUixEvents.KeyTone, "success");
+                tree.SetString(BetterUixEvents.KeyTitle, "Event bus toast");
+                tree.SetString(BetterUixEvents.KeyBody, "Pushed as betteruix:toast with a TreeAttribute. Click to push a click event back.");
+                tree.SetString(BetterUixEvents.KeyClickEvent, DemoClickEvent);
+                capi.Event.PushEvent(BetterUixEvents.Toast, tree);
+                return "Bus toast: " + Reply(tree);
+            }),
+            ("Bus toast (group)", UixButtonVariant.Secondary, UixIcon.Layers, () =>
+            {
+                int n = ++demoCounter;
+                var tree = new TreeAttribute();
+                tree.SetString(BetterUixEvents.KeyModId, DemoModId);
+                tree.SetString(BetterUixEvents.KeyTone, "info");
+                tree.SetString(BetterUixEvents.KeyTitle, $"Grouped toast, update {n}");
+                tree.SetString(BetterUixEvents.KeyBody, "Same group: replaced in place instead of stacking.");
+                tree.SetString(BetterUixEvents.KeyGroup, "progress");
+                tree.SetString(BetterUixEvents.KeyIcon, "layers");
+                tree.SetFloat(BetterUixEvents.KeyLife, 8f);
+                capi.Event.PushEvent(BetterUixEvents.Toast, tree);
+                return "Bus group toast: " + Reply(tree);
+            }),
+            ("Bus modal", UixButtonVariant.Secondary, UixIcon.Layers, () =>
+            {
+                var tree = new TreeAttribute();
+                tree.SetString(BetterUixEvents.KeyModId, DemoModId);
+                tree.SetString(BetterUixEvents.KeyTitle, "Event bus modal");
+                tree.SetString(BetterUixEvents.KeyBody, "Opened through betteruix:modal. Each action pushes its own event back to the sender.");
+                tree.SetString(BetterUixEvents.KeyIcon, "bell");
+                tree.SetString(BetterUixEvents.KeyCloseEvent, DemoCloseEvent);
+                var cancel = new TreeAttribute();
+                cancel.SetString(BetterUixEvents.KeyText, "Cancel");
+                cancel.SetString(BetterUixEvents.KeyVariant, "ghost");
+                var confirm = new TreeAttribute();
+                confirm.SetString(BetterUixEvents.KeyText, "Confirm");
+                confirm.SetString(BetterUixEvents.KeyVariant, "primary");
+                confirm.SetString(BetterUixEvents.KeyEvent, DemoConfirmEvent);
+                tree[BetterUixEvents.KeyActions] = new TreeArrayAttribute(new[] { cancel, confirm });
+                capi.Event.PushEvent(BetterUixEvents.Modal, tree);
+                return "Bus modal: " + Reply(tree);
+            }),
+            ("Facade toast", UixButtonVariant.Primary, UixIcon.Star, () =>
+            {
+                int n = ++demoCounter;
+                int id = BetterUixApi.ShowToast(DemoModId, new UixToastRequest
+                {
+                    Tone = UixFeedbackTone.Info,
+                    TitleLangKey = "betteruix:api-demo-toast-title",
+                    BodyLangKey = "betteruix:api-demo-toast-body",
+                    Args = new object[] { n },
+                    Icon = UixIcon.Star,
+                    OnClick = () => demoReport?.Invoke(Lang.Get("betteruix:api-demo-clicked")),
+                });
+                return $"Facade toast: id={id}";
+            }),
+            ("Theme query", UixButtonVariant.Outline, UixIcon.Palette, () =>
+            {
+                var tree = new TreeAttribute();
+                capi.Event.PushEvent(BetterUixEvents.Theme, tree);
+                string primary = tree.GetTreeAttribute(BetterUixEvents.KeyColors)?.GetString("primary") ?? "?";
+                return $"Theme query: name={tree.GetString(BetterUixEvents.KeyName)}, primary={primary}, " + Reply(tree);
+            }),
+        };
+        double x = 0;
+        foreach ((string text, UixButtonVariant variant, UixIcon? icon, Func<string> run) in buttons)
+        {
+            Func<string> captured = run;
+            composer.AddUixButton(text, () =>
+            {
+                report(captured());
+                return true;
+            }, ElementBounds.Fixed(x, y, 0, 0), variant, UixButtonSize.Sm, icon: icon);
+            x += UixButton.MeasureWidth(text, icon, UixButtonSize.Sm, theme) + ItemGap;
+        }
+        y += UixButtonStyles.Metrics(UixButtonSize.Sm, theme).Height + ItemGap;
+        return t.Hint(composer, "Acts as mod \"uixshowcase\": bus buttons use api.Event.PushEvent (no reference to BetterUIX); the facade "
+            + "button uses BetterUixApi. Toasts are rate limited (8 per 10 s per mod) and obey AllowModToasts.", 0, y, width);
+    }
+
+    /// <summary>Listens (once per session) to the events the demo asked BetterUIX to push back, and reports them.</summary>
+    private static void EnsureDemoListeners(ICoreClientAPI capi)
+    {
+        if (ReferenceEquals(demoListenersFor, capi))
+        {
+            return;
+        }
+        demoListenersFor = capi;
+        capi.Event.RegisterEventBusListener((string name, ref EnumHandling handling, IAttribute data) =>
+        {
+            int id = (data as ITreeAttribute)?.GetInt(BetterUixEvents.KeyId) ?? 0;
+            demoReport?.Invoke($"Bus: {name} (toast id {id})");
+        }, 0.5, DemoClickEvent);
+        capi.Event.RegisterEventBusListener((string name, ref EnumHandling handling, IAttribute data) =>
+        {
+            var tree = data as ITreeAttribute;
+            demoReport?.Invoke($"Bus: {name} (modal {tree?.GetInt(BetterUixEvents.KeyId)}, action {tree?.GetInt(BetterUixEvents.KeyAction)} '{tree?.GetString(BetterUixEvents.KeyText)}')");
+        }, 0.5, DemoConfirmEvent);
+        capi.Event.RegisterEventBusListener((string name, ref EnumHandling handling, IAttribute data) =>
+        {
+            var tree = data as ITreeAttribute;
+            demoReport?.Invoke($"Bus: {name} (modal {tree?.GetInt(BetterUixEvents.KeyId)}, reason {tree?.GetString(BetterUixEvents.KeyReason)})");
+        }, 0.5, DemoCloseEvent);
+    }
+
 
     private static double ComposeProgress(GuiComposer composer, ShowcaseViewContext context, ShowcaseText t, double y, double width)
     {

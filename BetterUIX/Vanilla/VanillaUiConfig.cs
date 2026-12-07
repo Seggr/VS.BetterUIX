@@ -34,7 +34,7 @@ internal static class VanillaUiConfig
             {
                 logger.Warning("[BetterUIX] {0}: {1}", path, warning);
             }
-            if (result.NeedsRewrite || result.MissingRestyleKeys || result.MissingHudKeys)
+            if (result.NeedsRewrite || result.MissingRestyleKeys || result.MissingHudKeys || result.MissingModApiKeys)
             {
                 Write(path, result.Config);
                 logger.Notification("[BetterUIX] Added missing settings to {0}", path);
@@ -44,18 +44,23 @@ internal static class VanillaUiConfig
                 + "machine dialogs={5}, selector dialogs={6}, inventory={7}, character={8}, death screen={9}, character stats drawer={10}, "
                 + "settings window={11}, text input dialogs={12}, book dialogs={13}, journal={14}, confirm dialog={15}, handbook={16}, "
                 + "character creation={17}, NPC dialogue={18}, system dialogs={19}, trader dialogs={20}, chat={21}, creative inventory={22}, "
-                + "creative tool dialogs={23}, Escape to popups={24}, JSON dialogs={25}, nutrition bar={26}, environment in character window={27}; "
-                + "hotbar-incompatible mods: [{28}]",
+                + "creative tool dialogs={23}, Escape to popups={24}, JSON dialogs={25}, nutrition bar={26}, environment in character window={27}, "
+                + "main menu={28}, main menu worlds={29}, main menu settings={30}, BetterMods screen restyle={31}, "
+                + "loading screens restyle={32}, pause menu restyle={33}, customize playstyle as dialog={34}; hotbar-incompatible mods: [{35}]",
                 c.ReplaceContainerDialog, c.ReplaceHotbar, c.ReplaceWaypointDialogs, c.ReplaceWorldMapFrame, c.ReplaceTitleBarMovableMenu,
                 c.ReplaceMachineDialogs, c.ReplaceSelectorDialogs, c.ReplaceInventoryDialog, c.ReplaceCharacterDialog, c.ReplaceDeathScreen,
                 c.ReplaceCharacterStatsPanel, c.ReplaceSettingsWindow, c.ReplaceTextInputDialogs, c.ReplaceBookDialogs, c.ReplaceJournalDialog,
                 c.ReplaceConfirmDialog, c.ReplaceHandbookDialog, c.ReplaceCharacterCreation, c.ReplaceNpcDialogue, c.ReplaceSystemDialogs,
                 c.ReplaceTraderDialogs, c.ReplaceChatDialog, c.ReplaceCreativeInventory, c.ReplaceCreativeToolDialogs,
-                c.RouteEscapeToPopups, c.ReplaceJsonDialogs, c.ShowNutritionBar, c.MergeEnvironmentPanel, string.Join(", ", c.HotbarIncompatibleMods));
+                c.RouteEscapeToPopups, c.ReplaceJsonDialogs, c.ShowNutritionBar, c.MergeEnvironmentPanel, c.ReplaceMainMenu,
+                c.ReplaceMainMenuWorlds, c.ReplaceMainMenuSettings, c.RestyleBetterModsScreen, c.RestyleLoadingScreens,
+                c.RestylePauseMenu, c.CustomizePlaystyleAsDialog,
+                string.Join(", ", c.HotbarIncompatibleMods));
             logger.Notification("[BetterUIX] Vanilla UI global restyle: scrollbars={0}, slot tints={1}, insets={2}, switches={3}, dialog backgrounds={4}, "
-                + "game overlays={5}, stat bars={6}, item tooltips={7}, key hints={8}; HUD: in-game error={9}, discovery={10}",
+                + "game overlays={5}, stat bars={6}, item tooltips={7}, key hints={8}; HUD: in-game error={9}, discovery={10}; "
+                + "modder API: mod toasts={11}",
                 c.RestyleScrollbars, c.RestyleSlotTints, c.RestyleInsets, c.RestyleSwitches, c.RestyleDialogBackgrounds, c.RestyleGameOverlays,
-                c.RestyleStatbars, c.RestyleItemTooltips, c.RestyleKeyHints, c.ReplaceIngameError, c.ReplaceIngameDiscovery);
+                c.RestyleStatbars, c.RestyleItemTooltips, c.RestyleKeyHints, c.ReplaceIngameError, c.ReplaceIngameDiscovery, c.AllowModToasts);
             return c;
         }
         catch (Exception ex)

@@ -1,0 +1,181 @@
+/* ---------------------------------------------------------------------------------------------
+ * BetterMods' popups and screens in the BetterUIX look (js/views/mainmenu-bettermods.js; main menu round 3, showcase phase).
+ * Geometry comes inline from js/mainmenu-bettermods-consts.js (BetterMods' own numbers); the alphas of the bettermods.* classes
+ * arrive as --bmp-* custom properties from BM_STYLE, so the CSS holds no colour of its own (theme tokens only).
+ * Class map: .uix-bmp-scrim (bettermods.scrim), .uix-bmp-dialog (dialog), .uix-bmp-body (bettermods.body), .uix-bmp-link
+ * (bettermods.link), .uix-bmp-header (bettermods.header), .uix-bmp-status (bettermods.status), .uix-bmp-rename
+ * (bettermods.popup), .uix-bmp-row (bettermods.browse.row), .uix-bmp-row__logo (bettermods.browse.logo).
+ * ------------------------------------------------------------------------------------------- */
+
+.uix-bmp-demo { gap: var(--uix-space-2); width: 100%; }
+.uix-bmp-pills { align-self: flex-start; }
+.uix-bmp-pills .uix-tabs__list { border-bottom: 0; flex-wrap: wrap; }
+.uix-bmp-subbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--uix-space-2); }
+.uix-bmp-pills.is-sub .uix-tab { font-size: var(--uix-text-xs); }
+.uix-bmp-stage { font-size: var(--uix-text-sm); color: var(--uix-color-text); outline: none; }
+.uix-bmp-stage button { font: inherit; }
+
+/* The frozen parent screen (skeleton of the Mods / Worlds window; painted, never interactive). */
+.uix-bmp-ghost { pointer-events: none; }
+.uix-bmp-ghost__bar { height: 26px; border-radius: var(--uix-radius-sm); background: color-mix(in srgb, var(--uix-color-surface-raised) 70%, transparent); }
+.uix-bmp-ghost__bar.is-short { height: 22px; }
+.uix-bmp-ghost__bar.is-foot { height: 30px; background: transparent; box-shadow: inset 0 1px 0 color-mix(in srgb, var(--uix-color-border) 60%, transparent); }
+.uix-bmp-ghost__list { overflow: hidden; }
+.uix-bmp-ghost__row { position: absolute; left: 6px; right: 6px; height: 62px; margin-top: -118px; display: grid; grid-template-columns: 52px 1fr; grid-template-rows: 1fr 1fr; align-items: center; column-gap: 12px; padding: 5px; border-radius: var(--uix-radius-sm); background: color-mix(in srgb, var(--uix-color-surface-raised) 80%, transparent); }
+.uix-bmp-ghost__row > i { grid-row: span 2; width: 52px; height: 52px; border-radius: var(--uix-radius-sm); background: color-mix(in srgb, var(--uix-color-surface-raised) 90%, transparent); }
+.uix-bmp-ghost__row > span { height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--uix-color-text-muted) 35%, transparent); }
+
+/* bettermods.scrim: the parent dimmed toward the background; .is-plain = BetterMods today (menu background only). */
+.uix-bmp-scrim { background: color-mix(in srgb, var(--uix-color-background) var(--bmp-scrim), transparent); }
+.uix-bmp-scrim.is-plain { background: radial-gradient(120% 90% at 50% 40%, #6f7f6a 0%, #3f4a3c 55%, #1e231c 100%); }
+
+/* The dialog card (class dialog, like the Worlds modal): title row, body well, BetterMods' button row. */
+.uix-bmp-dialog {
+  box-sizing: border-box; display: flex; flex-direction: column; translate: 0 -50%; max-height: calc(100% - 24px);
+  border-radius: var(--uix-radius-lg); border: 1px solid var(--uix-card-border);
+  background: linear-gradient(180deg, var(--uix-card-from), var(--uix-card-to)) border-box; box-shadow: var(--uix-elevation-4);
+}
+.uix-bmp-title { display: flex; align-items: center; gap: 8px; flex: none; font-family: var(--uix-font-heading); font-weight: var(--uix-weight-heading); font-size: var(--uix-text-lg); min-width: 0; }
+.uix-bmp-title > b { font-weight: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.uix-bmp-title > .uix-icon { flex: none; color: color-mix(in srgb, var(--uix-color-primary) 80%, white); }
+.uix-bmp-title[data-tone="warning"] > .uix-icon { color: color-mix(in srgb, var(--uix-color-warning) 80%, white); }
+.uix-bmp-title[data-tone="danger"] > .uix-icon { color: color-mix(in srgb, var(--uix-color-danger) 80%, white); }
+
+/* bettermods.body: the scrolling VTML well (vanilla's inset + richtext + scrollbar; BetterUIX scrollbar look). */
+.uix-bmp-body { flex: 0 1 auto; min-height: 60px; overflow-y: auto; overflow-x: hidden; padding: 3px 3px 3px 10px; scrollbar-width: thin; scrollbar-color: var(--uix-color-border) transparent; }
+.uix-bmp-body__text { box-sizing: border-box; padding: 6px 0; line-height: 1.45; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.uix-bmp-body__text b { color: var(--uix-color-text); }
+.uix-bmp-dim { opacity: var(--bmp-dim); }
+.uix-bmp-link {
+  color: color-mix(in srgb, var(--uix-color-primary) 70%, white); text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
+  text-decoration-color: color-mix(in srgb, var(--uix-color-primary) var(--bmp-link-ul), transparent);
+}
+.uix-bmp-link:hover { color: var(--uix-color-text); text-decoration-color: currentColor; }
+
+.uix-bmp-buttons { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; flex: none; gap: var(--uix-space-2); }
+.uix-bmp-buttons > span { display: flex; gap: 12px; min-width: 0; }
+.uix-bmp-buttons > .is-centre { justify-content: center; }
+.uix-bmp-buttons > .is-right { justify-content: flex-end; }
+.uix-bmp-buttons .uix-btn { white-space: nowrap; }
+
+/* Text prompt */
+.uix-bmp-intro { margin: 0 0 6px; color: var(--uix-color-text-muted); font-size: var(--uix-text-sm); line-height: 1.4; }
+.uix-bmp-label { display: flex; align-items: flex-end; padding-bottom: 3px; box-sizing: border-box; font-size: var(--uix-text-sm); }
+.uix-bmp-input { width: 100%; box-sizing: border-box; flex: none; }
+.uix-bmp-error { display: flex; align-items: center; gap: 6px; margin: 0; flex: none; color: color-mix(in srgb, var(--uix-color-danger) 85%, white); font-size: var(--uix-text-sm); }
+
+/* Window card for BetterMods' big screens (config editor, mod DB browser): the Mods window's card, header row instead of the
+ * plain title (bettermods.header: heading font + hairline, close X = Escape). Padding = BetterMods' dialogBase padding. */
+.uix-bmp-window {
+  box-sizing: border-box; border-radius: var(--uix-radius-lg); border: 1px solid var(--uix-card-border);
+  background: linear-gradient(180deg, var(--uix-card-from), var(--uix-card-to)) border-box; box-shadow: var(--uix-elevation-4);
+}
+.uix-bmp-header {
+  display: flex; align-items: center; gap: 8px; box-sizing: border-box; padding-right: 30px;
+  font-family: var(--uix-font-heading); font-weight: var(--uix-weight-heading); font-size: var(--uix-text-lg);
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--uix-color-border) var(--bmp-rule), transparent);
+}
+.uix-bmp-header > b { font-weight: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.uix-bmp-header > .uix-icon { flex: none; color: color-mix(in srgb, var(--uix-color-primary) 80%, white); }
+.uix-bmp-close { position: absolute; right: 0; top: 50%; translate: 0 -50%; width: 24px; height: 24px; display: grid; place-items: center; }
+.uix-bmp-editor > .uix-bmp-header { position: relative; flex: none; }
+
+/* Status line (bettermods.status): tone text with an icon, BetterMods' one line. */
+.uix-bmp-status { display: flex; align-items: center; gap: 6px; min-height: 20px; margin: 0; font-size: var(--uix-text-sm); color: var(--uix-color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.uix-bmp-status[data-tone="success"] { color: color-mix(in srgb, var(--uix-color-success) 80%, white); }
+.uix-bmp-status[data-tone="warning"] { color: color-mix(in srgb, var(--uix-color-warning) 80%, white); }
+.uix-bmp-status[data-tone="danger"] { color: color-mix(in srgb, var(--uix-color-danger) 85%, white); }
+
+/* Config editor */
+.uix-bmp-editor { display: flex; flex-direction: column; gap: 8px; }
+.uix-bmp-ed__top { display: flex; flex-direction: column; gap: 4px; flex: none; }
+.uix-bmp-ed__file { display: flex; align-items: center; gap: 4px; }
+.uix-bmp-ed__file > span { width: 44px; font-size: var(--uix-text-sm); }
+.uix-bmp-ed__filename { margin: 0; color: var(--uix-color-text-muted); font-size: var(--uix-text-xs); }
+.uix-bmp-ed__notice { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--uix-color-text-muted); font-size: var(--uix-text-xs); }
+.uix-bmp-ed__list { flex: 1 1 auto; min-height: 80px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--uix-color-border) transparent; }
+.uix-bmp-ed__rows { display: flex; flex-direction: column; gap: 6px; }
+.uix-bmp-ed__heading { display: flex; align-items: flex-end; font-family: var(--uix-font-heading); font-weight: var(--uix-weight-heading); font-size: var(--uix-text-base); padding-top: 6px; box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--uix-color-border) 50%, transparent); }
+.uix-bmp-ed__heading.is-sub { font-size: var(--uix-text-sm); color: var(--uix-color-text-muted); box-shadow: none; }
+.uix-bmp-ed__row { display: grid; align-items: start; padding: 2px 4px; margin: 0 -4px; border-radius: var(--uix-radius-sm); }
+.uix-bmp-ed__row:hover { background: color-mix(in srgb, var(--uix-color-surface-raised) 45%, transparent); }
+.uix-bmp-ed__label { display: flex; flex-direction: column; min-width: 0; padding-top: 4px; }
+.uix-bmp-ed__label > span { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; line-height: 20px; }
+.uix-bmp-ed__label > span.has-tip { text-decoration: underline dotted color-mix(in srgb, var(--uix-color-text-muted) 60%, transparent); text-underline-offset: 3px; cursor: help; }
+.uix-bmp-ed__note { color: var(--uix-color-text-muted); font-size: var(--uix-text-xs); line-height: 16px; }
+.uix-bmp-ed__control { display: flex; align-items: center; min-width: 0; }
+.uix-bmp-ed__control > :not(.uix-switch) { width: 100%; min-width: 0; }
+.uix-bmp-ed__control .uix-input, .uix-bmp-ed__control .uix-select__trigger, .uix-bmp-ed__control .uix-number { height: 26px; min-height: 0; box-sizing: border-box; }
+.uix-bmp-ed__reset { height: 24px; }
+.uix-bmp-ed__error { display: flex; align-items: center; gap: 6px; margin: -2px 0 0; color: color-mix(in srgb, var(--uix-color-danger) 85%, white); font-size: var(--uix-text-xs); }
+
+/* Mod DB browser: children use content coordinates (BetterMods' composer bounds). */
+.uix-bmp-content { position: absolute; }
+.uix-bmp-content > * { position: absolute; box-sizing: border-box; margin: 0; }
+.uix-bmp-bar, .uix-bmp-footer, .uix-bmp-install, .uix-bmp-list, .uix-bmp-browser__status, .uix-bmp-detailhead { left: 0; right: 0; }
+.uix-bmp-bar { display: flex; align-items: center; gap: 8px; }
+.uix-bmp-bar .uix-select__trigger, .uix-bmp-install .uix-select__trigger, .uix-bmp-facets .uix-select__trigger { height: 30px; min-height: 0; }
+.uix-bmp-facets { left: 0; right: 0; }
+.uix-bmp-facets > .uix-bmp-facet { position: absolute; height: 30px; }
+.uix-bmp-facets > .uix-bmp-facet > .uix-btn { width: 100%; height: 100%; }
+.uix-bmp-search { height: 100%; }
+.uix-bmp-facet { display: inline-flex; align-items: center; gap: 4px; }
+.uix-bmp-facet__label { font-size: var(--uix-text-xs); color: var(--uix-color-text-muted); white-space: nowrap; }
+.uix-bmp-count { margin-left: auto; display: flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--uix-color-text-muted); }
+.uix-bmp-list { overflow-y: auto; overflow-x: hidden; padding-right: 4px; scrollbar-width: thin; scrollbar-color: var(--uix-color-border) transparent; }
+.uix-bmp-row {
+  display: flex; align-items: center; gap: 8px; box-sizing: border-box; padding: 5px; cursor: pointer; outline: none;
+  border-radius: var(--uix-radius-md); border: 1px solid color-mix(in srgb, var(--uix-color-border) 40%, transparent);
+  background: color-mix(in srgb, var(--uix-color-surface-raised) var(--bmp-row), transparent);
+  transition: background-color var(--uix-motion-fast) var(--uix-ease-standard), border-color var(--uix-motion-fast) var(--uix-ease-standard);
+}
+.uix-bmp-row:hover, .uix-bmp-row:focus-visible { background: color-mix(in srgb, var(--uix-color-surface-raised) var(--bmp-row-hover), transparent); border-color: color-mix(in srgb, var(--uix-color-primary) 45%, transparent); }
+.uix-bmp-row__logo {
+  flex: none; display: grid; place-items: center; border-radius: var(--uix-radius-sm);
+  background: color-mix(in srgb, hsl(var(--_hue, 30) 35% 40%) var(--bmp-logo), var(--uix-color-surface));
+  color: hsl(var(--_hue, 30) 60% 85%);
+}
+.uix-bmp-row__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.uix-bmp-row__top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.uix-bmp-row__top > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.uix-bmp-row__meta { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--uix-color-text-muted); font-size: var(--uix-text-xs); }
+.uix-bmp-row__sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--uix-color-text-muted); font-size: var(--uix-text-sm); }
+.uix-bmp-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 40px 0; color: var(--uix-color-text-muted); }
+.uix-bmp-empty p { margin: 0; }
+.uix-bmp-footer { display: flex; align-items: center; gap: 8px; }
+.uix-bmp-page { flex: 1; text-align: center; color: var(--uix-color-text-muted); font-size: var(--uix-text-sm); }
+.uix-bmp-detailhead { display: flex; align-items: center; gap: 14px; height: 20px; font-size: var(--uix-text-sm); color: var(--uix-color-text-muted); }
+.uix-bmp-detailhead > span, .uix-bmp-detailhead > a { display: inline-flex; align-items: center; gap: 4px; }
+.uix-bmp-detailhead > a:last-child { margin-left: auto; }
+.uix-bmp-toc { left: 0; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; font-size: var(--uix-text-sm); }
+.uix-bmp-toc > b { margin-bottom: 4px; font-family: var(--uix-font-heading); font-weight: var(--uix-weight-heading); }
+.uix-bmp-toc__item { padding: 4px 8px 4px 14px; border-radius: var(--uix-radius-sm); color: var(--uix-color-text-muted); text-decoration: none; }
+.uix-bmp-toc__item:hover { color: var(--uix-color-text); background: color-mix(in srgb, var(--uix-color-surface-raised) 60%, transparent); box-shadow: inset 2px 0 0 var(--uix-color-primary); }
+.uix-bmp-desc { overflow-y: auto; padding: 10px 14px; line-height: 1.45; scrollbar-width: thin; scrollbar-color: var(--uix-color-border) transparent; }
+.uix-bmp-desc h4 { margin: 12px 0 4px; font-family: var(--uix-font-heading); font-weight: var(--uix-weight-heading); font-size: var(--uix-text-base); }
+.uix-bmp-desc p { margin: 0 0 6px; }
+.uix-bmp-desc__shot {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 140px; border-radius: var(--uix-radius-md);
+  background: linear-gradient(135deg, hsl(var(--_hue, 30) 30% 32%), hsl(var(--_hue, 30) 25% 18%)); color: hsl(var(--_hue, 30) 50% 85%); font-size: var(--uix-text-xs);
+}
+.uix-bmp-install { display: flex; align-items: center; justify-content: flex-end; gap: 8px; height: 30px; }
+.uix-bmp-install > span:first-child { flex: 1; }
+.uix-bmp-install__note { display: inline-flex; align-items: center; gap: 6px; color: color-mix(in srgb, var(--uix-color-warning) 80%, white); font-size: var(--uix-text-xs); }
+
+/* Mods-screen popups: the rename panel under its tab (bettermods.popup = PopupChrome's frame as a popup card). */
+.uix-bmp-panelstage { left: 0; top: 0; width: 100%; height: 100%; display: grid; place-items: center; background: color-mix(in srgb, var(--uix-color-background) 55%, transparent); }
+.uix-bmp-panels { position: relative; width: 620px; padding: 16px; border-radius: var(--uix-radius-lg); border: 1px solid var(--uix-card-border); background: linear-gradient(180deg, var(--uix-card-from), var(--uix-card-to)); }
+.uix-bmp-tabs { display: flex; gap: 4px; height: 32px; box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--uix-color-border) 70%, transparent); }
+.uix-bmp-tab { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; color: var(--uix-color-text-muted); font-family: var(--uix-font-button); font-weight: var(--uix-weight-button); font-size: var(--uix-text-sm); }
+.uix-bmp-tab.is-viewed { color: var(--uix-color-text); box-shadow: inset 0 -2px 0 var(--uix-color-primary); }
+.uix-bmp-tab__dot { position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--uix-color-success); }
+.uix-bmp-rename {
+  position: relative; margin: 6px 0 120px 96px; width: 300px; display: flex; flex-direction: column; gap: 5px; padding: 6px;
+  border-radius: var(--uix-radius-md); border: 1px solid var(--uix-card-border); box-shadow: var(--uix-elevation-4);
+  background: linear-gradient(180deg, var(--uix-card-from), var(--uix-card-to));
+}
+.uix-bmp-rename .uix-input { height: 28px; min-height: 0; }
+.uix-bmp-rename__row { display: flex; align-items: center; gap: 12px; }
+.uix-bmp-rename__row .uix-btn { height: 22px; }
+.uix-bmp-rename__status { font-size: var(--uix-text-xs); color: var(--uix-color-text-muted); white-space: nowrap; }
+.uix-bmp-rename__status[data-tone="danger"] { color: color-mix(in srgb, var(--uix-color-danger) 85%, white); }

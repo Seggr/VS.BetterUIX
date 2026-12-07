@@ -111,7 +111,7 @@ public class UixTooltip : GuiElement
         bool hovered = targetShown && !UixOverlays.IsPointerCovered && t.IsPositionInside(mx, my) && !UixPopups.IsBlocked(t, mx, my);
         bool focus = targetShown && t is UixElement { IsFocusVisible: true };
         var anchor = new UixRect((float)t.Bounds.renderX, (float)t.Bounds.renderY, (float)t.Bounds.OuterWidth, (float)t.Bounds.OuterHeight);
-        presenter.Render(runtime, anchor, hovered, focus, api.Input.MouseButton.Left, deltaTime);
+        presenter.Render(runtime, anchor, hovered, focus, UixSafeApi.IsLeftMouseDown(api), deltaTime);
     }
 
     public override void Dispose()

@@ -1,10 +1,13 @@
 using System;
+using BetterUIX.Api;
 using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Theme;
+using BetterUIX.Controls.Vanilla;
 using BetterUIX.Fonts;
 using BetterUIX.Showcase;
 using BetterUIX.Vanilla;
+using BetterUIX.Vanilla.MainMenu;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
@@ -37,6 +40,9 @@ public sealed class BetterUixModSystem : ModSystem
         capi = api;
         ILogger logger = Mod.Logger;
 
+        // The main menu's BetterUIX runtime and theme host step aside for this session (restarted on the next menu frame after Dispose).
+        MainMenuUi.OnSessionStarting();
+
         themeHost = ThemeHost.Load(logger);
         UixTheme theme = themeHost.Theme;
 
@@ -64,20 +70,35 @@ public sealed class BetterUixModSystem : ModSystem
         themeHost.ApplyToGuiStyle();
 
         // Vanilla UI replacement (Harmony, id "betteruix.vanilla"): a failure leaves the vanilla UI in place.
+        UixVanillaUiConfig vanillaConfig = VanillaUiConfig.Load(logger);
         try
         {
-            vanillaUi = VanillaUiHost.Start(api, logger, VanillaUiConfig.Load(logger));
+            vanillaUi = VanillaUiHost.Start(api, logger, vanillaConfig);
         }
         catch (Exception ex)
         {
             logger.Warning("[BetterUIX] Vanilla UI replacement could not start; keeping the vanilla UI: {0}", ex);
         }
 
+        // Main menu welcome screen (FEAT-0057): process-lifetime patches, only with BetterMods enabled; a no-op when BetterMods'
+        // early-load hook already applied them. Never removed in Dispose (the menu shows after this session).
+        MainMenuEarlyEntry.LoadFromModSystem(api);
+
         api.Input.RegisterHotKey(ShowcaseHotkey, "BetterUIX: toggle showcase", GlKeys.U, HotkeyType.GUIOrOtherControls,
             ctrlPressed: true, shiftPressed: true);
         api.Input.SetHotKeyHandler(ShowcaseHotkey, _ => ToggleShowcase());
 
         RegisterThemeCommand(api);
+
+        // Modder API (BetterUIX.Api): typed facade + event bus listeners (betteruix:toast, ...). A failure only disables the API.
+        try
+        {
+            BetterUixApi.Start(api, vanillaConfig.AllowModToasts);
+        }
+        catch (Exception ex)
+        {
+            logger.Error("[BetterUIX] Modder API could not start: {0}", ex);
+        }
     }
 
     /// <summary>
@@ -179,6 +200,7 @@ public sealed class BetterUixModSystem : ModSystem
             showcase.Dispose();
             showcase = null;
         }
+        BetterUixApi.Stop();
         vanillaUi?.Dispose();
         vanillaUi = null;
         UixToasts.Reset();
@@ -191,6 +213,8 @@ public sealed class BetterUixModSystem : ModSystem
         fonts?.Dispose();
         fonts = null;
         capi = null;
+        // After the session's runtime and theme host are gone: the main menu may start its own again.
+        MainMenuUi.OnSessionEnded();
         base.Dispose();
     }
 }

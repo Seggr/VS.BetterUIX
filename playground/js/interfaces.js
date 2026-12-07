@@ -29,6 +29,10 @@
 //   HUD_STATBAR_STYLE <- UixStatbarStyles                (batch 2: stat bar paint)
 //   NUTRITION_BAR     <- UixNutritionBarLayout           (HUD nutrition bar under the satiety bar: strip, hover, tooltip)
 //   NUTRITION_BAR_STYLE <- UixNutritionBarStyles         (nutrition.* style class defaults: theme mixes)
+//   MAIN_MENU         <- UixMainMenuLayout               (main menu welcome screen: Worlds tab strip)
+//   MAIN_MENU_SCREEN  <- UixMainMenuScreenLayout         (main menu screen: buttons, logo, credits, greeting box, bottom bar)
+//   CREDITS_ROLL      <- UixCreditsRoll                  (main menu credits: line heights, scroll speed, fade band)
+//   MAIN_MENU_STYLE   <- UixMainMenuStyles               (mainmenu.* style class defaults: alphas / mixes)
 //   ITEM_TOOLTIP      <- UixItemTooltipLayout            (batch 2: restyled GuiElementItemstackInfo well + card elevation)
 //   KEY_HINT          <- UixKeyHintLayout                (batch 2: key chips + interaction help pills)
 //   INGAME_ERROR      <- UixIngameErrorLayout            (batch 2: in-game error toast)
@@ -150,6 +154,58 @@ export const NUTRITION_BAR_STYLE = {
   dairyLighten: 0.6,
   trackAlpha: 0.78,
   tooltipElevation: 2,
+};
+
+export const MAIN_MENU = {
+  worldTabWidth: 160,
+  worldTabHeight: 34,
+  worldTabSpacing: 4,
+  worldTabDialogGap: 6,
+  worldTabIndent: 0,
+  worldTabFontSize: 16,
+  worldTabStripPadding: 4,
+};
+
+export const MAIN_MENU_SCREEN = {
+  padding: 24,
+  homeClickBottom: 230,
+  buttonGap: 10,
+  barHeight: 32,
+  barPadding: 12,
+  buttonsBarGap: 16,
+  centerGap: 24,
+  top: 24,
+  greetingWidth: 490,
+  greetingHeight: 210,
+  greetingBarGap: 24,
+  creditsWidth: 240,
+  creditsMargin: 24,
+  creditsMinHeight: 96,
+  greetingCloseSize: 20,
+  greetingCloseInset: 6,
+};
+
+export const CREDITS_ROLL = {
+  nameLineHeight: 24,
+  headingLineHeight: 34,
+  sectionGap: 22,
+  scrollSpeed: 14,
+  fadeHeight: 64,
+  nameFontSize: 16,
+  headingFontSize: 20,
+};
+
+export const MAIN_MENU_STYLE = {
+  nameAlpha: 1,
+  headingTextMix: 1,
+  tabFillAlpha: 0.7,
+  tabHoverFillAlpha: 0.5,
+  tabBorderAlpha: 0.7,
+  greetingFillAlpha: 0.6,
+  greetingBorderAlpha: 0.7,
+  greetingCloseHoverAlpha: 0.5,
+  barFillAlpha: 0.6,
+  barBorderAlpha: 0.5,
 };
 
 export const ITEM_TOOLTIP = {
@@ -2859,4 +2915,181 @@ export function listRowRect(left, top, width, index, unit = 1, scroll = 0, scrol
   const inset = V.listRowInset * u;
   const lane = scrolls ? V.listScrollbarWidth * u : 0;
   return rect(left + inset, top + index * pitch - finiteOr(scroll, 0) + inset, Math.max(0, width - 2 * inset - lane), Math.max(0, pitch - 2 * inset));
+}
+
+// ---------- Main menu welcome screen (UixMainMenuLayout / UixCreditsRoll / UixMainMenuStyles; FEAT-0057) ----------
+
+/** UixCreditsRoll.LineHeight: heading or name line height (unscaled). */
+export const creditsLineHeight = (kind) => (kind === 'heading' ? CREDITS_ROLL.headingLineHeight : CREDITS_ROLL.nameLineHeight);
+
+/** UixCreditsRoll.LineTops: top of every line ([{ kind, text }]) plus the content height last; SectionGap above every heading but the first. */
+export function creditsLineTops(lines, scale = 1) {
+  const s = Number.isFinite(scale) && scale > 0 ? scale : 1;
+  const tops = [];
+  let y = 0;
+  lines.forEach((line, i) => {
+    if (i > 0 && line.kind === 'heading') y += CREDITS_ROLL.sectionGap * s;
+    tops.push(y);
+    y += creditsLineHeight(line.kind) * s;
+  });
+  tops.push(y);
+  return tops;
+}
+
+/** UixCreditsRoll.ContentTop: content top after t seconds at speed px/s, starting at startTop, looping (content + viewport). */
+export function creditsContentTop(t, speed, contentHeight, viewportHeight, startTop) {
+  const fin = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
+  const content = fin(contentHeight);
+  const viewport = fin(viewportHeight);
+  const cycle = content + viewport;
+  if (cycle <= 0) return 0;
+  const start = clamp(Number.isFinite(startTop) ? startTop : 0, -content, viewport);
+  const travelled = Math.max(0, Number.isFinite(t) ? t : 0) * fin(speed) + (viewport - start);
+  const inCycle = ((travelled % cycle) + cycle) % cycle;
+  return viewport - inCycle;
+}
+
+/** UixCreditsRoll.FadeAlpha: 1 in the middle, smoothstep to 0 over fadeHeight at both edges, 0 outside. */
+export function creditsFadeAlpha(centerY, viewportHeight, fadeHeight) {
+  if (!Number.isFinite(centerY) || !(viewportHeight > 0) || centerY < 0 || centerY > viewportHeight) return 0;
+  if (!(fadeHeight > 0)) return 1;
+  const smooth = (t) => { const c = clamp(t, 0, 1); return c * c * (3 - 2 * c); };
+  return Math.min(smooth(centerY / fadeHeight), smooth((viewportHeight - centerY) / fadeHeight));
+}
+
+/** UixMainMenuLayout.WorldTabs: count tabs inside a strip panel above the dialog (panel padding around them), never above y 0. */
+export function mainMenuWorldTabs(dialog, count, scale = 1) {
+  const s = Number.isFinite(scale) && scale > 0 ? scale : 1;
+  const M = MAIN_MENU;
+  const pad = M.worldTabStripPadding * s;
+  const y = Math.max(0, dialog.y - (M.worldTabDialogGap + M.worldTabStripPadding + M.worldTabHeight) * s - pad) + pad;
+  return Array.from({ length: Math.max(0, count) }, (_, i) => rect(dialog.x + (M.worldTabIndent + M.worldTabStripPadding + i * (M.worldTabWidth + M.worldTabSpacing)) * s, y, M.worldTabWidth * s, M.worldTabHeight * s));
+}
+
+/** UixMainMenuLayout.WorldTabStrip: the mainmenu.worldtabs panel, the tabs' bounding box grown by the strip padding. */
+export function mainMenuWorldTabStrip(tabs, scale = 1) {
+  if (!tabs.length) return rect(0, 0, 0, 0);
+  const s = Number.isFinite(scale) && scale > 0 ? scale : 1;
+  const pad = MAIN_MENU.worldTabStripPadding * s;
+  const x = Math.min(...tabs.map((t) => t.x));
+  const y = Math.min(...tabs.map((t) => t.y));
+  const r = Math.max(...tabs.map((t) => t.x + t.w));
+  const b = Math.max(...tabs.map((t) => t.y + t.h));
+  return rect(x - pad, y - pad, r - x + 2 * pad, b - y + 2 * pad);
+}
+
+/**
+ * UixMainMenuScreenLayout.Compute: the whole main menu (screen px) for a window w x h, the GUI scale, vanilla's sidebar
+ * width, count buttons buttonHeight high (unscaled) and a logo of aspect w / h -> { bar, buttons[], credits, logo, greeting,
+ * greetingClose } (w 0 = hidden). A function of the current window size and GUI scale only (the mod re-lays out on every resize).
+ * - Bar: edge to edge along the window bottom (always the full window width, barHeight); it holds the account text, vanilla's
+ *   quote and the version.
+ * - Left column: the buttons vertically centred in the window, buttonsBarGap clear of the bar and not above top (only a window too
+ *   short for the stack moves them). They may sit in vanilla's invisible home-click zone: a click on a button reaches the button.
+ * - Credits: a column at the right edge from the window top down to the bar; hidden when it would reach the left column.
+ * - Logo (user decision 2026-12-06): the whole image scaled uniformly to fit the whole window (contain, never cropped), centred
+ *   on the window; static, behind everything else (buttons, credits, greeting box and bar draw over it).
+ * - Greeting (vanilla's box): horizontally centred between the window centre and the credits' left edge (the window's right edge
+ *   without credits), greetingBarGap above the bar; shifted left to stay centerGap clear of the credits; hidden when it does not
+ *   fit between the column and the credits (centerGap each side) or would reach above top.
+ * - Greeting close button: greetingCloseSize square, greetingCloseInset in from the box's top-right corner.
+ */
+export function mainMenuScreen(windowWidth, windowHeight, scale, sidebarWidth, count, buttonHeight, logoAspect) {
+  const M = MAIN_MENU_SCREEN;
+  const s = Number.isFinite(scale) && scale > 0 ? scale : 1;
+  const fin = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
+  const W = fin(windowWidth);
+  const H = fin(windowHeight);
+  const side = fin(sidebarWidth);
+  const empty = rect(0, 0, 0, 0);
+
+  // The bottom bar, edge to edge.
+  const barH = Math.min(H, M.barHeight * s);
+  const barTop = H - barH;
+  const bar = rect(0, barTop, W, barH);
+
+  // Left column: the buttons only.
+  const colW = Math.max(0, side - 2 * M.padding * s);
+  const x = M.padding * s;
+  const n = Math.max(0, count | 0);
+  const bh = fin(buttonHeight) * s;
+  const gap = M.buttonGap * s;
+  const stack = n === 0 ? 0 : n * bh + (n - 1) * gap;
+  // Vertically centred in the window; a window too short for that keeps the stack clear of the bar, then below top.
+  const latest = barTop - M.buttonsBarGap * s - stack;
+  const buttonsTop = Math.max(M.top * s, Math.min(H / 2 - stack / 2, latest));
+  const buttons = Array.from({ length: n }, (_, i) => rect(x, buttonsTop + i * (bh + gap), colW, bh));
+
+  // Right: the credits column, from the window top to the bar.
+  const cg = M.centerGap * s;
+  const creditsX = W - (M.creditsMargin + M.creditsWidth) * s;
+  const credits = creditsX >= side + cg && barTop >= M.creditsMinHeight * s ? rect(creditsX, 0, M.creditsWidth * s, barTop) : empty;
+
+  // The logo: the whole image, uniformly scaled to fit the whole window (contain, never cropped), centred on it; the buttons,
+  // credits, greeting box and bar draw over it.
+  const aspect = Number.isFinite(logoAspect) && logoAspect > 0 ? logoAspect : 0;
+  const logoH = aspect > 0 ? Math.min(W / aspect, H) : 0;
+  const logoW = logoH * aspect;
+  const logo = logoW > 0 && logoH > 0 ? rect((W - logoW) / 2, (H - logoH) / 2, logoW, logoH) : empty;
+
+  // The greeting box: centred between the window centre and the credits' left edge (the window's right edge without credits),
+  // greetingBarGap above the bar; shifted left to stay centerGap clear of the credits, never into the button column; hidden
+  // when the zone between them is too narrow or the box would reach above top.
+  const creditsLeft = credits.w > 0 ? credits.x : W;
+  const zoneLeft = side + cg;
+  const zoneRight = creditsLeft - cg;
+  const zoneW = Math.max(0, zoneRight - zoneLeft);
+  const cx = (W / 2 + creditsLeft) / 2;
+
+  const gw = M.greetingWidth * s;
+  const gh = M.greetingHeight * s;
+  const greetingBottom = barTop - M.greetingBarGap * s;
+  const greeting = gw > 0 && gw <= zoneW && greetingBottom - gh >= M.top * s
+    ? rect(clamp(cx - gw / 2, zoneLeft, zoneRight - gw), greetingBottom - gh, gw, gh)
+    : empty;
+  const cs = M.greetingCloseSize * s;
+  const ci = M.greetingCloseInset * s;
+  const greetingClose = greeting.w > 0 ? rect(greeting.x + greeting.w - ci - cs, greeting.y + ci, cs, cs) : empty;
+  return { bar, buttons, credits, logo, greeting, greetingClose };
+}
+
+/**
+ * UixMainMenuStyles.Greeting / Bar defaults (hex): mainmenu.greeting (vanilla's welcome box,
+ * translucent: the theme surface at greetingFillAlpha so the logo shows through, border hairline, text colour) and mainmenu.bar
+ * (the edge-to-edge bottom bar: theme background at barFillAlpha, top hairline).
+ */
+export function mainMenuScreenColors(theme) {
+  const S = MAIN_MENU_STYLE;
+  return {
+    greetingFill: C.toHex(C.multiplyAlpha(tok(theme, 'surface'), S.greetingFillAlpha)),
+    greetingBorder: C.toHex(C.multiplyAlpha(tok(theme, 'border'), S.greetingBorderAlpha)),
+    greetingText: C.toHex(tok(theme, 'text')),
+    // mainmenu.greeting.close (the title-bar close look): muted "x", hover raised surface + danger "x", pressed stronger fill.
+    closeText: C.toHex(tok(theme, 'text-muted')),
+    closeHoverFill: C.toHex(C.multiplyAlpha(tok(theme, 'surface-raised'), S.greetingCloseHoverAlpha)),
+    closeHoverText: C.toHex(tok(theme, 'danger')),
+    closeActiveFill: C.toHex(C.multiplyAlpha(tok(theme, 'surface-raised'), Math.min(1, S.greetingCloseHoverAlpha * 1.5))),
+    barFill: C.toHex(C.multiplyAlpha(tok(theme, 'background'), S.barFillAlpha)),
+    barBorder: C.toHex(C.multiplyAlpha(tok(theme, 'border'), S.barBorderAlpha)),
+    barText: C.toHex(tok(theme, 'text-muted')),
+  };
+}
+
+/**
+ * UixMainMenuStyles defaults (hex): credit name / heading text (white; headings bold and larger), footer text, the Worlds tab strip panel (mainmenu.worldtabs) and its
+ * tabs (mainmenu.worldtab hover fill, mainmenu.worldtab.active underline).
+ */
+export function mainMenuColors(theme) {
+  const S = MAIN_MENU_STYLE;
+  return {
+    name: C.toHex(C.withAlpha(C.WHITE, S.nameAlpha)),
+    heading: C.toHex(C.withAlpha(C.lighten(tok(theme, 'primary'), S.headingTextMix), 1)),
+    footer: C.toHex(tok(theme, 'text-muted')),
+    stripFill: C.toHex(C.multiplyAlpha(tok(theme, 'background'), S.tabFillAlpha)),
+    stripBorder: C.toHex(C.multiplyAlpha(tok(theme, 'border'), S.tabBorderAlpha)),
+    tabText: C.toHex(tok(theme, 'text-muted')),
+    tabHover: C.toHex(C.multiplyAlpha(tok(theme, 'surface-raised'), S.tabHoverFillAlpha)),
+    tabActiveText: C.toHex(tok(theme, 'text')),
+    tabIndicator: C.toHex(tok(theme, 'primary')),
+  };
 }

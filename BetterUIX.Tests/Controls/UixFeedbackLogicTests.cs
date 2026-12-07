@@ -292,6 +292,127 @@ public class UixToastStackTests
     }
 }
 
+/// <summary>Modder API additions to <see cref="UixToastStack"/>: icon / click on add, in-place <see cref="UixToastStack.Replace"/>, IsLive.</summary>
+public class UixToastStackReplaceTests
+{
+    [Fact]
+    public void Add_IconAndOnClick_Stored_DefaultsNull()
+    {
+        var s = new UixToastStack();
+        Action click = () => { };
+        int a = s.Add(UixFeedbackTone.Success, "t", "b", 3f, BetterUIX.Controls.Core.UixIcon.Bell, click);
+        int b = s.Add(UixFeedbackTone.Info, "plain");
+
+        UixToastEntry ea = s.Find(a)!;
+        Assert.Equal(BetterUIX.Controls.Core.UixIcon.Bell, ea.Icon);
+        Assert.Same(click, ea.OnClick);
+        Assert.Equal(0, ea.Revision);
+        Assert.Null(s.Find(b)!.Icon);
+        Assert.Null(s.Find(b)!.OnClick);
+    }
+
+    [Fact]
+    public void Replace_UpdatesContent_BumpsRevision_ResetsElapsed_KeepsIdAndPosition()
+    {
+        var s = new UixToastStack();
+        int first = s.Add(UixFeedbackTone.Info, "first");
+        int id = s.Add(UixFeedbackTone.Info, "old", "old body", 5f);
+        s.Add(UixFeedbackTone.Info, "third");
+        s.Advance(3f);
+        UixToastEntry e = s.Find(id)!;
+        Assert.Equal(3f, e.Elapsed);
+        float age = e.Age;
+
+        Action click = () => { };
+        Assert.True(s.Replace(id, UixFeedbackTone.Danger, "new", "new body", 8f, BetterUIX.Controls.Core.UixIcon.Star, click));
+
+        Assert.Same(e, s.Find(id));
+        Assert.Equal(1, s.Entries.ToList().IndexOf(e));
+        Assert.Equal(UixFeedbackTone.Danger, e.Tone);
+        Assert.Equal("new", e.Title);
+        Assert.Equal("new body", e.Body);
+        Assert.Equal(8f, e.LifeSeconds);
+        Assert.Equal(BetterUIX.Controls.Core.UixIcon.Star, e.Icon);
+        Assert.Same(click, e.OnClick);
+        Assert.Equal(0f, e.Elapsed);
+        Assert.Equal(age, e.Age); // enter animation is not replayed
+        Assert.Equal(1, e.Revision);
+        Assert.Equal(UixToastPhase.Live, e.Phase);
+        Assert.Equal(3, s.LiveCount);
+        Assert.True(s.IsLive(first));
+
+        Assert.True(s.Replace(id, UixFeedbackTone.Info, null));
+        Assert.Equal(2, e.Revision);
+        Assert.Equal("", e.Title);
+        Assert.Equal("", e.Body);
+        Assert.Null(e.Icon);
+        Assert.Null(e.OnClick);
+        Assert.Equal(UixToastStack.DefaultLifeSeconds, e.LifeSeconds);
+    }
+
+    [Fact]
+    public void Replace_RestartsTimer_SoToastOutlivesOriginalLife()
+    {
+        var s = new UixToastStack();
+        int id = s.Add(UixFeedbackTone.Info, "t", lifeSeconds: 2f);
+        s.Advance(1.5f);
+        Assert.True(s.Replace(id, UixFeedbackTone.Info, "t", lifeSeconds: 2f));
+        s.Advance(1.5f);
+        Assert.True(s.IsLive(id));
+        s.Advance(0.6f);
+        Assert.False(s.IsLive(id));
+    }
+
+    [Fact]
+    public void Replace_NaNLife_Sticky()
+    {
+        var s = new UixToastStack();
+        int id = s.Add(UixFeedbackTone.Info, "t");
+        Assert.True(s.Replace(id, UixFeedbackTone.Info, "t", lifeSeconds: float.NaN));
+        Assert.Equal(0f, s.Find(id)!.LifeSeconds);
+        s.Advance(1000f);
+        Assert.True(s.IsLive(id));
+    }
+
+    [Fact]
+    public void Replace_LeavingOrUnknown_Refused()
+    {
+        var s = new UixToastStack();
+        int id = s.Add(UixFeedbackTone.Info, "t");
+        Assert.True(s.Dismiss(id));
+        Assert.False(s.Replace(id, UixFeedbackTone.Danger, "x"));
+        UixToastEntry e = s.Find(id)!;
+        Assert.Equal("t", e.Title);
+        Assert.Equal(0, e.Revision);
+        Assert.Equal(UixToastPhase.Leaving, e.Phase);
+
+        Assert.False(s.Replace(999, UixFeedbackTone.Info, "x"));
+    }
+
+    [Fact]
+    public void Replace_AfterRemoval_Refused()
+    {
+        var s = new UixToastStack(leaveSeconds: 0.1f);
+        int id = s.Add(UixFeedbackTone.Info, "t", lifeSeconds: 1f);
+        s.Advance(1f);
+        s.Advance(0.2f);
+        Assert.Null(s.Find(id));
+        Assert.False(s.Replace(id, UixFeedbackTone.Info, "x"));
+    }
+
+    [Fact]
+    public void IsLive_TracksPhase()
+    {
+        var s = new UixToastStack();
+        Assert.False(s.IsLive(1));
+        int id = s.Add(UixFeedbackTone.Info, "t");
+        Assert.True(s.IsLive(id));
+        s.Dismiss(id);
+        Assert.False(s.IsLive(id)); // leaving counts as not live
+        Assert.NotNull(s.Find(id));
+    }
+}
+
 public class UixToastLayoutTests
 {
     [Fact]

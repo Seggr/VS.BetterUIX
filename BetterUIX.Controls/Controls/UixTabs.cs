@@ -48,6 +48,10 @@ public class UixTabs : UixElement
     private float[] sizes = Array.Empty<float>();
     private float[] offsets = Array.Empty<float>();
     private float[] countWidths = Array.Empty<float>();
+    private bool[] truncated = Array.Empty<bool>();
+    private float badgeSlot;
+    private UixTooltipPresenter? labelTip;
+    private int labelTipIndex = -1;
     private int selected;
     private int focusIndex;
     private int pressedTab = -1;
@@ -163,8 +167,7 @@ public class UixTabs : UixElement
             UixTabItem item = items[i];
             if (item.Count.HasValue)
             {
-                float textW = (float)(UixTextTexture.Measure(item.Count.Value.ToString(), countFont).Width / scale);
-                countWidths[i] = Math.Max(UixNavigationStyles.CountMinWidth, textW + 2f * UixNavigationStyles.CountPaddingX);
+                countWidths[i] = CountWidth(item.Count.Value, countFont);
             }
             if (Vertical)
             {
@@ -176,10 +179,54 @@ public class UixTabs : UixElement
                 sizes[i] = UixTabsLayout.TabWidth(padX, gap, item.Icon.HasValue ? UixNavigationStyles.IconSize : 0f, labelW, countWidths[i]);
             }
         }
+        badgeSlot = UixNavItemLayout.BadgeSlotWidth(countWidths);
         float start = Variant == UixTabsVariant.Pill ? UixNavigationStyles.TrackInset : 0f;
         offsets = UixTabsLayout.Offsets(sizes, start, UixNavigationStyles.TabGap(Variant, theme), GapsBefore);
         measured = true;
     }
+
+    /// <summary>Unscaled width of a count badge showing <paramref name="count"/>.</summary>
+    private static float CountWidth(int count, CairoFont countFont)
+    {
+        float scale = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+        float textW = (float)(UixTextTexture.Measure(count.ToString(), countFont).Width / scale);
+        return Math.Max(UixNavigationStyles.CountMinWidth, textW + 2f * UixNavigationStyles.CountPaddingX);
+    }
+
+    /// <summary>
+    /// The width (unscaled) a vertical list of <paramref name="items"/> needs so no label is truncated (icon, label, the right-aligned
+    /// count badge slot and, with <paramref name="showRail"/>, the rail padding and hairline). Callers size their nav column with it.
+    /// </summary>
+    public static float PreferredVerticalWidth(IReadOnlyList<UixTabItem> items, UixTheme theme, bool showRail = true)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(theme);
+        float scale = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+        CairoFont labelFont = LabelFont(theme);
+        CairoFont countFont = CountFont(theme);
+        var labelWidths = new float[items.Count];
+        var badges = new float[items.Count];
+        var hasBadge = new bool[items.Count];
+        bool anyIcon = false;
+        for (int i = 0; i < items.Count; i++)
+        {
+            labelWidths[i] = (float)(UixTextTexture.Measure(items[i].Label ?? "", labelFont).Width / scale);
+            if (items[i].Count.HasValue)
+            {
+                badges[i] = CountWidth(items[i].Count!.Value, countFont);
+                hasBadge[i] = true;
+            }
+            anyIcon |= items[i].Icon.HasValue;
+        }
+        float rail = showRail ? UixNavigationStyles.VerticalListPaddingRight(theme) + 1f : 0f;
+        return UixNavItemLayout.ListWidthFor(labelWidths, hasBadge, UixNavigationStyles.TabPaddingX(theme), UixNavigationStyles.TabContentGap(theme),
+            anyIcon ? UixNavigationStyles.IconSize : 0f, UixNavItemLayout.BadgeSlotWidth(badges), rail);
+    }
+
+    /// <summary>Unscaled slots (icon, label budget, badge slot) of vertical tab <paramref name="i"/>.</summary>
+    private UixNavItemSlots VerticalSlots(int i, UixTheme theme)
+        => UixNavItemLayout.Slots(VerticalTabWidth(theme), UixNavigationStyles.TabPaddingX(theme), UixNavigationStyles.TabContentGap(theme),
+            items[i].Icon.HasValue ? UixNavigationStyles.IconSize : 0f, items[i].Count.HasValue ? badgeSlot : 0f);
 
     public override void BeforeCalcBounds()
     {
@@ -224,9 +271,19 @@ public class UixTabs : UixElement
         }
         CairoFont labelFont = LabelFont(theme);
         CairoFont countFont = CountFont(theme);
+        float scale = RuntimeEnv.GUIScale > 0f ? RuntimeEnv.GUIScale : 1f;
+        truncated = new bool[items.Length];
+        DropLabelTip();
         for (int i = 0; i < items.Length; i++)
         {
-            labels[i].Generate(items[i].Label, labelFont);
+            string label = items[i].Label ?? "";
+            if (Vertical)
+            {
+                // The label never draws past the list: it gets the room between the icon and the badge slot (ellipsis + tooltip).
+                label = UixNavItemLayout.FitLabel(label, VerticalSlots(i, theme).LabelWidth,
+                    t => (float)(UixTextTexture.Measure(t, labelFont).Width / scale), out truncated[i]);
+            }
+            labels[i].Generate(label, labelFont);
             if (items[i].Count.HasValue)
             {
                 counts[i].Generate(items[i].Count!.Value.ToString(), countFont);
@@ -448,10 +505,11 @@ public class UixTabs : UixElement
                 }
                 for (int i = 0; i < items.Length; i++)
                 {
-                    UixColor fill = UixColor.Lerp(UixNavigationStyles.HoverFill(c).MultiplyAlpha(hover[i].Value), c.SurfaceRaised, selectedness[i].Value);
-                    if (fill.A > 0.001f)
+                    // nav.item / nav.item.selected (UixNavigationStyles): hover and selection blend between the two classes.
+                    UixVisual item = VerticalItemVisual(i, theme);
+                    if (item.FillFrom.A > 0.001f || item.FillTo.A > 0.001f || item.BorderWidth > 0f)
                     {
-                        runtime.Shapes.Draw(UixShapeStyle.Solid(TabRect(i, theme), fill, theme.Radii.Md * s) with { Opacity = opacity }, ZDepth);
+                        runtime.Shapes.Draw((item with { Opacity = opacity * item.Opacity }).ToShapeStyle(TabRect(i, theme), theme, s), ZDepth);
                     }
                 }
                 if (ShowRail && selected >= 0)
@@ -465,6 +523,23 @@ public class UixTabs : UixElement
         {
             RenderTabContent(i, TabRect(i, theme), runtime, opacity);
         }
+        if (Vertical)
+        {
+            RenderLabelTip(UixOverlays.IsPointerCovered ? -1 : hovered, runtime, deltaTime);
+        }
+    }
+
+    /// <summary>
+    /// A vertical item's look: <see cref="UixNavigationStyles.ItemClass"/> blended from rest to hover by the hover animation, then
+    /// toward <see cref="UixNavigationStyles.ItemSelectedClass"/> by the selection animation.
+    /// </summary>
+    private UixVisual VerticalItemVisual(int i, UixTheme theme)
+    {
+        UixStateStyles item = UixStyleRegistry.Resolve(UixNavigationStyles.ItemClass, theme);
+        UixStateStyles chosen = UixStyleRegistry.Resolve(UixNavigationStyles.ItemSelectedClass, theme);
+        UixVisual rest = UixVisual.Lerp(item.Normal, item.Hover, Math.Clamp(hover[i].Value, 0f, 1f));
+        UixVisual selectedLook = UixVisual.Lerp(chosen.Normal, chosen.Hover, Math.Clamp(hover[i].Value, 0f, 1f));
+        return UixVisual.Lerp(rest, selectedLook, Math.Clamp(selectedness[i].Value, 0f, 1f));
     }
 
     private void RenderTabContent(int i, UixRect tab, UixRuntime runtime, float opacity)
@@ -474,6 +549,11 @@ public class UixTabs : UixElement
         float s = GuiScale;
         float itemOpacity = opacity * (items[i].Enabled ? 1f : UixSelectionStyles.DisabledOpacity);
         float emphasis = Math.Max(hover[i].Value, selectedness[i].Value);
+        if (Vertical)
+        {
+            RenderVerticalContent(i, tab, runtime, VerticalItemVisual(i, theme).TextColor.MultiplyAlpha(itemOpacity), itemOpacity);
+            return;
+        }
         UixColor color = UixColor.Lerp(c.TextMuted, c.Text, emphasis).MultiplyAlpha(itemOpacity);
         float gap = UixNavigationStyles.TabContentGap(theme) * s;
         float x = tab.X + UixNavigationStyles.TabPaddingX(theme) * s;
@@ -498,9 +578,60 @@ public class UixTabs : UixElement
         }
     }
 
+    /// <summary>A vertical tab's content in its slots: icon, label (fitted at compose), the badge right-aligned in the badge slot.</summary>
+    private void RenderVerticalContent(int i, UixRect tab, UixRuntime runtime, UixColor color, float itemOpacity)
+    {
+        UixTheme theme = runtime.Theme;
+        UixColorTokens c = theme.Colors;
+        float s = GuiScale;
+        float cy = tab.CenterY;
+        UixNavItemSlots slots = VerticalSlots(i, theme);
+        UixIconTexture? icon = icons[i];
+        if (icon is not null)
+        {
+            icon.RenderCentered(tab.X + (slots.IconX + UixNavigationStyles.IconSize * 0.5f) * s, cy, color, ZDepth);
+        }
+        UixTextTexture label = labels[i];
+        label.Render(tab.X + slots.LabelX * s, cy - label.Height * 0.5f, color, ZDepth);
+        if (items[i].Count.HasValue)
+        {
+            float w = countWidths[i] * s;
+            float h = UixNavigationStyles.CountHeight * s;
+            var badge = new UixRect(tab.X + UixNavItemLayout.BadgeX(slots, countWidths[i]) * s, cy - h * 0.5f, w, h);
+            runtime.Shapes.Draw(UixShapeStyle.Solid(badge, c.SurfaceRaised, h * 0.5f) with { Opacity = itemOpacity }, ZDepth);
+            UixTextTexture count = counts[i];
+            count.Render(badge.CenterX - count.Width * 0.5f, cy - count.Height * 0.5f, c.TextMuted.MultiplyAlpha(itemOpacity), ZDepth);
+        }
+    }
+
+    /// <summary>The full label of a hovered, truncated vertical tab in a tooltip (same look and delay as every BetterUIX tooltip).</summary>
+    private void RenderLabelTip(int hovered, UixRuntime runtime, float deltaTime)
+    {
+        int index = hovered >= 0 && hovered < truncated.Length && truncated[hovered] ? hovered : -1;
+        if (index != labelTipIndex && index >= 0)
+        {
+            DropLabelTip();
+            labelTip = new UixTooltipPresenter(api, items[index].Label, null, UixTooltipSide.Top);
+            labelTipIndex = index;
+        }
+        if (labelTip is not null && labelTipIndex >= 0)
+        {
+            // Not hovered any more: the presenter's timer hides it (and resets) itself.
+            labelTip.Render(runtime, TabRect(labelTipIndex, runtime.Theme), index == labelTipIndex, false, UixSafeApi.IsLeftMouseDown(api), deltaTime);
+        }
+    }
+
+    private void DropLabelTip()
+    {
+        labelTip?.Dispose();
+        labelTip = null;
+        labelTipIndex = -1;
+    }
+
     public override void Dispose()
     {
         base.Dispose();
+        DropLabelTip();
         foreach (UixTextTexture t in labels.Concat(counts))
         {
             t.Dispose();
@@ -514,7 +645,9 @@ public class UixTabs : UixElement
 
 /// <summary>
 /// A vertical navigation list (sidebars): the vertical tabs look with icons, manual activation (Up / Down
-/// move the focus, Enter / Space or a click select) and an optional rail (<see cref="UixTabs.ShowRail"/>).
+/// move the focus, Enter / Space or a click select) and an optional rail (<see cref="UixTabs.ShowRail"/>). Items never draw past the
+/// list: the count badges sit right-aligned in one slot and a label wider than its room is ellipsized (full text in a tooltip),
+/// see <see cref="UixNavItemLayout"/>; size the list with <see cref="UixTabs.PreferredVerticalWidth"/> to avoid truncation.
 /// </summary>
 public class UixNavList : UixTabs
 {

@@ -36,26 +36,17 @@ internal static class SettingsWindowPatch
     private static AccessTools.FieldRef<GuiCompositeSettings, string>? startupLanguageField;
     private static bool failed;
 
-    /// <summary>Vanilla's <c>GuiCompositeSettings.SetWindowMode</c> (internal static).</summary>
-    internal static Action<int>? SetWindowMode { get; private set; }
-
-    /// <summary>Vanilla's <c>GuiCompositeSettings.GetWindowModeIndex</c> (internal static).</summary>
-    internal static Func<int>? GetWindowModeIndex { get; private set; }
-
     public static IReadOnlyList<MethodBase>? Apply(Harmony harmony, ILogger logger)
     {
         Type menu = AccessTools.TypeByName(EscapeMenuTypeName) ?? throw new MissingMemberException(EscapeMenuTypeName);
         MethodInfo open = AccessTools.Method(typeof(GuiCompositeSettings), "OpenSettingsMenu")
             ?? throw new MissingMethodException(nameof(GuiCompositeSettings), "OpenSettingsMenu");
         MethodInfo escape = AccessTools.Method(menu, "OnEscapePressed") ?? throw new MissingMethodException(menu.Name, "OnEscapePressed");
-        MethodInfo setMode = AccessTools.Method(typeof(GuiCompositeSettings), "SetWindowMode", new[] { typeof(int) })
-            ?? throw new MissingMethodException(nameof(GuiCompositeSettings), "SetWindowMode");
-        MethodInfo getMode = AccessTools.Method(typeof(GuiCompositeSettings), "GetWindowModeIndex")
-            ?? throw new MissingMethodException(nameof(GuiCompositeSettings), "GetWindowModeIndex");
+        // Vanilla's internal static window mode helpers (used through UixSettingsWindowMode): missing -> not applied.
+        _ = UixSettingsWindowMode.Set ?? throw new MissingMethodException(nameof(GuiCompositeSettings), "SetWindowMode");
+        _ = UixSettingsWindowMode.GetIndex ?? throw new MissingMethodException(nameof(GuiCompositeSettings), "GetWindowModeIndex");
         handlerField = AccessTools.FieldRefAccess<GuiCompositeSettings, IGameSettingsHandler>("handler");
         startupLanguageField = AccessTools.FieldRefAccess<GuiCompositeSettings, string>("startupLanguage");
-        SetWindowMode = AccessTools.MethodDelegate<Action<int>>(setMode);
-        GetWindowModeIndex = AccessTools.MethodDelegate<Func<int>>(getMode);
         escapeMenuType = menu;
 
         harmony.Patch(open, prefix: new HarmonyMethod(typeof(SettingsWindowPatch), nameof(OpenPrefix)));
@@ -89,7 +80,8 @@ internal static class SettingsWindowPatch
                 return true;
             }
             string startupLanguage = startupLanguageField?.Invoke(__instance) ?? ClientSettings.Language;
-            UixSettingsWindow window = windows.GetValue(__instance, s => new UixSettingsWindow(s, handler, startupLanguage));
+            UixSettingsWindow window = windows.GetValue(__instance,
+                s => new UixSettingsWindow(new EscapeMenuSettingsHost(s, handler), handler, startupLanguage));
             window.Open();
             __result = true;
             return false;
@@ -143,7 +135,5 @@ internal static class SettingsWindowPatch
         escapeMenuType = null;
         handlerField = null;
         startupLanguageField = null;
-        SetWindowMode = null;
-        GetWindowModeIndex = null;
     }
 }

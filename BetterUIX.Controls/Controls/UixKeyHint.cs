@@ -195,4 +195,119 @@ public static class UixCairo
         }
         ctx.NewPath();
     }
+
+    /// <summary>
+    /// Appends the outline of <paramref name="rect"/> with per-corner <paramref name="radii"/> and <paramref name="cuts"/> (a cut
+    /// wins over a radius on the same corner; both clamped to half the shorter side), the same outline the SDF shader draws.
+    /// </summary>
+    public static void ShapePath(Context ctx, UixRect rect, UixCornerRadii radii, UixCornerCuts cuts)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        double x = rect.X, y = rect.Y, w = Math.Max(0f, rect.Width), h = Math.Max(0f, rect.Height);
+        UixCornerRadii r = radii.ClampTo(rect.Width, rect.Height);
+        UixCornerCuts c = cuts.ClampTo(rect.Width, rect.Height);
+        ctx.NewSubPath();
+        // Top-left, then clockwise.
+        if (c.TopLeft > 0f) { ctx.MoveTo(x, y + c.TopLeft); ctx.LineTo(x + c.TopLeft, y); }
+        else if (r.TopLeft > 0f) { ctx.Arc(x + r.TopLeft, y + r.TopLeft, r.TopLeft, Math.PI, 1.5 * Math.PI); }
+        else { ctx.MoveTo(x, y); }
+        if (c.TopRight > 0f) { ctx.LineTo(x + w - c.TopRight, y); ctx.LineTo(x + w, y + c.TopRight); }
+        else if (r.TopRight > 0f) { ctx.Arc(x + w - r.TopRight, y + r.TopRight, r.TopRight, -Math.PI / 2, 0); }
+        else { ctx.LineTo(x + w, y); }
+        if (c.BottomRight > 0f) { ctx.LineTo(x + w, y + h - c.BottomRight); ctx.LineTo(x + w - c.BottomRight, y + h); }
+        else if (r.BottomRight > 0f) { ctx.Arc(x + w - r.BottomRight, y + h - r.BottomRight, r.BottomRight, 0, Math.PI / 2); }
+        else { ctx.LineTo(x + w, y + h); }
+        if (c.BottomLeft > 0f) { ctx.LineTo(x + c.BottomLeft, y + h); ctx.LineTo(x, y + h - c.BottomLeft); }
+        else if (r.BottomLeft > 0f) { ctx.Arc(x + r.BottomLeft, y + h - r.BottomLeft, r.BottomLeft, Math.PI / 2, Math.PI); }
+        else { ctx.LineTo(x, y + h); }
+        ctx.ClosePath();
+    }
+
+    /// <summary>
+    /// Paints one SDF draw call with Cairo (for places without the shader, e.g. the main menu): soft drop shadow (a few widening
+    /// passes), the fill gradient at its CSS angle, the edge vignette, and the border inside the outline, all times
+    /// <see cref="UixShapeStyle.Opacity"/>. Render pixels of the target surface.
+    /// </summary>
+    public static void FillShape(Context ctx, in UixShapeStyle shape)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        UixRect r = shape.Rect;
+        if (r.Width <= 0f || r.Height <= 0f || shape.IsInvisible)
+        {
+            return;
+        }
+        double opacity = Math.Clamp(shape.Opacity, 0f, 1f);
+        ctx.Save();
+        ctx.Antialias = Antialias.Best;
+        ctx.NewPath();
+
+        if (shape.ShadowColor.A > 0f)
+        {
+            // Three passes from wide and faint to tight, approximating the shader's gaussian edge.
+            const int passes = 3;
+            float blur = Math.Max(0f, shape.ShadowBlur);
+            for (int i = passes; i >= 1; i--)
+            {
+                float grow = blur * i / passes * 0.5f;
+                UixRect sr = r.Offset(shape.ShadowOffsetX, shape.ShadowOffsetY).Inflate(grow);
+                ShapePath(ctx, sr, Grow(shape.Radii, grow), shape.Cuts.Offset(grow));
+                SetColor(ctx, shape.ShadowColor, opacity / passes);
+                ctx.Fill();
+            }
+        }
+
+        if (shape.FillFrom.A > 0f || shape.FillTo.A > 0f)
+        {
+            ShapePath(ctx, r, shape.Radii, shape.Cuts);
+            (float dx, float dy) = UixShapeStyle.GradientDirection(shape.GradientAngleDegrees);
+            double half = (Math.Abs(r.Width * dx) + Math.Abs(r.Height * dy)) * 0.5;
+            using (var gradient = new LinearGradient(r.CenterX - dx * half, r.CenterY - dy * half, r.CenterX + dx * half, r.CenterY + dy * half))
+            {
+                gradient.AddColorStop(0, ToColor(shape.FillFrom, opacity));
+                gradient.AddColorStop(1, ToColor(shape.FillTo, opacity));
+                ctx.SetSource(gradient);
+                ctx.FillPreserve();
+            }
+            if (shape.VignetteColor.A > 0f)
+            {
+                // Edge darkening: an elliptical radial gradient, clear inside the vignette range, the vignette colour at the edge.
+                float range = Math.Clamp(shape.VignetteRange > 0f ? shape.VignetteRange : UixShapeStyle.DefaultVignetteRange, 0.01f, 1f);
+                ctx.Save();
+                ctx.Clip();
+                ctx.Translate(r.CenterX, r.CenterY);
+                ctx.Scale(Math.Max(1e-3, r.Width * 0.5), Math.Max(1e-3, r.Height * 0.5));
+                using (var vignette = new RadialGradient(0, 0, Math.Max(0.0, 1.0 - range), 0, 0, Math.Sqrt(2.0)))
+                {
+                    vignette.AddColorStop(0, ToColor(shape.VignetteColor.WithAlpha(0f), opacity));
+                    vignette.AddColorStop(1, ToColor(shape.VignetteColor, opacity));
+                    ctx.SetSource(vignette);
+                    ctx.Paint();
+                }
+                ctx.Restore();
+            }
+            ctx.NewPath();
+        }
+
+        float bw = shape.BorderWidth;
+        if (bw > 0f && shape.BorderColor.A > 0f)
+        {
+            float inset = bw * 0.5f;
+            ShapePath(ctx, r.Inflate(-inset), Grow(shape.Radii, -inset), shape.Cuts.Offset(-inset));
+            SetColor(ctx, shape.BorderColor, opacity);
+            ctx.LineWidth = bw;
+            ctx.Stroke();
+        }
+        ctx.NewPath();
+        ctx.Restore();
+    }
+
+    private static UixCornerRadii Grow(UixCornerRadii radii, float amount)
+    {
+        static float G(float v, float a) => v > 0f ? Math.Max(0f, v + a) : 0f;
+        return new UixCornerRadii(G(radii.TopLeft, amount), G(radii.TopRight, amount), G(radii.BottomRight, amount), G(radii.BottomLeft, amount));
+    }
+
+    private static Color ToColor(UixColor color, double opacity) => new(color.R, color.G, color.B, color.A * opacity);
+
+    private static void SetColor(Context ctx, UixColor color, double opacity) => ctx.SetSourceRGBA(color.R, color.G, color.B, color.A * opacity);
 }

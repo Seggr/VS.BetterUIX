@@ -1,0 +1,182 @@
+/* ---------------------------------------------------------------------------------------------
+ * Main menu round 2: the merged Worlds window (Singleplayer + Multiplayer in one window; js/views/mainmenu-worlds.js; approved
+ * mock, C# GuiScreenUixWorlds). Geometry comes inline from js/mainmenu-worlds-consts.js; the alphas of the worlds.* classes arrive as --wd-*
+ * custom properties from WORLDS_STYLE (theme tokens mixed toward transparent), so the CSS holds no colour of its own.
+ * Class map: .uix-worlds (window, `window`), .uix-wd-list (worlds.list), .uix-wd-row (worlds.row / .selected / .error),
+ * .uix-wd-row__icon (worlds.row.icon), .uix-wd-tip (worlds.tooltip), .uix-wd-empty (worlds.empty), .uix-wd-scrim
+ * (worlds.scrim) + .uix-wd-modal (dialog).
+ * ------------------------------------------------------------------------------------------- */
+
+/* Context frame and galleries */
+.uix-wd-ctx { min-width: 0; }
+.uix-wd-ctx__bar { display: flex; flex-wrap: wrap; gap: var(--uix-space-2); }
+.uix-wd-ctx__bar .uix-tabs__list { border-bottom: 0; flex-wrap: wrap; }
+.uix-wd-ctx__frame { position: relative; overflow: hidden; border-radius: var(--uix-radius-md); }
+.uix-wd-ctx__win { transform-origin: 0 0; }
+.uix-wd-gallery-title { width: 100%; margin: var(--uix-space-4) 0 0; font-size: var(--uix-text-base); color: var(--uix-color-text-muted); font-weight: 600; }
+.uix-wd-demo { position: relative; }
+
+/* Shell */
+.uix-worlds { font-family: var(--uix-font-body); font-size: var(--uix-text-sm); outline: none; }
+.uix-worlds:focus-visible { box-shadow: var(--uix-elevation-4), 0 0 0 2px var(--uix-color-focus-ring); }
+.uix-wd-tabs { box-shadow: inset 0 -1px 0 var(--wd-hairline, var(--uix-color-border)); }
+.uix-wd-tabs > * { position: absolute; box-sizing: border-box; margin: 0; }
+.uix-wd-tabs .uix-mainmenu-tab { gap: 8px; }
+.uix-wd-tabs .uix-tab__count { font-size: 11px; }
+
+.uix-wd-pane > *, .uix-wd-footer > * { position: absolute; box-sizing: border-box; margin: 0; }
+.uix-wd-search > .uix-input-group,
+.uix-wd-sort > .uix-select { height: 100%; width: 100%; }
+.uix-wd-sort .uix-select__trigger { height: 100%; }
+.uix-wd-count {
+  display: flex; align-items: center; justify-content: flex-end; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  color: var(--uix-color-text-muted); font-size: var(--uix-text-sm);
+}
+.uix-wd-slot { display: flex; }
+.uix-wd-slot > .uix-btn { width: 100%; height: 100%; min-width: 0; padding-left: 0; padding-right: 0; justify-content: center; white-space: nowrap; }
+.uix-wd-slot > .uix-btn > span { overflow: hidden; text-overflow: ellipsis; }
+
+/* Extra row: offline alert, public filter chips */
+.uix-wd-alert { align-items: center; padding: 0 var(--uix-space-3); grid-template-columns: auto 1fr; }
+.uix-wd-alert > .uix-icon { grid-row: auto; margin: 0; }
+.uix-wd-alert .uix-alert__title { font-size: var(--uix-text-sm); }
+.uix-wd-filters { display: flex; align-items: center; gap: var(--uix-space-2); white-space: nowrap; overflow: hidden; }
+.uix-wd-filters__label { color: var(--uix-color-text-muted); margin-right: 2px; }
+
+/* worlds.list: the list well (inset look), scrolls natively with the thin themed scrollbar (UixScrollView gutter). */
+.uix-wd-list {
+  overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--uix-color-border) transparent;
+  border-radius: var(--uix-radius-md);
+  border: 1px solid color-mix(in srgb, var(--uix-color-border) var(--wd-list-border), transparent);
+  background: color-mix(in srgb, var(--uix-color-surface-raised) var(--wd-list-fill), transparent);
+  outline: none;
+}
+.uix-wd-list:focus-visible { box-shadow: 0 0 0 2px var(--uix-color-focus-ring); }
+.uix-wd-rows { position: relative; }
+
+/* worlds.row / .selected / .error: the one row of every list */
+.uix-wd-row {
+  position: absolute; box-sizing: border-box; cursor: pointer; color: var(--uix-color-text);
+  border-radius: var(--uix-radius-sm); border: 1px solid transparent;
+  background: color-mix(in srgb, var(--uix-color-surface-raised) var(--wd-row-fill), transparent);
+  transition: background-color var(--uix-motion-normal, 150ms) var(--uix-ease-standard), border-color var(--uix-motion-normal, 150ms) var(--uix-ease-standard);
+}
+.uix-wd-row > * { position: absolute; box-sizing: border-box; }
+.uix-wd-row:hover, .uix-wd-row.is-hover { background: color-mix(in srgb, var(--uix-color-surface-raised) var(--wd-row-hover), transparent); }
+.uix-wd-row:active { background: color-mix(in srgb, var(--uix-color-surface-raised) var(--wd-row-pressed), transparent); }
+.uix-wd-row.is-selected {
+  background: color-mix(in srgb, var(--uix-color-primary) var(--wd-sel-fill), transparent);
+  border-color: color-mix(in srgb, var(--uix-color-primary) var(--wd-sel-border), transparent);
+}
+.uix-wd-row.is-error {
+  background: color-mix(in srgb, var(--uix-color-danger) var(--wd-err-fill), transparent);
+  border-color: color-mix(in srgb, var(--uix-color-danger) var(--wd-err-border), transparent);
+}
+.uix-wd-row.is-error.is-selected { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--uix-color-primary) var(--wd-sel-border), transparent); }
+.uix-wd-row--static { cursor: default; }
+
+/* worlds.row.icon: playstyle glyph / server monogram well */
+.uix-wd-row__icon {
+  display: grid; place-items: center; border-radius: var(--uix-radius-sm);
+  background: color-mix(in srgb, color-mix(in srgb, var(--uix-color-surface-raised), var(--uix-color-primary) var(--wd-icon-mix)) var(--wd-icon-fill), transparent);
+  color: var(--uix-color-text-muted);
+  font-family: var(--uix-font-heading); font-weight: var(--uix-weight-heading); font-size: var(--uix-text-lg);
+}
+.uix-wd-row.is-selected .uix-wd-row__icon { color: var(--uix-color-primary); }
+.uix-wd-row.is-error .uix-wd-row__icon { color: var(--uix-color-danger); }
+
+.uix-wd-row__text { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; }
+.uix-wd-row__name { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
+.uix-wd-row__name > b {
+  overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto;
+  font-family: var(--uix-font-heading); font-weight: var(--uix-weight-heading); font-size: var(--uix-text-base); color: var(--uix-color-text);
+}
+.uix-wd-row__name > .uix-badge { flex: none; height: 18px; padding: 0 6px; font-size: 11px; }
+.uix-wd-row__name > .uix-badge .uix-icon { width: 11px; height: 11px; }
+.uix-wd-row__detail {
+  display: flex; gap: 14px; min-width: 0; overflow: hidden; white-space: nowrap;
+  color: var(--uix-color-text-muted); font-size: var(--uix-text-sm);
+}
+.uix-wd-row__detail > span { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.uix-wd-row__detail > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.uix-wd-row__detail .uix-icon { flex: none; opacity: 0.8; }
+.uix-wd-row__detail .uix-wd-muted { font-style: italic; opacity: 0.75; }
+.uix-wd-row__host { font-variant-numeric: tabular-nums; }
+.uix-wd-row__error { color: var(--uix-color-danger); overflow: hidden; text-overflow: ellipsis; }
+
+/* Row buttons (button.ghost): play / join shows on hover and on the selected row; the pen sits in vanilla's right box. */
+.uix-wd-row__play, .uix-wd-row__edit { padding: 0; min-width: 0; }
+.uix-wd-row__play { opacity: 0; transition: opacity var(--uix-motion-fast) var(--uix-ease-standard); color: var(--uix-color-primary); }
+.uix-wd-row:hover .uix-wd-row__play, .uix-wd-row.is-hover .uix-wd-row__play,
+.uix-wd-row.is-selected .uix-wd-row__play, .uix-wd-row__play:focus-visible { opacity: 1; }
+.uix-wd-row__edit { color: var(--uix-color-text-muted); }
+.uix-wd-row__edit:hover { color: var(--uix-color-text); }
+
+/* worlds.empty: centred in the well (every empty / no-match state) */
+.uix-wd-empty {
+  height: 100%; box-sizing: border-box; padding: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8px; text-align: center; color: var(--uix-color-text-muted); font-size: var(--uix-text-sm);
+}
+.uix-wd-empty > b { color: var(--uix-color-text); font-family: var(--uix-font-heading); font-weight: var(--uix-weight-heading); font-size: var(--uix-text-lg); }
+.uix-wd-empty > p { margin: 0 0 6px; max-width: 380px; line-height: 1.4; }
+.uix-wd-empty__icon {
+  display: grid; place-items: center; border-radius: 50%; color: var(--uix-color-text-muted);
+  background: color-mix(in srgb, var(--uix-color-surface-raised) var(--wd-icon-fill), transparent);
+}
+.uix-wd-empty__actions { display: inline-flex; gap: var(--uix-space-2); flex-wrap: wrap; justify-content: center; }
+.uix-wd-empty__hint { margin-top: 6px; font-size: var(--uix-text-xs); font-style: italic; }
+
+/* Public browser: skeleton rows while loading; detail panel (panel) */
+.uix-wd-loading { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.uix-wd-loading .uix-skeleton { display: block; flex: none; border-radius: var(--uix-radius-sm); }
+.uix-wd-detail {
+  display: flex; flex-direction: column; gap: var(--uix-space-3); padding: var(--uix-space-3) var(--uix-space-4); overflow: auto; scrollbar-width: thin;
+  border-radius: var(--uix-radius-md); border: 1px solid color-mix(in srgb, var(--uix-color-border) var(--wd-list-border), transparent);
+  background: color-mix(in srgb, var(--uix-color-surface) 80%, transparent);
+}
+.uix-wd-detail--none { align-items: center; justify-content: center; text-align: center; color: var(--uix-color-text-muted); }
+.uix-wd-detail__name { font-family: var(--uix-font-heading); font-weight: var(--uix-weight-heading); font-size: var(--uix-text-lg); line-height: 1.2; }
+.uix-wd-detail__list { display: grid; grid-template-columns: auto 1fr; gap: 4px var(--uix-space-3); margin: 0; }
+.uix-wd-detail__list dt { color: var(--uix-color-text-muted); }
+.uix-wd-detail__list dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.uix-wd-detail__mods { color: var(--uix-color-text-muted); font-size: var(--uix-text-xs); line-height: 1.4; }
+.uix-wd-detail__pw { display: flex; flex-direction: column; gap: 4px; color: var(--uix-color-text-muted); }
+.uix-wd-detail__pw .uix-input { width: 100%; box-sizing: border-box; }
+
+/* worlds.tooltip: vanilla's hover text panel (320 wide) with the dimmed VTML labels (opacity 0.6) */
+.uix-wd-tip {
+  z-index: 30; width: var(--wd-tip-w); padding: 8px 10px; pointer-events: none;
+  border-radius: var(--uix-radius-sm); border: 1px solid var(--uix-color-border);
+  background: color-mix(in srgb, var(--uix-color-surface-raised) var(--wd-tip-fill), transparent);
+  box-shadow: var(--uix-elevation-3); color: var(--uix-color-text);
+  font-size: var(--uix-text-sm); line-height: 1.35;
+}
+.uix-wd-tip[hidden] { display: none; }
+.uix-wd-tip__title { font-family: var(--uix-font-heading); font-weight: var(--uix-weight-heading); font-size: var(--uix-text-base); margin-bottom: 4px; }
+.uix-wd-tip__dim { opacity: var(--wd-dim); }
+.uix-wd-tip__warn { color: var(--uix-color-warning); margin-top: 4px; }
+.uix-wd-tip__bm { margin-top: 8px; padding-top: 6px; border-top: 1px solid color-mix(in srgb, var(--uix-color-border) 60%, transparent); }
+.uix-wd-tip__file { margin-top: 6px; font-size: var(--uix-text-xs); }
+
+/* worlds.scrim + the dialog card: one modal pattern for forms, confirmations and messages */
+.uix-wd-scrim {
+  z-index: 20; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--uix-color-background) var(--wd-scrim), transparent);
+  border-radius: 0 0 var(--uix-radius-lg) var(--uix-radius-lg);
+}
+.uix-wd-modal {
+  box-sizing: border-box; display: flex; flex-direction: column; max-width: calc(100% - 24px);
+  border-radius: var(--uix-radius-lg); border: 1px solid var(--uix-card-border);
+  background: linear-gradient(180deg, var(--uix-card-from), var(--uix-card-to)) border-box; box-shadow: var(--uix-elevation-4);
+}
+.uix-wd-modal__title { display: flex; align-items: center; gap: 8px; font-family: var(--uix-font-heading); font-weight: var(--uix-weight-heading); font-size: var(--uix-text-lg); }
+.uix-wd-modal__text { margin: 0; line-height: var(--uix-line-height); }
+.uix-wd-modal__buttons { display: flex; gap: var(--uix-space-2); margin-top: var(--uix-space-2); }
+.uix-wd-modal__spacer { flex: 1; }
+.uix-wd-form__row { display: grid; align-items: center; gap: var(--uix-space-3); }
+.uix-wd-form__host { display: flex; gap: var(--uix-space-2); min-width: 0; }
+.uix-wd-form__host .uix-input { flex: 1; min-width: 0; }
+.uix-wd-copy { flex: none; padding: 0; justify-content: center; }
+.uix-wd-pw input { flex: 1; min-width: 0; height: 100%; padding: 0 var(--uix-space-3); border: 0; background: transparent; color: inherit; font: inherit; outline: none; }
+.uix-wd-form__error { display: flex; align-items: center; gap: 6px; min-height: 20px; margin: 0; color: color-mix(in srgb, var(--uix-color-danger) 85%, white); font-size: var(--uix-text-sm); }
+.uix-wd-form__note { margin: 0; color: var(--uix-color-text-muted); font-size: var(--uix-text-xs); }

@@ -213,8 +213,18 @@ public class UixSpinner : UixElement
         try
         {
             render.GlTranslate(rect.CenterX, rect.CenterY, 0f);
-            render.GlRotate(UixProgressLogic.SpinnerDegrees(time), 0f, 0f, 1f);
-            render.Render2DTexturePremultipliedAlpha(texture.TextureId, -w * 0.5f, -h * 0.5f, w, h, ZDepth, new Vec4f(p.R, p.G, p.B, p.A));
+            var tint = new Vec4f(p.R, p.G, p.B, p.A);
+            if (UixSafeApi.GlRotate(render, UixProgressLogic.SpinnerDegrees(time), 0f, 0f, 1f))
+            {
+                render.Render2DTexturePremultipliedAlpha(texture.TextureId, -w * 0.5f, -h * 0.5f, w, h, ZDepth, tint);
+            }
+            else
+            {
+                // No rotation (e.g. the main menu's render API): undo the translate and draw unrotated in place, which also holds where
+                // GlTranslate itself is ignored (the menu resets its model-view matrix on every draw).
+                render.GlTranslate(-rect.CenterX, -rect.CenterY, 0f);
+                render.Render2DTexturePremultipliedAlpha(texture.TextureId, rect.CenterX - w * 0.5f, rect.CenterY - h * 0.5f, w, h, ZDepth, tint);
+            }
         }
         finally
         {

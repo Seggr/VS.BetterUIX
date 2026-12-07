@@ -1,0 +1,166 @@
+/* Main-menu Mods window mock (views/mainmenu-mods.js; showcase phase). Window children use window coordinates like every
+ * .uix-iface-window; the mods.* style classes are named in data-uix-style. MODS_STYLE arrives as --mods-* on the window. */
+
+.uix-mods-demo { gap: var(--uix-space-2); width: 100%; }
+.uix-mods-presets { align-self: flex-start; }
+.uix-mods-window { font-family: var(--uix-font-body); font-size: var(--uix-text-sm); }
+.uix-mods-window button { font: inherit; }
+
+/* Header: heading, update status (mods.updatestatus), header buttons right-aligned. */
+.uix-mods-header { display: flex; align-items: center; gap: var(--uix-space-2); }
+.uix-mods-heading { font-family: var(--uix-font-heading); font-weight: var(--uix-weight-heading); font-size: var(--uix-text-lg); white-space: nowrap; }
+.uix-mods-status {
+  flex: 1 1 auto; min-width: 0; margin: 0 var(--uix-space-2); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: var(--uix-text-sm); color: var(--uix-color-text-muted);
+}
+.uix-mods-status[data-tone="success"] { color: color-mix(in srgb, var(--uix-color-success) 75%, white); }
+.uix-mods-status[data-tone="warning"] { color: color-mix(in srgb, var(--uix-color-warning) 75%, white); }
+.uix-mods-header .uix-btn, .uix-mods-footer .uix-btn, .uix-mods-toolbar .uix-btn { flex: none; white-space: nowrap; }
+
+/* Profile tabs (mods.profiletab / .viewed underline, mods.profiletab.applied dot). */
+.uix-mods-tabs {
+  display: flex; align-items: stretch; gap: 4px; padding: 0 2px;
+  border-bottom: 1px solid color-mix(in srgb, var(--uix-color-border) 70%, transparent);
+}
+.uix-mods-tab {
+  position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border: 0; cursor: pointer; white-space: nowrap;
+  border-radius: var(--uix-radius-sm) var(--uix-radius-sm) 0 0; background: transparent; color: var(--uix-color-text-muted);
+  font-family: var(--uix-font-button); font-weight: var(--uix-weight-button); font-size: var(--uix-text-sm);
+  transition: background-color var(--uix-motion-fast) var(--uix-ease-standard), color var(--uix-motion-fast) var(--uix-ease-standard);
+}
+.uix-mods-tab:hover { color: var(--uix-color-text); background: color-mix(in srgb, var(--uix-color-surface-raised) var(--mods-hover), transparent); }
+.uix-mods-tab[aria-selected="true"] { color: var(--uix-color-text); box-shadow: inset 0 -2px 0 var(--uix-color-primary); }
+.uix-mods-tab--add { padding: 0 10px; }
+/* Active profile dot: top right of its tab (in game drawn over BetterMods' tab strip at the tab's corner). */
+.uix-mods-tab__applied { position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--uix-color-success); box-shadow: 0 0 0 2px color-mix(in srgb, var(--uix-color-success) 25%, transparent); }
+.uix-mods-tab:focus-visible { outline: 2px solid var(--uix-color-focus-ring); outline-offset: -2px; }
+.uix-mods-tabs__hint { margin-left: auto; align-self: center; padding-right: 4px; font-size: var(--uix-text-xs); color: var(--uix-color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+/* Banners: the theme alert at a fixed row height. */
+.uix-mods-banner { padding: 6px 12px; align-content: center; }
+.uix-mods-banner .uix-alert__title { font-size: var(--uix-text-sm); }
+.uix-mods-banner .uix-alert__body { font-size: var(--uix-text-xs); }
+
+/* Toolbar: filter, sort (cycling button), count; the master checkbox is placed over the cards' switch column. */
+.uix-mods-toolbar { display: flex; align-items: center; gap: var(--uix-space-2); }
+.uix-mods-filter { flex: none; height: 30px; }
+.uix-mods-filter__input { font-size: var(--uix-text-sm); }
+.uix-mods-sort { justify-content: space-between; }
+.uix-mods-count { font-size: var(--uix-text-sm); color: var(--uix-color-text-muted); white-space: nowrap; }
+.uix-mods-master { width: 18px; height: 18px; display: grid; place-items: center; }
+.uix-mods-master .uix-checkbox { margin: 0; }
+
+/* Card list (inset well, full width, scrolls). The scrollbar has the BetterUIX look (UixScrollbar.DrawThemed in game: border-coloured
+ * pill thumb on a faint border 25 % track) instead of vanilla's. */
+.uix-mods-list { overflow: hidden; }
+.uix-mods-list__scroll {
+  position: absolute; inset: 0; overflow-y: auto; scrollbar-gutter: stable; box-sizing: border-box;
+  scrollbar-width: thin; scrollbar-color: var(--uix-color-border) color-mix(in srgb, var(--uix-color-border) 25%, transparent);
+}
+.uix-mods-card {
+  position: relative; margin-bottom: 4px; border-radius: var(--uix-radius-md); isolation: isolate;
+  border: 1px solid color-mix(in srgb, var(--uix-color-border) 55%, transparent);
+  background: linear-gradient(180deg, var(--uix-card-from), var(--uix-card-to)) border-box;
+  transition: border-color var(--uix-motion-fast) var(--uix-ease-standard), box-shadow var(--uix-motion-fast) var(--uix-ease-standard);
+}
+.uix-mods-card > * { position: absolute; box-sizing: border-box; margin: 0; }
+.uix-mods-card:hover { border-color: color-mix(in srgb, var(--uix-color-border) 90%, white); }
+/* Off: content dimmed, the switch stays full strength. */
+.uix-mods-card[data-state="off"] > :not(.uix-mods-card__switch) { opacity: var(--mods-off); }
+.uix-mods-card[data-state="error"] {
+  background: color-mix(in srgb, var(--uix-color-danger) var(--mods-err-mix), var(--uix-color-surface));
+  border-color: color-mix(in srgb, var(--uix-color-danger) 45%, transparent);
+}
+/* Icon well (mods.card.icon): OPAQUE vanilla brown (--mods-icon-bg = UixModsScreenStyles.VanillaIconBackground), so icons with
+ * transparency look as in the vanilla manager. */
+.uix-mods-icon {
+  display: grid; place-items: center; width: 100%; height: 100%; box-sizing: border-box; border-radius: var(--uix-radius-sm);
+  color: hsl(var(--_hue) 55% 72%);
+  background: var(--mods-icon-bg);
+  border: 1px solid color-mix(in srgb, var(--uix-color-border) 60%, transparent);
+}
+.uix-mods-card__top { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.uix-mods-card__title { font-family: var(--uix-font-heading); font-weight: var(--uix-weight-heading); font-size: var(--uix-text-base); overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+.uix-mods-card__spacer { flex: 1 1 auto; }
+.uix-mods-badge { height: 18px; padding: 0 6px; font-size: 11px; flex: none; }
+.uix-mods-version { display: inline-flex; align-items: center; gap: 3px; flex: none; font-size: var(--uix-text-sm); color: var(--uix-color-text-muted); font-variant-numeric: tabular-nums; }
+.uix-mods-version.is-picker {
+  height: 22px; padding: 0 5px 0 7px; cursor: pointer; border-radius: var(--uix-radius-sm); color: var(--uix-color-text);
+  border: 1px solid color-mix(in srgb, var(--uix-color-border) 70%, transparent); background: color-mix(in srgb, var(--uix-color-background) 45%, transparent);
+}
+.uix-mods-version.is-picker:hover, .uix-mods-version.is-picker[aria-expanded="true"] { border-color: var(--uix-color-primary); }
+.uix-mods-umark { display: inline-flex; color: var(--uix-color-warning); flex: none; }
+.uix-mods-vnote { font-size: var(--uix-text-xs); color: var(--uix-color-warning); flex: none; }
+.uix-mods-card__mid {
+  font-size: var(--uix-text-sm); line-height: 1.3; color: var(--uix-color-text-muted); overflow: hidden;
+  white-space: nowrap; text-overflow: ellipsis;
+}
+.uix-mods-card__by { color: var(--uix-color-text); }
+.uix-mods-card__error { color: color-mix(in srgb, var(--uix-color-danger) 70%, white); }
+.uix-mods-card__bottom { display: flex; align-items: center; gap: 6px; }
+.uix-mods-card__flags { display: flex; gap: 4px; min-width: 0; overflow: hidden; flex: 1 1 auto; }
+.uix-mods-card__buttons { display: flex; gap: 6px; flex: none; }
+/* The switch: 75 % (MODS_CARD.switchScale) of the 36 px base, in the right-aligned square of UixModCardLayout.Switch. */
+.uix-mods-card__switch { display: grid; place-items: center; }
+.uix-mods-card__switch .uix-switch { margin: 0; cursor: pointer; flex: none; transform: scale(0.75); }
+
+/* Card buttons (mods.cardbutton / .warning / .disabled): ModCard's small raised buttons. */
+.uix-mods-cardbtn {
+  height: 22px; padding: 0 8px; max-width: 176px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
+  border-radius: var(--uix-radius-sm); border: 1px solid var(--uix-card-raised-border); color: var(--uix-color-text);
+  background: linear-gradient(180deg, var(--uix-card-raised-from), var(--uix-card-raised-to)) border-box;
+  font-family: var(--uix-font-button) !important; font-weight: var(--uix-weight-button) !important; font-size: var(--uix-text-xs) !important;
+}
+.uix-mods-cardbtn:hover { border-color: var(--uix-color-primary); }
+.uix-mods-cardbtn[data-style="warning"] { color: color-mix(in srgb, var(--uix-color-warning) 80%, white); border-color: color-mix(in srgb, var(--uix-color-warning) 55%, transparent); }
+.uix-mods-cardbtn[data-style="disabled"] { cursor: default; background: transparent; color: var(--uix-color-text-muted); border-color: color-mix(in srgb, var(--uix-color-border) 50%, transparent); opacity: .7; }
+
+.uix-mods-deps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.uix-mods-dep { display: flex; gap: 6px; align-items: flex-start; padding: 4px 8px; border-radius: var(--uix-radius-sm); font-size: var(--uix-text-xs); line-height: 1.3;
+  background: color-mix(in srgb, var(--uix-color-success) 10%, transparent); color: color-mix(in srgb, var(--uix-color-success) 60%, white); }
+.uix-mods-dep.is-problem { background: color-mix(in srgb, var(--uix-color-warning) 12%, transparent); color: color-mix(in srgb, var(--uix-color-warning) 70%, white); }
+.uix-mods-dep .uix-icon { flex: none; margin-top: 1px; }
+.uix-mods-note { margin: 0; font-size: var(--uix-text-xs); line-height: 1.35; color: var(--uix-color-text-muted); }
+.uix-mods-note[data-tone="success"] { color: color-mix(in srgb, var(--uix-color-success) 70%, white); }
+.uix-mods-note[data-tone="warning"] { color: color-mix(in srgb, var(--uix-color-warning) 75%, white); }
+.uix-mods-note[data-tone="danger"] { color: color-mix(in srgb, var(--uix-color-danger) 70%, white); }
+
+/* Empty state (mods.empty): list with no match. */
+.uix-mods-empty {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 100%; padding: 24px; box-sizing: border-box;
+  text-align: center; color: var(--uix-color-text-muted);
+}
+.uix-mods-list .uix-mods-empty { min-height: calc(100% - 8px); }
+.uix-mods-empty p { margin: 4px 0 0; color: var(--uix-color-text); font-size: var(--uix-text-base); }
+.uix-mods-empty small { font-size: var(--uix-text-xs); }
+.uix-mods-empty .uix-btn { margin-top: 6px; }
+
+/* Version drop-down (dropdown.menu / dropdown.option; DB-only rows mods.version.remote). */
+.uix-mods-vmenu { width: 220px; z-index: 5; }
+.uix-mods-vrow { cursor: pointer; font-size: var(--uix-text-sm); }
+.uix-mods-vrow.is-remote > span:not(.uix-menu__shortcut), .uix-mods-vrow.is-remote > .uix-icon { opacity: var(--mods-remote); }
+.uix-mods-vrow__pad { display: inline-block; width: 14px; flex: none; }
+
+/* Footer: Export / Import left, Apply Profile centred, Reload / Open Mods Folder right. */
+.uix-mods-footer { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--uix-space-2); }
+.uix-mods-footer__side { display: flex; gap: var(--uix-space-2); min-width: 0; }
+.uix-mods-footer__side--right { justify-content: flex-end; }
+
+/* Stand-in for BetterMods' card hover tooltip (BetterMods draws it in game; BetterUIX leaves it alone). */
+.uix-mods-tip {
+  width: 300px; padding: 10px 12px; z-index: 6; pointer-events: none; display: flex; flex-direction: column; gap: 6px;
+  border-radius: var(--uix-radius-md); border: 1px solid var(--uix-card-raised-border); box-shadow: var(--uix-elevation-3);
+  background: linear-gradient(180deg, var(--uix-card-raised-from), var(--uix-card-raised-to)) border-box;
+}
+.uix-mods-tip[hidden] { display: none; }
+.uix-mods-tip__head { display: flex; gap: 10px; align-items: center; }
+.uix-mods-tip__head .uix-mods-icon { width: 40px; height: 40px; flex: none; }
+.uix-mods-tip__head > div { display: flex; flex-direction: column; min-width: 0; }
+.uix-mods-tip__name { font-family: var(--uix-font-heading); font-weight: var(--uix-weight-heading); font-size: var(--uix-text-base); line-height: 1.2; overflow-wrap: anywhere; }
+.uix-mods-tip__id { font-size: var(--uix-text-xs); color: var(--uix-color-text-muted); font-family: ui-monospace, monospace; }
+.uix-mods-tip__badges { display: flex; flex-wrap: wrap; gap: 4px; }
+.uix-mods-tip__desc { margin: 0; line-height: 1.35; }
+
+/* The window inside the welcome-screen mock's Mods state (mainMenuModsWelcomeScreen): GUI-scale 1 layer scaled to the menu. */
+.uix-mods-embed { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
+.uix-mods-embed .uix-mods-window { pointer-events: auto; }

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Vanilla;
@@ -381,9 +382,12 @@ public class UixNutritionBarLayoutTests
         Assert.True(UixVanillaUiConfig.Default.MergeEnvironmentPanel);
         Assert.Equal("ShowNutritionBar", UixVanillaUiConfigJson.ShowNutritionBarKey);
         Assert.Equal("MergeEnvironmentPanel", UixVanillaUiConfigJson.MergeEnvironmentPanelKey);
-        var keys = UixVanillaUiConfigJson.Keys;
-        Assert.Equal(new[] { "ReplaceJsonDialogs", "ShowNutritionBar", "MergeEnvironmentPanel" },
-            new[] { keys[keys.Count - 3], keys[keys.Count - 2], keys[keys.Count - 1] });
+        // Appended after ReplaceJsonDialogs, in this order; later keys (e.g. ReplaceMainMenu) may follow.
+        var keys = UixVanillaUiConfigJson.Keys.ToList();
+        int json = keys.IndexOf("ReplaceJsonDialogs");
+        Assert.True(json >= 0);
+        Assert.Equal(new[] { "ReplaceJsonDialogs", "ShowNutritionBar", "MergeEnvironmentPanel" }, keys.Skip(json).Take(3));
+        Assert.DoesNotContain(UixVanillaUiConfigJson.RestyleKeys, k => k is "ShowNutritionBar" or "MergeEnvironmentPanel");
         Assert.True(UixVanillaUiConfigJson.IsKnownKey("shownutritionbar"));
         Assert.True(UixVanillaUiConfigJson.IsKnownKey("MERGEENVIRONMENTPANEL"));
     }

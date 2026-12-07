@@ -1,0 +1,45 @@
+/* Main-menu Settings screen mock (js/views/mainmenu-settings.js; showcase phase). The window itself reuses the in-game
+ * settings mock (.uix-iface-settings-*, controls.css); this file only adds the main-menu placement, the review marks and the
+ * confirm modal on the menu. Mark colours: menu only = success, differs = warning, in game only = muted. */
+
+.uix-mms { display: flex; flex-direction: column; gap: var(--uix-space-3); }
+.uix-mms-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--uix-space-2) var(--uix-space-5); }
+.uix-mms-legend { display: flex; flex-wrap: wrap; gap: var(--uix-space-4); font-size: var(--uix-text-sm); color: var(--uix-color-text-muted); }
+.uix-mms-legend i {
+  display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px;
+  border-radius: 3px; border: 1px dashed var(--_mark); background: color-mix(in srgb, var(--_mark) 18%, transparent);
+}
+.uix-mms [data-kind="menu"] { --_mark: var(--uix-color-success); }
+.uix-mms [data-kind="differs"] { --_mark: var(--uix-color-warning); }
+.uix-mms [data-kind="ingame"] { --_mark: var(--uix-color-text-muted); }
+
+/* The settings area (dashed while marking) and the window, drawn unscaled and scaled by the GUI scale. */
+.uix-mms-area { border: 1px dashed color-mix(in srgb, var(--uix-color-text) 35%, transparent); border-radius: var(--uix-radius-md); pointer-events: none; }
+.uix-mms-win { transform-origin: 0 0; }
+.uix-mms-win > .uix-iface-window { box-shadow: var(--uix-elevation-4); }
+/* Menu screens are fixed: no Movable switch on the title bar (close = Back to the home screen). */
+.uix-mms-win .uix-iface-titlebar [data-toggle] { display: none; }
+
+/* Review marks behind a row (row rect from settingsRowLayout); hover for the note. */
+.uix-mms-mark {
+  border-radius: var(--uix-radius-sm); border: 1px dashed var(--_mark);
+  background: color-mix(in srgb, var(--_mark) 12%, transparent);
+}
+/* Info rows (UixSettingKind.Info: UixLabel Sm muted, full width). */
+.uix-mms-note { font-size: var(--uix-text-sm); line-height: 1.35; color: var(--uix-color-text-muted); }
+.uix-mms-note.is-ingame { font-style: italic; text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--uix-color-text-muted) 60%, transparent); }
+
+/* UixModalDialog on the menu: centred on the game window, scaled by the GUI scale. */
+.uix-mainmenu > .uix-mms-backdrop { inset: 0; }
+.uix-mainmenu > .uix-mms-modal { left: 50%; top: 50%; transform: translate(-50%, -50%) scale(var(--mms-s, 1)); max-width: none; }
+.uix-mms-modal .uix-modal__titlebar { cursor: default; }
+.uix-mms-modal .uix-modal__titlebar > .uix-icon { color: var(--uix-color-warning); }
+
+/* The review list under the mock. */
+.uix-mms-diffs { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--uix-space-1-5); font-size: var(--uix-text-sm); max-width: 1180px; }
+.uix-mms-diffs li { padding-left: var(--uix-space-3); border-left: 3px solid var(--_mark); color: var(--uix-color-text-muted); }
+.uix-mms-diffs b { color: var(--uix-color-text); font-weight: 600; }
+.uix-mms-diffs__tag {
+  display: inline-block; margin-right: var(--uix-space-2); padding: 0 6px; border-radius: 999px; font-size: var(--uix-text-xs);
+  color: var(--_mark); border: 1px solid color-mix(in srgb, var(--_mark) 60%, transparent);
+}

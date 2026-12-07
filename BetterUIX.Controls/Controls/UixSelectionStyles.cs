@@ -264,6 +264,38 @@ public static class UixNavigationStyles
         return c.SurfaceRaised.WithAlpha(c.SurfaceRaised.A * 0.5f);
     }
 
+    /// <summary>
+    /// Style class of an item of a vertical tab list / nav list (<see cref="UixNavList"/>, vertical <see cref="UixTabs"/>, the mod
+    /// manager's profile list): Normal = at rest, Hover = hovered. Generic, not tied to one window.
+    /// </summary>
+    public const string ItemClass = "nav.item";
+
+    /// <summary>Style class of the SELECTED item of a vertical tab list / nav list (resolves TODO-0178's vertical tabs entry).</summary>
+    public const string ItemSelectedClass = "nav.item.selected";
+
+    /// <summary>
+    /// A vertical list item: no fill and muted text at rest; hover fills it with <see cref="HoverFill"/> and brings the text to the
+    /// text colour; radius md. (The look vertical <see cref="UixTabs"/> always drew; now overridable by name.)
+    /// </summary>
+    public static UixStateStyles Item(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        UixColorTokens c = theme.Colors;
+        UixColor hover = HoverFill(c);
+        UixVisual normal = new UixVisual { Radius = theme.Radii.Md, TextColor = c.TextMuted }.WithFill(hover.WithAlpha(0f));
+        UixVisual hovered = normal.WithFill(hover) with { TextColor = c.Text };
+        return new UixStateStyles(normal, hovered, hovered, normal with { Opacity = UixSelectionStyles.DisabledOpacity });
+    }
+
+    /// <summary>The selected vertical list item: the raised surface, the text colour, radius md (hover keeps it).</summary>
+    public static UixStateStyles ItemSelected(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        UixColorTokens c = theme.Colors;
+        UixVisual normal = new UixVisual { Radius = theme.Radii.Md, TextColor = c.Text }.WithFill(c.SurfaceRaised);
+        return new UixStateStyles(normal, normal, normal, normal with { Opacity = UixSelectionStyles.DisabledOpacity });
+    }
+
     /// <summary>Pill track / segmented track fill: background at 70%.</summary>
     public static UixColor TrackFill(UixColorTokens c)
     {
