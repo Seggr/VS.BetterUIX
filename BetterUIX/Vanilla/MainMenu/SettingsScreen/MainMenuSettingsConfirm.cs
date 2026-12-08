@@ -184,7 +184,7 @@ internal sealed class MainMenuSettingsConfirm
 
         UixTheme theme = runtime.Theme;
         var screen = new UixRect(0f, 0f, capi.Render.FrameWidth, capi.Render.FrameHeight);
-        runtime.Shapes.Draw(UixShapeStyle.Solid(screen, theme.Colors.Overlay, 0f) with { Opacity = p }, 40f);
+        runtime.Shapes.Draw(UixShapeStyle.Solid(screen, theme.Colors.Overlay, 0f) with { Opacity = p }, UixZ.ModalScrim);
 
         float animScale = closing ? 0.97f + 0.03f * p : 0.95f + 0.05f * p;
         float rise = closing ? 0f : 8f * (1f - p) * MainMenuUi.GuiScale;

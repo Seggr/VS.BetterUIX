@@ -326,6 +326,7 @@ internal sealed class UixHotbarHud : IDisposable
         var vanilla = composer.GetElement(ItemInfoKey) as GuiElementHoverText;
         bool visible = vanilla?.IsVisible ?? false;
         string? text = visible ? vanilla!.Text : null;
+        popup.MotionEnabled = runtime.Theme.Motion.Enabled; // MO-01: motion off snaps the fades
         bool changed = popup.Update(visible, text, ReadPopupStamp(hud), deltaTime);
         if (changed || popupTextDirty)
         {

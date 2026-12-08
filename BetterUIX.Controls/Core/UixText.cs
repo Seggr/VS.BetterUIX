@@ -252,7 +252,7 @@ public sealed class UixTextTexture : IDisposable
     /// rounded half up (<see cref="UixPixel.RoundHalfUp(float)"/>, STYLE-GUIDE R1 / R6, App. A D1), so a label moving with its
     /// frame by n whole pixels moves exactly n.
     /// </summary>
-    public void Render(float x, float y, UixColor color, float z = 50f)
+    public void Render(float x, float y, UixColor color, float z = UixZ.Base)
     {
         if (texture is null || texture.TextureId == 0 || color.A <= 0f)
         {

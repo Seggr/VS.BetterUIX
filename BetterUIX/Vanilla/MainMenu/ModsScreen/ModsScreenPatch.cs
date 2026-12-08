@@ -513,7 +513,7 @@ internal static class ModsScreenPatch
                 if (MainMenuUi.TryGetRuntime(api, out UixRuntime? rt))
                 {
                     UixVisual v = UixStyleRegistry.Resolve(UixModsScreenStyles.ProfileTabAppliedClass, rt.Theme).Normal;
-                    rt.Shapes.Draw(v.ToShapeStyle(ModsPaint.Rect(cx - d / 2, cy - d / 2, d, d), rt.Theme, (float)s), 50f);
+                    rt.Shapes.Draw(v.ToShapeStyle(ModsPaint.Rect(cx - d / 2, cy - d / 2, d, d), rt.Theme, (float)s), UixZ.Base);
                 }
                 else
                 {

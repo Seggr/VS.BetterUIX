@@ -58,8 +58,9 @@ public class UixModManagerGenericStylesTests
         Assert.Equal(theme.Radii.Md, s.Normal.Radius);
         Assert.Equal(UixNavigationStyles.HoverFill(c), s.Hover.FillFrom);
         Assert.Equal(c.Text, s.Hover.TextColor);
-        Assert.Equal(s.Hover, s.Active);
-        Assert.Equal(UixSelectionStyles.DisabledOpacity, s.Disabled.Opacity);
+        Assert.Equal(UixItemStates.Pressed(s.Hover), s.Active); // ST-01: pressed wash, 1 px down
+        Assert.Equal(UixFormStyles.DisabledMutedOpacity, s.Disabled.Opacity); // CO-04: muted text at .6
+        Assert.Equal(0.6f, s.Disabled.Opacity);
     }
 
     [Theory]
@@ -73,7 +74,7 @@ public class UixModManagerGenericStylesTests
         Assert.Equal(c.Text, s.Normal.TextColor);
         Assert.Equal(theme.Radii.Md, s.Normal.Radius);
         Assert.Equal(s.Normal, s.Hover);
-        Assert.Equal(s.Normal, s.Active);
+        Assert.Equal(UixItemStates.Pressed(s.Normal), s.Active); // ST-01
         Assert.Equal(UixSelectionStyles.DisabledOpacity, s.Disabled.Opacity);
         Assert.NotEqual(UixNavigationStyles.Item(theme).Normal, s.Normal);
     }

@@ -423,6 +423,20 @@ export const spaceName = (n) => String(n).replace('.', '-');
  */
 export const hoverDarkens = (fill, text) => C.relativeLuminance(text) > C.relativeLuminance(fill);
 
+// SYNC: flat mirrors of C# constants (C# is the source of truth; sync rows in BetterUIX.Tests).
+// UixItemStates (audit ST-01): pressed = the hover wash darkened pressDarken (alpha kept), pressOffsetY down, elevation 0.
+export const ITEM_STATES = {
+  pressDarken: 0.2,
+  pressOffsetY: 1,
+};
+
+// UixFormStyles disabled opacities (STYLE-GUIDE 4.4, audit CO-04): element, non-text part, muted text.
+export const FORM_DISABLED = {
+  disabledOpacity: 0.5,
+  disabledPartOpacity: 0.4,
+  disabledMutedOpacity: 0.6,
+};
+
 export function buttonStyles(theme) {
   const c = Object.fromEntries(COLOR_KEYS.map((k) => [k, C.parseHex(theme.colors[k])]));
   const CLEAR = { r: 0, g: 0, b: 0, a: 0 };
@@ -439,7 +453,8 @@ export function buttonStyles(theme) {
         ? { ...n, from: C.darken(fill, 0.02), to: C.darken(fill, 0.16), elev: 2 }
         : { ...n, from: C.lighten(fill, 0.16), to: C.lighten(fill, 0.02), elev: 2 },
       a: { ...n, from: C.darken(fill, 0.12), to: C.darken(fill, 0.04), elev: 0, y: 1 },
-      d: { ...n, elev: 0, opacity: 0.5 },
+      // UixButtonStyles.NeutralDisabled (STYLE-GUIDE 4.4, D7, audit CO-04): surface-raised + text-muted, elevation 0, no fade.
+      d: { ...n, from: c['surface-raised'], to: c['surface-raised'], text: c['text-muted'], elev: 0, opacity: 1 },
     };
   };
   out.primary = filled(c.primary, c['on-primary']);
@@ -476,7 +491,7 @@ export function buttonStyles(theme) {
       n,
       h: { ...n, from: c['surface-raised'], to: c['surface-raised'] },
       a: { ...n, from: ac, to: ac, y: 1 },
-      d: { ...n, text: c['text-muted'], opacity: 0.5 },
+      d: { ...n, text: c['text-muted'], opacity: FORM_DISABLED.disabledMutedOpacity }, // CO-04
     };
   }
   // hex-ify

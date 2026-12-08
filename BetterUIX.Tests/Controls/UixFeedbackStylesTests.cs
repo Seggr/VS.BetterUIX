@@ -173,12 +173,25 @@ public class UixFeedbackStylesTests
     }
 
     [Fact]
-    public void Badge_Count_DangerFillNoBorder()
+    public void Badge_Count_NeutralPillNoBorder()
     {
+        // CO-06 (STYLE-GUIDE 4.1 / 10.1): the count badge is the neutral count pill, danger is reserved.
         UixVisual v = UixFeedbackStyles.Badge(UixBadgeVariant.Count, Theme).Normal;
-        Assert.Equal(C.Danger, v.FillFrom);
-        Assert.Equal(C.OnDanger, v.TextColor);
+        Assert.Equal(C.SurfaceRaised, v.FillFrom);
+        Assert.Equal(C.SurfaceRaised, v.FillTo);
+        Assert.Equal(C.TextMuted, v.TextColor);
         Assert.Equal(0f, v.BorderWidth);
+    }
+
+    [Fact]
+    public void CountBadge_Metrics_MatchNavigationCountPill()
+    {
+        Assert.Equal(18f, UixFeedbackStyles.CountBadgeHeight);
+        Assert.Equal(6f, UixFeedbackStyles.CountBadgePaddingX);
+        Assert.Equal(20f, UixFeedbackStyles.CountBadgeMinWidth);
+        Assert.Equal(UixNavigationStyles.CountHeight, UixFeedbackStyles.CountBadgeHeight);
+        Assert.Equal(UixNavigationStyles.CountPaddingX, UixFeedbackStyles.CountBadgePaddingX);
+        Assert.Equal(UixNavigationStyles.CountMinWidth, UixFeedbackStyles.CountBadgeMinWidth);
     }
 
     [Theory]
@@ -204,7 +217,7 @@ public class UixFeedbackStylesTests
         UixVisual baseChip = UixSelectionStyles.Chip(Theme);
         Assert.Equal(baseChip, s.Normal);
         Assert.Equal(baseChip with { BorderColor = UixColor.Lerp(baseChip.BorderColor, UixColor.White, 0.3f) }, s.Hover);
-        Assert.Equal(s.Hover, s.Active);
+        Assert.Equal(UixItemStates.Pressed(s.Hover), s.Active); // ST-01
         Assert.Equal(s.Normal with { Opacity = 0.5f }, s.Disabled);
     }
 

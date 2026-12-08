@@ -694,4 +694,46 @@ public class UixHotbarLayoutTests
         Assert.Throws<ArgumentNullException>(() => UixHotbarStyles.Panel(null!));
         Assert.Throws<ArgumentNullException>(() => UixHotbarStyles.Popup(null!));
     }
+
+    // ---------- UixHotbarPopupTimer.MotionEnabled (MO-01) ----------
+
+    [Fact]
+    public void Timer_MotionEnabled_DefaultsTrue()
+    {
+        Assert.True(new UixHotbarPopupTimer().MotionEnabled);
+    }
+
+    [Fact]
+    public void Timer_MotionOff_SnapsInOnFirstVisibleUpdate_AndOutOnFirstHiddenUpdate()
+    {
+        var t = new UixHotbarPopupTimer { MotionEnabled = false };
+        Assert.True(t.Update(true, "Copper pickaxe", 1, 0.016f));
+        Assert.Equal(1f, t.Alpha);
+        Assert.True(t.IsShowing);
+
+        Assert.True(t.Update(false, null, 1, 0.016f));
+        Assert.Equal(0f, t.Alpha);
+        Assert.Equal("", t.Text);
+        Assert.False(t.IsShowing);
+    }
+
+    [Fact]
+    public void Timer_MotionOn_FirstVisibleUpdate_StartsAtZero()
+    {
+        // Contrast with motion off: the fade-in starts from 0 on the (re)start frame.
+        var t = new UixHotbarPopupTimer();
+        t.Update(true, "Copper pickaxe", 1, 0.016f);
+        Assert.Equal(0f, t.Alpha);
+    }
+
+    [Fact]
+    public void Timer_MotionOff_KeepsVanillaShowTime()
+    {
+        var t = new UixHotbarPopupTimer { MotionEnabled = false };
+        t.Update(true, "x", 1, 0f);
+        t.Update(true, "x", 1, UixHotbarLayout.PopupShowSeconds - 0.01f);
+        Assert.Equal(1f, t.Alpha);
+        t.Update(true, "x", 1, 0.02f);
+        Assert.Equal(0f, t.Alpha);
+    }
 }

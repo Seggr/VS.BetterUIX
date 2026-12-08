@@ -211,13 +211,13 @@ public class StyleExportGoldenTests
     public static TheoryData<string> AllFiles() => StyleExportGolden.AllFiles();
 
     [Fact]
-    public void Manifest_Lists28Fixtures_7ClassesBy4Presets_AllFilesExist()
+    public void Manifest_Lists35Fixtures_7ClassesBy5Presets_AllFilesExist()
     {
         IReadOnlyList<StyleExportGolden.Entry> entries = StyleExportGolden.Entries;
-        Assert.Equal(28, entries.Count);
-        Assert.Equal(28, entries.Select(e => e.File).Distinct().Count());
+        Assert.Equal(35, entries.Count);
+        Assert.Equal(35, entries.Select(e => e.File).Distinct().Count());
         Assert.Equal(
-            new[] { "dark", "ember-ash", "grave-moss", "rustbound" },
+            new[] { "ash-blood", "dark", "ember-ash", "grave-moss", "rustbound" },
             entries.Select(e => e.Theme).Distinct().OrderBy(t => t, StringComparer.Ordinal));
         Assert.Equal(
             new[] { "button.danger", "button.ghost", "button.outline", "button.primary", "button.secondary", "card", "card.raised" },

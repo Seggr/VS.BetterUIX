@@ -315,7 +315,7 @@ public sealed class UixIconTexture : IDisposable
     /// Draws the icon centred on (<paramref name="centerX"/>, <paramref name="centerY"/>) render pixels,
     /// scaled by <paramref name="scale"/> (e.g. the checkbox tick pop-in) and tinted by <paramref name="color"/>.
     /// </summary>
-    public void RenderCentered(float centerX, float centerY, UixColor color, float z = 50f, float scale = 1f)
+    public void RenderCentered(float centerX, float centerY, UixColor color, float z = UixZ.Base, float scale = 1f)
         => RenderCentered(centerX, centerY, color, z, scale, scale);
 
     /// <summary>

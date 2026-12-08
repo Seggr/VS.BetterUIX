@@ -23,6 +23,12 @@ internal sealed class UixCaret
     /// <summary>Advances the blink clock; true while the caret is in its visible half.</summary>
     public bool Advance(float deltaTime)
     {
+        if (UixRuntime.Current?.Theme.Motion.ContinuousEnabled() == false)
+        {
+            // MO-01 (STYLE-GUIDE 12): with motion off the caret shows steadily (its off-state).
+            time = 0f;
+            return true;
+        }
         if (deltaTime > 0f && !float.IsNaN(deltaTime))
         {
             time = (time + deltaTime) % (2f * HalfPeriod);

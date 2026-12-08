@@ -345,8 +345,15 @@ internal static class WorldMapProspectingPatch
 /// dialog (see <see cref="MoveExtrasAfterMainComposer"/>).
 /// </para>
 /// No runtime at compose or any rendering failure → vanilla's tab drawing and hit-testing inside the same bounds.
+/// <para>
+/// Check boxes (audit ST-04): the registered <c>checkbox</c> / <c>checkbox.checked</c> classes with their hover and pressed states.
+/// Keyboard (ST-04 / ST-02, STYLE-GUIDE 10.2): a Tab stop; while it has keyboard focus, Tab / Shift+Tab step through the header and the
+/// rows (<see cref="UixMapSidebarLayout.NextFocus"/>; past either end the composer's Tab moves on) and Enter toggles the focused row
+/// (the header collapses / expands). Space (vanilla: centre the map on the player) and the arrow keys (map panning) stay the map's.
+/// The focused stop shows the inset focus ring (<see cref="UixFocusRing.Inset"/>, App. A D23).
+/// </para>
 /// </summary>
-internal sealed class UixMapLayerSidebar : GuiElementVerticalTabs
+internal sealed class UixMapLayerSidebar : GuiElementVerticalTabs, IUixFocusRingOwner
 {
     public const string Key = "verticalTabs";
 
@@ -371,9 +378,14 @@ internal sealed class UixMapLayerSidebar : GuiElementVerticalTabs
     private readonly AnimatedValue<float>[] rowHover;
     private readonly AnimatedValue<float> headerHover = AnimatedValue.Float(0f);
     private readonly string headerTitle;
+    private readonly AnimatedValue<float>[] rowPress;
     private UixTheme? texturesTheme;
     private float texturesScale;
     private bool themed;
+    private bool composedOnce;
+    private int pressedHit = UixMapSidebarLayout.NoHit;
+    private int focusStop = UixMapSidebarLayout.NoHit;
+    private bool focusVisible;
 
     private GuiDialog? extrasDialog;
     private string? extrasKey;
@@ -392,10 +404,14 @@ internal sealed class UixMapLayerSidebar : GuiElementVerticalTabs
         extrasTitleText = new UixTextTexture(capi);
         rowTexts = tabs.Select(_ => new UixTextTexture(capi)).ToArray();
         rowHover = tabs.Select(_ => AnimatedValue.Float(0f)).ToArray();
+        rowPress = tabs.Select(_ => AnimatedValue.Float(0f)).ToArray();
         checkIcon = new UixIconTexture(capi);
         chevronUp = new UixIconTexture(capi);
         chevronDown = new UixIconTexture(capi);
     }
+
+    /// <summary>While themed the sidebar draws its own inset ring: vanilla's focus overlay is hidden (<see cref="IUixFocusRingOwner"/>).</summary>
+    public bool DrawsOwnFocusRing => themed;
 
     /// <summary>Whether the BetterUIX look (and hit-testing) is active.</summary>
     public bool IsThemed => themed;
@@ -406,8 +422,11 @@ internal sealed class UixMapLayerSidebar : GuiElementVerticalTabs
     /// <summary>Drawn after the map (its translucent panel blends over the map).</summary>
     public override double DrawOrder => 1;
 
-    /// <summary>Not a keyboard target (vanilla's Up / Down tab switching would fire while the ore filter is open).</summary>
-    public override bool Focusable => false;
+    /// <summary>
+    /// A keyboard stop while themed (ST-04; the keys are this element's own, never vanilla's Up / Down tab switching). True before the
+    /// first compose too, so the composer assigns a tab index when the element is added (it reads this once, at add time).
+    /// </summary>
+    public override bool Focusable => !composedOnce || themed;
 
     public override string MouseOverCursor
     {
@@ -600,6 +619,64 @@ internal sealed class UixMapLayerSidebar : GuiElementVerticalTabs
             // Vanilla path: sound, toggle tab.Active, OnTabClicked (MapLayer.Active + updateMaplayerExtrasState).
             SetValue(hit);
         }
+        pressedHit = hit; // the pressed look while the button is held (ST-01 / ST-04)
+        focusVisible = false;
+    }
+
+    /// <summary>
+    /// Focus from the keyboard shows the ring; focus from a press or from the dialog's compose (first focusable element) does not:
+    /// keyboard focus is recognised by the Tab key being down when it arrives.
+    /// </summary>
+    public override void OnFocusGained()
+    {
+        base.OnFocusGained();
+        bool tab = api.Input.KeyboardKeyStateRaw[(int)GlKeys.Tab];
+        focusVisible = themed && tab;
+        if (focusVisible)
+        {
+            bool shift = api.Input.KeyboardKeyStateRaw[(int)GlKeys.ShiftLeft] || api.Input.KeyboardKeyStateRaw[(int)GlKeys.ShiftRight];
+            focusStop = UixMapSidebarLayout.NextFocus(UixMapSidebarLayout.NoHit, tabs.Length, collapsed, shift);
+        }
+    }
+
+    public override void OnFocusLost()
+    {
+        base.OnFocusLost();
+        focusVisible = false;
+        focusStop = UixMapSidebarLayout.NoHit;
+    }
+
+    /// <summary>Tab / Shift+Tab step through the stops, Enter activates one (only with keyboard focus; see the class remarks).</summary>
+    private bool HandleKey(KeyEvent args)
+    {
+        if (!themed || !HasFocus || !focusVisible || args.Handled)
+        {
+            return false;
+        }
+        if (args.KeyCode == (int)GlKeys.Tab)
+        {
+            int next = UixMapSidebarLayout.NextFocus(focusStop, tabs.Length, collapsed, args.ShiftPressed);
+            if (next == UixMapSidebarLayout.NoHit)
+            {
+                return false; // leave: the composer focuses the next / previous element
+            }
+            focusStop = next;
+            return true;
+        }
+        if (args.KeyCode == (int)GlKeys.Enter || args.KeyCode == (int)GlKeys.KeypadEnter)
+        {
+            if (focusStop == UixMapSidebarLayout.HeaderHit)
+            {
+                collapsed = !collapsed;
+                api.Gui.PlaySound("menubutton_press");
+            }
+            else if (focusStop >= 0 && focusStop < tabs.Length && !collapsed)
+            {
+                SetValue(focusStop);
+            }
+            return true;
+        }
+        return false;
     }
 
     public override void OnMouseDownOnElement(ICoreClientAPI capi, MouseEvent args)
@@ -645,6 +722,11 @@ internal sealed class UixMapLayerSidebar : GuiElementVerticalTabs
         if (!themed)
         {
             base.OnKeyDown(capi, args);
+            return;
+        }
+        if (HandleKey(args))
+        {
+            args.Handled = true;
         }
     }
 
@@ -654,6 +736,7 @@ internal sealed class UixMapLayerSidebar : GuiElementVerticalTabs
     {
         // Vanilla textures first: the fallback look if the themed drawing fails later.
         base.ComposeTextElements(ctxStatic, surfaceStatic);
+        composedOnce = true;
         themed = false;
         if (UixRuntime.Current is not { } runtime)
         {
@@ -749,30 +832,46 @@ internal sealed class UixMapLayerSidebar : GuiElementVerticalTabs
         (collapsed ? chevronDown : chevronUp).RenderCentered(x0 + width - pad - (float)UixMapSidebarLayout.ChevronSize * scale * 0.5f,
             headerTop + headerHeight * 0.5f, UixColor.Lerp(c.TextMuted, c.Text, headerHover.Value), PanelZ);
 
+        bool keyboardFocus = HasFocus && focusVisible;
+        if (keyboardFocus && focusStop == UixMapSidebarLayout.HeaderHit)
+        {
+            DrawFocusRing(runtime, new UixRect(x0 + pad * 0.5f, headerTop, width - pad, headerHeight), theme, scale);
+        }
+
+        if (!UixSafeApi.IsLeftMouseDown(api))
+        {
+            pressedHit = UixMapSidebarLayout.NoHit;
+        }
         if (!collapsed)
         {
             float rowHeight = (float)UixMapSidebarLayout.RowHeight * scale;
             float box = (float)UixMapSidebarLayout.CheckSize * scale;
+            UixStateStyles unchecked_ = UixStyleRegistry.Resolve(UixFormStyles.CheckboxClass, theme);
+            UixStateStyles checkedStyles = UixStyleRegistry.Resolve(UixFormStyles.CheckboxCheckedClass, theme);
             for (int i = 0; i < tabs.Length; i++)
             {
                 float top = y0 + (float)UixMapSidebarLayout.RowTop(i) * scale;
                 rowHover[i].AnimateTo(hit == i ? 1f : 0f, fast, easing);
                 rowHover[i].Update(deltaTime);
-                DrawWash(runtime, new UixRect(x0 + pad * 0.5f, top, width - pad, rowHeight), wash, rowHover[i].Value, radius);
+                rowPress[i].AnimateTo(UixItemStates.PressTarget(i, pressedHit, hit), fast, easing);
+                rowPress[i].Update(deltaTime);
+                var rowRect = new UixRect(x0 + pad * 0.5f, top, width - pad, rowHeight);
+                DrawWash(runtime, rowRect, wash, rowHover[i].Value, radius);
+                if (keyboardFocus && focusStop == i)
+                {
+                    DrawFocusRing(runtime, rowRect, theme, scale);
+                }
 
+                // ST-04: the registered checkbox classes (well + control border unchecked, primary checked), hover and pressed states.
                 bool active = tabs[i].Active;
                 float cy = top + rowHeight * 0.5f;
                 var boxRect = new UixRect(x0 + pad, cy - box * 0.5f, box, box);
-                UixVisual boxVisual = new UixVisual
-                {
-                    BorderColor = active ? c.Primary : c.Border,
-                    BorderWidth = 1f,
-                    Radius = theme.Radii.Sm,
-                }.WithFill(active ? c.Primary : c.SurfaceRaised);
+                UixVisual boxVisual = UixItemStates.Blend(active ? checkedStyles : unchecked_, rowHover[i].Value, rowPress[i].Value);
                 runtime.Shapes.Draw(boxVisual.ToShapeStyle(boxRect, theme, scale), PanelZ);
                 if (active)
                 {
-                    checkIcon.RenderCentered(boxRect.CenterX, boxRect.CenterY, c.OnPrimary, PanelZ);
+                    UixRect mark = boxVisual.Translate(boxRect, scale);
+                    checkIcon.RenderCentered(mark.CenterX, mark.CenterY, c.OnPrimary.MultiplyAlpha(Math.Clamp(boxVisual.Opacity, 0f, 1f)), PanelZ);
                 }
                 UixTextTexture label = rowTexts[i];
                 label.Render(boxRect.Right + (float)UixMapSidebarLayout.LabelGap * scale, cy - label.Height * 0.5f,
@@ -788,6 +887,10 @@ internal sealed class UixMapLayerSidebar : GuiElementVerticalTabs
             extrasTitleText.Render(x0 + pad, top + (float)UixMapSidebarLayout.SectionGap * scale, c.TextMuted, PanelZ);
         }
     }
+
+    /// <summary>The inset keyboard focus ring (D23) inside a header / row wash rect.</summary>
+    private static void DrawFocusRing(UixRuntime runtime, UixRect rect, UixTheme theme, float scale)
+        => runtime.Shapes.Draw(UixFocusRing.Inset(rect, theme.Radii.Sm, theme.Colors.FocusRing, scale, 1f), PanelZ);
 
     private static void DrawWash(UixRuntime runtime, UixRect rect, UixColor color, float strength, float radius)
     {

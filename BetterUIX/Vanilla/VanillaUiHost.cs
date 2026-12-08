@@ -27,6 +27,9 @@ internal sealed class VanillaUiHost : IDisposable
     private Harmony? harmony;
     private bool disposed;
 
+    /// <summary>Whether this host holds the shared focus-overlay prefix (<see cref="FocusOverlayPatch"/>; not in the patched list).</summary>
+    private bool focusOverlayHeld;
+
     private VanillaUiHost(ICoreClientAPI api, ILogger logger, UixVanillaUiConfig config)
     {
         Api = api;
@@ -262,6 +265,12 @@ internal sealed class VanillaUiHost : IDisposable
             host.TryPatch(LegacyKeyHintPatch.Name, LegacyKeyHintPatch.Apply);
             host.TryPatch(LegacyInteractionHelpPatch.Name, LegacyInteractionHelpPatch.Apply);
         }
+        if (config.HideVanillaFocusOverlay && FocusOverlayPatch.Acquire(logger))
+        {
+            // Shared with the main-menu host (same id): held by reference count, removed by its own patch method only.
+            host.focusOverlayHeld = true;
+            host.applied.Add(FocusOverlayPatch.Name);
+        }
 
         // Per-HUD replacements (batch 2 HUD).
         if (config.ReplaceIngameError)
@@ -328,6 +337,11 @@ internal sealed class VanillaUiHost : IDisposable
                         method.DeclaringType?.Name, method.Name, ex.Message);
                 }
             }
+        }
+        if (focusOverlayHeld)
+        {
+            focusOverlayHeld = false;
+            FocusOverlayPatch.Release(Logger);
         }
         patchedMethods.Clear();
         applied.Clear();

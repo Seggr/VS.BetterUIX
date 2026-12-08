@@ -236,6 +236,33 @@ public sealed record UixMotion
     /// <summary>Set to false to snap between states (accessibility "reduce motion").</summary>
     public bool Enabled { get; init; } = true;
 
+    /// <summary>
+    /// The one gate for continuous motion (STYLE-GUIDE 12, App. A D15, audit MO-01): the spinner, skeleton shimmer, indeterminate
+    /// progress and the BetterUIX caret blink run only while this is true; otherwise each draws its static off-state. A method, not a
+    /// property, so theme JSON serialization does not emit it.
+    /// </summary>
+    public bool ContinuousEnabled() => Enabled;
+
+    /// <summary>
+    /// Advances a continuous-motion clock (<paramref name="clock"/> seconds) by <paramref name="deltaSeconds"/> while
+    /// <see cref="ContinuousEnabled"/>; returns 0 when motion is off (the clock rests at the off-state's phase). NaN / negative deltas do not
+    /// advance it.
+    /// </summary>
+    public float AdvanceContinuous(float clock, float deltaSeconds)
+    {
+        if (!ContinuousEnabled())
+        {
+            return 0f;
+        }
+        return deltaSeconds > 0f && float.IsFinite(deltaSeconds) ? clock + deltaSeconds : clock;
+    }
+
+    /// <summary>
+    /// A literal functional duration (STYLE-GUIDE 12 deviations: hotbar popup fades, machine gauge smoothing) gated like the tokens:
+    /// <paramref name="seconds"/> (at least 0) while motion is on, 0 (snap) when it is off.
+    /// </summary>
+    public float Gate(float seconds) => Enabled && seconds > 0f ? seconds : 0f;
+
     public float Seconds(UixDuration duration)
     {
         if (!Enabled)

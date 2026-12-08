@@ -168,7 +168,7 @@ public class UixMainMenuStylesTests
         Assert.Equal(C.Text, s.Active.TextColor);
         Assert.Equal(1f, s.Active.OffsetY);
 
-        Assert.Equal(s.Normal with { Opacity = 0.5f }, s.Disabled);
+        Assert.Equal(s.Normal with { Opacity = 0.6f }, s.Disabled); // CO-04: muted icon at DisabledMutedOpacity
         Assert.NotEqual(s.Normal, s.Hover);
         Assert.NotEqual(s.Hover, s.Active);
     }

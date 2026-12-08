@@ -115,6 +115,39 @@ public static class UixDataStyles
     /// <summary>Hovered list row: raised surface at 70%.</summary>
     public static UixColor ItemHover(UixColorTokens c) => Fade((c ?? throw new ArgumentNullException(nameof(c))).SurfaceRaised, 0.7f);
 
+    /// <summary>Style class of a list row's interaction wash (<see cref="ListRow"/>), audit ST-01.</summary>
+    public const string ListRowClass = "list.row";
+
+    /// <summary>Style class of a table body row's interaction wash (<see cref="TableRow"/>), audit ST-01.</summary>
+    public const string TableRowClass = "table.row";
+
+    /// <summary>
+    /// <c>list.row</c>: no wash at rest, hover <see cref="ItemHover"/>, pressed that wash darkened 20 % with the row 1 px down
+    /// (<see cref="UixItemStates.Pressed"/>); radius sm; disabled rows fade to 50 % (title text, STYLE-GUIDE 4.4 OK). The selected
+    /// row's primary wash and accent stay on top (<see cref="ItemSelected"/>).
+    /// </summary>
+    public static UixStateStyles ListRow(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        UixColor hover = ItemHover(theme.Colors);
+        UixVisual normal = new UixVisual { Radius = theme.Radii.Sm, TextColor = theme.Colors.Text }.WithFill(hover.WithAlpha(0f));
+        UixVisual hovered = normal.WithFill(hover);
+        return new UixStateStyles(normal, hovered, UixItemStates.Pressed(hovered), normal with { Opacity = UixSelectionStyles.DisabledOpacity });
+    }
+
+    /// <summary>
+    /// <c>table.row</c>: no wash at rest (zebra rows keep <see cref="Zebra"/> under it), hover <see cref="RowHover"/>, pressed that
+    /// wash darkened 20 % with the cells 1 px down (the row fill stays between its dividers); disabled 50 %.
+    /// </summary>
+    public static UixStateStyles TableRow(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        UixColor hover = RowHover(theme.Colors);
+        UixVisual normal = new UixVisual { TextColor = theme.Colors.Text }.WithFill(hover.WithAlpha(0f));
+        UixVisual hovered = normal.WithFill(hover);
+        return new UixStateStyles(normal, hovered, UixItemStates.Pressed(hovered), normal with { Opacity = UixSelectionStyles.DisabledOpacity });
+    }
+
     /// <summary>Selected list / table row: primary at 16% (plus the 3px primary accent on lists).</summary>
     public static UixColor ItemSelected(UixColorTokens c) => Fade((c ?? throw new ArgumentNullException(nameof(c))).Primary, 0.16f);
 

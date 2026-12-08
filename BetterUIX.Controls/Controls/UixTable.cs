@@ -36,6 +36,7 @@ public class UixTable : UixElement
     private readonly UixInlineBadge[][] cellBadges;
     private readonly AnimatedValue<float>[] headerHover;
     private readonly AnimatedValue<float>[] rowHover;
+    private readonly AnimatedValue<float>[] rowPress;
     private readonly AnimatedValue<float>[] rowSelected;
     private readonly UixIconTexture unsortedIcon;
     private readonly UixIconTexture ascendingIcon;
@@ -67,6 +68,7 @@ public class UixTable : UixElement
         cellBadges = this.rows.Select(r => r.Select(_ => new UixInlineBadge(capi)).ToArray()).ToArray();
         headerHover = this.columns.Select(_ => AnimatedValue.Float(0f)).ToArray();
         rowHover = this.rows.Select(_ => AnimatedValue.Float(0f)).ToArray();
+        rowPress = this.rows.Select(_ => AnimatedValue.Float(0f)).ToArray();
         rowSelected = this.rows.Select(_ => AnimatedValue.Float(0f)).ToArray();
         unsortedIcon = new UixIconTexture(capi);
         ascendingIcon = new UixIconTexture(capi);
@@ -378,11 +380,14 @@ public class UixTable : UixElement
         (int hoverHeader, int hoverRow) = Enabled && Interaction.IsHovered ? HitTest(api.Input.MouseX, api.Input.MouseY) : (-1, -1);
 
         // Rows (drawn before the header strip so nothing overlaps it).
+        UixStateStyles rowStyles = UixStyleRegistry.Resolve(UixDataStyles.TableRowClass, theme);
         for (int d = 0; d < order.Length; d++)
         {
             int r = order[d];
             rowHover[r].AnimateTo(d == hoverRow ? 1f : 0f, motion.Seconds(UixDuration.Fast), standard);
             rowHover[r].Update(deltaTime);
+            rowPress[r].AnimateTo(UixItemStates.PressTarget(d, pressedRow, hoverRow), motion.Seconds(UixDuration.Fast), standard);
+            rowPress[r].Update(deltaTime);
             rowSelected[r].AnimateTo(r == selectedRow ? 1f : 0f, motion.Seconds(UixDuration.Fast), standard);
             rowSelected[r].Update(deltaTime);
             float top = y0 + headerH + d * rowH;
@@ -390,15 +395,23 @@ public class UixTable : UixElement
             var rowRect = new UixRect(x0, top, innerWidth, rowH);
             UixCornerRadii radii = lastRow ? new UixCornerRadii(0f, 0f, innerRadius, innerRadius) : UixCornerRadii.All(0f);
             UixColor fill = Zebra && d % 2 == 1 ? UixDataStyles.Zebra(c) : UixColor.Transparent;
+            // ST-01: table.row (hover wash over the zebra, then the selection, then the pressed wash; the cells move 1 px down).
+            UixColor hoverWash = rowStyles.Hover.FillFrom;
             float h = rowHover[r].Value;
             if (h > 0.001f)
             {
-                fill = UixColor.Lerp(fill.A > 0f ? fill : UixDataStyles.RowHover(c).WithAlpha(0f), UixDataStyles.RowHover(c), h);
+                fill = UixColor.Lerp(fill.A > 0f ? fill : hoverWash.WithAlpha(0f), hoverWash, h);
             }
             float s = rowSelected[r].Value;
             if (s > 0.001f)
             {
                 fill = UixColor.Lerp(fill.A > 0f ? fill : UixDataStyles.ItemSelected(c).WithAlpha(0f), UixDataStyles.ItemSelected(c), s);
+            }
+            float p = Math.Clamp(rowPress[r].Value, 0f, 1f);
+            if (p > 0.001f)
+            {
+                UixColor pressedWash = rowStyles.Active.FillFrom;
+                fill = UixColor.Lerp(fill.A > 0f ? fill : pressedWash.WithAlpha(0f), pressedWash, p);
             }
             if (fill.A > 0.001f)
             {
@@ -410,7 +423,7 @@ public class UixTable : UixElement
                     with { Opacity = opacity }, ZDepth);
             }
 
-            float cy = top + rowH * 0.5f;
+            float cy = top + rowH * 0.5f + UixPixel.RoundHalfUp(rowStyles.Active.OffsetY * p * scale);
             for (int i = 0; i < columns.Length; i++)
             {
                 RenderCell(runtime, rows[r][i], r, i, x0 + lefts[i] * scale, widths[i] * scale, cy, padX, opacity);

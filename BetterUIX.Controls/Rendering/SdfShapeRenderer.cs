@@ -77,7 +77,7 @@ public sealed class SdfShapeRenderer : IDisposable
     /// </summary>
     /// <param name="style">Geometry and paint, in render pixels.</param>
     /// <param name="z">Ortho depth, same convention as <c>Render2DTexture</c> (GUI elements use 50).</param>
-    public void Draw(in UixShapeStyle style, float z = 50f)
+    public void Draw(in UixShapeStyle style, float z = Core.UixZ.Base)
     {
         if (disposed || style.IsInvisible)
         {

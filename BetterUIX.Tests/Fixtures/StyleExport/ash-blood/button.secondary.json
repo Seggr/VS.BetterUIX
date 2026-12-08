@@ -1,0 +1,128 @@
+{
+  "format": "betteruix-style",
+  "version": 1,
+  "name": "button.secondary",
+  "states": {
+    "normal": {
+      "fill": "secondary",
+      "gradient-angle": 180,
+      "border-color": "alpha(border, 0.6)",
+      "border-width": 1,
+      "text-color": "on-secondary",
+      "radius": "md",
+      "elevation": 1,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "hover": {
+      "fill": "lighten(secondary, 0.08)",
+      "gradient-angle": 180,
+      "border-color": "alpha(border, 0.6)",
+      "border-width": 1,
+      "text-color": "on-secondary",
+      "radius": "md",
+      "elevation": 1,
+      "offset-y": 0,
+      "opacity": 1
+    },
+    "active": {
+      "fill": "darken(secondary, 0.15)",
+      "gradient-angle": 180,
+      "border-color": "alpha(border, 0.6)",
+      "border-width": 1,
+      "text-color": "on-secondary",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 1,
+      "opacity": 1
+    },
+    "disabled": {
+      "fill": "secondary",
+      "gradient-angle": 180,
+      "border-color": "alpha(border, 0.6)",
+      "border-width": 1,
+      "text-color": "on-secondary",
+      "radius": "md",
+      "elevation": 0,
+      "offset-y": 0,
+      "opacity": 0.5
+    }
+  },
+  "report": [
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "border-color",
+      "kind": "info",
+      "message": "\"alpha(border, 0.6)\" derived from the theme token border"
+    },
+    {
+      "states": [
+        "normal",
+        "hover",
+        "active",
+        "disabled"
+      ],
+      "property": "text-color",
+      "kind": "info",
+      "message": "\"on-secondary\" has the same value as text in this theme; picked by the element's class / data hint, check it is the intended token"
+    },
+    {
+      "states": [
+        "hover"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"lighten(secondary, 0.08)\" derived from the theme token secondary"
+    },
+    {
+      "states": [
+        "hover"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"lighten(secondary, 0.08)\" derived from the theme token secondary"
+    },
+    {
+      "states": [
+        "active"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"darken(secondary, 0.15)\" derived from the theme token secondary"
+    },
+    {
+      "states": [
+        "active"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"darken(secondary, 0.15)\" derived from the theme token secondary"
+    },
+    {
+      "states": [
+        "hover"
+      ],
+      "property": "fill",
+      "kind": "info",
+      "message": "\"lighten(secondary, 0.08)\" shades the normal fill in one fixed direction in every theme; built-in classes may pick lighten or darken per theme (UixButtonStyles.HoverDarkens: the primary hover darkens in the dark preset, lightens in others), so check this state under other presets"
+    },
+    {
+      "states": [
+        "active"
+      ],
+      "property": "fill",
+      "kind": "info",
+      "message": "\"darken(secondary, 0.15)\" shades the normal fill in one fixed direction in every theme; built-in classes may pick lighten or darken per theme (UixButtonStyles.HoverDarkens: the primary hover darkens in the dark preset, lightens in others), so check this state under other presets"
+    }
+  ],
+  "source": {
+    "element": "button.uix-btn.uix-btn--secondary.uix-btn--md",
+    "theme": "ash-blood",
+    "exported": "2026-12-08T08:07:05.545Z"
+  }
+}

@@ -471,6 +471,67 @@ public class UixMapSidebarLayoutTests
         }
         Assert.Equal(NoHit, UixMapSidebarLayout.HitTest(width / 2, UixMapSidebarLayout.RowsHeight(count, false) - 1, width, count, false));
     }
+
+    // ---------- NextFocus (audit ST-04) ----------
+
+    [Theory]
+    [InlineData(NoHit, 3, false, false, HeaderHit)] // entering forward: the header
+    [InlineData(NoHit, 3, false, true, 2)]          // entering backward: the last row
+    [InlineData(HeaderHit, 3, false, false, 0)]     // header -> first row
+    [InlineData(2, 3, false, false, NoHit)]         // last row -> leave
+    [InlineData(HeaderHit, 3, true, false, NoHit)]  // collapsed: the header is the only stop
+    [InlineData(0, 3, false, true, HeaderHit)]      // first row back -> header
+    [InlineData(HeaderHit, 3, false, true, NoHit)]  // header back -> leave
+    [InlineData(1, 3, false, false, 2)]
+    [InlineData(2, 3, false, true, 1)]
+    [InlineData(NoHit, 3, true, true, HeaderHit)]   // collapsed, entering backward: the header
+    [InlineData(NoHit, 0, false, true, HeaderHit)]  // no rows: the header
+    [InlineData(HeaderHit, 0, false, false, NoHit)]
+    public void NextFocus_Steps(int current, int count, bool collapsed, bool backward, int expected)
+    {
+        Assert.Equal(expected, UixMapSidebarLayout.NextFocus(current, count, collapsed, backward));
+    }
+
+    [Fact]
+    public void NextFocus_LiteralValues()
+    {
+        Assert.Equal(-1, UixMapSidebarLayout.NextFocus(-2, 3, false, false));
+        Assert.Equal(2, UixMapSidebarLayout.NextFocus(-2, 3, false, true));
+        Assert.Equal(0, UixMapSidebarLayout.NextFocus(-1, 3, false, false));
+        Assert.Equal(-2, UixMapSidebarLayout.NextFocus(2, 3, false, false));
+        Assert.Equal(-2, UixMapSidebarLayout.NextFocus(-1, 3, true, false));
+        Assert.Equal(-1, UixMapSidebarLayout.NextFocus(0, 3, false, true));
+        Assert.Equal(-2, UixMapSidebarLayout.NextFocus(-1, 3, false, true));
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, false)]
+    [InlineData(3, false)]
+    [InlineData(7, false)]
+    [InlineData(5, true)]
+    public void NextFocus_CyclingTab_VisitsHeaderThenEveryRowOnceThenLeaves(int count, bool collapsed)
+    {
+        foreach (bool backward in new[] { false, true })
+        {
+            var visited = new List<int>();
+            int stop = UixMapSidebarLayout.NextFocus(NoHit, count, collapsed, backward);
+            for (int guard = 0; stop != NoHit && guard < count + 5; guard++)
+            {
+                visited.Add(stop);
+                stop = UixMapSidebarLayout.NextFocus(stop, count, collapsed, backward);
+            }
+            Assert.Equal(NoHit, stop);
+            int rows = collapsed ? 0 : count;
+            var expected = new List<int> { HeaderHit };
+            expected.AddRange(Enumerable.Range(0, rows));
+            if (backward)
+            {
+                expected.Reverse();
+            }
+            Assert.Equal(expected, visited);
+        }
+    }
 }
 
 public class UixOreFilterOptionsTests

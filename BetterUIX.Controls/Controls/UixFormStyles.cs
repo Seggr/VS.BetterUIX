@@ -149,6 +149,12 @@ public static class UixFormStyles
     /// <summary>Opacity of disabled form controls (whole control, label included).</summary>
     public const float DisabledOpacity = 0.5f;
 
+    /// <summary>
+    /// Opacity of disabled <c>text-muted</c> text (STYLE-GUIDE 4.4, App. A D7, audit CO-04): muted text at <see cref="DisabledOpacity"/>
+    /// .5 measures 2.59:1 on Ash &amp; Blood; at .6 it reaches 3.15:1 (the 3:1 disabled floor).
+    /// </summary>
+    public const float DisabledMutedOpacity = 0.6f;
+
     /// <summary>Opacity of a disabled stepper / action inside an enabled field.</summary>
     public const float DisabledPartOpacity = 0.4f;
 
@@ -195,12 +201,12 @@ public static class UixFormStyles
         return UixStateStyles.Uniform(normal) with { Disabled = normal with { Opacity = DisabledOpacity } };
     }
 
-    /// <summary><c>label.muted</c>: text-muted, disabled fades to 50 %.</summary>
+    /// <summary><c>label.muted</c>: text-muted, disabled fades to <see cref="DisabledMutedOpacity"/> (60 %, CO-04).</summary>
     public static UixStateStyles LabelMuted(UixTheme theme)
     {
         ArgumentNullException.ThrowIfNull(theme);
         var normal = new UixVisual { TextColor = theme.Colors.TextMuted };
-        return UixStateStyles.Uniform(normal) with { Disabled = normal with { Opacity = DisabledOpacity } };
+        return UixStateStyles.Uniform(normal) with { Disabled = normal with { Opacity = DisabledMutedOpacity } };
     }
 
     /// <summary><c>label.danger</c>: <see cref="ErrorText"/>, disabled fades to 50 %.</summary>
@@ -213,8 +219,9 @@ public static class UixFormStyles
 
     /// <summary>
     /// Text field chrome (also input groups: search, number, text area): translucent well, hairline
-    /// border inside the shape, radius md, no shadow. Hover lightens the border; invalid uses the danger
-    /// border in every state; disabled fades to 50%.
+    /// border inside the shape, radius md, no shadow. Hover lightens the border; pressed (ST-01) keeps the hover border and darkens
+    /// the well 20 % without moving (the editor draws text and caret at the rest position); invalid uses the danger border in
+    /// every state; disabled fades to 50%.
     /// </summary>
     public static UixStateStyles Input(UixTheme theme, bool invalid)
     {
@@ -228,11 +235,15 @@ public static class UixFormStyles
             Radius = theme.Radii.Md,
         }.WithFill(WellFill(c));
         UixVisual hover = invalid ? normal : normal with { BorderColor = HoverBorder(c) };
+        UixVisual pressed = hover.WithFill(UixItemStates.PressedWash(WellFill(c)));
         UixVisual disabled = normal with { Opacity = DisabledOpacity };
-        return new UixStateStyles(normal, hover, hover, disabled);
+        return new UixStateStyles(normal, hover, pressed, disabled);
     }
 
-    /// <summary>Checkbox box: well + light border; hover (unchecked) shows the focus-ring colour; checked fills primary.</summary>
+    /// <summary>
+    /// Checkbox box: well + light border; hover (unchecked) shows the focus-ring colour; checked fills primary; pressed (ST-01)
+    /// darkens the fill 20 %, moves 1 px down, elevation 0 (<see cref="UixItemStates.Pressed"/>).
+    /// </summary>
     public static UixStateStyles Checkbox(UixTheme theme, bool isChecked)
         => Box(theme, isChecked, theme?.Radii.Sm ?? 0f, fillWhenChecked: true);
 
@@ -254,10 +265,13 @@ public static class UixFormStyles
         }.WithFill(isChecked && fillWhenChecked ? c.Primary : WellFill(c));
         UixVisual hover = isChecked ? normal : normal with { BorderColor = c.FocusRing };
         UixVisual disabled = normal with { Opacity = DisabledOpacity };
-        return new UixStateStyles(normal, hover, hover, disabled);
+        return new UixStateStyles(normal, hover, UixItemStates.Pressed(hover), disabled);
     }
 
-    /// <summary>Switch track: raised surface with a border, primary when on; hover lightens the border.</summary>
+    /// <summary>
+    /// Switch track: raised surface with a border, primary when on; hover lightens the border; pressed (ST-01) darkens the track
+    /// 20 % and moves it (and the thumb) 1 px down.
+    /// </summary>
     public static UixStateStyles Switch(UixTheme theme, bool isChecked)
     {
         ArgumentNullException.ThrowIfNull(theme);
@@ -271,7 +285,7 @@ public static class UixFormStyles
         }.WithFill(isChecked ? c.Primary : c.SurfaceRaised);
         UixVisual hover = normal with { BorderColor = ControlBorder(c) };
         UixVisual disabled = normal with { Opacity = DisabledOpacity };
-        return new UixStateStyles(normal, hover, hover, disabled);
+        return new UixStateStyles(normal, hover, UixItemStates.Pressed(hover), disabled);
     }
 
     /// <summary>Switch thumb colour: text colour when off, on-primary when on.</summary>

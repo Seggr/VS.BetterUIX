@@ -49,7 +49,7 @@ internal sealed class UixSlotGridRenderer : IDisposable
     /// costs O(visible slots) instead of O(all slots) (the creative inventory holds thousands).
     /// </summary>
     public bool Render(GuiElementItemSlotGridBase grid, ElementBounds[]? scissorBounds, int selectedSlotId, float deltaTime,
-        System.Func<ItemSlot, string?>? slotTag = null, UixIcon? slotTagIcon = null, int columns = 0)
+        System.Func<ItemSlot, string?>? slotTag = null, UixIcon? slotTagIcon = null, int columns = 0, float ownerZ = UixZ.Base)
     {
         UixRuntime? runtime = UixRuntime.Current;
         ElementBounds[]? slotBounds = grid.SlotBounds;
@@ -112,7 +112,7 @@ internal sealed class UixSlotGridRenderer : IDisposable
                 visual = UixSlotStyles.Tint(visual, tint, tintLayers.Resolve(UixSlotStyles.TintStateFor(state)));
             }
             var rect = new UixRect((float)bounds.renderX, (float)bounds.renderY, (float)bounds.OuterWidth, (float)bounds.OuterHeight);
-            runtime.Shapes.Draw(UixSlotStyles.ToShape(visual, rect, scale));
+            runtime.Shapes.Draw(UixSlotStyles.ToShape(visual, rect, scale), ownerZ);
 
             if ((slot.Itemstack is null || grid.AlwaysRenderIcon) && slot.BackgroundIcon is { } icon)
             {
@@ -135,7 +135,7 @@ internal sealed class UixSlotGridRenderer : IDisposable
             if (slot.DrawUnavailable && grid.crossedOutTexture is { } crossed)
             {
                 render.Render2DTexturePremultipliedAlpha(crossed.TextureId, (int)bounds.renderX, (int)bounds.renderY,
-                    crossed.Width, crossed.Height, 250f);
+                    crossed.Width, crossed.Height, UixZ.Tag(ownerZ));
             }
             if (index < quantities.Length && quantities[index] is { TextureId: not 0 } durability)
             {
@@ -143,17 +143,14 @@ internal sealed class UixSlotGridRenderer : IDisposable
             }
             if (slotTag is not null && slotTag(slot) is { Length: > 0 } tag)
             {
-                DrawTag(runtime, theme, bounds, tag, slotTagIcon, scale);
+                DrawTag(runtime, theme, bounds, tag, slotTagIcon, scale, UixZ.Tag(ownerZ));
             }
         }
         return true;
     }
 
-    /// <summary>Ortho depth of slot tags (above the items, like vanilla's "unavailable" cross).</summary>
-    private const float TagZ = 250f;
-
     /// <summary>A slot tag (<see cref="UixSlotTagLayout"/>, style classes <c>slot.tag</c> and <c>currency</c>); text textures cached per text.</summary>
-    private void DrawTag(UixRuntime runtime, UixTheme theme, ElementBounds bounds, string text, UixIcon? icon, float scale)
+    private void DrawTag(UixRuntime runtime, UixTheme theme, ElementBounds bounds, string text, UixIcon? icon, float scale, float tagZ)
     {
         int scaleKey = (int)Math.Round(scale * 100f);
         if (scaleKey != tagScaleKey)
@@ -181,12 +178,12 @@ internal sealed class UixSlotGridRenderer : IDisposable
         var slotRect = new UixRect((float)bounds.renderX, (float)bounds.renderY, (float)bounds.OuterWidth, (float)bounds.OuterHeight);
         UixSlotTagGeometry g = UixSlotTagLayout.Compute(slotRect, texture.Width, iconTexture is not null, scale);
         UixVisual v = UixStyleRegistry.Resolve(UixTradeStyles.SlotTagClass, theme).Normal;
-        runtime.Shapes.Draw(v.ToShapeStyle(g.Tag, theme, scale), TagZ);
-        texture.Render(g.TextX, g.CenterY - texture.Height / 2f, v.TextColor.MultiplyAlpha(v.Opacity), TagZ);
+        runtime.Shapes.Draw(v.ToShapeStyle(g.Tag, theme, scale), tagZ);
+        texture.Render(g.TextX, g.CenterY - texture.Height / 2f, v.TextColor.MultiplyAlpha(v.Opacity), tagZ);
         if (iconTexture is not null)
         {
             UixVisual currency = UixStyleRegistry.Resolve(UixTradeStyles.CurrencyClass, theme).Normal;
-            iconTexture.RenderCentered(g.IconCenterX, g.CenterY, currency.TextColor.MultiplyAlpha(currency.Opacity * v.Opacity), TagZ);
+            iconTexture.RenderCentered(g.IconCenterX, g.CenterY, currency.TextColor.MultiplyAlpha(currency.Opacity * v.Opacity), tagZ);
         }
     }
 

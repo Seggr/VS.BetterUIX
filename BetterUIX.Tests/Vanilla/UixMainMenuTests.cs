@@ -896,6 +896,69 @@ public class UixMainMenuLayoutTests
     {
         Assert.Throws<ArgumentNullException>(() => UixMainMenuLayout.MissingVanillaButtonKeys(null!));
     }
+
+    // ---------- StripKey (audit ST-02) ----------
+
+    private const int KeyTab = (int)Vintagestory.API.Client.GlKeys.Tab;
+
+    [Fact]
+    public void StripKey_Unfocused_TabWithoutShiftAndDialogFocus_Enters()
+    {
+        Assert.Equal(UixStripKey.Enter, UixMainMenuLayout.StripKey(KeyTab, shift: false, stripFocused: false, dialogHasFocus: false));
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void StripKey_Unfocused_ShiftTabOrDialogFocus_IsVanillas(bool shift, bool dialogHasFocus)
+    {
+        Assert.Equal(UixStripKey.None, UixMainMenuLayout.StripKey(KeyTab, shift, stripFocused: false, dialogHasFocus));
+    }
+
+    [Theory]
+    [InlineData(Vintagestory.API.Client.GlKeys.Left)]
+    [InlineData(Vintagestory.API.Client.GlKeys.Right)]
+    [InlineData(Vintagestory.API.Client.GlKeys.Enter)]
+    [InlineData(Vintagestory.API.Client.GlKeys.Space)]
+    [InlineData(Vintagestory.API.Client.GlKeys.Escape)]
+    public void StripKey_Unfocused_OtherKeys_AreVanillas(Vintagestory.API.Client.GlKeys key)
+    {
+        Assert.Equal(UixStripKey.None, UixMainMenuLayout.StripKey((int)key, false, stripFocused: false, dialogHasFocus: false));
+    }
+
+    [Theory]
+    [InlineData(Vintagestory.API.Client.GlKeys.Left, false, UixStripKey.Previous)]
+    [InlineData(Vintagestory.API.Client.GlKeys.Right, false, UixStripKey.Next)]
+    [InlineData(Vintagestory.API.Client.GlKeys.Enter, false, UixStripKey.Activate)]
+    [InlineData(Vintagestory.API.Client.GlKeys.KeypadEnter, false, UixStripKey.Activate)]
+    [InlineData(Vintagestory.API.Client.GlKeys.Space, false, UixStripKey.Activate)]
+    [InlineData(Vintagestory.API.Client.GlKeys.Tab, false, UixStripKey.Leave)]
+    [InlineData(Vintagestory.API.Client.GlKeys.Tab, true, UixStripKey.Leave)]
+    [InlineData(Vintagestory.API.Client.GlKeys.Escape, false, UixStripKey.Leave)] // leaves the strip (and stays vanilla's)
+    [InlineData(Vintagestory.API.Client.GlKeys.Up, false, UixStripKey.None)]
+    [InlineData(Vintagestory.API.Client.GlKeys.A, false, UixStripKey.None)]
+    public void StripKey_Focused(Vintagestory.API.Client.GlKeys key, bool shift, UixStripKey expected)
+    {
+        Assert.Equal(expected, UixMainMenuLayout.StripKey((int)key, shift, stripFocused: true, dialogHasFocus: false));
+    }
+
+    [Theory]
+    [InlineData(Vintagestory.API.Client.GlKeys.Left, false)]
+    [InlineData(Vintagestory.API.Client.GlKeys.Right, false)]
+    [InlineData(Vintagestory.API.Client.GlKeys.Enter, false)]
+    [InlineData(Vintagestory.API.Client.GlKeys.KeypadEnter, false)]
+    [InlineData(Vintagestory.API.Client.GlKeys.Space, false)]
+    [InlineData(Vintagestory.API.Client.GlKeys.Tab, false)]
+    [InlineData(Vintagestory.API.Client.GlKeys.Tab, true)]
+    [InlineData(Vintagestory.API.Client.GlKeys.Escape, false)]
+    [InlineData(Vintagestory.API.Client.GlKeys.Up, false)]
+    [InlineData(Vintagestory.API.Client.GlKeys.A, true)]
+    public void StripKey_FocusedWhileDialogElementFocused_EveryKeyLeaves(Vintagestory.API.Client.GlKeys key, bool shift)
+    {
+        // A focused dialog element (e.g. a text field the screen focused) gets every key: the strip gives up its focus.
+        Assert.Equal(UixStripKey.Leave, UixMainMenuLayout.StripKey((int)key, shift, stripFocused: true, dialogHasFocus: true));
+    }
 }
 
 /// <summary>

@@ -239,7 +239,7 @@ internal static partial class ModsCardPatch
         float ox = (int)b.absX;
         float oy = (int)b.absY;
         UixVisual well = UixStyleRegistry.Resolve(UixModsScreenStyles.CardIconClass, theme).Normal;
-        rt.Shapes.Draw(well.ToShapeStyle(Scaled(parts.Icon, ox, oy, s), theme, s), 50f);
+        rt.Shapes.Draw(well.ToShapeStyle(Scaled(parts.Icon, ox, oy, s), theme, s), UixZ.Base);
         if (paint.Menu.Count == 0)
         {
             return;
@@ -254,7 +254,7 @@ internal static partial class ModsCardPatch
         {
             UixStateStyles ghost = UixStyleRegistry.Resolve(UixButtonStyles.ClassName(UixButtonVariant.Ghost), theme);
             UixVisual v = UixVisual.Lerp(ghost.Normal, ghost.Hover, t);
-            rt.Shapes.Draw(v.ToShapeStyle(Scaled(parts.Menu, ox, oy, s), theme, s), 50f);
+            rt.Shapes.Draw(v.ToShapeStyle(Scaled(parts.Menu, ox, oy, s), theme, s), UixZ.Base);
         }
     }
 
@@ -278,7 +278,7 @@ internal static partial class ModsCardPatch
         {
             UixVisual hover = UixStyleRegistry.Resolve(UixModsScreenStyles.CardVersionClass, theme).Hover;
             UixVisual ring = (hover with { BorderColor = hover.BorderColor.MultiplyAlpha(t) }).WithFill(UixColor.Transparent);
-            rt.Shapes.Draw(ring.ToShapeStyle(Scaled(paint.VersionRect, (int)b.absX, (int)b.absY, s), theme, s), 50f);
+            rt.Shapes.Draw(ring.ToShapeStyle(Scaled(paint.VersionRect, (int)b.absX, (int)b.absY, s), theme, s), UixZ.Base);
         }
     }
 

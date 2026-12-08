@@ -205,9 +205,9 @@ test + `docs/MODDER-API.md` (if exposed) in one change.
 | `primary` bronze | Interaction and selection | Where other UIs use blue |
 | Category hues (nutrition etc.) | Need their own non-semantic tokens | Borrowing `danger` / `focus-ring` for categories is a known deviation |
 
-Known deviation: the registered `badge.count` (`UixFeedbackStyles`, `UixBadgeVariant.Count`) fills with `danger` +
-`on-danger` text for a plain count, which breaks the `danger` reservation; it moves to the neutral count look (§10.1) on
-touch. The nav count pill (`UixNavigationStyles.Count*`) already uses the neutral look.
+Resolved (audit CO-06, wave 5): the registered `badge.count` (`UixFeedbackStyles`, `UixBadgeVariant.Count`) uses the
+neutral count look (§10.1: `surface-raised`, `text-muted`, pad-x 6, min width 20) like the nav count pill
+(`UixNavigationStyles.Count*`); its 2 px cut-out ring is the `surface` colour.
 
 ### 4.2 Floors (MUST)
 
@@ -264,11 +264,15 @@ With element opacity `o`, parent `P`, fill `F`, label `L`: `Fd = over(F, P, o)`,
 | Plain `text` at opacity .5 | 4.14 | OK |
 
 Standard disabled opacities: element .5 (`UixFormStyles.DisabledOpacity`, `UixSelectionStyles.DisabledOpacity`), non-text
-parts .4 (`DisabledPartOpacity`); card .6 is a deviation. Any disabled **text** must still pass the formula.
+parts .4 (`DisabledPartOpacity`), disabled `text-muted` text .6 (`UixFormStyles.DisabledMutedOpacity`); card .6 is a
+deviation. Any disabled **text** must still pass the formula.
 
 Neutral disabled recipe for filled variants: fill `surface-raised`, label `text-muted`, elevation 0, no opacity fade
-(5.56:1 [C]). Approved (App. A D7), not implemented yet; until then new filled controls MUST NOT add more opacity-only disabled
-states.
+(5.56:1 [C]), `UixButtonStyles.NeutralDisabled` (App. A D7; implemented in wave 5, audit CO-04): the Disabled state of
+`button.primary` and `button.danger`. Muted text at `DisabledMutedOpacity` .6: `button.ghost` (and `button.close`),
+`nav.item`, `tabs.item`, `tabs.segment`, `label.muted` (toggle descriptions follow it while the control fades to .5).
+New filled controls MUST use the neutral recipe, never an opacity-only disabled state. Still at .5 with muted text (known
+deviations, on touch): list row subtitles (`list.row` Disabled), chips.
 
 ## 5. Materials, atmosphere and images
 
@@ -659,11 +663,11 @@ browser viewport.
 | Concept | Implementation | Rule |
 |---|---|---|
 | Visual states | `UixStateStyles` Normal / Hover / Active / Disabled | Every class defines all four |
-| Focus | Resolves to Normal + shared ring (`UixFocusRing`: width 2, `focus-ring`, follows chamfers, fades `fast`) | Keyboard focus only; never clipped by the parent. **Outset** (offset 2 outside the edge) by default; **inset** (drawn inside the item) for list rows, nav items and tabs, where neighbours or the scroll clip would cut an outset ring. The inset variant does not exist yet (`UixFocusRing` builds outset only; rule per App. A D23); until it ships, such items keep the outset ring and the clipping is a known deviation |
-| Pressed | Active MUST differ from Hover on every interactive element (darken + `OffsetY` +1, elevation 0) | Non-interactive cards may map Active = Normal |
+| Focus | Resolves to Normal + shared ring (`UixFocusRing`: width 2, `focus-ring`, follows chamfers, fades `fast`) | Keyboard focus only; never clipped by the parent. **Outset** (offset 2 outside the edge) by default; **inset** (drawn inside the item) for list rows, nav items and tabs, where neighbours or the scroll clip would cut an outset ring. The inset variant is `UixFocusRing.Inset` (App. A D23; wave 5), used by the Worlds tab strip and the map layer sidebar; the library's list rows, nav items and tabs still draw the outset ring (clipping there is a known deviation until they move to `Inset`) |
+| Pressed | Active MUST differ from Hover on every interactive element (darken + `OffsetY` +1, elevation 0; `UixItemStates.Pressed`: the hover wash darkened 20 %) | Non-interactive cards may map Active = Normal. Hit area: buttons and hover-lift cards also hit on the offset rect (PX-10); the item-press looks (checkbox, radio, switch, chip) hit-test on the rest rect (`UixElement.HitFollowsOffset` false). Composite controls resolve per-item classes (`tabs.item`, `tabs.segment`, `nav.item*`, `accordion.header`, `list.row`, `table.row`) through `UixItemStates.Blend` (Normal -> Hover by the item's hover, -> Active by its press, `fast`); underline tabs, accordion headers and table rows keep the wash in place and move the content. Text fields darken without moving (the editor draws text and caret). Known gaps (audit ST-01, on touch): choice grid / icon picker cells, menu-panel rows, stats-drawer toggle, Worlds tabs (switch on mouse-down), slider thumb (its drag emphasis is the press) |
 | Selected / checked / on / invalid | Separate classes (`chip.selected`, `checkbox.checked`, `toggle.on`, `input.invalid`) | Never a 5th state slot |
 | Transitions | Active `fast`, others `normal`, `easing-standard` (`UixElement`) | Via `AnimatedValue` / `Tween` / `UixEasing` |
-| Cairo-baked controls (main menu, no shader) | Bake one texture per state at compose | MUST also bake a focus-visible state (ring from `UixFocusRing` geometry) |
+| Cairo-baked controls (main menu, no shader) | Bake one texture per state at compose | MUST also bake a focus-visible state (ring from `UixFocusRing` geometry). Done (wave 5, ST-02): `MainMenuOrnateButton` (5th texture: chamfered ring in the palette's frame-light, Space activates like Enter), greeting close (Tab stop, Enter / Space). Focus-visible = focus gained without a pointer press. Vanilla's own `GuiElement.RenderFocusOverlay` (translucent white rectangle at z 800 after Tab) is hidden for elements that draw their own ring (`IUixFocusRingOwner`: every UixElement, themed `UixDropDown` / `UixNumberEditor`, main-menu ornate buttons and greeting close, the map layer sidebar) by `FocusOverlayPatch`, config key `HideVanillaFocusOverlay`; plain vanilla elements keep it |
 
 Recipes to reuse (`UixButtonStyles`): filled = 2-stop gradient lighten .08 / darken .06, elevation 1; hover shifts away
 from the label (`HoverDarkens`), elevation 2; active darkens, elevation 0, `OffsetY` +1; card hover lift `OffsetY` -2,
@@ -672,7 +676,7 @@ panels = `surface-raised` at 55 % alpha (`button.ghost`, `UixFormStyles`, `panel
 toward white.
 Neutral count pill (the target look for every plain count): 18 tall, min width 20, pad-x 6, radius h/2,
 `surface-raised`, `text-muted`, `xs` (`UixNavigationStyles.CountHeight` / `CountMinWidth` / `CountPaddingX`). The
-registered `badge.count` (danger fill, pad-x 5, overlay offset 7) is a different, deviating look (§4.1).
+registered `badge.count` uses it too (wave 5, CO-06; overlay offset 7, 2 px `surface` cut-out ring).
 
 Converting vanilla elements: the **castable subclass** pattern is the model: subclass the vanilla element, override drawing
 only, resolve every part through `UixStyleRegistry.Resolve(class)` per state, fall back to vanilla drawing on failure
@@ -773,24 +777,24 @@ minimum.
 ## 11. Layering and z-order
 
 Z MUST come from a named constant in this table (or `composer.zDepth` + a named offset); literal z in draw calls is banned
-in new code. Add new bands here.
+in new code. Add new bands here. Shared band constants live in `UixZ` (`Core/UixZ.cs`, audit LZ-01 / LZ-02, wave 5).
 
 | Band | z | Draw order | Who (symbol) |
 |---|---|---|---|
 | Backgrounds | owner | -0.1 | `UixCard`, `UixAlert`, `UixHudPanel`; text-field chrome -0.01 |
 | Main-menu buttons | 30 | | `MainMenuOrnateButton.HomeZ` |
-| Modal scrim | 40 | | `UixModal` backdrop, `MainMenuSettingsConfirm` scrim (both literal today: deviation; add a named const) |
-| Dialog content | composer `zDepth` (50 default) | 0 | `UixElement.ZDepth` |
-| HUD / menu base | 50 | | hotbar panel `UixHotbarHud.PanelZ`, nutrition bar `NutritionBarPatch` `Z`, main-menu credits (`MainMenuCredits`); literal 50 in machine gauge parts, Mods screen / mod manager draws and `UixIcon` default are deviations |
+| Modal scrim | 40 | | `UixZ.ModalScrim`: `UixModal` backdrop, `MainMenuSettingsConfirm` scrim |
+| Dialog content | composer `zDepth` (50 default) | 0 | `UixElement.ZDepth` (default `UixZ.Base`) |
+| HUD / menu base | 50 | | `UixZ.Base`: machine gauge parts, Mods screen / mod manager draws, the default z of `SdfShapeRenderer.Draw`, `UixTextTexture.Render`, `UixIconTexture.RenderCentered`; named locals: hotbar panel `UixHotbarHud.PanelZ`, nutrition bar `NutritionBarPatch` `Z`, main-menu credits (`MainMenuCredits`) |
 | Scroll view | owner | 5 | `UixScrollView`; popups and tooltips (10, 11) render outside its clip |
-| HUD overlays | 59-99 | | discovery 59, hotbar popup 60 (`UixHotbarHud.PopupZ`), toasts 60 (`UixToasts`), map sidebar 80 / 90 (`WorldMapSidebarPatch.PanelZ` / `ExtrasZ`), error toast ~99-100; discovery 59 and error toast 99 are literals in `HudReplacementPatch` (deviation) |
+| HUD overlays | 59-99 | | discovery 59 (`UixZ.Discovery`), hotbar popup 60 (`UixHotbarHud.PopupZ`), toasts 60 (`UixToasts`), map sidebar 80 / 90 (`WorldMapSidebarPatch.PanelZ` / `ExtrasZ`), error toast 99 (`UixZ.ErrorToast`) |
 | Vanilla scrollbars (tier B) | 200 + `zOffset` | | kept vanilla (DES-0012) |
-| Slot tags | 250 (absolute) | | `UixSlotGridRenderer` `TagZ`: absolute 250, not owner + 250 like the popup band (deviation: make it owner-relative) |
-| Popup layer | owner + 250 | 10 | `UixPopupElement` `PopupZOffset`, `UixPopups.LayerDrawOrder` |
-| Screen tooltips (menu, hotbar) | 300 | | `GuiScreenUixWorlds` / `WorldEditNewWorldView` `TipZ`, `UixHotbarHud.TooltipZ`; the slider value bubble (`UixSliderControl`, literal 300) collides with this band (deviation: give it a named const in the popup band) |
+| Slot tags | owner + 200 (250 at the base 50) | | `UixZ.Tag(ownerZ)` = grid `ZDepth` + `UixZ.SlotTagOffset` (`UixSlotGridRenderer`): tags and vanilla's "unavailable" cross; `UixItemSlotGrid(Excl).ZDepth` (default `UixZ.Base`) |
+| Popup layer | owner + 250 | 10 | `UixZ.Popup(ownerZ)` = owner + `UixZ.PopupOffset`: `UixPopupElement` panels, `UixPopups.LayerDrawOrder`, the slider value bubble (`UixSliderControl`, 300 at the base depth) |
+| Screen tooltips (menu, hotbar) | 300 | | `UixZ.ScreenTooltip`; named locals `GuiScreenUixWorlds` / `WorldEditNewWorldView` `TipZ`, `UixHotbarHud.TooltipZ` |
 | Dropdown list | 310 | | `UixDropDown` `ListZ` |
 | Tooltips | 350 | 11 | `UixTooltip.ZDepth`, `TooltipDrawOrder` |
-| Top HUD tooltips | 1000-2000 | | item tooltip card 1000 / 1000.5 (literals in `LegacyHudRestylePatch`: deviation), nutrition tooltip 2000 (`NutritionBarPatch.TooltipZ`, `UixNutritionBarRenderer`) |
+| Top HUD tooltips | 1000-2000 | | item tooltip card `UixZ.TopHudTooltip` 1000 / well `UixZ.TopHudTooltipInner` 1000.5 (`LegacyHudRestylePatch`), nutrition tooltip 2000 (`NutritionBarPatch.TooltipZ`, `UixNutritionBarRenderer`) |
 
 Private constants (`ListZ`, `TagZ`, `PanelZ`, the nutrition `Z`) count as named; they are listed here so the bands stay
 complete.
@@ -806,19 +810,23 @@ Modal stacking: one modal at a time, popups above it, hover suppressed beneath (
 | Literal seconds | Banned in new code; existing ones are deviations: hotbar popup .15 / .35 s (show 3.5 s timing is allowed), machine gauge smoothing .5 s (snap on jumps > 25 %), ingame error fade 250 ms (vanilla-matched) |
 | Decorative motion | Banned (§5.2) |
 
-**Continuous-motion exceptions** (functional "working / listening" signals). Each MUST stop when `motion.enabled = false`:
+**Continuous-motion exceptions** (functional "working / listening" signals). Each MUST stop when `motion.enabled = false`.
+One gate (audit MO-01, wave 5): `UixMotion.ContinuousEnabled()` and the clock `UixMotion.AdvanceContinuous` (rests at 0
+when off); the off-states are pure (`UixProgressLogic.SpinnerDegrees(s, animate)`, `IndeterminateSegment(s, animate)` /
+`IndeterminateStatic`, `ShimmerBand(s, animate)`):
 
 | Motion | Period | Off-state | Status |
 |---|---|---|---|
-| Spinner (`UixProgressLogic.SpinnerPeriod`) | 0.8 s per turn | Static ring segment | Verify |
-| Skeleton shimmer (`UixProgressLogic.ShimmerPeriod`, file `UixFeedbackLogic.cs`) | 1.6 s | Flat skeleton | Verify |
-| Indeterminate progress (`UixProgressLogic.IndeterminatePeriod`) | 1.4 s | Static partial bar | Verify |
+| Spinner (`UixProgressLogic.SpinnerPeriod`) | 0.8 s per turn | Static ring segment (0 degrees) | Gated (wave 5); in-game check pending |
+| Skeleton shimmer (`UixProgressLogic.ShimmerPeriod`, file `UixFeedbackLogic.cs`) | 1.6 s | Flat skeleton (no band) | Gated (wave 5); in-game check pending |
+| Indeterminate progress (`UixProgressLogic.IndeterminatePeriod`) | 1.4 s | Static 40 % bar at the track start | Gated (wave 5); in-game check pending |
 | Text caret blink, vanilla fields | vanilla | vanilla | Vanilla-owned |
-| Text caret blink, BetterUIX-drawn fields (`UixCaret.HalfPeriod` in `UixTextEditors.cs`) | .53 s half-period | Caret shown steadily | Allowed as a functional signal; verify the off-state |
+| Text caret blink, BetterUIX-drawn fields (`UixCaret.HalfPeriod` in `UixTextEditors.cs`) | .53 s half-period | Caret shown steadily | Allowed as a functional signal; gated (wave 5) |
 
-Not an exception: the hotkey-capture "breathe" pulse (`UixHotkeyInput`, 1.6 s) is banned; capture state is shown
-statically (focus ring + `primary` well edge + "press a key" text) (App. A D15). None of `UixHotbarLayout`,
-`UixMachineDialogLayout`, `UixHotkeyInput` check `motion.enabled` today: deviation to fix.
+Not an exception: the hotkey-capture "breathe" pulse is removed (wave 5, App. A D15): `UixHotkeyInput` shows the capture
+statically (focus ring while capturing + steady `primary` well edge + "Press a key" text; playground: no animation). The
+literal-seconds deviations obey the switch: `UixMotion.Gate(seconds)` snaps the machine gauge smoothing
+(`UixMachineGaugeElements`), `UixHotbarPopupTimer.MotionEnabled` snaps the hotbar popup fades (show time 3.5 s kept).
 
 ## 13. Registry of established things
 
@@ -857,10 +865,11 @@ restyles that class. Mod classes `{modid}:{name}` via `BetterUixApi.RegisterStyl
 | `UixFormStyles` (`Controls/UixFormStyles.cs`) | `input`, `input.invalid`, `checkbox`, `checkbox.checked`, `radio`, `radio.checked`, `switch`, `switch.checked`, `slider`, `label`, `label.muted` (secondary text: muted labels, alert / panel bodies, toggle descriptions), `label.danger` |
 | `UixNumberEditor` (`Controls/UixNumberEditor.cs`) | `input.stepper` |
 | `UixSelectionStyles` (`Controls/UixSelectionStyles.cs`) | `nav`, `popover` (popup lists, dropdown / context menus), `menu` (static list menu), `menu.context` (context-menu target area) |
-| `UixNavigationStyles` (`Controls/UixSelectionStyles.cs`) | `nav.item`, `nav.item.selected` (vertical tab / nav list items: vertical `UixTabs`, `UixNavList`, the Mods screen's profile list), `tabs.track`, `tabs.thumb` (pill tabs / segmented), `tabs.indicator` (underline / rail indicator: fill colour) |
+| `UixNavigationStyles` (`Controls/UixSelectionStyles.cs`) | `nav.item`, `nav.item.selected` (vertical tab / nav list items: vertical `UixTabs`, `UixNavList`, the Mods screen's profile list), `tabs.track`, `tabs.thumb` (pill tabs / segmented), `tabs.indicator` (underline / rail indicator: fill colour), `tabs.item` (underline tab: hover / pressed wash, text), `tabs.segment` (pill tab / segment: text, pressed wash), `accordion.header` (header hover / pressed wash and press offset) |
+| `UixDataStyles` (`Controls/UixDataStyles.cs`) | `list.row` (`UixList` row hover / pressed wash), `table.row` (`UixTable` body row hover / pressed wash) |
 | `UixModalStyles` (`Controls/UixModal.cs`) | `modal.scrim` (fill colour; the modal panel is `card` at elevation 4) |
 | `UixStatusBarStyles` (`Controls/UixStatusBarStyles.cs`) | `statusbar` (window status bar strip: top rule = border colour / width, muted text; ghost buttons on it) |
-| `UixFeedbackStyles` (`Controls/UixFeedbackStyles.cs`) | `badge.{primary,secondary,outline,info,success,warning,danger,count}` (`badge.count` = danger fill: §4.1 deviation), `alert.{info,success,warning,danger}`, `callout.{info,success,warning,danger}`, `chip`, `chip.selected`, `panel`, `tooltip`, `toast`, `progress.track`, `progress.bar.{info,success,warning,danger}`, `skeleton`, `skeleton.shimmer` (fill colour), `divider` (fill colour) |
+| `UixFeedbackStyles` (`Controls/UixFeedbackStyles.cs`) | `badge.{primary,secondary,outline,info,success,warning,danger,count}` (`badge.count` = the neutral count pill, CO-06), `alert.{info,success,warning,danger}`, `callout.{info,success,warning,danger}`, `chip`, `chip.selected`, `panel`, `tooltip`, `toast`, `progress.track`, `progress.bar.{info,success,warning,danger}`, `skeleton`, `skeleton.shimmer` (fill colour), `divider` (fill colour) |
 | `UixScrollbarStyles` (`Controls/UixScrollbarStyles.cs`) | `scrollbar.track`, `scrollbar.thumb` (every BetterUIX-drawn scrollbar; lanes `FullLane` 14 / `CompactLane` 10) |
 | `UixSlotStyles` (`Controls/UixSlotStyles.cs`) | `slot.tinted` |
 | `UixTradeStyles` (`Controls/UixTradeStyles.cs`) | `slot.tag`, `currency`, `auction.cell`, `auction.cell.selected`, `auction.cell.icon` |
@@ -888,20 +897,22 @@ Common reuse: menu/loading/pause buttons `button.ornate.adventure`; Worlds / wor
 pause `switch.checked`; mod manager (`UixModManagerLayout`, mockup `mm-c`) `nav.item*`, `statusbar`, `chip*`, `badge.*`,
 `button.*`, `checkbox*`.
 
-**Not registered yet (hard-coded looks, TODO-0178)**, convert before restyling: `UixDataStyles`
-(`Controls/UixDataStyles.cs`), `UixHotbarStyles` (`Controls/UixHotbarLayout.cs`), `UixNavigationStyles` remainder
-(underline/pill tabs, accordion, pagination), `UixFlatListStyles` (`Vanilla/UixFlatListLayout.cs`), `UixHudPanelStyles`,
-`UixStatbarStyles`, `UixItemTooltipStyles`, `UixKeyHintStyles` (all `Vanilla/UixHudRestyle.cs`), `UixLegacyStyles`
-(`Vanilla/UixLegacyRestyle.cs`). Also classless today: error toast and discovery banner (`UixHudRestyle`), the static
-crafting arrow / progress-arrow head (`UixMachineGaugeElements`, token lerps), stats-drawer toggle, map-sidebar checkbox.
+**Not registered yet (hard-coded looks, TODO-0178)**, convert before restyling: `UixDataStyles` remainder
+(`Controls/UixDataStyles.cs`: well, avatar, selected row, config rows, table header, icon cells), `UixHotbarStyles`
+(`Controls/UixHotbarLayout.cs`), `UixNavigationStyles` remainder (accordion frame, pagination), `UixFlatListStyles`
+(`Vanilla/UixFlatListLayout.cs`), `UixHudPanelStyles`, `UixStatbarStyles`, `UixItemTooltipStyles`, `UixKeyHintStyles` (all
+`Vanilla/UixHudRestyle.cs`), `UixLegacyStyles` (`Vanilla/UixLegacyRestyle.cs`). Also classless today: error toast and
+discovery banner (`UixHudRestyle`), the static crafting arrow / progress-arrow head (`UixMachineGaugeElements`, token lerps),
+stats-drawer toggle. The map-sidebar check boxes resolve `checkbox` / `checkbox.checked` (wave 5, ST-04).
 
 Library looks still drawn through helper methods, not registered classes (not overridable by style JSON; same TODO):
 `RaisedSurface` uses outside the registered popover / menu / tabs classes, menu-row highlight (`ItemHighlight`), spinner
-(`UixProgress`), item-tooltip card (`UixItemTooltipStyles`, listed above), underline-tab hover fill, accordion frame,
+(`UixProgress`), item-tooltip card (`UixItemTooltipStyles`, listed above), accordion frame,
 pagination stepper, slider range parts (`UixSlider`), hotkey caps / capture well (`UixHotkeyInput`). Proposed class names
 when converted: `menu.item`, `slider.range`, `accordion`, `stepper.*`, `hotkey.cap`. Converted in wave 3 (audit CL-01):
 `tooltip`, `toast`, `progress.*`, `skeleton*`, `divider`, `popover`, `menu`, `menu.context`, `tabs.*`, `modal.scrim`
-(the modal shell is `card`; multi-select chips resolve `chip`; scroll-view thumbs `scrollbar.*`).
+(the modal shell is `card`; multi-select chips resolve `chip`; scroll-view thumbs `scrollbar.*`). Converted in wave 5
+(audit ST-01): `tabs.item` (underline-tab hover fill), `tabs.segment`, `accordion.header`, `list.row`, `table.row`.
 
 ### 13.3 Config (`%APPDATA%/VintagestoryData/ModConfig/`)
 
@@ -925,7 +936,12 @@ when converted: `menu.item`, `slider.range`, `accordion`, `stepper.*`, `hotkey.c
   `ReplaceMainMenuSettings`, `ReplaceIngameError`, `ReplaceIngameDiscovery`.
 - **Restyle** (tier B / screens): `RestyleBetterModsScreen`, `RestyleLoadingScreens`, `RestylePauseMenu`,
   `RestyleScrollbars`, `RestyleSlotTints`, `RestyleInsets`, `RestyleSwitches`, `RestyleDialogBackgrounds`,
-  `RestyleGameOverlays`, `RestyleStatbars`, `RestyleItemTooltips`, `RestyleKeyHints`.
+  `RestyleGameOverlays`, `RestyleStatbars`, `RestyleItemTooltips`, `RestyleKeyHints`, `HideVanillaFocusOverlay` (restyle
+  group: hides vanilla's Tab focus overlay for `IUixFocusRingOwner` elements, §10.1; one reference-counted prefix shared by both
+  hosts, `FocusOverlayPatch.Acquire` / `Release`, removed by its own patch method only).
+- When keys apply: like every key, the file is read when a host starts: the in-game host at client session start (a change applies
+  on the next world join) and the main-menu host when it activates (once per game run: a change applies after a game restart).
+  There is no live re-read; `HideVanillaFocusOverlay` follows the same rule.
 - **Feature toggles**: `RouteEscapeToPopups`, `ShowNutritionBar`, `MergeEnvironmentPanel`, `CustomizePlaystyleAsDialog`;
   modder API group (`ModApiKeys`): `AllowModToasts` (off = toasts from other mods via the API / event bus are
   suppressed). Groups `HudKeys` / `ModApiKeys` report missing keys
@@ -981,6 +997,10 @@ when converted: `menu.item`, `slider.range`, `accordion`, `stepper.*`, `hotkey.c
 - Vanilla helpers (Controls): `UixDialogShellLayout`, `UixBoundsPlacement`, `UixComposeFallback`, `UixVtmlColors`,
   `UixDialogSizeMemory`, `UixLegacyScrollbarLayout`, `UixNavItemLayout`, `UixScrollLogic`.
 - Text fit (Controls): `UixTextFit` / `UixFittedText` (§6 one policy), `UixChipLayout.ShareWidths` (chip rows).
+- States, motion, z (wave 5): `UixItemStates` (per-item hover / pressed of composite controls, §10.1), `UixFocusRing.Inset`
+  (D23), `UixMotion.ContinuousEnabled` / `AdvanceContinuous` / `Gate` (§12), `UixZ` (§11 band constants, `Tag` / `Popup`),
+  `IUixFocusRingOwner` + `FocusOverlayPatch` (vanilla focus overlay hidden for our rings, key `HideVanillaFocusOverlay`),
+  `UixButtonStyles.NeutralDisabled` / `UixFormStyles.DisabledMutedOpacity` (§4.4).
 - Harmony (`BetterUIX/Vanilla/`): `VanillaUiHost` (`HarmonyId = "betteruix.vanilla"`, `TryPatch` / `TryPatchMany`);
   `VanillaUiPatching` (early menu load); tier C kit `VanillaDialogPatchKit` (`IsExact`, `TrySetAside`);
   `UixThemedDialogTitleBar`, `TitleBarTitleTooltip`, `DialogSizeStore`.

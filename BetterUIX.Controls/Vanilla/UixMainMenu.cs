@@ -7,6 +7,7 @@ using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Theme;
+using Vintagestory.API.Client;
 
 namespace BetterUIX.Controls.Vanilla;
 
@@ -377,6 +378,33 @@ public static class UixMainMenuLayout
         }
         return -1;
     }
+
+    /// <summary>
+    /// What a key does on the Worlds tab strip (audit ST-02, STYLE-GUIDE 10.2). Unfocused strip: the first Tab (no Shift) while nothing in
+    /// the screen's dialog has focus enters it (the strip comes first in reading order); anything else is vanilla's. Focused strip:
+    /// Left / Right move the focus, Enter / keypad Enter / Space open the focused tab, Tab / Shift+Tab leave to vanilla's focus order,
+    /// Escape leaves too (and stays vanilla's); every other key is vanilla's. A focused strip whose dialog also holds a focused element
+    /// (e.g. a text field focused by the screen) gives every key up: <see cref="UixStripKey.Leave"/>, so the key reaches that element.
+    /// </summary>
+    public static UixStripKey StripKey(int keyCode, bool shift, bool stripFocused, bool dialogHasFocus)
+    {
+        if (!stripFocused)
+        {
+            return keyCode == (int)GlKeys.Tab && !shift && !dialogHasFocus ? UixStripKey.Enter : UixStripKey.None;
+        }
+        if (dialogHasFocus)
+        {
+            return UixStripKey.Leave;
+        }
+        return keyCode switch
+        {
+            (int)GlKeys.Left => UixStripKey.Previous,
+            (int)GlKeys.Right => UixStripKey.Next,
+            (int)GlKeys.Enter or (int)GlKeys.KeypadEnter or (int)GlKeys.Space => UixStripKey.Activate,
+            (int)GlKeys.Tab or (int)GlKeys.Escape => UixStripKey.Leave,
+            _ => UixStripKey.None,
+        };
+    }
 }
 
 /// <summary>
@@ -547,6 +575,28 @@ public static class UixMainMenuScreenLayout
     private static float Finite(float value) => float.IsFinite(value) && value > 0f ? value : 0f;
 }
 
+/// <summary>The Worlds tab strip's reaction to a key (<see cref="UixMainMenuLayout.StripKey"/>).</summary>
+public enum UixStripKey
+{
+    /// <summary>Not the strip's key: vanilla handles it.</summary>
+    None,
+
+    /// <summary>Focus the strip (on the shown screen's tab).</summary>
+    Enter,
+
+    /// <summary>Move the focus to the previous tab (wrapping).</summary>
+    Previous,
+
+    /// <summary>Move the focus to the next tab (wrapping).</summary>
+    Next,
+
+    /// <summary>Open the focused tab's screen.</summary>
+    Activate,
+
+    /// <summary>Clear the strip focus and let the key through to vanilla (Tab continues into the dialog; Escape, dialog focus).</summary>
+    Leave,
+}
+
 /// <summary>
 /// The main menu welcome screen's style classes (<see cref="UixStyleRegistry"/>; a <c>betteruix-styles</c> document can restyle them):
 /// <c>mainmenu.credits.name</c> / <c>mainmenu.credits.heading</c> (text colours of the scrolling credits; <see cref="UixVisual.Opacity"/>
@@ -642,7 +692,7 @@ public static class UixMainMenuStyles
     /// <summary>
     /// The greeting box's close button: the shared close recipe (<see cref="UixCloseButtonStyles.Close"/>, STYLE-GUIDE 10.7, D8): no fill
     /// and the muted text colour for the "x" at rest; hover the raised surface with the text colour (never danger); pressed the raised
-    /// surface darkened 20 % and 1 px down; disabled 50 %; radius md. Drawn as the compact 20 square, hit padded to 24.
+    /// surface darkened 20 % and 1 px down; disabled 60 % (CO-04); radius md. Drawn as the compact 20 square, hit padded to 24.
     /// </summary>
     public static UixStateStyles GreetingClose(UixTheme theme)
     {

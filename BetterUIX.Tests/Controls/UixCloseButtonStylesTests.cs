@@ -89,10 +89,12 @@ public class UixCloseButtonStylesTests
     }
 
     [Fact]
-    public void Close_Disabled_NormalAtHalfOpacity()
+    public void Close_Disabled_NormalAtMutedDisabledOpacity()
     {
+        // CO-04 (STYLE-GUIDE 4.4): the muted icon needs .6 to keep 3:1.
         UixStateStyles s = UixCloseButtonStyles.Close(Theme);
-        Assert.Equal(s.Normal with { Opacity = 0.5f }, s.Disabled);
+        Assert.Equal(s.Normal with { Opacity = UixFormStyles.DisabledMutedOpacity }, s.Disabled);
+        Assert.Equal(0.6f, s.Disabled.Opacity);
     }
 
     [Theory]

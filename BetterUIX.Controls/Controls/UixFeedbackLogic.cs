@@ -392,8 +392,21 @@ public static class UixProgressLogic
         return end > start ? (start, end) : (start, start);
     }
 
+    /// <summary>
+    /// The indeterminate bar's static off-state when continuous motion is off (STYLE-GUIDE 12, MO-01): a still 40 % bar at the track's
+    /// start (the playground's motion-off rule leaves the bar at its base position).
+    /// </summary>
+    public static (float Start, float End) IndeterminateStatic => (0f, IndeterminateLength);
+
+    /// <summary><see cref="IndeterminateSegment(float)"/> while <paramref name="animate"/>, else <see cref="IndeterminateStatic"/>.</summary>
+    public static (float Start, float End) IndeterminateSegment(float seconds, bool animate)
+        => animate ? IndeterminateSegment(seconds) : IndeterminateStatic;
+
     /// <summary>Spinner rotation in degrees (0..360) at <paramref name="seconds"/>.</summary>
     public static float SpinnerDegrees(float seconds) => 360f * Phase(seconds, SpinnerPeriod);
+
+    /// <summary><see cref="SpinnerDegrees(float)"/> while <paramref name="animate"/>, else 0 (the static ring segment, MO-01).</summary>
+    public static float SpinnerDegrees(float seconds, bool animate) => animate ? SpinnerDegrees(seconds) : 0f;
 
     /// <summary>
     /// The shimmer band at <paramref name="seconds"/>, as fractions of the skeleton width (may lie partly
@@ -406,4 +419,10 @@ public static class UixProgressLogic
         float start = -ShimmerWidth + (1f + ShimmerWidth) * e;
         return (start, start + ShimmerWidth);
     }
+
+    /// <summary>
+    /// <see cref="ShimmerBand(float)"/> while <paramref name="animate"/>, else null: the flat skeleton, no band (the static off-state,
+    /// STYLE-GUIDE 12, MO-01).
+    /// </summary>
+    public static (float Start, float End)? ShimmerBand(float seconds, bool animate) => animate ? ShimmerBand(seconds) : null;
 }

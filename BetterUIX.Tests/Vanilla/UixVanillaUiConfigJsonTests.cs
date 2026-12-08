@@ -894,7 +894,7 @@ public class UixVanillaUiConfigJsonTests
     private static readonly string[] RestyleNames =
         {
             "RestyleScrollbars", "RestyleSlotTints", "RestyleInsets", "RestyleSwitches", "RestyleDialogBackgrounds", "RestyleGameOverlays",
-            "RestyleStatbars", "RestyleItemTooltips", "RestyleKeyHints",
+            "RestyleStatbars", "RestyleItemTooltips", "RestyleKeyHints", "HideVanillaFocusOverlay",
         };
 
     private static readonly UixVanillaUiConfig RestyleOff = new()
@@ -908,6 +908,7 @@ public class UixVanillaUiConfigJsonTests
         RestyleStatbars = false,
         RestyleItemTooltips = false,
         RestyleKeyHints = false,
+        HideVanillaFocusOverlay = false,
     };
 
     /// <summary>
@@ -946,6 +947,7 @@ public class UixVanillaUiConfigJsonTests
         "RestyleStatbars" => c with { RestyleStatbars = value },
         "RestyleItemTooltips" => c with { RestyleItemTooltips = value },
         "RestyleKeyHints" => c with { RestyleKeyHints = value },
+        "HideVanillaFocusOverlay" => c with { HideVanillaFocusOverlay = value },
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, null),
     };
 
@@ -1413,5 +1415,56 @@ public class UixVanillaUiConfigJsonTests
             Assert.True(text.IndexOf($"\"{restyle}\"", StringComparison.Ordinal) > death, $"{restyle} before ReplaceDeathScreen:\n{text}");
         }
         Assert.Equal(config, UixVanillaUiConfigJson.Parse(text).Config);
+    }
+
+    // ---------- HideVanillaFocusOverlay (wave 5 review) ----------
+
+    [Fact]
+    public void HideVanillaFocusOverlay_DefaultTrue_KeyIsLastRestyleKey()
+    {
+        Assert.True(UixVanillaUiConfig.Default.HideVanillaFocusOverlay);
+        Assert.True(new UixVanillaUiConfig().HideVanillaFocusOverlay);
+        Assert.Equal(nameof(UixVanillaUiConfig.HideVanillaFocusOverlay), UixVanillaUiConfigJson.HideVanillaFocusOverlayKey);
+        IReadOnlyList<string> keys = UixVanillaUiConfigJson.RestyleKeys;
+        Assert.Equal("RestyleKeyHints", keys[keys.Count - 2]);
+        Assert.Equal("HideVanillaFocusOverlay", keys[keys.Count - 1]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void HideVanillaFocusOverlay_SerializeParse_RoundTrips(bool value)
+    {
+        UixVanillaUiConfig config = UixVanillaUiConfig.Default with { HideVanillaFocusOverlay = value };
+        string text = UixVanillaUiConfigJson.Serialize(config);
+        Assert.Contains($"\"HideVanillaFocusOverlay\": {(value ? "true" : "false")}", text);
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(text);
+        Assert.Equal(value, r.Config.HideVanillaFocusOverlay);
+        Assert.Equal(config, r.Config);
+        Assert.False(r.MissingRestyleKeys);
+        Assert.Empty(r.Warnings);
+    }
+
+    [Fact]
+    public void HideVanillaFocusOverlay_InEqualityAndHash()
+    {
+        UixVanillaUiConfig off = UixVanillaUiConfig.Default with { HideVanillaFocusOverlay = false };
+        Assert.NotEqual(UixVanillaUiConfig.Default, off);
+        Assert.NotEqual(UixVanillaUiConfig.Default.GetHashCode(), off.GetHashCode());
+        UixVanillaUiConfig offAgain = new UixVanillaUiConfig { HideVanillaFocusOverlay = false };
+        Assert.Equal(off, offAgain);
+        Assert.Equal(off.GetHashCode(), offAgain.GetHashCode());
+    }
+
+    [Fact]
+    public void HideVanillaFocusOverlay_MissingKey_DefaultsTrue_SetsMissingRestyleKeys()
+    {
+        string text = UixVanillaUiConfigJson.Serialize(UixVanillaUiConfig.Default with { HideVanillaFocusOverlay = false });
+        string json = System.Text.RegularExpressions.Regex.Replace(text, @"\s*""HideVanillaFocusOverlay"": false,?", "");
+        Assert.DoesNotContain("HideVanillaFocusOverlay", json);
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
+        Assert.True(r.Config.HideVanillaFocusOverlay);
+        Assert.True(r.MissingRestyleKeys);
+        Assert.False(r.NeedsRewrite);
     }
 }

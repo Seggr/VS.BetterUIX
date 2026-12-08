@@ -307,13 +307,20 @@ internal static class UixSystemDialogs
         return text;
     }
 
-    /// <summary>"Host not responding": the message, the connection glyph and the seconds counter (vanilla dynamic text <c>countertext</c>).</summary>
+    /// <summary>
+    /// "Host not responding": the message, the connection glyph (danger bars) and the seconds counter (vanilla dynamic text
+    /// <c>countertext</c>, the <c>label</c> text colour: CO-03).
+    /// </summary>
     internal static void AddDisconnectedContent(GuiComposer composer, UixDisconnectedGeometry g, SystemDialogOrigin o, string message, UixTheme theme,
         string counter = "")
     {
         composer.AddUixLabel(message, o.Bounds(g.Text), UixTextSize.Sm, key: o.Key(MessageKey));
         composer.AddStaticCustomDraw(o.Bounds(g.Signal), (ctx, _, bounds) => DrawSignal(ctx, bounds, theme));
-        CairoFont font = UixFonts.Create(theme.Typography, theme.Typography.Sizes.Sm, UixFontWeight.Medium, theme.Colors.Danger)
+        // CO-03 (STYLE-GUIDE 4.3, D20): no danger text at sm on the panel (3.12:1 on Ash & Blood); the counter is plain text (the
+        // registered label class) and the connection glyph beside it carries the danger tone.
+        UixVisual counterLook = UixStyleRegistry.Resolve(UixFormStyles.LabelClass, theme).Normal;
+        CairoFont font = UixFonts.Create(theme.Typography, theme.Typography.Sizes.Sm, UixFontWeight.Medium,
+                counterLook.TextColor.MultiplyAlpha(Math.Clamp(counterLook.Opacity, 0f, 1f)))
             .WithOrientation(EnumTextOrientation.Center);
         composer.AddDynamicText(counter, font, o.Bounds(g.Counter), o.Key(CounterKey));
     }

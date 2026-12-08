@@ -234,10 +234,10 @@ internal static class LegacyItemTooltipPatch
             float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
             ElementBounds b = __instance.Bounds;
             var card = new UixRect((float)b.renderX, (float)b.renderY, (float)b.OuterWidth, (float)b.OuterHeight);
-            runtime.Shapes.Draw(UixItemTooltipStyles.Card(theme).ToShapeStyle(card, theme, scale), 1000f);
+            runtime.Shapes.Draw(UixItemTooltipStyles.Card(theme).ToShapeStyle(card, theme, scale), UixZ.TopHudTooltip);
             UixRect well = UixItemTooltipLayout.Well((float)(b.renderX + b.absPaddingX), (float)(b.renderY + b.absPaddingY),
                 GuiElementItemstackInfo.MarginTop, (float)GuiElementItemstackInfo.ItemStackSize, scale);
-            runtime.Shapes.Draw(UixSlotStyles.ToShape(UixItemTooltipStyles.Well(theme), well, scale), 1000.5f);
+            runtime.Shapes.Draw(UixSlotStyles.ToShape(UixItemTooltipStyles.Well(theme), well, scale), UixZ.TopHudTooltipInner);
 
             __instance.titleElement.RenderInteractiveElements(__0);
             __instance.descriptionElement.RenderInteractiveElements(__0);

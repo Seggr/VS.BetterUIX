@@ -374,22 +374,22 @@
 .k-tag__dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .k-tag[aria-disabled="true"] { opacity: .5; }
 
-/* ---- 20. badge.count: spread-only ring shadow (0 0 0 2px) ---- */
+/* ---- 20. badge.count: spread-only ring shadow (0 0 0 2px); the neutral count pill since audit CO-06 ---- */
 .k-count {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 18px;
+  min-width: 20px;
   height: 18px;
   box-sizing: border-box;
-  padding: 0 5px;
+  padding: 0 6px;
   font-size: 13px;
   font-weight: 500;
   line-height: 1;
-  color: var(--uix-color-on-danger);
-  background: var(--uix-color-danger);
+  color: var(--uix-color-text-muted);
+  background: var(--k-raised);
   border-radius: 9999px;
-  box-shadow: 0 0 0 2px var(--k-raised);
+  box-shadow: 0 0 0 2px var(--k-surface);
 }
 .k-count[aria-disabled="true"] { opacity: .5; }
 

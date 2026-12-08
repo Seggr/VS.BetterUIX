@@ -150,6 +150,23 @@ public static class UixFocusRing
     }
 
     /// <summary>
+    /// The inset ring (STYLE-GUIDE 10.1, App. A D23): drawn inside <paramref name="itemRect"/> (render pixels), its outer edge on the
+    /// item's snapped edge, <see cref="UixPixel.Line"/> of <see cref="Width"/> wide, for items whose neighbours or clip would cut an
+    /// outset ring (list rows, nav items, tab strips). <paramref name="radius"/> is the item's unscaled corner radius.
+    /// </summary>
+    public static UixShapeStyle Inset(UixRect itemRect, float radius, UixColor color, float guiScale, float strength)
+        => new()
+        {
+            Rect = UixPixel.Snap(itemRect),
+            Radii = UixCornerRadii.All(Math.Max(0f, radius) * guiScale),
+            FillFrom = UixColor.Transparent,
+            FillTo = UixColor.Transparent,
+            BorderColor = color.MultiplyAlpha(Math.Clamp(strength, 0f, 1f)),
+            BorderWidth = UixPixel.Line(Width, guiScale),
+            ShadowColor = UixColor.Transparent,
+        };
+
+    /// <summary>
     /// How far the ring's outer edge lies outside the shape, in whole device px: the ring width
     /// (<see cref="UixPixel.Line"/> of <see cref="Width"/>) plus the rounded <see cref="Offset"/> gap (R1, R3).
     /// </summary>

@@ -1,6 +1,6 @@
 {
   "generator": "playground/dev/style-roundtrip.mjs (exportElementStyle on playground markup, headless Edge, DPR 1)",
-  "generated": "2026-12-05T04:49:06.592Z",
+  "generated": "2026-12-08T08:07:06.312Z",
   "notes": "Exporter output is unedited. report/source keys are exporter metadata (ignored by UixVisualJson). Only dark presets exist in the playground (no light theme).",
   "fixtures": [
     {
@@ -278,6 +278,76 @@
       "theme": "grave-moss",
       "preset": "grave-moss",
       "themeFile": "playground/themes/grave-moss.json",
+      "builtin": "card.raised",
+      "csharp": "UixCardStyles.Card(theme, raised: true)",
+      "element": "article.uix-card.uix-card--raised.uix-card--lift",
+      "notes": "Exported from <article class=\"uix-card[ uix-card--raised] uix-card--lift\" data-elevation=\"1\">: the C# class Hover is the lifted variant, which CSS only paints with hover-lift."
+    },
+    {
+      "file": "ash-blood/button.primary.json",
+      "theme": "ash-blood",
+      "preset": "ash-blood",
+      "themeFile": "playground/themes/ash-blood.json",
+      "builtin": "button.primary",
+      "csharp": "UixButtonStyles.For(UixButtonVariant.Primary, theme)",
+      "element": "button.uix-btn.uix-btn--primary.uix-btn--md",
+      "notes": "Exported from <button class=\"uix-btn uix-btn--<variant> uix-btn--md\">. The C# class leaves Radius at 0; UixButton overrides every state with UixButtonStyles.Metrics(Md).Radius (= radii.md), which is what the playground paints and the export carries."
+    },
+    {
+      "file": "ash-blood/button.secondary.json",
+      "theme": "ash-blood",
+      "preset": "ash-blood",
+      "themeFile": "playground/themes/ash-blood.json",
+      "builtin": "button.secondary",
+      "csharp": "UixButtonStyles.For(UixButtonVariant.Secondary, theme)",
+      "element": "button.uix-btn.uix-btn--secondary.uix-btn--md",
+      "notes": "Exported from <button class=\"uix-btn uix-btn--<variant> uix-btn--md\">. The C# class leaves Radius at 0; UixButton overrides every state with UixButtonStyles.Metrics(Md).Radius (= radii.md), which is what the playground paints and the export carries."
+    },
+    {
+      "file": "ash-blood/button.outline.json",
+      "theme": "ash-blood",
+      "preset": "ash-blood",
+      "themeFile": "playground/themes/ash-blood.json",
+      "builtin": "button.outline",
+      "csharp": "UixButtonStyles.For(UixButtonVariant.Outline, theme)",
+      "element": "button.uix-btn.uix-btn--outline.uix-btn--md",
+      "notes": "Exported from <button class=\"uix-btn uix-btn--<variant> uix-btn--md\">. The C# class leaves Radius at 0; UixButton overrides every state with UixButtonStyles.Metrics(Md).Radius (= radii.md), which is what the playground paints and the export carries."
+    },
+    {
+      "file": "ash-blood/button.ghost.json",
+      "theme": "ash-blood",
+      "preset": "ash-blood",
+      "themeFile": "playground/themes/ash-blood.json",
+      "builtin": "button.ghost",
+      "csharp": "UixButtonStyles.For(UixButtonVariant.Ghost, theme)",
+      "element": "button.uix-btn.uix-btn--ghost.uix-btn--md",
+      "notes": "Exported from <button class=\"uix-btn uix-btn--<variant> uix-btn--md\">. The C# class leaves Radius at 0; UixButton overrides every state with UixButtonStyles.Metrics(Md).Radius (= radii.md), which is what the playground paints and the export carries."
+    },
+    {
+      "file": "ash-blood/button.danger.json",
+      "theme": "ash-blood",
+      "preset": "ash-blood",
+      "themeFile": "playground/themes/ash-blood.json",
+      "builtin": "button.danger",
+      "csharp": "UixButtonStyles.For(UixButtonVariant.Danger, theme)",
+      "element": "button.uix-btn.uix-btn--danger.uix-btn--md",
+      "notes": "Exported from <button class=\"uix-btn uix-btn--<variant> uix-btn--md\">. The C# class leaves Radius at 0; UixButton overrides every state with UixButtonStyles.Metrics(Md).Radius (= radii.md), which is what the playground paints and the export carries."
+    },
+    {
+      "file": "ash-blood/card.json",
+      "theme": "ash-blood",
+      "preset": "ash-blood",
+      "themeFile": "playground/themes/ash-blood.json",
+      "builtin": "card",
+      "csharp": "UixCardStyles.Card(theme, raised: false)",
+      "element": "article.uix-card.uix-card--lift",
+      "notes": "Exported from <article class=\"uix-card[ uix-card--raised] uix-card--lift\" data-elevation=\"1\">: the C# class Hover is the lifted variant, which CSS only paints with hover-lift."
+    },
+    {
+      "file": "ash-blood/card.raised.json",
+      "theme": "ash-blood",
+      "preset": "ash-blood",
+      "themeFile": "playground/themes/ash-blood.json",
       "builtin": "card.raised",
       "csharp": "UixCardStyles.Card(theme, raised: true)",
       "element": "article.uix-card.uix-card--raised.uix-card--lift",

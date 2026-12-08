@@ -131,14 +131,14 @@ internal sealed class ModsProfileList : GuiElement
                     UixStateStyles styles = i == viewed ? chosen : item;
                     UixVisual v = UixVisual.Lerp(styles.Normal, styles.Hover, Math.Clamp(hover[i].Value, 0f, 1f));
                     UixRect rect = ModsPaint.Rect(x, y, w, h);
-                    rt.Shapes.Draw(v.ToShapeStyle(rect, theme, s), 50f);
+                    rt.Shapes.Draw(v.ToShapeStyle(rect, theme, s), UixZ.Base);
                     UixColor color = v.TextColor.MultiplyAlpha(Math.Clamp(v.Opacity, 0f, 1f));
                     float cy = rect.CenterY;
                     float ix = rect.X + (float)(PadX * s);
-                    (i == viewed ? viewedIcon : otherIcon).RenderCentered(ix + (float)(IconSize * s / 2), cy, color, 50f);
+                    (i == viewed ? viewedIcon : otherIcon).RenderCentered(ix + (float)(IconSize * s / 2), cy, color, UixZ.Base);
                     UixTextTexture label = labels[i];
                     float lx = ix + (float)((IconSize + IconGap) * s);
-                    label.Render(lx, cy - label.Height * 0.5f, color, 50f);
+                    label.Render(lx, cy - label.Height * 0.5f, color, UixZ.Base);
                     if (cut[i])
                     {
                         // The visible part of the drawn label (the list scrolls under its scissor) carries the full name (TY-06).
@@ -150,7 +150,7 @@ internal sealed class ModsProfileList : GuiElement
                     {
                         float d = (float)(DotSize * s);
                         float dx = rect.Right - (float)(DotInset * s) - d / 2;
-                        rt.Shapes.Draw(dot.ToShapeStyle(new UixRect(dx - d / 2, cy - d / 2, d, d), theme, s), 50f);
+                        rt.Shapes.Draw(dot.ToShapeStyle(new UixRect(dx - d / 2, cy - d / 2, d, d), theme, s), UixZ.Base);
                     }
                 }
             }
@@ -375,7 +375,7 @@ internal sealed class ModsStatusBar : GuiElement
             }
             UixVisual bar = UixStyleRegistry.Resolve(UixStatusBarStyles.StatusBarClass, rt.Theme).Normal;
             float y = (float)(Bounds.absY + Bounds.OuterHeight / 2) - text.Height * 0.5f;
-            text.Render((float)Bounds.absX, y, bar.TextColor.MultiplyAlpha(Math.Clamp(bar.Opacity, 0f, 1f)), 50f);
+            text.Render((float)Bounds.absX, y, bar.TextColor.MultiplyAlpha(Math.Clamp(bar.Opacity, 0f, 1f)), UixZ.Base);
             if (shownCut)
             {
                 tips.Add(Bounds.absX, y, text.Width, text.Height, shown);

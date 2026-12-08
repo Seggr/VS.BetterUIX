@@ -107,7 +107,57 @@ public class UixFormStylesTests
         Assert.Equal(UixFormStyles.DisabledOpacity, s.Disabled.Opacity);
         Assert.Equal(0.5f, s.Disabled.Opacity);
         Assert.Equal(s.Normal with { Opacity = 0.5f }, s.Disabled);
-        Assert.Equal(s.Hover, s.Active);
+    }
+
+    /// <summary>
+    /// ST-01: pressed differs from hover for the interactive form controls: input darkens its well 20 % in place, checkbox / radio /
+    /// switch use the item pressed recipe (<see cref="UixItemStates.Pressed"/>). Slider thumb and label have no pressed look.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(AllStyles))]
+    public void EveryStyle_ActiveIsPressedRecipe(string name)
+    {
+        UixStateStyles s = Build(name, Theme);
+        switch (name)
+        {
+            case "slider":
+            case "label":
+                Assert.Equal(s.Hover, s.Active);
+                break;
+            case "input":
+            case "input.invalid":
+                Assert.NotEqual(s.Hover, s.Active);
+                Assert.Equal(s.Hover.WithFill(UixFormStyles.WellFill(C).Darken(0.2f)), s.Active);
+                Assert.Equal(0f, s.Active.OffsetY);
+                break;
+            default:
+                Assert.NotEqual(s.Hover, s.Active);
+                Assert.Equal(UixItemStates.Pressed(s.Hover), s.Active);
+                Assert.Equal(1f, s.Active.OffsetY);
+                Assert.Equal(0f, s.Active.Elevation);
+                break;
+        }
+    }
+
+    [Fact]
+    public void Input_Active_HoverBorder_WellDarkened20_AlphaKept_NoMove()
+    {
+        UixStateStyles s = UixFormStyles.Input(Theme, invalid: false);
+        UixColor well = UixFormStyles.WellFill(C);
+        Assert.Equal(UixFormStyles.HoverBorder(C), s.Active.BorderColor);
+        Assert.Equal(well.Darken(0.2f), s.Active.FillFrom);
+        Assert.Equal(well.Darken(0.2f), s.Active.FillTo);
+        Assert.Equal(well.A, s.Active.FillFrom.A, 5);
+        Assert.Equal(0f, s.Active.OffsetY);
+        Assert.Equal(s.Hover.Elevation, s.Active.Elevation);
+        Assert.Equal(s.Hover with { FillFrom = s.Active.FillFrom, FillTo = s.Active.FillTo }, s.Active);
+    }
+
+    [Fact]
+    public void DisabledMutedOpacity_IsPointSix_AboveElementOpacity()
+    {
+        Assert.Equal(0.6f, UixFormStyles.DisabledMutedOpacity);
+        Assert.True(UixFormStyles.DisabledMutedOpacity > UixFormStyles.DisabledOpacity);
     }
 
     [Fact]
@@ -134,6 +184,8 @@ public class UixFormStylesTests
         Assert.Equal(C.Danger, s.Active.BorderColor);
         Assert.Equal(C.Danger, s.Disabled.BorderColor);
         Assert.Equal(s.Normal, s.Hover);
+        // ST-01: pressed darkens the well but keeps the danger border.
+        Assert.Equal(s.Hover.WithFill(UixFormStyles.WellFill(C).Darken(0.2f)), s.Active);
     }
 
     [Fact]

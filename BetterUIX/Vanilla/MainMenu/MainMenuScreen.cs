@@ -276,8 +276,10 @@ internal static class MainMenuHomePatch
             .AddStaticElement(new MainMenuGreetingBackground(api, ElementBounds.Fill, visual))
             .AddRichtext(text, font,
                 ElementBounds.Fixed(pad, pad, UixMainMenuScreenLayout.GreetingWidth - 2 * pad, UixMainMenuScreenLayout.GreetingHeight - 2 * pad));
-        if (rect.Width > 0f && close.Width > 0f)
+        if (shown && close.Width > 0f)
         {
+            // Only while the box shows: the close is a Tab stop, and vanilla's Tab fallback (ElementComposer.FocusElement) ignores
+            // a disabled composer, so a dismissed box must not keep a focusable button (ST-02 review).
             // Relative to the box's snapped origin, both on whole device px (PX-08).
             ElementBounds closeBounds = UixFixedBounds.OfScreen(
                 UixPixel.Snap(close).Offset(-UixPixel.RoundHalfUp(rect.X), -UixPixel.RoundHalfUp(rect.Y)), scale);
@@ -408,15 +410,22 @@ internal sealed class MainMenuGreetingBackground : GuiElement
 /// tooltip "Hide until the message changes" when the menu's UixRuntime is available (none otherwise). Pointer buttons are read
 /// only through <see cref="UixSafeApi"/> (the main-menu input API throws on <c>MouseButton</c>); every draw and handler contains
 /// its exceptions (logged once) so the box can never take the menu down.
+/// <para>
+/// Keyboard (audit ST-02, STYLE-GUIDE 10.2): focusable (the greeting composer is the home screen's element composer, so vanilla's Tab
+/// reaches it); Enter / Space activate; a focus gained without a pointer press shows the <see cref="UixFocusRing"/> ring (a baked
+/// texture, outset 2 + 2 around the button, inside the greeting box). Escape stays vanilla's.
+/// </para>
 /// </summary>
-internal sealed class MainMenuGreetingClose : GuiElement
+internal sealed class MainMenuGreetingClose : GuiElement, IUixFocusRingOwner
 {
     private readonly UixTheme theme;
     private readonly string tooltipText;
     private readonly Action onClose;
-    private LoadedTexture? normal, hover, active;
+    private LoadedTexture? normal, hover, active, ring;
+    private int ringMargin;
     private UixTooltipPresenter? tooltip;
     private bool pressed;
+    private bool focusVisible;
     private bool loggedFailure;
 
     public MainMenuGreetingClose(ICoreClientAPI capi, ElementBounds bounds, UixTheme theme, string tooltipText, Action onClose)
@@ -427,6 +436,12 @@ internal sealed class MainMenuGreetingClose : GuiElement
         this.onClose = onClose;
         MouseOverCursor = "linkselect";
     }
+
+    /// <summary>A keyboard stop (ST-02): Tab reaches the close button; Enter / Space activate it.</summary>
+    public override bool Focusable => true;
+
+    /// <summary>The baked ring replaces vanilla's focus overlay (<see cref="IUixFocusRingOwner"/>) once it exists.</summary>
+    public bool DrawsOwnFocusRing => ring is not null;
 
     /// <summary>
     /// ST-03 / D27: the 20 drawn button's hit area is padded to <see cref="UixCloseButtonStyles.MinHit"/> (24) around its centre; the
@@ -455,6 +470,7 @@ internal sealed class MainMenuGreetingClose : GuiElement
             normal = Bake(styles.Normal, size, scale);
             hover = Bake(styles.Hover, size, scale);
             active = Bake(styles.Active, size, scale);
+            ring = BakeRing(styles.Normal, size, scale);
         }
         catch (Exception ex)
         {
@@ -485,6 +501,21 @@ internal sealed class MainMenuGreetingClose : GuiElement
         return texture;
     }
 
+    /// <summary>The focus-visible ring alone (<see cref="UixFocusRing.Build(UixRect, float, UixTheme, float, float)"/>), in a texture grown by the ring.</summary>
+    private LoadedTexture BakeRing(UixVisual visual, int size, float scale)
+    {
+        ringMargin = (int)UixFocusRing.Grow(scale) + 1;
+        int full = size + 2 * ringMargin;
+        using var surface = new ImageSurface(Format.Argb32, full, full);
+        using (var ctx = new Context(surface))
+        {
+            UixCairo.FillShape(ctx, UixFocusRing.Build(new UixRect(ringMargin, ringMargin, size, size), visual.Radius, theme, scale, 1f));
+        }
+        var texture = new LoadedTexture(api);
+        api.Gui.LoadOrUpdateCairoTexture(surface, true, ref texture);
+        return texture;
+    }
+
     public override void RenderInteractiveElements(float deltaTime)
     {
         try
@@ -502,6 +533,10 @@ internal sealed class MainMenuGreetingClose : GuiElement
             {
                 api.Render.Render2DTexturePremultipliedAlpha(texture.TextureId, x, y, texture.Width, texture.Height);
             }
+            if (HasFocus && focusVisible && ring is not null)
+            {
+                api.Render.Render2DTexturePremultipliedAlpha(ring.TextureId, x - ringMargin, y - ringMargin, ring.Width, ring.Height);
+            }
             if (MainMenuUi.TryGetRuntime(api, out UixRuntime? runtime))
             {
                 tooltip ??= new UixTooltipPresenter(api, tooltipText, null, UixTooltipSide.Top);
@@ -518,7 +553,43 @@ internal sealed class MainMenuGreetingClose : GuiElement
     public override void OnMouseDownOnElement(ICoreClientAPI capi, MouseEvent args)
     {
         pressed = true;
+        focusVisible = false;
         args.Handled = true;
+    }
+
+    /// <summary>
+    /// The composer focuses right after the mouse-down: a focus that arrives while the left button is down is a click (no ring); any
+    /// other (Tab) shows the ring. Reads the live button state like <see cref="MainMenuOrnateButton"/>, so a stale press flag (a press
+    /// released off the button) can never hide a later keyboard ring.
+    /// </summary>
+    public override void OnFocusGained()
+    {
+        base.OnFocusGained();
+        bool down = UixSafeApi.IsLeftMouseDown(api);
+        if (!down)
+        {
+            pressed = false;
+        }
+        focusVisible = !down;
+    }
+
+    public override void OnFocusLost()
+    {
+        base.OnFocusLost();
+        focusVisible = false;
+        pressed = false;
+    }
+
+    /// <summary>Enter / Space on the focused button closes the box (ST-02); other keys (Escape included) stay vanilla's.</summary>
+    public override void OnKeyDown(ICoreClientAPI capi, KeyEvent args)
+    {
+        if (!HasFocus || args.Handled
+            || (args.KeyCode != (int)GlKeys.Enter && args.KeyCode != (int)GlKeys.KeypadEnter && args.KeyCode != (int)GlKeys.Space))
+        {
+            return;
+        }
+        args.Handled = true;
+        Activate();
     }
 
     public override void OnMouseUp(ICoreClientAPI capi, MouseEvent args)
@@ -530,10 +601,15 @@ internal sealed class MainMenuGreetingClose : GuiElement
             return;
         }
         args.Handled = true;
+        Activate();
+    }
+
+    private void Activate()
+    {
         try
         {
             tooltip?.Dismiss();
-            capi.Gui.PlaySound("menubutton_press");
+            api.Gui.PlaySound("menubutton_press");
             onClose();
         }
         catch (Exception ex)
@@ -559,6 +635,8 @@ internal sealed class MainMenuGreetingClose : GuiElement
         hover = null;
         active?.Dispose();
         active = null;
+        ring?.Dispose();
+        ring = null;
     }
 
     public override void Dispose()

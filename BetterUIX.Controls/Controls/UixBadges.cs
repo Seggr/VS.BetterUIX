@@ -108,7 +108,7 @@ public class UixIconView : UixElement
 /// A badge (playground <c>.uix-badge</c>): a 22px pill with xs button-weight text, an optional leading
 /// 12px icon or 6px status dot. Variants: primary, secondary, outline, tinted info / success / warning /
 /// danger (tone 18% fill, 45% border, text mixed towards white) and <see cref="UixBadgeVariant.Count"/>
-/// (an 18px danger count ringed with the raised surface, for anchoring on a button's top-right corner:
+/// (an 18px neutral count pill, surface-raised with muted text, ringed with the surface, for anchoring on a button's top-right corner:
 /// see <see cref="CountPosition"/>). Width / height 0 = content size. Not interactive.
 /// </summary>
 public class UixBadge : UixElement
@@ -170,7 +170,7 @@ public class UixBadge : UixElement
         double lead = (hasIcon ? UixFeedbackStyles.BadgeIconSize : 0) + (dot ? UixFeedbackStyles.BadgeDotSize : 0);
         double content = textWidth + lead + (lead > 0 && textWidth > 0 ? UixFeedbackStyles.BadgeGap : 0);
         double width = Math.Ceiling(2 * padX + content);
-        return (count ? Math.Max(height, width) : width, height);
+        return (count ? Math.Max(UixFeedbackStyles.CountBadgeMinWidth, width) : width, height);
     }
 
     /// <summary>
@@ -216,8 +216,9 @@ public class UixBadge : UixElement
         if (variant == UixBadgeVariant.Count)
         {
             float ring = UixFeedbackStyles.CountBadgeRing * scale;
+            // The ring cuts the pill out of its anchor: the surface colour (CO-06: the neutral pill itself is surface-raised).
             runtime.Shapes.Draw(
-                UixShapeStyle.Solid(rect.Inflate(ring), runtime.Theme.Colors.SurfaceRaised, rect.Height * 0.5f + ring) with { Opacity = visual.Opacity },
+                UixShapeStyle.Solid(rect.Inflate(ring), runtime.Theme.Colors.Surface, rect.Height * 0.5f + ring) with { Opacity = visual.Opacity },
                 ZDepth);
         }
         DrawShape(runtime, visual);
@@ -394,6 +395,9 @@ public class UixChip : UixElement
     public Action? OnRemoved { get; set; }
 
     protected override bool IsClickable => selectable || removable;
+
+    /// <summary>The pressed chip moves 1 px (ST-01), the hit area stays on the rest rect.</summary>
+    protected override bool HitFollowsOffset => false;
 
     private static UixTheme CurrentTheme => UixRuntime.Current?.Theme ?? UixDefaultTheme.Dark;
 
@@ -573,7 +577,10 @@ public class UixChip : UixElement
         UixTheme theme = runtime.Theme;
         UixColorTokens c = theme.Colors;
         float scale = GuiScale;
-        UixRect rect = LayoutRect;
+        UixRect rest = LayoutRect;
+        // ST-01: the content follows the pressed body (OffsetY +1, whole px); hit-testing keeps the rest rect.
+        float dy = visual.OffsetPx(scale);
+        UixRect rect = rest.Offset(0f, dy);
         UixColor color = visual.TextColor.MultiplyAlpha(visual.Opacity);
         float x = rect.X + UixFeedbackStyles.ChipPadding(size, theme).Left * scale;
         if (icon.HasValue)
@@ -584,7 +591,7 @@ public class UixChip : UixElement
         }
         label.Render(x, rect.CenterY - label.Height * 0.5f, color, ZDepth);
         // A cut label shows its full text on hover (the chip's own hit rect, the same one clicks use).
-        labelTip?.Render(runtime, rect, IsPointerOver(api.Input.MouseX, api.Input.MouseY), false, UixSafeApi.IsLeftMouseDown(api), deltaTime);
+        labelTip?.Render(runtime, rest, IsPointerOver(api.Input.MouseX, api.Input.MouseY), false, UixSafeApi.IsLeftMouseDown(api), deltaTime);
 
         if (!removable)
         {
@@ -594,7 +601,7 @@ public class UixChip : UixElement
         bool hot = Enabled && IsPointerOver(api.Input.MouseX, api.Input.MouseY) && InRemove(api.Input.MouseX, api.Input.MouseY);
         removeHover.AnimateTo(hot ? 1f : 0f, motion.Seconds(UixDuration.Fast), UixEasing.Resolve(motion.EasingStandard));
         removeHover.Update(deltaTime);
-        UixRect r = RemoveRect();
+        UixRect r = RemoveRect().Offset(0f, dy);
         float h = removeHover.Value;
         if (h > 0.001f)
         {

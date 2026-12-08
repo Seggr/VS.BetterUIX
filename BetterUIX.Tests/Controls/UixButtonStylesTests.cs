@@ -102,11 +102,19 @@ public class UixButtonStylesTests
 
     [Theory]
     [MemberData(nameof(AllVariants))]
-    public void For_EveryVariant_DisabledHalfOpacityAndActivePressedDown(UixButtonVariant variant)
+    public void For_EveryVariant_DisabledRecipeAndActivePressedDown(UixButtonVariant variant)
     {
         UixStateStyles s = UixButtonStyles.For(variant, Theme);
         Assert.NotNull(s);
-        Assert.Equal(0.5f, s.Disabled.Opacity);
+        // STYLE-GUIDE 4.4 (CO-04, D7): filled variants use the neutral disabled recipe (no fade), ghost fades its muted text to .6,
+        // secondary / outline keep the element .5.
+        float expectedDisabled = variant switch
+        {
+            UixButtonVariant.Primary or UixButtonVariant.Danger => 1f,
+            UixButtonVariant.Ghost => UixFormStyles.DisabledMutedOpacity,
+            _ => 0.5f,
+        };
+        Assert.Equal(expectedDisabled, s.Disabled.Opacity);
         Assert.Equal(1f, s.Active.OffsetY);
         Assert.Equal(1f, s.Normal.Opacity);
         Assert.Equal(0f, s.Normal.OffsetY);
@@ -315,6 +323,47 @@ public class UixButtonStylesTests
         Assert.Equal(0f, s.Normal.BorderWidth);
         Assert.Equal(Theme.Colors.SurfaceRaised, s.Hover.FillFrom);
         Assert.Equal(Theme.Colors.TextMuted, s.Disabled.TextColor);
+    }
+
+    [Fact]
+    public void For_Ghost_Disabled_MutedTextAtMutedDisabledOpacity()
+    {
+        // CO-04 (STYLE-GUIDE 4.4): text-muted at .5 measured 2.59:1 on Ash & Blood; .6 keeps 3:1.
+        UixStateStyles s = UixButtonStyles.For(UixButtonVariant.Ghost, Theme);
+        Assert.Equal(s.Normal with { TextColor = Theme.Colors.TextMuted, Opacity = 0.6f }, s.Disabled);
+        Assert.Equal(UixFormStyles.DisabledMutedOpacity, s.Disabled.Opacity);
+    }
+
+    [Fact]
+    public void NeutralDisabled_Dark_SurfaceRaisedFill_TextMuted_Flat_NoFade()
+    {
+        UixVisual v = UixButtonStyles.NeutralDisabled(Theme.Colors);
+        Assert.Equal("#27272a", v.FillFrom.ToHex());
+        Assert.Equal("#27272a", v.FillTo.ToHex());
+        Assert.Equal(Theme.Colors.SurfaceRaised, v.FillFrom);
+        Assert.Equal(Theme.Colors.SurfaceRaised, v.FillTo);
+        Assert.Equal("#a1a1aa", v.TextColor.ToHex());
+        Assert.Equal(Theme.Colors.TextMuted, v.TextColor);
+        Assert.Equal(0f, v.Elevation);
+        Assert.Equal(1f, v.Opacity);
+        Assert.Equal(0f, v.OffsetY);
+        Assert.Throws<ArgumentNullException>(() => UixButtonStyles.NeutralDisabled(null!));
+    }
+
+    public static IEnumerable<object[]> PresetsByFilledVariant()
+        => UixThemePresets.All.SelectMany(p => new[] { UixButtonVariant.Primary, UixButtonVariant.Danger }
+            .Select(v => new object[] { p.Id, v }));
+
+    [Theory]
+    [MemberData(nameof(PresetsByFilledVariant))]
+    public void For_Filled_DisabledIsNeutralRecipe_MeetsDisabledFloor(string presetId, UixButtonVariant variant)
+    {
+        UixTheme theme = UixThemePresets.Get(presetId).Theme;
+        UixStateStyles s = UixButtonStyles.For(variant, theme);
+        Assert.Equal(UixButtonStyles.NeutralDisabled(theme.Colors), s.Disabled);
+        // STYLE-GUIDE 4.4: no fade, so the label contrast is the plain text-muted on surface-raised ratio (>= 3:1).
+        float ratio = UixColor.ContrastRatio(s.Disabled.FillFrom, s.Disabled.TextColor);
+        Assert.True(ratio >= 3f, $"{presetId} {variant} disabled {s.Disabled.TextColor} on {s.Disabled.FillFrom}: {ratio:0.###} < 3");
     }
 
     [Fact]

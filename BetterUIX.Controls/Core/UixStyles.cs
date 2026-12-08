@@ -61,7 +61,8 @@ public sealed class UixVariant
 /// <c>button.outline</c>, <c>button.ghost</c>, <c>button.danger</c>, <c>card</c>, <c>card.raised</c>,
 /// <c>input</c>, <c>input.invalid</c>, <c>checkbox</c>, <c>checkbox.checked</c>, <c>radio</c>,
 /// <c>radio.checked</c>, <c>switch</c>, <c>switch.checked</c>, <c>slider</c>, <c>label</c>, <c>nav</c>, <c>nav.item</c>,
-/// <c>nav.item.selected</c> (vertical tab / nav list items, <see cref="UixNavigationStyles"/>), <c>statusbar</c> (window status bar
+/// <c>nav.item.selected</c> (vertical tab / nav list items, <see cref="UixNavigationStyles"/>), <c>tabs.item</c>, <c>tabs.segment</c>,
+/// <c>accordion.header</c>, <c>list.row</c>, <c>table.row</c> (item hover / pressed states, audit ST-01), <c>statusbar</c> (window status bar
 /// strip, <see cref="UixStatusBarStyles"/>),
 /// <c>badge.{variant}</c>, <c>alert.{tone}</c>, <c>callout.{tone}</c>, <c>chip</c>, <c>chip.selected</c>, <c>panel</c>,
 /// <c>button.ornate.{palette}</c> (one per <see cref="UixOrnatePalette.All"/>; fixed colours, the theme is ignored),
@@ -300,6 +301,12 @@ public static class UixStyleRegistry
         Register(UixNavigationStyles.TabsTrackClass, theme => UixStateStyles.Uniform(UixNavigationStyles.Track(theme)));
         Register(UixNavigationStyles.TabsThumbClass, theme => UixStateStyles.Uniform(UixNavigationStyles.Thumb(theme)));
         Register(UixNavigationStyles.TabsIndicatorClass, UixNavigationStyles.IndicatorStyles);
+        // Item interaction states of composite controls (audit ST-01, wave 5): defaults are the former hover washes plus a pressed state.
+        Register(UixNavigationStyles.TabItemClass, UixNavigationStyles.TabItem);
+        Register(UixNavigationStyles.SegmentClass, UixNavigationStyles.Segment);
+        Register(UixNavigationStyles.AccordionHeaderClass, UixNavigationStyles.AccordionHeader);
+        Register(UixDataStyles.ListRowClass, UixDataStyles.ListRow);
+        Register(UixDataStyles.TableRowClass, UixDataStyles.TableRow);
         Register(UixModalStyles.ScrimClass, UixModalStyles.Scrim);
         Register(UixNumberEditor.StepperClass, UixNumberEditor.StepperStyles);
         Register(UixSlotStyles.TintedClass, UixSlotStyles.Tinted);

@@ -17,7 +17,7 @@ public enum UixBadgeVariant
     Warning,
     Danger,
 
-    /// <summary>Notification count anchored on another control: danger fill, 18px, ringed with the surface.</summary>
+    /// <summary>Count anchored on another control: the neutral count pill (surface-raised, muted text; CO-06), 18px, ringed with the surface.</summary>
     Count,
 }
 
@@ -57,8 +57,14 @@ public static class UixFeedbackStyles
 
     // Badge.
     public const float BadgeHeight = 22f;
-    public const float CountBadgeHeight = 18f;
-    public const float CountBadgePaddingX = 5f;
+    /// <summary>Count badge: the neutral count pill (STYLE-GUIDE 10.1, audit CO-06): 18 tall (<see cref="UixNavigationStyles.CountHeight"/>).</summary>
+    public const float CountBadgeHeight = UixNavigationStyles.CountHeight;
+
+    /// <summary>Count badge horizontal padding: 6 (<see cref="UixNavigationStyles.CountPaddingX"/>; was 5 before CO-06).</summary>
+    public const float CountBadgePaddingX = UixNavigationStyles.CountPaddingX;
+
+    /// <summary>Count badge minimum width: 20 (<see cref="UixNavigationStyles.CountMinWidth"/>; was the height 18 before CO-06).</summary>
+    public const float CountBadgeMinWidth = UixNavigationStyles.CountMinWidth;
     public const float BadgeIconSize = 12f;
     public const float BadgeDotSize = 6f;
     public const float BadgeGap = 4f;
@@ -66,7 +72,8 @@ public static class UixFeedbackStyles
     /// <summary>Offset of a count badge's top-right corner outside its anchor (-7px, -7px).</summary>
     public const float CountBadgeOffset = 7f;
 
-    /// <summary>Ring around a count badge (box-shadow 0 0 0 2px surface-raised).</summary>
+    /// <summary>Ring around a count badge, cutting it out of its anchor (box-shadow 0 0 0 2px surface; surface-raised before CO-06, when it
+    /// matched the neutral pill's own fill).</summary>
     public const float CountBadgeRing = 2f;
 
     // Chip.
@@ -201,7 +208,8 @@ public static class UixFeedbackStyles
             {
                 UixBadgeVariant.Secondary => v.WithFill(c.Secondary) with { TextColor = c.OnSecondary, BorderColor = Fade(c.Border, 0.6f) },
                 UixBadgeVariant.Outline => v.WithFill(UixColor.Transparent) with { TextColor = c.Text, BorderColor = c.Border },
-                UixBadgeVariant.Count => v.WithFill(c.Danger) with { TextColor = c.OnDanger, BorderWidth = 0f },
+                // CO-06 (STYLE-GUIDE 4.1 / 10.1): the neutral count look, not danger (danger is reserved for damage / destructive / errors).
+                UixBadgeVariant.Count => v.WithFill(c.SurfaceRaised) with { TextColor = c.TextMuted, BorderWidth = 0f },
                 _ => v.WithFill(c.Primary) with { TextColor = c.OnPrimary },
             };
         }
@@ -209,8 +217,9 @@ public static class UixFeedbackStyles
     }
 
     /// <summary>
-    /// Chip: raised surface, hairline border, pill. Hover (interactive chips) lightens the border; a
-    /// selected filter chip is primary-tinted (primary 22% over the surface, border primary 60%).
+    /// Chip: raised surface, hairline border, pill. Hover (interactive chips) lightens the border; pressed darkens the fill 20 % and
+    /// moves 1 px down (<see cref="UixItemStates.Pressed"/>); a selected filter chip is primary-tinted (primary 22% over the surface,
+    /// border primary 60%).
     /// </summary>
     public static UixStateStyles Chip(UixTheme theme, bool selected)
     {
@@ -225,7 +234,8 @@ public static class UixFeedbackStyles
             };
         }
         UixVisual hover = normal with { BorderColor = UixColor.Lerp(normal.BorderColor, UixColor.White, 0.3f) };
-        return new UixStateStyles(normal, hover, hover, normal with { Opacity = UixSelectionStyles.DisabledOpacity });
+        // ST-01: pressed = the hover border with the fill darkened 20 % and 1 px down (STYLE-GUIDE 10.1).
+        return new UixStateStyles(normal, hover, UixItemStates.Pressed(hover), normal with { Opacity = UixSelectionStyles.DisabledOpacity });
     }
 
     /// <summary>

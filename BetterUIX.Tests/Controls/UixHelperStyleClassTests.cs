@@ -229,7 +229,7 @@ public sealed class UixHelperStyleClassTests : IDisposable
 
     [Theory]
     [MemberData(nameof(PresetIds))]
-    public void LabelMuted_TextMuted_LabelDanger_ErrorText_DisabledHalf(string id)
+    public void LabelMuted_TextMuted_DisabledMuted_LabelDanger_ErrorText_DisabledHalf(string id)
     {
         UixTheme theme = Preset(id);
         UixStateStyles muted = UixStyleRegistry.Resolve("label.muted", theme);
@@ -241,8 +241,12 @@ public sealed class UixHelperStyleClassTests : IDisposable
         {
             Assert.Equal(s.Normal, s.Hover);
             Assert.Equal(s.Normal, s.Active);
-            Assert.Equal(s.Normal with { Opacity = UixFormStyles.DisabledOpacity }, s.Disabled);
         }
+        // CO-04 (STYLE-GUIDE 4.4): muted text fades to .6, danger text keeps the element .5.
+        Assert.Equal(muted.Normal with { Opacity = UixFormStyles.DisabledMutedOpacity }, muted.Disabled);
+        Assert.Equal(0.6f, muted.Disabled.Opacity);
+        Assert.Equal(danger.Normal with { Opacity = UixFormStyles.DisabledOpacity }, danger.Disabled);
+        Assert.Equal(0.5f, danger.Disabled.Opacity);
         Assert.Equal(UixFormStyles.LabelMuted(theme), muted);
         Assert.Equal(UixFormStyles.LabelDanger(theme), danger);
     }

@@ -42,6 +42,7 @@ public class UixTabs : UixElement
     private readonly UixTextTexture[] counts;
     private readonly UixIconTexture?[] icons;
     private readonly AnimatedValue<float>[] hover;
+    private readonly AnimatedValue<float>[] press;
     private readonly AnimatedValue<float>[] selectedness;
     private readonly AnimatedValue<float> indicatorPos = AnimatedValue.Float(0f);
     private readonly AnimatedValue<float> indicatorSize = AnimatedValue.Float(0f);
@@ -79,6 +80,7 @@ public class UixTabs : UixElement
         counts = this.items.Select(_ => new UixTextTexture(capi)).ToArray();
         icons = this.items.Select(i => i.Icon.HasValue ? new UixIconTexture(capi) : null).ToArray();
         hover = this.items.Select(_ => AnimatedValue.Float(0f)).ToArray();
+        press = this.items.Select(_ => AnimatedValue.Float(0f)).ToArray();
         selected = UixListNavigation.Initial(selectedIndex, Enabledness);
         focusIndex = selected;
         selectedness = this.items.Select((_, i) => AnimatedValue.Float(i == selected ? 1f : 0f)).ToArray();
@@ -444,6 +446,9 @@ public class UixTabs : UixElement
         {
             hover[i].AnimateTo(i == hovered && items[i].Enabled ? 1f : 0f, motion.Seconds(UixDuration.Normal), standard);
             hover[i].Update(deltaTime);
+            // ST-01: the pressed tab shows its class's Active state (motion fast, like UixElement's Active).
+            press[i].AnimateTo(UixItemStates.PressTarget(i, pressedTab, hovered), motion.Seconds(UixDuration.Fast), standard);
+            press[i].Update(deltaTime);
             selectedness[i].AnimateTo(i == selected ? 1f : 0f, motion.Seconds(UixDuration.Normal), standard);
             selectedness[i].Update(deltaTime);
         }
@@ -473,17 +478,19 @@ public class UixTabs : UixElement
                 runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(r.X, bottom - hair, r.Width, hair), c.Border, 0f) with { Opacity = opacity }, ZDepth);
                 for (int i = 0; i < items.Length; i++)
                 {
-                    float h = hover[i].Value;
-                    if (h > 0.001f)
+                    // tabs.item (ST-01): hover / pressed wash with sm top corners; it stays on the base line (only the content moves).
+                    UixVisual item = ItemVisual(i, theme);
+                    if (item.FillFrom.A > 0.001f || item.FillTo.A > 0.001f)
                     {
-                        float radius = theme.Radii.Sm * s;
+                        float radius = item.Radius * s;
                         runtime.Shapes.Draw(new UixShapeStyle
                         {
                             Rect = UixPixel.Snap(TabRect(i, theme)),
                             Radii = new UixCornerRadii(radius, radius, 0f, 0f),
-                            FillFrom = UixNavigationStyles.HoverFill(c).MultiplyAlpha(h),
-                            FillTo = UixNavigationStyles.HoverFill(c).MultiplyAlpha(h),
-                            Opacity = opacity,
+                            FillFrom = item.FillFrom,
+                            FillTo = item.FillTo,
+                            GradientAngleDegrees = item.GradientAngle,
+                            Opacity = opacity * item.Opacity,
                         }, ZDepth);
                     }
                 }
@@ -499,6 +506,15 @@ public class UixTabs : UixElement
                     float tabH = TabHeightFor(theme) * s;
                     var thumb = new UixRect(r.X + pos, r.Y + UixNavigationStyles.TrackInset * s, size, tabH);
                     runtime.Shapes.Draw((UixNavigationStyles.ResolvedThumb(theme) with { Opacity = opacity }).ToShapeStyle(thumb, theme, s), ZDepth);
+                }
+                for (int i = 0; i < items.Length; i++)
+                {
+                    // tabs.segment (ST-01): no fill at rest or on hover (the thumb marks the selection); the pressed wash over it.
+                    UixVisual item = ItemVisual(i, theme);
+                    if (item.FillFrom.A > 0.001f || item.FillTo.A > 0.001f || item.BorderWidth > 0f)
+                    {
+                        runtime.Shapes.Draw((item with { Opacity = opacity * item.Opacity }).ToShapeStyle(TabRect(i, theme), theme, s), ZDepth);
+                    }
                 }
                 break;
             default:
@@ -540,9 +556,27 @@ public class UixTabs : UixElement
     {
         UixStateStyles item = UixStyleRegistry.Resolve(UixNavigationStyles.ItemClass, theme);
         UixStateStyles chosen = UixStyleRegistry.Resolve(UixNavigationStyles.ItemSelectedClass, theme);
-        UixVisual rest = UixVisual.Lerp(item.Normal, item.Hover, Math.Clamp(hover[i].Value, 0f, 1f));
-        UixVisual selectedLook = UixVisual.Lerp(chosen.Normal, chosen.Hover, Math.Clamp(hover[i].Value, 0f, 1f));
+        UixVisual rest = UixItemStates.Blend(item, hover[i].Value, press[i].Value);
+        UixVisual selectedLook = UixItemStates.Blend(chosen, hover[i].Value, press[i].Value);
         return UixVisual.Lerp(rest, selectedLook, Math.Clamp(selectedness[i].Value, 0f, 1f));
+    }
+
+    /// <summary>The class of an underline (<c>tabs.item</c>) or pill (<c>tabs.segment</c>) tab; vertical tabs use <c>nav.item*</c>.</summary>
+    private UixStateStyles ItemStyles(UixTheme theme)
+        => UixStyleRegistry.Resolve(Variant == UixTabsVariant.Pill ? UixNavigationStyles.SegmentClass : UixNavigationStyles.TabItemClass, theme);
+
+    /// <summary>
+    /// A horizontal tab's look (ST-01): its class blended by hover and press; the text colour blends Normal to Hover by the larger of
+    /// hover and selection (the selected tab reads like a hovered one), then toward Active by the press.
+    /// </summary>
+    private UixVisual ItemVisual(int i, UixTheme theme)
+    {
+        UixStateStyles styles = ItemStyles(theme);
+        UixVisual v = UixItemStates.Blend(styles, hover[i].Value, press[i].Value);
+        float emphasis = Math.Clamp(Math.Max(hover[i].Value, selectedness[i].Value), 0f, 1f);
+        UixColor text = UixColor.Lerp(UixColor.Lerp(styles.Normal.TextColor, styles.Hover.TextColor, emphasis), styles.Active.TextColor,
+            Math.Clamp(press[i].Value, 0f, 1f));
+        return v with { TextColor = text };
     }
 
     private void RenderTabContent(int i, UixRect tab, UixRuntime runtime, float opacity)
@@ -550,14 +584,20 @@ public class UixTabs : UixElement
         UixTheme theme = runtime.Theme;
         UixColorTokens c = theme.Colors;
         float s = GuiScale;
-        float itemOpacity = opacity * (items[i].Enabled ? 1f : UixSelectionStyles.DisabledOpacity);
-        float emphasis = Math.Max(hover[i].Value, selectedness[i].Value);
         if (Vertical)
         {
-            RenderVerticalContent(i, tab, runtime, VerticalItemVisual(i, theme).TextColor.MultiplyAlpha(itemOpacity), itemOpacity);
+            UixVisual look = VerticalItemVisual(i, theme);
+            // Disabled items: the class's Disabled opacity (nav.item: .6 for its muted text, CO-04).
+            float verticalOpacity = opacity * (items[i].Enabled
+                ? 1f
+                : UixStyleRegistry.Resolve(UixNavigationStyles.ItemClass, theme).Disabled.Opacity);
+            RenderVerticalContent(i, tab.Offset(0f, look.OffsetPx(s)), runtime, look.TextColor.MultiplyAlpha(verticalOpacity), verticalOpacity);
             return;
         }
-        UixColor color = UixColor.Lerp(c.TextMuted, c.Text, emphasis).MultiplyAlpha(itemOpacity);
+        UixVisual item = ItemVisual(i, theme);
+        float itemOpacity = opacity * (items[i].Enabled ? 1f : ItemStyles(theme).Disabled.Opacity);
+        tab = tab.Offset(0f, item.OffsetPx(s)); // pressed: the content moves 1 px down
+        UixColor color = item.TextColor.MultiplyAlpha(itemOpacity);
         float gap = UixNavigationStyles.TabContentGap(theme) * s;
         float x = tab.X + UixNavigationStyles.TabPaddingX(theme) * s;
         float cy = tab.CenterY;
@@ -671,6 +711,7 @@ public class UixSegmented : UixElement
     private readonly string[] items;
     private readonly UixTextTexture[] labels;
     private readonly AnimatedValue<float>[] hover;
+    private readonly AnimatedValue<float>[] press;
     private readonly AnimatedValue<float>[] checkedness;
     private readonly AnimatedValue<float> thumb;
     private int selected;
@@ -687,6 +728,7 @@ public class UixSegmented : UixElement
         OnChanged = onChanged;
         labels = this.items.Select(_ => new UixTextTexture(capi)).ToArray();
         hover = this.items.Select(_ => AnimatedValue.Float(0f)).ToArray();
+        press = this.items.Select(_ => AnimatedValue.Float(0f)).ToArray();
         checkedness = this.items.Select((_, i) => AnimatedValue.Float(i == selected ? 1f : 0f)).ToArray();
         thumb = AnimatedValue.Float(selected);
         Enabled = enabled;
@@ -858,15 +900,28 @@ public class UixSegmented : UixElement
         int mx = api.Input.MouseX;
         int my = api.Input.MouseY;
         int hovered = Enabled && IsPointerOver(mx, my) ? SegmentAt(mx, my) : -1;
+        // tabs.segment (ST-01): text Normal -> Hover by the larger of hover and selection, the pressed wash and 1 px press offset.
+        UixStateStyles styles = UixStyleRegistry.Resolve(UixNavigationStyles.SegmentClass, theme);
         for (int i = 0; i < items.Length; i++)
         {
             hover[i].AnimateTo(i == hovered ? 1f : 0f, motion.Seconds(UixDuration.Normal), standard);
             hover[i].Update(deltaTime);
+            press[i].AnimateTo(UixItemStates.PressTarget(i, pressed, hovered), motion.Seconds(UixDuration.Fast), standard);
+            press[i].Update(deltaTime);
             checkedness[i].AnimateTo(i == selected ? 1f : 0f, motion.Seconds(UixDuration.Normal), standard);
             checkedness[i].Update(deltaTime);
             UixRect seg = SegmentRect(i, theme);
-            UixColor color = UixColor.Lerp(c.TextMuted, c.Text, Math.Max(hover[i].Value, checkedness[i].Value)).MultiplyAlpha(opacity);
-            labels[i].Render(seg.CenterX - labels[i].Width * 0.5f, seg.CenterY - labels[i].Height * 0.5f, color, ZDepth);
+            float p = Math.Clamp(press[i].Value, 0f, 1f);
+            UixVisual look = UixItemStates.Blend(styles, hover[i].Value, p);
+            if (look.FillFrom.A > 0.001f || look.FillTo.A > 0.001f || look.BorderWidth > 0f)
+            {
+                runtime.Shapes.Draw((look with { Opacity = opacity * look.Opacity }).ToShapeStyle(seg, theme, s), ZDepth);
+            }
+            float emphasis = Math.Clamp(Math.Max(hover[i].Value, checkedness[i].Value), 0f, 1f);
+            UixColor color = UixColor.Lerp(UixColor.Lerp(styles.Normal.TextColor, styles.Hover.TextColor, emphasis), styles.Active.TextColor, p)
+                .MultiplyAlpha(opacity);
+            float dy = look.OffsetPx(s);
+            labels[i].Render(seg.CenterX - labels[i].Width * 0.5f, seg.CenterY - labels[i].Height * 0.5f + dy, color, ZDepth);
         }
     }
 

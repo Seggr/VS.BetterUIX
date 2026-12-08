@@ -32,7 +32,6 @@ public abstract class UixPopupElement : UixElement, IUixPopupLayerHost
 {
     private const float OpenScaleFrom = 0.96f;
     private const float CloseScaleTo = 0.98f;
-    private const float PopupZOffset = 250f;
 
     private readonly AnimatedValue<float> openness = AnimatedValue.Float(0f);
     private readonly UixTypeAhead typeAhead = new();
@@ -360,7 +359,7 @@ public abstract class UixPopupElement : UixElement, IUixPopupLayerHost
         float animScale = open ? OpenScaleFrom + (1f - OpenScaleFrom) * p : CloseScaleTo + (1f - CloseScaleTo) * p;
         (float ox, float oy) = UixPopupLayout.Origin(popupRect, openedPlacement, openedAbove);
         UixRect rect = UixPopupLayout.ScaleAbout(popupRect, ox, oy, animScale);
-        Panel.Render(runtime, rect, animScale, UixSelectionStyles.ResolvedPopover(runtime.Theme), p * UixOverlays.RenderOpacity, ZDepth + PopupZOffset, deltaTime);
+        Panel.Render(runtime, rect, animScale, UixSelectionStyles.ResolvedPopover(runtime.Theme), p * UixOverlays.RenderOpacity, UixZ.Popup(ZDepth), deltaTime);
     }
 
     /// <summary>Pointer movement over the list moves the highlight (shared with the keyboard, like the playground).</summary>

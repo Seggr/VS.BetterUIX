@@ -63,7 +63,6 @@ public class UixHotkeyInput : UixElement
     private string? value;
     private string shownKey = "\0";
     private bool composed;
-    private float pulse;
 
     public UixHotkeyInput(ICoreClientAPI capi, ElementBounds bounds, string? value, Action<KeyCombination>? onCaptured = null, bool enabled = true)
         : base(capi, bounds, UixFormStyles.InputClass)
@@ -305,6 +304,12 @@ public class UixHotkeyInput : UixElement
 
     protected override void OnHidden() => CancelCapture();
 
+    /// <summary>
+    /// The focus ring also marks a running capture (STYLE-GUIDE 12, App. A D15, audit MO-01): the capture state is shown statically
+    /// (ring + primary well edge + the "Press a key" prompt), whether the capture started from the keyboard or a click.
+    /// </summary>
+    protected override bool ShowFocusRing => base.ShowFocusRing || logic.IsCapturing;
+
     public override void BeforeCalcBounds()
     {
         if (Bounds.fixedHeight <= 0)
@@ -364,7 +369,6 @@ public class UixHotkeyInput : UixElement
         bool capturing = logic.IsCapturing;
         capture.AnimateTo(capturing ? 1f : 0f, theme.Motion.Seconds(UixDuration.Fast), UixEasing.Resolve(theme.Motion.EasingStandard));
         capture.Update(deltaTime);
-        pulse = capturing ? (pulse + deltaTime) % 1.6f : 0f;
 
         UixColor border = InputState switch
         {
@@ -375,8 +379,8 @@ public class UixHotkeyInput : UixElement
         float p = capture.Value;
         if (p > 0.001f)
         {
-            float breathe = 0.75f + 0.25f * MathF.Cos(pulse / 1.6f * MathF.PI * 2f);
-            border = UixColor.Lerp(border, c.Primary.MultiplyAlpha(breathe), p);
+            // D15: a steady primary edge while capturing (the former 1.6 s "breathe" pulse is banned, STYLE-GUIDE 12).
+            border = UixColor.Lerp(border, c.Primary, p);
         }
         UixVisual chrome = visual with
         {

@@ -734,11 +734,11 @@ internal static class ModManagerLayout
             float side = UixFormMetrics.CheckSize * s;
             ElementBounds b = __instance.Bounds;
             var box = new UixRect((float)(b.absX + (b.OuterWidth - side) / 2), (float)(b.absY + (b.OuterHeight - side) / 2), side, side);
-            rt.Shapes.Draw(v.ToShapeStyle(box, theme, s), 50f);
+            rt.Shapes.Draw(v.ToShapeStyle(box, theme, s), UixZ.Base);
             if (state != UixTriState.None)
             {
                 UixIconTexture icon = BulkIcon(api, state == UixTriState.All ? UixIcon.Check : UixIcon.Dash);
-                icon.RenderCentered(box.CenterX, box.CenterY, v.TextColor.MultiplyAlpha(Math.Clamp(v.Opacity, 0f, 1f)), 50f);
+                icon.RenderCentered(box.CenterX, box.CenterY, v.TextColor.MultiplyAlpha(Math.Clamp(v.Opacity, 0f, 1f)), UixZ.Base);
             }
             return false;
         }

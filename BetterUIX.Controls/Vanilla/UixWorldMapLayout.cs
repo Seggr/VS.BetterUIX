@@ -222,6 +222,30 @@ public static class UixMapSidebarLayout
         => SectionGap + (double.IsFinite(titleHeight) && titleHeight > 0 ? titleHeight : 0) + ExtrasLabelGap;
 
     /// <summary>
+    /// The next keyboard stop of the sidebar (audit ST-04, STYLE-GUIDE 10.2): Tab order is the header, then the rows top to bottom
+    /// (none while <paramref name="collapsed"/>); Shift+Tab (<paramref name="backward"/>) the reverse. <see cref="NoHit"/> when the
+    /// step leaves the sidebar (the composer's Tab then moves on). <paramref name="current"/> <see cref="NoHit"/> = entering: the
+    /// header forward, the last stop backward.
+    /// </summary>
+    public static int NextFocus(int current, int count, bool collapsed, bool backward)
+    {
+        int last = collapsed || count <= 0 ? HeaderHit : count - 1;
+        if (current == NoHit)
+        {
+            return backward ? last : HeaderHit;
+        }
+        if (backward)
+        {
+            return current == HeaderHit ? NoHit : current == 0 ? HeaderHit : Math.Clamp(current - 1, 0, last);
+        }
+        if (current == last)
+        {
+            return NoHit;
+        }
+        return current == HeaderHit ? 0 : current + 1;
+    }
+
+    /// <summary>
     /// What a local point hits in the header-and-rows part: <see cref="HeaderHit"/> (anywhere on the header row, full
     /// width), a row index (full row width between the paddings), or <see cref="NoHit"/>. Collapsed panels have no rows;
     /// non-finite coordinates or width hit nothing.

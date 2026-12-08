@@ -37,6 +37,13 @@ public class UixItemSlotGrid : GuiElementItemSlotGrid
     public int SelectedSlotId { get; set; } = -1;
 
     /// <summary>
+    /// The grid's ortho depth (default <see cref="UixZ.Base"/> 50, the dialog content band): wells draw at it, slot tags and the
+    /// "unavailable" cross at it + <see cref="UixZ.SlotTagOffset"/> (STYLE-GUIDE 11, audit LZ-02). Set it to the composer's
+    /// <c>zDepth</c> for a dialog drawn at another depth.
+    /// </summary>
+    public float ZDepth { get; set; } = UixZ.Base;
+
+    /// <summary>
     /// Optional tag drawn over a slot's top-left corner (batch 6d G8, e.g. the trader's price tags): called per drawn slot that holds
     /// a stack; null or empty = no tag. Drawn with the <c>slot.tag</c> style class (<see cref="UixSlotTagLayout"/> geometry).
     /// </summary>
@@ -50,7 +57,7 @@ public class UixItemSlotGrid : GuiElementItemSlotGrid
 
     public override void RenderInteractiveElements(float deltaTime)
     {
-        if (!renderer.Render(this, scissorBounds, SelectedSlotId, deltaTime, SlotTag, SlotTagIcon, cols))
+        if (!renderer.Render(this, scissorBounds, SelectedSlotId, deltaTime, SlotTag, SlotTagIcon, cols, ZDepth))
         {
             base.RenderInteractiveElements(deltaTime);
         }

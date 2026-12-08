@@ -45,7 +45,7 @@
       "radius": "md",
       "elevation": 0,
       "offset-y": 0,
-      "opacity": 0.5
+      "opacity": 0.6
     }
   },
   "report": [
@@ -130,6 +130,6 @@
   "source": {
     "element": "button.uix-btn.uix-btn--ghost.uix-btn--md",
     "theme": "dark",
-    "exported": "2026-12-05T04:49:01.955Z"
+    "exported": "2026-12-08T07:53:55.814Z"
   }
 }

@@ -383,4 +383,43 @@ public class UixVisualTests
         Assert.Equal(five, UixFocusRing.Build(FractionalRect, 6f, UixColor.White, scale, 0.8f, 1.0004f));
         AssertWholeRect(five.Rect);
     }
+
+    // ---------- UixFocusRing.Inset (STYLE-GUIDE 10.1, D23) ----------
+
+    [Fact]
+    public void FocusRing_Inset_SnapsRect_ScalesRadius_LineWidth_FadesAlpha()
+    {
+        UixColor color = new UixColor(0.2f, 0.4f, 0.6f, 0.8f);
+        UixShapeStyle ring = UixFocusRing.Inset(new UixRect(10.4f, 20.6f, 30f, 20f), 4f, color, 1f, 0.5f);
+        Assert.Equal(new UixRect(10f, 21f, 30f, 20f), ring.Rect);
+        Assert.Equal(UixCornerRadii.All(4f), ring.Radii);
+        Assert.Equal(2f, ring.BorderWidth);
+        Assert.Equal(color.A * 0.5f, ring.BorderColor.A, 5);
+        Assert.Equal(color.R, ring.BorderColor.R);
+        Assert.Equal(color.G, ring.BorderColor.G);
+        Assert.Equal(color.B, ring.BorderColor.B);
+        Assert.Equal(UixColor.Transparent, ring.FillFrom);
+        Assert.Equal(UixColor.Transparent, ring.FillTo);
+        Assert.Equal(UixColor.Transparent, ring.ShadowColor);
+    }
+
+    [Fact]
+    public void FocusRing_Inset_StaysInsideItem_NoGrow()
+    {
+        var item = new UixRect(10f, 10f, 100f, 40f);
+        UixShapeStyle ring = UixFocusRing.Inset(item, 6f, UixColor.White, 2f, 1f);
+        Assert.Equal(item, ring.Rect); // outer edge on the item's edge, unlike Build (grows by Grow)
+        Assert.Equal(UixCornerRadii.All(12f), ring.Radii);
+        Assert.Equal(4f, ring.BorderWidth);
+    }
+
+    [Theory]
+    [InlineData(-3f, 0f)]
+    [InlineData(2f, 1f)]
+    public void FocusRing_Inset_ClampsStrengthAndNegativeRadius(float strength, float expectedAlpha)
+    {
+        UixShapeStyle ring = UixFocusRing.Inset(new UixRect(0f, 0f, 10f, 10f), -5f, UixColor.White, 1f, strength);
+        Assert.Equal(expectedAlpha, ring.BorderColor.A, 5);
+        Assert.Equal(UixCornerRadii.All(0f), ring.Radii);
+    }
 }

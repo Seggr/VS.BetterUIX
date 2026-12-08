@@ -958,9 +958,22 @@
   font-size: var(--uix-text-sm);
 }
 
+/* Disabled: the control and its label at 50 %; the muted description at 60 % (CO-04, STYLE-GUIDE 4.4: muted text at .5 is 2.59:1;
+   UixToggle draws it at label.muted's Disabled opacity). Per part instead of one opacity, so the description can stay above .5. */
 .uix-check:has(input:disabled) {
   cursor: not-allowed;
+}
+
+.uix-check:has(input:disabled) > input {
   opacity: 0.5;
+}
+
+.uix-check:has(input:disabled) > span {
+  color: color-mix(in srgb, var(--uix-color-text) 50%, transparent);
+}
+
+.uix-check:has(input:disabled) small {
+  color: color-mix(in srgb, var(--uix-color-text-muted) 60%, transparent);
 }
 
 .uix-checkbox,
@@ -1495,8 +1508,9 @@
   color: var(--uix-color-text);
 }
 
+/* CO-04 (STYLE-GUIDE 4.4): muted tab text needs >= .6 when disabled (UixFormStyles.DisabledMutedOpacity). */
 .uix-tab:disabled {
-  opacity: 0.5;
+  opacity: 0.6;
   cursor: not-allowed;
 }
 
@@ -1869,17 +1883,19 @@
   display: inline-flex;
 }
 
+/* badge.count (UixFeedbackStyles, audit CO-06): the neutral count pill (18 tall, min 20, pad-x 6, surface-raised, text-muted),
+   ringed with the surface to cut it out of its anchor; danger stays reserved (STYLE-GUIDE 4.1). */
 .uix-badge-anchor > .uix-badge {
   position: absolute;
   top: -7px;
   right: -7px;
   height: 18px;
-  min-width: 18px;
-  padding: 0 5px;
+  min-width: 20px;
+  padding: 0 6px;
   justify-content: center;
-  background: var(--uix-color-danger);
-  color: var(--uix-color-on-danger);
-  box-shadow: 0 0 0 2px var(--uix-color-surface-raised);
+  background: var(--uix-color-surface-raised);
+  color: var(--uix-color-text-muted);
+  box-shadow: 0 0 0 2px var(--uix-color-surface);
 }
 
 /* Chip: selectable filter / removable token. */
@@ -3565,6 +3581,16 @@ body.is-picking .uix-iface-grip { pointer-events: auto; }
   color: var(--uix-color-text);
 }
 
+/* Keyboard focus (audit ST-04): the inset ring (App. A D23). */
+.uix-iface-sidebar__header:focus-visible,
+.uix-iface-sidebar__row:focus-visible {
+  outline: 2px solid var(--uix-color-focus-ring);
+  outline-offset: -2px;
+}
+
+/* The check box is the registered checkbox / checkbox.checked classes (audit ST-04, UixFormStyles.Checkbox): the well (background
+   60 %) with the control border (border mixed 30 % toward white); hover the focus-ring border; pressed the well darkened 20 % and
+   1 px down; checked primary with elevation 1. */
 .uix-iface-sidebar__check {
   display: grid;
   place-items: center;
@@ -3572,15 +3598,37 @@ body.is-picking .uix-iface-grip { pointer-events: auto; }
   width: 14px;
   height: 14px;
   border-radius: var(--uix-radius-sm);
-  border: 1px solid var(--uix-color-border);
-  background: var(--uix-color-surface-raised);
+  border: 1px solid color-mix(in srgb, var(--uix-color-border) 70%, white);
+  background: color-mix(in srgb, var(--uix-color-background) 60%, transparent);
   color: transparent;
+  transition-property: background-color, border-color, translate;
+  transition-duration: var(--uix-motion-normal);
+  transition-timing-function: var(--uix-ease-standard);
+}
+
+.uix-iface-sidebar__row:hover:not([aria-checked="true"]) .uix-iface-sidebar__check {
+  border-color: var(--uix-color-focus-ring);
+}
+
+.uix-iface-sidebar__row:active:not([aria-checked="true"]) .uix-iface-sidebar__check {
+  border-color: var(--uix-color-focus-ring);
+  background: color-mix(in srgb, color-mix(in srgb, var(--uix-color-background) 80%, black) 60%, transparent);
+  translate: 0 1px;
+  transition-duration: var(--uix-motion-fast);
 }
 
 .uix-iface-sidebar__row[aria-checked="true"] .uix-iface-sidebar__check {
   border-color: var(--uix-color-primary);
   background: var(--uix-color-primary);
   color: var(--uix-color-on-primary);
+  box-shadow: var(--uix-elevation-1);
+}
+
+.uix-iface-sidebar__row[aria-checked="true"]:active .uix-iface-sidebar__check {
+  background: color-mix(in srgb, var(--uix-color-primary) 80%, black);
+  box-shadow: none;
+  translate: 0 1px;
+  transition-duration: var(--uix-motion-fast);
 }
 
 .uix-iface-sidebar__divider {
@@ -3890,6 +3938,84 @@ body.is-picking .uix-iface-grip { pointer-events: auto; }
 }
 
 /* ---------------------------------------------------------------------------------------------
+ * Pressed states (audit ST-01, STYLE-GUIDE 10.1: Active differs from Hover; UixItemStates.Pressed = the hover wash darkened 20 %,
+ * OffsetY +1, elevation 0). Classes: tabs.item, tabs.segment, nav.item(.selected), accordion.header, list.row, table.row, chip,
+ * checkbox / radio / switch, input. Composite items (underline tabs, accordion headers, table rows) keep their wash in place and
+ * move the content; the rest move as a whole.
+ * ------------------------------------------------------------------------------------------- */
+
+.uix-tabs:not(.uix-tabs--pill) .uix-tab:not(.uix-tab--vertical):active:not(:disabled),
+.uix-accordion__trigger:active {
+  background: color-mix(in srgb, color-mix(in srgb, var(--uix-color-surface-raised) 80%, black) 50%, transparent);
+  transition-duration: var(--uix-motion-fast);
+}
+
+.uix-tabs:not(.uix-tabs--pill) .uix-tab:not(.uix-tab--vertical):active:not(:disabled) > *,
+.uix-accordion__trigger:active > * {
+  translate: 0 1px;
+}
+
+.uix-tabs--pill .uix-tab:active:not(:disabled),
+.uix-segmented > button:active:not(:disabled),
+.uix-tab--vertical:active:not(:disabled):not([aria-selected="true"]) {
+  background: color-mix(in srgb, color-mix(in srgb, var(--uix-color-surface-raised) 80%, black) 50%, transparent);
+  color: var(--uix-color-text);
+  translate: 0 1px;
+  transition-duration: var(--uix-motion-fast);
+}
+
+.uix-tab--vertical[aria-selected="true"]:active:not(:disabled) {
+  background: color-mix(in srgb, var(--uix-color-surface-raised) 80%, black);
+  translate: 0 1px;
+}
+
+.uix-list__item:active:not([aria-disabled="true"]) {
+  background: color-mix(in srgb, color-mix(in srgb, var(--uix-color-surface-raised) 80%, black) 70%, transparent);
+  translate: 0 1px;
+}
+
+.uix-table tbody tr:active {
+  background: color-mix(in srgb, color-mix(in srgb, var(--uix-color-surface-raised) 80%, black) 60%, transparent);
+}
+
+button.uix-chip:active:not(:disabled) {
+  background: color-mix(in srgb, var(--uix-color-surface-raised) 80%, black);
+  border-color: color-mix(in srgb, var(--uix-color-border) 70%, white);
+  translate: 0 1px;
+}
+
+button.uix-chip[aria-pressed="true"]:active:not(:disabled) {
+  background: color-mix(in srgb, color-mix(in srgb, var(--uix-color-primary) 22%, var(--uix-color-surface-raised)) 80%, black);
+}
+
+.uix-checkbox:active:not(:disabled, :checked, :indeterminate),
+.uix-radio:active:not(:disabled) {
+  border-color: var(--uix-color-focus-ring);
+  background: color-mix(in srgb, color-mix(in srgb, var(--uix-color-background) 80%, black) 60%, transparent);
+  translate: 0 1px;
+}
+
+.uix-checkbox:checked:active:not(:disabled),
+.uix-checkbox:indeterminate:active:not(:disabled) {
+  background: color-mix(in srgb, var(--uix-color-primary) 80%, black);
+  box-shadow: none;
+  translate: 0 1px;
+}
+
+.uix-switch:active:not(:disabled) {
+  background: color-mix(in srgb, var(--uix-color-surface-raised) 80%, black);
+  translate: 0 1px;
+}
+
+.uix-switch:checked:active:not(:disabled) {
+  background: color-mix(in srgb, var(--uix-color-primary) 80%, black);
+}
+
+.uix-input:active:not(:disabled, :focus) {
+  background: color-mix(in srgb, color-mix(in srgb, var(--uix-color-background) 80%, black) 60%, transparent);
+}
+
+/* ---------------------------------------------------------------------------------------------
  * Motion off (motion.enabled = false): mirrors UixMotion.Seconds() == 0 for state transitions;
  * also stops the decorative loops.
  * ------------------------------------------------------------------------------------------- */
@@ -3945,12 +4071,13 @@ body[data-motion="off"] .uix-tooltip {
 }
 .uix-iface-hotkey:hover { border-color: color-mix(in srgb, var(--uix-color-border) 70%, white); }
 .uix-iface-hotkey[data-state="conflict"] { border: 1.5px solid var(--uix-color-warning); }
+/* Capture is shown statically (STYLE-GUIDE 12, App. A D15, audit MO-01): primary edge, primary wash, the focus ring; no pulse. */
 .uix-iface-hotkey[data-capturing] {
   border: 1.5px solid var(--uix-color-primary);
   background: color-mix(in srgb, var(--uix-color-primary) 10%, transparent);
-  animation: uix-iface-hotkey-breathe 1.6s ease-in-out infinite;
+  outline: 2px solid var(--uix-color-focus-ring);
+  outline-offset: 2px;
 }
-@keyframes uix-iface-hotkey-breathe { 50% { border-color: color-mix(in srgb, var(--uix-color-primary) 70%, transparent); } }
 .uix-iface-hotkey__cap {
   display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: var(--uix-radius-sm);
   background: var(--uix-color-surface-raised); box-shadow: 0 2px 0 var(--uix-color-border);
@@ -4285,6 +4412,10 @@ body[data-motion="off"] .uix-tooltip {
 .uix-mainmenu__greeting-close.is-active { background: var(--mm-close-active); color: var(--mm-close-hover-text); }
 .uix-mainmenu__greeting-close:hover { background: var(--mm-close-hover); color: var(--mm-close-hover-text); }
 .uix-mainmenu__greeting-close:active { background: var(--mm-close-active); color: var(--mm-close-hover-text); }
+/* ST-02: keyboard focus (Tab; Enter / Space close): the outset focus ring (2 wide, 2 out), baked by MainMenuGreetingClose. */
+.uix-mainmenu__greeting-close:focus-visible, .uix-mainmenu__greeting-close.is-focus {
+  outline: 2px solid var(--uix-color-focus-ring); outline-offset: 2px;
+}
 .uix-mainmenu__dialog { color: #e0cfbb; border-radius: 5px; background: rgba(20, 14, 10, 0.78); }
 .uix-mainmenu__dialog p { margin: 8px 0 12px; }
 .uix-mainmenu__row { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
@@ -4298,6 +4429,8 @@ body[data-motion="off"] .uix-tooltip {
 }
 .uix-mainmenu-tab:hover { background: var(--mm-tab-hover); color: var(--mm-tab-active); }
 .uix-mainmenu-tab[aria-selected="true"] { color: var(--mm-tab-active); box-shadow: inset 0 calc(-1 * var(--mm-ind)) 0 var(--mm-tab-indicator); }
+/* ST-02: keyboard focus on the strip (Left / Right move, Enter / Space open): the inset focus ring (App. A D23). */
+.uix-mainmenu-tab:focus-visible, .uix-mainmenu-tab.is-focus { outline: 2px solid var(--uix-color-focus-ring); outline-offset: -2px; }
 .uix-mainmenu-tab[aria-selected="true"]:hover { background: transparent; }
 .uix-mainmenu-tab:focus-visible { outline: 2px solid var(--uix-color-focus-ring); outline-offset: -2px; }
 

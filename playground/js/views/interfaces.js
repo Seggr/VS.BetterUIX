@@ -506,7 +506,7 @@ function renderSidebar(el, state) {
   const inner = width - 2 * SB.padding;
   const parts = [`<button type="button" class="uix-iface-sidebar__header" data-header style="left:${SB.padding / 2}px;top:${SB.padding}px;width:${width - SB.padding}px;height:${SB.headerHeight}px;padding:0 ${SB.padding / 2}px" aria-expanded="${!state.collapsed}"><span>Map layers</span>${icon(state.collapsed ? 'chevron-down' : 'chevron-up', { size: SB.chevronSize })}</button>`];
   if (!state.collapsed) {
-    state.layers.forEach(([name, on], i) => parts.push(`<button type="button" class="uix-iface-sidebar__row" role="checkbox" aria-checked="${on}" data-row="${i}" style="left:${SB.padding / 2}px;top:${I.sidebarRowTop(i)}px;width:${width - SB.padding}px;height:${SB.rowHeight}px;padding-left:${SB.padding / 2}px"><span class="uix-iface-sidebar__check">${icon('check', { size: SB.checkSize - 2, stroke: 2 })}</span>${esc(name)}</button>`));
+    state.layers.forEach(([name, on], i) => parts.push(`<button type="button" class="uix-iface-sidebar__row" role="checkbox" aria-checked="${on}" data-row="${i}" style="left:${SB.padding / 2}px;top:${I.sidebarRowTop(i)}px;width:${width - SB.padding}px;height:${SB.rowHeight}px;padding-left:${SB.padding / 2}px"><span class="uix-iface-sidebar__check" data-uix-style="${on ? 'checkbox.checked' : 'checkbox'}">${icon('check', { size: SB.checkSize - 2, stroke: 2 })}</span>${esc(name)}</button>`));
   }
   if (showExtras) {
     const top = I.sidebarRowsHeight(state.layers.length, false);
@@ -1317,7 +1317,8 @@ function disconnectedHud(theme) {
     .map((b, i) => `<i class="uix-iface-signal__bar${i < I.SYSTEM_DIALOGS.signalLitBars ? ' is-on' : ''}" data-uix-style="${i < I.SYSTEM_DIALOGS.signalLitBars ? 'system.signal.lit' : 'system.signal'}" style="${px(b)}"></i>`).join('');
   const body = text(g.text, 'Host not responding. Possible causes: Bad connection or server overloaded/crashed', { style: 'white-space:normal' })
     + `<div class="uix-iface-signal" style="${px(g.signal)}">${bars}</div>`
-    + text(g.counter, '<span data-sys-counter>12</span>', { center: true, style: 'color:var(--uix-color-danger);font-weight:var(--uix-weight-button)' });
+    // CO-03: the counter is plain text (label class); the connection glyph carries the danger tone.
+    + text(g.counter, '<span data-sys-counter data-uix-style="label">12</span>', { center: true, style: 'color:var(--uix-color-text);font-weight:var(--uix-weight-button)' });
   return item(`Host not responding (${g.width} x ${g.height}, HUD top right)`, windowHtml('disconnected', g.width, g.height, null, body));
 }
 

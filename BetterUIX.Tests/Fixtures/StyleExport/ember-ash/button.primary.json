@@ -40,16 +40,15 @@
       "opacity": 1
     },
     "disabled": {
-      "fill-from": "lighten(primary, 0.08)",
-      "fill-to": "darken(primary, 0.06)",
+      "fill": "surface-raised",
       "gradient-angle": 180,
       "border-color": "transparent",
       "border-width": 0,
-      "text-color": "on-primary",
+      "text-color": "text-muted",
       "radius": "md",
       "elevation": 0,
       "offset-y": 0,
-      "opacity": 0.5
+      "opacity": 1
     }
   },
   "report": [
@@ -66,8 +65,7 @@
     },
     {
       "states": [
-        "normal",
-        "disabled"
+        "normal"
       ],
       "property": "fill-from",
       "kind": "info",
@@ -75,8 +73,7 @@
     },
     {
       "states": [
-        "normal",
-        "disabled"
+        "normal"
       ],
       "property": "fill-to",
       "kind": "info",
@@ -134,6 +131,6 @@
   "source": {
     "element": "button.uix-btn.uix-btn--primary.uix-btn--md",
     "theme": "ember-ash",
-    "exported": "2026-12-05T04:49:03.856Z"
+    "exported": "2026-12-08T07:53:58.236Z"
   }
 }

@@ -18,8 +18,11 @@ namespace BetterUIX.Controls.Controls;
 /// <see cref="StepperClass"/> (normal / hover / pressed / disabled) with chevron icons, the text uses the theme's body font and a
 /// themed caret. Without a running <see cref="UixRuntime"/> (main menu) the vanilla drawing is used.
 /// </summary>
-public class UixNumberEditor : GuiElementNumberInput
+public class UixNumberEditor : GuiElementNumberInput, IUixFocusRingOwner
 {
+    /// <summary>Hides vanilla's focus overlay while the themed field draws its own ring (<see cref="IUixFocusRingOwner"/>).</summary>
+    public bool DrawsOwnFocusRing => themed && UixRuntime.Current is not null;
+
     /// <summary>Style class of the step halves (registered in <see cref="UixStyleRegistry"/>).</summary>
     public const string StepperClass = "input.stepper";
 

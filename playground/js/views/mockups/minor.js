@@ -208,7 +208,7 @@ export default [
   {
     id: 'mn-disconnected', title: 'Host not responding', vanilla: 'HudDisconnected', assembly: 'Lib', priority: 'P3', difficulty: 'S',
     controls: ['UixCard', 'UixLabel'], gaps: [],
-    note: 'Composer <code>disconnecteddialog</code>, 380 wide, RightTop (-10, 10), never closable (TryClose false); shown after 5 s without packets with the seconds counter (key <code>countertext</code>, danger tone) and the connection quality glyph. "Server overloaded or crashed" replaces the cause while the integrated server runs.',
+    note: 'Composer <code>disconnecteddialog</code>, 380 wide, RightTop (-10, 10), never closable (TryClose false); shown after 5 s without packets with the seconds counter (key <code>countertext</code>, text colour; the glyph carries the danger tone, audit CO-03) and the connection quality glyph. "Server overloaded or crashed" replaces the cause while the integrated server runs.',
     render: disconnected,
     mount(card) {
       const el = card.querySelector('[data-mn-counter]');

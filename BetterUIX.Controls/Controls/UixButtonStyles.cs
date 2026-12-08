@@ -69,8 +69,8 @@ public static class UixButtonStyles
         UixColorTokens c = theme.Colors;
         return variant switch
         {
-            UixButtonVariant.Primary => Filled(c.Primary, c.OnPrimary),
-            UixButtonVariant.Danger => Filled(c.Danger, c.OnDanger),
+            UixButtonVariant.Primary => Filled(c.Primary, c.OnPrimary, c),
+            UixButtonVariant.Danger => Filled(c.Danger, c.OnDanger, c),
             UixButtonVariant.Secondary => Secondary(c),
             UixButtonVariant.Outline => Outline(c),
             UixButtonVariant.Ghost => Ghost(c),
@@ -89,9 +89,10 @@ public static class UixButtonStyles
     /// <summary>
     /// Solid accent button with a subtle top-to-bottom sheen; darker and pressed-in when active. Hover shifts the fill
     /// away from the text colour (<see cref="HoverDarkens"/>): lighter (white 16% top to 2% bottom) under dark text,
-    /// darker (black 2% top to 16% bottom, the mirror image, keeping the lighter top edge) under light text.
+    /// darker (black 2% top to 16% bottom, the mirror image, keeping the lighter top edge) under light text. Disabled is the
+    /// neutral disabled recipe (<see cref="NeutralDisabled"/>).
     /// </summary>
-    private static UixStateStyles Filled(UixColor fill, UixColor text)
+    private static UixStateStyles Filled(UixColor fill, UixColor text, UixColorTokens c)
     {
         UixVisual normal = new UixVisual
         {
@@ -103,8 +104,17 @@ public static class UixButtonStyles
             ? normal.WithGradient(fill.Darken(0.02f), fill.Darken(0.16f))
             : normal.WithGradient(fill.Lighten(0.16f), fill.Lighten(0.02f))) with { Elevation = 2f };
         UixVisual active = normal.WithGradient(fill.Darken(0.12f), fill.Darken(0.04f)) with { Elevation = 0f, OffsetY = 1f };
-        UixVisual disabled = normal with { Elevation = 0f, Opacity = 0.5f };
-        return new UixStateStyles(normal, hover, active, disabled);
+        return new UixStateStyles(normal, hover, active, NeutralDisabled(c));
+    }
+
+    /// <summary>
+    /// The neutral disabled recipe of filled variants (STYLE-GUIDE 4.4, App. A D7, audit CO-04): fill <c>surface-raised</c>, label
+    /// <c>text-muted</c>, elevation 0, no opacity fade (5.56:1 on Ash &amp; Blood, where the old opacity .5 fade measured 1.65:1).
+    /// </summary>
+    public static UixVisual NeutralDisabled(UixColorTokens c)
+    {
+        ArgumentNullException.ThrowIfNull(c);
+        return new UixVisual { TextColor = c.TextMuted, Elevation = 0f }.WithFill(c.SurfaceRaised);
     }
 
     private static UixStateStyles Secondary(UixColorTokens c)
@@ -147,7 +157,8 @@ public static class UixButtonStyles
 
         UixVisual hover = normal.WithFill(c.SurfaceRaised);
         UixVisual active = normal.WithFill(c.SurfaceRaised.Darken(0.2f)) with { OffsetY = 1f };
-        UixVisual disabled = normal with { TextColor = c.TextMuted, Opacity = 0.5f };
+        // CO-04 (STYLE-GUIDE 4.4, D7): muted text needs opacity >= .6 to keep 3:1 (.5 measured 2.59:1).
+        UixVisual disabled = normal with { TextColor = c.TextMuted, Opacity = UixFormStyles.DisabledMutedOpacity };
         return new UixStateStyles(normal, hover, active, disabled);
     }
 }

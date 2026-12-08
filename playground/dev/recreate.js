@@ -54,12 +54,15 @@ function cardTarget(theme, raised) {
 
 const well = (c) => C.withAlpha(c.background, c.background.a * 0.6); // UixFormStyles.WellFill
 const mixW = (c, t) => C.mix(c, C.WHITE, t);
+// UixItemStates.Pressed (audit ST-01): the hover wash darkened 20 % (alpha kept), 1 px down, elevation 0.
+const pressedWash = (col) => C.darken(col, 0.2);
+const pressed = (h) => ({ ...h, fillFrom: pressedWash(h.fillFrom), fillTo: pressedWash(h.fillTo), offsetY: 1, elevation: 0 });
 
 function inputTarget(theme, invalid) {
   const c = tok(theme);
   const n = V({ ...solid(well(c)), textColor: c.text, borderColor: invalid ? c.danger : c.border, borderWidth: 1, radius: theme.radii.md });
   const h = invalid ? n : { ...n, borderColor: mixW(c.border, 0.25) };
-  return S4(n, h, h, { ...n, opacity: 0.5 });
+  return S4(n, h, { ...h, ...solid(pressedWash(well(c))) }, { ...n, opacity: 0.5 }); // pressed: darker well, no move
 }
 
 function boxTarget(theme, checked, radio) {
@@ -67,14 +70,14 @@ function boxTarget(theme, checked, radio) {
   const fillChecked = checked && !radio;
   const n = V({ ...solid(fillChecked ? c.primary : well(c)), textColor: c.text, borderColor: checked ? c.primary : mixW(c.border, 0.3), borderWidth: 1, radius: radio ? theme.radii.full : theme.radii.sm, elevation: fillChecked ? 1 : 0 });
   const h = checked ? n : { ...n, borderColor: c['focus-ring'] };
-  return S4(n, h, h, { ...n, opacity: 0.5 });
+  return S4(n, h, pressed(h), { ...n, opacity: 0.5 });
 }
 
 function switchTarget(theme, checked) {
   const c = tok(theme);
   const n = V({ ...solid(checked ? c.primary : c['surface-raised']), textColor: c.text, borderColor: checked ? c.primary : c.border, borderWidth: 1, radius: theme.radii.full });
   const h = { ...n, borderColor: mixW(c.border, 0.3) };
-  return S4(n, h, h, { ...n, opacity: 0.5 });
+  return S4(n, h, pressed(h), { ...n, opacity: 0.5 });
 }
 
 function textOnly(theme) {
@@ -88,7 +91,7 @@ function badgeTarget(theme, kind) {
   const c = tok(theme);
   let v;
   if (kind === 'success') v = V({ ...solid(fade(c.success, 0.18)), borderColor: fade(c.success, 0.45), borderWidth: 1, textColor: C.lighten(c.success, 0.35), radius: theme.radii.full });
-  else v = V({ ...solid(c.danger), textColor: c['on-danger'], borderWidth: 0, radius: theme.radii.full }); // count
+  else v = V({ ...solid(c['surface-raised']), textColor: c['text-muted'], borderWidth: 0, radius: theme.radii.full }); // count: the neutral count pill (CO-06)
   return S4(v, v, v, { ...v, opacity: 0.5 });
 }
 
@@ -106,7 +109,7 @@ function chipTarget(theme, selected) {
   let n = V({ ...solid(c['surface-raised']), textColor: c.text, borderColor: c.border, borderWidth: 1, radius: theme.radii.full });
   if (selected) n = { ...n, ...solid(C.lerp(c['surface-raised'], c.primary, 0.22)), borderColor: C.lerp(c.border, c.primary, 0.6) };
   const h = { ...n, borderColor: C.lerp(n.borderColor, C.WHITE, 0.3) };
-  return S4(n, h, h, { ...n, opacity: 0.5 });
+  return S4(n, h, pressed(h), { ...n, opacity: 0.5 });
 }
 
 function panelTarget(theme) {
@@ -126,7 +129,7 @@ function tabTarget(theme, selected) {
   const hoverFill = C.withAlpha(c['surface-raised'], c['surface-raised'].a * 0.5); // UixNavigationStyles.HoverFill
   const n = V({ textColor: selected ? c.text : c['text-muted'], radius: corners });
   const h = { ...n, ...solid(hoverFill), textColor: c.text };
-  return S4(n, h, h, { ...n, opacity: 0.5 });
+  return S4(n, h, pressed(h), { ...n, opacity: 0.6 }); // tabs.item (ST-01); disabled muted text at .6 (CO-04)
 }
 
 function slotTarget(theme) {
@@ -334,7 +337,7 @@ export const RECREATIONS = [
     expected: (t) => uniform(raisedSurface(t, t.radii.md, 3)),
   },
   {
-    name: 'k-tab', target: 'none', csharp: 'UixTabs (Underline variant) unselected tab: HoverFill + per-corner radii (sm, sm, 0, 0)', themed: true,
+    name: 'k-tab', target: 'none', csharp: 'UixNavigationStyles.TabItem(theme) (UixTabs underline tab: HoverFill + per-corner radii (sm, sm, 0, 0))', themed: true,
     idioms: ['per-corner radius (top corners only)', 'hover fill rgb(from var() r g b / 50%) + text colour change', ':disabled'],
     markup: '<button class="k-tab" style="display:inline-flex;align-items:center">Overview</button>', disable: disableProp,
     expected: (t) => tabTarget(t, false),

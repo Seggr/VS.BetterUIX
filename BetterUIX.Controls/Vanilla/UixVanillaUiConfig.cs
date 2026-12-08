@@ -272,6 +272,14 @@ public sealed record UixVanillaUiConfig
     /// </summary>
     public bool RestyleKeyHints { get; init; } = true;
 
+    /// <summary>
+    /// Global restyle (tier B, wave 5 review of ST-02 / ST-04): hides vanilla's focus overlay (<c>GuiElement.RenderFocusOverlay</c>, a
+    /// translucent white rectangle over the Tab-focused element) for elements that draw their own BetterUIX focus ring
+    /// (<c>IUixFocusRingOwner</c>: every UixElement, the themed dropdown / number input, the main-menu buttons and greeting close, the
+    /// map layer sidebar). Plain vanilla elements keep vanilla's overlay.
+    /// </summary>
+    public bool HideVanillaFocusOverlay { get; init; } = true;
+
     /// <summary>The in-game error HUD (vanilla <c>HudIngameError</c>): a themed danger toast in vanilla's lane.</summary>
     public bool ReplaceIngameError { get; init; } = true;
 
@@ -346,6 +354,7 @@ public sealed record UixVanillaUiConfig
             && RestyleStatbars == other.RestyleStatbars
             && RestyleItemTooltips == other.RestyleItemTooltips
             && RestyleKeyHints == other.RestyleKeyHints
+            && HideVanillaFocusOverlay == other.HideVanillaFocusOverlay
             && ReplaceIngameError == other.ReplaceIngameError
             && ReplaceIngameDiscovery == other.ReplaceIngameDiscovery
             && AllowModToasts == other.AllowModToasts
@@ -399,6 +408,7 @@ public sealed record UixVanillaUiConfig
         hash.Add(RestyleStatbars);
         hash.Add(RestyleItemTooltips);
         hash.Add(RestyleKeyHints);
+        hash.Add(HideVanillaFocusOverlay);
         hash.Add(ReplaceIngameError);
         hash.Add(ReplaceIngameDiscovery);
         hash.Add(AllowModToasts);
@@ -516,6 +526,7 @@ public static class UixVanillaUiConfigJson
     public const string RestyleStatbarsKey = nameof(UixVanillaUiConfig.RestyleStatbars);
     public const string RestyleItemTooltipsKey = nameof(UixVanillaUiConfig.RestyleItemTooltips);
     public const string RestyleKeyHintsKey = nameof(UixVanillaUiConfig.RestyleKeyHints);
+    public const string HideVanillaFocusOverlayKey = nameof(UixVanillaUiConfig.HideVanillaFocusOverlay);
     public const string ReplaceIngameErrorKey = nameof(UixVanillaUiConfig.ReplaceIngameError);
     public const string ReplaceIngameDiscoveryKey = nameof(UixVanillaUiConfig.ReplaceIngameDiscovery);
     public const string AllowModToastsKey = nameof(UixVanillaUiConfig.AllowModToasts);
@@ -544,7 +555,7 @@ public static class UixVanillaUiConfigJson
     public static IReadOnlyList<string> RestyleKeys { get; } = new[]
     {
         RestyleScrollbarsKey, RestyleSlotTintsKey, RestyleInsetsKey, RestyleSwitchesKey, RestyleDialogBackgroundsKey,
-        RestyleGameOverlaysKey, RestyleStatbarsKey, RestyleItemTooltipsKey, RestyleKeyHintsKey,
+        RestyleGameOverlaysKey, RestyleStatbarsKey, RestyleItemTooltipsKey, RestyleKeyHintsKey, HideVanillaFocusOverlayKey,
     };
 
     /// <summary>
@@ -781,6 +792,7 @@ public static class UixVanillaUiConfigJson
                 RestyleStatbars = ReadRestyle(RestyleStatbarsKey, defaults.RestyleStatbars),
                 RestyleItemTooltips = ReadRestyle(RestyleItemTooltipsKey, defaults.RestyleItemTooltips),
                 RestyleKeyHints = ReadRestyle(RestyleKeyHintsKey, defaults.RestyleKeyHints),
+                HideVanillaFocusOverlay = ReadRestyle(HideVanillaFocusOverlayKey, defaults.HideVanillaFocusOverlay),
                 ReplaceIngameError = ReadHud(ReplaceIngameErrorKey, defaults.ReplaceIngameError),
                 ReplaceIngameDiscovery = ReadHud(ReplaceIngameDiscoveryKey, defaults.ReplaceIngameDiscovery),
                 AllowModToasts = ReadModApi(AllowModToastsKey, defaults.AllowModToasts),
@@ -862,6 +874,7 @@ public static class UixVanillaUiConfigJson
             [RestyleStatbarsKey] = config.RestyleStatbars,
             [RestyleItemTooltipsKey] = config.RestyleItemTooltips,
             [RestyleKeyHintsKey] = config.RestyleKeyHints,
+            [HideVanillaFocusOverlayKey] = config.HideVanillaFocusOverlay,
             [ReplaceIngameErrorKey] = config.ReplaceIngameError,
             [ReplaceIngameDiscoveryKey] = config.ReplaceIngameDiscovery,
             [AllowModToastsKey] = config.AllowModToasts,

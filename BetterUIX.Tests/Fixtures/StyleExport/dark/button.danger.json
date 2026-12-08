@@ -40,16 +40,15 @@
       "opacity": 1
     },
     "disabled": {
-      "fill-from": "lighten(danger, 0.08)",
-      "fill-to": "darken(danger, 0.06)",
+      "fill": "surface-raised",
       "gradient-angle": 180,
       "border-color": "transparent",
       "border-width": 0,
-      "text-color": "on-danger",
+      "text-color": "text-muted",
       "radius": "md",
       "elevation": 0,
       "offset-y": 0,
-      "opacity": 0.5
+      "opacity": 1
     }
   },
   "report": [
@@ -66,8 +65,7 @@
     },
     {
       "states": [
-        "normal",
-        "disabled"
+        "normal"
       ],
       "property": "fill-from",
       "kind": "info",
@@ -75,8 +73,7 @@
     },
     {
       "states": [
-        "normal",
-        "disabled"
+        "normal"
       ],
       "property": "fill-to",
       "kind": "info",
@@ -86,8 +83,7 @@
       "states": [
         "normal",
         "hover",
-        "active",
-        "disabled"
+        "active"
       ],
       "property": "text-color",
       "kind": "info",
@@ -127,6 +123,22 @@
     },
     {
       "states": [
+        "disabled"
+      ],
+      "property": "fill-from",
+      "kind": "info",
+      "message": "\"surface-raised\" has the same value as secondary in this theme; picked by the fill role default, check it is the intended token"
+    },
+    {
+      "states": [
+        "disabled"
+      ],
+      "property": "fill-to",
+      "kind": "info",
+      "message": "\"surface-raised\" has the same value as secondary in this theme; picked by the fill role default, check it is the intended token"
+    },
+    {
+      "states": [
         "hover"
       ],
       "property": "fill",
@@ -145,6 +157,6 @@
   "source": {
     "element": "button.uix-btn.uix-btn--danger.uix-btn--md",
     "theme": "dark",
-    "exported": "2026-12-05T04:49:02.046Z"
+    "exported": "2026-12-08T07:53:55.855Z"
   }
 }

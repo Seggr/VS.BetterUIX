@@ -34,6 +34,7 @@ public class UixAccordion : UixElement
     private readonly UixFlipIcon[] chevrons;
     private readonly AnimatedValue<float>[] progress;
     private readonly AnimatedValue<float>[] hover;
+    private readonly AnimatedValue<float>[] press;
     private bool[] expanded;
     private float[] headerHeights = Array.Empty<float>();
     private float[] contentHeights = Array.Empty<float>();
@@ -73,6 +74,7 @@ public class UixAccordion : UixElement
         chevrons = this.items.Select(_ => new UixFlipIcon(capi)).ToArray();
         progress = expanded.Select(e => AnimatedValue.Float(e ? 1f : 0f)).ToArray();
         hover = this.items.Select(_ => AnimatedValue.Float(0f)).ToArray();
+        press = this.items.Select(_ => AnimatedValue.Float(0f)).ToArray();
         for (int i = 0; i < chevrons.Length; i++)
         {
             chevrons[i].Snap(expanded[i]);
@@ -318,6 +320,7 @@ public class UixAccordion : UixElement
         int hovered = Enabled && IsPointerOver(mx, my) ? HeaderAt(mx, my) : -1;
         float padX = UixNavigationStyles.AccordionPaddingX(theme) * s;
         float inner = Math.Max(0f, radius - Border) * s;
+        UixStateStyles headerStyles = UixStyleRegistry.Resolve(UixNavigationStyles.AccordionHeaderClass, theme);
         for (int i = 0; i < items.Length; i++)
         {
             UixRect header = HeaderRect(i, tops);
@@ -330,26 +333,31 @@ public class UixAccordion : UixElement
 
             hover[i].AnimateTo(i == hovered ? 1f : 0f, motion.Seconds(UixDuration.Normal), standard);
             hover[i].Update(deltaTime);
-            if (hover[i].Value > 0.001f)
+            // ST-01: accordion.header, hover wash then the pressed state (wash darkened, title and chevron 1 px down).
+            press[i].AnimateTo(UixItemStates.PressTarget(i, pressed, hovered), motion.Seconds(UixDuration.Fast), standard);
+            press[i].Update(deltaTime);
+            UixVisual look = UixItemStates.Blend(headerStyles, hover[i].Value, press[i].Value);
+            if (look.FillFrom.A > 0.001f || look.FillTo.A > 0.001f)
             {
-                // The box clips its children (overflow hidden): round the hover fill where it meets the box corners.
+                // The box clips its children (overflow hidden): round the wash where it meets the box corners; it stays in place.
                 bool last = i == items.Length - 1 && p[i] < 0.01f;
                 float top = i == 0 ? inner : 0f;
                 float bottom = last ? inner : 0f;
-                UixColor fill = UixNavigationStyles.HoverFill(c).MultiplyAlpha(hover[i].Value);
                 runtime.Shapes.Draw(new UixShapeStyle
                 {
                     Rect = UixPixel.Snap(header),
                     Radii = new UixCornerRadii(top, top, bottom, bottom),
-                    FillFrom = fill,
-                    FillTo = fill,
-                    Opacity = opacity,
+                    FillFrom = look.FillFrom,
+                    FillTo = look.FillTo,
+                    GradientAngleDegrees = look.GradientAngle,
+                    Opacity = opacity * look.Opacity,
                 }, ZDepth);
             }
 
             // CL-04: the element class's text colour (nav by default), so exported text overrides apply.
-            titles[i].Render(header.X + padX, header.CenterY - titles[i].Height * 0.5f, visual.TextColor.MultiplyAlpha(opacity), ZDepth);
-            chevrons[i].Render(header.Right - padX - UixNavigationStyles.IconSize * s * 0.5f, header.CenterY, expanded[i],
+            float dy = look.OffsetPx(s);
+            titles[i].Render(header.X + padX, header.CenterY - titles[i].Height * 0.5f + dy, visual.TextColor.MultiplyAlpha(opacity), ZDepth);
+            chevrons[i].Render(header.Right - padX - UixNavigationStyles.IconSize * s * 0.5f, header.CenterY + dy, expanded[i],
                 c.TextMuted.MultiplyAlpha(opacity), ZDepth, deltaTime, motion);
 
             float regionH = contentHeights[i] * Math.Clamp(p[i], 0f, 1f) * s;

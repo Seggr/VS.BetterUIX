@@ -138,7 +138,9 @@ internal sealed class UixMachineSymbols : GuiElementCustomDraw
             }
             else
             {
-                gauge.Value.AnimateTo(target, UixMachineGauges.SmoothSeconds, Linear);
+                // MO-01 (STYLE-GUIDE 12): the literal smoothing time obeys motion.enabled (snaps when off).
+                float smooth = UixRuntime.Current?.Theme.Motion.Gate(UixMachineGauges.SmoothSeconds) ?? UixMachineGauges.SmoothSeconds;
+                gauge.Value.AnimateTo(target, smooth, Linear);
             }
         }
     }
@@ -161,13 +163,13 @@ internal sealed class UixMachineSymbols : GuiElementCustomDraw
             switch (gauge.Kind)
             {
                 case UixMachineGaugeKind.ProgressArrow:
-                    RenderArrow(runtime, theme, chevron, gauge.Rect, value, ox, oy, scale, 50f);
+                    RenderArrow(runtime, theme, chevron, gauge.Rect, value, ox, oy, scale, UixZ.Base);
                     break;
                 case UixMachineGaugeKind.Flame:
-                    RenderFlame(runtime, theme, flame, gauge.Rect, value, ox, oy, scale, 50f);
+                    RenderFlame(runtime, theme, flame, gauge.Rect, value, ox, oy, scale, UixZ.Base);
                     break;
                 case UixMachineGaugeKind.CraftingArrow:
-                    RenderCraftingArrow(runtime, theme, chevronDown, gauge.Rect, ox, oy, scale, 50f);
+                    RenderCraftingArrow(runtime, theme, chevronDown, gauge.Rect, ox, oy, scale, UixZ.Base);
                     break;
             }
         }
@@ -342,7 +344,7 @@ internal sealed class UixLiquidMeter : GuiElementCustomDraw
         var rect = new UixRect((float)Bounds.renderX, (float)Bounds.renderY, (float)Bounds.OuterWidth, (float)Bounds.OuterHeight);
         // gauge.liquid (CL-03): the panel-look well under the liquid (fill + its 70 % hairline, as before); gauge.liquid.rim over it.
         UixVisual well = UixStyleRegistry.Resolve(UixWindowPartStyles.LiquidClass, theme).Normal with { Radius = Radius(theme) };
-        runtime.Shapes.Draw(well.ToShapeStyle(rect, theme, scale), 50f);
+        runtime.Shapes.Draw(well.ToShapeStyle(rect, theme, scale), UixZ.Base);
         // The liquid (vanilla texture pattern, baked by Redraw).
         base.RenderInteractiveElements(deltaTime);
         if (sampledLevel > 0.005f && sampledLevel < 0.995f)
@@ -353,10 +355,10 @@ internal sealed class UixLiquidMeter : GuiElementCustomDraw
             UixRect box = UixPixel.Snap(rect);
             var line = new UixRect(box.X + inset, UixPixel.Center(y, lineHeight), Math.Max(0f, box.Width - 2 * inset), lineHeight);
             UixColor level = UixWindowPartStyles.ColorOf(UixWindowPartStyles.LiquidLevelClass, theme); // gauge.liquid.level (CL-03)
-            runtime.Shapes.Draw(UixShapeStyle.Solid(line, level, lineHeight / 2f), 50f);
+            runtime.Shapes.Draw(UixShapeStyle.Solid(line, level, lineHeight / 2f), UixZ.Base);
         }
         UixVisual rim = UixStyleRegistry.Resolve(UixWindowPartStyles.LiquidRimClass, theme).Normal.WithFill(UixColor.Transparent) with { Radius = Radius(theme) };
-        runtime.Shapes.Draw(rim.ToShapeStyle(rect, theme, scale), 50f);
+        runtime.Shapes.Draw(rim.ToShapeStyle(rect, theme, scale), UixZ.Base);
     }
 
     /// <summary>The draw delegate handed to the base class before <c>this</c> exists.</summary>

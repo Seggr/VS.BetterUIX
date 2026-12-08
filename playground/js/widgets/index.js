@@ -57,6 +57,12 @@ export const STYLE_TAG_RULES = [
   ['.uix-tabs--pill .uix-tabs__indicator, .uix-segmented__thumb', () => 'tabs.thumb'],
   ['.uix-tabs__indicator', () => 'tabs.indicator'],
   ['.uix-tabs--vertical .uix-tab', (el) => (el.getAttribute('aria-selected') === 'true' ? 'nav.item.selected' : 'nav.item')],
+  // Item interaction states (audit ST-01, wave 5): hover / pressed washes of composite controls.
+  ['.uix-tabs--pill .uix-tab, .uix-segmented > button', () => 'tabs.segment'],
+  ['.uix-tab:not(.uix-tab--vertical)', () => 'tabs.item'],
+  ['.uix-accordion__trigger', () => 'accordion.header'],
+  ['.uix-list__item', () => 'list.row'],
+  ['.uix-table tbody tr', () => 'table.row'],
 ];
 
 export function tagStyleClasses(root) {

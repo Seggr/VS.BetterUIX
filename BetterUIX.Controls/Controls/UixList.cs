@@ -29,6 +29,7 @@ public class UixList : UixElement
     private readonly UixInlineBadge[] badges;
     private readonly Dictionary<UixIcon, UixIconTexture> icons = new();
     private readonly AnimatedValue<float>[] hover;
+    private readonly AnimatedValue<float>[] press;
     private readonly AnimatedValue<float>[] selectedness;
     private float[] tops = Array.Empty<float>();
     private float[] heights = Array.Empty<float>();
@@ -60,6 +61,7 @@ public class UixList : UixElement
         metas = this.items.Select(_ => new UixTextTexture(capi)).ToArray();
         badges = this.items.Select(_ => new UixInlineBadge(capi)).ToArray();
         hover = this.items.Select(_ => AnimatedValue.Float(0f)).ToArray();
+        press = this.items.Select(_ => AnimatedValue.Float(0f)).ToArray();
         selectedness = this.items.Select((_, i) => AnimatedValue.Float(selected[i] ? 1f : 0f)).ToArray();
     }
 
@@ -344,22 +346,30 @@ public class UixList : UixElement
         bool hasAvatar = icons.Count > 0;
         float radius = theme.Radii.Sm * scale;
         UixVisual avatarVisual = UixDataStyles.Avatar(theme);
+        UixStateStyles rowStyles = UixStyleRegistry.Resolve(UixDataStyles.ListRowClass, theme);
         for (int i = 0; i < items.Length; i++)
         {
             UixListItem item = items[i];
             hover[i].AnimateTo(i == hovered && selectable[i] ? 1f : 0f, motion.Seconds(UixDuration.Fast), standard);
             hover[i].Update(deltaTime);
+            press[i].AnimateTo(UixItemStates.PressTarget(i, pressedRow, hovered), motion.Seconds(UixDuration.Fast), standard);
+            press[i].Update(deltaTime);
             selectedness[i].AnimateTo(selected[i] ? 1f : 0f, motion.Seconds(UixDuration.Fast), standard);
             selectedness[i].Update(deltaTime);
 
-            UixRect row = RowRect(i, theme);
-            float rowOpacity = opacity * (item.Enabled ? 1f : UixSelectionStyles.DisabledOpacity);
+            // ST-01: list.row (hover wash, pressed = darker wash with the whole row 1 px down); the selected primary wash blends over
+            // the rest look, the press over both.
+            UixVisual look = UixItemStates.Blend(rowStyles, hover[i].Value, 0f);
+            UixVisual pressedLook = rowStyles.Active;
             float h = hover[i].Value;
             float s = selectedness[i].Value;
-            if (h > 0.001f || s > 0.001f)
+            float p = Math.Clamp(press[i].Value, 0f, 1f);
+            UixRect row = RowRect(i, theme).Offset(0f, UixPixel.RoundHalfUp(pressedLook.OffsetY * p * scale));
+            float rowOpacity = opacity * (item.Enabled ? 1f : rowStyles.Disabled.Opacity);
+            if (h > 0.001f || s > 0.001f || p > 0.001f)
             {
-                UixColor fill = UixColor.Lerp(UixDataStyles.ItemHover(c).MultiplyAlpha(h), UixDataStyles.ItemSelected(c), s);
-                runtime.Shapes.Draw(UixShapeStyle.Solid(row, fill, radius) with { Opacity = rowOpacity }, ZDepth);
+                UixColor fill = UixColor.Lerp(UixColor.Lerp(look.FillFrom, UixDataStyles.ItemSelected(c), s), pressedLook.FillFrom, p);
+                runtime.Shapes.Draw(UixShapeStyle.Solid(row, fill, look.Radius * scale) with { Opacity = rowOpacity }, ZDepth);
             }
             if (s > 0.001f)
             {

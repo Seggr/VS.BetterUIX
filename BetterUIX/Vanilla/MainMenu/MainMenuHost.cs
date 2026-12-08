@@ -65,6 +65,9 @@ internal static class MainMenuHost
     };
 
     private static Harmony? harmony;
+
+    /// <summary>Whether the menu holds the shared focus-overlay prefix (<see cref="FocusOverlayPatch"/>; not in <see cref="PatchedMethods"/>).</summary>
+    private static bool focusOverlayHeld;
     private static ILogger? logger;
     private static UixTheme? theme;
     private static ThemeHost? menuThemeHost;
@@ -242,6 +245,14 @@ internal static class MainMenuHost
             TryPatch(MainMenuEscapePatch.Name, MainMenuEscapePatch.Apply);
             TryPatch(MainMenuKeyPressPatch.Name, MainMenuKeyPressPatch.Apply);
             IsActive = PatchedMethods.Count > 0;
+            // Only with an active menu (its RemovePatches releases the hold; an inactive menu never runs it, so it must not hold).
+            if (IsActive && config.HideVanillaFocusOverlay && !focusOverlayHeld && FocusOverlayPatch.Acquire(Logger))
+            {
+                // The menu's own focus rings (ornate buttons, greeting close). Shared with the in-game host (same id): reference counted,
+                // removed by its own patch method only, never through PatchedMethods' HarmonyPatchType.All teardown.
+                focusOverlayHeld = true;
+                Applied.Add(FocusOverlayPatch.Name);
+            }
             if (!IsActive)
             {
                 ReleaseMenuTheme();
@@ -348,6 +359,11 @@ internal static class MainMenuHost
                         method.DeclaringType?.Name, method.Name, ex.Message);
                 }
             }
+        }
+        if (focusOverlayHeld)
+        {
+            focusOverlayHeld = false;
+            FocusOverlayPatch.Release(Logger);
         }
         PatchedMethods.Clear();
         Applied.Clear();

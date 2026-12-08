@@ -306,13 +306,14 @@ export function tokenTwins(expression, theme) {
 
 /**
  * Role words in class names / data values / ARIA state that name a token without spelling it (designer
- * abbreviations): .btn-sec -> secondary, .tag--ok -> success, .count -> danger (UixBadgeVariant.Count is danger) ...
+ * abbreviations): .btn-sec -> secondary, .tag--ok -> success, .err -> danger ... (.count is no hint: badge.count is the neutral
+ * count pill since audit CO-06).
  */
 const TOKEN_HINTS = {
   sec: 'secondary', second: 'secondary',
   pri: 'primary', prim: 'primary', cta: 'primary', accent: 'primary', info: 'primary', brand: 'primary',
   warn: 'warning', caution: 'warning',
-  err: 'danger', error: 'danger', bad: 'danger', invalid: 'danger', destructive: 'danger', delete: 'danger', count: 'danger',
+  err: 'danger', error: 'danger', bad: 'danger', invalid: 'danger', destructive: 'danger', delete: 'danger',
   ok: 'success', good: 'success', positive: 'success',
   muted: 'text-muted', dim: 'text-muted',
 };

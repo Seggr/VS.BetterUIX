@@ -99,7 +99,7 @@ internal static class IngameErrorPatch
 
             UixIngameErrorGeometry g = UixIngameErrorLayout.Compute(lane, state.Text.Width, state.Text.Height, scale);
             UixShapeStyle toast = UixIngameErrorLayout.Toast(theme).ToShapeStyle(g.Toast, theme, scale);
-            runtime.Shapes.Draw(toast with { Opacity = toast.Opacity * alpha }, 99f);
+            runtime.Shapes.Draw(toast with { Opacity = toast.Opacity * alpha }, UixZ.ErrorToast);
             state.Icon.RenderCentered(g.IconCenterX, g.IconCenterY, theme.Colors.Danger.MultiplyAlpha(alpha), 100f);
             state.Text.Render(g.TextX, g.TextY, theme.Colors.Text.MultiplyAlpha(alpha), 100f);
             return false;
@@ -221,8 +221,8 @@ internal static class IngameDiscoveryPatch
             (UixRect left, UixRect right) = UixIngameDiscoveryLayout.Rules((float)(b.renderX + b.OuterWidth * 0.5),
                 (float)(b.renderY + state.HalfLine), (float)width, scale);
             UixColor color = UixIngameDiscoveryLayout.RuleColor(runtime.Theme).MultiplyAlpha(Math.Clamp(alpha, 0f, 1f));
-            runtime.Shapes.Draw(UixShapeStyle.Solid(left, color, 0f), 59f);
-            runtime.Shapes.Draw(UixShapeStyle.Solid(right, color, 0f), 59f);
+            runtime.Shapes.Draw(UixShapeStyle.Solid(left, color, 0f), UixZ.Discovery);
+            runtime.Shapes.Draw(UixShapeStyle.Solid(right, color, 0f), UixZ.Discovery);
         });
         return true;
     }

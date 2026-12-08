@@ -323,7 +323,9 @@ public static class UixNavigationStyles
 
     /// <summary>
     /// A vertical list item: no fill and muted text at rest; hover fills it with <see cref="HoverFill"/> and brings the text to the
-    /// text colour; radius md. (The look vertical <see cref="UixTabs"/> always drew; now overridable by name.)
+    /// text colour; pressed (ST-01) darkens that fill 20 % and moves 1 px down (<see cref="UixItemStates.Pressed"/>); disabled keeps
+    /// the muted text at <see cref="UixFormStyles.DisabledMutedOpacity"/> (CO-04); radius md. (The look vertical <see cref="UixTabs"/>
+    /// always drew; now overridable by name.)
     /// </summary>
     public static UixStateStyles Item(UixTheme theme)
     {
@@ -332,16 +334,75 @@ public static class UixNavigationStyles
         UixColor hover = HoverFill(c);
         UixVisual normal = new UixVisual { Radius = theme.Radii.Md, TextColor = c.TextMuted }.WithFill(hover.WithAlpha(0f));
         UixVisual hovered = normal.WithFill(hover) with { TextColor = c.Text };
-        return new UixStateStyles(normal, hovered, hovered, normal with { Opacity = UixSelectionStyles.DisabledOpacity });
+        return new UixStateStyles(normal, hovered, UixItemStates.Pressed(hovered), normal with { Opacity = UixFormStyles.DisabledMutedOpacity });
     }
 
-    /// <summary>The selected vertical list item: the raised surface, the text colour, radius md (hover keeps it).</summary>
+    /// <summary>
+    /// The selected vertical list item: the raised surface, the text colour, radius md (hover keeps it; pressed darkens it 20 % and
+    /// moves 1 px down, ST-01).
+    /// </summary>
     public static UixStateStyles ItemSelected(UixTheme theme)
     {
         ArgumentNullException.ThrowIfNull(theme);
         UixColorTokens c = theme.Colors;
         UixVisual normal = new UixVisual { Radius = theme.Radii.Md, TextColor = c.Text }.WithFill(c.SurfaceRaised);
-        return new UixStateStyles(normal, normal, normal, normal with { Opacity = UixSelectionStyles.DisabledOpacity });
+        return new UixStateStyles(normal, normal, UixItemStates.Pressed(normal), normal with { Opacity = UixSelectionStyles.DisabledOpacity });
+    }
+
+    /// <summary>Style class of an underline tab (<see cref="TabItem"/>), audit ST-01.</summary>
+    public const string TabItemClass = "tabs.item";
+
+    /// <summary>Style class of a pill tab / segmented control segment (<see cref="Segment"/>), audit ST-01.</summary>
+    public const string SegmentClass = "tabs.segment";
+
+    /// <summary>Style class of an accordion header (<see cref="AccordionHeader"/>), audit ST-01.</summary>
+    public const string AccordionHeaderClass = "accordion.header";
+
+    /// <summary>
+    /// <c>tabs.item</c>, an underline tab (the look <see cref="UixTabs"/> always drew, now a class): no fill and muted text at rest;
+    /// hover <see cref="HoverFill"/> (sm top corners) and the text colour; pressed that fill darkened 20 % and 1 px down; disabled the
+    /// muted text at <see cref="UixFormStyles.DisabledMutedOpacity"/>. The selected tab's text blends to the Hover text colour.
+    /// </summary>
+    public static UixStateStyles TabItem(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        UixColorTokens c = theme.Colors;
+        UixColor hover = HoverFill(c);
+        UixVisual normal = new UixVisual { Radius = theme.Radii.Sm, TextColor = c.TextMuted }.WithFill(hover.WithAlpha(0f));
+        UixVisual hovered = normal.WithFill(hover) with { TextColor = c.Text };
+        return new UixStateStyles(normal, hovered, UixItemStates.Pressed(hovered), normal with { Opacity = UixFormStyles.DisabledMutedOpacity });
+    }
+
+    /// <summary>
+    /// <c>tabs.segment</c>, a pill tab or segmented control segment over the sliding thumb: no fill, muted text at rest; hover only
+    /// brings the text to the text colour (no fill: the thumb marks the selection); pressed adds the pressed wash
+    /// (<see cref="HoverFill"/> darkened 20 %) and moves the label 1 px down; disabled the muted text at
+    /// <see cref="UixFormStyles.DisabledMutedOpacity"/>; radius md.
+    /// </summary>
+    public static UixStateStyles Segment(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        UixColorTokens c = theme.Colors;
+        UixColor wash = HoverFill(c);
+        UixVisual normal = new UixVisual { Radius = theme.Radii.Md, TextColor = c.TextMuted }.WithFill(wash.WithAlpha(0f));
+        UixVisual hovered = normal with { TextColor = c.Text };
+        UixVisual pressed = UixItemStates.Pressed(hovered.WithFill(wash));
+        return new UixStateStyles(normal, hovered, pressed, normal with { Opacity = UixFormStyles.DisabledMutedOpacity });
+    }
+
+    /// <summary>
+    /// <c>accordion.header</c>: no fill at rest, hover <see cref="HoverFill"/>, pressed that fill darkened 20 % with the title and
+    /// chevron 1 px down (the fill stays in the box: the box clips its rows); disabled 50 %. Fill and offset only: the titles keep the
+    /// element's <c>nav</c> text colour (CL-04).
+    /// </summary>
+    public static UixStateStyles AccordionHeader(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        UixColorTokens c = theme.Colors;
+        UixColor hover = HoverFill(c);
+        UixVisual normal = new UixVisual { Radius = theme.Radii.Md, TextColor = c.Text }.WithFill(hover.WithAlpha(0f));
+        UixVisual hovered = normal.WithFill(hover);
+        return new UixStateStyles(normal, hovered, UixItemStates.Pressed(hovered), normal with { Opacity = UixSelectionStyles.DisabledOpacity });
     }
 
     /// <summary>Pill track / segmented track fill: background at 70%.</summary>

@@ -34,6 +34,15 @@ namespace BetterUIX.Vanilla.MainMenu;
 /// style classes (<see cref="UixMainMenuLayout.WorldTabs"/> / <see cref="UixMainMenuLayout.WorldTabStrip"/> geometry). Any exception
 /// logs once and hides the strip for the session.
 /// </para>
+/// <para>
+/// Keyboard (audit ST-02, STYLE-GUIDE 10.2; a PREFIX on <see cref="GuiScreen.OnKeyDown"/>, same two screens; without it the strip stays
+/// mouse-only): the strip comes first in reading order, so the first Tab while nothing in the screen's dialog has focus focuses the
+/// shown screen's tab; Left / Right move the focus between the tabs, Enter / Space open the focused tab's screen (its strip keeps the
+/// focus), Tab / Shift+Tab leave the strip to vanilla's own focus order (the dialog's first / last element). Every other key,
+/// Escape included, stays vanilla's (Escape also clears the strip focus); a mouse press, a focused dialog element (every key then
+/// goes to it), opening the other tab and a hidden screen (a render gap) clear the strip focus. The focused tab shows the inset focus ring
+/// (<see cref="UixFocusRing.Inset"/>, App. A D23).
+/// </para>
 /// </summary>
 internal static class WorldsTabsPatch
 {
@@ -44,11 +53,27 @@ internal static class WorldsTabsPatch
     private static readonly ConditionalWeakTable<GuiScreen, Strip> Strips = new();
     private static bool disabled;
 
+    /// <summary>Screen index whose strip takes the keyboard focus on its next frame (a tab opened from the keyboard), -1 for none.</summary>
+    private static int carryFocus = -1;
+
+    /// <summary>
+    /// Fallback only (when the <c>ScreenManager</c> screen-load postfixes could not be applied): a render gap longer than this (ms)
+    /// means the screen was hidden, so its strip focus is cleared on the next render. Large, so a frame hitch never clears it.
+    /// </summary>
+    private const long HiddenGapMs = 5000;
+
+    /// <summary>Whether the screen-load postfixes (the real "screen changed" signal) are applied.</summary>
+    private static bool screenLoadHooked;
+
+    /// <summary>The strip that holds the keyboard focus (at most one), cleared when the current screen changes.</summary>
+    private static WeakReference<Strip>? focusedStrip;
+
     public static IReadOnlyList<MethodBase>? Apply(Harmony harmony, ILogger logger)
     {
         MethodInfo? render = AccessTools.DeclaredMethod(typeof(GuiScreen), nameof(GuiScreen.RenderToDefaultFramebuffer), new[] { typeof(float) });
         MethodInfo? down = AccessTools.DeclaredMethod(typeof(GuiScreen), nameof(GuiScreen.OnMouseDown), new[] { typeof(MouseEvent) });
         MethodInfo? move = AccessTools.DeclaredMethod(typeof(GuiScreen), nameof(GuiScreen.OnMouseMove), new[] { typeof(MouseEvent) });
+        MethodInfo? key = AccessTools.DeclaredMethod(typeof(GuiScreen), nameof(GuiScreen.OnKeyDown), new[] { typeof(KeyEvent) });
         if (render is null || down is null || move is null)
         {
             logger.Warning("[BetterUIX] {0}: GuiScreen.RenderToDefaultFramebuffer / OnMouseDown / OnMouseMove was not found; no Worlds tabs.", Name);
@@ -68,6 +93,43 @@ internal static class WorldsTabsPatch
             }
         }
         disabled = false;
+        carryFocus = -1;
+        // Keyboard is optional: only when the screens still use GuiScreen's own OnKeyDown.
+        if (key is not null)
+        {
+            foreach (Type screen in Screens)
+            {
+                if (AccessTools.DeclaredMethod(screen, key.Name, new[] { typeof(KeyEvent) }) is not null)
+                {
+                    logger.Warning("[BetterUIX] {0}: {1} overrides OnKeyDown; the Worlds tabs stay mouse-only.", Name, screen.Name);
+                    key = null;
+                    break;
+                }
+            }
+        }
+        else
+        {
+            logger.Warning("[BetterUIX] {0}: GuiScreen.OnKeyDown was not found; the Worlds tabs stay mouse-only.", Name);
+        }
+
+        // The real hide signal for the strip focus: every screen change goes through these ScreenManager methods (optional; without
+        // them a long render gap is the fallback).
+        var loads = new List<MethodInfo>();
+        if (key is not null)
+        {
+            foreach ((string method, Type[] args) in new[]
+                     {
+                         (nameof(ScreenManager.LoadAndCacheScreen), new[] { typeof(Type) }),
+                         (nameof(ScreenManager.LoadScreen), new[] { typeof(GuiScreen) }),
+                         (nameof(ScreenManager.LoadScreenNoLoadCall), new[] { typeof(GuiScreen) }),
+                     })
+            {
+                if (AccessTools.DeclaredMethod(typeof(ScreenManager), method, args) is { } load)
+                {
+                    loads.Add(load);
+                }
+            }
+        }
 
         var patched = new List<MethodBase>();
         try
@@ -78,6 +140,17 @@ internal static class WorldsTabsPatch
             patched.Add(down);
             harmony.Patch(move, postfix: new HarmonyMethod(typeof(WorldsTabsPatch), nameof(MouseMovePostfix)));
             patched.Add(move);
+            if (key is not null)
+            {
+                harmony.Patch(key, prefix: new HarmonyMethod(typeof(WorldsTabsPatch), nameof(KeyDownPrefix)));
+                patched.Add(key);
+            }
+            foreach (MethodInfo load in loads)
+            {
+                harmony.Patch(load, postfix: new HarmonyMethod(typeof(WorldsTabsPatch), nameof(ScreenLoadPostfix)));
+                patched.Add(load);
+            }
+            screenLoadHooked = loads.Count > 0;
         }
         catch
         {
@@ -94,6 +167,9 @@ internal static class WorldsTabsPatch
     {
         Strips.Clear();
         disabled = false;
+        carryFocus = -1;
+        focusedStrip = null;
+        screenLoadHooked = false;
         foreach (string name in ComposerNames)
         {
             try
@@ -123,6 +199,23 @@ internal static class WorldsTabsPatch
         try
         {
             Strip? strip = Ensure(__instance, index);
+            long now = Environment.TickCount64;
+            if (!screenLoadHooked && strip is not null && strip.Focus >= 0 && carryFocus != index && now - strip.LastRenderMs > HiddenGapMs)
+            {
+                // Fallback (no screen-load hook): the screen was not shown for a long while, its old keyboard focus is gone.
+                SetFocus(strip, -1);
+            }
+            if (strip is not null)
+            {
+                strip.LastRenderMs = now;
+            }
+            if (carryFocus == index && strip is not null)
+            {
+                // A tab opened from the keyboard: consumed on the first render of the target screen that has its strip (kept while the
+                // strip is not built yet; ScreenLoadPostfix drops it when another screen loads, so it cannot linger).
+                carryFocus = -1;
+                SetFocus(strip, index);
+            }
             if (strip?.Composer is { } composer)
             {
                 composer.Render(__0);
@@ -144,6 +237,11 @@ internal static class WorldsTabsPatch
         }
         try
         {
+            if (strip.Focus >= 0)
+            {
+                // A pointer press ends the keyboard focus on the strip.
+                SetFocus(strip, -1);
+            }
             int hit = UixMainMenuLayout.HitTest(strip.Tabs, __0.X, __0.Y);
             if (hit < 0)
             {
@@ -160,6 +258,114 @@ internal static class WorldsTabsPatch
         {
             Fail(ex);
             return true;
+        }
+    }
+
+    /// <summary>Keyboard on the strip (ST-02): see the class remarks. Returns false only for the keys the strip handles.</summary>
+    private static bool KeyDownPrefix(GuiScreen __instance, KeyEvent __0)
+    {
+        int index;
+        if (disabled || __0.Handled || (index = ScreenIndex(__instance)) < 0 || !Strips.TryGetValue(__instance, out Strip? strip)
+            || strip.Composer is null || strip.Tabs.Length == 0)
+        {
+            return true;
+        }
+        try
+        {
+            UixStripKey action = UixMainMenuLayout.StripKey(__0.KeyCode, __0.ShiftPressed, strip.Focus >= 0,
+                __instance.ElementComposer?.CurrentTabIndexElement is not null);
+            switch (action)
+            {
+                case UixStripKey.Enter:
+                    SetFocus(strip, Math.Clamp(strip.Active, 0, strip.Tabs.Length - 1));
+                    break;
+                case UixStripKey.Previous:
+                    strip.Focus = (strip.Focus - 1 + strip.Tabs.Length) % strip.Tabs.Length;
+                    break;
+                case UixStripKey.Next:
+                    strip.Focus = (strip.Focus + 1) % strip.Tabs.Length;
+                    break;
+                case UixStripKey.Activate:
+                    __0.Handled = true;
+                    if (strip.Focus != index)
+                    {
+                        int target = strip.Focus;
+                        // This (cached) screen's strip forgets the focus: coming back to it must not keep a ring that swallows keys.
+                        SetFocus(strip, -1);
+                        carryFocus = target;
+                        __instance.ScreenManager.api.Gui.PlaySound("menubutton_press");
+                        try
+                        {
+                            __instance.ScreenManager.LoadAndCacheScreen(Screens[target]);
+                        }
+                        catch
+                        {
+                            carryFocus = -1; // the target never showed: nothing to carry
+                            throw;
+                        }
+                    }
+                    return false;
+                case UixStripKey.Leave:
+                    SetFocus(strip, -1);
+                    return true; // vanilla handles the key: Tab focuses the dialog's first (Shift: last) element, Escape stays vanilla's
+                default:
+                    return true;
+            }
+            __0.Handled = true;
+            if (strip.Focus >= 0)
+            {
+                focusedStrip = new WeakReference<Strip>(strip);
+            }
+            strip.Draw?.Redraw();
+            return false;
+        }
+        catch (Exception ex)
+        {
+            Fail(ex);
+            return true;
+        }
+    }
+
+    /// <summary>Sets a strip's keyboard focus (-1 = none), tracks the focused strip and redraws.</summary>
+    private static void SetFocus(Strip strip, int focus)
+    {
+        if (focus >= 0)
+        {
+            focusedStrip = new WeakReference<Strip>(strip);
+        }
+        else if (focusedStrip is not null && focusedStrip.TryGetTarget(out Strip? held) && ReferenceEquals(held, strip))
+        {
+            focusedStrip = null;
+        }
+        if (strip.Focus != focus)
+        {
+            strip.Focus = focus;
+            strip.Draw?.Redraw();
+        }
+    }
+
+    /// <summary>
+    /// The real hide signal (review item 4): the current screen changed, so a strip's keyboard focus is gone (a cached screen shown again
+    /// starts unfocused); a keyboard-opened tab keeps its focus through <see cref="carryFocus"/>, which is dropped when the load did not
+    /// show that tab's screen.
+    /// </summary>
+    private static void ScreenLoadPostfix(GuiScreen? ___CurrentScreen) // ScreenManager.CurrentScreen (internal field)
+    {
+        try
+        {
+            if (focusedStrip is not null && focusedStrip.TryGetTarget(out Strip? strip))
+            {
+                SetFocus(strip, -1);
+            }
+            focusedStrip = null;
+            if (carryFocus >= 0 && (___CurrentScreen is not { } current || ScreenIndex(current) != carryFocus))
+            {
+                carryFocus = -1;
+            }
+        }
+        catch (Exception ex)
+        {
+            Fail(ex);
         }
     }
 
@@ -211,6 +417,8 @@ internal static class WorldsTabsPatch
         strip.Area = area;
         strip.Active = index;
         strip.Hover = -1;
+        // A rebuild of the same strip (recompose, resize, GUI scale) keeps its keyboard focus, clamped to the tab count.
+        strip.Focus = strip.Focus >= 0 ? Math.Min(strip.Focus, tabs.Length - 1) : -1;
         strip.Labels = new[]
         {
             MainMenuHost.Text("betteruix:mainmenu-tab-singleplayer", Lang.Get("mainmenu-sp")),
@@ -247,6 +455,12 @@ internal static class WorldsTabsPatch
         public string[] Labels = Array.Empty<string>();
         public int Active;
         public int Hover = -1;
+
+        /// <summary>The tab with the keyboard focus (ST-02), -1 when the strip is not focused.</summary>
+        public int Focus = -1;
+
+        /// <summary><see cref="Environment.TickCount64"/> of the strip's last render (a gap means the screen was hidden).</summary>
+        public long LastRenderMs;
 
         /// <summary>Dynamic custom draw: the element's own surface, origin at the strip's top-left.</summary>
         public void DrawTabs(Context ctx, ImageSurface surface, ElementBounds bounds)
@@ -290,6 +504,11 @@ internal static class WorldsTabsPatch
                     ctx.SetSourceRGBA(indicator.R, indicator.G, indicator.B, indicator.A);
                     ctx.Rectangle(tab.X, tab.Bottom - thickness, tab.Width, thickness);
                     ctx.Fill();
+                }
+                if (i == Focus)
+                {
+                    // ST-02: the inset focus ring (D23), inside the tab so the strip's padding and the neighbour never cut it.
+                    UixCairo.FillShape(ctx, UixFocusRing.Inset(tab, visual.Radius, theme.Colors.FocusRing, scale, 1f));
                 }
 
                 CairoFont font = MainMenuUi.Font(UixMainMenuLayout.WorldTabFontSize, MainMenuUi.Theme.Typography.BodyWeight); // theme face (TY-04)

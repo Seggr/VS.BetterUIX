@@ -81,8 +81,10 @@ public class UixProgress : UixElement
         UixVisual bar = UixFeedbackStyles.ResolvedProgressBar(theme, Tone) with { Opacity = visual.Opacity };
         if (Indeterminate)
         {
-            time += Math.Max(0f, deltaTime);
-            (float start, float end) = UixProgressLogic.IndeterminateSegment(time);
+            // MO-01: continuous motion only while motion is on; otherwise the static partial bar.
+            UixMotion continuous = theme.Motion;
+            time = continuous.AdvanceContinuous(time, deltaTime);
+            (float start, float end) = UixProgressLogic.IndeterminateSegment(time, continuous.ContinuousEnabled());
             if (end > start)
             {
                 var segment = new UixRect(rect.X + rect.Width * start, rect.Y, rect.Width * (end - start), rect.Height);
@@ -198,7 +200,10 @@ public class UixSpinner : UixElement
         {
             return;
         }
-        time += Math.Max(0f, deltaTime);
+        // MO-01: turns only while continuous motion is on; otherwise the static ring segment (0 degrees).
+        UixMotion motion = runtime.Theme.Motion;
+        time = motion.AdvanceContinuous(time, deltaTime);
+        float degrees = UixProgressLogic.SpinnerDegrees(time, motion.ContinuousEnabled());
         UixColor color = (Color ?? runtime.Theme.Colors.Primary).MultiplyAlpha(visual.Opacity);
         if (color.A <= 0f)
         {
@@ -214,7 +219,7 @@ public class UixSpinner : UixElement
         {
             render.GlTranslate(rect.CenterX, rect.CenterY, 0f);
             var tint = new Vec4f(p.R, p.G, p.B, p.A);
-            if (UixSafeApi.GlRotate(render, UixProgressLogic.SpinnerDegrees(time), 0f, 0f, 1f))
+            if (UixSafeApi.GlRotate(render, degrees, 0f, 0f, 1f))
             {
                 render.Render2DTexturePremultipliedAlpha(texture.TextureId, -w * 0.5f, -h * 0.5f, w, h, ZDepth, tint);
             }
@@ -279,8 +284,12 @@ public class UixSkeleton : UixElement
         }
         runtime.Shapes.Draw(block.ToShapeStyle(rect, theme, scale), ZDepth);
 
-        time += Math.Max(0f, deltaTime);
-        (float start, float end) = UixProgressLogic.ShimmerBand(time);
+        // MO-01: the band sweeps only while continuous motion is on; otherwise the flat skeleton.
+        time = theme.Motion.AdvanceContinuous(time, deltaTime);
+        if (UixProgressLogic.ShimmerBand(time, theme.Motion.ContinuousEnabled()) is not (float start, float end))
+        {
+            return;
+        }
         UixColor shimmer = UixFeedbackStyles.ShimmerColor(theme);
         if (Circle)
         {

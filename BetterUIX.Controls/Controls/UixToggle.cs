@@ -224,7 +224,10 @@ public abstract class UixToggle : UixElement
         }
     }
 
-    protected override (UixRect Rect, float Radius) FocusRingShape(UixVisual current) => (ControlRect, current.Radius);
+    protected override (UixRect Rect, float Radius) FocusRingShape(UixVisual current) => (current.Translate(ControlRect, GuiScale), current.Radius);
+
+    /// <summary>The pressed box moves 1 px (ST-01), the hit area stays on the rest rect.</summary>
+    protected override bool HitFollowsOffset => false;
 
     protected override void RenderElement(float deltaTime, UixVisual visual, UixRuntime runtime)
     {
@@ -234,7 +237,8 @@ public abstract class UixToggle : UixElement
 
         UixRect control = ControlRect;
         runtime.Shapes.Draw(visual.ToShapeStyle(control, runtime.Theme, GuiScale), ZDepth);
-        RenderMark(visual, control, runtime);
+        // ST-01: the mark (tick, dot, thumb) follows the pressed box (OffsetY +1, whole px).
+        RenderMark(visual, visual.Translate(control, GuiScale), runtime);
 
         float scale = GuiScale;
         UixRect row = LayoutRect;
@@ -247,7 +251,17 @@ public abstract class UixToggle : UixElement
         }
         if (!descriptionText.IsEmpty)
         {
-            descriptionText.Render(x, y, UixFormStyles.MutedTextColor(runtime.Theme).MultiplyAlpha(visual.Opacity), ZDepth); // label.muted (CL-04)
+            // label.muted (CL-04). Disabled (CO-04, STYLE-GUIDE 4.4): the muted text fades to the class's Disabled opacity (.6), not
+            // the control's .5 (2.59:1): the fade is rescaled so a fully disabled control shows label.muted's Disabled opacity.
+            UixStateStyles muted = UixStyleRegistry.Resolve(UixFormStyles.LabelMutedClass, runtime.Theme);
+            float fade = visual.Opacity;
+            if (!Enabled)
+            {
+                UixVisual disabledVisual = ResolveStyles(runtime.Theme).Disabled;
+                float controlFade = disabledVisual.Opacity > 0f ? disabledVisual.Opacity : 1f;
+                fade = Math.Min(1f, visual.Opacity * muted.Disabled.Opacity / controlFade);
+            }
+            descriptionText.Render(x, y, muted.Normal.TextColor.MultiplyAlpha(fade), ZDepth);
         }
     }
 

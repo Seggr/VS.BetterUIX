@@ -23,8 +23,16 @@ namespace BetterUIX.Controls.Controls;
 /// geometry. The open list registers with <see cref="UixPopups"/>, so the game's Escape closes it before the dialog (Escape routing). Without
 /// a running <see cref="UixRuntime"/>, or after a drawing error, vanilla draws (the list too, when vanilla's private callback is missing).
 /// </summary>
-public class UixDropDown : GuiElementDropDown, IUixPopupOwner
+public class UixDropDown : GuiElementDropDown, IUixPopupOwner, IUixFocusRingOwner
 {
+    /// <summary>Hides vanilla's focus overlay while the themed field draws its own ring (<see cref="IUixFocusRingOwner"/>).</summary>
+    /// <remarks>
+    /// Closed: the field ring (drawn for <c>HasFocus &amp;&amp; enabled &amp;&amp; !open</c>). Open with the themed list
+    /// (<see cref="HasThemedList"/>): the list owns the visible focus (its keyboard / hovered row is drawn in the Hover state), so
+    /// vanilla's white overlay over the field is hidden too. Open with vanilla's list: vanilla's overlay stays.
+    /// </remarks>
+    public bool DrawsOwnFocusRing => themed && !failed && enabled && UixRuntime.Current is not null && (!IsPopupOpen || HasThemedList);
+
     private static readonly MethodInfo? DidSelectMethod =
         typeof(GuiElementDropDown).GetMethod("didSelect", BindingFlags.Instance | BindingFlags.NonPublic, null, new[] { typeof(string), typeof(bool) }, null);
 

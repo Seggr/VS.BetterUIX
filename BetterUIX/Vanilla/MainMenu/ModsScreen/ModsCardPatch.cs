@@ -441,7 +441,7 @@ internal static partial class ModsCardPatch
             UixStateStyles styles = UixStyleRegistry.Resolve(cls, theme);
             UixVisual v = UixVisual.Lerp(styles.Normal, styles.Hover, Math.Clamp(paint.Hover.Value, 0f, 1f));
             float scale = (float)ModsPaint.Scale;
-            rt.Shapes.Draw(v.ToShapeStyle(ModsPaint.Rect((int)b.absX, (int)b.absY, b.OuterWidth, b.OuterHeight), theme, scale), 50f);
+            rt.Shapes.Draw(v.ToShapeStyle(ModsPaint.Rect((int)b.absX, (int)b.absY, b.OuterWidth, b.OuterHeight), theme, scale), UixZ.Base);
             if (paint.Row && paint.Parts is { } parts)
             {
                 RenderRowUnder(__instance, paint, parts, rt, __1);
@@ -450,7 +450,7 @@ internal static partial class ModsCardPatch
             {
                 UixRect icon = UixModCardLayout.Icon(b.absPaddingX, b.absPaddingY, scale);
                 UixVisual well = UixStyleRegistry.Resolve(UixModsScreenStyles.CardIconClass, theme).Normal;
-                rt.Shapes.Draw(well.ToShapeStyle(ModsPaint.Rect((int)b.absX + icon.X, (int)b.absY + icon.Y, icon.Width, icon.Height), theme, scale), 50f);
+                rt.Shapes.Draw(well.ToShapeStyle(ModsPaint.Rect((int)b.absX + icon.X, (int)b.absY + icon.Y, icon.Width, icon.Height), theme, scale), UixZ.Base);
             }
         }
         catch (Exception ex)
@@ -488,7 +488,7 @@ internal static partial class ModsCardPatch
                 // SC-03: the inset scales with the GUI scale and is whole device px (R1, R2); the card's own origin stays vanilla's
                 // (int)absX / (int)absY (vanilla blits the cell's textures there).
                 UixRect dimRect = UixModCardLayout.DimRect((int)b.absX, (int)b.absY, (float)b.OuterWidth, (float)b.OuterHeight, (float)split, s);
-                rt.Shapes.Draw(dim.ToShapeStyle(dimRect, theme, (float)s), 50f);
+                rt.Shapes.Draw(dim.ToShapeStyle(dimRect, theme, (float)s), UixZ.Base);
             }
 
             float target = __instance.On ? 1f : 0f;
@@ -516,8 +516,8 @@ internal static partial class ModsCardPatch
                 return;
             }
             float p = Math.Clamp(paint.Switch.Value, 0f, 1f);
-            rt.Shapes.Draw(UixLegacyStyles.SwitchTrack(theme, p, paint.SwitchHover.Value, enabled).ToShapeStyle(g.Track, theme, g.Unit), 50f);
-            rt.Shapes.Draw(UixLegacyStyles.SwitchThumb(theme, p, enabled).ToShapeStyle(UixLegacySwitchLayout.Thumb(g, p), theme, g.Unit), 50f);
+            rt.Shapes.Draw(UixLegacyStyles.SwitchTrack(theme, p, paint.SwitchHover.Value, enabled).ToShapeStyle(g.Track, theme, g.Unit), UixZ.Base);
+            rt.Shapes.Draw(UixLegacyStyles.SwitchThumb(theme, p, enabled).ToShapeStyle(UixLegacySwitchLayout.Thumb(g, p), theme, g.Unit), UixZ.Base);
         }
         catch (Exception ex)
         {

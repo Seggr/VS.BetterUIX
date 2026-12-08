@@ -35,7 +35,7 @@ public static class UixCloseButtonStyles
 
     /// <summary>
     /// Default <c>button.close</c>: transparent at rest with a <c>text-muted</c> icon (TextColor); hover = <c>surface-raised</c> with a
-    /// <c>text</c> icon; pressed = <c>surface-raised</c> darkened 20 %, <c>OffsetY</c> +1; disabled 50 %; radius md.
+    /// <c>text</c> icon; pressed = <c>surface-raised</c> darkened 20 %, <c>OffsetY</c> +1; disabled the muted icon at 60 % (CO-04, STYLE-GUIDE 4.4); radius md.
     /// </summary>
     public static UixStateStyles Close(UixTheme theme)
     {
@@ -44,7 +44,7 @@ public static class UixCloseButtonStyles
         UixVisual normal = new UixVisual { TextColor = c.TextMuted, Radius = theme.Radii.Md }.WithFill(c.SurfaceRaised.WithAlpha(0f));
         UixVisual hover = normal.WithFill(c.SurfaceRaised) with { TextColor = c.Text };
         UixVisual active = hover.WithFill(c.SurfaceRaised.Darken(0.2f)) with { OffsetY = 1f };
-        return new UixStateStyles(normal, hover, active, normal with { Opacity = 0.5f });
+        return new UixStateStyles(normal, hover, active, normal with { Opacity = UixFormStyles.DisabledMutedOpacity });
     }
 
     /// <summary>The resolved class (style documents apply).</summary>

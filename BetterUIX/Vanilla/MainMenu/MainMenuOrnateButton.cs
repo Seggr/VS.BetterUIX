@@ -18,30 +18,37 @@ namespace BetterUIX.Vanilla.MainMenu;
 /// A main menu button with the ornate look (<see cref="UixMainMenuStyles.ButtonClass"/>, <c>button.ornate.adventure</c>) drawn with
 /// Cairo: the main menu has no shader API, so <see cref="UixOrnateButton"/> (SDF) cannot run there. It IS a
 /// <see cref="GuiElementTextButton"/>, so <c>GuiComposer.GetButton(key)</c>, <c>SetActive</c> (vanilla's
-/// <c>updateButtonActiveFlag</c>), <c>Enabled</c>, the click handler, sounds and keyboard activation stay vanilla's. Four textures
-/// are baked at compose (normal, hover, pressed / current screen, disabled) from the style class's visuals and the palette's
-/// <see cref="UixOrnament"/> layers (<see cref="UixCairo.FillShape"/>), each with a margin for the gems and the drop shadow; the
+/// <c>updateButtonActiveFlag</c>), <c>Enabled</c>, the click handler, sounds and keyboard activation stay vanilla's (Enter; Space
+/// activates too, audit ST-02). Four textures are baked at compose (normal, hover, pressed / current screen, disabled) from the style
+/// class's visuals and the palette's <see cref="UixOrnament"/> layers (<see cref="UixCairo.FillShape"/>), each with a margin for the
+/// gems, the drop shadow and the focus ring, plus a fifth: the focus-visible ring (STYLE-GUIDE 10.1, Cairo-baked controls), the
+/// <see cref="UixFocusRing"/> geometry chamfered like the button, in the palette's frame-light gold like <see cref="UixOrnateButton"/>,
+/// drawn over the state texture while the button has keyboard focus (focus gained without a pointer press); the
 /// label is the ornate small-caps label with its emboss passes. Fonts: the theme's (<see cref="MainMenuUi.Font"/>; the menu runtime
 /// registers the bundled fonts on first use and falls back to the game font only where a family does not resolve).
 /// </summary>
-internal sealed class MainMenuOrnateButton : GuiElementTextButton
+internal sealed class MainMenuOrnateButton : GuiElementTextButton, IUixFocusRingOwner
 {
     private static readonly AccessTools.FieldRef<GuiElementTextButton, bool>? ActiveRef = BoolField("active");
     private static readonly AccessTools.FieldRef<GuiElementTextButton, bool>? MouseDownRef = BoolField("currentlyMouseDownOnElement");
 
     private readonly string label;
     private readonly ICoreClientAPI capi;
+    private readonly ActionConsumable onClick;
     private LoadedTexture? normal;
     private LoadedTexture? hover;
     private LoadedTexture? pressed;
     private LoadedTexture? disabled;
+    private LoadedTexture? focusRing;
     private int margin;
+    private bool focusVisible;
 
     public MainMenuOrnateButton(ICoreClientAPI capi, string text, ActionConsumable onClick, ElementBounds bounds)
         : base(capi, text, LabelFont(UixOrnateButtonStyles.Metrics(UixMainMenuStyles.ButtonSize).FontSize),
             LabelFont(UixOrnateButtonStyles.Metrics(UixMainMenuStyles.ButtonSize).FontSize), onClick, bounds, EnumButtonStyle.None)
     {
         this.capi = capi;
+        this.onClick = onClick;
         label = text ?? "";
     }
 
@@ -81,7 +88,8 @@ internal sealed class MainMenuOrnateButton : GuiElementTextButton
         int height = Math.Max(1, (int)UixPixel.RoundHalfUp(Bounds.OuterHeight));
         var rect = new UixRect(0f, 0f, width, height);
 
-        float grow = ornament.GemSize * 0.5f + 2f;
+        // The margin also holds the outset focus ring (ring width + gap, whole px).
+        float grow = Math.Max(ornament.GemSize * 0.5f + 2f, UixFocusRing.Grow(scale) + 1f);
         foreach (UixVisual visual in new[] { styles.Normal, styles.Hover, styles.Active, styles.Disabled })
         {
             UixShapeStyle body = visual.ToShapeStyle(rect, theme, scale);
@@ -93,6 +101,25 @@ internal sealed class MainMenuOrnateButton : GuiElementTextButton
         hover = Bake(styles.Hover, ornament, theme, scale, width, height, metrics);
         pressed = Bake(styles.Active, ornament, theme, scale, width, height, metrics);
         disabled = Bake(styles.Disabled, ornament, theme, scale, width, height, metrics);
+        focusRing = BakeFocusRing(styles.Normal, theme, scale, width, height, metrics);
+    }
+
+    /// <summary>
+    /// The fifth texture (ST-02): only the focus ring, around the Normal body rect (<see cref="UixFocusRing.Build(UixRect, float, UixColor, float, float)"/>
+    /// + <see cref="UixFocusRing.Chamfer"/> by the ornate cut), same size and margin as the state textures.
+    /// </summary>
+    private LoadedTexture BakeFocusRing(UixVisual visual, UixTheme theme, float scale, int width, int height, UixOrnateButtonMetrics metrics)
+    {
+        using var surface = new ImageSurface(Format.Argb32, width + 2 * margin, height + 2 * margin);
+        using (Context ctx = genContext(surface))
+        {
+            UixShapeStyle body = visual.ToShapeStyle(new UixRect(margin, margin, width, height), theme, scale);
+            UixShapeStyle ring = UixFocusRing.Build(body.Rect, visual.Radius, UixMainMenuStyles.ButtonPalette.FrameLight, scale, 1f);
+            UixCairo.FillShape(ctx, UixFocusRing.Chamfer(ring, metrics.Cut, scale));
+        }
+        var texture = new LoadedTexture(capi);
+        generateTexture(surface, ref texture);
+        return texture;
     }
 
     private LoadedTexture Bake(UixVisual visual, UixOrnament ornament, UixTheme theme, float scale, int width, int height,
@@ -171,8 +198,55 @@ internal sealed class MainMenuOrnateButton : GuiElementTextButton
         {
             return;
         }
-        api.Render.Render2DTexturePremultipliedAlpha(texture.TextureId, UixPixel.RoundHalfUp(Bounds.renderX) - margin, UixPixel.RoundHalfUp(Bounds.renderY) - margin,
-            texture.Width, texture.Height);
+        double x = UixPixel.RoundHalfUp(Bounds.renderX) - margin;
+        double y = UixPixel.RoundHalfUp(Bounds.renderY) - margin;
+        api.Render.Render2DTexturePremultipliedAlpha(texture.TextureId, x, y, texture.Width, texture.Height);
+        if (Enabled && HasFocus && focusVisible && focusRing is not null)
+        {
+            // ST-02: focus-visible (keyboard focus only), over whichever state texture is shown.
+            api.Render.Render2DTexturePremultipliedAlpha(focusRing.TextureId, x, y, focusRing.Width, focusRing.Height);
+        }
+    }
+
+    /// <summary>The baked ring replaces vanilla's focus overlay (<see cref="IUixFocusRingOwner"/>) once the textures exist.</summary>
+    public bool DrawsOwnFocusRing => focusRing is not null;
+
+    /// <summary>A focus that arrives with a pointer press (the composer focuses right after the mouse-down) shows no ring.</summary>
+    public override void OnFocusGained()
+    {
+        base.OnFocusGained();
+        focusVisible = MouseDownRef?.Invoke(this) != true;
+    }
+
+    public override void OnFocusLost()
+    {
+        base.OnFocusLost();
+        focusVisible = false;
+    }
+
+    public override void OnMouseDownOnElement(ICoreClientAPI api, MouseEvent args)
+    {
+        base.OnMouseDownOnElement(api, args);
+        focusVisible = false;
+    }
+
+    /// <summary>Enter stays vanilla's; Space activates the focused button the same way (STYLE-GUIDE 10.2, audit ST-02).</summary>
+    public override void OnKeyDown(ICoreClientAPI api, KeyEvent args)
+    {
+        if (Visible && HasFocus && args.KeyCode == (int)GlKeys.Space)
+        {
+            args.Handled = true;
+            if (Enabled)
+            {
+                if (PlaySound)
+                {
+                    api.Gui.PlaySound("menubutton_press");
+                }
+                args.Handled = onClick();
+            }
+            return;
+        }
+        base.OnKeyDown(api, args);
     }
 
     private void DisposeTextures()
@@ -181,7 +255,8 @@ internal sealed class MainMenuOrnateButton : GuiElementTextButton
         hover?.Dispose();
         pressed?.Dispose();
         disabled?.Dispose();
-        normal = hover = pressed = disabled = null;
+        focusRing?.Dispose();
+        normal = hover = pressed = disabled = focusRing = null;
     }
 
     public override void Dispose()
@@ -220,7 +295,7 @@ internal sealed class MainMenuLogoRenderer : IDisposable
 
     /// <summary>Draws the logo into <paramref name="rect"/> (screen pixels, whole-pixel position) at depth <paramref name="z"/>;
     /// nothing for an empty rect.</summary>
-    public void Render(UixRect rect, float z = 50f)
+    public void Render(UixRect rect, float z = UixZ.Base)
     {
         int w = (int)UixPixel.RoundHalfUp(rect.Width);
         int h = (int)UixPixel.RoundHalfUp(rect.Height);

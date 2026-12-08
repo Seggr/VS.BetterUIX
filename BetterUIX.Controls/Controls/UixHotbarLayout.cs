@@ -321,6 +321,16 @@ public sealed class UixHotbarPopupTimer
 
     public float FadeOut { get; }
 
+    /// <summary>
+    /// Whether the fades run (the theme's <c>motion.enabled</c>, set by the HUD each frame; MO-01, STYLE-GUIDE 12): false snaps the
+    /// popup in and out (fade-in / fade-out 0); the 3.5 s show time is vanilla's timing and stays.
+    /// </summary>
+    public bool MotionEnabled { get; set; } = true;
+
+    private float FadeInNow => MotionEnabled ? FadeIn : 0f;
+
+    private float FadeOutNow => MotionEnabled ? FadeOut : 0f;
+
     /// <summary>The text being shown (or fading out); empty when none.</summary>
     public string Text { get; private set; } = "";
 
@@ -358,7 +368,7 @@ public sealed class UixHotbarPopupTimer
             }
             lastStamp = stamp;
             wasVisible = true;
-            Alpha = UixHotbarLayout.PopupAlpha(Elapsed, FadeIn, Total, FadeOut);
+            Alpha = UixHotbarLayout.PopupAlpha(Elapsed, FadeInNow, Total, FadeOutNow);
             return textChanged;
         }
 
@@ -366,7 +376,7 @@ public sealed class UixHotbarPopupTimer
         lastStamp = stamp;
         if (Alpha > 0f)
         {
-            Alpha = FadeOut > 0f ? Math.Max(0f, Alpha - dt / FadeOut) : 0f;
+            Alpha = FadeOutNow > 0f ? Math.Max(0f, Alpha - dt / FadeOutNow) : 0f;
             Elapsed += dt;
         }
         if (Alpha <= 0f && Text.Length > 0)

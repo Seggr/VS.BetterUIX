@@ -20,7 +20,7 @@ namespace BetterUIX.Controls.Core;
 /// scissor, so it is clipped whatever its draw order, and is skipped when it lies completely outside.</item>
 /// </list>
 /// </summary>
-public abstract class UixElement : GuiElement
+public abstract class UixElement : GuiElement, IUixFocusRingOwner
 {
     private const string ClickableCursor = "linkselect";
 
@@ -80,7 +80,7 @@ public abstract class UixElement : GuiElement
     }
 
     /// <summary>Ortho depth for this element's draws (vanilla GUI uses 50).</summary>
-    public float ZDepth { get; set; } = 50f;
+    public float ZDepth { get; set; } = UixZ.Base;
 
     public UixInteractionState State => Interaction.State;
 
@@ -302,6 +302,14 @@ public abstract class UixElement : GuiElement
     {
     }
 
+    /// <summary>
+    /// Whether the element draws its own ring for its current focus, so vanilla's focus overlay is hidden for it
+    /// (<see cref="IUixFocusRingOwner"/>): it renders (a BetterUIX runtime is current, it is visible) and, for keyboard focus
+    /// (focus-visible), <see cref="ShowFocusRing"/> is true. A keyboard focus without our ring (e.g. a disabled text field, whose
+    /// <see cref="ShowFocusRing"/> is false) keeps vanilla's overlay; a pointer focus shows no ring of ours and still hides it.
+    /// </summary>
+    public virtual bool DrawsOwnFocusRing => Runtime is not null && visible && (ShowFocusRing || !Interaction.IsFocusVisible);
+
     /// <summary>Whether the focus ring is shown. Default: CSS :focus-visible on this element.</summary>
     protected virtual bool ShowFocusRing => Interaction.IsFocusVisible && hasFocus;
 
@@ -371,10 +379,18 @@ public abstract class UixElement : GuiElement
                 return true;
             }
         }
-        float dy = visual is null ? 0f : visual.Value.OffsetPx(GuiScale);
+        float dy = visual is null || !HitFollowsOffset ? 0f : visual.Value.OffsetPx(GuiScale);
         return dy != 0f && posX >= Bounds.absX && posX < Bounds.absX + Bounds.OuterWidth
             && posY >= Bounds.absY + dy && posY < Bounds.absY + dy + Bounds.OuterHeight;
     }
+
+    /// <summary>
+    /// Whether the hit area also covers the rect shifted by the current visual's <see cref="UixVisual.OffsetY"/> (default true: button
+    /// press +1 and card hover lift -2 move what is drawn, audit PX-10). Controls whose pressed look is a small item press (wave 5,
+    /// <c>UixItemStates.Pressed</c>: checkbox, radio, switch, chip) return false, so they hit-test on the rest rect
+    /// and their hit area never grows or moves while pressed.
+    /// </summary>
+    protected virtual bool HitFollowsOffset => true;
 
     /// <summary>Hidden elements and presses inside another element's open popup are ignored.</summary>
     public override void OnMouseDown(ICoreClientAPI capi, MouseEvent args)

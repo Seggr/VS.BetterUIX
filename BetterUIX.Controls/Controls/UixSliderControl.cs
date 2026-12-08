@@ -50,7 +50,7 @@ public class UixSliderControl : GuiElementSlider
     }
 
     /// <summary>Ortho depth of the themed track and thumb.</summary>
-    public float ZDepth { get; set; } = 50f;
+    public float ZDepth { get; set; } = UixZ.Base;
 
     /// <summary>True when the themed drawing is in use (runtime present at compose, vanilla's fields found, no drawing error since).</summary>
     public bool IsThemed => themed && !failed;
@@ -193,9 +193,11 @@ public class UixSliderControl : GuiElementSlider
         }
         try
         {
-            runtime.Shapes.Draw(v.ToShapeStyle(bubble, theme, UixPixel.SafeScale(RuntimeEnv.GUIScale)), 300f);
+            // LZ-01: the popup band (owner + 250; 300 for a slider at the base depth), no longer the absolute screen-tooltip 300.
+            float bubbleZ = UixZ.Popup(ZDepth);
+            runtime.Shapes.Draw(v.ToShapeStyle(bubble, theme, UixPixel.SafeScale(RuntimeEnv.GUIScale)), bubbleZ);
             bubbleText.Render(UixPixel.RoundHalfUp(bubble.CenterX - bubbleText.Width / 2f), UixPixel.RoundHalfUp(bubble.CenterY - bubbleText.Height / 2f),
-                v.TextColor.MultiplyAlpha(v.Opacity), 301f);
+                v.TextColor.MultiplyAlpha(v.Opacity), bubbleZ + 1f);
         }
         finally
         {
