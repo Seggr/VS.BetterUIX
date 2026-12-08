@@ -822,6 +822,7 @@ when off); the off-states are pure (`UixProgressLogic.SpinnerDegrees(s, animate)
 | Indeterminate progress (`UixProgressLogic.IndeterminatePeriod`) | 1.4 s | Static 40 % bar at the track start | Gated (wave 5); in-game check pending |
 | Text caret blink, vanilla fields | vanilla | vanilla | Vanilla-owned |
 | Text caret blink, BetterUIX-drawn fields (`UixCaret.HalfPeriod` in `UixTextEditors.cs`) | .53 s half-period | Caret shown steadily | Allowed as a functional signal; gated (wave 5) |
+| Main-menu credits roll (`UixCreditsRoll.ScrollSpeed`; clock `MainMenuCreditsClock` via `UixMotion.AdvanceContinuous`; movie credits and plain list) | 14 px/s, loops | Rests at its start (first lines just below the top fade) | User-requested (FEAT-0057); gated (movie-credits port); in-game check pending |
 
 Not an exception: the hotkey-capture "breathe" pulse is removed (wave 5, App. A D15): `UixHotkeyInput` shows the capture
 statically (focus ring while capturing + steady `primary` well edge + "Press a key" text; playground: no animation). The
@@ -877,7 +878,7 @@ restyles that class. Mod classes `{modid}:{name}` via `BetterUixApi.RegisterStyl
 | `UixToolDialogStyles` (`Controls/UixToolDialogStyles.cs`) | `hint.info`, `hotkey.well`, `status.ok`, `status.error` |
 | `UixVanillaControlStyles` (`Controls/UixVanillaControlStyles.cs`) | `toggle`, `toggle.on`, `dropdown`, `dropdown.menu`, `dropdown.option`, `slider.track`, `slider.fill`, `slider.value`, `slider.alarm` |
 | `UixNutritionBarStyles` (`Vanilla/UixNutritionBar.cs`) | `nutrition.{fruit,vegetable,grain,protein,dairy}`, `nutrition.track`, `nutrition.tooltip` |
-| `UixMainMenuStyles` (`Vanilla/UixMainMenu.cs`) | `mainmenu.credits.name`, `mainmenu.credits.heading`, `mainmenu.footer`, `mainmenu.greeting`, `mainmenu.greeting.close`, `mainmenu.bar`, `mainmenu.worldtabs`, `mainmenu.worldtab`, `mainmenu.worldtab.active` |
+| `UixMainMenuStyles` (`Vanilla/UixMainMenu.cs`) | `mainmenu.credits.name`, `mainmenu.credits.heading` (department heading; the movie credits draw it at the theme `xl` size, heading weight), `mainmenu.credits.title`, `mainmenu.credits.subtitle` (title card), `mainmenu.credits.subheading` (translator language), `mainmenu.credits.role` (FEAT-0057 movie credits; list `UixMainMenuStyles.CreditsClasses` = playground `MAIN_MENU_CREDITS_STYLE_CLASSES`, mixes `UixCreditsMovieStyle`; the roll's fade is a per-line draw tint, never part of a class), `mainmenu.footer`, `mainmenu.greeting`, `mainmenu.greeting.close`, `mainmenu.bar`, `mainmenu.worldtabs`, `mainmenu.worldtab`, `mainmenu.worldtab.active` |
 | `UixWorldsStyles` (`Vanilla/UixWorldsStyles.cs`) | `worlds.list`, `worlds.row`, `worlds.row.selected`, `worlds.row.error`, `worlds.row.icon`, `worlds.tooltip`, `worlds.empty`, `worlds.scrim`, `worlds.tab.count`, `worlds.modal.error` |
 | `UixWorldEditStyles` (`Vanilla/UixWorldEditStyles.cs`) | `worldedit.header`, `worldedit.section`, `worldedit.row`, `worldedit.row.disabled`, `worldedit.row.mod`, `worldedit.facts`, `worldedit.playstyle`, `worldedit.playstyle.selected`, `worldedit.playstyle.disabled` |
 | `UixMainMenuSettingsStyles` (`Vanilla/UixMainMenuSettingsStyles.cs`) | none yet (hook exists; menu settings reuse in-game settings classes; add `mmsettings.*` here) |
@@ -942,7 +943,9 @@ when converted: `menu.item`, `slider.range`, `accordion`, `stepper.*`, `hotkey.c
 - When keys apply: like every key, the file is read when a host starts: the in-game host at client session start (a change applies
   on the next world join) and the main-menu host when it activates (once per game run: a change applies after a game restart).
   There is no live re-read; `HideVanillaFocusOverlay` follows the same rule.
-- **Feature toggles**: `RouteEscapeToPopups`, `ShowNutritionBar`, `MergeEnvironmentPanel`, `CustomizePlaystyleAsDialog`;
+- **Feature toggles**: `RouteEscapeToPopups`, `ShowNutritionBar`, `MergeEnvironmentPanel`, `CustomizePlaystyleAsDialog`,
+  `ShowMovieCredits` (main-menu movie credits from `assets/betteruix/config/mainmenu-credits.json`, falling back to the game's
+  credits in the same look; off = the plain list of the game's names; needs `ReplaceMainMenu`);
   modder API group (`ModApiKeys`): `AllowModToasts` (off = toasts from other mods via the API / event bus are
   suppressed). Groups `HudKeys` / `ModApiKeys` report missing keys
   (`MissingRestyleKeys`, `MissingHudKeys`, `MissingModApiKeys`) and the host rewrites the file.
@@ -957,6 +960,7 @@ when converted: `menu.item`, `slider.range`, `accordion`, `stepper.*`, `hotkey.c
 | Round-trip runner | `playground/dev/style-roundtrip.mjs` (+ `.html/.js`) | Headless Edge; golden fixtures + pixel diffs per preset |
 | Recreation runner | `playground/dev/recreate.mjs` (+ `.html/.js/.css`) | Independent designer CSS stress test; fixtures in `.../StyleExport/recreations` |
 | Edge launcher | `playground/dev/edge-launch.mjs` | Shared CDP launcher (Node 20+ with `--experimental-websocket`, Node 22+ none) |
+| Credits drift check | `playground/dev/credits-check.mjs` (+ `vanilla-credits-1.22.7.tsv`, the game's credits screen) | `node playground/dev/credits-check.mjs`: every vanilla name is in `BetterUIX/assets/betteruix/config/mainmenu-credits.json` (or its `omitted` list, with a reason), none invented; re-export the TSV when the game's credits change |
 | Golden fixtures | `BetterUIX.Tests/Fixtures/StyleExport/` (`dark`, `ember-ash`, `rustbound`, `grave-moss`, `recreations/`, `manifest.json`) | `StyleExportGoldenTests`, `StyleExportRecreationTests`; no `ash-blood` set (TODO-0225) |
 | Sync tests | `BetterUIX.Tests/Theme/`: `PlaygroundSyncTests`, `InterfacesPlaygroundJsSyncTests`, `InventoryPlaygroundJsSyncTests`, `OrnatePlaygroundJsSyncTests`, `StyleExportPlaygroundJsSyncTests`, `MainMenuPlaygroundJsSyncTests` | Parse only flat `export const NAME = {...};` blocks. Only `MainMenuPlaygroundJsSyncTests` (menu / pause const files) and `InterfacesPlaygroundJsSyncTests` (`interfaces.js`) fail on unsynced exported blocks; the other files lack that guard (deviation: add it) |
 | Tracking | scribe skill | Only way to touch `.claude/scribe/` |
@@ -971,6 +975,7 @@ when converted: `menu.item`, `slider.range`, `accordion`, `stepper.*`, `hotkey.c
 | `js/views/mockups.js` + `views/mockups/` | Window mock-ups per batch (`kit.js` helpers); not sync-tested |
 | `js/views/mainmenu-{worlds,worldedit,settings,mods,bettermods,loading}.js`, `views/ingame-pause.js` | Menu / pause sections, mounted from `views/interfaces.js` |
 | `js/mainmenu-*-consts.js`, `js/ingame-pause-consts.js` | Synced const mirrors (`MainMenuPlaygroundJsSyncTests`); `mainmenu-mods-consts.js` `MODS_MANAGER` / `MODS_ROW` / `STATUS_BAR` mirror `UixModManagerLayout` / `UixModRowLayout` / `UixStatusBarStyles` (approved mockup `mm-c`) |
+| `js/mainmenu-credits-consts.js`, `js/views/mainmenu-credits.js`, `css/mainmenu-credits.css` | FEAT-0057 movie credits (approved; C# `Vanilla/UixMainMenuCredits.cs`): `CREDITS_MOVIE` <- `UixCreditsMovieLayout` (column width 400 = `MAIN_MENU_SCREEN.creditsWidth`; narrow fallback 240 = `MAIN_MENU_SCREEN.creditsNarrowWidth` when the wide column would reach the button column, `mainMenuScreen` `creditsMode` / C# `UixMainMenuCreditsMode`, rows stacked role over names with `stackedRoleGap`; gaps, `fadeBandRows` 9, `fadeEdgeAlpha` 0.1), `CREDITS_MOVIE_SIZE` <- `UixCreditsMovieSize`, `CREDITS_MOVIE_WEIGHT` <- `UixCreditsMovieWeight`, `CREDITS_MOVIE_STYLE` <- `UixCreditsMovieStyle`; reads the shipped data file `BetterUIX/assets/betteruix/config/mainmenu-credits.json` (C# `UixCreditsData`); mounted by the main-menu home mock in `views/interfaces.js` |
 | `playground/fantasy-buttons.html` | Standalone source mock-up of the ornate button art (`UixOrnatePalette`, `button.ornate.*`); playground-only by design, uses web font Cinzel which is not shipped; `ornate-palettes.json` + `OrnatePlaygroundJsSyncTests` carry the synced values |
 | `js/interfaces.js`, `inventory.js`, `ornate.js` | Synced const mirrors (windows + legacy restyle, slots, ornate) |
 | `js/theme.js`, `presets.js`, `color.js`, `easing.js`, `icons.js`, `editor.js`, `section-nav.js` | Theme maths (float32 mirror), presets, colour, easing, icons (`ICON_SCALE` const block + `snapIconSize` / `iconStrokePx` / `iconViewBoxStroke`, port of `UixIconScale`), toolbar, section nav |
@@ -1006,7 +1011,8 @@ when converted: `menu.item`, `slider.range`, `accordion`, `stepper.*`, `hotkey.c
   `UixThemedDialogTitleBar`, `TitleBarTitleTooltip`, `DialogSizeStore`.
 - Main menu (`BetterUIX/Vanilla/MainMenu/`): `MainMenuApiFixes` (white-vertex quad, mouse state), `MainMenuUixRuntime`,
   `MainMenuUi.Font` (theme fonts for mod-drawn menu text, §6),
-  `MainMenuScreen`, `MainMenuLeftPatch`, `MainMenuLogo`, `WorldsWindow/*`, `SettingsScreen/*`, `ModsScreen/*`,
+  `MainMenuScreen`, `MainMenuLeftPatch`, `MainMenuLogo`, `MainMenuCredits` (+ `MainMenuMovieCreditsRenderer` /
+  `MainMenuCreditsRenderer`; pure side `Vanilla/UixMainMenuCredits.cs`: `UixCreditsData`, `UixCreditsMovieLayout`), `WorldsWindow/*`, `SettingsScreen/*`, `ModsScreen/*`,
   `LoadingScreens/*`; pause `PauseMenuPatch`.
 - Showcase: `BetterUIX/Showcase/UixShowcaseDialog.cs`, views `BetterUIX/Showcase/Views/`.
 - Modder API (`BetterUIX.Controls/Api/`, namespace `BetterUIX.Api`): `BetterUixApi`, `BetterUixEvents`,

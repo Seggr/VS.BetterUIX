@@ -205,6 +205,14 @@ public sealed record UixVanillaUiConfig
     public bool CustomizePlaystyleAsDialog { get; init; } = true;
 
     /// <summary>
+    /// Main menu: the home screen's credits column shows the curated "movie credits" (FEAT-0057 c6: title card, department headings,
+    /// role / name rows, translator languages, a linear fade band at both edges) from the mod's data file
+    /// (<c>assets/betteruix/config/mainmenu-credits.json</c>; missing or invalid: the game's own credits in the same look). Part of
+    /// <see cref="ReplaceMainMenu"/> (no effect without it). False: the plain scrolling list of the game's credit names.
+    /// </summary>
+    public bool ShowMovieCredits { get; init; } = true;
+
+    /// <summary>
     /// Main menu round 2: BetterMods' Mods screen (cards, detail pane, profiles, notices) restyled with BetterUIX elements. Needs the
     /// main-menu gate. False: the Mods screen as BetterMods draws it.
     /// </summary>
@@ -342,6 +350,7 @@ public sealed record UixVanillaUiConfig
             && ReplaceMainMenuWorlds == other.ReplaceMainMenuWorlds
             && ReplaceMainMenuSettings == other.ReplaceMainMenuSettings
             && CustomizePlaystyleAsDialog == other.CustomizePlaystyleAsDialog
+            && ShowMovieCredits == other.ShowMovieCredits
             && RestyleBetterModsScreen == other.RestyleBetterModsScreen
             && RestyleLoadingScreens == other.RestyleLoadingScreens
             && RestylePauseMenu == other.RestylePauseMenu
@@ -396,6 +405,7 @@ public sealed record UixVanillaUiConfig
         hash.Add(ReplaceMainMenuWorlds);
         hash.Add(ReplaceMainMenuSettings);
         hash.Add(CustomizePlaystyleAsDialog);
+        hash.Add(ShowMovieCredits);
         hash.Add(RestyleBetterModsScreen);
         hash.Add(RestyleLoadingScreens);
         hash.Add(RestylePauseMenu);
@@ -517,6 +527,7 @@ public static class UixVanillaUiConfigJson
     public const string RestyleLoadingScreensKey = nameof(UixVanillaUiConfig.RestyleLoadingScreens);
     public const string RestylePauseMenuKey = nameof(UixVanillaUiConfig.RestylePauseMenu);
     public const string CustomizePlaystyleAsDialogKey = nameof(UixVanillaUiConfig.CustomizePlaystyleAsDialog);
+    public const string ShowMovieCreditsKey = nameof(UixVanillaUiConfig.ShowMovieCredits);
     public const string RestyleScrollbarsKey = nameof(UixVanillaUiConfig.RestyleScrollbars);
     public const string RestyleSlotTintsKey = nameof(UixVanillaUiConfig.RestyleSlotTints);
     public const string RestyleInsetsKey = nameof(UixVanillaUiConfig.RestyleInsets);
@@ -544,7 +555,7 @@ public static class UixVanillaUiConfigJson
         ReplaceTraderDialogsKey, ReplaceChatDialogKey, ReplaceCreativeInventoryKey, ReplaceCreativeToolDialogsKey, RouteEscapeToPopupsKey,
         ReplaceJsonDialogsKey, ShowNutritionBarKey, MergeEnvironmentPanelKey, ReplaceMainMenuKey, ReplaceMainMenuWorldsKey,
         ReplaceMainMenuSettingsKey, RestyleBetterModsScreenKey, RestyleLoadingScreensKey, RestylePauseMenuKey,
-        CustomizePlaystyleAsDialogKey,
+        CustomizePlaystyleAsDialogKey, ShowMovieCreditsKey,
     };
 
     /// <summary>
@@ -783,6 +794,7 @@ public static class UixVanillaUiConfigJson
                 RestyleLoadingScreens = Read(RestyleLoadingScreensKey, defaults.RestyleLoadingScreens),
                 RestylePauseMenu = Read(RestylePauseMenuKey, defaults.RestylePauseMenu),
                 CustomizePlaystyleAsDialog = Read(CustomizePlaystyleAsDialogKey, defaults.CustomizePlaystyleAsDialog),
+                ShowMovieCredits = Read(ShowMovieCreditsKey, defaults.ShowMovieCredits),
                 RestyleScrollbars = ReadRestyle(RestyleScrollbarsKey, defaults.RestyleScrollbars),
                 RestyleSlotTints = ReadRestyle(RestyleSlotTintsKey, defaults.RestyleSlotTints),
                 RestyleInsets = ReadRestyle(RestyleInsetsKey, defaults.RestyleInsets),
@@ -865,6 +877,7 @@ public static class UixVanillaUiConfigJson
             [RestyleLoadingScreensKey] = config.RestyleLoadingScreens,
             [RestylePauseMenuKey] = config.RestylePauseMenu,
             [CustomizePlaystyleAsDialogKey] = config.CustomizePlaystyleAsDialog,
+            [ShowMovieCreditsKey] = config.ShowMovieCredits,
             [RestyleScrollbarsKey] = config.RestyleScrollbars,
             [RestyleSlotTintsKey] = config.RestyleSlotTints,
             [RestyleInsetsKey] = config.RestyleInsets,

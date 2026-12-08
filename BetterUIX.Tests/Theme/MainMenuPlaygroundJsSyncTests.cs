@@ -624,6 +624,88 @@ public class MainMenuPlaygroundJsSyncTests
         string[] js = Regex.Matches(m.Groups["body"].Value, @"'(?<n>[^']*)'").Select(x => x.Groups["n"].Value).ToArray();
         Assert.Equal(UixLoadingScreenStyles.AllClasses, js);
     }
+
+    // ---------- Movie credits (FEAT-0057 c6) ----------
+
+    private const string CreditsJs = "mainmenu-credits-consts.js";
+
+    [Fact]
+    public void CreditsMovie_MatchesUixCreditsMovieLayout() => AssertConstBlock(CreditsJs, "CREDITS_MOVIE", typeof(UixCreditsMovieLayout), 18);
+
+    [Fact]
+    public void CreditsMovieStyle_MatchesUixCreditsMovieStyle() => AssertConstBlock(CreditsJs, "CREDITS_MOVIE_STYLE", typeof(UixCreditsMovieStyle), 4);
+
+    /// <summary>The JS block holds exactly the public string consts of <paramref name="csType"/> (count checked), each equal.</summary>
+    private static void AssertStringBlock(string file, string jsName, Type csType, int expectedCount)
+    {
+        List<KeyValuePair<string, string>> js = Entries(file, jsName, StringPattern);
+        Dictionary<string, string> cs = csType.GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Where(f => f.IsLiteral && f.FieldType == typeof(string))
+            .ToDictionary(f => f.Name, f => (string)f.GetRawConstantValue()!, StringComparer.Ordinal);
+        Assert.True(cs.Count == expectedCount, $"{csType.Name} has {cs.Count} public string consts, the sync table lists {expectedCount}.");
+        AssertSameKeys(file, jsName, cs.Keys, js.Select(e => e.Key), $"the public string consts of {csType.Name}");
+        foreach ((string key, string raw) in js)
+        {
+            string value = raw[1..^1];
+            Assert.True(value == cs[Pascal(key)], $"playground/js/{file}: {jsName}.{key} = {raw} but {csType.Name}.{Pascal(key)} = \"{cs[Pascal(key)]}\".");
+        }
+    }
+
+    [Fact]
+    public void CreditsMovieSize_MatchesUixCreditsMovieSize() => AssertStringBlock(CreditsJs, "CREDITS_MOVIE_SIZE", typeof(UixCreditsMovieSize), 6);
+
+    [Fact]
+    public void CreditsMovieWeight_MatchesUixCreditsMovieWeight()
+        => AssertStringBlock(CreditsJs, "CREDITS_MOVIE_WEIGHT", typeof(UixCreditsMovieWeight), 6);
+
+    [Fact]
+    public void CreditsJs_HasNoUnsyncedConstBlocks()
+        => AssertNoUnsyncedBlocks(CreditsJs, new[] { "CREDITS_MOVIE", "CREDITS_MOVIE_SIZE", "CREDITS_MOVIE_WEIGHT", "CREDITS_MOVIE_STYLE" },
+            Array.Empty<string>());
+
+    /// <summary>MAIN_MENU_CREDITS_STYLE_CLASSES equals <see cref="UixMainMenuStyles.CreditsClasses"/>, same order.</summary>
+    [Fact]
+    public void CreditsStyleClasses_PlaygroundListMatchesCreditsClasses()
+    {
+        Match m = Regex.Match(ReadModule(CreditsJs), @"export\s+const\s+MAIN_MENU_CREDITS_STYLE_CLASSES\s*=\s*\[(?<body>[^\]]*)\]");
+        Assert.True(m.Success, "MAIN_MENU_CREDITS_STYLE_CLASSES not found.");
+        string[] js = Regex.Matches(m.Groups["body"].Value, @"'(?<n>[^']*)'").Select(x => x.Groups["n"].Value).ToArray();
+        Assert.Equal(UixMainMenuStyles.CreditsClasses, js);
+    }
+
+    /// <summary>CREDITS_MOVIE.columnWidth == MAIN_MENU_SCREEN.creditsWidth (interfaces.js) == 400 == the C# source.</summary>
+    [Fact]
+    public void CreditsMovieColumnWidth_EqualsMainMenuScreenCreditsWidth_400()
+    {
+        string column = Entries(CreditsJs, "CREDITS_MOVIE", NumberPattern).Single(e => e.Key == "columnWidth").Value;
+        string screen = Entries("interfaces.js", "MAIN_MENU_SCREEN", NumberPattern).Single(e => e.Key == "creditsWidth").Value;
+        Assert.Equal("400", column);
+        Assert.Equal("400", screen);
+        Assert.Equal(400f, UixMainMenuScreenLayout.CreditsWidth);
+        Assert.Equal(UixMainMenuScreenLayout.CreditsWidth, UixCreditsMovieLayout.ColumnWidth);
+    }
+
+    /// <summary>CREDITS_MOVIE.narrowColumnWidth == MAIN_MENU_SCREEN.creditsNarrowWidth (interfaces.js) == 240 == the C# source.</summary>
+    [Fact]
+    public void CreditsMovieNarrowColumnWidth_EqualsMainMenuScreenCreditsNarrowWidth_240()
+    {
+        string column = Entries(CreditsJs, "CREDITS_MOVIE", NumberPattern).Single(e => e.Key == "narrowColumnWidth").Value;
+        string screen = Entries("interfaces.js", "MAIN_MENU_SCREEN", NumberPattern).Single(e => e.Key == "creditsNarrowWidth").Value;
+        Assert.Equal("240", column);
+        Assert.Equal("240", screen);
+        Assert.Equal(240f, UixMainMenuScreenLayout.CreditsNarrowWidth);
+        Assert.Equal(UixMainMenuScreenLayout.CreditsNarrowWidth, UixCreditsMovieLayout.NarrowColumnWidth);
+    }
+
+    /// <summary>The playground fetches the same data file the mod ships (CREDITS_DATA_FILE = BetterUIX/ + <see cref="UixCreditsData.RelativePath"/>).</summary>
+    [Fact]
+    public void CreditsDataFile_IsTheShippedRelativePath()
+    {
+        Match m = Regex.Match(ReadModule(CreditsJs), @"export\s+const\s+CREDITS_DATA_FILE\s*=\s*'(?<p>[^']*)'");
+        Assert.True(m.Success, "CREDITS_DATA_FILE not found.");
+        Assert.Equal("BetterUIX/" + UixCreditsData.RelativePath, m.Groups["p"].Value);
+        Assert.True(File.Exists(Path.Combine(FindRepoRoot(), m.Groups["p"].Value.Replace('/', Path.DirectorySeparatorChar))));
+    }
 }
 
 /// <summary>The shared mod lang file after main menu round 2: valid JSON, unique keys, the round 2 blocks in order, sentinel last.</summary>

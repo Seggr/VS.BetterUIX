@@ -420,8 +420,28 @@ public static class UixMainMenuLayout
 /// logo; empty when it does not fit.</param>
 /// <param name="GreetingClose">The greeting box's close button (<c>mainmenu.greeting.close</c>) in its top-right corner; empty
 /// when the box is.</param>
+/// <param name="CreditsMode">Which credits column <see cref="Credits"/> is: <see cref="UixMainMenuCreditsMode.Wide"/>
+/// (<see cref="UixMainMenuScreenLayout.CreditsWidth"/>, role and name side by side), <see cref="UixMainMenuCreditsMode.Narrow"/>
+/// (<see cref="UixMainMenuScreenLayout.CreditsNarrowWidth"/>, roles stacked over names) or <see cref="UixMainMenuCreditsMode.Hidden"/>.</param>
 public readonly record struct UixMainMenuScreen(UixRect Bar, UixRect[] Buttons, UixRect Credits, UixRect Logo, UixRect Greeting,
-    UixRect GreetingClose);
+    UixRect GreetingClose, UixMainMenuCreditsMode CreditsMode = UixMainMenuCreditsMode.Hidden);
+
+/// <summary>
+/// The credits column a window gets (<see cref="UixMainMenuScreen.CreditsMode"/>, playground <c>creditsMode</c>; narrow fallback,
+/// user decision 2026-12-08): the wide column when it fits, else the narrow one, else none.
+/// </summary>
+public enum UixMainMenuCreditsMode
+{
+    /// <summary>No credits (the column would reach the left column or be shorter than <see cref="UixMainMenuScreenLayout.CreditsMinHeight"/>).</summary>
+    Hidden,
+
+    /// <summary><see cref="UixMainMenuScreenLayout.CreditsNarrowWidth"/> wide: the movie credits stack each role over its names
+    /// (<see cref="UixCreditsMovieLayout.Layout"/> with <c>stacked</c>).</summary>
+    Narrow,
+
+    /// <summary><see cref="UixMainMenuScreenLayout.CreditsWidth"/> wide: role and name side by side.</summary>
+    Wide,
+}
 
 /// <summary>
 /// Layout of <see cref="UixMainMenuScreen"/> (pure; screen pixels from the window's top-left corner; a function of the CURRENT
@@ -432,8 +452,10 @@ public readonly record struct UixMainMenuScreen(UixRect Bar, UixRect[] Buttons, 
 /// <item>Left column: the buttons vertically centred in the window (user decision 2026-12-06), kept <see cref="ButtonsBarGap"/>
 /// clear of the bar and not above <see cref="Top"/> (only a window too short for the stack moves them off-centre). Vanilla's
 /// invisible top-left home-click zone may overlap them: the mod hands clicks on a button to the button first.</item>
-/// <item>Credits: <see cref="CreditsWidth"/> wide, <see cref="CreditsMargin"/> from the right edge, from the window top down to
-/// the bar; hidden when they would reach the left column or be shorter than <see cref="CreditsMinHeight"/>.</item>
+/// <item>Credits: <see cref="CreditsMargin"/> from the right edge, from the window top down to the bar; <see cref="CreditsWidth"/>
+/// wide when that stays <see cref="CenterGap"/> clear of the left column, else <see cref="CreditsNarrowWidth"/> wide when that does
+/// (narrow fallback, user decision 2026-12-08: the credits show at every size they did at the old 240 width), else hidden; hidden
+/// too when shorter than <see cref="CreditsMinHeight"/>. <see cref="UixMainMenuScreen.CreditsMode"/> says which.</item>
 /// <item>Logo (user decision 2026-12-06): the whole image scaled uniformly to fit the whole window ("contain", never cropped,
 /// no cap), centred on the window; static. Everything else draws over it.</item>
 /// <item>Greeting (user decision 2026-12-06): <see cref="GreetingWidth"/> x <see cref="GreetingHeight"/>, horizontally centred
@@ -486,8 +508,18 @@ public static class UixMainMenuScreenLayout
     /// <summary>Space between the greeting box and the bar.</summary>
     public const float GreetingBarGap = 24f;
 
-    /// <summary>Width of the credits column.</summary>
-    public const float CreditsWidth = 240f;
+    /// <summary>
+    /// Width of the credits column (400: room for a role and a name side by side in the movie credits, FEAT-0057 c6, user decision
+    /// 2026-12-08; was 240; 400 still leaves the greeting box room at 1280 x 720). <see cref="UixCreditsMovieLayout.ColumnWidth"/> mirrors it.
+    /// </summary>
+    public const float CreditsWidth = 400f;
+
+    /// <summary>
+    /// Width of the narrow credits column, used when the <see cref="CreditsWidth"/> column would reach the left column (narrow
+    /// fallback, user decision 2026-12-08; the old width, e.g. 1280 x 720 at GUI scale 2). The movie credits stack each role over
+    /// its names in it. <see cref="UixCreditsMovieLayout.NarrowColumnWidth"/> mirrors it.
+    /// </summary>
+    public const float CreditsNarrowWidth = 240f;
 
     /// <summary>Space between the credits column and the window's right edge.</summary>
     public const float CreditsMargin = 24f;
@@ -537,12 +569,21 @@ public static class UixMainMenuScreenLayout
             buttons[i] = new UixRect(colLeft, column.Start(i), colW, column.Size);
         }
 
-        // Right: the credits column, from the window top to the bar.
+        // Right: the credits column, from the window top to the bar: wide when it clears the left column, else narrow, else none.
         float cg = CenterGap * s;
         float creditsX = w - (CreditsMargin + CreditsWidth) * s;
-        UixRect credits = creditsX >= side + cg && barTop >= CreditsMinHeight * s
-            ? new UixRect(creditsX, 0f, CreditsWidth * s, barTop)
-            : default;
+        float narrowX = w - (CreditsMargin + CreditsNarrowWidth) * s;
+        bool tallEnough = barTop >= CreditsMinHeight * s;
+        UixMainMenuCreditsMode mode = !tallEnough ? UixMainMenuCreditsMode.Hidden
+            : creditsX >= side + cg ? UixMainMenuCreditsMode.Wide
+            : narrowX >= side + cg ? UixMainMenuCreditsMode.Narrow
+            : UixMainMenuCreditsMode.Hidden;
+        UixRect credits = mode switch
+        {
+            UixMainMenuCreditsMode.Wide => new UixRect(creditsX, 0f, CreditsWidth * s, barTop),
+            UixMainMenuCreditsMode.Narrow => new UixRect(narrowX, 0f, CreditsNarrowWidth * s, barTop),
+            _ => default,
+        };
 
         // The logo: the whole image, uniformly scaled to fit the whole window ("contain", never cropped), centred on it; the
         // buttons, credits, greeting box and bar draw over it.
@@ -569,7 +610,7 @@ public static class UixMainMenuScreenLayout
         float cs = GreetingCloseSize * s;
         float ci = GreetingCloseInset * s;
         UixRect close = greeting.Width > 0f ? new UixRect(greeting.Right - ci - cs, greeting.Y + ci, cs, cs) : default;
-        return new UixMainMenuScreen(bar, buttons, credits, logo, greeting, close);
+        return new UixMainMenuScreen(bar, buttons, credits, logo, greeting, close, mode);
     }
 
     private static float Finite(float value) => float.IsFinite(value) && value > 0f ? value : 0f;
@@ -600,7 +641,8 @@ public enum UixStripKey
 /// <summary>
 /// The main menu welcome screen's style classes (<see cref="UixStyleRegistry"/>; a <c>betteruix-styles</c> document can restyle them):
 /// <c>mainmenu.credits.name</c> / <c>mainmenu.credits.heading</c> (text colours of the scrolling credits; <see cref="UixVisual.Opacity"/>
-/// multiplies them), <c>mainmenu.footer</c> (the account text's colour), <c>mainmenu.greeting</c> (vanilla's greeting box, translucent
+/// multiplies them; the movie credits add <c>mainmenu.credits.title</c> / <c>.subtitle</c> (title card), <c>.subheading</c> (translator
+/// language) and <c>.role</c>, <see cref="CreditsClasses"/>; the roll's fade is applied per line at draw time, never baked in), <c>mainmenu.footer</c> (the account text's colour), <c>mainmenu.greeting</c> (vanilla's greeting box, translucent
 /// over the logo), <c>mainmenu.greeting.close</c> (its "hide until the message changes" close button), <c>mainmenu.bar</c> (the edge-to-edge bottom bar; its text colour draws the quote and the version),
 /// <c>mainmenu.worldtabs</c> (the Worlds tab strip panel) and
 /// <c>mainmenu.worldtab</c> / <c>mainmenu.worldtab.active</c> (its Singleplayer / Multiplayer tabs, the underline look of the other
@@ -610,6 +652,10 @@ public static class UixMainMenuStyles
 {
     public const string CreditsNameClass = "mainmenu.credits.name";
     public const string CreditsHeadingClass = "mainmenu.credits.heading";
+    public const string CreditsTitleClass = "mainmenu.credits.title";
+    public const string CreditsSubtitleClass = "mainmenu.credits.subtitle";
+    public const string CreditsSubheadingClass = "mainmenu.credits.subheading";
+    public const string CreditsRoleClass = "mainmenu.credits.role";
     public const string FooterClass = "mainmenu.footer";
     public const string GreetingClass = "mainmenu.greeting";
     public const string GreetingCloseClass = "mainmenu.greeting.close";
@@ -617,6 +663,26 @@ public static class UixMainMenuStyles
     public const string WorldTabsClass = "mainmenu.worldtabs";
     public const string WorldTabClass = "mainmenu.worldtab";
     public const string WorldTabActiveClass = "mainmenu.worldtab.active";
+
+    /// <summary>
+    /// The movie-credits column's classes in <see cref="UixCreditsMoviePart"/> order (playground <c>MAIN_MENU_CREDITS_STYLE_CLASSES</c>):
+    /// title, subtitle, heading, subheading, role, name.
+    /// </summary>
+    public static IReadOnlyList<string> CreditsClasses { get; } = new[]
+    {
+        CreditsTitleClass, CreditsSubtitleClass, CreditsHeadingClass, CreditsSubheadingClass, CreditsRoleClass, CreditsNameClass,
+    };
+
+    /// <summary>The style class of a movie-credits <paramref name="part"/>.</summary>
+    public static string CreditsClass(UixCreditsMoviePart part) => part switch
+    {
+        UixCreditsMoviePart.Title => CreditsTitleClass,
+        UixCreditsMoviePart.Subtitle => CreditsSubtitleClass,
+        UixCreditsMoviePart.Heading => CreditsHeadingClass,
+        UixCreditsMoviePart.Subheading => CreditsSubheadingClass,
+        UixCreditsMoviePart.Role => CreditsRoleClass,
+        _ => CreditsNameClass,
+    };
 
     /// <summary>The menu buttons' style class: the ornate Adventure palette (<see cref="UixOrnateButtonStyles.ClassName"/>).</summary>
     public const string ButtonClass = "button.ornate.adventure";
@@ -668,12 +734,41 @@ public static class UixMainMenuStyles
 
     /// <summary>
     /// Credit heading: the theme primary lightened <see cref="HeadingTextMix"/> toward white (white by default), opaque. Headings
-    /// are told apart from names by their bold <see cref="UixCreditsRoll.HeadingFontSize"/> font and the section gap.
+    /// are told apart from names by their bold font (flat list <see cref="UixCreditsRoll.HeadingFontSize"/>; movie credits the
+    /// theme's xl size, <see cref="UixCreditsMovieSize.Heading"/>, heading weight) and the section gap.
     /// </summary>
     public static UixStateStyles CreditsHeading(UixTheme theme)
     {
         ArgumentNullException.ThrowIfNull(theme);
         return UixStateStyles.Uniform(new UixVisual { TextColor = theme.Colors.Primary.Lighten(HeadingTextMix).WithAlpha(1f) });
+    }
+
+    /// <summary>Movie-credits title ("Vintage Story"): the theme primary lightened <see cref="UixCreditsMovieStyle.TitleTextMix"/>, opaque.</summary>
+    public static UixStateStyles CreditsTitle(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return UixStateStyles.Uniform(new UixVisual { TextColor = theme.Colors.Primary.Lighten(UixCreditsMovieStyle.TitleTextMix).WithAlpha(1f) });
+    }
+
+    /// <summary>Movie-credits subtitle ("by Anego Studios"): the muted text colour at <see cref="UixCreditsMovieStyle.SubtitleAlpha"/>.</summary>
+    public static UixStateStyles CreditsSubtitle(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return UixStateStyles.Uniform(new UixVisual { TextColor = theme.Colors.TextMuted.MultiplyAlpha(UixCreditsMovieStyle.SubtitleAlpha) });
+    }
+
+    /// <summary>Movie-credits sub-heading (a translator language): the theme primary lightened <see cref="UixCreditsMovieStyle.SubheadingTextMix"/>, opaque.</summary>
+    public static UixStateStyles CreditsSubheading(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return UixStateStyles.Uniform(new UixVisual { TextColor = theme.Colors.Primary.Lighten(UixCreditsMovieStyle.SubheadingTextMix).WithAlpha(1f) });
+    }
+
+    /// <summary>Movie-credits role (right-aligned left of the gutter): the muted text colour at <see cref="UixCreditsMovieStyle.RoleAlpha"/>.</summary>
+    public static UixStateStyles CreditsRole(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return UixStateStyles.Uniform(new UixVisual { TextColor = theme.Colors.TextMuted.MultiplyAlpha(UixCreditsMovieStyle.RoleAlpha) });
     }
 
     /// <summary>

@@ -179,7 +179,8 @@ export const MAIN_MENU_SCREEN = {
   greetingWidth: 490,
   greetingHeight: 210,
   greetingBarGap: 24,
-  creditsWidth: 240,
+  creditsWidth: 400,
+  creditsNarrowWidth: 240,
   creditsMargin: 24,
   creditsMinHeight: 96,
   greetingCloseSize: 20,
@@ -3021,12 +3022,14 @@ export function mainMenuWorldTabStrip(tabs, scale = 1) {
 /**
  * UixMainMenuScreenLayout.Compute: the whole main menu (screen px) for a window w x h, the GUI scale, vanilla's sidebar
  * width, count buttons buttonHeight high (unscaled) and a logo of aspect w / h -> { bar, buttons[], credits, logo, greeting,
- * greetingClose } (w 0 = hidden). A function of the current window size and GUI scale only (the mod re-lays out on every resize).
+ * greetingClose, creditsMode } (w 0 = hidden; creditsMode 'wide' | 'narrow' | 'hidden' = UixMainMenuCreditsMode). A function of the current window size and GUI scale only (the mod re-lays out on every resize).
  * - Bar: edge to edge along the window bottom (always the full window width, barHeight); it holds the account text, vanilla's
  *   quote and the version.
  * - Left column: the buttons vertically centred in the window, buttonsBarGap clear of the bar and not above top (only a window too
  *   short for the stack moves them). They may sit in vanilla's invisible home-click zone: a click on a button reaches the button.
- * - Credits: a column at the right edge from the window top down to the bar; hidden when it would reach the left column.
+ * - Credits: a column at the right edge from the window top down to the bar: creditsWidth wide when that clears the left column
+ *   (centerGap), else creditsNarrowWidth wide when that does (narrow fallback, user decision 2026-12-08: rows stacked), else hidden;
+ *   hidden too when shorter than creditsMinHeight.
  * - Logo (user decision 2026-12-06): the whole image scaled uniformly to fit the whole window (contain, never cropped), centred
  *   on the window; static, behind everything else (buttons, credits, greeting box and bar draw over it).
  * - Greeting (vanilla's box): horizontally centred between the window centre and the credits' left edge (the window's right edge
@@ -3061,10 +3064,14 @@ export function mainMenuScreen(windowWidth, windowHeight, scale, sidebarWidth, c
   const column = stack(buttonsTop, fin(buttonHeight), M.buttonGap, s);
   const buttons = Array.from({ length: n }, (_, i) => rect(colLeft, stackStart(column, i), colW, column.size));
 
-  // Right: the credits column, from the window top to the bar.
+  // Right: the credits column, from the window top to the bar: wide when it clears the left column, else narrow, else none.
   const cg = M.centerGap * s;
   const creditsX = W - (M.creditsMargin + M.creditsWidth) * s;
-  const credits = creditsX >= side + cg && barTop >= M.creditsMinHeight * s ? rect(creditsX, 0, M.creditsWidth * s, barTop) : empty;
+  const narrowX = W - (M.creditsMargin + M.creditsNarrowWidth) * s;
+  const tallEnough = barTop >= M.creditsMinHeight * s;
+  const creditsMode = !tallEnough ? 'hidden' : creditsX >= side + cg ? 'wide' : narrowX >= side + cg ? 'narrow' : 'hidden';
+  const credits = creditsMode === 'wide' ? rect(creditsX, 0, M.creditsWidth * s, barTop)
+    : creditsMode === 'narrow' ? rect(narrowX, 0, M.creditsNarrowWidth * s, barTop) : empty;
 
   // The logo: the whole image, uniformly scaled to fit the whole window (contain, never cropped), centred on it; the buttons,
   // credits, greeting box and bar draw over it.
@@ -3091,7 +3098,7 @@ export function mainMenuScreen(windowWidth, windowHeight, scale, sidebarWidth, c
   const cs = M.greetingCloseSize * s;
   const ci = M.greetingCloseInset * s;
   const greetingClose = greeting.w > 0 ? rect(greeting.x + greeting.w - ci - cs, greeting.y + ci, cs, cs) : empty;
-  return { bar, buttons, credits, logo, greeting, greetingClose };
+  return { bar, buttons, credits, logo, greeting, greetingClose, creditsMode };
 }
 
 /**

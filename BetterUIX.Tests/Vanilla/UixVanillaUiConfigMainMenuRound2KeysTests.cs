@@ -57,13 +57,14 @@ public class UixVanillaUiConfigMainMenuRound2KeysTests
     public void Keys_AppendedLast_InOrder_AfterReplaceMainMenu()
     {
         IReadOnlyList<string> keys = UixVanillaUiConfigJson.Keys;
-        // RestylePauseMenu (in-game pause menu), then CustomizePlaystyleAsDialog, are appended after the round 2 keys.
-        Assert.Equal(Round2Keys, new[] { keys[^6], keys[^5], keys[^4], keys[^3] });
-        Assert.Equal("ReplaceMainMenu", keys[^7]);
-        Assert.Equal("RestyleLoadingScreens", keys[^3]);
-        Assert.Equal("RestylePauseMenu", keys[^2]);
-        Assert.Equal("CustomizePlaystyleAsDialog", keys[^1]);
-        Assert.Equal(35, keys.Count);
+        // RestylePauseMenu (in-game pause menu), then CustomizePlaystyleAsDialog, then ShowMovieCredits, are appended after the round 2 keys.
+        Assert.Equal(Round2Keys, new[] { keys[^7], keys[^6], keys[^5], keys[^4] });
+        Assert.Equal("ReplaceMainMenu", keys[^8]);
+        Assert.Equal("RestyleLoadingScreens", keys[^4]);
+        Assert.Equal("RestylePauseMenu", keys[^3]);
+        Assert.Equal("CustomizePlaystyleAsDialog", keys[^2]);
+        Assert.Equal("ShowMovieCredits", keys[^1]);
+        Assert.Equal(36, keys.Count);
         foreach (string key in Round2Keys)
         {
             Assert.DoesNotContain(key, UixVanillaUiConfigJson.RestyleKeys);

@@ -1,0 +1,1096 @@
+{
+  "version": 1,
+  "game": "1.22.7",
+  "about": "Curated main-menu credits (FEAT-0057, movie credits). Every name of the game's credits screen (GuiScreenCredits VTML) appears once per vanilla section; roles are the in-game role text tidied, or the public job title from vintagestory.at/aboutus.html. Check after editing: node playground/dev/credits-check.mjs",
+  "title": {
+    "title": "Vintage Story",
+    "subtitle": "by Anego Studios"
+  },
+  "sections": [
+    {
+      "heading": "Founders and leads",
+      "from": "Active Team Members",
+      "rows": [
+        {
+          "role": "Founder, lead programmer",
+          "names": [
+            "Tyron"
+          ]
+        },
+        {
+          "role": "Co-founder, lead artist",
+          "names": [
+            "Saraty"
+          ]
+        },
+        {
+          "role": "Lead writer, production",
+          "names": [
+            "Luke Jeffrey"
+          ]
+        },
+        {
+          "role": "Lead music",
+          "names": [
+            "Lo-Phi"
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Programming",
+      "from": "Active Team Members",
+      "rows": [
+        {
+          "role": "Web and gameplay programming, systems",
+          "names": [
+            "Manuel Dielacher"
+          ]
+        },
+        {
+          "role": "Gameplay programmer",
+          "names": [
+            "Chloe Idun Anderson"
+          ]
+        },
+        {
+          "role": "Programming",
+          "names": [
+            "radfast"
+          ]
+        },
+        {
+          "role": "Web programming",
+          "names": [
+            "Rennorb"
+          ]
+        },
+        {
+          "role": "Bug fixing",
+          "names": [
+            "Sekelsta"
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Modding and tools",
+      "from": "Active Team Members",
+      "rows": [
+        {
+          "role": "Bug fixing, mod API",
+          "names": [
+            "DanaCraluminum",
+            "Maltiez"
+          ]
+        },
+        {
+          "role": "Mod API documentation, VSMC",
+          "names": [
+            "Nathaniel Ford"
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Art",
+      "from": "Active Team Members",
+      "rows": [
+        {
+          "role": "Models, textures, animation",
+          "names": [
+            "Balduranne"
+          ]
+        },
+        {
+          "role": "Textures, models, game design, moderator",
+          "names": [
+            "RedRam"
+          ]
+        },
+        {
+          "role": "Textures",
+          "names": [
+            "Arkaik"
+          ]
+        },
+        {
+          "role": "Concept art",
+          "names": [
+            "Duargra"
+          ]
+        },
+        {
+          "role": "Animation",
+          "names": [
+            "1C3 W01f"
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Level design",
+      "from": "Active Team Members",
+      "rows": [
+        {
+          "role": "Building/level design",
+          "names": [
+            "Elvas",
+            "Jasper"
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Audio",
+      "from": "Active Team Members",
+      "rows": [
+        {
+          "role": "Sound design",
+          "names": [
+            "Luke Young (tagwin)"
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Production, community and support",
+      "from": "Active Team Members",
+      "rows": [
+        {
+          "role": "Community manager, customer support",
+          "names": [
+            "Vallen"
+          ]
+        },
+        {
+          "role": "Customer support",
+          "names": [
+            "Aranai Ra",
+            "Blury",
+            "Vinter Nacht"
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Moderators",
+      "from": "Moderators",
+      "rows": [
+        {
+          "role": "Moderation lead",
+          "names": [
+            "Rorax"
+          ]
+        },
+        {
+          "names": [
+            "Aphelion",
+            "Arkan",
+            "DArkHekRoMaNT",
+            "Fulgen",
+            "Michaloid",
+            "Vinter Nacht",
+            "Wesley",
+            "Yada",
+            "Zaldaryon"
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Former contributors",
+      "from": "Former Contributors",
+      "rows": [
+        {
+          "role": "Animation",
+          "names": [
+            "Ambroise Hennebelle",
+            "Elsa Lamoureux",
+            "Lucie Champion",
+            "Maxime Bidaut",
+            "Nathan Gilabert"
+          ]
+        },
+        {
+          "role": "Writing",
+          "names": [
+            "Andrew Kozma",
+            "Krzysztof Zięba",
+            "Saria Akineko"
+          ]
+        },
+        {
+          "role": "Hurdy gurdy music track",
+          "names": [
+            "Andrey Vinogradov"
+          ]
+        },
+        {
+          "role": "Building/level design",
+          "names": [
+            "Arkan",
+            "Ivan Farina"
+          ]
+        },
+        {
+          "role": "Video tutorials, wiki",
+          "names": [
+            "Ashantin"
+          ]
+        },
+        {
+          "role": "Customer support",
+          "names": [
+            "Chase Myers",
+            "kashcah"
+          ]
+        },
+        {
+          "role": "Sound design",
+          "names": [
+            "Colter Hendrickson",
+            "Rythillian"
+          ]
+        },
+        {
+          "role": "Mod API, software consulting",
+          "names": [
+            "copygirl"
+          ]
+        },
+        {
+          "role": "Mod API, mod API docs",
+          "names": [
+            "CreativeMD"
+          ]
+        },
+        {
+          "role": "Slanted shingle roofs",
+          "names": [
+            "Cynthal"
+          ]
+        },
+        {
+          "role": "Security",
+          "names": [
+            "Cynthia Revström"
+          ]
+        },
+        {
+          "role": "Compatibility lib",
+          "names": [
+            "DArkHekRoMaNT"
+          ]
+        },
+        {
+          "role": "Tree bark textures",
+          "names": [
+            "Devon Thomson"
+          ]
+        },
+        {
+          "role": "Logo and UI concept",
+          "names": [
+            "Florian Graier"
+          ]
+        },
+        {
+          "role": "Herb textures",
+          "names": [
+            "J. Thomas"
+          ]
+        },
+        {
+          "role": "One Flower, generic wood texture",
+          "names": [
+            "J. W. Bjerk (eleazzaar)"
+          ]
+        },
+        {
+          "role": "Concept art",
+          "names": [
+            "Jessie Rogers",
+            "Normeda",
+            "Skodone"
+          ]
+        },
+        {
+          "role": "Gameplay programming",
+          "names": [
+            "Josh Chappelle"
+          ]
+        },
+        {
+          "role": "Worldgen noise",
+          "names": [
+            "K.jpq"
+          ]
+        },
+        {
+          "role": "Vertical slabs",
+          "names": [
+            "Milo Christiansen"
+          ]
+        },
+        {
+          "role": "Vines",
+          "names": [
+            "Monsterfish_"
+          ]
+        },
+        {
+          "role": "Code contributions",
+          "names": [
+            "Novocain"
+          ]
+        },
+        {
+          "role": "Textures, models",
+          "names": [
+            "Samuel Legnér"
+          ]
+        },
+        {
+          "role": "Volumetric clouds and OIT improvements",
+          "names": [
+            "silverfish"
+          ]
+        },
+        {
+          "role": "Localization, crash reporter, mod API docs",
+          "names": [
+            "Tatazaki"
+          ]
+        },
+        {
+          "role": "Vector art",
+          "names": [
+            "vectorslayers"
+          ]
+        },
+        {
+          "role": "Concept art, writing",
+          "names": [
+            "Vilderos"
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Wiki contributors",
+      "from": "Wiki Contributors",
+      "rows": [
+        {
+          "names": [
+            "Akella",
+            "Alex Brainhow",
+            "Alienijena10",
+            "AtteAgus",
+            "Bob",
+            "Chase Myers",
+            "Craluminum",
+            "CreativeMD",
+            "Daretmavi",
+            "Darce",
+            "Darnuria",
+            "degradka",
+            "Dmitrijs Oginskis",
+            "Docek",
+            "Eleli",
+            "Ereketh",
+            "Erop",
+            "Felix Hüsam",
+            "Fibojoly",
+            "gattsuru",
+            "Gravydigger",
+            "Guillermo Ruiz",
+            "Hayden Davenport",
+            "Jake kgz",
+            "Jo",
+            "Johan oldsen",
+            "Juan Diego Arce",
+            "Julius",
+            "JustOmi",
+            "Kengo700",
+            "law",
+            "lazula",
+            "Lpiro",
+            "Maciej Piechocki",
+            "Mard",
+            "Minecrafter",
+            "Modlizard",
+            "Niclas",
+            "PixelCat",
+            "Richard Böddeker",
+            "Rodolfo Clash",
+            "Romain Peyrat",
+            "Sana",
+            "Saria Akineko",
+            "SteelWool",
+            "Paul",
+            "T.Read",
+            "TenebrisTerra",
+            "ToastyDerek",
+            "Towelcat",
+            "Tyron",
+            "Valentin",
+            "veerserif",
+            "VeryGoodDog",
+            "VinLake",
+            "Xandoria",
+            "Xurxo Martínez Ferreira",
+            "Yota",
+            "Вячеслав",
+            "Тимофей"
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Translators",
+      "from": "Major Translators",
+      "groups": [
+        {
+          "subheading": "Afrikaans",
+          "rows": [
+            {
+              "names": [
+                "catzdutz"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Arabic",
+          "rows": [
+            {
+              "names": [
+                "عبدالرحمن (dhomrrad)",
+                "AArelik"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Catalan",
+          "rows": [
+            {
+              "names": [
+                "Nil Badia"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Chinese Simplified",
+          "rows": [
+            {
+              "names": [
+                "42yeah",
+                "Fuge John",
+                "Kerocate_军喵",
+                "kousakak",
+                "law_4x",
+                "PopeVI",
+                "xingye"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Chinese Traditional",
+          "rows": [
+            {
+              "names": [
+                "石偉呈 (tentail10)",
+                "堯KEKEKE YAW",
+                "艾神 (ns954111)",
+                "Lawrence Tsung"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Croatian",
+          "rows": [
+            {
+              "names": [
+                "Attie (Athlonx8)",
+                "Ted Alderson"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Czech",
+          "rows": [
+            {
+              "names": [
+                "DevBodlacek (Hrbitovnik)",
+                "Haradiann",
+                "Islacrusez",
+                "Jiří (SpawnLussCz)",
+                "Michal Reindl",
+                "odyseus156",
+                "Petr Machát (viz.machat)",
+                "MartinKoehl",
+                "Matěj Jakubec"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Danish",
+          "rows": [
+            {
+              "names": [
+                "SpesMonkeh",
+                "Tanny Lund Deutsch-Lauritsen (Drakxter)"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Dutch",
+          "rows": [
+            {
+              "names": [
+                "AlteOgre",
+                "Meorin",
+                "Mink69"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Esperanto",
+          "rows": [
+            {
+              "names": [
+                "Cassandra Lone (Astronastra) (Amastelo)",
+                "MekhanicusGaming",
+                "ProtoManly",
+                "RolfMeles",
+                "Schaumschatten"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Finnish",
+          "rows": [
+            {
+              "names": [
+                "ainomaria",
+                "lisunki",
+                "Sadelite"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "French",
+          "rows": [
+            {
+              "names": [
+                "Ailin78",
+                "Aledark",
+                "anthony.maayer",
+                "ARandwulf",
+                "Benoit67",
+                "bondnokey",
+                "Chronodrax",
+                "Cyannoushco",
+                "Drakker",
+                "ernest33",
+                "jbs04",
+                "Jean Charles Passard",
+                "Liberodark",
+                "lolmamgamefr",
+                "Mascettifabien",
+                "Mokradin",
+                "PanPraescribens",
+                "Roulito",
+                "Sana",
+                "TriForMine",
+                "Xandoria"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "German",
+          "rows": [
+            {
+              "names": [
+                "A. Spenkuch",
+                "Aki",
+                "Alpha Ray",
+                "Angelnoir",
+                "Brady_The",
+                "Erik3003",
+                "Chemie ist cool",
+                "Christian Jog",
+                "chyper",
+                "CreativeMD",
+                "Daniel",
+                "DasPrinzip",
+                "deadzombie",
+                "dKrisch",
+                "DrKrieger",
+                "Fulgen301",
+                "Haret[UGC]",
+                "Joseph",
+                "kerbezena",
+                "Manuel Pietsch (dauerzockerhoch2)",
+                "minelpphynix2",
+                "Mondarian",
+                "Monstanner",
+                "Niclas S.",
+                "Rai'jin",
+                "RolfMeles",
+                "Saru",
+                "skol",
+                "Skruwel",
+                "Taija",
+                "Tels",
+                "Voxelman",
+                "xBeathovenx",
+                "Veikko Nitzsche",
+                "Vintage_LP",
+                "Wilhelm Dacson",
+                "Snossoz"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Hebrew",
+          "rows": [
+            {
+              "names": [
+                "teddy vadmad"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Hungarian",
+          "rows": [
+            {
+              "names": [
+                "Bamboo2",
+                "Mario_D",
+                "Smilei0",
+                "XKot105"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Icelandic",
+          "rows": [
+            {
+              "names": [
+                "MýraMidnight"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Italian",
+          "rows": [
+            {
+              "names": [
+                "Alipheese Fateburn",
+                "DaveDevil",
+                "Franciscono.enry",
+                "MinecraftPlayerOnline01",
+                "Mirko Di Bello",
+                "Nino Segreto",
+                "Sam-pie",
+                "StefanoG01",
+                "towersf",
+                "x_Yota_x"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Japanese",
+          "rows": [
+            {
+              "names": [
+                "AlisAlia",
+                "kengo700",
+                "macoto_hino",
+                "Nyuhnyash",
+                "RikeiR (2007tera)",
+                "siroru",
+                "WINCHaN"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Korean",
+          "rows": [
+            {
+              "names": [
+                "전인성 (Doto_Core)",
+                "사용자 (gelr)",
+                "황두현 (hdhyun94)",
+                "하츠세이즈나 (minku0430)",
+                "박미르 (mireu)",
+                "2hh8899",
+                "hogaeng (meister.maestro.b.c)",
+                "Jeyeol (soncheiol)"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Latvian",
+          "rows": [
+            {
+              "names": [
+                "Juris",
+                "TBNRregs",
+                "marks27"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Lithuanian",
+          "rows": [
+            {
+              "names": [
+                "JillieDaw",
+                "pirikuo"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Norwegian",
+          "rows": [
+            {
+              "names": [
+                "MrBone"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Polish",
+          "rows": [
+            {
+              "names": [
+                "Acheon72P",
+                "Adam_eM",
+                "Aleksandra Pojawa",
+                "Andrzej.W",
+                "Arczi08",
+                "Dawid Rogalski",
+                "FlayedCrusader",
+                "Gabriel Kaszewski",
+                "K0cur",
+                "Kaperios",
+                "Karsgar",
+                "kchmiel",
+                "kuballaszymanski",
+                "krzemcis",
+                "Lina_Hinohana",
+                "ManChrzan",
+                "Morgus",
+                "Mefistos_",
+                "MrGREGhimself",
+                "nheve",
+                "Paweł Górny",
+                "Paweł (Kaznodziej)",
+                "qexow",
+                "QWERTYQ1234",
+                "Radiden",
+                "scorbiot",
+                "Syllphid",
+                "TheCrossGirl",
+                "TheK0cur",
+                "Wave_Acronymous",
+                "WuochiDemon",
+                "zsuatem"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Portuguese",
+          "rows": [
+            {
+              "names": [
+                "LorenzoBane",
+                "Maus_Gamer",
+                "Michaloid",
+                "Okaîbaʻe (Okaibae)",
+                "Ruyeex",
+                "xX||Doge_King||Xx"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Portuguese, Brazilian",
+          "rows": [
+            {
+              "names": [
+                "Dracomancer",
+                "Lucas (LucasR)",
+                "nasiro",
+                "plaic_",
+                "Rodrigo França",
+                "victor araújo (BoletoAgiota)",
+                "yanazake",
+                "Zaldaryon",
+                "ZilchPhoenix"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Romanian",
+          "rows": [
+            {
+              "names": [
+                "Feykro Sil",
+                "fruitshakes",
+                "gazelutza",
+                "Lefter Mădălin",
+                "Lumea lui iCiuncio (lumea_iciuncio)",
+                "Medecube",
+                "MKDelta (VoyagerTrinity)",
+                "Sile Bandit (SileBandit)"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Russian",
+          "rows": [
+            {
+              "names": [
+                "барбитурный (Giris_)",
+                "Сухофрулт (Syhofrukt)",
+                "Евгений Кольцов (scheugen86)",
+                "Евгений Кольцов (schmarotzerltd)",
+                "1aarklight1",
+                "bit62042",
+                "D",
+                "Daniil1254",
+                "DArkHekRoMaNT",
+                "dias nurlanuli",
+                "Erfarenort",
+                "frompix",
+                "Gugster",
+                "Han_Salo",
+                "insectdesign111",
+                "Javapony",
+                "Liv Frog",
+                "Low3",
+                "MakiNok",
+                "max sobanin",
+                "MechanicusGaming",
+                "Minecrafter",
+                "Mirotworez",
+                "mrlobaker",
+                "Nyuhnyash",
+                "p.taranov",
+                "pseudokot",
+                "rasperryice",
+                "scepsis",
+                "Ted Alderson",
+                "TimBack",
+                "Vedansulim",
+                "zybillo"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Serbian Cyrillic",
+          "rows": [
+            {
+              "names": [
+                "degradka",
+                "Miljan Trajkovic",
+                "mNikola",
+                "Ted Alderson"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Slovakian",
+          "rows": [
+            {
+              "names": [
+                "daretmavi",
+                "Liv Frog"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Spanish",
+          "rows": [
+            {
+              "names": [
+                "DaRKKoNNaN",
+                "EliasS bianchi (bianchi.elias)",
+                "GrecoPlay",
+                "Hola Adios",
+                "Jefferzoonn (gatocosmico231)",
+                "Jonh Black",
+                "Juan Diego Arce (Darce)",
+                "Juan Pablo Ossa Zapata",
+                "Luis B",
+                "matias del villar",
+                "PolRP",
+                "RicardoMM00",
+                "Roberto Vela Vargas",
+                "RIXER OMAR",
+                "Sebastián Ré (Squoshy)",
+                "Sebastiàn Ruiz",
+                "socramazibi",
+                "SteelWool",
+                "Xurxo Martínez Ferreira (xurxomf)",
+                "ZulfBracket"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Spanish, Latin America",
+          "rows": [
+            {
+              "names": [
+                "CrisDan",
+                "edualdo (eduardojbrachoff)",
+                "Eleiber (eleiber)",
+                "EliasS bianchi",
+                "FrancisCuarto",
+                "GrecoPlay",
+                "Jefferson Flores",
+                "Juan Diego Arce (Darce)",
+                "KronoZ",
+                "luis franco",
+                "Mario Erick Barrera",
+                "Nahuel-Campos",
+                "Nathycore Weird",
+                "Richerd Guzmàn",
+                "SeshuOM"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Swedish",
+          "rows": [
+            {
+              "names": [
+                "hasselkanin",
+                "Lutowski",
+                "Vilderos"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Thai",
+          "rows": [
+            {
+              "names": [
+                "munkeawtoast"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Toki Pona",
+          "rows": [
+            {
+              "names": [
+                "jan Aselen",
+                "jan Pawasi",
+                "plutonicHumanoid",
+                "Wreckstation"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Turkish",
+          "rows": [
+            {
+              "names": [
+                "Cossack",
+                "MadGamer",
+                "Ömer Faruk Saǧlam",
+                "Şerwan Özel",
+                "Yusuf Kerem Kahraman"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Ukrainian",
+          "rows": [
+            {
+              "names": [
+                "Владислав Вишневський (Vyshnevskyi)",
+                "Олександр Козак (kozakoleksandr97)",
+                "_epic_fish_",
+                "AZsSPC",
+                "DearFox",
+                "Dmytro Vystoropskyi",
+                "Han_Salo",
+                "kozakoleksandr97",
+                "Maxim Bykov",
+                "Marsen Bykov",
+                "Minecrafter",
+                "Mykola Sheredko",
+                "Olexandr Nesterenko",
+                "Omi",
+                "Serhii Chekun (Chekushka)",
+                "Skif_97",
+                "Tapio (Tapio_tio)",
+                "Yaroslav Popov",
+                "Yaroslav Yarylo",
+                "Yevhenii Vuksta",
+                "Vladyslav Dudas (Han_Salo)",
+                "zirka"
+              ]
+            }
+          ]
+        },
+        {
+          "subheading": "Vietnamese",
+          "rows": [
+            {
+              "names": [
+                "AndyVipEvil"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "omitted": [
+    {
+      "name": "FuzzyBot",
+      "from": "Wiki Contributors",
+      "reason": "Bot account (user decision, FEAT-0057 c6)"
+    }
+  ]
+}

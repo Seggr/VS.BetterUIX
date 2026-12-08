@@ -1028,7 +1028,7 @@ public class UixMainMenuScreenLayoutTests
         Assert.Equal(490f, UixMainMenuScreenLayout.GreetingWidth);
         Assert.Equal(210f, UixMainMenuScreenLayout.GreetingHeight);
         Assert.Equal(24f, UixMainMenuScreenLayout.GreetingBarGap);
-        Assert.Equal(240f, UixMainMenuScreenLayout.CreditsWidth);
+        Assert.Equal(400f, UixMainMenuScreenLayout.CreditsWidth); // movie credits (FEAT-0057 c6, was 240)
         Assert.Equal(24f, UixMainMenuScreenLayout.CreditsMargin);
         Assert.Equal(96f, UixMainMenuScreenLayout.CreditsMinHeight);
         Assert.Equal(20f, UixMainMenuScreenLayout.GreetingCloseSize);
@@ -1048,15 +1048,15 @@ public class UixMainMenuScreenLayoutTests
         {
             NearRect(new UixRect(24f, 257f + i * 54f, 255f, 44f), m.Buttons[i], $"button {i}");
         }
-        NearRect(new UixRect(1016f, 0f, 240f, 688f), m.Credits, "credits");
+        NearRect(new UixRect(856f, 0f, 400f, 688f), m.Credits, "credits");
         // Whole-window contain: as wide as the window (1280 x 654.1), centred vertically (y 33.0).
         NearRect(ExpectedLogo(1280f, 720f), m.Logo, "logo");
         Assert.Equal(0f, m.Logo.X);
         Assert.Equal(654f, MathF.Round(m.Logo.Height));
         Assert.Equal(33f, MathF.Round(m.Logo.Y));
-        // Centre (640 + 1016) / 2 = 828 would put the box at 583; clamped to 1016 - 24 - 490 = 502.
-        NearRect(new UixRect(502f, 454f, 490f, 210f), m.Greeting, "greeting");
-        NearRect(new UixRect(966f, 460f, 20f, 20f), m.GreetingClose, "close");
+        // Centre (640 + 856) / 2 = 748 would put the box at 503; clamped to 856 - 24 - 490 = 342 (still fits: zone 327..832).
+        NearRect(new UixRect(342f, 454f, 490f, 210f), m.Greeting, "greeting");
+        NearRect(new UixRect(806f, 460f, 20f, 20f), m.GreetingClose, "close");
     }
 
     [Fact]
@@ -1065,14 +1065,14 @@ public class UixMainMenuScreenLayoutTests
         UixMainMenuScreen m = Compute(1920f, 1080f, 1f);
         NearRect(new UixRect(0f, 1048f, 1920f, 32f), m.Bar, "bar");
         NearRect(new UixRect(24f, 437f, 255f, 44f), m.Buttons[0], "button 0");
-        NearRect(new UixRect(1656f, 0f, 240f, 1048f), m.Credits, "credits");
+        NearRect(new UixRect(1496f, 0f, 400f, 1048f), m.Credits, "credits");
         // 1920 x 981.1 at y 49.4.
         NearRect(ExpectedLogo(1920f, 1080f), m.Logo, "logo");
         Assert.Equal(981f, MathF.Round(m.Logo.Height));
         Assert.Equal(49f, MathF.Round(m.Logo.Y));
-        // Centre (960 + 1656) / 2 = 1308, not clamped.
-        NearRect(new UixRect(1063f, 814f, 490f, 210f), m.Greeting, "greeting");
-        NearRect(new UixRect(1527f, 820f, 20f, 20f), m.GreetingClose, "close");
+        // Centre (960 + 1496) / 2 = 1228 would put the box at 983; clamped to 1496 - 24 - 490 = 982.
+        NearRect(new UixRect(982f, 814f, 490f, 210f), m.Greeting, "greeting");
+        NearRect(new UixRect(1446f, 820f, 20f, 20f), m.GreetingClose, "close");
     }
 
     [Fact]
@@ -1081,9 +1081,10 @@ public class UixMainMenuScreenLayoutTests
         UixMainMenuScreen m = Compute(2000f, 800f, 1f);
         NearRect(new UixRect(0f, 768f, 2000f, 32f), m.Bar, "bar");
         NearRect(new UixRect(24f, 297f, 255f, 44f), m.Buttons[0], "button 0");
-        NearRect(new UixRect(1736f, 0f, 240f, 768f), m.Credits, "credits");
-        NearRect(new UixRect(1123f, 534f, 490f, 210f), m.Greeting, "greeting");
-        NearRect(new UixRect(1587f, 540f, 20f, 20f), m.GreetingClose, "close");
+        NearRect(new UixRect(1576f, 0f, 400f, 768f), m.Credits, "credits");
+        // Centre (1000 + 1576) / 2 = 1288, not clamped.
+        NearRect(new UixRect(1043f, 534f, 490f, 210f), m.Greeting, "greeting");
+        NearRect(new UixRect(1507f, 540f, 20f, 20f), m.GreetingClose, "close");
     }
 
     [Fact]
@@ -1106,10 +1107,10 @@ public class UixMainMenuScreenLayoutTests
         {
             NearRect(new UixRect(48f, 334f + i * 108f, 510f, 88f), m.Buttons[i], $"button {i}");
         }
-        NearRect(new UixRect(1392f, 0f, 480f, 1016f), m.Credits, "credits");
+        NearRect(new UixRect(1072f, 0f, 800f, 1016f), m.Credits, "credits");
         // The logo ignores the GUI scale: whole-window contain.
         NearRect(ExpectedLogo(1920f, 1080f), m.Logo, "logo");
-        // The 980 px greeting does not fit the 690 px zone.
+        // The 980 px greeting does not fit the 370 px zone.
         Assert.Equal(default, m.Greeting);
         Assert.Equal(default, m.GreetingClose);
     }
@@ -1121,14 +1122,14 @@ public class UixMainMenuScreenLayoutTests
         NearRect(new UixRect(0f, 1376f, 2560f, 64f), m.Bar, "bar");
         NearRect(new UixRect(48f, 514f, 510f, 88f), m.Buttons[0], "button 0");
         NearRect(new UixRect(48f, 514f + 3f * 108f, 510f, 88f), m.Buttons[3], "button 3");
-        NearRect(new UixRect(2032f, 0f, 480f, 1376f), m.Credits, "credits");
+        NearRect(new UixRect(1712f, 0f, 800f, 1376f), m.Credits, "credits");
         // 2560 x 1308.2 at y 65.9.
         NearRect(ExpectedLogo(2560f, 1440f), m.Logo, "logo");
         Assert.Equal(1308f, MathF.Round(m.Logo.Height));
         Assert.Equal(66f, MathF.Round(m.Logo.Y));
-        // Centre (1280 + 2032) / 2 = 1656 would put the box at 1166; clamped to 2032 - 48 - 980 = 1004.
-        NearRect(new UixRect(1004f, 908f, 980f, 420f), m.Greeting, "greeting");
-        NearRect(new UixRect(1932f, 920f, 40f, 40f), m.GreetingClose, "close");
+        // Centre (1280 + 1712) / 2 = 1496 would put the box at 1006; clamped to 1712 - 48 - 980 = 684.
+        NearRect(new UixRect(684f, 908f, 980f, 420f), m.Greeting, "greeting");
+        NearRect(new UixRect(1612f, 920f, 40f, 40f), m.GreetingClose, "close");
     }
 
     // ---------- Invariants over sizes x GUI scales x button counts ----------
@@ -1248,7 +1249,19 @@ public class UixMainMenuScreenLayoutTests
     public void Compute_Credits_RightColumn_TopToBar(float w, float h, float s, int count)
     {
         UixMainMenuScreen m = Compute(w, h, s, count);
-        NearRect(new UixRect(w - 264f * s, 0f, 240f * s, m.Bar.Y), m.Credits, "credits");
+        // The 400 px column needs w - 424 s >= 303 s + 24 s; else the 240 px narrow column (w - 264 s >= 327 s, the old rule):
+        // 1280 x 720 at GUI scale 2 gets the narrow one; hidden only when neither fits.
+        float clear = Sidebar * s + 24f * s;
+        bool wide = w - 424f * s >= clear;
+        if (!wide && w - 264f * s < clear)
+        {
+            Assert.Equal(default, m.Credits);
+            Assert.Equal(UixMainMenuCreditsMode.Hidden, m.CreditsMode);
+            return;
+        }
+        NearRect(wide ? new UixRect(w - 424f * s, 0f, 400f * s, m.Bar.Y) : new UixRect(w - 264f * s, 0f, 240f * s, m.Bar.Y), m.Credits,
+            "credits");
+        Assert.Equal(wide ? UixMainMenuCreditsMode.Wide : UixMainMenuCreditsMode.Narrow, m.CreditsMode);
         Near(m.Bar.Y, m.Credits.Bottom, "credits end at the bar");
         Assert.True(m.Credits.X >= Sidebar * s + 24f * s - Eps, "credits clear the column");
         Assert.All(m.Buttons, b => Assert.False(b.Intersects(m.Credits)));
@@ -1301,9 +1314,9 @@ public class UixMainMenuScreenLayoutTests
     [Fact]
     public void Compute_Greeting_WidthBoundary()
     {
-        // Zone width at scale 1 = w - 303 - 24 - 24 - 264 = w - 615: the 490 box needs w >= 1105.
-        Near(490f, Compute(1105f, 720f, 1f).Greeting.Width, "fits exactly");
-        Assert.Equal(default, Compute(1104f, 720f, 1f).Greeting);
+        // Zone width at scale 1 = w - 303 - 24 - 24 - 424 = w - 775: the 490 box needs w >= 1265.
+        Near(490f, Compute(1265f, 720f, 1f).Greeting.Width, "fits exactly");
+        Assert.Equal(default, Compute(1264f, 720f, 1f).Greeting);
     }
 
     [Fact]
@@ -1351,12 +1364,122 @@ public class UixMainMenuScreenLayoutTests
     [Fact]
     public void Compute_NarrowWindow_CreditsHidden_LogoSpansWindowWidth()
     {
-        // The credits need w - 264 >= 303 + 24 (w >= 591).
+        // The wide credits need w - 424 >= 303 + 24 (w >= 751), the narrow fallback w - 264 >= 327 (w >= 591); below that, hidden.
         UixMainMenuScreen hidden = Compute(590f, 720f, 1f);
         Assert.Equal(default, hidden.Credits);
+        Assert.Equal(UixMainMenuCreditsMode.Hidden, hidden.CreditsMode);
         Near(0f, hidden.Logo.X, "logo starts at the window's left edge");
         Near(590f, hidden.Logo.Right, "logo ends at the window's right edge");
-        Near(240f, Compute(591f, 720f, 1f).Credits.Width, "credits shown at the boundary");
+        Near(240f, Compute(591f, 720f, 1f).Credits.Width, "narrow credits shown at the boundary");
+        NearRect(new UixRect(486f, 0f, 240f, 688f), Compute(750f, 720f, 1f).Credits, "750: narrow");
+        Near(400f, Compute(751f, 720f, 1f).Credits.Width, "wide credits shown at the boundary");
+    }
+
+    // ---------- Credits mode: wide 400 -> narrow 240 (stacked) -> hidden ----------
+
+    /// <summary>Reference rects (x, y, w, h) per window size and GUI scale for the narrow-fallback rule.</summary>
+    [Theory]
+    [InlineData(1280f, 720f, 1f, UixMainMenuCreditsMode.Wide, 856f, 0f, 400f, 688f)]
+    [InlineData(1280f, 720f, 1.25f, UixMainMenuCreditsMode.Wide, 750f, 0f, 500f, 680f)]
+    [InlineData(1280f, 720f, 1.5f, UixMainMenuCreditsMode.Wide, 644f, 0f, 600f, 672f)]
+    [InlineData(1280f, 720f, 1.75f, UixMainMenuCreditsMode.Narrow, 818f, 0f, 420f, 664f)]
+    [InlineData(1280f, 720f, 2f, UixMainMenuCreditsMode.Narrow, 752f, 0f, 480f, 656f)]
+    [InlineData(1280f, 720f, 2.5f, UixMainMenuCreditsMode.Hidden, 0f, 0f, 0f, 0f)]
+    [InlineData(1366f, 768f, 2f, UixMainMenuCreditsMode.Narrow, 838f, 0f, 480f, 704f)]
+    [InlineData(1600f, 900f, 2f, UixMainMenuCreditsMode.Wide, 752f, 0f, 800f, 836f)]
+    [InlineData(1920f, 1080f, 1f, UixMainMenuCreditsMode.Wide, 1496f, 0f, 400f, 1048f)]
+    [InlineData(1920f, 1080f, 2f, UixMainMenuCreditsMode.Wide, 1072f, 0f, 800f, 1016f)]
+    [InlineData(1920f, 1080f, 2.5f, UixMainMenuCreditsMode.Wide, 860f, 0f, 1000f, 1000f)]
+    [InlineData(1920f, 1080f, 3f, UixMainMenuCreditsMode.Narrow, 1128f, 0f, 720f, 984f)]
+    [InlineData(2560f, 1440f, 2f, UixMainMenuCreditsMode.Wide, 1712f, 0f, 800f, 1376f)]
+    [InlineData(2560f, 1440f, 3f, UixMainMenuCreditsMode.Wide, 1288f, 0f, 1200f, 1344f)]
+    // Width cut-offs at H 720, scale 1: wide >= 751, narrow 591..750, hidden <= 590.
+    [InlineData(751f, 720f, 1f, UixMainMenuCreditsMode.Wide, 327f, 0f, 400f, 688f)]
+    [InlineData(750f, 720f, 1f, UixMainMenuCreditsMode.Narrow, 486f, 0f, 240f, 688f)]
+    [InlineData(591f, 720f, 1f, UixMainMenuCreditsMode.Narrow, 327f, 0f, 240f, 688f)]
+    [InlineData(590f, 720f, 1f, UixMainMenuCreditsMode.Hidden, 0f, 0f, 0f, 0f)]
+    // Width cut-offs at H 720, scale 2: wide >= 1502, narrow 1182..1501, hidden <= 1181.
+    [InlineData(1502f, 720f, 2f, UixMainMenuCreditsMode.Wide, 654f, 0f, 800f, 656f)]
+    [InlineData(1501f, 720f, 2f, UixMainMenuCreditsMode.Narrow, 973f, 0f, 480f, 656f)]
+    [InlineData(1182f, 720f, 2f, UixMainMenuCreditsMode.Narrow, 654f, 0f, 480f, 656f)]
+    [InlineData(1181f, 720f, 2f, UixMainMenuCreditsMode.Hidden, 0f, 0f, 0f, 0f)]
+    // Height cut-off (1280 wide, scale 1): bar top 96 keeps the column, 95 hides it.
+    [InlineData(1280f, 128f, 1f, UixMainMenuCreditsMode.Wide, 856f, 0f, 400f, 96f)]
+    [InlineData(1280f, 127f, 1f, UixMainMenuCreditsMode.Hidden, 0f, 0f, 0f, 0f)]
+    public void Compute_CreditsMode_WideThenNarrowThenHidden(float w, float h, float s, UixMainMenuCreditsMode mode, float x, float y,
+        float cw, float ch)
+    {
+        UixMainMenuScreen m = Compute(w, h, s);
+        Assert.Equal(mode, m.CreditsMode);
+        if (mode == UixMainMenuCreditsMode.Hidden)
+        {
+            Assert.Equal(default, m.Credits);
+            return;
+        }
+        NearRect(new UixRect(x, y, cw, ch), m.Credits, $"{w}x{h} s{s} credits");
+        Assert.True(m.Credits.X >= Sidebar * s + 24f * s - Eps, "credits clear the column");
+    }
+
+    [Fact]
+    public void Compute_CreditsMode_GreetingAt1280x720_WideShownAtScale1_HiddenAtScale2()
+    {
+        UixMainMenuScreen wide = Compute(1280f, 720f, 1f);
+        Assert.Equal(UixMainMenuCreditsMode.Wide, wide.CreditsMode);
+        NearRect(new UixRect(342f, 454f, 490f, 210f), wide.Greeting, "greeting s1");
+        UixMainMenuScreen narrow = Compute(1280f, 720f, 2f);
+        Assert.Equal(UixMainMenuCreditsMode.Narrow, narrow.CreditsMode);
+        Assert.Equal(default, narrow.Greeting);
+        Assert.Equal(default, narrow.GreetingClose);
+    }
+
+    [Theory]
+    [InlineData(float.NaN, float.NaN)]
+    [InlineData(-1280f, -720f)]
+    [InlineData(0f, 0f)]
+    [InlineData(float.PositiveInfinity, float.PositiveInfinity)]
+    [InlineData(1280f, 0f)]
+    [InlineData(0f, 720f)]
+    public void Compute_CreditsMode_InvalidSize_Hidden(float w, float h)
+    {
+        UixMainMenuScreen m = Compute(w, h, 1f);
+        Assert.Equal(UixMainMenuCreditsMode.Hidden, m.CreditsMode);
+        Assert.Equal(default, m.Credits);
+    }
+
+    public static IEnumerable<object[]> ModeSweep()
+    {
+        foreach (float s in new[] { 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f })
+        {
+            foreach (float w in new[] { 400f, 590f, 591f, 750f, 751f, 1024f, 1181f, 1182f, 1280f, 1366f, 1501f, 1502f, 1600f, 1920f, 2560f })
+            {
+                foreach (float h in new[] { 127f, 128f, 600f, 720f, 1080f })
+                {
+                    yield return new object[] { w, h, s };
+                }
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(ModeSweep))]
+    public void Compute_CreditsMode_AgreesWithCreditsWidth(float w, float h, float s)
+    {
+        UixMainMenuScreen m = Compute(w, h, s);
+        Assert.Equal(m.Credits.Width > 0f, m.CreditsMode != UixMainMenuCreditsMode.Hidden);
+        float expectedWidth = m.CreditsMode switch
+        {
+            UixMainMenuCreditsMode.Wide => UixMainMenuScreenLayout.CreditsWidth * s,
+            UixMainMenuCreditsMode.Narrow => UixMainMenuScreenLayout.CreditsNarrowWidth * s,
+            _ => 0f,
+        };
+        Near(expectedWidth, m.Credits.Width, $"{w}x{h} s{s} {m.CreditsMode} width");
+    }
+
+    [Fact]
+    public void CreditsNarrowWidth_Is240_AndTheMovieNarrowColumn()
+    {
+        Assert.Equal(240f, UixMainMenuScreenLayout.CreditsNarrowWidth);
+        Assert.Equal(UixMainMenuScreenLayout.CreditsNarrowWidth, UixCreditsMovieLayout.NarrowColumnWidth);
     }
 
     [Fact]
@@ -1731,9 +1854,9 @@ public class UixVanillaUiConfigMainMenuKeyTests
         Assert.True(UixVanillaUiConfig.Default.ReplaceMainMenu);
         Assert.Equal("ReplaceMainMenu", UixVanillaUiConfigJson.ReplaceMainMenuKey);
         // Main menu round 2 appended its three switches after ReplaceMainMenu, then RestyleLoadingScreens, RestylePauseMenu
-        // and CustomizePlaystyleAsDialog.
-        Assert.Equal("ReplaceMainMenu", UixVanillaUiConfigJson.Keys[^7]);
-        Assert.Equal("MergeEnvironmentPanel", UixVanillaUiConfigJson.Keys[^8]);
+        // CustomizePlaystyleAsDialog and ShowMovieCredits.
+        Assert.Equal("ReplaceMainMenu", UixVanillaUiConfigJson.Keys[^8]);
+        Assert.Equal("MergeEnvironmentPanel", UixVanillaUiConfigJson.Keys[^9]);
         Assert.DoesNotContain("ReplaceMainMenu", UixVanillaUiConfigJson.RestyleKeys);
     }
 

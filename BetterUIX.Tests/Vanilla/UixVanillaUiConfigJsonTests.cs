@@ -45,6 +45,7 @@ public class UixVanillaUiConfigJsonTests
         RestyleLoadingScreens = false,
         RestylePauseMenu = false,
         CustomizePlaystyleAsDialog = false,
+        ShowMovieCredits = false,
     };
 
     private const string AllFalseJson = """
@@ -83,7 +84,8 @@ public class UixVanillaUiConfigJsonTests
           "RestyleBetterModsScreen": false,
           "RestyleLoadingScreens": false,
           "RestylePauseMenu": false,
-          "CustomizePlaystyleAsDialog": false
+          "CustomizePlaystyleAsDialog": false,
+          "ShowMovieCredits": false
         }
         """;
 
@@ -246,7 +248,7 @@ public class UixVanillaUiConfigJsonTests
                 "ReplaceTraderDialogs", "ReplaceChatDialog", "ReplaceCreativeInventory", "ReplaceCreativeToolDialogs", "RouteEscapeToPopups",
                 "ReplaceJsonDialogs", "ShowNutritionBar", "MergeEnvironmentPanel", "ReplaceMainMenu", "ReplaceMainMenuWorlds",
                 "ReplaceMainMenuSettings", "RestyleBetterModsScreen", "RestyleLoadingScreens", "RestylePauseMenu",
-                "CustomizePlaystyleAsDialog" },
+                "CustomizePlaystyleAsDialog", "ShowMovieCredits" },
             UixVanillaUiConfigJson.Keys);
         Assert.Equal("ReplaceContainerDialog", UixVanillaUiConfigJson.ReplaceContainerDialogKey);
         Assert.Equal("ReplaceHotbar", UixVanillaUiConfigJson.ReplaceHotbarKey);
@@ -385,6 +387,7 @@ public class UixVanillaUiConfigJsonTests
               "RestyleLoadingScreens": false, // world loading screens
               "RestylePauseMenu": false, // in-game pause menu
               "CustomizePlaystyleAsDialog": false, // Customize Playstyle as a dialog
+              "ShowMovieCredits": false, // movie credits
             }
             """;
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
@@ -432,7 +435,8 @@ public class UixVanillaUiConfigJsonTests
               "restylebettermodsSCREEN": false,
               "RESTYLEloadingSCREENS": false,
               "restylePAUSEmenu": false,
-              "customizePLAYSTYLEasdialog": false
+              "customizePLAYSTYLEasdialog": false,
+              "SHOWmovieCREDITS": false
             }
             """;
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
@@ -538,13 +542,14 @@ public class UixVanillaUiConfigJsonTests
               "RestyleBetterModsScreen": [1],
               "RestyleLoadingScreens": "soon",
               "RestylePauseMenu": {},
-              "CustomizePlaystyleAsDialog": "dialog"
+              "CustomizePlaystyleAsDialog": "dialog",
+              "ShowMovieCredits": "film"
             }
             """;
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
         Assert.Equal(UixVanillaUiConfig.Default, r.Config);
         Assert.False(r.NeedsRewrite);
-        Assert.Equal(35, r.Warnings.Count);
+        Assert.Equal(36, r.Warnings.Count);
         foreach (string key in UixVanillaUiConfigJson.Keys)
         {
             Assert.Contains(r.Warnings, w => w.Contains(key));
@@ -1227,7 +1232,7 @@ public class UixVanillaUiConfigJsonTests
             "ReplaceChatDialog", "ReplaceCreativeInventory", "ReplaceCreativeToolDialogs", "RouteEscapeToPopups",
             "ReplaceJsonDialogs", "ShowNutritionBar", "MergeEnvironmentPanel", "ReplaceMainMenu",
             "ReplaceMainMenuWorlds", "ReplaceMainMenuSettings", "RestyleBetterModsScreen", "RestyleLoadingScreens",
-            "RestylePauseMenu", "CustomizePlaystyleAsDialog",
+            "RestylePauseMenu", "CustomizePlaystyleAsDialog", "ShowMovieCredits",
         };
 
     public static IEnumerable<object[]> CoreWindowKeyNames() => CoreWindowNames.Select(k => new object[] { k });
@@ -1262,6 +1267,7 @@ public class UixVanillaUiConfigJsonTests
         "RestyleLoadingScreens" => c with { RestyleLoadingScreens = value },
         "RestylePauseMenu" => c with { RestylePauseMenu = value },
         "CustomizePlaystyleAsDialog" => c with { CustomizePlaystyleAsDialog = value },
+        "ShowMovieCredits" => c with { ShowMovieCredits = value },
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, null),
     };
 
@@ -1337,7 +1343,7 @@ public class UixVanillaUiConfigJsonTests
                 ReplaceCreativeToolDialogs = true, RouteEscapeToPopups = true, ReplaceJsonDialogs = true, ShowNutritionBar = true,
                 MergeEnvironmentPanel = true, ReplaceMainMenu = true, ReplaceMainMenuWorlds = true, ReplaceMainMenuSettings = true,
                 RestyleBetterModsScreen = true, RestyleLoadingScreens = true, RestylePauseMenu = true,
-                CustomizePlaystyleAsDialog = true },
+                CustomizePlaystyleAsDialog = true, ShowMovieCredits = true },
             r.Config);
         Assert.True(r.NeedsRewrite);
         Assert.Empty(r.Warnings);

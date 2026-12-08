@@ -437,7 +437,37 @@ public class InterfacesPlaygroundJsSyncTests
     [Fact]
     public void MainMenuScreen_MatchesUixMainMenuScreenLayout()
     {
-        AssertConstBlock("MAIN_MENU_SCREEN", typeof(UixMainMenuScreenLayout), 16);
+        AssertConstBlock("MAIN_MENU_SCREEN", typeof(UixMainMenuScreenLayout), 17);
+    }
+
+    /// <summary>
+    /// mainMenuScreen's creditsMode strings ('wide' | 'narrow' | 'hidden') are exactly the <see cref="UixMainMenuCreditsMode"/> names
+    /// lowercased, and every <c>creditsMode === '...'</c> comparison in the playground names one of them.
+    /// </summary>
+    [Fact]
+    public void MainMenuScreen_CreditsModeStrings_MatchUixMainMenuCreditsMode()
+    {
+        string[] expected = Enum.GetNames<UixMainMenuCreditsMode>().Select(n => n.ToLowerInvariant()).OrderBy(n => n, StringComparer.Ordinal).ToArray();
+        string body = JsFunctionBody("mainMenuScreen");
+        Match assign = Regex.Match(body, @"const creditsMode = (?<expr>[^;]*);");
+        Assert.True(assign.Success, $"{InterfacesJsRelativePath}: mainMenuScreen no longer assigns 'const creditsMode = ...;'; body: {body}");
+        string[] assigned = Regex.Matches(assign.Groups["expr"].Value, @"'(?<m>[^']*)'").Select(m => m.Groups["m"].Value)
+            .Distinct().OrderBy(n => n, StringComparer.Ordinal).ToArray();
+        Assert.Equal(expected, assigned);
+        Assert.Contains("creditsMode };", body);
+
+        string jsDir = Path.Combine(FindRepoRoot(), "playground", "js");
+        var compared = new List<string>();
+        foreach (string file in Directory.EnumerateFiles(jsDir, "*.js", SearchOption.AllDirectories))
+        {
+            foreach (Match m in Regex.Matches(File.ReadAllText(file), @"creditsMode\s*[!=]==\s*'(?<m>[^']*)'"))
+            {
+                compared.Add(m.Groups["m"].Value);
+                Assert.True(expected.Contains(m.Groups["m"].Value),
+                    $"{Path.GetRelativePath(FindRepoRoot(), file)}: creditsMode compared with '{m.Groups["m"].Value}', not a UixMainMenuCreditsMode name.");
+            }
+        }
+        Assert.NotEmpty(compared);
     }
 
     // ---------- R13 stack in the main-menu JS ports (no JS engine: whitespace-normalised source checked) ----------

@@ -1,0 +1,19 @@
+/* Main-menu "movie credits" column (FEAT-0057 c6, proposal; js/views/mainmenu-credits.js). Geometry, fonts and colours come inline
+   from js/mainmenu-credits-consts.js and the theme (no colour literals here); the fade opacity sits on .uix-mmc__line, the classed
+   text (data-uix-style mainmenu.credits.*) carries none. */
+.uix-mmc { overflow: hidden; }
+.uix-mmc__content { position: absolute; left: 0; top: 0; width: 100%; will-change: transform; }
+.uix-mmc__line { position: absolute; left: 0; width: 100%; will-change: opacity; }
+.uix-mmc__text { position: absolute; box-sizing: border-box; display: block; white-space: nowrap; }
+.uix-mmc__error {
+  position: absolute; inset: auto 0 50% 0; padding: 0 var(--uix-space-3); text-align: center;
+  font-size: var(--uix-text-sm); color: var(--uix-color-text-muted);
+}
+
+/* Review controls above the mock (playground only). */
+.uix-mmc-tune {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--uix-space-2) var(--uix-space-3);
+  font-size: var(--uix-text-sm); color: var(--uix-color-text-muted);
+}
+.uix-mmc-tune__slider { width: 180px; }
+.uix-mmc-tune__out { min-width: 4.5em; color: var(--uix-color-text); }

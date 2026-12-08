@@ -13,6 +13,8 @@ import { mainMenuModsSection, wireMainMenuMods, mainMenuModsWelcomeScreen } from
 import { betterModsScreensSection, wireBetterModsScreens } from './mainmenu-bettermods.js';
 import { loadingScreensSection, wireLoadingScreens } from './mainmenu-loading.js';
 import { pauseMenuSection, wirePauseMenu } from './ingame-pause.js';
+import { creditsColumnHtml, creditsTuningHtml, wireCreditsColumn, wireCreditsTuning } from './mainmenu-credits.js';
+import { CREDITS_MOVIE } from '../mainmenu-credits-consts.js';
 
 // Same samples as the showcase's InterfacesView (icons are stand-ins for the rendered items). All geometry comes from
 // js/interfaces.js; nothing here is synced with C# except through that module.
@@ -1620,6 +1622,7 @@ const MM_SIZES = [
   { w: 1920, h: 1080, scale: 1, label: '1920 x 1080' },
   { w: 2000, h: 800, scale: 1, label: '2000 x 800 (maximized)' },
   { w: 1920, h: 1080, scale: 2, label: '1920 x 1080, GUI scale 2' },
+  { w: 1280, h: 720, scale: 2, label: '1280 x 720, GUI scale 2 (narrow credits)' },
   { w: 2560, h: 1440, scale: 2, label: '2560 x 1440, GUI scale 2' },
 ];
 /** The mock is scaled (CSS transform) to the room the row has, like a screenshot; this width until it was measured. */
@@ -1634,16 +1637,6 @@ const MM_LOGO_ASPECT = 2322 / 1187;
 /** Ornate Md bar height (UixOrnateButtonStyles.Metrics(Md).Height). */
 const MM_BUTTON_H = 44;
 const MM_BUTTONS = [['Worlds', 'worlds'], ['Settings', 'settings'], ['Mods', 'mods'], ['Quit', 'quit']];
-/** Stand-in credits (in game: the names of vanilla's credits screen, roles dropped). */
-const MM_CREDITS = [
-  ['heading', 'Active Team Members'], ['name', 'Alex Example'], ['name', 'Bea Sample'], ['name', 'Cyrus Placeholder'], ['name', 'Dana Demo'],
-  ['name', 'Eli Mock'], ['name', 'Fern Preview'], ['heading', 'Former Contributors'], ['name', 'Gus Stand-in'], ['name', 'Hana Dummy'],
-  ['name', 'Ivo Fixture'], ['name', 'Jun Template'], ['heading', 'Moderators'], ['name', 'Kai Specimen'], ['name', 'Lena Model'],
-  ['heading', 'Wiki Contributors'], ['name', 'Milo Draft'], ['name', 'Nia Outline'], ['name', 'Otto Sketch'], ['name', 'Pia Study'],
-  ['heading', 'Major Translators'], ['name', 'Quin Proof'], ['name', 'Rhea Trial'], ['name', 'Sol Example'], ['name', 'Tess Sample'],
-  ['heading', 'Patrons'], ['name', 'Uma Placeholder'], ['name', 'Vik Sample'], ['name', 'Wren Example'], ['name', 'Xia Draft'],
-  ['name', 'Yann Mock'], ['name', 'Zoe Preview'],
-].map(([kind, text]) => ({ kind, text }));
 const MM_WORLDS = [
   ['Rivermouth', 'Survival · 41 days · 312 MB'],
   ['Copper Hills', 'Survival · 12 days · 96 MB'],
@@ -1657,6 +1650,8 @@ let mmScreen = 'home';
 let mmTab = 0;
 /** The greeting box closed ("hide until the message changes": in game the hash of the text is stored in betteruix-mainmenu.json). */
 let mmGreetingDismissed = false;
+/** Review only: show the narrow (stacked) credits column where the wide one fits. */
+let mmForceNarrow = false;
 
 /**
  * The edge-to-edge bottom bar (mainmenu.bar): the account text inline on the left (mainmenu.footer; moved out of the sidebar),
@@ -1708,19 +1703,13 @@ function mainMenuRightScreen(size, colors) {
     + `<p>${mmTab ? "Vanilla server list (BetterMods' Connect hook unchanged)." : "Vanilla world list (BetterMods' save tooltip and Play hooks unchanged)."}</p>${rows}</div>`;
 }
 
-/** The scrolling credits column (mainmenu.credits.name / .heading), or '' when the layout hides it. */
-function mainMenuCredits(rectCredits, s, colors) {
-  if (!(rectCredits.w > 0)) return '';
-  const R = I.CREDITS_ROLL;
-  const lineTops = I.creditsLineTops(MM_CREDITS, s);
-  const lines = MM_CREDITS.map((line, i) => {
-    const heading = line.kind === 'heading';
-    const h = I.creditsLineHeight(line.kind) * s;
-    return `<span class="uix-mainmenu-credit" data-uix-style="${heading ? 'mainmenu.credits.heading' : 'mainmenu.credits.name'}" data-credit="${i}" `
-      + `style="top:${lineTops[i]}px;height:${h}px;line-height:${h}px;color:${heading ? colors.heading : colors.name};`
-      + `font-size:${(heading ? R.headingFontSize : R.nameFontSize) * s}px;font-weight:${heading ? 700 : 400}">${esc(line.text)}</span>`;
-  }).join('');
-  return `<div class="uix-mainmenu-credits" data-mm-credits data-content="${lineTops[lineTops.length - 1]}" data-scale="${s}" style="${px(rectCredits)}">${lines}</div>`;
+/**
+ * The scrolling credits column, FEAT-0057 movie credits (views/mainmenu-credits.js: title card, departments, role / name
+ * rows, translators by language, band fade; mainmenu.credits.*), or '' when the layout hides it. Filled in by wireMainMenu.
+ * stacked: the narrow column (creditsMode 'narrow'): each role centred over its names.
+ */
+function mainMenuCredits(rectCredits, s, stacked) {
+  return creditsColumnHtml(rectCredits, s, stacked);
 }
 
 /**
@@ -1768,7 +1757,13 @@ function mainMenuMock(theme) {
         + `background:${screenColors.greetingFill};border:${pxLine(1, s)}px solid ${screenColors.greetingBorder};color:${screenColors.greetingText}">`
         + `<b>Welcome, fellow player!</b><br>Vanilla greeting box (game lang entry mainmenu-greeting, translucent over the logo): forum, Discord and issue tracker links.${close}</div>`
       : '';
-    right = greeting + mainMenuCredits(lay.credits, s, colors);
+    // Narrow fallback (creditsMode 'narrow'); the review button forces it where the wide column fits (same right margin, the
+    // greeting stays where the wide column put it).
+    const forced = mmForceNarrow && lay.creditsMode === 'wide';
+    const creditsRect = forced
+      ? { x: size.w - (I.MAIN_MENU_SCREEN.creditsMargin + I.MAIN_MENU_SCREEN.creditsNarrowWidth) * s, y: 0, w: I.MAIN_MENU_SCREEN.creditsNarrowWidth * s, h: lay.credits.h }
+      : lay.credits;
+    right = greeting + mainMenuCredits(creditsRect, s, forced || lay.creditsMode === 'narrow');
   } else {
     right = mainMenuRightScreen(size, colors);
   }
@@ -1778,42 +1773,30 @@ function mainMenuMock(theme) {
   const screen = `<div class="uix-mainmenu" data-mm-screen style="width:${size.w}px;height:${size.h}px;transform:scale(${fit});${ornateShadowVars(theme)}">`
     + logo + homeZone + right + buttons + mainMenuBar(lay.bar, s, colors, screenColors, home) + '</div>';
   const hidden = home ? [lay.greeting.w > 0 ? '' : 'greeting hidden (does not fit)', lay.greeting.w > 0 && mmGreetingDismissed ? 'greeting closed until the message changes' : '',
-    lay.credits.w > 0 ? '' : 'credits hidden'].filter(Boolean).join(', ') : '';
+    lay.credits.w > 0 ? '' : 'credits hidden', lay.creditsMode === 'narrow' ? 'narrow credits column, roles stacked' : '',
+    lay.creditsMode === 'wide' && mmForceNarrow ? 'narrow credits forced for review' : ''].filter(Boolean).join(', ') : '';
+  const forceNarrow = home && lay.creditsMode === 'wide'
+    ? `<button type="button" class="uix-btn uix-btn--ghost uix-btn--sm" data-mm-force-narrow aria-pressed="${mmForceNarrow}">${mmForceNarrow ? 'Show the wide credits column' : 'Force the narrow credits column (stacked)'}</button>` : '';
   const restore = home && mmGreetingDismissed
     ? '<button type="button" class="uix-btn uix-btn--ghost uix-btn--sm" data-mm-greeting-restore>Show the greeting again (new message)</button>' : '';
   return item(`Main menu at ${size.label}, ${MM_SCREEN_NAMES[mmScreen]} screen${hidden ? ` (${hidden})` : ''}: click Worlds / Settings / Mods; the top-left corner goes home`,
-    `<div class="uix-mainmenu-demo" data-mm-demo>${sizeTabs}${restore}<div class="uix-mainmenu-frame" data-mm-frame data-w="${size.w}" data-h="${size.h}" style="width:${size.w * fit}px;height:${size.h * fit}px">${screen}</div></div>`);
+    `<div class="uix-mainmenu-demo" data-mm-demo>${sizeTabs}${home && lay.credits.w > 0 ? creditsTuningHtml() : ''}${forceNarrow}${restore}<div class="uix-mainmenu-frame" data-mm-frame data-w="${size.w}" data-h="${size.h}" style="width:${size.w * fit}px;height:${size.h * fit}px">${screen}</div></div>`);
 }
 
 function mainMenuScreens(theme) {
   return `<div class="uix-iface-row" data-mm-root>${mainMenuMock(theme)}</div>`;
 }
 
-/** Credits scroll and fade (UixCreditsRoll) while mounted (the logo is static); buttons, tabs and sizes re-render the mock. */
+/**
+ * Credits (FEAT-0057 movie credits, views/mainmenu-credits.js: UixCreditsRoll scroll and loop, band fade, review controls)
+ * while mounted (the logo is static); buttons, tabs and sizes re-render the mock.
+ */
 function wireMainMenu(root, report) {
-  const R = I.CREDITS_ROLL;
-  const start = performance.now();
   const animate = () => {
-    const col = root.querySelector('[data-mm-credits]');
-    if (!col) return;
-    const spans = [...col.querySelectorAll('[data-credit]')];
-    const tops = spans.map((sp) => parseFloat(sp.style.top));
-    const heights = spans.map((sp) => parseFloat(sp.style.height));
-    const scale = Number(col.dataset.scale || 1);
-    const frame = (now) => {
-      if (!root.isConnected || !col.isConnected) return;
-      const t = (now - start) / 1000;
-      const height = parseFloat(col.style.height);
-      const fade = R.fadeHeight * scale;
-      const top = I.creditsContentTop(t, R.scrollSpeed * scale, Number(col.dataset.content), height, fade);
-      spans.forEach((sp, i) => {
-        sp.style.transform = `translateY(${top}px)`;
-        sp.style.opacity = String(I.creditsFadeAlpha(top + tops[i] + heights[i] / 2, height, fade));
-      });
-      requestAnimationFrame(frame);
-    };
-    requestAnimationFrame(frame);
+    const host = root.querySelector('[data-mm-root]');
+    if (host && lastTheme) wireCreditsColumn(host, lastTheme);
   };
+  wireCreditsTuning(root);
   // Scale the whole window mock to the width the row has (the frame keeps the scaled size in the layout).
   const fit = () => {
     const host = root.querySelector('[data-mm-root]');
@@ -1833,6 +1816,7 @@ function wireMainMenu(root, report) {
     host.innerHTML = mainMenuMock(lastTheme);
     fit();
     applyOrnateCapShift(host);
+    initWidgets(host);
     animate();
   };
   const host0 = root.querySelector('[data-mm-root]');
@@ -1846,6 +1830,7 @@ function wireMainMenu(root, report) {
     const tab = e.target.closest('[data-mm-tab]');
     if (size) { mmSize = Number(size.dataset.mmSize); rerender(); return; }
     if (e.target.closest('[data-mm-greeting-close]')) { mmGreetingDismissed = true; rerender(); report('Main menu: greeting hidden until the message changes (preview only)'); return; }
+    if (e.target.closest('[data-mm-force-narrow]')) { mmForceNarrow = !mmForceNarrow; rerender(); return; }
     if (e.target.closest('[data-mm-greeting-restore]')) { mmGreetingDismissed = false; rerender(); report('Main menu: greeting shown again (a new message, preview only)'); return; }
     if (e.target.closest('[data-mm-home]')) { mmScreen = 'home'; rerender(); report("Main menu: vanilla's top-left home-click zone (home screen, preview only)"); return; }
     if (nav && nav.dataset.mmNav in MM_SCREEN_NAMES) { mmScreen = nav.dataset.mmNav; rerender(); return; }
@@ -2401,7 +2386,7 @@ export default {
         legacyElements(theme))
       + section('HUD (batch 2: global restyle + HUD replacements)', `In game these are REAL vanilla HUD elements drawn through RestyleStatbars / RestyleGameOverlays / RestyleKeyHints / RestyleItemTooltips (UixStatbar is the themed bar for converted windows), and the in-game error / discovery HUDs replaced by ReplaceIngameError / ReplaceIngameDiscovery. Bars keep vanilla bounds: ticks every line interval (max ${I.HUD_STATBAR.maxTicks}), the health bar flashes every ${HUD_REARM_MS / 1000} s with a previous-value ghost, oxygen shows a future value, satiety fills right to left (with the stacked nutrition strip flush under it: ShowNutritionBar, one nutrition.* class per food category), the blue bar keeps a mod's own colour (hover for the value). Key chips keep vanilla's exact advance; help lines get a pill. The error toast hides after ${I.INGAME_ERROR.visibleMs / 1000} s (vanilla) and fades over the last ${I.INGAME_ERROR.fadeMs} ms; the discovery text box is re-centred (fixed x ${I.discoveryCenteredX()}).`,
         hudElements(theme))
-      + section('Main menu welcome screen (UixMainMenuScreenLayout / UixCreditsRoll / UixMainMenuStyles)', `FEAT-0057, only with BetterMods installed and enabled (ReplaceMainMenu = false keeps vanilla). Vanilla GuiElements and Cairo only. Vanilla's brown sidebar panel is gone: the left column (vanilla's ${MM_SIDEBAR} px sidebar width, ${I.MAIN_MENU_SCREEN.padding} px padding) holds only the floating ornate buttons (button.ornate.adventure, Md, ${I.MAIN_MENU_SCREEN.buttonGap} px apart, vertically centred in the window at every size; a click on a button reaches it even inside vanilla's invisible ${I.MAIN_MENU_SCREEN.homeClickBottom} px home-click zone). A ${I.MAIN_MENU_SCREEN.barHeight} px bar (mainmenu.bar) runs edge to edge along the bottom: vanilla's account text inline on the left (mainmenu.footer), vanilla's quote in the middle (home screen only) and the version on the right. Home screen: the transparent logo fills the whole window behind everything (uniform scale, centred, never cropped; static, no motion), vanilla's greeting box sits over it, centred between the window centre and the credits column, ${I.MAIN_MENU_SCREEN.greetingBarGap} px above the bar, with a close button (mainmenu.greeting.close: hides it until the message text changes), translucent (mainmenu.greeting: the theme surface at ${Math.round(I.MAIN_MENU_STYLE.greetingFillAlpha * 100)} %; hidden when it is wider than that space, e.g. 1920 x 1080 at GUI scale 2), and the game's credit names (stand-ins here) scroll up at ${I.CREDITS_ROLL.scrollSpeed} px/s in a ${I.MAIN_MENU_SCREEN.creditsWidth} px column on the right from the window top down to the bar, fading over ${I.CREDITS_ROLL.fadeHeight} px at both edges (mainmenu.credits.name / .heading). Other screens (Worlds, Settings, Mods): vanilla's panel; the logo and the credits are hidden. Worlds opens vanilla's Singleplayer screen with a tab strip (mainmenu.worldtabs panel, mainmenu.worldtab / .active underline tabs) that switches to Multiplayer. Pick a button, credit line, the greeting, the bar, the account text or a tab with the Style exporter.`,
+      + section('Main menu welcome screen (UixMainMenuScreenLayout / UixCreditsRoll / UixMainMenuStyles)', `FEAT-0057, only with BetterMods installed and enabled (ReplaceMainMenu = false keeps vanilla). Vanilla GuiElements and Cairo only. Vanilla's brown sidebar panel is gone: the left column (vanilla's ${MM_SIDEBAR} px sidebar width, ${I.MAIN_MENU_SCREEN.padding} px padding) holds only the floating ornate buttons (button.ornate.adventure, Md, ${I.MAIN_MENU_SCREEN.buttonGap} px apart, vertically centred in the window at every size; a click on a button reaches it even inside vanilla's invisible ${I.MAIN_MENU_SCREEN.homeClickBottom} px home-click zone). A ${I.MAIN_MENU_SCREEN.barHeight} px bar (mainmenu.bar) runs edge to edge along the bottom: vanilla's account text inline on the left (mainmenu.footer), vanilla's quote in the middle (home screen only) and the version on the right. Home screen: the transparent logo fills the whole window behind everything (uniform scale, centred, never cropped; static, no motion), vanilla's greeting box sits over it, centred between the window centre and the credits column, ${I.MAIN_MENU_SCREEN.greetingBarGap} px above the bar, with a close button (mainmenu.greeting.close: hides it until the message text changes), translucent (mainmenu.greeting: the theme surface at ${Math.round(I.MAIN_MENU_STYLE.greetingFillAlpha * 100)} %; hidden when it is wider than that space, e.g. 1920 x 1080 at GUI scale 2), and the credits scroll up at ${I.CREDITS_ROLL.scrollSpeed} px/s in a column on the right from the window top down to the bar. <b>Movie credits (FEAT-0057 c6; C# UixCreditsMovieLayout, key ShowMovieCredits, off = the plain list of the game's names):</b> the curated data file the mod ships (BetterUIX/assets/betteruix/config/mainmenu-credits.json, every name of the game's credits screen; missing or invalid in game: the game's own credits in this look; check: node playground/dev/credits-check.mjs) in a ${I.MAIN_MENU_SCREEN.creditsWidth} px column (a ${I.MAIN_MENU_SCREEN.creditsNarrowWidth} px column with each role stacked over its centred names when the wide one would reach the buttons, e.g. 1280 x 720 at GUI scale 2; the review button forces it): title card (mainmenu.credits.title / .subtitle), department headings (mainmenu.credits.heading), rows with the role right-aligned left of a ${CREDITS_MOVIE.gutter} px centred gutter (mainmenu.credits.role) and the name left-aligned right of it (mainmenu.credits.name; names sharing a role stack under it), name-only sections centred, a sub-heading per translator language (mainmenu.credits.subheading), and a linear fade band ${CREDITS_MOVIE.fadeBandRows} name rows tall at both edges, from 100 % to ${Math.round(CREDITS_MOVIE.fadeEdgeAlpha * 100)} % at the edge (CREDITS_MOVIE.fadeBandRows; tune it, scrub the roll or pause it with the controls above the mock). Other screens (Worlds, Settings, Mods): vanilla's panel; the logo and the credits are hidden. Worlds opens vanilla's Singleplayer screen with a tab strip (mainmenu.worldtabs panel, mainmenu.worldtab / .active underline tabs) that switches to Multiplayer. Pick a button, credit line, the greeting, the bar, the account text or a tab with the Style exporter.`,
         mainMenuScreens(theme))
       + worldsSection(theme)
       + worldEditSection(theme)

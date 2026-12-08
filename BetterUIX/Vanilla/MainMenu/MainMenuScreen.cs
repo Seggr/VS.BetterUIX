@@ -24,7 +24,8 @@ namespace BetterUIX.Vanilla.MainMenu;
 /// layout's greeting rect with the translucent <c>mainmenu.greeting</c> look (vanilla's text and links; disabled when it does not
 /// fit or the player closed this exact text with its <see cref="MainMenuGreetingClose"/> button, see
 /// <see cref="UixGreetingDismissal"/>) whenever the window, GUI scale, theme, text or dismissal changed; then draws the logo (<see cref="MainMenuLogoRenderer"/>, the whole window,
-/// at <see cref="MainMenuLogoRenderer.HomeZ"/>, behind everything else) and the credits column (<see cref="MainMenuCreditsRenderer"/>)
+/// at <see cref="MainMenuLogoRenderer.HomeZ"/>, behind everything else) and the credits column (<see cref="MainMenuMovieCreditsRenderer"/>, or
+/// <see cref="MainMenuCreditsRenderer"/> with <see cref="UixVanillaUiConfig.ShowMovieCredits"/> off)
 /// BEFORE vanilla's greeting, so the box, the buttons and the bar lie over the logo. Both are home-only by construction; the logo
 /// is a plain draw (no element), so clicks still reach the buttons, links and vanilla's home-click zone. It also hands vanilla a blank texture for its grey quote strip and its quote (the bar draws them).</item>
 /// <item>POSTFIX on the same method: draws vanilla's quote centred in the free middle of the bottom bar (after the bar).</item>
@@ -48,6 +49,7 @@ internal static class MainMenuHomePatch
     private static LoadedTexture? blank;
     private static MainMenuLogoRenderer? logo;
     private static MainMenuCreditsRenderer? credits;
+    private static MainMenuMovieCreditsRenderer? movieCredits;
     private static LoadedTexture? quoteTexture;
     private static (string Text, float Scale, UixTheme? Theme) quoteKey;
     private static WeakReference<GuiScreenMainRight>? greetingScreen;
@@ -113,6 +115,8 @@ internal static class MainMenuHomePatch
         logo = null;
         credits?.Dispose();
         credits = null;
+        movieCredits?.Dispose();
+        movieCredits = null;
         quoteTexture?.Dispose();
         quoteTexture = null;
         quoteKey = default;
@@ -122,6 +126,7 @@ internal static class MainMenuHomePatch
         greetingHash = null;
         MainMenuPrefsStore.Reset();
         MainMenuCreditsRenderer.Reset();
+        MainMenuMovieCreditsRenderer.Reset();
     }
 
     private static bool Live => !failed && MainMenuLeftPatch.IsLive;
@@ -158,7 +163,11 @@ internal static class MainMenuHomePatch
             UixMainMenuScreen layout = Layout(__instance.ScreenManager, scale);
             EnsureGreeting(__instance, api, layout.Greeting, layout.GreetingClose, scale);
             (logo ??= new MainMenuLogoRenderer(api)).Render(layout.Logo, MainMenuLogoRenderer.HomeZ);
-            if (MainMenuCredits.Lines.Count > 0)
+            if (MainMenuCredits.MovieLines.Count > 0)
+            {
+                (movieCredits ??= new MainMenuMovieCreditsRenderer(api, MainMenuCredits.MovieLines)).Render(layout.Credits, layout.CreditsMode);
+            }
+            else if (MainMenuCredits.Lines.Count > 0)
             {
                 (credits ??= new MainMenuCreditsRenderer(api, MainMenuCredits.Lines)).Render(layout.Credits);
             }

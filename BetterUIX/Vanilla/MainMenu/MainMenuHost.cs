@@ -240,7 +240,7 @@ internal static class MainMenuHost
                 }
             }
             MainMenuLeftPatch.UseWorldsButton = tabs || Applied.Contains(MainMenuWorldsFeature.Name);
-            MainMenuCredits.Load(Logger);
+            MainMenuCredits.Load(Logger, config.ShowMovieCredits);
             TryPatch(MainMenuLeftPatch.Name, MainMenuLeftPatch.Apply);
             TryPatch(MainMenuEscapePatch.Name, MainMenuEscapePatch.Apply);
             TryPatch(MainMenuKeyPressPatch.Name, MainMenuKeyPressPatch.Apply);
