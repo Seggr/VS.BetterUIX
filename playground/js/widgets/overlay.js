@@ -160,6 +160,7 @@ function showTip(target) {
     if (!target.isConnected) return;
     tipEl = document.createElement('div');
     tipEl.className = 'uix-tooltip';
+    tipEl.dataset.uixStyle = 'tooltip'; // UixFeedbackStyles.TooltipClass (CL-01 / CL-08)
     tipEl.setAttribute('role', 'tooltip');
     tipEl.id = 'uix-tooltip';
     tipEl.textContent = target.dataset.tooltip;
@@ -212,6 +213,7 @@ export function openModal({ title, body, footer = '', iconName = 'layers', width
   const prevFocus = document.activeElement;
   const backdrop = document.createElement('div');
   backdrop.className = 'uix-modal-backdrop';
+  backdrop.dataset.uixStyle = 'modal.scrim'; // UixModalStyles.ScrimClass (CL-01 / CL-08)
   const modal = document.createElement('section');
   modal.className = 'uix-modal';
   modal.setAttribute('role', 'dialog');
@@ -325,12 +327,13 @@ export function toast({ title, body = '', tone = 'info', life = 5000 } = {}) {
   }
   const el = document.createElement('div');
   el.className = 'uix-toast';
+  el.dataset.uixStyle = 'toast'; // UixFeedbackStyles.ToastClass (CL-01 / CL-08)
   el.dataset.tone = tone;
   el.setAttribute('role', tone === 'danger' ? 'alert' : 'status');
   el.style.setProperty('--_life', `${life}ms`);
   el.innerHTML = `${icon(TONE_ICON[tone] ?? 'info')}
     <div class="uix-toast__title">${title}</div>
-    <button class="uix-btn uix-btn--ghost uix-btn--sm uix-btn--icon uix-toast__close" aria-label="Dismiss">${icon('x')}</button>
+    <button class="uix-btn uix-btn--ghost uix-btn--sm uix-btn--icon uix-toast__close" data-uix-style="button.close" aria-label="Dismiss">${icon('x')}</button>
     ${body ? `<div class="uix-toast__body">${body}</div>` : ''}
     <div class="uix-toast__timer"></div>`;
   region.appendChild(el);

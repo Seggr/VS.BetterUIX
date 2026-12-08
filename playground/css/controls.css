@@ -3189,33 +3189,43 @@ button.uix-chip:hover {
   background: var(--uix-color-on-primary);
 }
 
+/* The shared close recipe (button.close = UixCloseButtonStyles.Close, audit CO-01 / ST-03, D8): the element is the drawn square
+ * (compact 20 in title bars, I.closeButtonRect), muted icon at rest, neutral hover (surface-raised + text icon, never danger),
+ * pressed surface-raised darkened 20 % and 1 px down; ::after pads the invisible hit to CLOSE_BUTTON.minHit 24 (D27 slop). */
 .uix-iface-titlebar__close {
   display: grid;
   place-items: center;
   padding: 0;
   border: 0;
-  background: none;
+  border-radius: var(--uix-radius-md);
+  background: transparent;
   color: var(--uix-color-text-muted);
   cursor: pointer;
-  transition: color var(--uix-motion-fast) var(--uix-ease-standard);
+  transition: color var(--uix-motion-fast) var(--uix-ease-standard), background-color var(--uix-motion-fast) var(--uix-ease-standard);
 }
 
-.uix-iface-titlebar__close::before {
+.uix-iface-titlebar__close::after {
   content: "";
   position: absolute;
-  inset: -3px;
-  border-radius: var(--uix-radius-sm);
-  background: color-mix(in srgb, var(--uix-color-surface-raised) 70%, transparent);
-  opacity: 0;
-  transition: opacity var(--uix-motion-fast) var(--uix-ease-standard);
+  inset: min(0px, calc((100% - 24px) / 2));
 }
 
-.uix-iface-titlebar__close:hover {
-  color: var(--uix-color-danger);
+.uix-iface-titlebar__close:hover,
+.uix-iface-titlebar__close.is-hover {
+  background: var(--uix-color-surface-raised);
+  color: var(--uix-color-text);
 }
 
-.uix-iface-titlebar__close:hover::before {
-  opacity: 1;
+.uix-iface-titlebar__close:active,
+.uix-iface-titlebar__close.is-active {
+  background: color-mix(in srgb, var(--uix-color-surface-raised) 80%, black);
+  color: var(--uix-color-text);
+  translate: 0 1px;
+}
+
+.uix-iface-titlebar__close:focus-visible {
+  outline: 2px solid var(--uix-color-focus-ring);
+  outline-offset: 2px;
 }
 
 .uix-iface-titlebar__close .uix-icon {
@@ -3316,9 +3326,14 @@ button.uix-chip:hover {
   color: color-mix(in srgb, var(--uix-color-warning) calc(var(--v) * 100%), color-mix(in srgb, var(--uix-color-warning), var(--uix-color-danger) 35%));
 }
 
-.uix-iface-gauge[data-out] .uix-iface-gauge__flame {
+.uix-iface-gauge[data-out] .uix-iface-gauge__flame,
+.uix-iface-gauge__flame.is-disabled {
   color: color-mix(in srgb, var(--uix-color-text-muted) 45%, transparent);
 }
+
+/* gauge.flame (UixWindowPartStyles.Flame) states for the Style exporter: Normal = barely burning (value 0), Active = full. */
+.uix-iface-gauge__flame.is-hover { color: color-mix(in srgb, var(--uix-color-warning), var(--uix-color-danger) 35%); }
+.uix-iface-gauge__flame.is-active { color: var(--uix-color-warning); }
 
 .uix-iface-gauge__fill--fuel {
   background: linear-gradient(90deg, var(--uix-color-warning), var(--uix-color-danger));
@@ -3338,13 +3353,16 @@ button.uix-chip:hover {
 .uix-iface-liquid {
   overflow: hidden;
   border-radius: var(--uix-radius-md);
+  /* gauge.liquid = the panel look: raised surface 55 %, 1px border 70 % (under the liquid). */
+  border: 1px solid color-mix(in srgb, var(--uix-color-border) 70%, transparent);
+  box-sizing: border-box;
   background: color-mix(in srgb, var(--uix-color-surface-raised) 55%, transparent);
 }
 
-.uix-iface-liquid::after {
-  content: "";
+/* gauge.liquid.rim: the 1px border-colour rim over the liquid. */
+.uix-iface-liquid__rim {
   position: absolute;
-  inset: 0;
+  inset: -1px;
   border-radius: inherit;
   border: 1px solid var(--uix-color-border);
 }
@@ -3444,9 +3462,14 @@ button.uix-chip:hover {
 .uix-iface-window[data-handle="right"] .uix-iface-grip,
 .uix-iface-window[data-handle="bottom"] .uix-iface-grip,
 .uix-iface-window[data-handle="corner"] .uix-iface-grip,
-.uix-iface-window.is-resizing .uix-iface-grip {
+.uix-iface-window.is-resizing .uix-iface-grip,
+.uix-iface-grip.is-hover,
+.uix-iface-grip.is-active {
   background: var(--uix-color-text);
 }
+
+/* window.grip is click-through, except while the Style exporter picks. */
+body.is-picking .uix-iface-grip { pointer-events: auto; }
 
 /* World map: map well (UixDataStyles.Well: background 45%, border, radius md) and a mock terrain. */
 .uix-iface-mapwell {
@@ -4239,7 +4262,8 @@ body[data-motion="off"] .uix-tooltip {
 .uix-mainmenu__version { flex: none; }
 /* Vanilla's greeting box, translucent (mainmenu.greeting; fill / border / text inline from the theme). */
 .uix-mainmenu__greeting { line-height: 1.3; border-radius: var(--uix-radius-md); }
-/* The greeting close button (mainmenu.greeting.close): a muted "x" drawn with two strokes; hover raised fill + danger "x". */
+/* The greeting close button (mainmenu.greeting.close = the shared close recipe, CO-01): a muted "x" drawn with two strokes; hover
+ * raised fill + text "x"; ::after pads the hit of the 20 square to 24 (ST-03, D27). */
 .uix-mainmenu__greeting-close {
   position: absolute; box-sizing: border-box; margin: 0; padding: 0; border: 0; cursor: pointer;
   border-radius: var(--uix-radius-sm); background: transparent; color: var(--mm-close-text);
@@ -4249,6 +4273,9 @@ body[data-motion="off"] .uix-tooltip {
   margin-top: calc(var(--mm-close-stroke, 1.6px) / -2); border-radius: 999px; background: currentColor; transform: rotate(45deg);
 }
 .uix-mainmenu__greeting-close::after { transform: rotate(-45deg); }
+.uix-mainmenu__greeting-close > .uix-hit { position: absolute; }
+.uix-mainmenu__greeting-close.is-hover { background: var(--mm-close-hover); color: var(--mm-close-hover-text); }
+.uix-mainmenu__greeting-close.is-active { background: var(--mm-close-active); color: var(--mm-close-hover-text); }
 .uix-mainmenu__greeting-close:hover { background: var(--mm-close-hover); color: var(--mm-close-hover-text); }
 .uix-mainmenu__greeting-close:active { background: var(--mm-close-active); color: var(--mm-close-hover-text); }
 .uix-mainmenu__dialog { color: #e0cfbb; border-radius: 5px; background: rgba(20, 14, 10, 0.78); }
@@ -4266,3 +4293,9 @@ body[data-motion="off"] .uix-tooltip {
 .uix-mainmenu-tab[aria-selected="true"] { color: var(--mm-tab-active); box-shadow: inset 0 calc(-1 * var(--mm-ind)) 0 var(--mm-tab-indicator); }
 .uix-mainmenu-tab[aria-selected="true"]:hover { background: transparent; }
 .uix-mainmenu-tab:focus-visible { outline: 2px solid var(--uix-color-focus-ring); outline-offset: -2px; }
+
+/* button.close on the library close buttons (alert, toast, modal: ghost Sm 28): muted icon at rest, text on hover / press
+ * (UixCloseButtonStyles.Close, audit CO-01). */
+.uix-btn[data-uix-style="button.close"] { color: var(--uix-color-text-muted); }
+.uix-btn[data-uix-style="button.close"]:hover, .uix-btn[data-uix-style="button.close"].is-hover,
+.uix-btn[data-uix-style="button.close"]:active, .uix-btn[data-uix-style="button.close"].is-active { color: var(--uix-color-text); }

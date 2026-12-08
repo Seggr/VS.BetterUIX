@@ -442,7 +442,7 @@ public class UixMultiSelect : UixPopupElement
         float[] widths = shown.Select(ChipWidth).ToArray();
         int fit = UixChipLayout.FitCount(widths, available, UixMenuMetrics.ChipGap, OverflowWidth);
         float[] lefts = UixChipLayout.Lefts(widths, UixMenuMetrics.ChipGap);
-        UixVisual chip = UixSelectionStyles.Chip(theme) with { Opacity = opacity };
+        UixVisual chip = UixSelectionStyles.ResolvedChip(theme) with { Opacity = opacity };
         float chipH = UixMenuMetrics.ChipHeight * scale;
         int mx = api.Input.MouseX;
         int my = api.Input.MouseY;

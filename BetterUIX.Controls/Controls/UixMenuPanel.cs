@@ -279,8 +279,9 @@ public sealed class UixMenuPanel : IDisposable
         float thumb = UixScrollLogic.ThumbLength(Height, FullHeight, track);
         float start = UixScrollLogic.ThumbStart(scrollOffset, FullHeight, Height, track, thumb);
         float w = UixMenuMetrics.ScrollbarWidth * unit;
-        var r = new UixRect(rect.Right - (UixMenuMetrics.Border + 2f) * unit - w, rect.Y + (inset + start) * unit, w, thumb * unit);
-        runtime.Shapes.Draw(UixShapeStyle.Solid(r, theme.Colors.Border, w * 0.5f, animScale) with { Opacity = opacity }, z);
+        var r = new UixRect(rect.Right - (UixMenuMetrics.Border + UixMenuMetrics.ScrollbarInset) * unit - w, rect.Y + (inset + start) * unit, w, thumb * unit);
+        // CL-10: the compact thumb resolves scrollbar.thumb at rest (style documents apply).
+        runtime.Shapes.Draw(UixShapeStyle.Solid(r, UixScrollbarStyles.ThumbColor(theme, 0f), w * 0.5f, animScale) with { Opacity = opacity }, z);
     }
 
     private void RenderRows(UixRuntime runtime, UixRect rect, float animScale, float opacity, float z, float deltaTime, float ringStrength, float unit)

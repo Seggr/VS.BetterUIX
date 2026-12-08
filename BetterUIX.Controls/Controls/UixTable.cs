@@ -471,11 +471,11 @@ public class UixTable : UixElement
                 float barH = UixDataMetrics.ProgressCellHeight * scale;
                 float w = Math.Max(Math.Min(UixDataMetrics.ProgressCellMinWidth * scale, width - 2f * padX), width - 2f * padX);
                 var track = new UixRect(left + padX, UixPixel.RoundHalfUp(cy - barH * 0.5f), Math.Max(0f, w), barH);
-                runtime.Shapes.Draw(UixFeedbackStyles.ProgressTrack(theme).ToShapeStyle(track, theme, scale) with { Opacity = opacity }, ZDepth);
+                runtime.Shapes.Draw(UixFeedbackStyles.ResolvedProgressTrack(theme).ToShapeStyle(track, theme, scale) with { Opacity = opacity }, ZDepth);
                 float fill = track.Width * Math.Clamp(cell.Progress / 100f, 0f, 1f);
                 if (fill > 0.5f)
                 {
-                    UixVisual bar = UixFeedbackStyles.ProgressBar(theme, cell.Tone);
+                    UixVisual bar = UixFeedbackStyles.ResolvedProgressBar(theme, cell.Tone);
                     runtime.Shapes.Draw(bar.ToShapeStyle(track with { Width = fill }, theme, scale) with { Opacity = opacity }, ZDepth);
                 }
                 break;

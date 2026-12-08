@@ -1,4 +1,5 @@
 using System;
+using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Rendering;
 
 namespace BetterUIX.Controls.Vanilla;
@@ -106,7 +107,7 @@ public static class UixTraderLayout
     public const float ScrollbarGap = 4f;
 
     /// <summary>Scrollbar width.</summary>
-    public const float ScrollbarWidth = 14f;
+    public const float ScrollbarWidth = UixScrollbarStyles.FullLane; // named full lane (D24)
 
     /// <summary>The smallest tab pane height (the auction list gets the rest).</summary>
     public const float MinPaneHeight = 452f;

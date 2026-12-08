@@ -601,9 +601,6 @@ public static class UixMainMenuStyles
     /// <summary>Alpha multiplier of the border colour for the greeting box's hairline.</summary>
     public const float GreetingBorderAlpha = 0.7f;
 
-    /// <summary>Alpha multiplier of the raised surface behind a hovered greeting close button (pressed: x1.5, at most 1).</summary>
-    public const float GreetingCloseHoverAlpha = 0.5f;
-
     /// <summary>Alpha multiplier of the theme background for the bottom bar's fill.</summary>
     public const float BarFillAlpha = 0.6f;
 
@@ -643,17 +640,15 @@ public static class UixMainMenuStyles
     }
 
     /// <summary>
-    /// The greeting box's close button (the title-bar close look): no fill and the muted text colour for the "x"; hover the raised
-    /// surface at <see cref="GreetingCloseHoverAlpha"/> and the danger colour; pressed a stronger fill; radius sm.
+    /// The greeting box's close button: the shared close recipe (<see cref="UixCloseButtonStyles.Close"/>, STYLE-GUIDE 10.7, D8): no fill
+    /// and the muted text colour for the "x" at rest; hover the raised surface with the text colour (never danger); pressed the raised
+    /// surface darkened 20 % and 1 px down; disabled 50 %; radius md. Drawn as the compact 20 square, hit padded to 24.
     /// </summary>
     public static UixStateStyles GreetingClose(UixTheme theme)
     {
         ArgumentNullException.ThrowIfNull(theme);
-        UixColorTokens c = theme.Colors;
-        UixVisual normal = new UixVisual { Radius = theme.Radii.Sm, TextColor = c.TextMuted }.WithFill(UixColor.Transparent);
-        UixVisual hover = normal.WithFill(c.SurfaceRaised.MultiplyAlpha(GreetingCloseHoverAlpha)) with { TextColor = c.Danger };
-        UixVisual active = hover.WithFill(c.SurfaceRaised.MultiplyAlpha(Math.Min(1f, GreetingCloseHoverAlpha * 1.5f)));
-        return new UixStateStyles(normal, hover, active, normal with { Opacity = 0.5f });
+        // CO-01 (D8): the shared close recipe (UixCloseButtonStyles.Close): neutral hover, never danger.
+        return UixCloseButtonStyles.Close(theme);
     }
 
     /// <summary>

@@ -316,7 +316,7 @@ internal sealed class UixResizeGrip : GuiElement
         hover.AnimateTo(active ? 1f : 0f, motion.Seconds(UixDuration.Fast), UixEasing.Resolve(motion.EasingStandard));
         hover.Update(deltaTime);
         float h = Math.Clamp(hover.Value, 0f, 1f);
-        UixColor color = UixColor.Lerp(theme.Colors.TextMuted.MultiplyAlpha(0.55f), theme.Colors.Text, h);
+        UixColor color = UixWindowPartStyles.GripColor(theme, h); // window.grip (CL-03)
 
         float s = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         (float windowWidth, float windowHeight) = WindowSize;

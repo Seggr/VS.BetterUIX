@@ -123,6 +123,26 @@ public static class UixModalLayout
 }
 
 /// <summary>
+/// Style class of the modal backdrop (audit CL-01, wave 3): <see cref="ScrimClass"/>, whose fill colour dims the screen behind a
+/// <see cref="UixModalDialog"/> (default the theme's <c>overlay</c> token). The modal panel itself is a <c>card</c> at elevation 4.
+/// Playground: <c>.uix-modal-backdrop</c> carries <c>data-uix-style="modal.scrim"</c>.
+/// </summary>
+public static class UixModalStyles
+{
+    public const string ScrimClass = "modal.scrim";
+
+    /// <summary>Default <c>modal.scrim</c>: fill = overlay token.</summary>
+    public static UixStateStyles Scrim(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return UixStateStyles.Uniform(new UixVisual().WithFill(theme.Colors.Overlay));
+    }
+
+    /// <summary>The scrim colour as drawn (style documents apply).</summary>
+    public static UixColor ScrimColor(UixTheme theme) => UixFeedbackStyles.FillOf(ScrimClass, theme);
+}
+
+/// <summary>
 /// A title bar strip (playground <c>.uix-modal__titlebar</c>): optional 18px muted icon, title (lg, heading
 /// weight) and a bottom divider; drags its window when <see cref="Draggable"/> (move cursor, reports
 /// unscaled deltas through <see cref="OnDrag"/>). With no title, icon and divider it is an invisible drag
@@ -247,7 +267,7 @@ public class UixTitleBar : UixElement
         if (Divider)
         {
             var line = new UixRect(rect.X + scale, rect.Bottom - UixPixel.Line(1f, scale), rect.Width - 2f * scale, UixPixel.Line(1f, scale));
-            runtime.Shapes.Draw(UixShapeStyle.Solid(line, UixFeedbackStyles.Divider(c), 0f) with { Opacity = visual.Opacity }, ZDepth);
+            runtime.Shapes.Draw(UixShapeStyle.Solid(line, UixFeedbackStyles.DividerColor(runtime.Theme), 0f) with { Opacity = visual.Opacity }, ZDepth);
         }
     }
 
@@ -326,6 +346,7 @@ public static class UixModalContent
             UixButtonVariant.Ghost, UixButtonSize.Sm)
         {
             Icon = UixIcon.Close,
+            StyleClass = UixCloseButtonStyles.ClassName, // the shared close recipe (CO-01)
         };
         composer.AddInteractiveElement(closeButton, keyPrefix + "-close");
         parts.Elements.Add(closeButton);
@@ -634,7 +655,7 @@ public class UixModalDialog : GuiDialog
 
         UixTheme theme = runtime.Theme;
         var screen = new UixRect(0f, 0f, capi.Render.FrameWidth, capi.Render.FrameHeight);
-        runtime.Shapes.Draw(UixShapeStyle.Solid(screen, theme.Colors.Overlay, 0f) with { Opacity = p }, 40f);
+        runtime.Shapes.Draw(UixShapeStyle.Solid(screen, UixModalStyles.ScrimColor(theme), 0f) with { Opacity = p }, 40f);
 
         float animScale = closing ? 0.97f + 0.03f * p : 0.95f + 0.05f * p;
         float rise = closing ? 0f : 8f * (1f - p) * UixPixel.SafeScale(RuntimeEnv.GUIScale);

@@ -43,7 +43,7 @@ public static class UixVanillaControlLayout
     public const float ListCheckInset = 4f;
 
     /// <summary>Width of vanilla's list scrollbar lane at the right edge (presses there scroll instead of selecting).</summary>
-    public const float ListScrollbarWidth = 10f;
+    public const float ListScrollbarWidth = UixScrollbarStyles.CompactLane; // named compact lane (D24)
 
     /// <summary>Vanilla slider padding (track inset and the start of the mouse range).</summary>
     public const float SliderPadding = 4f;

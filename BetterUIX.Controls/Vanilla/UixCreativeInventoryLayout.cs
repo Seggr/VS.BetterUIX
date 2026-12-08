@@ -99,7 +99,7 @@ public static class UixCreativeInventoryLayout
 
     public const float ScrollbarGap = 4f;
 
-    public const float ScrollbarWidth = 14f;
+    public const float ScrollbarWidth = UixScrollbarStyles.FullLane; // named full lane (D24)
 
     /// <summary>Smallest nav tab height before the nav scrolls instead of shrinking further.</summary>
     public const float MinNavTabHeight = 24f;

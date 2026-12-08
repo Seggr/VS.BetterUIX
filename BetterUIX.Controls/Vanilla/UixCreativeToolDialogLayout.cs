@@ -168,7 +168,7 @@ public static class UixCreativeToolDialogLayout
     public const float ScrollbarGap = 4f;
 
     /// <summary>Scrollbar width.</summary>
-    public const float ScrollbarWidth = 14f;
+    public const float ScrollbarWidth = UixScrollbarStyles.FullLane; // named full lane (D24)
 
     /// <summary>Vanilla switch size (<c>AddSwitch(..., 25)</c>).</summary>
     public const float SwitchSize = 25f;

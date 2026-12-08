@@ -424,8 +424,9 @@ vertical tab 36, chip / badge 22, count badge 18, close button 28, table header 
 **Hit targets (MUST)**
 - Hit area >= drawn area, never smaller. Hit slop MAY extend it (`UixTitleBarMovableLayout.HitSlop`); slop MUST NOT
   overlap a neighbour's hit area.
-- Minimum effective hit (incl. slop): 24 x 24 for icon/compact controls, 28 for close buttons, 36 tall for a dialog's
-  primary action (use Md or Lg; Sm is never the primary action).
+- Minimum effective hit (incl. slop): 24 x 24 for icon/compact controls, 28 for close buttons (24 for the compact close
+  in 26 px title bars and the greeting, §10.7), 36 tall for a dialog's primary action (use Md or Lg; Sm is never the
+  primary action).
 - `PointInside` ignores `renderOffset`: when a control draws offset, offset the hit rect too. Hit tests use the same
   snapped rect as the draw (§8).
 - Fixed parts drawn below 24 (switch track 20 tall, checkbox 18, slider 20, chip 22, chip-remove 16/18, count badge 18)
@@ -477,7 +478,7 @@ vertical tab 36, chip / badge 22, count badge 18, close button 28, table header 
 | R6 | **Textures** (text, icons, baked art): top-left at `R(x), R(y)`; centring computes `R(cx - w / 2)` from the texture's whole-pixel size. Icons rasterise at `ceil(size * scale)` and are position-snapped exactly like text. Scroll offsets are rounded to device px (`UixScrollView`) |
 | R7 | **No snapping while scale-animating** (popup open .96 -> 1, close .98, slider drag 1.08, modal rise): draw unsnapped while `abs(scale - 1) >= 0.0005`, snapped at rest (pattern `UixTextTexture.RenderScaled`) |
 | R8 | **Snap once**, at the final device-pixel step (draw call or `Bounds()`), never twice. Layout (`*Layout`) works in unscaled floats |
-| R9 | Values written to `fixed*` bounds are whole unscaled units: centring uses `floor((container - size) / 2)` |
+| R9 | Values written to `fixed*` bounds are whole unscaled units: centring uses `floor((container - size) / 2)`. **Scope (user decision 2026-12-07):** whole unscaled units apply to tier C windows; screen-pixel menus (main menu, loading, greeting, Worlds, pause) snap edges in device px, then divide by the scale (`UixFixedBounds.OfScreen`), so their `fixed*` values may be fractional units while every edge lands on a whole device pixel |
 | R10 | Glow/shadow surfaces pad by `ceil(blur + 1)` (Cairo surfaces are `(int)OuterWidth`) |
 | R11 | Fractional design metrics (ornate rim 2.25, line 1.25) are rounded per scale with R3 at draw time; the playground mirrors the rounding |
 | R12 | Cull with the 32 unscaled margin (`UixElement` `CullMargin`) |
@@ -707,19 +708,20 @@ compact thumb centred in the lane; hit testing stays vanilla), App. A D24:
 | Full lane | 14 | tier C `*Layout.ScrollbarWidth`: Trader, Handbook, SlotGridDialog, SystemDialog, NpcDialogue, CreativeInventory, CreativeToolDialog |
 | Compact lane | 10 | `UixChatLayout.ScrollbarWidth`, `UixVanillaControlLayout.ListScrollbarWidth` |
 
-Lane widths are hit lanes, not drawn widths; content-to-lane gap is the shared gutter gap 4. Other lane or gutter values
-are deviations: BetterMods gutters 40 / 26 (`UixBetterModsScreens`), loading gutter 16 (`UixLoadingScreen`). Known
-deviation: only `UixScrollbar` resolves `UixScrollbarStyles`; `UixScrollView` and `UixMenuPanel` draw the thumb from
-inline token maths.
+Lane widths are hit lanes, not drawn widths, named `UixScrollbarStyles.FullLane` (14) / `CompactLane` (10) and referenced by
+every layout above; content-to-lane gap is the shared gutter gap 4. Other lane or gutter values are deviations: BetterMods
+gutters 40 / 26 (`UixBetterModsScreens`) mirror BetterMods' own layout constants (pinned by
+`UixBetterModsScreensTests.NumericPins`; BetterUIX repaints those screens without moving them, so the fix belongs to
+BetterMods). Every BetterUIX-drawn scrollbar resolves `scrollbar.track` / `scrollbar.thumb` (`UixScrollbar`, `UixScrollView`,
+`UixMenuPanel` compact thumb, the tier B restyle; audit CL-10, wave 3); the loading log gutter is 12 (was 16).
 
 ### 10.5 Tooltips
 
 `UixTooltip` / `UixTooltipPresenter` only (no hand-drawn tooltips): delay 450 ms, keyboard focus also shows it, max width
 260, padding 8 x 4, key-hint gap 8, offset 8 from the anchor, fully on screen (flip or clamp), z 350 / `DrawOrder 11`,
 `surface-raised` + elevation 2. Never the only place essential info lives. Main-menu tooltips only when the menu runtime
-is available. Deviations: stability tooltip (`UixHotbarHud`), nutrition tooltip (`NutritionBarPatch`). Known deviation
-against the root `CLAUDE.md` style-class rule: the `UixTooltip` box itself (`UixFeedbackStyles.Tooltip`) is not a
-registered class, so the one sanctioned tooltip look cannot be overridden by style JSON (§13.2, TODO-0178).
+is available. Deviations: stability tooltip (`UixHotbarHud`), nutrition tooltip (`NutritionBarPatch`). The `UixTooltip` box
+resolves the registered class `tooltip` (default `UixFeedbackStyles.Tooltip`; audit CL-01, wave 3).
 
 ### 10.6 Popups, menus, modals, toasts
 
@@ -732,13 +734,22 @@ registered class, so the one sanctioned tooltip look cannot be overridden by sty
 
 ### 10.7 Close buttons
 
-`button.ghost` at size Sm, 28 x 28 (hit >= 28), icon 14 (the Sm button icon size), neutral hover (`surface-raised` fill, `text` icon); shared
-by alert, toast and modal. Danger hover
-tint is a deviation (`mainmenu.greeting.close`, Worlds shell, `UixThemedDialogTitleBar`), App. A D8.
+One recipe, the registered class `button.close` (`UixCloseButtonStyles`, audit CO-01 / ST-03, wave 3): the `button.ghost`
+look with a `text-muted` icon at rest, neutral hover (`surface-raised` fill, `text` icon), pressed `surface-raised` darkened 20 %
+and `OffsetY` +1, icon 14 (the Sm button icon size), radius md, focus ring per §10.1 where the button takes keyboard focus.
+Danger hover is banned (App. A D8). Used by every close button: alert, toast, modal, tier C title bar
+(`UixThemedDialogTitleBar.DrawCloseButton`), Worlds shell, main-menu greeting (`mainmenu.greeting.close` defaults to the
+recipe), mod manager, BetterMods header close.
 
-**Open point (not a decision):** the 28 px close button does not fit the 26 px tier C title bar
-(`UixThemedDialogTitleBar`). Options: keep a smaller drawn glyph and reach the 28 hit area with slop, or raise the
-title bar to 32 px. Decide when the close-button fix (CO-01 / ST-03) lands.
+| Variant | Drawn | Hit | Used by |
+|---|---|---|---|
+| Standard | 28 x 28 (`UixCloseButtonStyles.Size`, button Sm) | 28 | Alert, toast, modal |
+| Compact | 20 x 20 (`CompactSize`), centred on the old icon position | >= 24 (`MinHit`) through slop (`HitRect`, `UixElement.HitSlop`; App. A D27), never smaller than vanilla's own rect | 26 px tier C title bar, Worlds shell, greeting (20), mod manager (20 + slop 2), BetterMods header close (24) |
+
+**Decision (user, 2026-12-07; replaces the former open point):** keep the 26 px tier C title bar; the close button draws the
+compact 20 px square with the 14 icon and pads its invisible hit area to at least 24 px (D27 slop). Existing window
+layouts do not move. The 28 hit minimum of §7.4 applies to the standard variant; the compact variant meets the 24 compact
+minimum.
 
 ## 11. Layering and z-order
 
@@ -821,15 +832,17 @@ restyles that class. Mod classes `{modid}:{name}` via `BetterUixApi.RegisterStyl
 | `*Styles` class (file) | Classes |
 |---|---|
 | `UixButtonStyles` (`Controls/UixButtonStyles.cs`) | `button.{primary,secondary,outline,ghost,danger}` |
+| `UixCloseButtonStyles` (`Controls/UixCloseButtonStyles.cs`) | `button.close` (the one close-button recipe, §10.7) |
 | `UixOrnateButtonStyles` (`Controls/UixOrnateButtonStyles.cs`) | `button.ornate.{adventure,quests,inventory,map,spells}` (one per `UixOrnatePalette.All`) |
 | `UixCardStyles` (`Controls/UixButtonStyles.cs`) | `card`, `card.raised` |
-| `UixFormStyles` (`Controls/UixFormStyles.cs`) | `input`, `input.invalid`, `checkbox`, `checkbox.checked`, `radio`, `radio.checked`, `switch`, `switch.checked`, `slider`, `label` |
+| `UixFormStyles` (`Controls/UixFormStyles.cs`) | `input`, `input.invalid`, `checkbox`, `checkbox.checked`, `radio`, `radio.checked`, `switch`, `switch.checked`, `slider`, `label`, `label.muted` (secondary text: muted labels, alert / panel bodies, toggle descriptions), `label.danger` |
 | `UixNumberEditor` (`Controls/UixNumberEditor.cs`) | `input.stepper` |
-| `UixSelectionStyles` (`Controls/UixSelectionStyles.cs`) | `nav` |
-| `UixNavigationStyles` (`Controls/UixSelectionStyles.cs`) | `nav.item`, `nav.item.selected` (vertical tab / nav list items: vertical `UixTabs`, `UixNavList`, the Mods screen's profile list) |
+| `UixSelectionStyles` (`Controls/UixSelectionStyles.cs`) | `nav`, `popover` (popup lists, dropdown / context menus), `menu` (static list menu), `menu.context` (context-menu target area) |
+| `UixNavigationStyles` (`Controls/UixSelectionStyles.cs`) | `nav.item`, `nav.item.selected` (vertical tab / nav list items: vertical `UixTabs`, `UixNavList`, the Mods screen's profile list), `tabs.track`, `tabs.thumb` (pill tabs / segmented), `tabs.indicator` (underline / rail indicator: fill colour) |
+| `UixModalStyles` (`Controls/UixModal.cs`) | `modal.scrim` (fill colour; the modal panel is `card` at elevation 4) |
 | `UixStatusBarStyles` (`Controls/UixStatusBarStyles.cs`) | `statusbar` (window status bar strip: top rule = border colour / width, muted text; ghost buttons on it) |
-| `UixFeedbackStyles` (`Controls/UixFeedbackStyles.cs`) | `badge.{primary,secondary,outline,info,success,warning,danger,count}` (`badge.count` = danger fill: §4.1 deviation), `alert.{info,success,warning,danger}`, `callout.{info,success,warning,danger}`, `chip`, `chip.selected`, `panel` |
-| `UixScrollbarStyles` (`Controls/UixScrollbarStyles.cs`) | `scrollbar.track`, `scrollbar.thumb` |
+| `UixFeedbackStyles` (`Controls/UixFeedbackStyles.cs`) | `badge.{primary,secondary,outline,info,success,warning,danger,count}` (`badge.count` = danger fill: §4.1 deviation), `alert.{info,success,warning,danger}`, `callout.{info,success,warning,danger}`, `chip`, `chip.selected`, `panel`, `tooltip`, `toast`, `progress.track`, `progress.bar.{info,success,warning,danger}`, `skeleton`, `skeleton.shimmer` (fill colour), `divider` (fill colour) |
+| `UixScrollbarStyles` (`Controls/UixScrollbarStyles.cs`) | `scrollbar.track`, `scrollbar.thumb` (every BetterUIX-drawn scrollbar; lanes `FullLane` 14 / `CompactLane` 10) |
 | `UixSlotStyles` (`Controls/UixSlotStyles.cs`) | `slot.tinted` |
 | `UixTradeStyles` (`Controls/UixTradeStyles.cs`) | `slot.tag`, `currency`, `auction.cell`, `auction.cell.selected`, `auction.cell.icon` |
 | `UixChatStyles` (`Controls/UixChatStyles.cs`) | `chat.tab`, `chat.tab.active`, `chat.unread`, `chat.input`, `chat.input.group` |
@@ -837,15 +850,22 @@ restyles that class. Mod classes `{modid}:{name}` via `BetterUixApi.RegisterStyl
 | `UixVanillaControlStyles` (`Controls/UixVanillaControlStyles.cs`) | `toggle`, `toggle.on`, `dropdown`, `dropdown.menu`, `dropdown.option`, `slider.track`, `slider.fill`, `slider.value`, `slider.alarm` |
 | `UixNutritionBarStyles` (`Vanilla/UixNutritionBar.cs`) | `nutrition.{fruit,vegetable,grain,protein,dairy}`, `nutrition.track`, `nutrition.tooltip` |
 | `UixMainMenuStyles` (`Vanilla/UixMainMenu.cs`) | `mainmenu.credits.name`, `mainmenu.credits.heading`, `mainmenu.footer`, `mainmenu.greeting`, `mainmenu.greeting.close`, `mainmenu.bar`, `mainmenu.worldtabs`, `mainmenu.worldtab`, `mainmenu.worldtab.active` |
-| `UixWorldsStyles` (`Vanilla/UixWorldsStyles.cs`) | `worlds.list`, `worlds.row`, `worlds.row.selected`, `worlds.row.error`, `worlds.row.icon`, `worlds.tooltip`, `worlds.empty`, `worlds.scrim` |
+| `UixWorldsStyles` (`Vanilla/UixWorldsStyles.cs`) | `worlds.list`, `worlds.row`, `worlds.row.selected`, `worlds.row.error`, `worlds.row.icon`, `worlds.tooltip`, `worlds.empty`, `worlds.scrim`, `worlds.tab.count`, `worlds.modal.error` |
 | `UixWorldEditStyles` (`Vanilla/UixWorldEditStyles.cs`) | `worldedit.header`, `worldedit.section`, `worldedit.row`, `worldedit.row.disabled`, `worldedit.row.mod`, `worldedit.facts`, `worldedit.playstyle`, `worldedit.playstyle.selected`, `worldedit.playstyle.disabled` |
 | `UixMainMenuSettingsStyles` (`Vanilla/UixMainMenuSettingsStyles.cs`) | none yet (hook exists; menu settings reuse in-game settings classes; add `mmsettings.*` here) |
-| `UixModsScreenStyles` (`Vanilla/UixModsScreenStyles.cs`) | `mods.card`, `mods.card.selected`, `mods.card.off`, `mods.card.error`, `mods.card.icon`, `mods.card.version`, `mods.cardbutton`, `mods.cardbutton.warning`, `mods.cardbutton.disabled`, `mods.profiletab`, `mods.profiletab.viewed`, `mods.profiletab.applied`, `mods.detail`, `mods.empty`, `mods.version.remote`, `mods.updatestatus`, `mods.note` (mod manager layout notes / group label) |
-| `UixBetterModsStyles` (`Vanilla/UixBetterModsStyles.cs`) | `bettermods.scrim`, `bettermods.body`, `bettermods.link`, `bettermods.header`, `bettermods.status`, `bettermods.popup`, `bettermods.browse.row`, `bettermods.browse.logo` |
+| `UixModsScreenStyles` (`Vanilla/UixModsScreenStyles.cs`) | `mods.card`, `mods.card.selected`, `mods.card.off`, `mods.card.error`, `mods.card.icon`, `mods.card.version`, `mods.cardbutton`, `mods.cardbutton.warning`, `mods.cardbutton.disabled`, `mods.profiletab`, `mods.profiletab.viewed`, `mods.profiletab.applied`, `mods.detail`, `mods.empty`, `mods.version.remote`, `mods.updatestatus`, `mods.note` (mod manager layout notes / group label), `mods.card.dim` (veil over a switched-off card) |
+| `UixBetterModsStyles` (`Vanilla/UixBetterModsStyles.cs`) | `bettermods.scrim`, `bettermods.body`, `bettermods.link`, `bettermods.header`, `bettermods.status`, `bettermods.popup`, `bettermods.browse.row`, `bettermods.browse.logo`, `bettermods.dropdown.highlight`, `bettermods.input.focus`, `bettermods.highlight` |
 | `UixLoadingScreenStyles` (`Vanilla/UixLoadingScreen.cs`) | `loading.panel`, `loading.panel.error`, `loading.status`, `loading.logline`, `loading.logline.meta`, `loading.logline.error`, `loading.message`, `loading.title`, `loading.reason` |
 | `UixPauseMenuStyles` (`Vanilla/UixPauseMenu.cs`) | `pause.scrim`, `pause.panel`, `pause.heading`, `pause.status`, `pause.status.ok`, `pause.status.warn`, `pause.body` |
+| `UixWindowPartStyles` (`Vanilla/UixWindowPartStyles.cs`) | `gauge.flame` (Normal low / Active full / Disabled out), `gauge.fuel`, `gauge.liquid` (well under the liquid: the `panel` look), `gauge.liquid.rim` (border-colour rim over the liquid), `gauge.liquid.level`, `gauge.liquid.empty`, `window.grip`, `system.signal`, `system.signal.lit` |
 
-Common reuse: menu/loading/pause buttons `button.ornate.adventure`; loading `scrollbar.*`, `button.ghost`, `mainmenu.bar`;
+Colour-only classes (`divider`, `skeleton.shimmer`, `tabs.indicator`, `modal.scrim`, `gauge.liquid.*`, `system.signal*`,
+`bettermods.dropdown.highlight`) draw their Normal fill colour with the class opacity folded in (`UixFeedbackStyles.FillOf`).
+Playground tagging (audit CL-08): `views/_html.js` builders, `widgets/*` and `ornate.js` tag the core demos;
+`widgets/index.js` `STYLE_TAG_RULES` tags the remaining static markup (badges, alerts, progress, skeleton, panels, cards,
+menus, tabs) and keeps checked / selected state classes in step.
+Common reuse: menu/loading/pause buttons `button.ornate.adventure`; Worlds / world-edit windows `card`, their modals
+`card.raised`; BetterMods dialogs and windows `bettermods.popup`, their dropdowns `dropdown`; loading `scrollbar.*`, `button.ghost`, `mainmenu.bar`;
 pause `switch.checked`; mod manager (`UixModManagerLayout`, mockup `mm-c`) `nav.item*`, `statusbar`, `chip*`, `badge.*`,
 `button.*`, `checkbox*`.
 
@@ -853,19 +873,16 @@ pause `switch.checked`; mod manager (`UixModManagerLayout`, mockup `mm-c`) `nav.
 (`Controls/UixDataStyles.cs`), `UixHotbarStyles` (`Controls/UixHotbarLayout.cs`), `UixNavigationStyles` remainder
 (underline/pill tabs, accordion, pagination), `UixFlatListStyles` (`Vanilla/UixFlatListLayout.cs`), `UixHudPanelStyles`,
 `UixStatbarStyles`, `UixItemTooltipStyles`, `UixKeyHintStyles` (all `Vanilla/UixHudRestyle.cs`), `UixLegacyStyles`
-(`Vanilla/UixLegacyRestyle.cs`). Also classless today: error toast and discovery banner (`UixHudRestyle`), machine gauge
-parts (`UixMachineGaugeElements`), stats-drawer toggle, map-sidebar checkbox, resize grip, title-bar close hover,
-disconnected signal bars, BetterMods dropdown highlight / input focus.
+(`Vanilla/UixLegacyRestyle.cs`). Also classless today: error toast and discovery banner (`UixHudRestyle`), the static
+crafting arrow / progress-arrow head (`UixMachineGaugeElements`, token lerps), stats-drawer toggle, map-sidebar checkbox.
 
-Library looks drawn through helper methods, not registered classes (not overridable by style JSON; same TODO):
-tooltip box (`UixFeedbackStyles.Tooltip`), toast (`UixFeedbackStyles.Toast`), progress track / bar, skeleton and shimmer,
-divider (`UixFeedbackStyles`), popover / static menu / menu surfaces (`UixSelectionStyles.Popover`, `StaticMenu`,
-`RaisedSurface`), context area and selection chip helpers (`UixSelectionStyles`), modal shell and backdrop (`UixModal`),
-spinner (`UixProgress`), item-tooltip card (`UixItemTooltipStyles`, listed above), tabs track / thumb / underline
-(`UixTabs`), accordion frame, pagination stepper, slider range parts (`UixSlider`), hotkey caps / capture well
-(`UixHotkeyInput`), scroll-view thumb (`UixScrollView`). Proposed class names when converted: `tooltip`, `toast`,
-`progress.track`, `progress.bar.{tone}`, `skeleton`, `popover`, `menu`, `menu.item`, `modal.shell`, `modal.scrim`,
-`tabs.*`, `slider.range`, `scrollview.*`.
+Library looks still drawn through helper methods, not registered classes (not overridable by style JSON; same TODO):
+`RaisedSurface` uses outside the registered popover / menu / tabs classes, menu-row highlight (`ItemHighlight`), spinner
+(`UixProgress`), item-tooltip card (`UixItemTooltipStyles`, listed above), underline-tab hover fill, accordion frame,
+pagination stepper, slider range parts (`UixSlider`), hotkey caps / capture well (`UixHotkeyInput`). Proposed class names
+when converted: `menu.item`, `slider.range`, `accordion`, `stepper.*`, `hotkey.cap`. Converted in wave 3 (audit CL-01):
+`tooltip`, `toast`, `progress.*`, `skeleton*`, `divider`, `popover`, `menu`, `menu.context`, `tabs.*`, `modal.scrim`
+(the modal shell is `card`; multi-select chips resolve `chip`; scroll-view thumbs `scrollbar.*`).
 
 ### 13.3 Config (`%APPDATA%/VintagestoryData/ModConfig/`)
 

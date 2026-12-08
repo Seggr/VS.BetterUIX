@@ -60,8 +60,14 @@ public static class UixModManagerLayout
     /// <summary>Gap between the list well and its scrollbar (vanilla <c>ElementStdBounds.VerticalScrollbar</c>).</summary>
     public const double ScrollbarGap = 3;
 
-    /// <summary>The title bar's close button (square).</summary>
-    public const double CloseButtonSize = 22;
+    /// <summary>
+    /// The title bar's close button (square): the compact close of the shared recipe (<c>UixCloseButtonStyles.CompactSize</c> 20,
+    /// was 22; centre unchanged), its hit padded to 24 by <see cref="CloseHitSlop"/> (ST-03, D27).
+    /// </summary>
+    public const double CloseButtonSize = 20;
+
+    /// <summary>Hit slop around the close button: (24 - 20) / 2.</summary>
+    public const float CloseHitSlop = 2f;
 
     /// <summary>One profile in the sidebar list.</summary>
     public const double ProfileItemHeight = 30;

@@ -112,6 +112,12 @@ async function main() {
       await loaded;
       await cdp.evaluate('window.roundtrip.ready');
       const themeName = await cdp.evaluate('window.roundtrip.themeName');
+      if (themeId === THEMES[0]) {
+        // Exporter pick cases (CL-06): theme-independent, checked once.
+        const picks = await cdp.evaluate('window.roundtrip.pickCases()');
+        for (const p of picks) console.log(`pick ${p.ok ? 'PASS' : 'FAIL'}: ${p.name} -> ${p.got}`);
+        if (picks.some((p) => !p.ok)) process.exitCode = 1;
+      }
 
       for (const f of WRITE_FIXTURES ? await cdp.evaluate('window.roundtrip.fixtures()') : []) {
         const rel = `${themeName}/${f.style}.json`;

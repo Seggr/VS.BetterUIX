@@ -176,7 +176,7 @@ public class MainMenuPlaygroundJsSyncTests
     public void WorldsTooltip_MatchesUixWorldsTooltipLayout() => AssertConstBlock(WorldsJs, "WORLDS_TOOLTIP", typeof(UixWorldsTooltipLayout), 4);
 
     [Fact]
-    public void WorldsStyle_MatchesUixWorldsStyles() => AssertConstBlock(WorldsJs, "WORLDS_STYLE", typeof(UixWorldsStyles), 14);
+    public void WorldsStyle_MatchesUixWorldsStyles() => AssertConstBlock(WorldsJs, "WORLDS_STYLE", typeof(UixWorldsStyles), 16);
 
     [Fact]
     public void WorldsSort_MatchesUixWorldSort() => AssertConstBlock(WorldsJs, "WORLDS_SORT", typeof(UixWorldSort), 4);
@@ -361,7 +361,7 @@ public class MainMenuPlaygroundJsSyncTests
 
     /// <summary>MODS_MANAGER = every public numeric const of <see cref="UixModManagerLayout"/> (incl. the derived MinContentWidth).</summary>
     [Fact]
-    public void ModsManager_MatchesUixModManagerLayout() => AssertConstBlock(ModsJs, "MODS_MANAGER", typeof(UixModManagerLayout), 26);
+    public void ModsManager_MatchesUixModManagerLayout() => AssertConstBlock(ModsJs, "MODS_MANAGER", typeof(UixModManagerLayout), 27);
 
     [Fact]
     public void ModsRow_MatchesUixModRowLayout() => AssertConstBlock(ModsJs, "MODS_ROW", typeof(UixModRowLayout), 15);
@@ -449,7 +449,7 @@ public class MainMenuPlaygroundJsSyncTests
 
     /// <summary>BM_STYLE = the 8 PUBLIC float consts of <see cref="UixBetterModsStyles"/> (its 3 private ones are not mirrored).</summary>
     [Fact]
-    public void BmStyle_MatchesUixBetterModsStyles() => AssertConstBlock(BetterModsJs, "BM_STYLE", typeof(UixBetterModsStyles), 8);
+    public void BmStyle_MatchesUixBetterModsStyles() => AssertConstBlock(BetterModsJs, "BM_STYLE", typeof(UixBetterModsStyles), 12);
 
     [Fact]
     public void BmText_MatchesUixBetterModsText()

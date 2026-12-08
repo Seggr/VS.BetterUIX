@@ -448,9 +448,8 @@ internal static partial class ModsCardPatch
             double split = UixModCardLayout.ClickSplit(b.InnerWidth, s);
             if (!__instance.On && !failed)
             {
-                UixVisual card = UixStyleRegistry.Resolve(UixModsScreenStyles.CardOffClass, theme).Normal;
-                UixColor fill = card.FillTo.WithAlpha(1f - UixModsScreenStyles.OffContentAlpha);
-                UixVisual dim = new UixVisual { Radius = card.Radius }.WithFill(fill);
+                // CL-03: the veil is the mods.card.dim class (style documents apply).
+                UixVisual dim = UixStyleRegistry.Resolve(UixModsScreenStyles.CardDimClass, theme).Normal;
                 // SC-03: the inset scales with the GUI scale and is whole device px (R1, R2); the card's own origin stays vanilla's
                 // (int)absX / (int)absY (vanilla blits the cell's textures there).
                 UixRect dimRect = UixModCardLayout.DimRect((int)b.absX, (int)b.absY, (float)b.OuterWidth, (float)b.OuterHeight, (float)split, s);

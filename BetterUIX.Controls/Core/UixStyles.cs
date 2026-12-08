@@ -98,6 +98,13 @@ public static class UixStyleRegistry
     /// <summary>Classes registered through the modder API (<c>BetterUIX.Api.BetterUixApi.RegisterStyle</c>): name to (owner mod id, build).</summary>
     private static readonly Dictionary<string, (string Owner, Func<UixTheme, UixStateStyles> Build)> Retained = new(StringComparer.OrdinalIgnoreCase);
     private static readonly object Gate = new();
+    private static int generation;
+
+    /// <summary>
+    /// Bumped on every change of the registry (register, reset, style-document reload); caches of resolved class styles
+    /// (<see cref="UixElement.ResolveStyles"/>, <see cref="UixVariant"/> results captured elsewhere) compare it to stay current.
+    /// </summary>
+    public static int Generation => System.Threading.Volatile.Read(ref generation);
 
     static UixStyleRegistry()
     {
@@ -110,6 +117,7 @@ public static class UixStyleRegistry
         lock (Gate)
         {
             Variants[name] = variant;
+            generation++;
         }
     }
 
@@ -159,6 +167,7 @@ public static class UixStyleRegistry
         lock (Gate)
         {
             Variants.Clear();
+            generation++;
         }
         RegisterBuiltIns();
         lock (Gate)
@@ -167,6 +176,7 @@ public static class UixStyleRegistry
             {
                 Variants[pair.Key] = new UixVariant(pair.Key, pair.Value.Build);
             }
+            generation++;
         }
     }
 
@@ -183,6 +193,7 @@ public static class UixStyleRegistry
         {
             Retained[name] = (owner, build);
             Variants[name] = new UixVariant(name, build);
+            generation++;
         }
     }
 
@@ -203,6 +214,7 @@ public static class UixStyleRegistry
             {
                 Retained.Remove(name);
                 Variants.Remove(name);
+                generation++;
             }
         }
         return names.Count;
@@ -237,6 +249,7 @@ public static class UixStyleRegistry
             UixOrnatePalette captured = palette;
             Register(UixOrnateButtonStyles.ClassName(captured), _ => UixOrnateButtonStyles.For(captured));
         }
+        Register(UixCloseButtonStyles.ClassName, UixCloseButtonStyles.Close);
         Register(UixCardStyles.DefaultClass, theme => UixCardStyles.Card(theme, raised: false));
         Register(UixCardStyles.RaisedClass, theme => UixCardStyles.Card(theme, raised: true));
         Register(UixFormStyles.InputClass, theme => UixFormStyles.Input(theme, invalid: false));
@@ -249,6 +262,8 @@ public static class UixStyleRegistry
         Register(UixFormStyles.SwitchCheckedClass, theme => UixFormStyles.Switch(theme, isChecked: true));
         Register(UixFormStyles.SliderClass, UixFormStyles.SliderThumb);
         Register(UixFormStyles.LabelClass, UixFormStyles.Label);
+        Register(UixFormStyles.LabelMutedClass, UixFormStyles.LabelMuted);
+        Register(UixFormStyles.LabelDangerClass, UixFormStyles.LabelDanger);
         Register(UixSelectionStyles.NavClass, UixSelectionStyles.Nav);
         Register(UixNavigationStyles.ItemClass, UixNavigationStyles.Item);
         Register(UixNavigationStyles.ItemSelectedClass, UixNavigationStyles.ItemSelected);
@@ -267,6 +282,25 @@ public static class UixStyleRegistry
         Register(UixFeedbackStyles.ChipClass, theme => UixFeedbackStyles.Chip(theme, selected: false));
         Register(UixFeedbackStyles.ChipSelectedClass, theme => UixFeedbackStyles.Chip(theme, selected: true));
         Register(UixFeedbackStyles.PanelClass, UixFeedbackStyles.Panel);
+        // Library helper looks (audit CL-01, wave 3): one-state classes whose defaults are the former helper visuals.
+        Register(UixFeedbackStyles.TooltipClass, theme => UixStateStyles.Uniform(UixFeedbackStyles.Tooltip(theme)));
+        Register(UixFeedbackStyles.ToastClass, theme => UixStateStyles.Uniform(UixFeedbackStyles.Toast(theme)));
+        Register(UixFeedbackStyles.ProgressTrackClass, theme => UixStateStyles.Uniform(UixFeedbackStyles.ProgressTrack(theme)));
+        foreach (UixFeedbackTone tone in Enum.GetValues<UixFeedbackTone>())
+        {
+            UixFeedbackTone captured = tone;
+            Register(UixFeedbackStyles.ProgressBarClass(captured), theme => UixStateStyles.Uniform(UixFeedbackStyles.ProgressBar(theme, captured)));
+        }
+        Register(UixFeedbackStyles.SkeletonClass, theme => UixStateStyles.Uniform(UixFeedbackStyles.Skeleton(theme)));
+        Register(UixFeedbackStyles.ShimmerClass, UixFeedbackStyles.ShimmerStyles);
+        Register(UixFeedbackStyles.DividerClass, UixFeedbackStyles.DividerStyles);
+        Register(UixSelectionStyles.PopoverClass, theme => UixStateStyles.Uniform(UixSelectionStyles.Popover(theme)));
+        Register(UixSelectionStyles.MenuClass, theme => UixStateStyles.Uniform(UixSelectionStyles.StaticMenu(theme)));
+        Register(UixSelectionStyles.ContextAreaClass, theme => UixStateStyles.Uniform(UixSelectionStyles.ContextArea(theme)));
+        Register(UixNavigationStyles.TabsTrackClass, theme => UixStateStyles.Uniform(UixNavigationStyles.Track(theme)));
+        Register(UixNavigationStyles.TabsThumbClass, theme => UixStateStyles.Uniform(UixNavigationStyles.Thumb(theme)));
+        Register(UixNavigationStyles.TabsIndicatorClass, UixNavigationStyles.IndicatorStyles);
+        Register(UixModalStyles.ScrimClass, UixModalStyles.Scrim);
         Register(UixNumberEditor.StepperClass, UixNumberEditor.StepperStyles);
         Register(UixSlotStyles.TintedClass, UixSlotStyles.Tinted);
         Register(UixTradeStyles.SlotTagClass, UixTradeStyles.SlotTag);
@@ -318,5 +352,6 @@ public static class UixStyleRegistry
         UixBetterModsStyles.RegisterBuiltIns();
         UixLoadingScreenStyles.RegisterBuiltIns();
         UixPauseMenuStyles.RegisterBuiltIns();
+        UixWindowPartStyles.RegisterBuiltIns();
     }
 }

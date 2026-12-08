@@ -339,7 +339,9 @@ internal static class BetterModsControls
             Arrow(___api, w, h, theme.Colors.Text, ref ___arrowDownButtonPressed);
             using var surface = new ImageSurface(Format.Argb32, Math.Max(1, (int)b.OuterWidth - w), Math.Max(1, (int)b.OuterHeight));
             using var ctx = new Context(surface);
-            ctx.SetSourceRGBA(1, 1, 1, 0.06);
+            // bettermods.dropdown.highlight (CL-02).
+            UixColor highlight = UixFeedbackStyles.FillOf(UixBetterModsStyles.DropDownHighlightClass, theme);
+            ctx.SetSourceRGBA(highlight.R, highlight.G, highlight.B, highlight.A);
             ctx.Paint();
             ___api.Gui.LoadOrUpdateCairoTexture(surface, true, ref ___highlightTexture);
         }

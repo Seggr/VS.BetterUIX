@@ -1228,15 +1228,25 @@ export function defaultStyleName(el) {
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-/** The element a click on target selects: the nearest BEM block / modifier element (uix-*, no __ part). */
-function pickable(target) {
-  if (!(target instanceof Element)) return null;
-  const stage = document.getElementById('stage');
-  if (!stage?.contains(target) || target.closest('.pg-drawer, .pg-toolbar')) return null;
+/**
+ * The element a click on target selects inside stage: walking up from target, the first node that names a registered
+ * style class (data-uix-style, honoured on any node, including BEM element nodes such as .uix-select__menu or non-uix
+ * markup such as .mm-greeting__close), else the first BEM block / modifier element (uix-*, no __ part). Audit CL-06:
+ * the old walk skipped tagged __ nodes and exported their parent as custom.* or as the wrong class.
+ * Pure (no document lookups) so the dev runner can check it: style-roundtrip.js pickCases().
+ */
+export function pickableIn(target, stage) {
+  if (!(target instanceof Element) || !stage?.contains(target) || target === stage || target.closest('.pg-drawer, .pg-toolbar')) return null;
   for (let n = target; n && n !== stage; n = n.parentElement) {
+    if (n.dataset?.uixStyle) return n;
     if ([...n.classList].some((c) => c.startsWith('uix-') && !c.includes('__'))) return n;
   }
   return target;
+}
+
+/** The element a click on target selects in the playground stage (pickableIn). */
+function pickable(target) {
+  return pickableIn(target, document.getElementById('stage'));
 }
 
 /** store: { getTheme() } */

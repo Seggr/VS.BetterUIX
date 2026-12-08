@@ -27,10 +27,37 @@ public static class UixBetterModsStyles
     public const string BrowseRowClass = "bettermods.browse.row";
     public const string BrowseLogoClass = "bettermods.browse.logo";
 
+    /// <summary>Hover highlight of a BetterMods dropdown's value area (fill), audit CL-02 (was a literal white 6 %).</summary>
+    public const string DropDownHighlightClass = "bettermods.dropdown.highlight";
+
+    /// <summary>
+    /// Focus look of a BetterMods text field (baked over the field): border = focus ring (<see cref="UixFocusRing.Width"/>), fill = a
+    /// faint primary wash, audit CL-02 (was an inline 1.5 px ring).
+    /// </summary>
+    public const string InputFocusClass = "bettermods.input.focus";
+
+    /// <summary>
+    /// Selection highlight BetterMods' own controls read from <c>GuiStyle</c> while the browser composes: fill =
+    /// <c>DialogHighlightColor</c>, text = <c>ActiveButtonTextColor</c>, audit CL-02.
+    /// </summary>
+    public const string HighlightClass = "bettermods.highlight";
+
+    /// <summary>White alpha of the dropdown hover highlight (vanilla's highlight strength).</summary>
+    public const float DropDownHighlightAlpha = 0.06f;
+
+    /// <summary>Primary alpha of the focused field's wash.</summary>
+    public const float InputFocusWashAlpha = 0.06f;
+
+    /// <summary>Primary alpha of the selection highlight; its text is primary lightened <see cref="HighlightTextLighten"/>.</summary>
+    public const float HighlightFillAlpha = 0.25f;
+
+    public const float HighlightTextLighten = 0.3f;
+
     /// <summary>Every class of this feature, in registration order (playground <c>BETTERMODS_STYLE_CLASSES</c>).</summary>
     public static readonly string[] AllClasses =
     {
         ScrimClass, BodyClass, LinkClass, HeaderClass, StatusClass, PopupClass, BrowseRowClass, BrowseLogoClass,
+        DropDownHighlightClass, InputFocusClass, HighlightClass,
     };
 
     // ---------- BM_STYLE (playground mirror) ----------
@@ -79,6 +106,9 @@ public static class UixBetterModsStyles
         UixStyleRegistry.Register(PopupClass, Popup);
         UixStyleRegistry.Register(BrowseRowClass, BrowseRow);
         UixStyleRegistry.Register(BrowseLogoClass, BrowseLogo);
+        UixStyleRegistry.Register(DropDownHighlightClass, DropDownHighlight);
+        UixStyleRegistry.Register(InputFocusClass, InputFocus);
+        UixStyleRegistry.Register(HighlightClass, Highlight);
     }
 
     /// <summary>The frozen parent's backdrop: the theme background at <see cref="ScrimAlpha"/>, square, full window.</summary>
@@ -176,5 +206,29 @@ public static class UixBetterModsStyles
     {
         ArgumentNullException.ThrowIfNull(theme);
         return theme.Colors.Danger.Lighten(ErrorLighten);
+    }
+
+    /// <summary>Dropdown hover highlight: white at <see cref="DropDownHighlightAlpha"/>.</summary>
+    public static UixStateStyles DropDownHighlight(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return UixStateStyles.Uniform(new UixVisual().WithFill(UixColor.White.WithAlpha(DropDownHighlightAlpha)));
+    }
+
+    /// <summary>Focused field: focus-ring border <see cref="UixFocusRing.Width"/>, primary wash at <see cref="InputFocusWashAlpha"/>, radius md.</summary>
+    public static UixStateStyles InputFocus(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        UixColorTokens c = theme.Colors;
+        return UixStateStyles.Uniform(new UixVisual { Radius = theme.Radii.Md, BorderColor = c.FocusRing, BorderWidth = UixFocusRing.Width }
+            .WithFill(c.Primary.MultiplyAlpha(InputFocusWashAlpha)));
+    }
+
+    /// <summary>Selection highlight: primary at <see cref="HighlightFillAlpha"/>, text primary lightened <see cref="HighlightTextLighten"/>.</summary>
+    public static UixStateStyles Highlight(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        UixColorTokens c = theme.Colors;
+        return UixStateStyles.Uniform(new UixVisual { TextColor = c.Primary.Lighten(HighlightTextLighten) }.WithFill(c.Primary.MultiplyAlpha(HighlightFillAlpha)));
     }
 }

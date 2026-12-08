@@ -76,9 +76,9 @@ public class UixProgress : UixElement
         UixTheme theme = runtime.Theme;
         float scale = GuiScale;
         UixRect rect = LayoutRect;
-        runtime.Shapes.Draw((UixFeedbackStyles.ProgressTrack(theme) with { Opacity = visual.Opacity }).ToShapeStyle(rect, theme, scale), ZDepth);
+        runtime.Shapes.Draw((UixFeedbackStyles.ResolvedProgressTrack(theme) with { Opacity = visual.Opacity }).ToShapeStyle(rect, theme, scale), ZDepth);
 
-        UixVisual bar = UixFeedbackStyles.ProgressBar(theme, Tone) with { Opacity = visual.Opacity };
+        UixVisual bar = UixFeedbackStyles.ResolvedProgressBar(theme, Tone) with { Opacity = visual.Opacity };
         if (Indeterminate)
         {
             time += Math.Max(0f, deltaTime);
@@ -272,7 +272,7 @@ public class UixSkeleton : UixElement
         UixTheme theme = runtime.Theme;
         float scale = GuiScale;
         UixRect rect = LayoutRect;
-        UixVisual block = UixFeedbackStyles.Skeleton(theme) with { Opacity = visual.Opacity };
+        UixVisual block = UixFeedbackStyles.ResolvedSkeleton(theme) with { Opacity = visual.Opacity };
         if (Circle)
         {
             block = block with { Radius = theme.Radii.Full };
@@ -281,7 +281,7 @@ public class UixSkeleton : UixElement
 
         time += Math.Max(0f, deltaTime);
         (float start, float end) = UixProgressLogic.ShimmerBand(time);
-        UixColor shimmer = UixFeedbackStyles.Shimmer(theme.Colors);
+        UixColor shimmer = UixFeedbackStyles.ShimmerColor(theme);
         if (Circle)
         {
             // Peak where the band's centre crosses the circle's centre.

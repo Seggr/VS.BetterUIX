@@ -23,8 +23,11 @@ public static class UixMenuMetrics
     /// <summary>Popup list max height (.uix-listbox max-height); taller lists scroll.</summary>
     public const float PopupMaxHeight = 280f;
 
-    /// <summary>Width of a scrolling list's scrollbar thumb.</summary>
+    /// <summary>Width of a scrolling list's scrollbar thumb (compact set, STYLE-GUIDE 10.4).</summary>
     public const float ScrollbarWidth = 4f;
+
+    /// <summary>Gap between the thumb and the popup's inner border edge (was a literal 2; same as <c>UixScrollView.EdgeInset</c>).</summary>
+    public const float ScrollbarInset = 2f;
 
     /// <summary>Static list menu width (.uix-menu--static).</summary>
     public const float StaticWidth = 260f;
@@ -87,6 +90,15 @@ public static class UixSelectionStyles
 {
     /// <summary>Generic class of the navigation / selection controls: text colour, disabled fades to 50%.</summary>
     public const string NavClass = "nav";
+
+    /// <summary>Popup list / dropdown / context menu box (<see cref="Popover"/>), audit CL-01.</summary>
+    public const string PopoverClass = "popover";
+
+    /// <summary>Static list menu box (<see cref="StaticMenu"/>), audit CL-01.</summary>
+    public const string MenuClass = "menu";
+
+    /// <summary>Context-menu target area (<see cref="ContextArea"/>), audit CL-01.</summary>
+    public const string ContextAreaClass = "menu.context";
 
     /// <summary>Elevation of floating layers (popups, dropdown and context menus).</summary>
     public const float PopoverElevation = 3f;
@@ -179,6 +191,17 @@ public static class UixSelectionStyles
             Radius = theme.Radii.Md,
         }.WithFill(c.SurfaceRaised.WithAlpha(c.SurfaceRaised.A * 0.15f));
     }
+    /// <summary>The popup box as drawn: <see cref="PopoverClass"/> (Normal; style documents apply).</summary>
+    public static UixVisual ResolvedPopover(UixTheme theme) => UixStyleRegistry.Resolve(PopoverClass, theme).Normal;
+
+    /// <summary>The static menu box as drawn: <see cref="MenuClass"/> (Normal).</summary>
+    public static UixVisual ResolvedStaticMenu(UixTheme theme) => UixStyleRegistry.Resolve(MenuClass, theme).Normal;
+
+    /// <summary>The context-menu target area as drawn: <see cref="ContextAreaClass"/> (Normal).</summary>
+    public static UixVisual ResolvedContextArea(UixTheme theme) => UixStyleRegistry.Resolve(ContextAreaClass, theme).Normal;
+
+    /// <summary>A multi-select chip body as drawn: the registered <c>chip</c> class (Normal), shared with <see cref="UixFeedbackStyles.Chip(UixTheme, bool)"/>.</summary>
+    public static UixVisual ResolvedChip(UixTheme theme) => UixStyleRegistry.Resolve(UixFeedbackStyles.ChipClass, theme).Normal;
 }
 
 /// <summary>Tab list look (playground .uix-tabs variants).</summary>
@@ -197,6 +220,31 @@ public enum UixTabsVariant
 /// <summary>Pure geometry and colours of tabs, segmented control, accordion, pagination and stepper (unscaled px).</summary>
 public static class UixNavigationStyles
 {
+    /// <summary>Pill tabs / segmented control track box (<see cref="Track"/>), audit CL-01.</summary>
+    public const string TabsTrackClass = "tabs.track";
+
+    /// <summary>Pill tabs / segmented control sliding thumb (<see cref="Thumb"/>), audit CL-01.</summary>
+    public const string TabsThumbClass = "tabs.thumb";
+
+    /// <summary>Underline tabs' sliding underline and vertical tabs' rail indicator: the class's fill colour (primary), audit CL-01.</summary>
+    public const string TabsIndicatorClass = "tabs.indicator";
+
+    /// <summary>Default <c>tabs.indicator</c>: fill primary.</summary>
+    public static UixStateStyles IndicatorStyles(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return UixStateStyles.Uniform(new UixVisual().WithFill(theme.Colors.Primary));
+    }
+
+    /// <summary>The track as drawn: <see cref="TabsTrackClass"/> (Normal; style documents apply).</summary>
+    public static UixVisual ResolvedTrack(UixTheme theme) => UixStyleRegistry.Resolve(TabsTrackClass, theme).Normal;
+
+    /// <summary>The thumb as drawn: <see cref="TabsThumbClass"/> (Normal).</summary>
+    public static UixVisual ResolvedThumb(UixTheme theme) => UixStyleRegistry.Resolve(TabsThumbClass, theme).Normal;
+
+    /// <summary>The indicator colour as drawn: <see cref="TabsIndicatorClass"/> fill.</summary>
+    public static UixColor IndicatorColor(UixTheme theme) => UixFeedbackStyles.FillOf(TabsIndicatorClass, theme);
+
     /// <summary>Underline / rail indicator thickness.</summary>
     public const float IndicatorThickness = 2f;
 

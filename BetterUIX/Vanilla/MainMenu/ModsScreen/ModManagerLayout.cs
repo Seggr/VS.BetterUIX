@@ -433,6 +433,12 @@ internal static class ModManagerLayout
         composer.AddUixButton("", () => MainMenuUi.GoHome(manager2), B(frame.Close), UixButtonVariant.Ghost, UixButtonSize.Sm, key: CloseKey,
             icon: UixIcon.Close);
         ReParentLast(composer, content, CloseKey);
+        if (composer.GetElement(CloseKey) is UixButton closeButton)
+        {
+            // The shared close recipe (CO-01) and its padded hit (ST-03, D27).
+            closeButton.StyleClass = UixCloseButtonStyles.ClassName;
+            closeButton.HitSlop = UixModManagerLayout.CloseHitSlop;
+        }
         composer.AddUixTooltipForLast(T("modsscreen-close", "Close (Escape)"));
 
         int profileCount = plan.ProfileNames.Length;

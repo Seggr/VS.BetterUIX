@@ -215,6 +215,11 @@ function card(m, width) {
     + `<div class="uix-mods-card__bottom" style="${px(L.buttonRow)}"><span class="uix-mods-card__flags">${flags}</span><span class="uix-mods-card__buttons">${buttons}</span></div>`
     // UixModCardLayout.Switch: MODS_CARD.switchScale (75 %) of the 36 px base square, right-aligned in the on/off column.
     + `<div class="uix-mods-card__switch" style="${px(L.switchSquare)}">${sw}</div>`
+    // Off: the mods.card.dim veil over the content half (UixModCardLayout.DimRect: inset MODS_CARD.dimInset, right edge at
+    // clickSplit), like ModsCardPatch draws it; the switch column stays full strength.
+    + (style === 'mods.card.off'
+      ? `<span class="uix-mods-card__dim" data-uix-style="mods.card.dim" aria-hidden="true" style="left:${MODS_CARD.dimInset}px;top:${MODS_CARD.dimInset}px;width:${Math.max(0, L.clickSplit - MODS_CARD.dimInset)}px;bottom:${MODS_CARD.dimInset}px"></span>`
+      : '')
     + '</div>';
 }
 
@@ -274,7 +279,7 @@ function modsWindow(win) {
   const close = I.closeIconRect(win.w);
   const title = `<div class="uix-iface-titlebar" style="width:${win.w}px;height:${I.DIALOG_SHELL.titleBarHeight}px">`
     + `<span class="uix-iface-titlebar__title" style="left:${I.TITLE_BAR.titlePaddingLeft}px;height:${I.DIALOG_SHELL.titleBarHeight - 1}px;line-height:${I.DIALOG_SHELL.titleBarHeight - 1}px">Mods</span>`
-    + `<button type="button" class="uix-iface-titlebar__close" style="${px(close)}" aria-label="Close (Escape)" title="Close (Escape): back to the home screen" data-mods-close>${icon('x', { size: 14 })}</button></div>`;
+    + `<button type="button" class="uix-iface-titlebar__close" data-uix-style="button.close" style="${px(I.closeButtonRect(close))}" aria-label="Close (Escape)" title="Close (Escape): back to the home screen" data-mods-close>${icon('x', { size: 14 })}</button></div>`;
   const header = `<div class="uix-mods-header" style="${px(L.header)}"><b class="uix-mods-heading">${MODS_TEXT.heading}</b>`
     + `<span class="uix-mods-status" data-tone="${status.tone}" data-uix-style="mods.updatestatus" title="${esc(status.text)}">${esc(status.text)}</span>`
     + btn(status.button, { variant: status.button === 'Update all' ? 'primary' : 'outline', size: 'sm', attrs: `data-uix-style="${status.button === 'Update all' ? 'button.primary' : 'button.outline'}" data-mods-action="${status.button}"` })
@@ -557,4 +562,5 @@ export const MODS_STYLE_CLASSES = [
   'mods.card', 'mods.card.selected', 'mods.card.off', 'mods.card.error', 'mods.card.icon', 'mods.card.version',
   'mods.cardbutton', 'mods.cardbutton.warning', 'mods.cardbutton.disabled', 'mods.profiletab', 'mods.profiletab.viewed',
   'mods.profiletab.applied', 'mods.detail', 'mods.empty', 'mods.version.remote', 'mods.updatestatus', 'mods.note',
+  'mods.card.dim',
 ];

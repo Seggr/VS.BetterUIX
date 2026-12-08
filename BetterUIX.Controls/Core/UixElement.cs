@@ -37,6 +37,7 @@ public abstract class UixElement : GuiElement
     private UixTheme? cachedTheme;
     private UixStateStyles? cachedStyles;
     private int styleVersion;
+    private int cachedRegistryGeneration = -1;
     private int cachedStyleVersion = -1;
     private bool visible = true;
     private float opacityMultiplier = 1f;
@@ -60,6 +61,12 @@ public abstract class UixElement : GuiElement
             InvalidateStyles();
         }
     }
+
+    /// <summary>
+    /// Unscaled hit slop on every side (STYLE-GUIDE 7.4, App. A D27): the effective hit area is the bounds grown by this margin,
+    /// never smaller than drawn. 0 (default) = hit = bounds. The slop must not overlap a neighbour's hit area.
+    /// </summary>
+    public float HitSlop { get; set; }
 
     /// <summary>Inline style override applied after the class (like a style attribute).</summary>
     public Func<UixStateStyles, UixStateStyles>? StyleOverride
@@ -176,11 +183,14 @@ public abstract class UixElement : GuiElement
     /// </summary>
     protected virtual UixStateStyles BuildStyles(UixTheme theme) => UixStyleRegistry.Resolve(styleClass, theme);
 
-    /// <summary>The resolved per-state styles for a theme (cached per theme and style version).</summary>
+    /// <summary>The resolved per-state styles for a theme (cached per theme, style version and registry generation).</summary>
     public UixStateStyles ResolveStyles(UixTheme theme)
     {
         ArgumentNullException.ThrowIfNull(theme);
-        if (cachedStyles is null || !ReferenceEquals(theme, cachedTheme) || cachedStyleVersion != styleVersion)
+        // The registry generation: a re-registered class (style document reload, ResetToBuiltIns, modder API) restyles live elements.
+        int registryGeneration = UixStyleRegistry.Generation;
+        if (cachedStyles is null || !ReferenceEquals(theme, cachedTheme) || cachedStyleVersion != styleVersion
+            || cachedRegistryGeneration != registryGeneration)
         {
             UixStateStyles styles = BuildStyles(theme);
             if (styleOverride is not null)
@@ -190,6 +200,7 @@ public abstract class UixElement : GuiElement
             cachedStyles = styles;
             cachedTheme = theme;
             cachedStyleVersion = styleVersion;
+            cachedRegistryGeneration = registryGeneration;
         }
         return cachedStyles;
     }
@@ -348,6 +359,17 @@ public abstract class UixElement : GuiElement
         if (base.IsPositionInside(posX, posY))
         {
             return true;
+        }
+        if (HitSlop > 0f)
+        {
+            // D27 / STYLE-GUIDE 7.4: an invisible margin around a small control (compact close button); the owner keeps it clear
+            // of neighbouring hit areas.
+            double slop = HitSlop * GuiScale;
+            if (posX >= Bounds.absX - slop && posX < Bounds.absX + Bounds.OuterWidth + slop
+                && posY >= Bounds.absY - slop && posY < Bounds.absY + Bounds.OuterHeight + slop)
+            {
+                return true;
+            }
         }
         float dy = visual is null ? 0f : visual.Value.OffsetPx(GuiScale);
         return dy != 0f && posX >= Bounds.absX && posX < Bounds.absX + Bounds.OuterWidth

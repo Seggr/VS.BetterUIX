@@ -1,4 +1,5 @@
 using System;
+using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Rendering;
 
 namespace BetterUIX.Controls.Vanilla;
@@ -93,7 +94,7 @@ public static class UixHandbookLayout
     public const float ScrollbarGap = 4f;
 
     /// <summary>Width of the scrollbar lane.</summary>
-    public const float ScrollbarWidth = 14f;
+    public const float ScrollbarWidth = UixScrollbarStyles.FullLane; // named full lane (D24)
 
     /// <summary>Gap between the main area and the button row.</summary>
     public const float ButtonRowGap = 10f;

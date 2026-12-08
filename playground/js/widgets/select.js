@@ -85,6 +85,7 @@ export function initSelect(root) {
     if (close || trigger.disabled) return;
     const list = document.createElement('div');
     list.className = 'uix-popover uix-listbox uix-menu';
+    list.dataset.uixStyle = 'popover'; // UixSelectionStyles.PopoverClass (CL-01 / CL-08)
     list.setAttribute('role', 'listbox');
     list.tabIndex = -1;
     list.id = nextId('listbox');
@@ -134,7 +135,7 @@ export function initMultiSelect(root) {
 
   const render = () => {
     chips.innerHTML = options.filter((o) => selected.has(o.value)).map((o) => `
-      <span class="uix-chip uix-chip--sm" data-value="${o.value}">${o.label}
+      <span class="uix-chip uix-chip--sm" data-uix-style="chip" data-value="${o.value}">${o.label}
         <span class="uix-chip__remove" role="button" tabindex="0" aria-label="Remove ${o.label}">${icon('x', { size: 12, stroke: 2.5 })}</span>
       </span>`).join('');
     list?.querySelectorAll('[role=option]').forEach((n) => n.setAttribute('aria-selected', String(selected.has(n.dataset.value))));
@@ -167,6 +168,7 @@ export function initMultiSelect(root) {
     if (close) return;
     list = document.createElement('div');
     list.className = 'uix-popover uix-listbox uix-menu';
+    list.dataset.uixStyle = 'popover'; // UixSelectionStyles.PopoverClass (CL-01 / CL-08)
     list.setAttribute('role', 'listbox');
     list.setAttribute('aria-multiselectable', 'true');
     list.tabIndex = -1;
@@ -198,6 +200,7 @@ export function initMultiSelect(root) {
 function openMenu(tpl, anchor, placement, reportTo) {
   const menu = document.createElement('div');
   menu.className = 'uix-popover uix-menu';
+  menu.dataset.uixStyle = 'popover'; // UixSelectionStyles.PopoverClass (CL-01 / CL-08)
   menu.setAttribute('role', 'menu');
   menu.appendChild(tpl.content.cloneNode(true));
   menu.querySelectorAll('.uix-menu__item').forEach((n) => {
@@ -276,6 +279,7 @@ export function initPopover(btn) {
     if (close) { close('toggle'); return; }
     const pop = document.createElement('div');
     pop.className = 'uix-popover uix-popover--content';
+    pop.dataset.uixStyle = 'popover';
     pop.setAttribute('role', 'dialog');
     pop.innerHTML = '<span class="uix-popover__arrow"></span>';
     pop.appendChild(tpl.content.cloneNode(true));

@@ -273,7 +273,7 @@ function titleBarHtml(w) {
   const D = I.DIALOG_SHELL;
   return `<div class="uix-iface-titlebar" style="width:${w}px;height:${D.titleBarHeight}px">`
     + `<span class="uix-iface-titlebar__title" style="left:${I.TITLE_BAR.titlePaddingLeft}px;height:${D.titleBarHeight - 1}px;line-height:${D.titleBarHeight - 1}px">${T.window}</span>`
-    + `<button type="button" class="uix-iface-titlebar__close" style="${px(close)}" aria-label="Close (back to the home screen)" title="Close: back to the home screen (Escape goes back one level)" data-we-act="close">${icon('x', { size: 14 })}</button></div>`;
+    + `<button type="button" class="uix-iface-titlebar__close" data-uix-style="button.close" style="${px(I.closeButtonRect(close))}" aria-label="Close (back to the home screen)" title="Close: back to the home screen (Escape goes back one level)" data-we-act="close">${icon('x', { size: 14 })}</button></div>`;
 }
 
 /** Header row in the tab-strip slot: back (= Escape, one level up), the screen title, the context (world / playstyle). */
@@ -303,7 +303,7 @@ const M = W.WORLDS_MODAL;
 const spacer = '<span class="uix-we-modal__spacer"></span>';
 
 function modalShell(title, width, body, buttons, iconHtml = '') {
-  return `<div class="uix-we-modal" role="dialog" aria-modal="true" aria-label="${esc(title)}" data-uix-style="dialog" style="width:${width}px;padding:${M.padding}px;gap:${M.rowGap}px">`
+  return `<div class="uix-we-modal" role="dialog" aria-modal="true" aria-label="${esc(title)}" data-uix-style="card.raised" style="width:${width}px;padding:${M.padding}px;gap:${M.rowGap}px">`
     + `<b class="uix-we-modal__title">${iconHtml}${esc(title)}</b>${body}<div class="uix-we-modal__buttons">${buttons}</div></div>`;
 }
 
@@ -493,7 +493,7 @@ function customizeScreen(st, shell, close = null) {
       const dim = searching && (key === 'world' || n === 0);
       return `<button type="button" class="uix-tab uix-tab--vertical${dim ? ' is-empty' : ''}" role="tab" aria-selected="${sel}" data-we-page="${i}"${lk ? ` title="${lk} of ${count(key)} locked in an existing world"` : ''}>${ico(ic, 15)}<span class="uix-we-nav__name" title="${esc(name)}">${esc(name)}</span><span class="uix-tab__count">${searching && key === 'world' ? '' : n}</span></button>`;
     }).join('') + '</div></div>';
-  const note = cz.isNew ? '' : `<div class="uix-alert uix-we-note" role="status" data-uix-style="alert" style="${px(g.note)}">${icon('info')}<p class="uix-alert__title">${esc(T.disabledNote)}</p></div>`;
+  const note = cz.isNew ? '' : `<div class="uix-alert uix-we-note" role="status" data-uix-style="alert.info" style="${px(g.note)}">${icon('info')}<p class="uix-alert__title">${esc(T.disabledNote)}</p></div>`;
   const ps = playstyleOf(cz.playstyle);
   const unsaved = czDirty(cz) ? badge('warning', 'Unsaved changes', 'Apply keeps them; Cancel / Escape asks first') : '';
   const context = unsaved + (cz.isNew ? `<span class="uix-we-ellipsis">New world · ${esc(ps.title)}</span>` : `${glyph('lock', 12)}<span class="uix-we-ellipsis">${esc(st.modify.name)} · existing world</span>`);
@@ -607,7 +607,7 @@ function windowHtml(st, w, h) {
     : st.screen === 'customize' ? customizeScreen(st, shell) : st.screen === 'newworld' ? newWorldScreen(st, shell) : st.screen === 'worlds' ? worldsStub(st, shell) : modifyScreen(st, shell);
   const modal = modalHtml(st);
   const label = { modify: T.modify, customize: T.customize, newworld: T.newWorld, worlds: 'Worlds' }[st.screen];
-  return `<div class="uix-iface-window uix-we" data-uix-style="window" data-we="${st.id}" data-w="${w}" data-h="${h}" tabindex="-1" aria-label="Worlds window: ${esc(label)}" style="width:${w}px;height:${h}px;${styleVars()}">`
+  return `<div class="uix-iface-window uix-we" data-uix-style="card" data-we="${st.id}" data-w="${w}" data-h="${h}" tabindex="-1" aria-label="Worlds window: ${esc(label)}" style="width:${w}px;height:${h}px;${styleVars()}">`
     + titleBarHtml(w) + `<div class="uix-we-layer">${screen}</div>`
     + (modal ? `<div class="uix-we-scrim" data-uix-style="worlds.scrim" style="left:0;top:${D.titleBarHeight}px;width:${w}px;height:${h - D.titleBarHeight}px">${modal}</div>` : '')
     + '<div class="uix-we-tip" data-uix-style="worlds.tooltip" data-we-tip hidden></div></div>';

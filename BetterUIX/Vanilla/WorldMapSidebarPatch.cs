@@ -784,7 +784,7 @@ internal sealed class UixMapLayerSidebar : GuiElementVerticalTabs
         {
             float top = y0 + (float)(UixMapSidebarLayout.RowsHeight(tabs.Length, false) * scale);
             float line = UixPixel.Line(1f, scale);
-            runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(x0 + pad, top, width - 2f * pad, line), UixFeedbackStyles.Divider(c), 0f), PanelZ);
+            runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(x0 + pad, top, width - 2f * pad, line), UixFeedbackStyles.DividerColor(theme), 0f), PanelZ);
             extrasTitleText.Render(x0 + pad, top + (float)UixMapSidebarLayout.SectionGap * scale, c.TextMuted, PanelZ);
         }
     }

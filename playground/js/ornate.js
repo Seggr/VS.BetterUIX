@@ -231,7 +231,9 @@ export function smallCapsHtml(text) {
 export function ornateBtn(label, { palette = 'adventure', custom = null, size = 'md', disabled = false, cls = '', attrs = '' } = {}) {
   const paletteClass = custom ? 'uix-btn--ornate-custom' : `uix-btn--ornate-${palette}`;
   const style = `--orn-sc:${ORNATE_SMALL_CAPS_SCALE}${custom ? `;${ornatePaletteVars(custom)}` : ''}`;
-  return `<button type="button" class="uix-btn--ornate ${paletteClass} ${cls}" data-size="${size}" style="${style}" ${disabled ? 'disabled' : ''} ${attrs}>`
+  // CL-08: the registered class button.ornate.{palette} (UixOrnateButtonStyles.ClassName); custom palettes have none.
+  const tag = custom || attrs.includes('data-uix-style') ? '' : ` data-uix-style="button.ornate.${palette}"`;
+  return `<button type="button" class="uix-btn--ornate ${paletteClass} ${cls}"${tag} data-size="${size}" style="${style}" ${disabled ? 'disabled' : ''} ${attrs}>`
     + '<span class="uix-ornate__rim"></span><span class="uix-ornate__panel"></span><span class="uix-ornate__line"></span>'
     + '<span class="uix-ornate__gem uix-ornate__gem--top"></span><span class="uix-ornate__gem uix-ornate__gem--bottom"></span>'
     + `<span class="uix-ornate__label">${smallCapsHtml(label)}</span></button>`;

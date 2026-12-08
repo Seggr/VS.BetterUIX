@@ -42,6 +42,19 @@ public static class UixFeedbackStyles
     public const string ChipSelectedClass = "chip.selected";
     public const string PanelClass = "panel";
 
+    // Helper looks registered as classes (audit CL-01, wave 3): the builders below are the defaults, draw code resolves the
+    // class (Resolved* / *Color accessors) so a style document can restyle the look by name.
+    public const string TooltipClass = "tooltip";
+    public const string ToastClass = "toast";
+    public const string ProgressTrackClass = "progress.track";
+    public const string SkeletonClass = "skeleton";
+
+    /// <summary>Skeleton shimmer highlight: the class's fill colour is the moving highlight.</summary>
+    public const string ShimmerClass = "skeleton.shimmer";
+
+    /// <summary>Divider hairline of panels, alerts, modal and window title bars: the class's fill colour.</summary>
+    public const string DividerClass = "divider";
+
     // Badge.
     public const float BadgeHeight = 22f;
     public const float CountBadgeHeight = 18f;
@@ -86,6 +99,40 @@ public static class UixFeedbackStyles
 
     public static string AlertClass(UixFeedbackTone tone, bool callout)
         => (callout ? "callout." : "alert.") + tone.ToString().ToLowerInvariant();
+
+    /// <summary>Progress bar class names, indexed by <see cref="UixFeedbackTone"/> (no allocation on draw paths).</summary>
+    private static readonly string[] ProgressBarClasses = BuildProgressBarClasses();
+
+    /// <summary>Progress bar class of a tone: <c>progress.bar.{info,success,warning,danger}</c> (cached string per tone).</summary>
+    public static string ProgressBarClass(UixFeedbackTone tone)
+    {
+        int i = (int)tone;
+        return (uint)i < (uint)ProgressBarClasses.Length ? ProgressBarClasses[i] : "progress.bar." + tone.ToString().ToLowerInvariant();
+    }
+
+    private static string[] BuildProgressBarClasses()
+    {
+        UixFeedbackTone[] tones = Enum.GetValues<UixFeedbackTone>();
+        int max = 0;
+        foreach (UixFeedbackTone t in tones)
+        {
+            max = Math.Max(max, (int)t);
+        }
+        var names = new string[max + 1];
+        foreach (UixFeedbackTone t in tones)
+        {
+            names[(int)t] = "progress.bar." + t.ToString().ToLowerInvariant();
+        }
+        return names;
+    }
+
+    /// <summary>The CL-01 helper-look classes, in registration order (progress bars once per tone).</summary>
+    public static readonly string[] HelperClasses =
+    {
+        TooltipClass, ToastClass, ProgressTrackClass,
+        "progress.bar.info", "progress.bar.success", "progress.bar.warning", "progress.bar.danger",
+        SkeletonClass, ShimmerClass, DividerClass,
+    };
 
     public static float ChipHeight(UixChipSize size) => size == UixChipSize.Sm ? 22f : 26f;
 
@@ -268,5 +315,50 @@ public static class UixFeedbackStyles
     {
         ArgumentNullException.ThrowIfNull(c);
         return Fade(c.Border, 0.7f);
+    }
+
+    // --- Registered helper looks (CL-01). Default builders above; these resolve the class (style documents apply). ---
+
+    /// <summary>Default <c>skeleton.shimmer</c>: fill = <see cref="Shimmer"/>.</summary>
+    public static UixStateStyles ShimmerStyles(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return UixStateStyles.Uniform(new UixVisual().WithFill(Shimmer(theme.Colors)));
+    }
+
+    /// <summary>Default <c>divider</c>: fill = <see cref="Divider"/>.</summary>
+    public static UixStateStyles DividerStyles(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return UixStateStyles.Uniform(new UixVisual().WithFill(Divider(theme.Colors)));
+    }
+
+    /// <summary>The tooltip box as drawn: <see cref="TooltipClass"/> (Normal).</summary>
+    public static UixVisual ResolvedTooltip(UixTheme theme) => UixStyleRegistry.Resolve(TooltipClass, theme).Normal;
+
+    /// <summary>The toast box as drawn: <see cref="ToastClass"/> (Normal).</summary>
+    public static UixVisual ResolvedToast(UixTheme theme) => UixStyleRegistry.Resolve(ToastClass, theme).Normal;
+
+    /// <summary>The progress track as drawn: <see cref="ProgressTrackClass"/> (Normal).</summary>
+    public static UixVisual ResolvedProgressTrack(UixTheme theme) => UixStyleRegistry.Resolve(ProgressTrackClass, theme).Normal;
+
+    /// <summary>The progress bar of a tone as drawn: <see cref="ProgressBarClass"/> (Normal).</summary>
+    public static UixVisual ResolvedProgressBar(UixTheme theme, UixFeedbackTone tone) => UixStyleRegistry.Resolve(ProgressBarClass(tone), theme).Normal;
+
+    /// <summary>The skeleton block as drawn: <see cref="SkeletonClass"/> (Normal).</summary>
+    public static UixVisual ResolvedSkeleton(UixTheme theme) => UixStyleRegistry.Resolve(SkeletonClass, theme).Normal;
+
+    /// <summary>The shimmer highlight colour as drawn: <see cref="ShimmerClass"/> fill (alpha times the class opacity).</summary>
+    public static UixColor ShimmerColor(UixTheme theme) => FillOf(ShimmerClass, theme);
+
+    /// <summary>The divider colour as drawn: <see cref="DividerClass"/> fill (alpha times the class opacity).</summary>
+    public static UixColor DividerColor(UixTheme theme) => FillOf(DividerClass, theme);
+
+    /// <summary>A colour-only class's colour: Normal <c>FillFrom</c> with the class opacity folded into its alpha.</summary>
+    public static UixColor FillOf(string cls, UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        UixVisual v = UixStyleRegistry.Resolve(cls, theme).Normal;
+        return v.FillFrom.MultiplyAlpha(Math.Clamp(v.Opacity, 0f, 1f));
     }
 }

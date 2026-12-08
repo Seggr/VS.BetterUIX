@@ -27,6 +27,7 @@ export function initSlider(el) {
   const thumbs = values.map((_, i) => {
     const t = document.createElement('div');
     t.className = 'uix-slider__thumb';
+    t.dataset.uixStyle = 'slider'; // UixFormStyles.SliderClass (the thumb), CL-08
     t.setAttribute('role', 'slider');
     t.setAttribute('aria-label', labels[i] ?? 'Value');
     t.setAttribute('aria-valuemin', String(min));
@@ -182,9 +183,10 @@ export function initCheckAll(box, root) {
     const n = c.filter((x) => x.checked).length;
     box.checked = n === c.length;
     box.indeterminate = n > 0 && n < c.length;
+    syncCheckStyles(box, root); // checked set from code fires no change event: keep checkbox / checkbox.checked in step (CL-08)
   };
   box.addEventListener('change', () => {
-    children().forEach((x) => { x.checked = box.checked; });
+    children().forEach((x) => { x.checked = box.checked; syncCheckStyles(x, root); });
     sync();
   });
   root.addEventListener('change', (e) => { if (e.target.name === box.dataset.controls) sync(); });
@@ -227,6 +229,7 @@ export function initSegmented(seg) {
   if (!seg.querySelector('.uix-segmented__thumb')) {
     const thumb = document.createElement('span');
     thumb.className = 'uix-segmented__thumb';
+    thumb.dataset.uixStyle = 'tabs.thumb'; // UixNavigationStyles.TabsThumbClass (CL-01 / CL-08)
     seg.prepend(thumb);
   }
   const select = (i, focus) => {
@@ -266,7 +269,26 @@ export function initChips(root) {
       return;
     }
     const chip = e.target.closest('button.uix-chip[aria-pressed]');
-    if (chip && root.contains(chip)) chip.setAttribute('aria-pressed', String(chip.getAttribute('aria-pressed') !== 'true'));
+    if (chip && root.contains(chip)) {
+      const on = chip.getAttribute('aria-pressed') !== 'true';
+      chip.setAttribute('aria-pressed', String(on));
+      // chip / chip.selected follow the pressed state (CL-08).
+      if (chip.dataset.uixStyle === 'chip' || chip.dataset.uixStyle === 'chip.selected') chip.dataset.uixStyle = on ? 'chip.selected' : 'chip';
+    }
   });
 }
 
+const CHECK_KINDS = [['uix-checkbox', 'checkbox'], ['uix-radio', 'radio'], ['uix-switch', 'switch']];
+
+/** Re-tags a changed checkbox / radio / switch (and, for radios, its group) with checkbox / checkbox.checked etc. */
+export function syncCheckStyles(target, root) {
+  if (!(target instanceof HTMLInputElement)) return;
+  const kind = CHECK_KINDS.find(([cls]) => target.classList.contains(cls))?.[1];
+  if (!kind) return;
+  const group = target.type === 'radio' && target.name
+    ? [...root.querySelectorAll(`input[type=radio][name="${CSS.escape(target.name)}"]`)]
+    : [target];
+  for (const el of group) {
+    if (el.dataset.uixStyle === kind || el.dataset.uixStyle === `${kind}.checked`) el.dataset.uixStyle = el.checked ? `${kind}.checked` : kind;
+  }
+}

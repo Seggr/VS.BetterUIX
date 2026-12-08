@@ -247,7 +247,7 @@ public abstract class UixToggle : UixElement
         }
         if (!descriptionText.IsEmpty)
         {
-            descriptionText.Render(x, y, runtime.Theme.Colors.TextMuted.MultiplyAlpha(visual.Opacity), ZDepth);
+            descriptionText.Render(x, y, UixFormStyles.MutedTextColor(runtime.Theme).MultiplyAlpha(visual.Opacity), ZDepth); // label.muted (CL-04)
         }
     }
 

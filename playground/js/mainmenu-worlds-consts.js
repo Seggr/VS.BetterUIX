@@ -119,6 +119,8 @@ export const WORLDS_STYLE = {
   tooltipFillAlpha: 0.97,
   dimTextAlpha: 0.6,
   scrimAlpha: 0.55,
+  tabCountFillAlpha: 0.8,
+  modalErrorLighten: 0.15,
 };
 
 /** Sort orders of the world list. lastPlayed (newest first) is vanilla's LoadSaveGames order and the default. */

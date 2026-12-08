@@ -17,7 +17,8 @@ import * as C from '../js/color.js';
 import { BUILTIN_DEFAULT, applyTheme, buttonStyles, cardStyles, parseTheme } from '../js/theme.js';
 import { PRESETS } from '../js/presets.js';
 import {
-  STYLE_FIELDS, STYLE_KEYS, STYLE_STATES, evalColorExpression, exportElementStyle, serializeStyleDocument, specToCss,
+  STYLE_FIELDS, STYLE_KEYS, STYLE_STATES, evalColorExpression, exportElementStyle, pickableIn, serializeStyleDocument,
+  specToCss,
 } from '../js/style-export.js';
 import { btn } from '../js/views/_html.js';
 
@@ -278,6 +279,34 @@ async function diff(pngDataUrl, composites = []) {
   return { results, images };
 }
 
+/**
+ * Exporter pick cases (audit CL-06): which element a click selects. Each case: markup inside a detached stage, the
+ * clicked node ([data-click]) and the expected pick ([data-expect]). Returns [{ name, ok, got }].
+ */
+export const PICK_CASES = [
+  { name: 'tagged BEM element wins over its block', html: '<div class="uix-select"><div class="uix-select__menu" data-uix-style="dropdown.menu" data-expect><span data-click>Item</span></div></div>' },
+  { name: 'tagged non-uix node (main-menu close)', html: '<div class="mm-greeting" data-uix-style="mainmenu.greeting"><button class="mm-greeting__close" data-uix-style="mainmenu.greeting.close" data-expect><i data-click></i></button></div>' },
+  { name: 'nearest node wins: untagged block inside tagged card', html: '<article class="uix-card" data-uix-style="card"><button class="uix-btn uix-btn--primary" data-expect><span class="uix-btn__label" data-click>OK</span></button></article>' },
+  { name: 'untagged BEM element falls through to its block', html: '<div class="uix-alert uix-alert--info" data-expect><p class="uix-alert__body" data-click>Text</p></div>' },
+  { name: 'tagged self', html: '<span class="uix-badge__dot" data-uix-style="badge.primary" data-expect data-click></span>' },
+  { name: 'the stage itself picks nothing', html: '', stage: true },
+];
+
+export function pickCases() {
+  return PICK_CASES.map((c) => {
+    const stage = document.createElement('div');
+    stage.innerHTML = c.html;
+    document.body.appendChild(stage);
+    try {
+      const got = pickableIn(c.stage ? stage : stage.querySelector('[data-click]'), stage);
+      const ok = c.stage ? got === null : got === stage.querySelector('[data-expect]');
+      return { name: c.name, ok, got: got ? `${got.tagName.toLowerCase()}.${[...got.classList].join('.')}` : 'null' };
+    } finally {
+      stage.remove();
+    }
+  });
+}
+
 /** The exported documents, as the panel would download them (serializeStyleDocument text). */
 const fixtures = () => state.docs.map((d) => ({ style: d.style, element: d.element, text: d.text }));
 
@@ -286,6 +315,7 @@ window.roundtrip = {
   get themeName() { return state.theme?.name; },
   ready: build().then(() => true, (err) => { document.getElementById('rt-head').textContent = `Failed: ${err.message}`; console.error(err); throw err; }),
   fixtures,
+  pickCases,
   diff,
   pairKeys: () => state.pairs.map((p) => `${p.style}/${p.state}`),
   pageHeight: () => Math.ceil(document.documentElement.scrollHeight),

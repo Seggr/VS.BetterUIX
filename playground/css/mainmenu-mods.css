@@ -66,7 +66,13 @@
 .uix-mods-card > * { position: absolute; box-sizing: border-box; margin: 0; }
 .uix-mods-card:hover { border-color: color-mix(in srgb, var(--uix-color-border) 90%, white); }
 /* Off: content dimmed, the switch stays full strength. */
-.uix-mods-card[data-state="off"] > :not(.uix-mods-card__switch) { opacity: var(--mods-off); }
+.uix-mods-card > .uix-mods-card__dim {
+  /* mods.card.dim (UixModsScreenStyles.CardDim, audit CL-03): the veil ModsCardPatch draws over the off card's content half, the
+   * card's lower stop at 1 - offContentAlpha, so the content reads at offContentAlpha. Always click-through, also while the Style
+   * exporter picks (a pick lands on the card or its content below). */
+  border-radius: var(--uix-radius-md); pointer-events: none;
+  background: color-mix(in srgb, var(--uix-card-to) calc((1 - var(--mods-off)) * 100%), transparent);
+}
 .uix-mods-card[data-state="error"] {
   background: color-mix(in srgb, var(--uix-color-danger) var(--mods-err-mix), var(--uix-color-surface));
   border-color: color-mix(in srgb, var(--uix-color-danger) 45%, transparent);

@@ -23,6 +23,18 @@ public static class UixWorldsStyles
     public const string EmptyClass = "worlds.empty";
     public const string ScrimClass = "worlds.scrim";
 
+    /// <summary>Count pill on the Worlds window's Singleplayer / Multiplayer tabs (audit CL-03, wave 3).</summary>
+    public const string TabCountClass = "worlds.tab.count";
+
+    /// <summary>Error line of a Worlds modal (text colour; the x-circle glyph takes it too), audit CL-03, wave 3.</summary>
+    public const string ModalErrorClass = "worlds.modal.error";
+
+    /// <summary>Raised surface alpha of the tab count pill.</summary>
+    public const float TabCountFillAlpha = 0.8f;
+
+    /// <summary>White mixed into danger for the modal error text (playground <c>color-mix(danger 85%, white)</c>).</summary>
+    public const float ModalErrorLighten = 0.15f;
+
     /// <summary>Raised surface alpha of the list well.</summary>
     public const float ListFillAlpha = 0.55f;
 
@@ -70,6 +82,8 @@ public static class UixWorldsStyles
         UixStyleRegistry.Register(TooltipClass, Tooltip);
         UixStyleRegistry.Register(EmptyClass, Empty);
         UixStyleRegistry.Register(ScrimClass, Scrim);
+        UixStyleRegistry.Register(TabCountClass, TabCount);
+        UixStyleRegistry.Register(ModalErrorClass, ModalError);
         // The window's sub-screens (Modify World, Customize Playstyle, Create New World): worldedit.*.
         UixWorldEditStyles.RegisterBuiltIns();
     }
@@ -159,5 +173,21 @@ public static class UixWorldsStyles
         ArgumentNullException.ThrowIfNull(theme);
         UixVisual v = new UixVisual { Radius = 0f, TextColor = theme.Colors.Text }.WithFill(theme.Colors.Background.MultiplyAlpha(ScrimAlpha));
         return UixStateStyles.Uniform(v);
+    }
+
+    /// <summary>Tab count pill: raised surface at <see cref="TabCountFillAlpha"/>, fully round, muted text.</summary>
+    public static UixStateStyles TabCount(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        UixColorTokens c = theme.Colors;
+        UixVisual v = new UixVisual { Radius = theme.Radii.Full, TextColor = c.TextMuted }.WithFill(c.SurfaceRaised.MultiplyAlpha(TabCountFillAlpha));
+        return UixStateStyles.Uniform(v);
+    }
+
+    /// <summary>Modal error line: no fill, text = danger mixed <see cref="ModalErrorLighten"/> toward white.</summary>
+    public static UixStateStyles ModalError(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return UixStateStyles.Uniform(new UixVisual { TextColor = theme.Colors.Danger.Mix(UixColor.White, ModalErrorLighten) });
     }
 }

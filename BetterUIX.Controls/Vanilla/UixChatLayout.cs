@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Rendering;
 
 namespace BetterUIX.Controls.Vanilla;
@@ -39,7 +40,7 @@ public static class UixChatLayout
     public const float VerPadding = 4f;
 
     /// <summary>Compact scrollbar width (vanilla 10).</summary>
-    public const float ScrollbarWidth = 10f;
+    public const float ScrollbarWidth = UixScrollbarStyles.CompactLane; // named compact lane (D24)
 
     /// <summary>Gap between the history and the scrollbar.</summary>
     public const float ScrollbarGap = 3f;

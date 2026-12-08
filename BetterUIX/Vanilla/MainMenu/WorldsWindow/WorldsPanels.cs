@@ -123,7 +123,7 @@ internal sealed class WorldsShellElement : UixElement
         Bounds.CalcWorldBounds();
         UixTheme theme = UixRuntime.Current?.Theme ?? MainMenuUi.Theme;
         title.Generate(TitleText, UixTitleBar.TitleFont(theme));
-        closeIcon.Generate(UixIcon.Close, 14f);
+        closeIcon.Generate(UixIcon.Close, UixCloseButtonStyles.IconSize);
         CairoFont tabFont = WorldsFonts.Tab(theme);
         CairoFont small = UixFonts.Create(theme.Typography, 11f, theme.Typography.ButtonWeight);
         for (int i = 0; i < tabs.Length; i++)
@@ -148,7 +148,8 @@ internal sealed class WorldsShellElement : UixElement
         {
             return;
         }
-        if (Contains(CloseRect(), args.X, args.Y))
+        // Same padded hit as the hover (ST-03, D27).
+        if (Contains(UixThemedDialogTitleBar.CloseHit(CloseRect(), GuiScale), args.X, args.Y))
         {
             args.Handled = true;
             api.Gui.PlaySound("menubutton_press");
@@ -188,17 +189,18 @@ internal sealed class WorldsShellElement : UixElement
         UixRect bar = Screen(Shell.TitleBar);
         float thickness = UixPixel.Line(1f, scale);
         runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(bar.X + scale, bar.Bottom - thickness, bar.Width - 2f * scale, thickness),
-            UixFeedbackStyles.Divider(c), 0f) with { Opacity = opacity }, ZDepth);
+            UixFeedbackStyles.DividerColor(theme), 0f) with { Opacity = opacity }, ZDepth);
         title.Render(bar.X + UixModalLayout.TitlePaddingLeft * scale, UixPixel.RoundHalfUp(bar.Y + (bar.Height - thickness - title.Height) * 0.5f),
             c.Text.MultiplyAlpha(opacity), ZDepth);
         int mx = api.Input.MouseX;
         int my = api.Input.MouseY;
         UixRect close = CloseRect();
         Func<float, float> easing = UixEasing.Resolve(theme.Motion.EasingStandard);
-        closeHover.AnimateTo(IsPointerOver(mx, my) && Contains(close, mx, my) ? 1f : 0f, theme.Motion.Seconds(UixDuration.Fast), easing);
+        closeHover.AnimateTo(IsPointerOver(mx, my) && Contains(UixThemedDialogTitleBar.CloseHit(close, scale), mx, my) ? 1f : 0f,
+            theme.Motion.Seconds(UixDuration.Fast), easing);
         closeHover.Update(deltaTime);
-        UixThemedDialogTitleBar.DrawIconButton(runtime, closeIcon, close, closeHover.Value * opacity,
-            UixColor.Lerp(c.TextMuted, c.Danger, closeHover.Value).MultiplyAlpha(opacity), theme, scale, ZDepth);
+        // The shared compact close recipe (button.close, CO-01 / ST-03): neutral hover, hit padded to 24.
+        UixThemedDialogTitleBar.DrawCloseButton(runtime, closeIcon, close, closeHover.Value, 0f, opacity, theme, scale, ZDepth);
 
         // Mode tabs on the strip's hairline.
         UixRect strip = Screen(Shell.Tabs);
@@ -241,9 +243,11 @@ internal sealed class WorldsShellElement : UixElement
                 // A small count pill (the playground's .uix-tab__count).
                 float h = 16f * scale;
                 var pill = new UixRect(x, UixPixel.RoundHalfUp(tab.CenterY - h * 0.5f), countW, h);
-                runtime.Shapes.Draw(UixShapeStyle.Solid(pill, c.SurfaceRaised.MultiplyAlpha(0.8f), h * 0.5f) with { Opacity = o }, ZDepth);
+                // CL-03: the pill is the worlds.tab.count class (style documents apply).
+                UixVisual count = UixStyleRegistry.Resolve(UixWorldsStyles.TabCountClass, theme).Normal;
+                runtime.Shapes.Draw(count.ToShapeStyle(pill, theme, scale) with { Opacity = count.Opacity * o }, ZDepth);
                 tabCounts[i].Render(UixPixel.RoundHalfUp(pill.CenterX - tabCounts[i].Width * 0.5f), UixPixel.RoundHalfUp(pill.CenterY - tabCounts[i].Height * 0.5f),
-                    c.TextMuted.MultiplyAlpha(o), ZDepth);
+                    count.TextColor.MultiplyAlpha(o), ZDepth);
             }
         }
 
@@ -585,7 +589,7 @@ internal sealed class WorldsModalElement : UixElement
         foreach ((UixTextTexture texture, WorldsModalText block) in texts)
         {
             UixRect br = Screen(new UixRect(card.X + block.Rect.X, card.Y + block.Rect.Y, block.Rect.Width, block.Rect.Height));
-            UixColor color = block.Danger ? c.Danger.Mix(UixColor.White, 0.15f) : block.Muted ? c.TextMuted : c.Text;
+            UixColor color = block.Danger ? UixStyleRegistry.Resolve(UixWorldsStyles.ModalErrorClass, theme).Normal.TextColor : block.Muted ? c.TextMuted : c.Text;
             float ty = block.Rect.Height > 0f ? UixPixel.RoundHalfUp(br.CenterY - texture.Height * 0.5f) : br.Y;
             float tx = br.X;
             if (block.Danger)

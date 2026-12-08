@@ -17,7 +17,7 @@ public class UixBetterModsStylesTests
     internal static readonly string[] Names =
     {
         "bettermods.scrim", "bettermods.body", "bettermods.link", "bettermods.header", "bettermods.status", "bettermods.popup",
-        "bettermods.browse.row", "bettermods.browse.logo",
+        "bettermods.browse.row", "bettermods.browse.logo", "bettermods.dropdown.highlight", "bettermods.input.focus", "bettermods.highlight",
     };
 
     internal static UixStateStyles Factory(string name, UixTheme theme) => name switch
@@ -30,14 +30,17 @@ public class UixBetterModsStylesTests
         UixBetterModsStyles.PopupClass => UixBetterModsStyles.Popup(theme),
         UixBetterModsStyles.BrowseRowClass => UixBetterModsStyles.BrowseRow(theme),
         UixBetterModsStyles.BrowseLogoClass => UixBetterModsStyles.BrowseLogo(theme),
+        UixBetterModsStyles.DropDownHighlightClass => UixBetterModsStyles.DropDownHighlight(theme),
+        UixBetterModsStyles.InputFocusClass => UixBetterModsStyles.InputFocus(theme),
+        UixBetterModsStyles.HighlightClass => UixBetterModsStyles.Highlight(theme),
         _ => throw new ArgumentOutOfRangeException(nameof(name)),
     };
 
     [Fact]
-    public void AllClasses_EightDistinct_InRegistrationOrder()
+    public void AllClasses_ElevenDistinct_InRegistrationOrder()
     {
         Assert.Equal(Names, UixBetterModsStyles.AllClasses);
-        Assert.Equal(8, UixBetterModsStyles.AllClasses.Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(11, UixBetterModsStyles.AllClasses.Distinct(StringComparer.Ordinal).Count());
         Assert.All(UixBetterModsStyles.AllClasses, n => Assert.StartsWith("bettermods.", n, StringComparison.Ordinal));
     }
 
@@ -52,7 +55,62 @@ public class UixBetterModsStylesTests
         Assert.Equal(0.55f, UixBetterModsStyles.LogoWellAlpha);
         Assert.Equal(0.85f, UixBetterModsStyles.InstalledMarkMix);
         Assert.Equal(0.7f, UixBetterModsStyles.HeaderRuleAlpha);
+        Assert.Equal(0.06f, UixBetterModsStyles.DropDownHighlightAlpha);
+        Assert.Equal(0.06f, UixBetterModsStyles.InputFocusWashAlpha);
+        Assert.Equal(0.25f, UixBetterModsStyles.HighlightFillAlpha);
+        Assert.Equal(0.3f, UixBetterModsStyles.HighlightTextLighten);
     }
+
+    // ---------- audit CL-02 (wave 3): former inline looks as classes ----------
+
+    [Fact]
+    public void ClassNames_Wave3()
+    {
+        Assert.Equal("bettermods.dropdown.highlight", UixBetterModsStyles.DropDownHighlightClass);
+        Assert.Equal("bettermods.input.focus", UixBetterModsStyles.InputFocusClass);
+        Assert.Equal("bettermods.highlight", UixBetterModsStyles.HighlightClass);
+    }
+
+    [Theory]
+    [MemberData(nameof(PresetIds))]
+    public void DropDownHighlight_WhiteAt006_FormerLiteral(string presetId)
+    {
+        UixTheme theme = UixThemePresets.Get(presetId).Theme;
+        UixStateStyles s = UixBetterModsStyles.DropDownHighlight(theme);
+        // Former BetterModsControls: ctx.SetSourceRGBA(1, 1, 1, 0.06).
+        Assert.Equal(new UixColor(1f, 1f, 1f, 0.06f), s.Normal.FillFrom);
+        Assert.Equal(s.Normal.FillFrom, s.Normal.FillTo);
+        Assert.Equal(1f, s.Normal.Opacity);
+        UixWorldsStylesTests.AssertUniform(s);
+    }
+
+    [Theory]
+    [MemberData(nameof(PresetIds))]
+    public void InputFocus_FocusRingBorder_PrimaryWash_RadiusMd(string presetId)
+    {
+        UixTheme theme = UixThemePresets.Get(presetId).Theme;
+        UixStateStyles s = UixBetterModsStyles.InputFocus(theme);
+        Assert.Equal(theme.Colors.FocusRing, s.Normal.BorderColor);
+        // The ring width is the shared focus ring (2); the former inline ring was 1.5.
+        Assert.Equal(UixFocusRing.Width, s.Normal.BorderWidth);
+        Assert.Equal(theme.Colors.Primary.MultiplyAlpha(0.06f), s.Normal.FillFrom);
+        Assert.Equal(theme.Radii.Md, s.Normal.Radius);
+        UixWorldsStylesTests.AssertUniform(s);
+    }
+
+    [Theory]
+    [MemberData(nameof(PresetIds))]
+    public void Highlight_PrimaryAt025_TextPrimaryLightened03_FormerGuiStyleValues(string presetId)
+    {
+        UixTheme theme = UixThemePresets.Get(presetId).Theme;
+        UixStateStyles s = UixBetterModsStyles.Highlight(theme);
+        // Former BetterModsBrowser: DialogHighlightColor = primary x 0.25, ActiveButtonTextColor = primary lightened 0.3.
+        Assert.Equal(theme.Colors.Primary.MultiplyAlpha(0.25f), s.Normal.FillFrom);
+        Assert.Equal(theme.Colors.Primary.Lighten(0.3f), s.Normal.TextColor);
+        UixWorldsStylesTests.AssertUniform(s);
+    }
+
+    public static IEnumerable<object[]> PresetIds() => UixThemePresets.Ids.Select(id => new object[] { id });
 
     [Fact]
     public void Scrim_BackgroundAt062_Square_Uniform()
@@ -194,7 +252,7 @@ public sealed class UixBetterModsStyleRegistryTests : IDisposable
     }
 
     [Fact]
-    public void ResetToBuiltIns_KeepsTheEightClasses()
+    public void ResetToBuiltIns_KeepsEveryClass()
     {
         UixTheme theme = UixDefaultTheme.Dark;
         UixStyleRegistry.Register(UixBetterModsStyles.ScrimClass, _ => UixStateStyles.Uniform(new UixVisual { Opacity = 0.1f }));
@@ -216,5 +274,19 @@ public sealed class UixBetterModsStyleRegistryTests : IDisposable
         UixStateStyles s = UixStyleRegistry.Resolve(UixBetterModsStyles.BrowseRowClass, theme);
         Assert.Equal(UixColor.FromHex("#203040"), s.Normal.FillFrom);
         Assert.Equal(theme.Radii.Md, s.Normal.Radius);
+    }
+
+    [Fact]
+    public void StyleDocument_OverridesInputFocusAndHighlight()
+    {
+        UixTheme theme = UixDefaultTheme.Dark;
+        UixStyleRegistry.Register(UixVisualJson.Parse("""
+            { "name": "bettermods.input.focus", "base": "bettermods.input.focus", "states": { "normal": { "border-width": 3 } } }
+            """));
+        UixStyleRegistry.Register(UixVisualJson.Parse("""
+            { "name": "bettermods.highlight", "base": "bettermods.highlight", "states": { "normal": { "fill": "#102030" } } }
+            """));
+        Assert.Equal(3f, UixStyleRegistry.Resolve(UixBetterModsStyles.InputFocusClass, theme).Normal.BorderWidth);
+        Assert.Equal(UixColor.FromHex("#102030"), UixStyleRegistry.Resolve(UixBetterModsStyles.HighlightClass, theme).Normal.FillFrom);
     }
 }

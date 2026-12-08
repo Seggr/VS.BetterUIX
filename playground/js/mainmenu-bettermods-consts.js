@@ -108,6 +108,10 @@ export const BM_STYLE = {
   logoWellAlpha: 0.55,
   installedMarkMix: 0.85,
   headerRuleAlpha: 0.7,
+  dropDownHighlightAlpha: 0.06,
+  inputFocusWashAlpha: 0.06,
+  highlightFillAlpha: 0.25,
+  highlightTextLighten: 0.3,
 };
 
 export const BM_TEXT = {

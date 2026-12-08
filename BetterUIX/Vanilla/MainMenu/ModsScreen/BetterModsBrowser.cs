@@ -171,8 +171,9 @@ internal static class BetterModsBrowser
                 GuiStyle.ErrorTextColor, GuiStyle.DialogDefaultTextColor, GuiStyle.DarkBrownColor);
             GuiStyle.DialogStrongBgColor = surface.FillFrom.WithAlpha(1f).ToDoubles();
             GuiStyle.ElementBGRadius = GuiElement.scaled(surface.Radius);
-            GuiStyle.ActiveButtonTextColor = c.Primary.Lighten(0.3f).ToDoubles();
-            GuiStyle.DialogHighlightColor = c.Primary.MultiplyAlpha(0.25f).ToDoubles();
+            UixVisual highlight = UixStyleRegistry.Resolve(UixBetterModsStyles.HighlightClass, theme).Normal; // bettermods.highlight (CL-02)
+            GuiStyle.ActiveButtonTextColor = highlight.TextColor.ToDoubles();
+            GuiStyle.DialogHighlightColor = highlight.FillFrom.ToDoubles();
             GuiStyle.ErrorTextColor = UixBetterModsStyles.ErrorText(theme).ToDoubles();
             GuiStyle.DialogDefaultTextColor = c.Text.ToDoubles();
             GuiStyle.DarkBrownColor = c.Border.ToDoubles();

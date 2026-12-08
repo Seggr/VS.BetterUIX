@@ -38,11 +38,11 @@ export default {
       <div class="pg-stack">
         <span class="uix-field__label">Filter chips</span>
         <div class="pg-row" style="gap:6px">
-          ${['Ores', 'Tools', 'Food', 'Seeds', 'Blocks'].map((c, i) => `<button type="button" class="uix-chip" aria-pressed="${i < 2}">${i < 2 ? icon('check') : ''}${c}</button>`).join('')}
+          ${['Ores', 'Tools', 'Food', 'Seeds', 'Blocks'].map((c, i) => `<button type="button" class="uix-chip" aria-pressed="${i < 2}" data-uix-style="${i < 2 ? 'chip.selected' : 'chip'}">${i < 2 ? icon('check') : ''}${c}</button>`).join('')}
         </div>
         <span class="uix-field__label">Removable chips</span>
         <div class="pg-row" style="gap:6px">
-          ${['Tyron', 'Saraty', 'Elvas', 'Radfast'].map((c) => `<span class="uix-chip">${icon('user')}${c}<button type="button" class="uix-chip__remove" aria-label="Remove ${c}">${icon('x', { size: 12, stroke: 2.5 })}</button></span>`).join('')}
+          ${['Tyron', 'Saraty', 'Elvas', 'Radfast'].map((c) => `<span class="uix-chip" data-uix-style="chip">${icon('user')}${c}<button type="button" class="uix-chip__remove" aria-label="Remove ${c}">${icon('x', { size: 12, stroke: 2.5 })}</button></span>`).join('')}
         </div>
       </div>
     </div>`;

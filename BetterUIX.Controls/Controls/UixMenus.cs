@@ -271,7 +271,7 @@ public class UixContextMenuArea : UixPopupElement
     {
         UixTheme theme = runtime.Theme;
         UixRect rect = LayoutRect;
-        UixVisual area = UixSelectionStyles.ContextArea(theme) with { Opacity = visual.Opacity };
+        UixVisual area = UixSelectionStyles.ResolvedContextArea(theme) with { Opacity = visual.Opacity };
         runtime.Shapes.Draw(area.ToShapeStyle(rect, theme, GuiScale), ZDepth);
         hint.Render(rect.CenterX - hint.Width * 0.5f, rect.CenterY - hint.Height * 0.5f,
             theme.Colors.TextMuted.MultiplyAlpha(visual.Opacity), ZDepth);
@@ -444,7 +444,7 @@ public class UixMenuList : UixElement
         bool active = hasFocus || panel.IsSelectable(hover);
         panel.ActiveIndex = active ? focusRow : NoRow;
         float ring = hasFocus && Interaction.IsFocusVisible ? 1f : 0f;
-        panel.Render(runtime, rect, 1f, UixSelectionStyles.StaticMenu(runtime.Theme), visual.Opacity, ZDepth, deltaTime, ring);
+        panel.Render(runtime, rect, 1f, UixSelectionStyles.ResolvedStaticMenu(runtime.Theme), visual.Opacity, ZDepth, deltaTime, ring);
     }
 
     public override void Dispose()

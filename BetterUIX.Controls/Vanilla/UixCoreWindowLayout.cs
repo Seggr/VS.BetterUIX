@@ -460,6 +460,24 @@ public static class UixCharacterStatsDrawerLayout
     /// <summary>Width of the toggle tab sticking out of the right edge.</summary>
     public const float ToggleWidth = 14f;
 
+    /// <summary>
+    /// Outward-only hit slop of the toggle tab: 24 - <see cref="ToggleWidth"/>, added on the side away from the host (never over the
+    /// host's content), so the 14 wide tab hits 24 wide (ST-03, D27). The tab is 48 tall, so no vertical slop.
+    /// </summary>
+    public const float ToggleHitSlop = 10f;
+
+    /// <summary>
+    /// The toggle tab's hit rect (render px): <paramref name="tab"/> widened by <see cref="ToggleHitSlop"/> x scale on its outer side only
+    /// (<paramref name="outwardRight"/> = the tab sits outside the host's right edge, so the slop goes right; else left).
+    /// </summary>
+    public static UixRect ToggleHitRect(UixRect tab, bool outwardRight, float scale)
+    {
+        float slop = ToggleHitSlop * UixPixel.SafeScale(scale);
+        return outwardRight
+            ? new UixRect(tab.X, tab.Y, tab.Width + slop, tab.Height)
+            : new UixRect(tab.X - slop, tab.Y, tab.Width + slop, tab.Height);
+    }
+
     /// <summary>Height of the toggle tab (vertically centred on the edge).</summary>
     public const float ToggleHeight = 48f;
 

@@ -195,16 +195,19 @@ public class UixScrollView : UixElement
         float h = thumbHover.Value;
 
         (float start, float length) = Thumb();
-        UixColorTokens c = theme.Colors;
         float width = (ThumbWidth + (ThumbHoverWidth - ThumbWidth) * h) * scale;
         float right = rect.Right - EdgeInset * scale;
+        // CL-10: one scrollbar set, resolved through scrollbar.track / scrollbar.thumb (style documents apply). The scroll view's track
+        // is the class's resting colour faded in by the hover (default border 25 % x hover, the previous look); the thumb follows the
+        // class's rest -> hover blend.
         if (h > 0.001f)
         {
             var track = new UixRect(right - width, rect.Y + EdgeInset * scale, width, (lastViewport - 2f * EdgeInset) * scale);
-            runtime.Shapes.Draw(UixShapeStyle.Solid(track, c.Border.MultiplyAlpha(0.25f * h), width * 0.5f) with { Opacity = visual.Opacity }, ZDepth);
+            UixColor trackColor = UixScrollbarStyles.TrackColor(theme, 0f).MultiplyAlpha(h);
+            runtime.Shapes.Draw(UixShapeStyle.Solid(track, trackColor, width * 0.5f) with { Opacity = visual.Opacity }, ZDepth);
         }
         var thumb = new UixRect(right - width, rect.Y + (EdgeInset + start) * scale, width, length * scale);
-        UixColor color = UixColor.Lerp(c.Border, c.Border.Lighten(0.18f), h);
+        UixColor color = UixScrollbarStyles.ThumbColor(theme, h);
         runtime.Shapes.Draw(UixShapeStyle.Solid(thumb, color, width * 0.5f) with { Opacity = visual.Opacity }, ZDepth);
     }
 

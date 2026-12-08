@@ -713,8 +713,7 @@ internal static class BetterModsPopups
         UixTheme theme = MainMenuUi.Theme;
         using var surface = new ImageSurface(Format.Argb32, w, h);
         using var ctx = new Context(surface);
-        UixVisual ring = new UixVisual { Radius = theme.Radii.Md, BorderColor = theme.Colors.FocusRing, BorderWidth = 1.5f }
-            .WithFill(theme.Colors.Primary.MultiplyAlpha(0.06f));
+        UixVisual ring = UixStyleRegistry.Resolve(UixBetterModsStyles.InputFocusClass, theme).Normal; // bettermods.input.focus (CL-02)
         ModsPaint.Fill(ctx, ring, 0, 0, w, h);
         api.Gui.LoadOrUpdateCairoTexture(surface, true, ref texture);
     }
@@ -835,8 +834,8 @@ internal sealed class BetterModsTitleIcon : GuiElement
 
 /// <summary>
 /// The header close X of BetterMods' big screens (config editor): an icon button at the title row's right end that calls the screen's
-/// own close action, <see cref="GuiScreen.OnBackPressed"/> (BetterMods: Cancel / close, the same as Escape). Muted icon, text colour
-/// and a faint round wash on hover.
+/// own close action, <see cref="GuiScreen.OnBackPressed"/> (BetterMods: Cancel / close, the same as Escape). The shared close recipe
+/// (<c>button.close</c>): muted icon, text icon on a neutral square on hover; 24 hit.
 /// </summary>
 internal sealed class BetterModsCloseButton : GuiElement
 {
@@ -858,12 +857,14 @@ internal sealed class BetterModsCloseButton : GuiElement
     {
         Bounds.CalcWorldBounds();
         UixTheme theme = MainMenuUi.Theme;
-        DrawX(ctx, Bounds.drawX, Bounds.drawY, Bounds.OuterWidth, theme.Colors.TextMuted);
+        // The shared close recipe (button.close, CO-01): muted icon at rest, neutral hover square with the text icon.
+        UixStateStyles styles = UixCloseButtonStyles.Resolve(theme);
+        DrawX(ctx, Bounds.drawX, Bounds.drawY, Bounds.OuterWidth, styles.Normal.TextColor);
         int px = Math.Max(1, (int)Bounds.OuterWidth);
         using var hs = new ImageSurface(Format.Argb32, px, px);
         using var hc = new Context(hs);
-        ModsPaint.Fill(hc, new UixVisual { Radius = theme.Radii.Full }.WithFill(theme.Colors.Text.MultiplyAlpha(0.1f)), 0, 0, px, px);
-        DrawX(hc, 0, 0, px, theme.Colors.Text);
+        ModsPaint.Fill(hc, styles.Hover, 0, 0, px, px);
+        DrawX(hc, 0, 0, px, styles.Hover.TextColor);
         api.Gui.LoadOrUpdateCairoTexture(hs, true, ref hover);
     }
 

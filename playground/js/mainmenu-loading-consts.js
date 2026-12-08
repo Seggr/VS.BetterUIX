@@ -32,7 +32,7 @@ export const LOADING_SCREEN = {
   panelMinHeight: 120,
   panelPaddingX: 16,
   panelPaddingY: 12,
-  scrollbarGutter: 16,
+  scrollbarGutter: 12,
   logFontSize: 16,
   logLineHeight: 24,
   messageFontSize: 20,

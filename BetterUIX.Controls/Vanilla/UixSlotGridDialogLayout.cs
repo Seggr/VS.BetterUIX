@@ -1,4 +1,5 @@
 using System;
+using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Rendering;
 
 namespace BetterUIX.Controls.Vanilla;
@@ -126,7 +127,7 @@ public static class UixSlotGridDialogLayout
     public const float ScrollbarGap = 4f;
 
     /// <summary>Width of the scrollbar (thin themed pill inside, wider hit area).</summary>
-    public const float ScrollbarWidth = 14f;
+    public const float ScrollbarWidth = UixScrollbarStyles.FullLane; // named full lane (D24)
 
     /// <summary>Minimum window width (keeps room for the title bar's title, switch and close icon); the grid is centred in the inset.</summary>
     public const float MinWidth = 160f;

@@ -129,6 +129,23 @@ public static class UixFormStyles
     public const string SliderClass = "slider";
     public const string LabelClass = "label";
 
+    /// <summary>Secondary text (muted labels, alert / panel bodies, toggle descriptions), audit CL-04.</summary>
+    public const string LabelMutedClass = "label.muted";
+
+    /// <summary>Error text label (<see cref="UixLabelTone.Danger"/>), audit CL-04.</summary>
+    public const string LabelDangerClass = "label.danger";
+
+    /// <summary>The label class of a tone: <c>label</c>, <c>label.muted</c> or <c>label.danger</c>.</summary>
+    public static string LabelClassFor(UixLabelTone tone) => tone switch
+    {
+        UixLabelTone.Muted => LabelMutedClass,
+        UixLabelTone.Danger => LabelDangerClass,
+        _ => LabelClass,
+    };
+
+    /// <summary>The secondary text colour as drawn: <see cref="LabelMutedClass"/> TextColor (style documents apply).</summary>
+    public static UixColor MutedTextColor(UixTheme theme) => UixStyleRegistry.Resolve(LabelMutedClass, theme).Normal.TextColor;
+
     /// <summary>Opacity of disabled form controls (whole control, label included).</summary>
     public const float DisabledOpacity = 0.5f;
 
@@ -175,6 +192,22 @@ public static class UixFormStyles
     {
         ArgumentNullException.ThrowIfNull(theme);
         var normal = new UixVisual { TextColor = theme.Colors.Text };
+        return UixStateStyles.Uniform(normal) with { Disabled = normal with { Opacity = DisabledOpacity } };
+    }
+
+    /// <summary><c>label.muted</c>: text-muted, disabled fades to 50 %.</summary>
+    public static UixStateStyles LabelMuted(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        var normal = new UixVisual { TextColor = theme.Colors.TextMuted };
+        return UixStateStyles.Uniform(normal) with { Disabled = normal with { Opacity = DisabledOpacity } };
+    }
+
+    /// <summary><c>label.danger</c>: <see cref="ErrorText"/>, disabled fades to 50 %.</summary>
+    public static UixStateStyles LabelDanger(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        var normal = new UixVisual { TextColor = ErrorText(theme.Colors) };
         return UixStateStyles.Uniform(normal) with { Disabled = normal with { Opacity = DisabledOpacity } };
     }
 

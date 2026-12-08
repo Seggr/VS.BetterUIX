@@ -256,10 +256,12 @@ public class UixAlert : UixElement
         // Icon: first column, margin-top 3px.
         iconTexture.RenderCentered(rect.X + UixAlertLayout.PaddingX * scale + iconSize * 0.5f, y + 3f * scale + iconSize * 0.5f,
             UixFeedbackStyles.ToneIconColor(c, tone).MultiplyAlpha(visual.Opacity), ZDepth);
-        titleText.Render(x, y, c.Text.MultiplyAlpha(visual.Opacity), ZDepth);
+        // CL-04: title = the alert class's text colour, body = label.muted (style documents apply).
+        titleText.Render(x, y, visual.TextColor.MultiplyAlpha(visual.Opacity), ZDepth);
         if (!bodyText.IsEmpty)
         {
-            bodyText.Render(x, y + titleText.Height + UixAlertLayout.RowGap * scale, c.TextMuted.MultiplyAlpha(visual.Opacity), ZDepth);
+            bodyText.Render(x, y + titleText.Height + UixAlertLayout.RowGap * scale,
+                UixFormStyles.MutedTextColor(runtime.Theme).MultiplyAlpha(visual.Opacity), ZDepth);
         }
 
         if (!dismissible)
@@ -273,14 +275,15 @@ public class UixAlert : UixElement
         closeHover.AnimateTo(hot ? 1f : 0f, motion.Seconds(UixDuration.Normal), UixEasing.Resolve(motion.EasingStandard));
         closeHover.Update(deltaTime);
         UixRect cr = CloseRect();
-        UixVisual ghostHover = UixButtonStyles.For(UixButtonVariant.Ghost, theme).Hover;
+        // The shared close recipe (button.close, CO-01): neutral hover, muted icon at rest.
+        UixStateStyles closeStyles = UixCloseButtonStyles.Resolve(theme);
         float h = closeHover.Value;
         if (h > 0.001f)
         {
-            runtime.Shapes.Draw(UixShapeStyle.Solid(cr, ghostHover.FillFrom.MultiplyAlpha(h), theme.Radii.Md * scale) with { Opacity = visual.Opacity }, ZDepth);
+            runtime.Shapes.Draw(UixShapeStyle.Solid(cr, UixCloseButtonStyles.FillColor(closeStyles, h), closeStyles.Hover.Radius * scale)
+                with { Opacity = visual.Opacity }, ZDepth);
         }
-        UixVisual ghost = UixButtonStyles.For(UixButtonVariant.Ghost, theme).Normal;
-        closeIcon.RenderCentered(cr.CenterX, cr.CenterY, UixColor.Lerp(ghost.TextColor, ghostHover.TextColor, h).MultiplyAlpha(visual.Opacity), ZDepth);
+        closeIcon.RenderCentered(cr.CenterX, cr.CenterY, UixCloseButtonStyles.IconColor(closeStyles, h).MultiplyAlpha(visual.Opacity), ZDepth);
     }
 
     public override void Dispose()
@@ -427,11 +430,11 @@ public class UixPanel : UixElement
         }
         if (!descriptionText.IsEmpty)
         {
-            descriptionText.Render(x, y, c.TextMuted.MultiplyAlpha(visual.Opacity), ZDepth);
+            descriptionText.Render(x, y, UixFormStyles.MutedTextColor(runtime.Theme).MultiplyAlpha(visual.Opacity), ZDepth); // label.muted (CL-04)
         }
         float dividerY = rect.Y + UixPanelLayout.DividerY(DefaultPadding, th, dh) * scale;
         var line = new UixRect(rect.X + scale, UixPixel.RoundHalfUp(dividerY), rect.Width - 2f * scale, UixPixel.Line(1f, scale));
-        runtime.Shapes.Draw(UixShapeStyle.Solid(line, UixFeedbackStyles.Divider(c), 0f) with { Opacity = visual.Opacity }, ZDepth);
+        runtime.Shapes.Draw(UixShapeStyle.Solid(line, UixFeedbackStyles.DividerColor(runtime.Theme), 0f) with { Opacity = visual.Opacity }, ZDepth);
     }
 
     public override void Dispose()

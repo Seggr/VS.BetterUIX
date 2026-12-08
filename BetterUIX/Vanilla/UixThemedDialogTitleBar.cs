@@ -201,6 +201,11 @@ internal sealed class UixThemedDialogTitleBar : GuiElementDialogTitleBar
     private readonly TitleBarMovableSwitch? movableSwitch;
     private readonly TitleBarTitleTooltip titleTooltip;
     private readonly AnimatedValue<float> closeHover = AnimatedValue.Float(0f);
+
+    /// <summary>A press that started in the close button's slop ring (outside vanilla's own icon rect), see <see cref="OnMouseDown"/>.</summary>
+    private bool closePressed;
+
+    private readonly Action? closeAction;
     private readonly AnimatedValue<float> menuHover = AnimatedValue.Float(0f);
     private readonly GuiComposer ownerComposer;
     private readonly Action<Exception> logFailure;
@@ -215,6 +220,7 @@ internal sealed class UixThemedDialogTitleBar : GuiElementDialogTitleBar
         : base(capi, text, composer, onClose, font, bounds)
     {
         ownerComposer = composer;
+        closeAction = onClose;
         this.logFailure = logFailure ?? throw new ArgumentNullException(nameof(logFailure));
         fixedOnly = !showMovable;
         titleText = new UixTextTexture(capi);
@@ -224,11 +230,34 @@ internal sealed class UixThemedDialogTitleBar : GuiElementDialogTitleBar
         titleTooltip = new TitleBarTitleTooltip(capi);
     }
 
+    /// <summary>Vanilla's close icon rect in screen (abs) px.</summary>
+    private UixRect VanillaCloseAbs()
+        => Offset(UixWorldMapFrameLayout.CloseIconRect(Bounds.OuterWidth, UixPixel.SafeScale(RuntimeEnv.GUIScale)), (float)Bounds.absX, (float)Bounds.absY);
+
+    private bool InVanillaClose(int x, int y) => Contains(VanillaCloseAbs(), x, y);
+
+    /// <summary>Inside the padded close hit (<see cref="CloseHit"/>) but outside vanilla's own icon rect (which vanilla handles).</summary>
+    private bool InCloseSlop(int x, int y)
+    {
+        UixRect icon = VanillaCloseAbs();
+        return Contains(CloseHit(icon, UixPixel.SafeScale(RuntimeEnv.GUIScale)), x, y) && !Contains(icon, x, y);
+    }
+
     /// <summary>Whether the inline switch is active (themed drawing on, vanilla handler found, no failure).</summary>
     private bool UsesSwitch => themed && movableSwitch is { Failed: false };
 
     public override void OnMouseDown(ICoreClientAPI capi, MouseEvent args)
     {
+        // A stale press (its release went to another dialog, which handled it, so GuiDialog.OnMouseUp never reached this bar) ends here.
+        closePressed = false;
+        // ST-03 / D27: the close button's hit area is padded to 24 (slop ring around vanilla's 17 unit icon rect). A left press in
+        // the ring is the close button's (no drag); vanilla keeps handling presses inside its own rect.
+        if (themed && !args.Handled && args.Button == Vintagestory.API.Common.EnumMouseButton.Left && InCloseSlop(args.X, args.Y))
+        {
+            closePressed = true;
+            args.Handled = true;
+            return;
+        }
         // A press on the switch must not start a drag.
         if (UsesSwitch && !args.Handled && movableSwitch!.Contains(this, args.X, args.Y))
         {
@@ -241,6 +270,23 @@ internal sealed class UixThemedDialogTitleBar : GuiElementDialogTitleBar
 
     public override void OnMouseUpOnElement(ICoreClientAPI capi, MouseEvent args)
     {
+        if (closePressed && args.Button == Vintagestory.API.Common.EnumMouseButton.Left)
+        {
+            closePressed = false;
+            if (InCloseSlop(args.X, args.Y) || InVanillaClose(args.X, args.Y))
+            {
+                args.Handled = true;
+                try
+                {
+                    closeAction?.Invoke();
+                }
+                catch (Exception ex)
+                {
+                    logFailure(ex);
+                }
+                return;
+            }
+        }
         if (UsesSwitch)
         {
             if (movableSwitch!.Contains(this, args.X, args.Y))
@@ -278,7 +324,14 @@ internal sealed class UixThemedDialogTitleBar : GuiElementDialogTitleBar
 
     public override void OnMouseUp(ICoreClientAPI capi, MouseEvent args)
     {
+        // VS 1.22.7: GuiComposer.OnMouseUp calls each element's OnMouseUp; GuiElement.OnMouseUp (reached through
+        // GuiElementDialogTitleBar.OnMouseUp's base call) calls OnMouseUpOnElement when the release is inside. So the close above has
+        // already run when base returns; clearing afterwards only cancels a press released outside the bar.
         base.OnMouseUp(capi, args);
+        if (args.Button == Vintagestory.API.Common.EnumMouseButton.Left)
+        {
+            closePressed = false;
+        }
         if (movableSwitch is not null)
         {
             movableSwitch.Pressed = false;
@@ -421,7 +474,7 @@ internal sealed class UixThemedDialogTitleBar : GuiElementDialogTitleBar
         UixRect bar = UixPixel.Snap(new UixRect(x, y, width, height));
         float inset = UixPixel.RoundHalfUp(DividerInset * scale);
         runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(bar.X + inset, bar.Bottom - thickness, bar.Width - 2f * inset, thickness),
-            UixFeedbackStyles.Divider(c), 0f), z);
+            UixFeedbackStyles.DividerColor(theme), 0f), z);
         if (!titleText.IsEmpty)
         {
             float tx = x + UixModalLayout.TitlePaddingLeft * scale;
@@ -431,9 +484,9 @@ internal sealed class UixThemedDialogTitleBar : GuiElementDialogTitleBar
         int mx = api.Input.MouseX;
         int my = api.Input.MouseY;
         UixRect close = UixWorldMapFrameLayout.CloseIconRect(width, scale).Offset(x, y);
-        closeHover.AnimateTo(Contains(close, mx, my) ? 1f : 0f, motion.Seconds(UixDuration.Fast), easing);
+        closeHover.AnimateTo(Contains(CloseHit(close, scale), mx, my) ? 1f : 0f, motion.Seconds(UixDuration.Fast), easing);
         closeHover.Update(deltaTime);
-        DrawIconButton(runtime, closeIcon, close, closeHover.Value, UixColor.Lerp(c.TextMuted, c.Danger, closeHover.Value), theme, scale, z);
+        DrawCloseButton(runtime, closeIcon, close, closeHover.Value, closePressed ? 1f : 0f, 1f, theme, scale, z);
 
         titleTooltip.Render(runtime, this, deltaTime);
         if (UsesSwitch)
@@ -452,6 +505,31 @@ internal sealed class UixThemedDialogTitleBar : GuiElementDialogTitleBar
         menuHover.Update(deltaTime);
         DrawIconButton(runtime, menuIcon, menu, menuHover.Value, UixColor.Lerp(c.TextMuted, c.Text, menuHover.Value), theme, scale, z);
     }
+
+    /// <summary>
+    /// The compact close button of the shared recipe (<c>button.close</c>, STYLE-GUIDE 10.7, audit CO-01 / ST-03; user decision
+    /// 2026-12-07): a <see cref="UixCloseButtonStyles.CompactSize"/> square centred on <paramref name="iconRect"/> (the vanilla close
+    /// icon's hit rect, so no layout moves), neutral hover / press fill, the 14 close icon muted at rest and text on hover. Also
+    /// used by the Worlds window shell and the showcase's window previews.
+    /// </summary>
+    internal static void DrawCloseButton(UixRuntime runtime, UixIconTexture icon, UixRect iconRect, float hover, float press, float opacity,
+        UixTheme theme, float scale, float z)
+    {
+        UixStateStyles styles = UixCloseButtonStyles.Resolve(theme);
+        UixRect box = UixCloseButtonStyles.CompactRect(iconRect.CenterX, iconRect.CenterY, scale);
+        if (hover > 0.001f || press > 0.001f)
+        {
+            float radius = styles.Hover.Radius * scale;
+            runtime.Shapes.Draw(UixShapeStyle.Solid(box, UixCloseButtonStyles.FillColor(styles, hover, press), radius) with { Opacity = opacity }, z);
+        }
+        icon.RenderCentered(iconRect.CenterX, iconRect.CenterY, UixCloseButtonStyles.IconColor(styles, Math.Max(hover, press)).MultiplyAlpha(opacity), z);
+    }
+
+    /// <summary>
+    /// Effective hit rect of the compact close drawn on <paramref name="iconRect"/>: the drawn square padded to
+    /// <see cref="UixCloseButtonStyles.MinHit"/> (24) and never smaller than vanilla's own icon rect.
+    /// </summary>
+    internal static UixRect CloseHit(UixRect iconRect, float scale) => UixCloseButtonStyles.CompactHitRect(iconRect, scale);
 
     /// <summary>A title-bar icon button (hover wash + icon); also used by the showcase's window previews.</summary>
     internal static void DrawIconButton(UixRuntime runtime, UixIconTexture icon, UixRect hit, float hover, UixColor color, UixTheme theme,

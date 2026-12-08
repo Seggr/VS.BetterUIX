@@ -179,3 +179,16 @@
 .uix-bmp-rename__row .uix-btn { height: 22px; }
 .uix-bmp-rename__status { font-size: var(--uix-text-xs); color: var(--uix-color-text-muted); white-space: nowrap; }
 .uix-bmp-rename__status[data-tone="danger"] { color: color-mix(in srgb, var(--uix-color-danger) 85%, white); }
+
+/* Audit CL-02 parts strip (UixBetterModsStyles DropDownHighlight / InputFocus / Highlight). */
+.uix-bmp-parts { display: flex; flex-wrap: wrap; gap: var(--uix-space-4); margin-top: var(--uix-space-4); }
+.uix-bmp-part > span { display: inline-flex; align-items: center; height: 36px; padding: 0 var(--uix-space-3); border-radius: var(--uix-radius-md); color: var(--uix-color-text); }
+.uix-bmp-part__dd { background: color-mix(in srgb, white var(--bmp-dd-hl), transparent); }
+.uix-bmp-part__focus.uix-input {
+  border: 2px solid var(--uix-color-focus-ring);
+  background: color-mix(in srgb, var(--uix-color-primary) var(--bmp-focus-wash), transparent);
+}
+.uix-bmp-part__hl {
+  background: color-mix(in srgb, var(--uix-color-primary) var(--bmp-hl), transparent);
+  color: color-mix(in srgb, var(--uix-color-primary) calc(100% - var(--bmp-hl-text)), white);
+}

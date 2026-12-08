@@ -33,8 +33,8 @@ export default {
       <div class="pg-row">
         <span class="uix-badge-anchor">${btn('', { variant: 'secondary', iconName: 'bell', attrs: 'aria-label="Notifications, 3 unread" data-tooltip="Notifications"' })}<span class="uix-badge">3</span></span>
         <span class="uix-badge-anchor">${btn('Mail', { variant: 'outline', iconName: 'file' })}<span class="uix-badge">12</span></span>
-        <span class="uix-chip">${icon('leaf')}Spring, day 4</span>
-        <span class="uix-chip">${icon('sun')}24 °C</span>
+        <span class="uix-chip" data-uix-style="chip">${icon('leaf')}Spring, day 4</span>
+        <span class="uix-chip" data-uix-style="chip">${icon('sun')}24 °C</span>
       </div>
     </div>`;
 

@@ -400,7 +400,14 @@ public class InterfacesPlaygroundJsSyncTests
     [Fact]
     public void CharacterStatsDrawer_MatchesUixCharacterStatsDrawerLayout()
     {
-        AssertConstBlock("CHARACTER_STATS_DRAWER", typeof(UixCharacterStatsDrawerLayout), 11);
+        AssertConstBlock("CHARACTER_STATS_DRAWER", typeof(UixCharacterStatsDrawerLayout), 12);
+    }
+
+    /// <summary>CLOSE_BUTTON = the 4 public float consts of <see cref="UixCloseButtonStyles"/> (size 28, compact 20, icon 14, min hit 24).</summary>
+    [Fact]
+    public void CloseButton_MatchesUixCloseButtonStyles()
+    {
+        AssertConstBlock("CLOSE_BUTTON", typeof(UixCloseButtonStyles), 4);
     }
 
     [Fact]
@@ -451,6 +458,19 @@ public class InterfacesPlaygroundJsSyncTests
             Assert.True(body.Contains(statement, StringComparison.Ordinal),
                 $"{InterfacesJsRelativePath}: {function} no longer contains '{statement}'; body: {body}");
         }
+    }
+
+    /// <summary>closeButtonRect / closeHitRect port UixCloseButtonStyles.CompactRect / HitRect at GUI scale 1 (R6 centring, even growth).</summary>
+    [Fact]
+    public void CloseButtonRect_And_CloseHitRect_PortTheCSharpGeometry()
+    {
+        string rectBody = JsFunctionBody("closeButtonRect");
+        AssertJsContains("closeButtonRect", rectBody,
+            "const s = CLOSE_BUTTON.compactSize;", "roundHalfUp(cx - s / 2)", "roundHalfUp(cy - s / 2)", "s, s)");
+        string hitBody = JsFunctionBody("closeHitRect");
+        AssertJsContains("closeHitRect", hitBody,
+            "Math.max(drawn.w, minHit)", "Math.max(drawn.h, minHit)", "drawn.x + drawn.w / 2 - w / 2", "drawn.y + drawn.h / 2 - h / 2");
+        Assert.Matches(@"export\s+function\s+closeHitRect\s*\(\s*drawn\s*,\s*minHit\s*=\s*CLOSE_BUTTON\.minHit\s*\)", ReadInterfacesJs());
     }
 
     [Fact]
@@ -603,7 +623,7 @@ public class InterfacesPlaygroundJsSyncTests
     [Fact]
     public void MainMenuStyle_MatchesUixMainMenuStyles()
     {
-        AssertConstBlock("MAIN_MENU_STYLE", typeof(UixMainMenuStyles), 10);
+        AssertConstBlock("MAIN_MENU_STYLE", typeof(UixMainMenuStyles), 9);
     }
 
     [Fact]
@@ -730,7 +750,7 @@ public class InterfacesPlaygroundJsSyncTests
             "CHARACTER_CREATION", "VTML_COLORS", "NPC_DIALOGUE", "SYSTEM_DIALOGS", "TRADER", "CHAT",
             "CREATIVE_INVENTORY", "CREATIVE_TOOLS", "JSON_DIALOG", "SPAWNER", "VANILLA_CONTROLS",
             "CHARACTER_ENVIRONMENT", "NUTRITION_BAR", "NUTRITION_BAR_STYLE", "MAIN_MENU", "MAIN_MENU_SCREEN", "CREDITS_ROLL",
-            "MAIN_MENU_STYLE",
+            "MAIN_MENU_STYLE", "CLOSE_BUTTON",
         };
         string[] blocks = Regex.Matches(ReadInterfacesJs(), @"(?m)^export\s+const\s+(?<name>[A-Z][A-Z0-9_]*)\s*=\s*\{")
             .Select(m => m.Groups["name"].Value).ToArray();

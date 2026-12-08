@@ -520,6 +520,25 @@ internal sealed class UixDrawerToggle : UixElement
     /// <summary>Collapsed: points toward where the drawer opens; expanded: back toward the window.</summary>
     private UixIcon Chevron => expanded == (side == UixDrawerSide.Right) ? UixIcon.ChevronLeft : UixIcon.ChevronRight;
 
+    /// <summary>
+    /// ST-03 / D27: the 14 wide tab hits 24 wide through outward-only slop (<see cref="UixCharacterStatsDrawerLayout.ToggleHitRect"/>):
+    /// away from the host, never over its content.
+    /// </summary>
+    public override bool IsPositionInside(int posX, int posY)
+    {
+        if (base.IsPositionInside(posX, posY))
+        {
+            return true;
+        }
+        if (!Visible)
+        {
+            return false;
+        }
+        var tab = new UixRect((float)Bounds.absX, (float)Bounds.absY, (float)Bounds.OuterWidth, (float)Bounds.OuterHeight);
+        UixRect hit = UixCharacterStatsDrawerLayout.ToggleHitRect(tab, side == UixDrawerSide.Right, GuiScale);
+        return posX >= hit.X && posX < hit.Right && posY >= hit.Y && posY < hit.Bottom;
+    }
+
     private void GenerateIcon() => icon.Generate(Chevron, UixCharacterStatsDrawerLayout.ToggleWidth - 2f);
 
     protected override bool IsClickable => true;

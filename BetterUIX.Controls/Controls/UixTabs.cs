@@ -489,16 +489,16 @@ public class UixTabs : UixElement
                 }
                 if (selected >= 0)
                 {
-                    runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(r.X + pos, bottom - bar, size, bar), c.Primary, bar) with { Opacity = opacity }, ZDepth);
+                    runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(r.X + pos, bottom - bar, size, bar), UixNavigationStyles.IndicatorColor(theme), bar) with { Opacity = opacity }, ZDepth);
                 }
                 break;
             case UixTabsVariant.Pill:
-                runtime.Shapes.Draw((UixNavigationStyles.Track(theme) with { Opacity = opacity }).ToShapeStyle(r, theme, s), ZDepth);
+                runtime.Shapes.Draw((UixNavigationStyles.ResolvedTrack(theme) with { Opacity = opacity }).ToShapeStyle(r, theme, s), ZDepth);
                 if (selected >= 0)
                 {
                     float tabH = TabHeightFor(theme) * s;
                     var thumb = new UixRect(r.X + pos, r.Y + UixNavigationStyles.TrackInset * s, size, tabH);
-                    runtime.Shapes.Draw((UixNavigationStyles.Thumb(theme) with { Opacity = opacity }).ToShapeStyle(thumb, theme, s), ZDepth);
+                    runtime.Shapes.Draw((UixNavigationStyles.ResolvedThumb(theme) with { Opacity = opacity }).ToShapeStyle(thumb, theme, s), ZDepth);
                 }
                 break;
             default:
@@ -517,7 +517,7 @@ public class UixTabs : UixElement
                 }
                 if (ShowRail && selected >= 0)
                 {
-                    runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(right - bar, r.Y + pos, bar, size), c.Primary, bar * 0.5f) with { Opacity = opacity }, ZDepth);
+                    runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(right - bar, r.Y + pos, bar, size), UixNavigationStyles.IndicatorColor(theme), bar * 0.5f) with { Opacity = opacity }, ZDepth);
                 }
                 break;
         }
@@ -847,12 +847,12 @@ public class UixSegmented : UixElement
         float opacity = visual.Opacity;
         UixRect r = LayoutRect;
 
-        runtime.Shapes.Draw((UixNavigationStyles.Track(theme) with { Opacity = opacity }).ToShapeStyle(r, theme, s), ZDepth);
+        runtime.Shapes.Draw((UixNavigationStyles.ResolvedTrack(theme) with { Opacity = opacity }).ToShapeStyle(r, theme, s), ZDepth);
         thumb.AnimateTo(selected, motion.Seconds(UixDuration.Normal), UixEasing.Resolve(motion.EasingEmphasized));
         thumb.Update(deltaTime);
         if (items.Length > 0)
         {
-            runtime.Shapes.Draw((UixNavigationStyles.Thumb(theme) with { Opacity = opacity }).ToShapeStyle(SegmentRect(thumb.Value, theme), theme, s), ZDepth);
+            runtime.Shapes.Draw((UixNavigationStyles.ResolvedThumb(theme) with { Opacity = opacity }).ToShapeStyle(SegmentRect(thumb.Value, theme), theme, s), ZDepth);
         }
 
         int mx = api.Input.MouseX;

@@ -205,7 +205,7 @@ function titleRow(title, height) {
 function popupCard(contentW, inner, label) {
   const P = BM_POPUP;
   const outerW = contentW + 2 * P.dialogPadding;
-  return `<div class="uix-bmp-dialog" role="dialog" aria-modal="true" aria-label="${esc(label)}" data-uix-style="dialog" data-bmp-dialog `
+  return `<div class="uix-bmp-dialog" role="dialog" aria-modal="true" aria-label="${esc(label)}" data-uix-style="bettermods.popup" data-bmp-dialog `
     + `style="width:${outerW}px;padding:${P.dialogPadding}px;left:${(W - outerW) / 2}px;top:50%">${inner}</div>`;
 }
 
@@ -292,7 +292,7 @@ function editorControl(it, w) {
     case 'number':
       return `<div ${id} data-uix-style="input${it.error ? '.invalid' : ''}">${number({ label: it.title, value: it.value, min: it.min ?? '', max: it.max ?? '', step: Number.isInteger(it.value) ? 1 : 0.5, invalid: !!it.error })}</div>`;
     case 'dropdown':
-      return `<div ${id} data-uix-style="select">${select({ label: it.title, options: it.options.map(([value, label]) => ({ value, label })), value: it.value })}</div>`;
+      return `<div ${id}>${select({ styleClass: 'dropdown', label: it.title, options: it.options.map(([value, label]) => ({ value, label })), value: it.value })}</div>`;
     default:
       return `<input class="uix-input" data-uix-style="input" style="width:${w}px" value="${esc(it.value)}" aria-label="${esc(it.title)}" ${id}>`;
   }
@@ -330,14 +330,14 @@ function editorWindow() {
   const outerW = width + 2 * P.dialogPadding;
   const outerH = contentHeight + 2 * P.dialogPadding;
   const fileRow = ed.files.length > 1
-    ? `<div class="uix-bmp-ed__file"><span>File:</span><div style="width:${Math.max(120, Math.min(width - 48, E.fileDropdownMaxWidth))}px" data-bmp-file data-uix-style="select">${select({ label: 'File', options: ed.files.map((f, i) => ({ value: String(i), label: f.name })), value: String(ed.file) })}</div></div>`
+    ? `<div class="uix-bmp-ed__file"><span>File:</span><div style="width:${Math.max(120, Math.min(width - 48, E.fileDropdownMaxWidth))}px" data-bmp-file>${select({ styleClass: 'dropdown', label: 'File', options: ed.files.map((f, i) => ({ value: String(i), label: f.name })), value: String(ed.file) })}</div></div>`
     : `<p class="uix-bmp-ed__filename">${esc(file.name)}</p>`;
   const note = !file.declared ? `<p class="uix-bmp-ed__notice">${icon('info', { size: 14 })}${esc(BM_TEXT.undeclaredNote)}</p>` : '';
   const innerW = width - E.scrollbarGutter - 6 - 20;
   const status = ed.status ? `<p class="uix-bmp-status" data-tone="${ed.tone}" data-uix-style="bettermods.status">${icon(ed.tone === 'success' ? 'check-circle' : ed.tone === 'danger' ? 'x-circle' : 'info', { size: 14 })}${esc(ed.status)}</p>` : `<p class="uix-bmp-status"></p>`;
-  return `<div class="uix-bmp-window uix-bmp-editor" data-uix-style="window" data-bmp-editor style="left:${centerUnscaled(W, outerW)}px;top:${centerUnscaled(H, outerH)}px;width:${outerW}px;height:${outerH}px;padding:${P.dialogPadding}px">`
+  return `<div class="uix-bmp-window uix-bmp-editor" data-uix-style="bettermods.popup" data-bmp-editor style="left:${centerUnscaled(W, outerW)}px;top:${centerUnscaled(H, outerH)}px;width:${outerW}px;height:${outerH}px;padding:${P.dialogPadding}px">`
     + `<div class="uix-bmp-header" data-uix-style="bettermods.header" style="height:${E.titleHeight}px"><b>${esc(BM_TEXT.editorTitlePrefix)}Carry Capacity</b>`
-    + `<button type="button" class="uix-iface-titlebar__close uix-bmp-close" aria-label="Close (Escape = Cancel)" title="Close (Escape): Cancel, back to the Mods screen" data-bmp-btn="Cancel">${icon('x', { size: 14 })}</button></div>`
+    + `<button type="button" class="uix-iface-titlebar__close uix-bmp-close" data-uix-style="button.close" aria-label="Close (Escape = Cancel)" title="Close (Escape): Cancel, back to the Mods screen" data-bmp-btn="Cancel">${icon('x', { size: 14 })}</button></div>`
     + `<div class="uix-bmp-ed__top" style="margin-top:${E.titleGap}px">${fileRow}${note}</div>`
     + `<div class="uix-iface-inset uix-bmp-ed__list" data-uix-style="bettermods.body"><div class="uix-bmp-ed__rows" style="padding:${E.listPadding}px">${editorRows(file, innerW)}</div></div>`
     + status
@@ -365,7 +365,7 @@ function browserRows(b, pageItems) {
 
 function facet(f, key, options, value, multiple = false) {
   return `<span class="uix-bmp-facet" style="left:${f.x}px;top:${f.y}px"><span class="uix-bmp-facet__label" style="width:${f.labelWidth}px">${f.label}</span>`
-    + `<div style="width:${f.width}px" data-bmp-facet="${key}" data-uix-style="select">${select({ label: f.label, options, value, multiple, placeholder: 'Any tag' })}</div></span>`;
+    + `<div style="width:${f.width}px" data-bmp-facet="${key}">${select({ styleClass: 'dropdown', label: f.label, options, value, multiple, placeholder: 'Any tag' })}</div></span>`;
 }
 
 function browserList(b, lay) {
@@ -387,7 +387,7 @@ function browserList(b, lay) {
   const tags = [...new Set(DB.flatMap((m) => m.tags))].sort();
   const bar = `<div class="uix-bmp-bar" style="top:${B.controlsY}px;height:${B.barRowHeight}px">`
     + `<div class="uix-input-group uix-bmp-search" style="width:${searchW}px">${icon('search')}<input type="search" data-uix-style="input" placeholder="Search mods" aria-label="Search the mod DB" value="${esc(b.search)}" data-bmp-search></div>`
-    + `<span class="uix-bmp-facet__label">Sort</span><div style="width:${B.sortWidth}px" data-bmp-facet="sort" data-uix-style="select">${select({ label: 'Sort', options: BROWSER_SORTS.map(([l], i) => ({ value: String(i), label: l })), value: String(b.sort) })}</div>`
+    + `<span class="uix-bmp-facet__label">Sort</span><div style="width:${B.sortWidth}px" data-bmp-facet="sort">${select({ styleClass: 'dropdown', label: 'Sort', options: BROWSER_SORTS.map(([l], i) => ({ value: String(i), label: l })), value: String(b.sort) })}</div>`
     + `<span class="uix-bmp-count" data-uix-style="label">${b.author ? `<span class="uix-badge uix-badge--info" data-uix-style="badge.info">by ${esc(b.author)}</span>` : ''}${esc(browserCountText(filtered.length, DB.length, filtering))}</span></div>`
     + `<div class="uix-bmp-facets" style="top:${fl.rowTop}px;height:${fl.listTop - fl.rowTop - B.barRowGap}px">`
     + facet(fl.facets[0], 'side', [{ value: 'all', label: 'All sides' }, ...sides], b.side || 'all')
@@ -430,7 +430,7 @@ function browserDetail(b, lay) {
   const untagged = !isTaggedFor(rel.tags, GAME);
   const installing = b.status?.installing;
   const install = `<div class="uix-bmp-install" style="top:${installY}px">${untagged && !installing ? `<span class="uix-bmp-install__note">${icon('alert-triangle', { size: 13 })}This version is not tagged for ${GAME}; you will be asked to confirm first.</span>` : '<span></span>'}`
-    + `<span class="uix-bmp-facet__label">Version</span><div style="width:${B.installDropdownWidth}px" data-bmp-facet="version" data-uix-style="select">${select({ label: 'Version', options: RELEASES.map((r) => ({ value: r.version, label: releaseLabel(r.version, r.tags, GAME) })), value: rel.version })}</div>`
+    + `<span class="uix-bmp-facet__label">Version</span><div style="width:${B.installDropdownWidth}px" data-bmp-facet="version">${select({ styleClass: 'dropdown', label: 'Version', options: RELEASES.map((r) => ({ value: r.version, label: releaseLabel(r.version, r.tags, GAME) })), value: rel.version })}</div>`
     + btn(installing ? 'Installing...' : 'Install', { variant: 'primary', size: 'sm', iconName: 'download', disabled: installing, attrs: `data-uix-style="button.primary" data-bmp-install style="width:${B.installButtonWidth}px"` }) + '</div>';
   const status = b.status ? `<p class="uix-bmp-status uix-bmp-browser__status" data-tone="${b.status.tone}" data-uix-style="bettermods.status" style="top:${statusY}px">${esc(b.status.text)}</p>` : '';
   const footer = `<div class="uix-bmp-footer" style="top:${footerY}px;height:${B.footerHeight}px">`
@@ -446,11 +446,11 @@ function browserWindow() {
   const title = b.view === 'detail' ? b.detail : BM_TEXT.browserTitle;
   const content = b.view === 'detail' ? browserDetail(b, lay) : browserList(b, lay);
   // Children use content coordinates: the content box sits inside dialogBase's padding, like BetterMods' composer.
-  return `<div class="uix-bmp-window uix-bmp-browser" data-uix-style="window" data-bmp-browser style="${px(lay.outer)};padding:${BM_POPUP.dialogPadding}px">`
+  return `<div class="uix-bmp-window uix-bmp-browser" data-uix-style="bettermods.popup" data-bmp-browser style="${px(lay.outer)};padding:${BM_POPUP.dialogPadding}px">`
     + `<div class="uix-bmp-content" style="left:${BM_POPUP.dialogPadding}px;top:${BM_POPUP.dialogPadding}px;width:${lay.width}px;height:${lay.height}px">`
     + `<div class="uix-bmp-header" data-uix-style="bettermods.header" style="left:0;top:0;width:${lay.width}px;height:${B.titleHeight}px">`
     + (b.view === 'detail' ? `<span class="uix-badge uix-badge--secondary" data-uix-style="badge.secondary">Mod DB</span>` : `${icon('external-link', { size: 16 })}`)
-    + `<b>${esc(title)}</b><button type="button" class="uix-iface-titlebar__close uix-bmp-close" aria-label="Back (Escape)" title="Back (Escape)" data-bmp-btn="Back">${icon('x', { size: 14 })}</button></div>`
+    + `<b>${esc(title)}</b><button type="button" class="uix-iface-titlebar__close uix-bmp-close" data-uix-style="button.close" aria-label="Back (Escape)" title="Back (Escape)" data-bmp-btn="Back">${icon('x', { size: 14 })}</button></div>`
     + content + '</div></div>';
 }
 
@@ -543,13 +543,27 @@ function demo() {
 }
 
 const styleVars = () => `--bmp-scrim:${BM_STYLE.scrimAlpha * 100}%;--bmp-dim:${BM_STYLE.dimTextAlpha};--bmp-link-ul:${BM_STYLE.linkUnderlineAlpha * 100}%;`
-  + `--bmp-row:${BM_STYLE.rowFillAlpha * 100}%;--bmp-row-hover:${BM_STYLE.rowHoverFillAlpha * 100}%;--bmp-logo:${BM_STYLE.logoWellAlpha * 100}%;--bmp-rule:${BM_STYLE.headerRuleAlpha * 100}%`;
+  + `--bmp-row:${BM_STYLE.rowFillAlpha * 100}%;--bmp-row-hover:${BM_STYLE.rowHoverFillAlpha * 100}%;--bmp-logo:${BM_STYLE.logoWellAlpha * 100}%;--bmp-rule:${BM_STYLE.headerRuleAlpha * 100}%;`
+  + `--bmp-dd-hl:${BM_STYLE.dropDownHighlightAlpha * 100}%;--bmp-focus-wash:${BM_STYLE.inputFocusWashAlpha * 100}%;--bmp-hl:${BM_STYLE.highlightFillAlpha * 100}%;--bmp-hl-text:${BM_STYLE.highlightTextLighten * 100}%`;
+
+/**
+ * Audit CL-02 parts (UixBetterModsStyles): the looks BetterUIX bakes into BetterMods' own controls, shown as swatches so the
+ * Style exporter can pick them: the dropdown value hover highlight, the focused text field (focus ring + primary wash) and the
+ * GuiStyle selection highlight (fill + active text).
+ */
+function partsStrip() {
+  return `<div class="uix-bmp-parts" style="${styleVars()}">`
+    + `<span class="uix-bmp-part"><span class="uix-bmp-part__dd" data-uix-style="bettermods.dropdown.highlight">Dropdown hover</span></span>`
+    + `<span class="uix-bmp-part"><span class="uix-input uix-bmp-part__focus" data-uix-style="bettermods.input.focus">Focused field</span></span>`
+    + `<span class="uix-bmp-part"><span class="uix-bmp-part__hl" data-uix-style="bettermods.highlight">Selected entry</span></span>`
+    + '</div>';
+}
 
 export function betterModsScreensSection(theme) {
   lastTheme = theme;
   return section('BetterMods popups and screens (UixBetterModsPopupLayout / UixBetterModsStyles; with BetterMods)',
     'Main menu round 3 mock (not approved yet): every screen and popup BetterMods opens on the main menu, restyled from BetterUIX only while BetterMods is installed and enabled, paint-only (BetterMods\' screens, composers, keys, geometry and handlers stay; BetterUIX repaints them after BetterMods and falls back to BetterMods\' look on any contract miss). Question screens use one modal pattern like the Worlds window: the parent screen frozen behind bettermods.scrim and a dialog card with a title icon by kind, a scrolling body well (bettermods.body) and BetterMods\' button row (Cancel outline, confirm primary or danger). The config editor and the mod DB browser get the window card with a header row (bettermods.header) and the Mods-window controls. Toggle the backdrop to compare with BetterMods\' plain screen. Sample data; buttons report what BetterMods would do. Pick any part with the Style exporter.',
-    `<div class="uix-iface-row" data-bmp-root>${demo()}</div>`);
+    `<div class="uix-iface-row" data-bmp-root>${demo()}</div>${partsStrip()}`);
 }
 
 // ---------- wiring ----------
@@ -839,5 +853,5 @@ export function wireBetterModsScreens(root, report) {
 /** New style classes (proposed UixBetterModsStyles; for the hand-over and the exporter). */
 export const BETTERMODS_STYLE_CLASSES = [
   'bettermods.scrim', 'bettermods.body', 'bettermods.link', 'bettermods.header', 'bettermods.status', 'bettermods.popup',
-  'bettermods.browse.row', 'bettermods.browse.logo',
+  'bettermods.browse.row', 'bettermods.browse.logo', 'bettermods.dropdown.highlight', 'bettermods.input.focus', 'bettermods.highlight',
 ];

@@ -238,7 +238,7 @@ public sealed class UixTooltipPresenter : IDisposable
         UixRect rect = UixPopupLayout.ScaleAbout(rest, ox, oy, animScale);
         float unit = scale * animScale;
 
-        runtime.Shapes.Draw((UixFeedbackStyles.Tooltip(theme) with { Opacity = p }).ToShapeStyle(rect, theme, unit, animScale), ZDepth);
+        runtime.Shapes.Draw((UixFeedbackStyles.ResolvedTooltip(theme) with { Opacity = p }).ToShapeStyle(rect, theme, unit, animScale), ZDepth);
         float x = rect.X + PaddingX * unit;
         float cy = rect.CenterY;
         textTexture.RenderScaled(x, cy - textTexture.Height * animScale * 0.5f, theme.Colors.Text.MultiplyAlpha(p), ZDepth, animScale);

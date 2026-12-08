@@ -347,7 +347,8 @@ public class UixAccordion : UixElement
                 }, ZDepth);
             }
 
-            titles[i].Render(header.X + padX, header.CenterY - titles[i].Height * 0.5f, c.Text.MultiplyAlpha(opacity), ZDepth);
+            // CL-04: the element class's text colour (nav by default), so exported text overrides apply.
+            titles[i].Render(header.X + padX, header.CenterY - titles[i].Height * 0.5f, visual.TextColor.MultiplyAlpha(opacity), ZDepth);
             chevrons[i].Render(header.Right - padX - UixNavigationStyles.IconSize * s * 0.5f, header.CenterY, expanded[i],
                 c.TextMuted.MultiplyAlpha(opacity), ZDepth, deltaTime, motion);
 

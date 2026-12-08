@@ -81,8 +81,8 @@ public static class UixLoadingScreenLayout
     /// <summary>Vertical padding inside the panel.</summary>
     public const float PanelPaddingY = 12f;
 
-    /// <summary>Width of the scrollbar gutter on the panel's right edge.</summary>
-    public const float ScrollbarGutter = 16f;
+    /// <summary>Width of the scrollbar gutter on the panel's right edge: the full-set gutter 12 (STYLE-GUIDE 10.4, audit CL-10; was 16).</summary>
+    public const float ScrollbarGutter = 12f;
 
     /// <summary>Font size of the log lines.</summary>
     public const float LogFontSize = 16f;

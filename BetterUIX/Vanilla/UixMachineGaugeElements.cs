@@ -183,11 +183,11 @@ internal sealed class UixMachineSymbols : GuiElementCustomDraw
     {
         UixProgressArrowGeometry g = UixMachineDialogLayout.ProgressArrow(rect);
         UixRect track = UixMachineDialogLayout.ToRender(g.Track, ox, oy, scale);
-        runtime.Shapes.Draw(UixFeedbackStyles.ProgressTrack(theme).ToShapeStyle(track, theme, scale), z);
+        runtime.Shapes.Draw(UixFeedbackStyles.ResolvedProgressTrack(theme).ToShapeStyle(track, theme, scale), z);
         float fill = track.Width * value;
         if (fill > 0.5f)
         {
-            runtime.Shapes.Draw(UixFeedbackStyles.ProgressBar(theme, UixFeedbackTone.Success)
+            runtime.Shapes.Draw(UixFeedbackStyles.ResolvedProgressBar(theme, UixFeedbackTone.Success)
                 .ToShapeStyle(track with { Width = fill }, theme, scale), z);
         }
         UixRect head = UixMachineDialogLayout.ToRender(g.Head, ox, oy, scale);
@@ -223,18 +223,16 @@ internal sealed class UixMachineSymbols : GuiElementCustomDraw
         UixColorTokens c = theme.Colors;
         if (g.IconSize > 0f)
         {
-            UixColor color = value > 0.001f
-                ? UixColor.Lerp(c.Warning.Mix(c.Danger, 0.35f), c.Warning, value)
-                : c.TextMuted.MultiplyAlpha(0.45f);
+            UixColor color = UixWindowPartStyles.FlameColor(theme, value); // gauge.flame (CL-03)
             float iconScale = g.IconSize / UixMachineDialogLayout.FlameIconSize;
             flame.RenderCentered(ox + g.IconCenterX * scale, oy + g.IconCenterY * scale, color, z, iconScale);
         }
         UixRect bar = UixMachineDialogLayout.ToRender(g.Bar, ox, oy, scale);
-        runtime.Shapes.Draw(UixFeedbackStyles.ProgressTrack(theme).ToShapeStyle(bar, theme, scale), z);
+        runtime.Shapes.Draw(UixFeedbackStyles.ResolvedProgressTrack(theme).ToShapeStyle(bar, theme, scale), z);
         float fill = bar.Width * value;
         if (fill > 0.5f)
         {
-            UixVisual fuel = new UixVisual { Radius = theme.Radii.Full }.WithGradient(c.Warning, c.Danger, 90f);
+            UixVisual fuel = UixStyleRegistry.Resolve(UixWindowPartStyles.FuelClass, theme).Normal; // gauge.fuel (CL-03)
             runtime.Shapes.Draw(fuel.ToShapeStyle(bar with { Width = fill }, theme, scale), z);
         }
     }
@@ -314,7 +312,8 @@ internal sealed class UixLiquidMeter : GuiElementCustomDraw
             if (ctx.HasCurrentPoint)
             {
                 // Vanilla left its level rectangle unfilled (contents without a liquid texture): fill it muted.
-                UixColor fill = (theme?.Colors.TextMuted ?? UixColor.White).MultiplyAlpha(0.5f);
+                UixColor fill = theme is null ? UixColor.White.MultiplyAlpha(UixWindowPartStyles.LiquidEmptyAlpha)
+                    : UixWindowPartStyles.ColorOf(UixWindowPartStyles.LiquidEmptyClass, theme); // gauge.liquid.empty (CL-03)
                 ctx.SetSourceRGBA(fill.R, fill.G, fill.B, fill.A);
                 ctx.Fill();
             }
@@ -341,7 +340,8 @@ internal sealed class UixLiquidMeter : GuiElementCustomDraw
         UixTheme theme = runtime.Theme;
         float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         var rect = new UixRect((float)Bounds.renderX, (float)Bounds.renderY, (float)Bounds.OuterWidth, (float)Bounds.OuterHeight);
-        UixVisual well = UixFeedbackStyles.Panel(theme).Normal with { Radius = Radius(theme) };
+        // gauge.liquid (CL-03): the panel-look well under the liquid (fill + its 70 % hairline, as before); gauge.liquid.rim over it.
+        UixVisual well = UixStyleRegistry.Resolve(UixWindowPartStyles.LiquidClass, theme).Normal with { Radius = Radius(theme) };
         runtime.Shapes.Draw(well.ToShapeStyle(rect, theme, scale), 50f);
         // The liquid (vanilla texture pattern, baked by Redraw).
         base.RenderInteractiveElements(deltaTime);
@@ -352,14 +352,10 @@ internal sealed class UixLiquidMeter : GuiElementCustomDraw
             float y = rect.Y + UixMachineGauges.FillTop(sampledLevel, rect.Height);
             UixRect box = UixPixel.Snap(rect);
             var line = new UixRect(box.X + inset, UixPixel.Center(y, lineHeight), Math.Max(0f, box.Width - 2 * inset), lineHeight);
-            runtime.Shapes.Draw(UixShapeStyle.Solid(line, theme.Colors.Text.MultiplyAlpha(0.35f), lineHeight / 2f), 50f);
+            UixColor level = UixWindowPartStyles.ColorOf(UixWindowPartStyles.LiquidLevelClass, theme); // gauge.liquid.level (CL-03)
+            runtime.Shapes.Draw(UixShapeStyle.Solid(line, level, lineHeight / 2f), 50f);
         }
-        UixVisual rim = new UixVisual
-        {
-            Radius = Radius(theme),
-            BorderWidth = 1f,
-            BorderColor = theme.Colors.Border,
-        }.WithFill(UixColor.Transparent);
+        UixVisual rim = UixStyleRegistry.Resolve(UixWindowPartStyles.LiquidRimClass, theme).Normal.WithFill(UixColor.Transparent) with { Radius = Radius(theme) };
         runtime.Shapes.Draw(rim.ToShapeStyle(rect, theme, scale), 50f);
     }
 

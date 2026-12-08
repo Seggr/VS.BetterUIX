@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
+using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Rendering;
 
 namespace BetterUIX.Controls.Vanilla;
@@ -61,7 +62,7 @@ public static class UixNpcDialogueLayout
     public const float ScrollbarGap = 4f;
 
     /// <summary>Transcript scrollbar width.</summary>
-    public const float ScrollbarWidth = 14f;
+    public const float ScrollbarWidth = UixScrollbarStyles.FullLane; // named full lane (D24)
 
     /// <summary>Rich text inset inside the transcript well, horizontal.</summary>
     public const float TextPaddingX = 10f;

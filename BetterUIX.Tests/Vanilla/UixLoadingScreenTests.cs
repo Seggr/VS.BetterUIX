@@ -32,8 +32,8 @@ public class UixLoadingScreenLayoutTests
         Near(0, 688, 1280, 32, r.Bar, "bar");
         Near(180, 126.5f, 920, 28, r.Status, "status");
         Near(180, 158.5f, 920, 317, r.Panel, "panel");
-        Near(196, 170.5f, 888, 293, r.Content, "content");
-        Near(1084, 170.5f, 16, 293, r.Scrollbar, "scrollbar");
+        Near(196, 170.5f, 892, 293, r.Content, "content");
+        Near(1088, 170.5f, 12, 293, r.Scrollbar, "scrollbar");
         Near(520, 495.5f, 240, 44, r.Button, "button");
         Near(550, 543.5f, 180, 26, r.Link, "link");
     }
@@ -45,8 +45,8 @@ public class UixLoadingScreenLayoutTests
         Near(0, 1048, 1920, 32, r.Bar, "bar");
         Near(500, 306.5f, 920, 28, r.Status, "status");
         Near(500, 338.5f, 920, 317, r.Panel, "panel");
-        Near(516, 350.5f, 888, 293, r.Content, "content");
-        Near(1404, 350.5f, 16, 293, r.Scrollbar, "scrollbar");
+        Near(516, 350.5f, 892, 293, r.Content, "content");
+        Near(1408, 350.5f, 12, 293, r.Scrollbar, "scrollbar");
         Near(840, 675.5f, 240, 44, r.Button, "button");
         Near(870, 723.5f, 180, 26, r.Link, "link");
     }
@@ -58,8 +58,8 @@ public class UixLoadingScreenLayoutTests
         Near(0, 1016, 1920, 64, r.Bar, "bar");
         Near(48, 73, 1824, 56, r.Status, "status");
         Near(48, 137, 1824, 634, r.Panel, "panel");
-        Near(80, 161, 1760, 586, r.Content, "content");
-        Near(1840, 161, 32, 586, r.Scrollbar, "scrollbar");
+        Near(80, 161, 1768, 586, r.Content, "content");
+        Near(1848, 161, 24, 586, r.Scrollbar, "scrollbar");
         Near(720, 811, 480, 88, r.Button, "button");
         Near(780, 907, 360, 52, r.Link, "link");
     }
@@ -70,7 +70,7 @@ public class UixLoadingScreenLayoutTests
         UixLoadingScreenRects r = UixLoadingScreenLayout.Compute(1280, 720, 1, UixLoadingScreenKind.Log, true, false, true);
         Near(180, 150.5f, 920, 28, r.Status, "status");
         Near(180, 182.5f, 920, 317, r.Panel, "panel");
-        Near(196, 194.5f, 888, 293, r.Content, "content");
+        Near(196, 194.5f, 892, 293, r.Content, "content");
         Empty(r.Button, "button");
         Near(550, 519.5f, 180, 26, r.Link, "link");
     }
@@ -81,7 +81,7 @@ public class UixLoadingScreenLayoutTests
         UixLoadingScreenRects r = UixLoadingScreenLayout.Compute(1280, 720, 1, UixLoadingScreenKind.Message);
         Empty(r.Status, "status");
         Near(180, 206, 920, 220, r.Panel, "panel");
-        Near(196, 218, 888, 196, r.Content, "content");
+        Near(196, 218, 892, 196, r.Content, "content");
         Near(520, 446, 240, 44, r.Button, "button");
         Empty(r.Link, "link");
     }
@@ -91,7 +91,7 @@ public class UixLoadingScreenLayoutTests
     {
         UixLoadingScreenRects r = UixLoadingScreenLayout.Compute(1280, 720, 1, UixLoadingScreenKind.Disconnected, false, true, false);
         Near(285, 241, 710, 150, r.Panel, "panel");
-        Near(301, 253, 678, 126, r.Content, "content");
+        Near(301, 253, 682, 126, r.Content, "content");
         Near(520, 411, 240, 44, r.Button, "button");
         Empty(r.Status, "status");
         Empty(r.Link, "link");
@@ -102,7 +102,7 @@ public class UixLoadingScreenLayoutTests
     {
         UixLoadingScreenRects r = UixLoadingScreenLayout.Compute(1280, 720, 1, UixLoadingScreenKind.Disconnected, false, true, false, 330f);
         Near(285, 151, 710, 330, r.Panel, "panel");
-        Near(301, 163, 678, 306, r.Content, "content");
+        Near(301, 163, 682, 306, r.Content, "content");
         Near(520, 501, 240, 44, r.Button, "button");
     }
 
@@ -113,8 +113,8 @@ public class UixLoadingScreenLayoutTests
         Near(0, 268, 400, 32, r.Bar, "bar");
         Near(24, 24, 352, 28, r.Status, "status");
         Near(24, 56, 352, 120, r.Panel, "panel");
-        Near(40, 68, 320, 96, r.Content, "content");
-        Near(360, 68, 16, 96, r.Scrollbar, "scrollbar");
+        Near(40, 68, 324, 96, r.Content, "content");
+        Near(364, 68, 12, 96, r.Scrollbar, "scrollbar");
         Near(80, 196, 240, 44, r.Button, "button");
         Near(110, 244, 180, 26, r.Link, "link");
     }

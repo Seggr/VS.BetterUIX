@@ -204,7 +204,6 @@ export const MAIN_MENU_STYLE = {
   tabBorderAlpha: 0.7,
   greetingFillAlpha: 0.6,
   greetingBorderAlpha: 0.7,
-  greetingCloseHoverAlpha: 0.5,
   barFillAlpha: 0.6,
   barBorderAlpha: 0.5,
 };
@@ -390,6 +389,7 @@ export const CHARACTER_STATS_DRAWER = {
   columnGap: 8,
   toggleWidth: 14,
   toggleHeight: 48,
+  toggleHitSlop: 10,
 };
 
 export const CHARACTER_ENVIRONMENT = {
@@ -508,6 +508,33 @@ export const MAP_SIDEBAR = {
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const rect = (x, y, w, h) => ({ x, y, w, h });
+
+/**
+ * UixCloseButtonStyles (audit CO-01 / ST-03, user decision 2026-12-07): the one close-button recipe (button.close). size = the
+ * standard 28 close (alert, toast, modal); compactSize = the drawn square where 28 does not fit (26 px tier C title bar,
+ * greeting), its hit padded to minHit; iconSize = the close icon.
+ */
+export const CLOSE_BUTTON = {
+  size: 28,
+  compactSize: 20,
+  iconSize: 14,
+  minHit: 24,
+};
+
+/** UixCloseButtonStyles.CompactRect at GUI scale 1: the compact square centred on a close icon rect (whole px, R6 centring). */
+export function closeButtonRect(iconRect) {
+  const s = CLOSE_BUTTON.compactSize;
+  const cx = iconRect.x + iconRect.w / 2;
+  const cy = iconRect.y + iconRect.h / 2;
+  return rect(roundHalfUp(cx - s / 2), roundHalfUp(cy - s / 2), s, s);
+}
+
+/** UixCloseButtonStyles.HitRect at GUI scale 1: the drawn rect grown evenly to at least minHit on each axis. */
+export function closeHitRect(drawn, minHit = CLOSE_BUTTON.minHit) {
+  const w = Math.max(drawn.w, minHit);
+  const h = Math.max(drawn.h, minHit);
+  return rect(drawn.x + drawn.w / 2 - w / 2, drawn.y + drawn.h / 2 - h / 2, w, h);
+}
 const right = (r) => r.x + r.w;
 const bottom = (r) => r.y + r.h;
 const fin = (v) => (Number.isFinite(v) ? v : 0);
@@ -3078,11 +3105,12 @@ export function mainMenuScreenColors(theme) {
     greetingFill: C.toHex(C.multiplyAlpha(tok(theme, 'surface'), S.greetingFillAlpha)),
     greetingBorder: C.toHex(C.multiplyAlpha(tok(theme, 'border'), S.greetingBorderAlpha)),
     greetingText: C.toHex(tok(theme, 'text')),
-    // mainmenu.greeting.close (the title-bar close look): muted "x", hover raised surface + danger "x", pressed stronger fill.
+    // mainmenu.greeting.close = the shared close recipe (UixCloseButtonStyles.Close, CO-01 / D8): muted "x", hover raised surface +
+    // text "x" (never danger), pressed raised surface darkened 20 %.
     closeText: C.toHex(tok(theme, 'text-muted')),
-    closeHoverFill: C.toHex(C.multiplyAlpha(tok(theme, 'surface-raised'), S.greetingCloseHoverAlpha)),
-    closeHoverText: C.toHex(tok(theme, 'danger')),
-    closeActiveFill: C.toHex(C.multiplyAlpha(tok(theme, 'surface-raised'), Math.min(1, S.greetingCloseHoverAlpha * 1.5))),
+    closeHoverFill: C.toHex(tok(theme, 'surface-raised')),
+    closeHoverText: C.toHex(tok(theme, 'text')),
+    closeActiveFill: C.toHex(C.darken(tok(theme, 'surface-raised'), 0.2)),
     barFill: C.toHex(C.multiplyAlpha(tok(theme, 'background'), S.barFillAlpha)),
     barBorder: C.toHex(C.multiplyAlpha(tok(theme, 'border'), S.barBorderAlpha)),
     barText: C.toHex(tok(theme, 'text-muted')),

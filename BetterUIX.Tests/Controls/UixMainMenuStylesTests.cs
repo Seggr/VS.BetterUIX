@@ -41,7 +41,6 @@ public class UixMainMenuStylesTests
         Assert.Equal(0.7f, UixMainMenuStyles.TabBorderAlpha);
         Assert.Equal(0.6f, UixMainMenuStyles.GreetingFillAlpha);
         Assert.Equal(0.7f, UixMainMenuStyles.GreetingBorderAlpha);
-        Assert.Equal(0.5f, UixMainMenuStyles.GreetingCloseHoverAlpha);
         Assert.Equal(0.6f, UixMainMenuStyles.BarFillAlpha);
         Assert.Equal(0.5f, UixMainMenuStyles.BarBorderAlpha);
     }
@@ -149,25 +148,25 @@ public class UixMainMenuStylesTests
     }
 
     [Fact]
-    public void GreetingClose_NormalTransparentMuted_HoverRaisedHalfDanger_PressedStronger_DisabledHalfOpacity_RadiusSm()
+    public void GreetingClose_IsTheSharedCloseRecipe_NeutralHover_PressedDarker_RadiusMd()
     {
+        // CO-01 (D8): the greeting close is button.close (UixCloseButtonStyles.Close); hover is neutral, never danger.
         UixStateStyles s = UixMainMenuStyles.GreetingClose(Theme);
-        Assert.Equal(UixColor.Transparent, s.Normal.FillFrom);
-        Assert.Equal(UixColor.Transparent, s.Normal.FillTo);
+        Assert.Equal(UixCloseButtonStyles.Close(Theme), s);
+        Assert.Equal(C.SurfaceRaised.WithAlpha(0f), s.Normal.FillFrom);
         Assert.Equal(C.TextMuted, s.Normal.TextColor);
-        Assert.Equal(Theme.Radii.Sm, s.Normal.Radius);
+        Assert.Equal(Theme.Radii.Md, s.Normal.Radius);
         Assert.Equal(0f, s.Normal.BorderWidth);
         Assert.Equal(1f, s.Normal.Opacity);
 
-        Assert.Equal(C.SurfaceRaised.MultiplyAlpha(0.5f), s.Hover.FillFrom);
-        Assert.Equal(C.SurfaceRaised.MultiplyAlpha(0.5f), s.Hover.FillTo);
-        Assert.Equal(C.Danger, s.Hover.TextColor);
-        Assert.Equal(Theme.Radii.Sm, s.Hover.Radius);
+        Assert.Equal(C.SurfaceRaised, s.Hover.FillFrom);
+        Assert.Equal(C.SurfaceRaised, s.Hover.FillTo);
+        Assert.Equal(C.Text, s.Hover.TextColor);
+        Assert.Equal(Theme.Radii.Md, s.Hover.Radius);
 
-        Assert.Equal(C.SurfaceRaised.MultiplyAlpha(0.75f), s.Active.FillFrom);
-        Assert.Equal(C.SurfaceRaised.MultiplyAlpha(0.75f), s.Active.FillTo);
-        Assert.Equal(C.Danger, s.Active.TextColor);
-        Assert.Equal(Theme.Radii.Sm, s.Active.Radius);
+        Assert.Equal(C.SurfaceRaised.Darken(0.2f), s.Active.FillFrom);
+        Assert.Equal(C.Text, s.Active.TextColor);
+        Assert.Equal(1f, s.Active.OffsetY);
 
         Assert.Equal(s.Normal with { Opacity = 0.5f }, s.Disabled);
         Assert.NotEqual(s.Normal, s.Hover);
@@ -175,15 +174,16 @@ public class UixMainMenuStylesTests
     }
 
     [Fact]
-    public void GreetingClose_EveryPreset_HoverIsDanger_DistinctFromTheBox()
+    public void GreetingClose_EveryPreset_NeutralHover_NeverDanger_DistinctFromTheBox()
     {
         foreach (string id in UixThemePresets.Ids)
         {
             UixTheme theme = UixThemePresets.Get(id).Theme;
             UixStateStyles s = UixMainMenuStyles.GreetingClose(theme);
             Assert.Equal(theme.Colors.TextMuted, s.Normal.TextColor);
-            Assert.Equal(theme.Colors.Danger, s.Hover.TextColor);
-            Assert.Equal(theme.Radii.Sm, s.Normal.Radius);
+            Assert.Equal(theme.Colors.Text, s.Hover.TextColor);
+            Assert.NotEqual(theme.Colors.Danger, s.Hover.TextColor);
+            Assert.Equal(theme.Radii.Md, s.Normal.Radius);
             Assert.NotEqual(UixMainMenuStyles.Greeting(theme), s);
         }
     }

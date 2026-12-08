@@ -246,7 +246,7 @@ internal class ShowcaseWindowPreview : UixElement
         // UixThemedDialogTitleBar.RenderThemed: divider, title, close button, tooltip, switch.
         float thickness = UixPixel.Line(1f, s);
         runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(x + s, y + height - thickness, width - 2f * s, thickness),
-            UixFeedbackStyles.Divider(c), 0f), z);
+            UixFeedbackStyles.DividerColor(theme), 0f), z);
         if (!titleText.IsEmpty)
         {
             titleText.Render(x + UixModalLayout.TitlePaddingLeft * s, y + (height - thickness - titleText.Height) * 0.5f, c.Text, z);
@@ -258,10 +258,10 @@ internal class ShowcaseWindowPreview : UixElement
         float ry = (float)(my - Bounds.absY);
         bool pointer = !SuppressHover && IsPointerOver(mx, my);
         UixRect closeLocal = UixWorldMapFrameLayout.CloseIconRect(width, s);
-        closeHover.AnimateTo(pointer && Contains(closeLocal, rx, ry) ? 1f : 0f, motion.Seconds(UixDuration.Fast), easing);
+        closeHover.AnimateTo(pointer && Contains(UixThemedDialogTitleBar.CloseHit(closeLocal, s), rx, ry) ? 1f : 0f, motion.Seconds(UixDuration.Fast), easing);
         closeHover.Update(deltaTime);
-        UixThemedDialogTitleBar.DrawIconButton(runtime, closeIcon, closeLocal.Offset(x, y), closeHover.Value,
-            UixColor.Lerp(c.TextMuted, c.Danger, closeHover.Value), theme, s, z);
+        // The shared compact close recipe (button.close, CO-01 / ST-03), as the real title bar draws it.
+        UixThemedDialogTitleBar.DrawCloseButton(runtime, closeIcon, closeLocal.Offset(x, y), closeHover.Value, 0f, 1f, theme, s, z);
 
         titleTooltip.Render(runtime, this, deltaTime);
 
@@ -890,7 +890,7 @@ internal sealed class ShowcaseMapWindow : ShowcaseWindowPreview
         {
             float top = y0 + (float)(UixMapSidebarLayout.RowsHeight(rows.Count, false) * scale);
             float line = UixPixel.Line(1f, scale);
-            runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(x0 + pad, top, width - 2f * pad, line), UixFeedbackStyles.Divider(c), 0f), z);
+            runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(x0 + pad, top, width - 2f * pad, line), UixFeedbackStyles.DividerColor(theme), 0f), z);
             extrasTitleText.Render(x0 + pad, top + (float)UixMapSidebarLayout.SectionGap * scale, c.TextMuted, z);
         }
     }

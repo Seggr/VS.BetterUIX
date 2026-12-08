@@ -14,6 +14,8 @@ export function initTabs(root) {
   if (!indicator) {
     indicator = document.createElement('span');
     indicator.className = 'uix-tabs__indicator';
+    // Pill tabs: the indicator is the sliding raised thumb (tabs.thumb); underline / vertical: the primary bar (tabs.indicator).
+    indicator.dataset.uixStyle = root.classList.contains('uix-tabs--pill') ? 'tabs.thumb' : 'tabs.indicator'; // CL-01 / CL-08
     list.appendChild(indicator);
   }
   list.setAttribute('aria-orientation', vertical ? 'vertical' : 'horizontal');
@@ -48,6 +50,7 @@ export function initTabs(root) {
   const select = (i, focus) => {
     tabs.forEach((t, j) => {
       t.setAttribute('aria-selected', String(i === j));
+      if (t.dataset.uixStyle?.startsWith('nav.item')) t.dataset.uixStyle = i === j ? 'nav.item.selected' : 'nav.item';
       t.tabIndex = i === j ? 0 : -1;
       if (panels[j]) panels[j].hidden = i !== j;
     });

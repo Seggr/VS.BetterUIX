@@ -44,7 +44,46 @@ public class UixWorldsStylesTests
         Assert.Equal(0.97f, UixWorldsStyles.TooltipFillAlpha);
         Assert.Equal(0.6f, UixWorldsStyles.DimTextAlpha);
         Assert.Equal(0.55f, UixWorldsStyles.ScrimAlpha);
+        Assert.Equal(0.8f, UixWorldsStyles.TabCountFillAlpha);
+        Assert.Equal(0.15f, UixWorldsStyles.ModalErrorLighten);
     }
+
+    [Theory]
+    [MemberData(nameof(PresetIds))]
+    public void TabCount_RaisedAt08_Round_MutedText_FormerPill(string presetId)
+    {
+        UixTheme theme = UixThemePresets.Get(presetId).Theme;
+        Assert.Equal("worlds.tab.count", UixWorldsStyles.TabCountClass);
+        UixStateStyles s = UixWorldsStyles.TabCount(theme);
+        // Former WorldsPanels pill: surface-raised x 0.8, radius h / 2 (= full), text-muted.
+        Assert.Equal(theme.Colors.SurfaceRaised.MultiplyAlpha(0.8f), s.Normal.FillFrom);
+        Assert.Equal(s.Normal.FillFrom, s.Normal.FillTo);
+        Assert.Equal(theme.Radii.Full, s.Normal.Radius);
+        Assert.Equal(theme.Colors.TextMuted, s.Normal.TextColor);
+        Assert.Equal(1f, s.Normal.Opacity);
+        AssertUniform(s);
+    }
+
+    [Theory]
+    [MemberData(nameof(PresetIds))]
+    public void ModalError_DangerMixedWhite015_FormerColour(string presetId)
+    {
+        UixTheme theme = UixThemePresets.Get(presetId).Theme;
+        Assert.Equal("worlds.modal.error", UixWorldsStyles.ModalErrorClass);
+        UixStateStyles s = UixWorldsStyles.ModalError(theme);
+        Assert.Equal(theme.Colors.Danger.Mix(UixColor.White, 0.15f), s.Normal.TextColor);
+        Assert.Equal(0f, s.Normal.BorderWidth);
+        AssertUniform(s);
+    }
+
+    [Fact]
+    public void TabCount_ModalError_NullTheme_Throw()
+    {
+        Assert.Throws<ArgumentNullException>(() => UixWorldsStyles.TabCount(null!));
+        Assert.Throws<ArgumentNullException>(() => UixWorldsStyles.ModalError(null!));
+    }
+
+    public static IEnumerable<object[]> PresetIds() => UixThemePresets.Ids.Select(id => new object[] { id });
 
     [Fact]
     public void List_RaisedSurfaceAtAlpha_HairlineBorder_Uniform()
@@ -146,17 +185,17 @@ public class UixModsScreenStylesTests
     private static readonly UixColorTokens C = Theme.Colors;
 
     [Fact]
-    public void AllClasses_17_Distinct_ModsPrefix()
+    public void AllClasses_18_Distinct_ModsPrefix()
     {
-        Assert.Equal(17, UixModsScreenStyles.AllClasses.Length);
-        Assert.Equal(17, UixModsScreenStyles.AllClasses.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.Equal(18, UixModsScreenStyles.AllClasses.Length);
+        Assert.Equal(18, UixModsScreenStyles.AllClasses.Distinct(StringComparer.OrdinalIgnoreCase).Count());
         Assert.All(UixModsScreenStyles.AllClasses, n => Assert.StartsWith("mods.", n));
         Assert.Equal(
             new[]
             {
                 "mods.card", "mods.card.selected", "mods.card.off", "mods.card.error", "mods.card.icon", "mods.card.version", "mods.cardbutton",
                 "mods.cardbutton.warning", "mods.cardbutton.disabled", "mods.profiletab", "mods.profiletab.viewed", "mods.profiletab.applied",
-                "mods.detail", "mods.empty", "mods.version.remote", "mods.updatestatus", "mods.note",
+                "mods.detail", "mods.empty", "mods.version.remote", "mods.updatestatus", "mods.note", "mods.card.dim",
             },
             UixModsScreenStyles.AllClasses);
     }
@@ -307,6 +346,24 @@ public class UixModsScreenStylesTests
         Assert.Throws<ArgumentNullException>(() => UixModsScreenStyles.CardIcon(null!));
     }
 
+    [Theory]
+    [MemberData(nameof(Presets))]
+    public void CardDim_OffCardLowerStopAt045_CardRadius_FormerVeil(string presetId)
+    {
+        UixTheme theme = UixThemePresets.Get(presetId).Theme;
+        Assert.Equal("mods.card.dim", UixModsScreenStyles.CardDimClass);
+        // Former ModsCardPatch veil: CardOff.Normal.FillTo at alpha 1 - OffContentAlpha, the card radius.
+        UixVisual card = UixModsScreenStyles.CardOff(theme).Normal;
+        UixVisual expected = new UixVisual { Radius = card.Radius }.WithFill(card.FillTo.WithAlpha(1f - UixModsScreenStyles.OffContentAlpha));
+        UixStateStyles s = UixModsScreenStyles.CardDim(theme);
+        Assert.Equal(expected, s.Normal);
+        Assert.Equal(0.45f, s.Normal.FillFrom.A, 5);
+        UixUniform(s);
+    }
+
+    [Fact]
+    public void CardDim_NullTheme_Throws() => Assert.Throws<ArgumentNullException>(() => UixModsScreenStyles.CardDim(null!));
+
     public static IEnumerable<object[]> Presets() => UixThemePresets.Ids.Select(id => new object[] { id });
 
     private static void UixUniform(UixStateStyles s) => UixWorldsStylesTests.AssertUniform(s);
@@ -330,6 +387,8 @@ public sealed class UixMainMenuRound2StyleRegistryTests : IDisposable
         UixWorldsStyles.TooltipClass => UixWorldsStyles.Tooltip(theme),
         UixWorldsStyles.EmptyClass => UixWorldsStyles.Empty(theme),
         UixWorldsStyles.ScrimClass => UixWorldsStyles.Scrim(theme),
+        UixWorldsStyles.TabCountClass => UixWorldsStyles.TabCount(theme),
+        UixWorldsStyles.ModalErrorClass => UixWorldsStyles.ModalError(theme),
         _ => throw new ArgumentOutOfRangeException(nameof(name)),
     };
 
@@ -352,12 +411,14 @@ public sealed class UixMainMenuRound2StyleRegistryTests : IDisposable
         UixModsScreenStyles.VersionRemoteClass => UixModsScreenStyles.VersionRemote(theme),
         UixModsScreenStyles.UpdateStatusClass => UixModsScreenStyles.UpdateStatus(theme),
         UixModsScreenStyles.NoteClass => UixModsScreenStyles.Note(theme),
+        UixModsScreenStyles.CardDimClass => UixModsScreenStyles.CardDim(theme),
         _ => throw new ArgumentOutOfRangeException(nameof(name)),
     };
 
     private static readonly string[] WorldsNames =
     {
         "worlds.list", "worlds.row", "worlds.row.selected", "worlds.row.error", "worlds.row.icon", "worlds.tooltip", "worlds.empty", "worlds.scrim",
+        "worlds.tab.count", "worlds.modal.error",
     };
 
     public static IEnumerable<object[]> WorldsByPreset()

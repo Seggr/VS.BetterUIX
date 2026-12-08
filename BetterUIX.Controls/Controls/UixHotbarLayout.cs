@@ -407,5 +407,5 @@ public static class UixHotbarStyles
     }
 
     /// <summary>The item-name popup and the stability tooltip: the tooltip surface.</summary>
-    public static UixVisual Popup(UixTheme theme) => UixFeedbackStyles.Tooltip(theme);
+    public static UixVisual Popup(UixTheme theme) => UixFeedbackStyles.ResolvedTooltip(theme);
 }

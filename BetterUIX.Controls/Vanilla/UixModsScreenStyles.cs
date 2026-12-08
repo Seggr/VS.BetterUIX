@@ -37,12 +37,15 @@ public static class UixModsScreenStyles
     public const string UpdateStatusClass = "mods.updatestatus";
     public const string NoteClass = "mods.note";
 
+    /// <summary>Dim veil over a switched-off card's content half (audit CL-03, wave 3; was <c>mods.card.off</c> fill at a literal alpha).</summary>
+    public const string CardDimClass = "mods.card.dim";
+
     /// <summary>Every class of this feature, in registration order (playground <c>MODS_STYLE_CLASSES</c>).</summary>
     public static readonly string[] AllClasses =
     {
         CardClass, CardSelectedClass, CardOffClass, CardErrorClass, CardIconClass, CardVersionClass, CardButtonClass,
         CardButtonWarningClass, CardButtonDisabledClass, ProfileTabClass, ProfileTabViewedClass, ProfileTabAppliedClass, DetailClass,
-        EmptyClass, VersionRemoteClass, UpdateStatusClass, NoteClass,
+        EmptyClass, VersionRemoteClass, UpdateStatusClass, NoteClass, CardDimClass,
     };
 
     // ---------- MODS_STYLE (playground mirror) ----------
@@ -108,6 +111,7 @@ public static class UixModsScreenStyles
         UixStyleRegistry.Register(VersionRemoteClass, VersionRemote);
         UixStyleRegistry.Register(UpdateStatusClass, UpdateStatus);
         UixStyleRegistry.Register(NoteClass, Note);
+        UixStyleRegistry.Register(CardDimClass, CardDim);
     }
 
     /// <summary>
@@ -143,6 +147,17 @@ public static class UixModsScreenStyles
         UixColor text = theme.Colors.Text.MultiplyAlpha(OffContentAlpha);
         return new UixStateStyles(card.Normal with { TextColor = text }, card.Hover with { TextColor = text }, card.Active with { TextColor = text },
             card.Disabled with { TextColor = text });
+    }
+
+    /// <summary>
+    /// The veil drawn over a switched-off card's content half: the off card's lower fill stop at <c>1 - </c><see cref="OffContentAlpha"/>
+    /// (0.45), the card radius (a style document restyles the veil by <see cref="CardDimClass"/>).
+    /// </summary>
+    public static UixStateStyles CardDim(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        UixVisual card = CardOff(theme).Normal;
+        return UixStateStyles.Uniform(new UixVisual { Radius = card.Radius }.WithFill(card.FillTo.WithAlpha(1f - OffContentAlpha)));
     }
 
     /// <summary>A card that failed to load or is blocked: <see cref="ErrorFillMix"/> danger in the surface, danger border at 45 %.</summary>

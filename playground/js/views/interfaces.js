@@ -146,7 +146,7 @@ function titleBar(title, width, { barHeight = I.DIALOG_SHELL.titleBarHeight, mov
     <span class="uix-iface-titlebar__title"></span>
     <span class="uix-iface-titlebar__label" data-toggle>Movable</span>
     <button type="button" class="uix-iface-switch" role="switch" aria-checked="${movable}" aria-label="Movable" data-toggle></button>
-    <button type="button" class="uix-iface-titlebar__close" style="${px(close)}" aria-label="Close" data-close>${icon('x', { size: 14 })}</button>
+    <button type="button" class="uix-iface-titlebar__close" data-uix-style="button.close" style="${px(I.closeButtonRect(close))}" aria-label="Close" data-close>${icon('x', { size: 14 })}</button>
   </div>`;
 }
 
@@ -182,7 +182,7 @@ const text = (r, content, { muted = false, center = false, style = '' } = {}) =>
 function arrowGauge(r, period) {
   const g = I.progressArrow({ ...r, x: 0, y: 0 });
   return `<div class="uix-iface-gauge" style="${px(r)}" data-gauge="up" data-period="${period}">
-    <div class="uix-iface-gauge__track" style="${px(g.track)}"><div class="uix-iface-gauge__fill"></div></div>
+    <div class="uix-iface-gauge__track" data-uix-style="progress.track" style="${px(g.track)}"><div class="uix-iface-gauge__fill" data-uix-style="progress.bar.success"></div></div>
     <div class="uix-iface-gauge__head" style="${px(g.head)}">${icon('chevron-right', { size: g.head.w, stroke: 3 })}</div></div>`;
 }
 
@@ -198,8 +198,8 @@ function flameGaugeHtml(r, period) {
   const g = I.flameGauge({ ...r, x: 0, y: 0 });
   const iconRect = { x: g.iconCenterX - g.iconSize / 2, y: g.iconCenterY - g.iconSize / 2, w: g.iconSize, h: g.iconSize };
   return `<div class="uix-iface-gauge" style="${px(r)}" data-gauge="down" data-period="${period}">
-    <div class="uix-iface-gauge__flame" style="${px(iconRect)}">${icon('flame', { size: g.iconSize })}</div>
-    <div class="uix-iface-gauge__track" style="${px(g.bar)}"><div class="uix-iface-gauge__fill uix-iface-gauge__fill--fuel"></div></div></div>`;
+    <div class="uix-iface-gauge__flame" data-uix-style="gauge.flame" style="${px(iconRect)}">${icon('flame', { size: g.iconSize })}</div>
+    <div class="uix-iface-gauge__track" data-uix-style="progress.track" style="${px(g.bar)}"><div class="uix-iface-gauge__fill uix-iface-gauge__fill--fuel" data-uix-style="gauge.fuel"></div></div></div>`;
 }
 
 const inset = (r) => `<div class="uix-iface-inset" style="${px(r)}"></div>`;
@@ -210,7 +210,7 @@ function grip(g) {
   const b = g.grip.y + g.grip.h;
   const dots = [];
   for (let a = 0; a < 3; a++) {
-    for (let c = 0; a + c < 3; c++) dots.push(`<i class="uix-iface-grip" style="left:${r - dotSize - a * dotStep}px;top:${b - dotSize - c * dotStep}px;width:${dotSize}px;height:${dotSize}px"></i>`);
+    for (let c = 0; a + c < 3; c++) dots.push(`<i class="uix-iface-grip" data-uix-style="window.grip" style="left:${r - dotSize - a * dotStep}px;top:${b - dotSize - c * dotStep}px;width:${dotSize}px;height:${dotSize}px"></i>`);
   }
   return dots.join('');
 }
@@ -251,7 +251,7 @@ function barrel() {
   const t = l.contentText;
   const body = slot(l.inputSlot, ['meat', 4])
     + `<div style="${px(l.sealButton)};display:flex">${btn('Seal', { variant: 'secondary', size: 'sm', attrs: 'data-report="Barrel: Seal" style="width:100%"' })}</div>`
-    + `<div class="uix-iface-liquid" style="${px(l.meter)};--level:${level};--_liquid:${WATER}"><i class="uix-iface-liquid__fill"></i><i class="uix-iface-liquid__line"></i></div>`
+    + `<div class="uix-iface-liquid" data-uix-style="gauge.liquid" style="${px(l.meter)};--level:${level};--_liquid:${WATER}"><i class="uix-iface-liquid__fill"></i><i class="uix-iface-liquid__line" data-uix-style="gauge.liquid.level"></i><i class="uix-iface-liquid__rim" data-uix-style="gauge.liquid.rim"></i></div>`
     + inset(l.contentPanel)
     + text(t, 'Contents:<br>10 litres of Water')
     + text({ ...t, y: t.y + 60 }, 'Contents will seal into a recipe after the curing time.', { muted: true });
@@ -1314,7 +1314,7 @@ function disconnectedHud(theme) {
   const message = 'Host not responding. Possible causes: Bad connection or server overloaded/crashed';
   const g = I.disconnectedLayout(smLines(message, I.disconnectedTextWidth()) * tdLine(theme, 'sm'), tdLine(theme, 'sm'));
   const bars = I.signalBars({ x: 0, y: 0, w: g.signal.w, h: g.signal.h })
-    .map((b, i) => `<i class="uix-iface-signal__bar${i < I.SYSTEM_DIALOGS.signalLitBars ? ' is-on' : ''}" style="${px(b)}"></i>`).join('');
+    .map((b, i) => `<i class="uix-iface-signal__bar${i < I.SYSTEM_DIALOGS.signalLitBars ? ' is-on' : ''}" data-uix-style="${i < I.SYSTEM_DIALOGS.signalLitBars ? 'system.signal.lit' : 'system.signal'}" style="${px(b)}"></i>`).join('');
   const body = text(g.text, 'Host not responding. Possible causes: Bad connection or server overloaded/crashed', { style: 'white-space:normal' })
     + `<div class="uix-iface-signal" style="${px(g.signal)}">${bars}</div>`
     + text(g.counter, '<span data-sys-counter>12</span>', { center: true, style: 'color:var(--uix-color-danger);font-weight:var(--uix-weight-button)' });
@@ -1758,7 +1758,9 @@ function mainMenuMock(theme) {
         + `title="Hide until the message changes" aria-label="Hide until the message changes" `
         + `style="left:${lay.greetingClose.x - lay.greeting.x}px;top:${lay.greetingClose.y - lay.greeting.y}px;width:${lay.greetingClose.w}px;height:${lay.greetingClose.h}px;`
         + `--mm-close-text:${screenColors.closeText};--mm-close-hover:${screenColors.closeHoverFill};--mm-close-hover-text:${screenColors.closeHoverText};`
-        + `--mm-close-active:${screenColors.closeActiveFill};--mm-close-stroke:${pxLine(1.6, s)}px"></button>`
+        + `--mm-close-active:${screenColors.closeActiveFill};--mm-close-stroke:${pxLine(1.6, s)}px">`
+        // ST-03 / D27: invisible hit pad to CLOSE_BUTTON.minHit (UixCloseButtonStyles.HitRect).
+        + `<span class="uix-hit" aria-hidden="true" style="inset:${-Math.max(0, (I.CLOSE_BUTTON.minHit * s - lay.greetingClose.w) / 2)}px"></span></button>`
       : '';
     const greeting = lay.greeting.w > 0 && !mmGreetingDismissed
       ? `<div class="uix-mainmenu__greeting" data-uix-style="mainmenu.greeting" style="${px(lay.greeting)};font-size:${14 * s}px;padding:${20 * s}px;`

@@ -445,7 +445,7 @@ function footerInner(st, footer) {
 
 function modalShell(title, width, body, buttons, iconHtml = '') {
   const M = W.WORLDS_MODAL;
-  return `<div class="uix-wd-modal" role="dialog" aria-modal="true" aria-label="${esc(title)}" data-uix-style="dialog" style="width:${width}px;padding:${M.padding}px;gap:${M.rowGap}px">`
+  return `<div class="uix-wd-modal" role="dialog" aria-modal="true" aria-label="${esc(title)}" data-uix-style="card.raised" style="width:${width}px;padding:${M.padding}px;gap:${M.rowGap}px">`
     + `<b class="uix-wd-modal__title">${iconHtml}${esc(title)}</b>${body}<div class="uix-wd-modal__buttons">${buttons}</div></div>`;
 }
 
@@ -464,7 +464,7 @@ function modalHtml(st) {
     + `<button type="button" class="uix-input-group__action" data-wd-act="eye" aria-label="${m.showPassword ? 'Hide' : 'Show'} password" data-tooltip="${m.showPassword ? 'Hide' : 'Show'} password">${icon('eye', { size: 14 })}</button></span>`;
   const hostField = (value, copy) => `<span class="uix-wd-form__host"><input class="uix-input" data-uix-style="input${m.error ? '.invalid' : ''}"${m.error ? ' aria-invalid="true"' : ''} aria-label="Host / IP Address" placeholder="play.example.org:42420" value="${esc(value ?? '')}" data-wd-field="host">`
     + (copy ? ibtn('', 'copy', { variant: 'outline', cls: 'uix-wd-copy', tip: 'Copies the server address to your clipboard', attrs: `data-wd-act="copy" style="width:${M.copyButtonSize}px;height:${M.copyButtonSize}px"` }) : '') + '</span>';
-  const error = `<p class="uix-wd-form__error" role="alert">${m.error ? `${icon('x-circle', { size: 14 })}${esc(m.error)}` : ''}</p>`;
+  const error = `<p class="uix-wd-form__error" data-uix-style="worlds.modal.error" role="alert">${m.error ? `${icon('x-circle', { size: 14 })}${esc(m.error)}` : ''}</p>`;
   let card = '';
   if (m.kind === 'add' || m.kind === 'edit') {
     const edit = m.kind === 'edit';
@@ -506,7 +506,7 @@ function titleBarHtml(w) {
   const D = I.DIALOG_SHELL;
   return `<div class="uix-iface-titlebar" style="width:${w}px;height:${D.titleBarHeight}px">`
     + `<span class="uix-iface-titlebar__title" style="left:${I.TITLE_BAR.titlePaddingLeft}px;height:${D.titleBarHeight - 1}px;line-height:${D.titleBarHeight - 1}px">${T.title}</span>`
-    + `<button type="button" class="uix-iface-titlebar__close" style="${px(close)}" aria-label="Close (Escape)" title="Close (Escape): back to the home screen" data-wd-act="close">${icon('x', { size: 14 })}</button></div>`;
+    + `<button type="button" class="uix-iface-titlebar__close" data-uix-style="button.close" style="${px(I.closeButtonRect(close))}" aria-label="Close (Escape)" title="Close (Escape): back to the home screen" data-wd-act="close">${icon('x', { size: 14 })}</button></div>`;
 }
 
 /** Singleplayer | Multiplayer: underline tabs on a hairline (mainmenu.worldtab / .active, inside the window: no strip panel). */
@@ -515,7 +515,7 @@ function tabsHtml(st, r, colors) {
   const tabs = [['sp', 'Singleplayer', 'user', allWorlds(st).length], ['mp', 'Multiplayer', 'globe', allServers(st).length]].map(([mode, label, iconName, count], i) => {
     const on = st.mode === mode;
     return `<button type="button" class="uix-mainmenu-tab" role="tab" aria-selected="${on}" data-uix-style="${on ? 'mainmenu.worldtab.active' : 'mainmenu.worldtab'}" data-wd-mode="${mode}" `
-      + `style="left:${i * (M.worldTabWidth + M.worldTabSpacing)}px;top:0;width:${M.worldTabWidth}px;height:${r.h}px;font-size:${M.worldTabFontSize}px">${ico(iconName, 16)}${label}<span class="uix-tab__count">${count}</span></button>`;
+      + `style="left:${i * (M.worldTabWidth + M.worldTabSpacing)}px;top:0;width:${M.worldTabWidth}px;height:${r.h}px;font-size:${M.worldTabFontSize}px">${ico(iconName, 16)}${label}<span class="uix-tab__count" data-uix-style="worlds.tab.count">${count}</span></button>`;
   }).join('');
   return `<div class="uix-wd-tabs" role="tablist" style="${px(r)};--mm-tab-text:${colors.tabText};--mm-tab-hover:${colors.tabHover};--mm-tab-active:${colors.tabActiveText};`
     + `--mm-tab-indicator:${colors.tabIndicator};--mm-ind:2px;--wd-hairline:${colors.stripBorder}">${tabs}</div>`;
@@ -566,7 +566,7 @@ function windowHtml(theme, st, w, h) {
   const D = I.DIALOG_SHELL;
   const modal = modalHtml(st);
   const label = st.mode === 'sp' ? 'Singleplayer' : st.view === 'public' ? 'Multiplayer, public servers' : 'Multiplayer, your servers';
-  return `<div class="uix-iface-window uix-worlds" data-uix-style="window" data-wd="${st.id}" data-w="${w}" data-h="${h}" tabindex="-1" aria-label="Worlds window: ${label}" style="width:${w}px;height:${h}px;${styleVars()}">`
+  return `<div class="uix-iface-window uix-worlds" data-uix-style="card" data-wd="${st.id}" data-w="${w}" data-h="${h}" tabindex="-1" aria-label="Worlds window: ${label}" style="width:${w}px;height:${h}px;${styleVars()}">`
     + titleBarHtml(w) + tabsHtml(st, shell.tabs, colors) + paneHtml(st, w, h)
     + (modal ? `<div class="uix-wd-scrim" data-uix-style="worlds.scrim" style="left:0;top:${D.titleBarHeight}px;width:${w}px;height:${h - D.titleBarHeight}px">${modal}</div>` : '')
     + `<div class="uix-wd-tip" data-uix-style="worlds.tooltip" data-wd-tip hidden></div></div>`;

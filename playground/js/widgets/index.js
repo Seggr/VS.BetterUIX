@@ -27,7 +27,52 @@ const INIT = {
   iconpick: D.initIconPicker,
 };
 
+/**
+ * Static demo markup -> registered C# style class (audit CL-08): tags every untagged element of the core views and widgets
+ * with the class whose look it demonstrates, so the Style exporter restyles that class instead of exporting custom.*.
+ * First matching rule wins; an element that already names a class keeps it. Rules must name registered classes only
+ * (UixStyleRegistry, STYLE-GUIDE 13.2).
+ */
+const TONES = ['info', 'success', 'warning', 'danger'];
+const toneOf = (el) => (TONES.includes(el?.dataset?.tone) ? el.dataset.tone : 'info');
+export const STYLE_TAG_RULES = [
+  ['.uix-badge', (el) => {
+    const v = ['primary', 'secondary', 'outline', 'info', 'success', 'warning', 'danger', 'count']
+      .find((m) => el.classList.contains(`uix-badge--${m}`));
+    return `badge.${v ?? 'primary'}`;
+  }],
+  ['.uix-alert', (el) => `${el.classList.contains('uix-alert--callout') ? 'callout' : 'alert'}.${toneOf(el)}`],
+  ['.uix-progress', () => 'progress.track'],
+  ['.uix-progress__bar', (el) => `progress.bar.${toneOf(el.closest('.uix-progress'))}`],
+  ['.uix-skeleton', () => 'skeleton'],
+  ['.uix-panel', () => 'panel'],
+  ['.uix-card', (el) => (el.classList.contains('uix-card--gradient') ? null : el.classList.contains('uix-card--raised') ? 'card.raised' : 'card')],
+  ['.uix-menu--static', () => 'menu'],
+  ['.uix-popover', () => 'popover'],
+  ['.uix-tooltip', () => 'tooltip'],
+  ['.uix-toast', () => 'toast'],
+  ['.uix-modal-backdrop', () => 'modal.scrim'],
+  ['.uix-segmented', () => 'tabs.track'],
+  ['.uix-tabs--pill .uix-tabs__list', () => 'tabs.track'],
+  ['.uix-tabs--pill .uix-tabs__indicator, .uix-segmented__thumb', () => 'tabs.thumb'],
+  ['.uix-tabs__indicator', () => 'tabs.indicator'],
+  ['.uix-tabs--vertical .uix-tab', (el) => (el.getAttribute('aria-selected') === 'true' ? 'nav.item.selected' : 'nav.item')],
+];
+
+export function tagStyleClasses(root) {
+  for (const [sel, name] of STYLE_TAG_RULES) {
+    const nodes = [...root.querySelectorAll(sel)];
+    if (root.matches?.(sel)) nodes.unshift(root);
+    for (const el of nodes) {
+      if (el.dataset.uixStyle) continue;
+      const cls = name(el);
+      if (cls) el.dataset.uixStyle = cls;
+    }
+  }
+}
+
 export function initWidgets(root) {
+  tagStyleClasses(root);
   const nodes = [...root.querySelectorAll('[data-uix]')];
   if (root.matches?.('[data-uix]')) nodes.unshift(root);
   for (const el of nodes) {
@@ -44,12 +89,19 @@ export function initWidgets(root) {
       console.error(`Widget "${el.dataset.uix}" failed`, err, el);
     }
   }
+  tagStyleClasses(root); // nodes the widgets just built (segmented thumb, tab indicator ...)
   root.querySelectorAll('input[type=checkbox][data-indeterminate]').forEach((b) => { b.indeterminate = true; });
   root.querySelectorAll('input[type=checkbox][data-controls]').forEach((b) => {
     if (b.dataset.uixReady) return;
     b.dataset.uixReady = '1';
     F.initCheckAll(b, root);
   });
+  if (root.dataset && !root.dataset.checkStyleReady) {
+    // CL-08: checkbox / radio / switch inputs carry their checked-state class (checkbox <-> checkbox.checked ...); keep it in
+    // step with the state so the Style exporter exports the class the element shows (STYLE-GUIDE 14.2 "views that swap state").
+    root.dataset.checkStyleReady = '1';
+    root.addEventListener('change', (e) => F.syncCheckStyles(e.target, root));
+  }
   if (!root.dataset?.chipsReady && root.querySelector?.('.uix-chip')) {
     root.dataset.chipsReady = '1';
     F.initChips(root);

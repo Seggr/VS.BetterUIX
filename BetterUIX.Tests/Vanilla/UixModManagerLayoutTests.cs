@@ -54,7 +54,7 @@ public class UixModManagerLayoutTests
     {
         UixModManagerFrame f = UixModManagerLayout.Compute(900, 600, 10, 10, 10, 0, 10);
         NearRect(R(-10, -10, 920, 26), f.TitleBar);
-        NearRect(R(886, -8, 22, 22), f.Close);
+        NearRect(R(887, -7, 20, 20), f.Close); // compact close 20 (was 22), centre (897, 3) unchanged
         NearRect(R(0, 22, 900, 28), f.Header);
         NearRect(R(0, 58, 184, 504), f.Sidebar);
         NearRect(R(190, 58, 1, 504), f.Divider);

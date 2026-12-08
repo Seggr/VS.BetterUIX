@@ -428,6 +428,17 @@ internal sealed class MainMenuGreetingClose : GuiElement
         MouseOverCursor = "linkselect";
     }
 
+    /// <summary>
+    /// ST-03 / D27: the 20 drawn button's hit area is padded to <see cref="UixCloseButtonStyles.MinHit"/> (24) around its centre; the
+    /// slop (2 units) stays inside the greeting box (close inset 6).
+    /// </summary>
+    public override bool IsPositionInside(int posX, int posY)
+    {
+        var drawn = new UixRect((float)Bounds.absX, (float)Bounds.absY, (float)Bounds.OuterWidth, (float)Bounds.OuterHeight);
+        UixRect hit = UixCloseButtonStyles.HitRect(drawn, MainMenuUi.GuiScale);
+        return posX >= hit.X && posX < hit.Right && posY >= hit.Y && posY < hit.Bottom;
+    }
+
     public override void ComposeElements(Context ctxStatic, ImageSurface surfaceStatic)
     {
         Bounds.CalcWorldBounds();

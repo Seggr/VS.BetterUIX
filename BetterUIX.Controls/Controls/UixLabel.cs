@@ -42,7 +42,7 @@ public class UixLabel : UixElement
         UixFontWeight? weight = null,
         UixLabelTone tone = UixLabelTone.Default,
         bool wrap = true)
-        : base(capi, bounds, UixFormStyles.LabelClass)
+        : base(capi, bounds, UixFormStyles.LabelClassFor(tone))
     {
         this.text = text ?? "";
         this.tone = tone;
@@ -72,10 +72,18 @@ public class UixLabel : UixElement
         }
     }
 
+    /// <summary>Text tone; switches the built-in class (<c>label</c> / <c>label.muted</c> / <c>label.danger</c>) unless a custom class is set.</summary>
     public UixLabelTone Tone
     {
         get => tone;
-        set => tone = value;
+        set
+        {
+            if (StyleClass == UixFormStyles.LabelClassFor(tone))
+            {
+                StyleClass = UixFormStyles.LabelClassFor(value);
+            }
+            tone = value;
+        }
     }
 
     private static UixTheme CurrentTheme => UixRuntime.Current?.Theme ?? UixDefaultTheme.Dark;
@@ -142,15 +150,9 @@ public class UixLabel : UixElement
         {
             return;
         }
-        UixColorTokens c = runtime.Theme.Colors;
-        UixColor color = tone switch
-        {
-            UixLabelTone.Muted => c.TextMuted,
-            UixLabelTone.Danger => UixFormStyles.ErrorText(c),
-            _ => visual.TextColor,
-        };
+        // CL-04: the tone is the class (label / label.muted / label.danger), so exported text colours apply.
         UixRect rect = LayoutRect;
-        texture.Render(rect.X, rect.Y, color.MultiplyAlpha(visual.Opacity), ZDepth);
+        texture.Render(rect.X, rect.Y, visual.TextColor.MultiplyAlpha(visual.Opacity), ZDepth);
     }
 
     public override void Dispose()

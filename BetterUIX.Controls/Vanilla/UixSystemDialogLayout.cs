@@ -1,4 +1,5 @@
 using System;
+using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Rendering;
 
 namespace BetterUIX.Controls.Vanilla;
@@ -105,7 +106,7 @@ public static class UixSystemDialogLayout
     public const float ScrollbarGap = 4f;
 
     /// <summary>Well scrollbar width.</summary>
-    public const float ScrollbarWidth = 14f;
+    public const float ScrollbarWidth = UixScrollbarStyles.FullLane; // named full lane (D24)
 
     /// <summary>Disconnected panel width (vanilla 380).</summary>
     public const float DisconnectedWidth = 380f;

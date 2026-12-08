@@ -286,7 +286,7 @@ internal sealed class UixToastHost : GuiDialog
             render.GlTranslate(-rect.CenterX, -rect.CenterY, 0f);
 
             const float z = 60f;
-            runtime.Shapes.Draw((UixFeedbackStyles.Toast(theme) with { Opacity = opacity }).ToShapeStyle(rect, theme, scale), z);
+            runtime.Shapes.Draw((UixFeedbackStyles.ResolvedToast(theme) with { Opacity = opacity }).ToShapeStyle(rect, theme, scale), z);
 
             float x = rect.X + UixToastMetrics.TextLeft * scale;
             float y = rect.Y + UixToastMetrics.PaddingY * scale;
@@ -303,13 +303,15 @@ internal sealed class UixToastHost : GuiDialog
             v.CloseHover.AnimateTo(closeHot ? 1f : 0f, motion.Seconds(UixDuration.Normal), UixEasing.Resolve(motion.EasingStandard));
             v.CloseHover.Update(deltaTime);
             UixRect cr = CloseRect(rect, scale);
-            UixStateStyles ghost = UixButtonStyles.For(UixButtonVariant.Ghost, theme);
+            // The shared close recipe (button.close, CO-01): neutral hover, muted icon at rest.
+            UixStateStyles closeStyles = UixCloseButtonStyles.Resolve(theme);
             float h = v.CloseHover.Value;
             if (h > 0.001f)
             {
-                runtime.Shapes.Draw(UixShapeStyle.Solid(cr, ghost.Hover.FillFrom.MultiplyAlpha(h), theme.Radii.Md * scale) with { Opacity = opacity }, z);
+                runtime.Shapes.Draw(UixShapeStyle.Solid(cr, UixCloseButtonStyles.FillColor(closeStyles, h), closeStyles.Hover.Radius * scale)
+                    with { Opacity = opacity }, z);
             }
-            v.Close.RenderCentered(cr.CenterX, cr.CenterY, UixColor.Lerp(ghost.Normal.TextColor, ghost.Hover.TextColor, h).MultiplyAlpha(opacity), z);
+            v.Close.RenderCentered(cr.CenterX, cr.CenterY, UixCloseButtonStyles.IconColor(closeStyles, h).MultiplyAlpha(opacity), z);
 
             if (e.LifeSeconds > 0f)
             {

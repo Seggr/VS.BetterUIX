@@ -18,6 +18,15 @@ public static class UixScrollbarStyles
     public const string TrackClass = "scrollbar.track";
     public const string ThumbClass = "scrollbar.thumb";
 
+    /// <summary>
+    /// Full vanilla scrollbar lane (STYLE-GUIDE 10.4, App. A D24): the bounds width tier C layouts hand to a vanilla
+    /// <c>GuiElementScrollbar</c>, which the tier B restyle draws as the full thumb centred in the lane; a hit lane, not a drawn width.
+    /// </summary>
+    public const float FullLane = 14f;
+
+    /// <summary>Compact vanilla scrollbar lane (D24): chat and vanilla lists (<c>GuiElementCompactScrollbar</c> bounds).</summary>
+    public const float CompactLane = 10f;
+
     /// <summary>Both classes, in registration order.</summary>
     public static readonly string[] AllClasses = { TrackClass, ThumbClass };
 

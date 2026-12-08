@@ -325,7 +325,8 @@ internal static class UixSystemDialogs
         double radius = UixPixel.SafeScale(RuntimeEnv.GUIScale); // 1 unit corner radius (a radius, not a line: R3 does not apply)
         for (int i = 0; i < bars.Length; i++)
         {
-            UixColor color = i < UixSystemDialogLayout.SignalLitBars ? theme.Colors.Danger : theme.Colors.TextMuted.MultiplyAlpha(0.35f);
+            // system.signal / system.signal.lit (CL-03).
+            UixColor color = UixWindowPartStyles.ColorOf(i < UixSystemDialogLayout.SignalLitBars ? UixWindowPartStyles.SignalLitClass : UixWindowPartStyles.SignalClass, theme);
             UixRect bar = UixPixel.Snap(bars[i]);
             ctx.NewPath();
             UixCairo.RoundedRect(ctx, bar.X, bar.Y, bar.Width, bar.Height, radius);
