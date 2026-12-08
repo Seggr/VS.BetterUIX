@@ -52,7 +52,7 @@ internal readonly record struct ToolDialogOrigin(double X, double Y, string Suff
 {
     public static ToolDialogOrigin Dialog { get; } = new(0, 0, "", true);
 
-    public ElementBounds Bounds(UixRect rect) => ElementBounds.Fixed(X + rect.X, Y + rect.Y, rect.Width, rect.Height);
+    public ElementBounds Bounds(UixRect rect) => UixFixedBounds.Of(X, Y, rect); // whole units (R9)
 
     public string Key(string key) => key + Suffix;
 }
@@ -756,7 +756,7 @@ internal static class UixCreativeToolDialogs
         {
             if (composer.GetElement(o.Key(ScrollbarKey)) is GuiElementScrollbar bar)
             {
-                double scale = RuntimeEnv.GUIScale;
+                double scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
                 double line = editor.Font.GetFontExtents().Height / scale;
                 bar.EnsureVisible(x / scale, y / scale);
                 bar.EnsureVisible(x / scale, y / scale + line + 2.0);

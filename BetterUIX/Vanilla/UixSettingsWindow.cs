@@ -11,6 +11,7 @@ using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
 using Vintagestory.Client;
 using Vintagestory.Client.NoObf;
+using BetterUIX.Controls.Rendering;
 
 namespace BetterUIX.Vanilla;
 
@@ -112,7 +113,7 @@ internal sealed partial class UixSettingsWindow
         UixSettingPage page = pages[index];
         pageId = page.Id;
 
-        float scale = RuntimeEnv.GUIScale;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         UixSettingsWindowGeometry g = host.Geometry();
         string name = page.DialogName + host.ComposerSuffix;
         if (!host.OnMainMenu)
@@ -340,14 +341,14 @@ internal sealed partial class UixSettingsWindow
                 QueueRebuild();
             }
         }
-        if (!ReferenceEquals(UixRuntime.Current?.Theme, builtTheme) || RuntimeEnv.GUIScale != builtScale
+        if (!ReferenceEquals(UixRuntime.Current?.Theme, builtTheme) || UixPixel.SafeScale(RuntimeEnv.GUIScale) != builtScale
             || capi.Render.FrameWidth != builtFrameWidth || capi.Render.FrameHeight != builtFrameHeight)
         {
             if (!capturing && modal is null)
             {
                 keepScroll = composer.GetElement(UixSettingsPanel.ScrollKey) is UixScrollView view ? view.TargetOffset : 0f;
                 builtTheme = UixRuntime.Current?.Theme;
-                builtScale = RuntimeEnv.GUIScale;
+                builtScale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
                 builtFrameWidth = capi.Render.FrameWidth;
                 builtFrameHeight = capi.Render.FrameHeight;
                 QueueRebuild();

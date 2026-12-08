@@ -351,7 +351,7 @@ public class UixNumberInput : UixTextFieldBase
         {
             return;
         }
-        float scale = RuntimeEnv.GUIScale;
+        float scale = GuiScale;
         float stepper = UixFormMetrics.StepperWidth(CurrentTheme);
         float textWidth = (float)(editor.Font.GetTextExtents(text).XAdvance / scale);
         (float left, float width) = UixInputLayout.CenteredEditor(
@@ -456,13 +456,13 @@ public class UixNumberInput : UixTextFieldBase
     {
         UixTheme theme = runtime.Theme;
         float scale = GuiScale;
-        UixRect field = LayoutRect;
+        UixRect field = UixPixel.Snap(visual.Translate(LayoutRect, scale)); // the field's own snapped box (ToShapeStyle)
         bool enabled = StepperEnabled(direction);
         bool hovered = enabled && hoveredStep == direction;
         part.Update(deltaTime, theme, hovered, hovered && pressedStep == direction, transparentAtRest: false);
 
-        float border = 1f * scale;
-        float width = UixFormMetrics.StepperWidth(theme) * scale;
+        float border = UixPixel.Line(1f, scale);
+        float width = UixPixel.RoundHalfUp(UixFormMetrics.StepperWidth(theme) * scale);
         float radius = Math.Max(0f, visual.Radius * scale - border);
         float opacity = visual.Opacity * (enabled || !Enabled ? 1f : UixFormStyles.DisabledPartOpacity);
         // Inside the field border; outer corners follow the field radius, the separator is a hairline.

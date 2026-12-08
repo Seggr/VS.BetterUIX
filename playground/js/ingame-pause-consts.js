@@ -17,7 +17,7 @@
 // vanillaPauseRows is a playground-only port of EscapeMenuHome's button visibility (C# reads vanilla's composed buttons).
 
 import * as C from './color.js';
-import { safeScale } from './pixel.js';
+import { roundHalfUp, safeScale } from './pixel.js';
 
 /** The home screen (GUI units): a centred panel holding heading, status lines and the button column (no logo). */
 export const PAUSE_MENU = {
@@ -159,36 +159,45 @@ export function pauseMenuLayout(windowWidth, windowHeight, scale, { mode = 'pane
   const sideRoom = Math.max(0, W - 2 * P.margin * s);
   const cw = Math.min(P.contentWidth * s, Math.max(0, sideRoom - 2 * P.panelPaddingX * s));
   const padX = P.panelPaddingX * s;
-  const padY = P.panelPaddingY * s;
-  const avail = Math.max(0, H - 2 * P.margin * s);
 
-  const statusH = statusLines > 0 ? statusLines * P.statusHeight * s + (statusLines - 1) * P.statusGap * s + P.statusButtonsGap * s : 0;
-  const fixed = 2 * padY + P.headingHeight * s + P.headingGap * s + statusH + n * P.buttonHeight * s;
-  let rowGap = P.buttonGap * s;
-  let groupGap = P.groupGap * s;
+  // The column in whole device px (R13, C# UixPauseMenuLayout.Compute): every vertical size and gap rounded first, the fit
+  // check on those, the column ends exactly one padding above the panel's bottom edge.
+  const R = roundHalfUp;
+  const padY = R(P.panelPaddingY * s);
+  const headingH = R(P.headingHeight * s);
+  const headingGap = R(P.headingGap * s);
+  const statusRowH = R(P.statusHeight * s);
+  const statusGap = R(P.statusGap * s);
+  const statusButtonsGap = R(P.statusButtonsGap * s);
+  const bh = R(P.buttonHeight * s);
+  const avail = Math.floor(Math.max(0, H - 2 * P.margin * s));
+
+  const statusH = statusLines > 0 ? statusLines * statusRowH + (statusLines - 1) * statusGap + statusButtonsGap : 0;
+  const fixed = 2 * padY + headingH + headingGap + statusH + n * bh;
+  let rowGap = R(P.buttonGap * s);
+  let groupGap = R(P.groupGap * s);
   const gaps = () => Math.max(0, n - 1) * rowGap + breaks * groupGap;
-  if (fixed + gaps() > avail) groupGap = Math.max(0, avail - fixed - Math.max(0, n - 1) * rowGap) / Math.max(1, breaks);
-  if (fixed + gaps() > avail) { groupGap = 0; rowGap = Math.max(P.minButtonGap * s, (avail - fixed) / Math.max(1, n - 1)); }
+  if (fixed + gaps() > avail) groupGap = Math.floor(Math.max(0, avail - fixed - Math.max(0, n - 1) * rowGap) / Math.max(1, breaks));
+  if (fixed + gaps() > avail) { groupGap = 0; rowGap = Math.max(R(P.minButtonGap * s), Math.floor((avail - fixed) / Math.max(1, n - 1))); }
   const panelH = fixed + gaps();
 
-  // The panel is centred vertically in the window; it starts at the margin when it does not fit.
-  const y = Math.max(P.margin * s, (H - panelH) / 2);
+  // The panel is centred vertically in the window (top on a whole pixel); it starts at the margin when it does not fit.
+  const y = R(Math.max(P.margin * s, (H - panelH) / 2));
   const pw = cw + 2 * padX;
   const panel = rect((W - pw) / 2, y, pw, panelH);
   const x = panel.x + padX;
   let cy = panel.y + padY;
-  const heading = rect(x, cy, cw, P.headingHeight * s);
-  cy += P.headingHeight * s + P.headingGap * s;
+  const heading = rect(x, cy, cw, headingH);
+  cy += headingH + headingGap;
   const status = [];
   for (let i = 0; i < statusLines; i++) {
-    status.push(rect(x, cy, cw, P.statusHeight * s));
-    cy += P.statusHeight * s + (i < statusLines - 1 ? P.statusGap * s : P.statusButtonsGap * s);
+    status.push(rect(x, cy, cw, statusRowH));
+    cy += statusRowH + (i < statusLines - 1 ? statusGap : statusButtonsGap);
   }
+  let groupBreaks = 0;
   const buttons = groups.map((g, i) => {
-    if (i > 0) cy += rowGap + (g !== groups[i - 1] ? groupGap : 0);
-    const r = rect(x, cy, cw, P.buttonHeight * s);
-    cy += P.buttonHeight * s;
-    return r;
+    if (i > 0 && g !== groups[i - 1]) groupBreaks++;
+    return rect(x, cy + i * (bh + rowGap) + groupBreaks * groupGap, cw, bh);
   });
   // 'floating' keeps the same column; the panel rect is still returned (the caller draws no panel then).
   return { scrim: rect(0, 0, W, H), panel, heading, status, buttons, floating: mode !== 'panel' };

@@ -214,6 +214,7 @@ internal sealed class WorldsShellElement : UixElement
             UixVisual v = hovered ? styles.Hover : styles.Normal;
             float o = Math.Clamp(v.Opacity, 0f, 1f) * opacity;
             float radius = v.Radius * scale;
+            tab = UixPixel.Snap(tab);
             runtime.Shapes.Draw(new UixShapeStyle
             {
                 Rect = tab,
@@ -222,9 +223,9 @@ internal sealed class WorldsShellElement : UixElement
                 FillTo = v.FillTo,
                 Opacity = o,
             }, ZDepth);
-            if (active && v.BorderColor.A > 0f)
+            if (active && v.BorderColor.A > 0f && v.BorderWidth > 0f)
             {
-                float ind = Math.Max(1f, v.BorderWidth * scale);
+                float ind = UixPixel.Line(v.BorderWidth, scale);
                 runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(tab.X, tab.Bottom - ind, tab.Width, ind), v.BorderColor, 0f) with { Opacity = o }, ZDepth);
             }
             UixColor text = v.TextColor.MultiplyAlpha(o);
@@ -560,7 +561,7 @@ internal sealed class WorldsModalElement : UixElement
         float r = theme.Radii.Lg * scale;
         runtime.Shapes.Draw(new UixShapeStyle
         {
-            Rect = s,
+            Rect = UixPixel.Snap(s),
             Radii = new UixCornerRadii(0f, 0f, r, r),
             FillFrom = visual.FillFrom,
             FillTo = visual.FillTo,

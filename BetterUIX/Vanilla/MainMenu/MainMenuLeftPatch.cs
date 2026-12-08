@@ -455,9 +455,13 @@ internal static class MainMenuLeftPatch
         return new UixRect(bar.X + pad, top, Math.Max(0f, bar.Width / 2f - pad), Math.Max(0f, bar.Bottom - top));
     }
 
-    /// <summary>Unscaled fixed bounds for a rect in screen pixels (the sidebar bounds sit at the window's top-left).</summary>
+    /// <summary>
+    /// Unscaled fixed bounds for a rect in screen pixels (the sidebar bounds sit at the window's top-left): the screen's one
+    /// rounded conversion (§9.4, PX-08), edges snapped to whole device px and divided by the scale, so the R13 button stack keeps
+    /// its whole-pixel pitch.
+    /// </summary>
     private static ElementBounds Fixed(UixRect rect, float scale)
-        => ElementBounds.Fixed(rect.X / scale, rect.Y / scale, Math.Max(0f, rect.Width) / scale, Math.Max(0f, rect.Height) / scale);
+        => UixFixedBounds.OfScreen(rect with { Width = Math.Max(0f, rect.Width), Height = Math.Max(0f, rect.Height) }, scale);
 
     private static bool NoAction() => false;
 

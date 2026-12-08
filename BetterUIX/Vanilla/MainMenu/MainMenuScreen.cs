@@ -270,7 +270,7 @@ internal static class MainMenuHomePatch
         double pad = (UixMainMenuScreenLayout.GreetingWidth - 450.0) / 2.0;
         bool shown = rect.Width > 0f && !dismissed;
         ElementBounds bounds = rect.Width > 0f
-            ? ElementBounds.Fixed(rect.X / scale, rect.Y / scale, rect.Width / scale, rect.Height / scale)
+            ? UixFixedBounds.OfScreen(rect, scale) // §9.4 rounded conversion (PX-08)
             : ElementBounds.Fixed(0.0, 0.0, UixMainMenuScreenLayout.GreetingWidth, UixMainMenuScreenLayout.GreetingHeight);
         GuiComposer composer = ScreenManager.GuiComposers.Create("welcomedialog", bounds)
             .AddStaticElement(new MainMenuGreetingBackground(api, ElementBounds.Fill, visual))
@@ -278,7 +278,9 @@ internal static class MainMenuHomePatch
                 ElementBounds.Fixed(pad, pad, UixMainMenuScreenLayout.GreetingWidth - 2 * pad, UixMainMenuScreenLayout.GreetingHeight - 2 * pad));
         if (rect.Width > 0f && close.Width > 0f)
         {
-            ElementBounds closeBounds = ElementBounds.Fixed((close.X - rect.X) / scale, (close.Y - rect.Y) / scale, close.Width / scale, close.Height / scale);
+            // Relative to the box's snapped origin, both on whole device px (PX-08).
+            ElementBounds closeBounds = UixFixedBounds.OfScreen(
+                UixPixel.Snap(close).Offset(-UixPixel.RoundHalfUp(rect.X), -UixPixel.RoundHalfUp(rect.Y)), scale);
             composer.AddInteractiveElement(new MainMenuGreetingClose(api, closeBounds, theme,
                 MainMenuHost.Text("betteruix:mainmenu-greeting-dismiss", "Hide until the message changes"), DismissGreeting), "betteruix-greeting-close");
         }
@@ -458,7 +460,7 @@ internal sealed class MainMenuGreetingClose : GuiElement
             // The "x": two strokes across the middle 36 % of the button.
             double opacity = Math.Clamp(visual.Opacity, 0f, 1f);
             double inset = size * 0.32;
-            ctx.LineWidth = Math.Max(1.5, 1.6 * scale);
+            ctx.LineWidth = UixPixel.Line(1.6f, scale);
             ctx.LineCap = LineCap.Round;
             ctx.SetSourceRGBA(visual.TextColor.R, visual.TextColor.G, visual.TextColor.B, visual.TextColor.A * opacity);
             ctx.MoveTo(inset, inset);

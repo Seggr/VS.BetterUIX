@@ -50,7 +50,7 @@
 
 import * as C from './color.js';
 import { SLOT_STYLE, slotTintColor } from './inventory.js';
-import { line, roundHalfUp, safeScale, stack, stackStart, stackTotal } from './pixel.js';
+import { centerUnscaled, line, roundHalfUp, safeScale, stack, stackStart, stackTotal } from './pixel.js';
 
 export const DIALOG_SHELL = {
   padding: 10,
@@ -512,8 +512,15 @@ const right = (r) => r.x + r.w;
 const bottom = (r) => r.y + r.h;
 const fin = (v) => (Number.isFinite(v) ? v : 0);
 
-/** Inline CSS placing a rect (unscaled px; the stage applies the GUI scale). */
-export const at = (r) => `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`;
+/**
+ * Inline CSS placing a rect (unscaled px; the stage applies the GUI scale). Edges snapped to whole units like C#
+ * UixFixedBounds.Of (R2 edges, R9 whole units; PG-05): left = R(x), right = R(x + w), width = right - left.
+ */
+export const at = (r) => {
+  const left = roundHalfUp(r.x);
+  const top = roundHalfUp(r.y);
+  return `left:${left}px;top:${top}px;width:${roundHalfUp(r.x + r.w) - left}px;height:${roundHalfUp(r.y + r.h) - top}px`;
+};
 
 // ---------- title bar (UixWorldMapFrameLayout.CloseIconRect, UixTitleBarMovableLayout.Compute; scale 1) ----------
 
@@ -683,8 +690,8 @@ const M = MACHINE_DIALOG;
 const slotAt = (x, y) => rect(M.padding + x, M.padding + y, M.pitch, M.pitch);
 
 function progressBetween(rowTop) {
-  const cy = M.padding + rowTop + (M.pitch - 3) / 2;
-  return rect(M.padding + M.progressLeft, cy - M.progressHeight / 2, M.progressRight - M.progressLeft, M.progressHeight);
+  return rect(M.padding + M.progressLeft, M.padding + rowTop + centerUnscaled(M.pitch - 3, M.progressHeight), M.progressRight - M.progressLeft,
+    M.progressHeight);
 }
 
 export function quernLayout() {
@@ -737,7 +744,7 @@ export function firepitLayout(cookingSlotCount, haveCookingContainer) {
     outputSlot: slotAt(M.outputSlotX, rowsTop),
     outputText: rect(M.padding, M.padding + M.contentTop, M.firepitContentWidth, M.firepitOutputTextHeight),
     oreTemperature: rect(progress.x, bottom(progress) + 2, progress.w, 20),
-    fuelTemperature: rect(M.padding + M.progressLeft, fuel.y + (M.pitch - 3) / 2 - 10, 90, 20),
+    fuelTemperature: rect(M.padding + M.progressLeft, fuel.y + centerUnscaled(M.pitch - 3, 20), 90, 20),
     flame,
     progress,
   };
@@ -748,11 +755,13 @@ export function progressArrow(r) {
   const w = Math.max(0, fin(r.w));
   const h = Math.max(0, fin(r.h));
   const head = Math.min(Math.min(h, M.arrowHeadSize), w);
-  const cy = fin(r.y) + h / 2;
-  const trackH = Math.min(h, M.arrowTrackHeight);
+  // R9: head floor-centred; the track centred on the head, taking its parity when both are whole (C# ProgressArrow).
+  const headTop = fin(r.y) + centerUnscaled(h, head);
+  let trackH = Math.min(h, M.arrowTrackHeight);
+  if (Number.isInteger(head) && Number.isInteger(trackH) && trackH > 0 && (head - trackH) % 2 !== 0) trackH -= 1;
   return {
-    track: rect(fin(r.x), cy - trackH / 2, Math.max(0, w - head - M.arrowHeadGap), trackH),
-    head: rect(fin(r.x) + w - head, cy - head / 2, head, head),
+    track: rect(fin(r.x), headTop + (head - trackH) / 2, Math.max(0, w - head - M.arrowHeadGap), trackH),
+    head: rect(fin(r.x) + w - head, headTop, head, head),
   };
 }
 
@@ -763,13 +772,13 @@ export function flameGauge(r) {
   const icon = Math.max(0, Math.min(Math.min(w, h - M.flameBarHeight - M.flameGap), M.flameIconSize));
   const gap = icon > 0 ? M.flameGap : 0;
   const barH = Math.min(M.flameBarHeight, h);
-  const top = fin(r.y) + Math.max(0, (h - (icon + gap + barH)) / 2);
+  const top = fin(r.y) + Math.max(0, centerUnscaled(h, icon + gap + barH));
   const barW = Math.max(0, w - 2 * M.flameBarInset);
   return {
     iconCenterX: fin(r.x) + w / 2,
     iconCenterY: top + icon / 2,
     iconSize: icon,
-    bar: rect(fin(r.x) + (w - barW) / 2, top + icon + gap, barW, barH),
+    bar: rect(fin(r.x) + centerUnscaled(w, barW), top + icon + gap, barW, barH),
   };
 }
 
@@ -807,7 +816,7 @@ export function recipeSelectorLayout(recipeCount) {
   const contentWidth = Math.max(SD.recipeMinContentWidth, gridWidth + 2 * SD.recipeInsetPadding);
   const inset = rect(SD.recipePadding, SD.recipePadding + SD.recipeContentTop, contentWidth, gridHeight + 2 * SD.recipeInsetPadding);
   const visibleWidth = gridWidth - (SD.pitch - 48);
-  const grid = rect(inset.x + (contentWidth - visibleWidth) / 2, inset.y + SD.recipeInsetPadding, gridWidth, gridHeight);
+  const grid = rect(inset.x + centerUnscaled(contentWidth, visibleWidth), inset.y + SD.recipeInsetPadding, gridWidth, gridHeight);
   const name = rect(SD.recipePadding, bottom(inset) + SD.recipeNameGap, contentWidth, SD.recipeNameHeight);
   const description = rect(SD.recipePadding, bottom(name) + SD.recipeTextGap, contentWidth, SD.recipeDescriptionHeight);
   const ingredient = rect(SD.recipePadding, bottom(description) + SD.recipeTextGap, contentWidth, SD.recipeIngredientHeight);
@@ -855,8 +864,9 @@ export function legacyThumbWidth(compact, hover) {
 export function legacyScrollbarGeometry(inner, handlePosition, handleHeight, hover, compact) {
   const innerW = Math.max(0, inner.w);
   const innerH = Math.max(0, inner.h);
-  const width = Math.min(innerW, legacyThumbWidth(compact, hover));
-  const x = inner.x + (innerW - width) / 2;
+  // Whole px (R2, PX-11): width and left edge rounded half up (C# UixLegacyScrollbarLayout.Compute).
+  const width = Math.min(Math.floor(innerW), roundHalfUp(legacyThumbWidth(compact, hover)));
+  const x = roundHalfUp(inner.x + (innerW - width) / 2);
   const height = clamp(fin(handleHeight), 0, innerH);
   const top = clamp(fin(handlePosition), 0, Math.max(0, innerH - height));
   return {
@@ -1684,7 +1694,7 @@ export function handbookLayout(controlHeight, listHeight) {
     back: rect(mainX, by, H.backWidth, ch), closeHandbook: rect(right - H.closeHandbookWidth, by, H.closeHandbookWidth, ch),
     pageWell: rect(mainX, top, wellW, mainH), page: rect(mainX + ip, top + ip, H.listWidth, Math.max(0, mainH - 2 * ip)),
     pageScrollbar: rect(scrollX, top, H.scrollbarWidth, mainH),
-    overview: rect(mainX + (mainW - H.overviewWidth) / 2, by, H.overviewWidth, ch), close: rect(right - H.closeWidth, by, H.closeWidth, ch),
+    overview: rect(mainX + centerUnscaled(mainW, H.overviewWidth), by, H.overviewWidth, ch), close: rect(right - H.closeWidth, by, H.closeWidth, ch),
   };
 }
 
@@ -1895,7 +1905,7 @@ export function characterCreationLayout(parts, controlHeight, labelHeight, tabSt
   const descY = paneTop + ch + C2.descriptionGap;
   return {
     width: right + P, height: paneTop + paneHeight + P, tabs: rect(P, top, contentWidth, tabs), paneTop, paneHeight,
-    preview, showDressed: rect(previewX + (C2.previewWidth - C2.toggleWidth) / 2, preview.y + preview.h + C2.toggleGap, C2.toggleWidth, C2.toggleHeight),
+    preview, showDressed: rect(previewX + centerUnscaled(C2.previewWidth, C2.toggleWidth), preview.y + preview.h + C2.toggleGap, C2.toggleWidth, C2.toggleHeight),
     randomize: rect(P, by, C2.randomizeWidth, ch), lastSelection: rect(P + C2.randomizeWidth + C2.buttonGap, by, C2.lastSelectionWidth, ch),
     confirmSkin: rect(right - C2.confirmWidth, by, C2.confirmWidth, ch), parts: slots,
     classPreview: rect(P, paneTop, C2.classPreviewWidth, Math.max(0, paneHeight - ch - C2.buttonRowGap)),
@@ -1923,7 +1933,7 @@ export function barberLayout(parts, controlHeight, labelHeight, noteHeight) {
   const preview = rect(previewX, top, C2.previewWidth, Math.max(0, body - C2.buttonRowGap - C2.toggleHeight - C2.toggleGap));
   return {
     width: right + P, height: by + ch + P, parts: slots, costLine: cost, costNote: note, preview,
-    showDressed: rect(previewX + (C2.previewWidth - C2.toggleWidth) / 2, preview.y + preview.h + C2.toggleGap, C2.toggleWidth, C2.toggleHeight),
+    showDressed: rect(previewX + centerUnscaled(C2.previewWidth, C2.toggleWidth), preview.y + preview.h + C2.toggleGap, C2.toggleWidth, C2.toggleHeight),
     cancel: rect(P, by, C2.cancelWidth, ch), confirm: rect(right - C2.confirmWidth, by, C2.confirmWidth, ch),
   };
 }
@@ -1931,7 +1941,7 @@ export function barberLayout(parts, controlHeight, labelHeight, noteHeight) {
 /** UixCharacterCreationLayout.PickerParts: previous button, select, next button of an arrow picker row. */
 export function ccPickerParts(control, controlHeight) {
   const g = CHARACTER_CREATION.pickerArrowGap;
-  const ch = Math.min(tdSize(controlHeight), Math.max(0, (control.w - 2 * g) / 2));
+  const ch = Math.min(tdSize(controlHeight), Math.max(0, Math.floor((control.w - 2 * g) / 2)));
   return {
     prev: rect(control.x, control.y, ch, ch),
     select: rect(control.x + ch + g, control.y, Math.max(0, control.w - 2 * (ch + g)), ch),
@@ -2027,7 +2037,7 @@ export function npcAnswerParts(answer, lineHeight) {
   const lh = tdSize(lineHeight);
   const cap = rect(answer.x + N.answerPaddingX, answer.y + N.answerPaddingY, N.keyCapWidth, N.keyCapHeight);
   const textX = cap.x + cap.w + N.keyCapGap;
-  const textY = cap.y + (N.keyCapHeight - lh) / 2;
+  const textY = cap.y + centerUnscaled(N.keyCapHeight, lh);
   return { keyCap: cap, text: rect(textX, textY, Math.max(0, answer.x + answer.w - N.answerPaddingX - textX), Math.max(0, answer.y + answer.h - N.answerPaddingY - textY)) };
 }
 
@@ -2102,12 +2112,12 @@ export function confirmRemappingLayout(textHeight, labelHeight, controlHeight, r
   const rowY = bottom(text) + S.sectionGap;
   const lh = tdSize(labelHeight);
   const row = Math.max(S.switchSize, lh);
-  const sw = rect(P, rowY + (row - S.switchSize) / 2, S.switchSize, S.switchSize);
+  const sw = rect(P, rowY + centerUnscaled(row, S.switchSize), S.switchSize, S.switchSize);
   const labelX = sw.x + sw.w + S.switchLabelGap;
   const y = rowY + row + S.footerGap;
   const apply = rect(P + content - aw, y, aw, ch);
   return {
-    width: content + 2 * P, height: y + ch + P, text, switch: sw, switchLabel: rect(labelX, rowY + (row - lh) / 2, P + content - labelX, lh),
+    width: content + 2 * P, height: y + ch + P, text, switch: sw, switchLabel: rect(labelX, rowY + centerUnscaled(row, lh), P + content - labelX, lh),
     remind: rect(P, y, rw, ch), ignore: rect(apply.x - S.buttonGap - iw, y, iw, ch), apply,
   };
 }
@@ -2136,7 +2146,7 @@ export function disconnectedLayout(textHeight, lineHeight) {
   const P = DIALOG_SHELL.padding;
   const column = S.disconnectedWidth - P - S.signalColumnWidth;
   const text = rect(P, P, disconnectedTextWidth(), tdSize(textHeight));
-  const signal = rect(column + (S.signalColumnWidth - S.signalSize) / 2, P, S.signalSize, S.signalSize);
+  const signal = rect(column + centerUnscaled(S.signalColumnWidth, S.signalSize), P, S.signalSize, S.signalSize);
   const counter = rect(column, bottom(signal) + S.signalCounterGap, S.signalColumnWidth, tdSize(lineHeight));
   return { width: S.disconnectedWidth, height: Math.max(bottom(text), bottom(counter)) + P, text, signal, counter };
 }
@@ -2394,7 +2404,7 @@ export function chatChip(chrome, labelWidth, chipLane) {
   const label = chatNonNegative(labelWidth);
   const lane = chatNonNegative(chipLane);
   const height = Math.min(CHAT.chipHeight, chrome.h);
-  const y = chrome.y + (chrome.h - height) / 2;
+  const y = chrome.y + centerUnscaled(chrome.h, height);
   const right = chrome.x + chrome.w - CHAT.inputPaddingX;
   if (label <= 0 || lane <= 0) return rect(right, y, 0, height);
   const width = Math.min(label + 2 * CHAT.chipPaddingX, lane);
@@ -2498,16 +2508,16 @@ export function commandEditorLayout(conditional, labelHeight, controlHeight, edi
     statusHeading = rect(P, y, content, lh);
     y = bottom(statusHeading) + T.headingGap;
     status = rect(P, y, content, T.statusHeight);
-    statusIcon = rect(status.x + T.statusInsetX, status.y + (T.statusHeight - T.statusIconSize) / 2, T.statusIconSize, T.statusIconSize);
+    statusIcon = rect(status.x + T.statusInsetX, status.y + centerUnscaled(T.statusHeight, T.statusIconSize), T.statusIconSize, T.statusIconSize);
     const tx = statusIcon.x + statusIcon.w + T.statusIconGap;
-    statusText = rect(tx, status.y + (T.statusHeight - lh) / 2, Math.max(0, status.x + status.w - T.statusInsetX - tx), lh);
+    statusText = rect(tx, status.y + centerUnscaled(T.statusHeight, lh), Math.max(0, status.x + status.w - T.statusInsetX - tx), lh);
     y = bottom(status) + T.sectionGap;
   }
   const row = Math.max(ch, T.switchSize, lh);
-  const sw = rect(P, y + (row - T.switchSize) / 2, T.switchSize, T.switchSize);
-  const label = rect(sw.x + sw.w + T.switchLabelGap, y + (row - lh) / 2, lw, lh);
-  const info2 = conditional ? rect(label.x + label.w + T.infoIconGap, y + (row - T.infoIconSize) / 2, T.infoIconSize, T.infoIconSize) : empty;
-  const copy = rect(P + content - cpw, y + (row - ch) / 2, cpw, ch);
+  const sw = rect(P, y + centerUnscaled(row, T.switchSize), T.switchSize, T.switchSize);
+  const label = rect(sw.x + sw.w + T.switchLabelGap, y + centerUnscaled(row, lh), lw, lh);
+  const info2 = conditional ? rect(label.x + label.w + T.infoIconGap, y + centerUnscaled(row, T.infoIconSize), T.infoIconSize, T.infoIconSize) : empty;
+  const copy = rect(P + content - cpw, y + centerUnscaled(row, ch), cpw, ch);
   y += row + T.footerGap;
   return {
     width: content + 2 * P, height: y + ch + P, heading, field, editor: ctInset(field, editorInsets), scrollbar, statusHeading, status, statusIcon,
@@ -2524,10 +2534,10 @@ export function tickerLayout(labelHeight, controlHeight, labelWidth, switchLabel
     Math.max(lw + T.labelColumnGap + T.tickerInputWidth + T.sectionGap + T.switchSize + T.switchLabelGap + slw, cw0 + T.buttonGap + sw0));
   const row = Math.max(ch, T.switchSize, lh);
   let y = DIALOG_SHELL.contentTop;
-  const label = rect(P, y + (row - lh) / 2, lw, lh);
-  const input = rect(label.x + label.w + T.labelColumnGap, y + (row - ch) / 2, T.tickerInputWidth, ch);
-  const switchLabel = rect(P + content - slw, y + (row - lh) / 2, slw, lh);
-  const sw = rect(switchLabel.x - T.switchLabelGap - T.switchSize, y + (row - T.switchSize) / 2, T.switchSize, T.switchSize);
+  const label = rect(P, y + centerUnscaled(row, lh), lw, lh);
+  const input = rect(label.x + label.w + T.labelColumnGap, y + centerUnscaled(row, ch), T.tickerInputWidth, ch);
+  const switchLabel = rect(P + content - slw, y + centerUnscaled(row, lh), slw, lh);
+  const sw = rect(switchLabel.x - T.switchLabelGap - T.switchSize, y + centerUnscaled(row, T.switchSize), T.switchSize, T.switchSize);
   y += row + T.footerGap;
   return { width: content + 2 * P, height: y + ch + P, label, input, switch: sw, switchLabel, cancel: rect(P, y, cw0, ch), save: rect(P + content - sw0, y, sw0, ch) };
 }
@@ -2560,8 +2570,8 @@ export function stackRandomizerLayout(labelHeight, controlHeight, labelWidth, cl
   const [lh, ch, lw, cw0, sw0] = [labelHeight, controlHeight, labelWidth, closeWidth, saveWidth].map(tdSize);
   const content = Math.max(T.stackContentWidth, Math.max(lw + T.labelColumnGap + T.stackInputWidth, cw0 + T.buttonGap + sw0));
   const row = Math.max(ch, lh);
-  const label = rect(P, top + (row - lh) / 2, lw, lh);
-  const input = rect(label.x + label.w + T.labelColumnGap, top + (row - ch) / 2, T.stackInputWidth, ch);
+  const label = rect(P, top + centerUnscaled(row, lh), lw, lh);
+  const input = rect(label.x + label.w + T.labelColumnGap, top + centerUnscaled(row, ch), T.stackInputWidth, ch);
   const y = top + row + T.footerGap;
   return { width: content + 2 * P, height: y + ch + P, label, input, close: rect(P, y, cw0, ch), save: rect(P + content - sw0, y, sw0, ch) };
 }
@@ -2574,11 +2584,11 @@ export function tiledDungeonLayout(labelHeight, controlHeight, helpHeight, close
   const content = Math.max(T.tileContentWidth, cw0 + T.buttonGap + sw0);
   const row = Math.max(ch, lh);
   let y = DIALOG_SHELL.contentTop;
-  const nameLabel = rect(P, y + (row - lh) / 2, T.tileLabelWidth, lh);
-  const name = rect(P + T.tileLabelWidth, y + (row - ch) / 2, T.tileInputWidth, ch);
+  const nameLabel = rect(P, y + centerUnscaled(row, lh), T.tileLabelWidth, lh);
+  const name = rect(P + T.tileLabelWidth, y + centerUnscaled(row, ch), T.tileInputWidth, ch);
   y += row + T.sectionGap;
-  const targetLabel = rect(P, y + (row - lh) / 2, T.tileLabelWidth, lh);
-  const target = rect(P + T.tileLabelWidth, y + (row - ch) / 2, T.tileInputWidth, ch);
+  const targetLabel = rect(P, y + centerUnscaled(row, lh), T.tileLabelWidth, lh);
+  const target = rect(P + T.tileLabelWidth, y + centerUnscaled(row, ch), T.tileInputWidth, ch);
   y += row + T.sectionGap;
   const help = rect(P, y, content, hh);
   y = bottom(help) + T.footerGap;
@@ -2603,7 +2613,7 @@ export function macroEditorLayout(labelHeight, controlHeight, hotkeyTextHeight, 
   y += lh + T.headingGap;
   const name = rect(P, y, half, ch);
   const hotkeyWell = rect(right, y, half, ch);
-  const hotkeyText = rect(right + T.hotkeyPaddingX, y + (ch - th) / 2, Math.max(0, half - 2 * T.hotkeyPaddingX), th);
+  const hotkeyText = rect(right + T.hotkeyPaddingX, y + centerUnscaled(ch, th), Math.max(0, half - 2 * T.hotkeyPaddingX), th);
   y += ch + T.sectionGap;
   const commandsLabel = rect(P, y, content, lh);
   y += lh + T.headingGap;
@@ -2795,7 +2805,7 @@ export function spawnerCells(x, y, count, labelWidth, labelHeight, controlHeight
   for (let i = 0; i < count; i++) {
     const cx = roundHalfUp(x + i * (cell + S.cellGap));
     const field = Math.floor(Math.max(0, cell - lw - S.cellLabelGap));
-    labels.push(rect(cx, y + (ch - lh) / 2, lw, lh));
+    labels.push(rect(cx, y + centerUnscaled(ch, lh), lw, lh));
     inputs.push(rect(cx + lw + S.cellLabelGap, y, field, ch));
   }
   return { labels, inputs };
@@ -2810,7 +2820,7 @@ export function spawnerLayout(labelHeight, controlHeight, spawnCountLabelHeight,
   const P = DIALOG_SHELL.padding;
   const lx = P;
   const rx = P + S.columnWidth + S.columnGap;
-  const half = (S.columnWidth - S.pairGap) / 2;
+  const half = Math.floor((S.columnWidth - S.pairGap) / 2); // whole units (R9)
   const g = {};
   let ly = DIALOG_SHELL.contentTop;
   g.entitiesLabel = rect(lx, ly, S.columnWidth, lh);
@@ -2854,11 +2864,11 @@ export function spawnerLayout(labelHeight, controlHeight, spawnCountLabelHeight,
   const switchRow = Math.max(S.switchSize, lh);
   const labelX = rx + S.switchSize + S.switchLabelGap;
   const labelW = S.columnWidth - S.switchSize - S.switchLabelGap;
-  g.primerSwitch = rect(rx, ry + (switchRow - S.switchSize) / 2, S.switchSize, S.switchSize);
-  g.primerLabel = rect(labelX, ry + (switchRow - lh) / 2, labelW, lh);
+  g.primerSwitch = rect(rx, ry + centerUnscaled(switchRow, S.switchSize), S.switchSize, S.switchSize);
+  g.primerLabel = rect(labelX, ry + centerUnscaled(switchRow, lh), labelW, lh);
   ry += switchRow + S.rowGap;
-  g.rechargeSwitch = rect(rx, ry + (switchRow - S.switchSize) / 2, S.switchSize, S.switchSize);
-  g.rechargeLabel = rect(labelX, ry + (switchRow - lh) / 2, labelW, lh);
+  g.rechargeSwitch = rect(rx, ry + centerUnscaled(switchRow, S.switchSize), S.switchSize, S.switchSize);
+  g.rechargeLabel = rect(labelX, ry + centerUnscaled(switchRow, lh), labelW, lh);
   ry += switchRow + S.rowGap;
   g.maxChargeLabel = rect(rx, ry, half, lh);
   g.rechargeRateLabel = rect(rx + half + S.pairGap, ry, half, lh);

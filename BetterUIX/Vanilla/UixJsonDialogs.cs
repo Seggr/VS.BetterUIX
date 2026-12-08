@@ -83,7 +83,7 @@ internal static class UixJsonDialogs
             foreach (DialogElement e in row.Elements)
             {
                 float labelWidth = e.Label is null ? 0f
-                    : UixJsonDialogLayout.LabelWidth(labelFont.GetTextExtents(Lang.Get(e.Label)).Width, RuntimeEnv.GUIScale, m);
+                    : UixJsonDialogLayout.LabelWidth(labelFont.GetTextExtents(Lang.Get(e.Label)).Width, UixPixel.SafeScale(RuntimeEnv.GUIScale), m);
                 specs.Add(new UixJsonElementSpec(e.Width, e.Height, e.PaddingLeft, labelWidth, KindOf(e), e.Icons?.Length ?? 0));
                 elements.Add(e);
             }

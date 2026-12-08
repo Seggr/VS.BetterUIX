@@ -12,6 +12,7 @@ using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Util;
 using Vintagestory.GameContent;
+using BetterUIX.Controls.Rendering;
 
 namespace BetterUIX.Vanilla;
 
@@ -254,7 +255,7 @@ internal static class UixWaypointDialogs
         UixSwitch? suggestSwitch = null;
         if (withSuggest)
         {
-            suggestSwitch = new UixSwitch(capi, Lang.Get("Suggest saved"), suggest, null, ElementBounds.Fixed(pad + contentWidth / 2, switchY, 0, 0));
+            suggestSwitch = new UixSwitch(capi, Lang.Get("Suggest saved"), suggest, null, ElementBounds.Fixed(pad + Math.Floor(contentWidth / 2), switchY, 0, 0)); // whole units (R9)
             composer.AddInteractiveElement(suggestSwitch, SuggestKey);
         }
 
@@ -344,7 +345,7 @@ internal static class UixWaypointDialogs
         b.fixedOffsetY += dy;
         b.CalcWorldBounds();
 
-        float scale = RuntimeEnv.GUIScale;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         float x = (float)(b.renderX / scale);
         float y = (float)(b.renderY / scale);
         (float cx, float cy) = UixDragLogic.Clamp(x, y, (float)(b.OuterWidth / scale),

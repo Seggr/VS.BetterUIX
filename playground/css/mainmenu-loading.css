@@ -32,7 +32,7 @@
 
 /* BetterUIX scrollbar in the panel's gutter (scrollbar.track / scrollbar.thumb; the thumb widens on hover like UixScrollbar). */
 .uix-ld-sb { cursor: default; }
-.uix-ld-sb > i { position: absolute; left: 50%; translate: -50% 0; }
+.uix-ld-sb > i { position: absolute; left: 50%; translate: round(-50%, 1px) 0; }
 .uix-ld-sb > .uix-iface-scrollbar__thumb { transition: width var(--uix-motion-fast) var(--uix-ease-standard); }
 .uix-ld-sb:hover > .uix-iface-scrollbar__thumb { width: var(--ld-thumb-hover) !important; }
 

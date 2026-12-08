@@ -799,7 +799,7 @@ internal sealed class WorldEditDialogFrameElement : UixElement
         float opacity = visual.Opacity;
         runtime.Shapes.Draw(new UixShapeStyle
         {
-            Rect = LayoutRect,
+            Rect = UixPixel.Snap(LayoutRect),
             Radii = UixCornerRadii.All(theme.Radii.Lg * scale),
             FillFrom = visual.FillFrom,
             FillTo = visual.FillTo,

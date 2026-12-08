@@ -438,7 +438,7 @@ public class UixStepper : UixElement
     public static double MeasureHeight(bool withSubLabels, UixTheme? theme = null)
     {
         theme ??= CurrentTheme;
-        double scale = RuntimeEnv.GUIScale;
+        double scale = GuiScale;
         double label = UixTextTexture.Measure("Ag", StrongFont(theme)).Height / scale;
         double sub = withSubLabels ? UixTextTexture.Measure("Ag", SubFont(theme)).Height / scale - UixNavigationStyles.StepSubPull : 0;
         return Math.Ceiling(UixNavigationStyles.StepDotSize + UixNavigationStyles.StepGap(theme) + label + Math.Max(0, sub));
@@ -492,8 +492,8 @@ public class UixStepper : UixElement
         }
 
         // Connectors first (under the dots): from the previous dot's edge zone to this one's.
-        float lineY = r.Y + (UixNavigationStyles.StepDotSize * 0.5f - UixNavigationStyles.StepConnector * 0.5f) * s;
-        float lineH = UixNavigationStyles.StepConnector * s;
+        float lineH = UixPixel.Line(UixNavigationStyles.StepConnector, s);
+        float lineY = UixPixel.Center(r.Y + dot * 0.5f, lineH);
         float connectorInset = UixNavigationStyles.StepConnectorInset * s;
         for (int i = 1; i < n; i++)
         {
@@ -520,19 +520,19 @@ public class UixStepper : UixElement
             var dotRect = new UixRect(cx - dot * 0.5f, r.Y, dot, dot);
             if (now > 0.001f)
             {
-                float halo = UixNavigationStyles.StepHalo * s;
+                float halo = UixPixel.RoundHalfUp(UixNavigationStyles.StepHalo * s);
                 runtime.Shapes.Draw(UixShapeStyle.Solid(dotRect.Inflate(halo), UixNavigationStyles.StepHaloColor(c).MultiplyAlpha(now), dot * 0.5f + halo)
                     with { Opacity = opacity }, ZDepth);
             }
             UixColor fill = UixColor.Lerp(c.Background, c.Primary, done);
             runtime.Shapes.Draw(new UixShapeStyle
             {
-                Rect = dotRect,
+                Rect = UixPixel.Snap(dotRect),
                 Radii = UixCornerRadii.All(dot * 0.5f),
                 FillFrom = fill,
                 FillTo = fill,
                 BorderColor = UixColor.Lerp(c.Border, c.Primary, Math.Max(done, now)),
-                BorderWidth = UixNavigationStyles.StepDotBorder * s,
+                BorderWidth = UixPixel.Line(UixNavigationStyles.StepDotBorder, s),
                 Opacity = opacity,
             }, ZDepth);
 

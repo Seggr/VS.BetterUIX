@@ -439,7 +439,7 @@ public class UixSlider : UixElement
             FillFrom = trackFrom,
             FillTo = trackTo,
             Opacity = visual.Opacity,
-        }, ZDepth);
+        }.Snapped(), ZDepth);
 
         float hiX = rect.X + ThumbCenterX(values.Length - 1, trackWidth);
         float loX = IsRange ? rect.X + ThumbCenterX(0, trackWidth) : track.X;
@@ -453,7 +453,7 @@ public class UixSlider : UixElement
                 FillFrom = rangeFrom,
                 FillTo = rangeTo,
                 Opacity = visual.Opacity,
-            }, ZDepth);
+            }.Snapped(), ZDepth);
         }
 
         // Alarm zone: the part of the track above AlarmValue, in the danger colour.
@@ -471,7 +471,7 @@ public class UixSlider : UixElement
                     FillFrom = c.Danger.MultiplyAlpha(0.6f),
                     FillTo = c.Danger.MultiplyAlpha(0.6f),
                     Opacity = visual.Opacity,
-                }, ZDepth);
+                }.Snapped(), ZDepth);
             }
         }
 
@@ -500,18 +500,19 @@ public class UixSlider : UixElement
             int i = values.Length == 2 && n == 0 ? 1 - activeThumb : (values.Length == 2 ? activeThumb : 0);
             float cx = rect.X + ThumbCenterX(i, trackWidth);
             float e = emphasis[i].Value;
-            float size = UixFormMetrics.SliderThumbSize * scale * dragScale[i].Value;
+            float drag = dragScale[i].Value;
+            float size = UixFormMetrics.SliderThumbSize * scale * drag;
+            var thumbRect = new UixRect(cx - size * 0.5f, cy - size * 0.5f, size, size);
             if (e > 0.001f)
             {
-                float halo = size + 2f * UixFormMetrics.SliderHaloWidth * scale;
+                // The halo rings the thumb's (snapped at rest) box by a whole-pixel width; unsnapped while the drag scale animates (R7).
+                UixRect halo = UixPixel.Snap(thumbRect, drag).Inflate(UixPixel.RoundHalfUp(UixFormMetrics.SliderHaloWidth * scale));
                 runtime.Shapes.Draw(
-                    UixShapeStyle.Solid(new UixRect(cx - halo * 0.5f, cy - halo * 0.5f, halo, halo),
-                        UixFormStyles.SliderHalo(c).MultiplyAlpha(e), halo * 0.5f) with { Opacity = visual.Opacity },
+                    UixShapeStyle.Solid(halo, UixFormStyles.SliderHalo(c).MultiplyAlpha(e), halo.Width * 0.5f, drag) with { Opacity = visual.Opacity },
                     ZDepth);
             }
             UixVisual thumb = visual with { Elevation = visual.Elevation + e };
-            runtime.Shapes.Draw(
-                thumb.ToShapeStyle(new UixRect(cx - size * 0.5f, cy - size * 0.5f, size, size), theme, scale, dragScale[i].Value), ZDepth);
+            runtime.Shapes.Draw(thumb.ToShapeStyle(thumbRect, theme, scale, drag), ZDepth);
         }
 
         // Tooltips: slide up by 4px while fading in.

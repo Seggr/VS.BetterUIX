@@ -241,7 +241,7 @@ internal static class PauseMenuPatch
             if (ReferenceEquals(composer, builtComposer))
             {
                 if (!rebuildQueued && (capi.Render.FrameWidth != builtWidth || capi.Render.FrameHeight != builtHeight
-                    || Math.Abs(RuntimeEnv.GUIScale - builtScale) > 0.0001f))
+                    || Math.Abs(UixPixel.SafeScale(RuntimeEnv.GUIScale) - builtScale) > 0.0001f))
                 {
                     rebuildQueued = true;
                     capi.Event.EnqueueMainThreadTask(() => RebuildForResize(__instance), "betteruix-pause-menu-resize");
@@ -272,7 +272,7 @@ internal static class PauseMenuPatch
         builtConfirm = confirm;
         builtWidth = capi.Render.FrameWidth;
         builtHeight = capi.Render.FrameHeight;
-        builtScale = RuntimeEnv.GUIScale;
+        builtScale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
     }
 
     private static bool TryCancelConfirm(GuiDialog dialog)

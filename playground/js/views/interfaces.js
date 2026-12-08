@@ -5,6 +5,7 @@ import { SLOT_GRID, SLOT_STYLE, SLOT_TAG, hotbarGeometry } from '../inventory.js
 import { wireChoiceGrid } from './inventory.js';
 import { applyOrnateCapShift, loadOrnatePalettes, ornateBtn, ornateShadowVars } from '../ornate.js';
 import * as I from '../interfaces.js';
+import { line as pxLine, roundHalfUp } from '../pixel.js';
 import { mainMenuSettingsSection, wireMainMenuSettings, mainMenuSettingsWelcomeScreen } from './mainmenu-settings.js';
 import { worldsSection, wireWorlds, worldsWelcomeScreen } from './mainmenu-worlds.js';
 import { worldEditSection, wireWorldEdit } from './mainmenu-worldedit.js';
@@ -1667,7 +1668,7 @@ function mainMenuBar(rectBar, s, colors, screenColors, home) {
   const quote = `<span class="uix-mainmenu__quote">${home ? '"Quote (vanilla, home screen only)"' : ''}</span>`;
   const version = `<span class="uix-mainmenu__version">v1.22.7</span>`;
   return `<div class="uix-mainmenu__bar" data-uix-style="mainmenu.bar" style="${px(rectBar)};font-size:${13 * s}px;padding:0 ${I.MAIN_MENU_SCREEN.barPadding * s}px;gap:${I.MAIN_MENU_SCREEN.barPadding * s}px;`
-    + `background:${screenColors.barFill};border-top:${Math.max(1, s)}px solid ${screenColors.barBorder};color:${screenColors.barText}">${account}${quote}${version}</div>`;
+    + `background:${screenColors.barFill};border-top:${pxLine(1, s)}px solid ${screenColors.barBorder};color:${screenColors.barText}">${account}${quote}${version}</div>`;
 }
 
 /** The right screen of a non-home button (vanilla, unobstructed): the Worlds dialog under our tab strip, or a stand-in panel. */
@@ -1693,9 +1694,12 @@ function mainMenuRightScreen(size, colors) {
     const on = i === mmTab;
     return `<button type="button" class="uix-mainmenu-tab" role="tab" aria-selected="${on}" data-uix-style="${on ? 'mainmenu.worldtab.active' : 'mainmenu.worldtab'}" data-mm-tab="${i}" `
       + `style="left:${r.x - strip.x}px;top:${r.y - strip.y}px;width:${r.w}px;height:${r.h}px;font-size:${I.MAIN_MENU.worldTabFontSize * s}px;`
-      + `--mm-tab-text:${colors.tabText};--mm-tab-hover:${colors.tabHover};--mm-tab-active:${colors.tabActiveText};--mm-tab-indicator:${colors.tabIndicator};--mm-ind:${2 * s}px">${labels[i]}</button>`;
+      + `--mm-tab-text:${colors.tabText};--mm-tab-hover:${colors.tabHover};--mm-tab-active:${colors.tabActiveText};--mm-tab-indicator:${colors.tabIndicator};--mm-ind:${pxLine(2, s)}px">${labels[i]}</button>`;
   }).join('');
-  const line = { x: tabs[0].x - strip.x, y: tabs[0].y + tabs[0].h - s - strip.y, w: tabs[1].x + tabs[1].w - tabs[0].x, h: s };
+  // Base line: whole px (C# WorldsTabsPatch.DrawTabs, PX-03 / PG-05): R(bottom) - line(1, s), edges rounded.
+  const hair = pxLine(1, s);
+  const lineX = roundHalfUp(tabs[0].x - strip.x);
+  const line = { x: lineX, y: roundHalfUp(tabs[0].y + tabs[0].h - strip.y) - hair, w: roundHalfUp(tabs[1].x + tabs[1].w - strip.x) - lineX, h: hair };
   const rows = (mmTab ? MM_SERVERS : MM_WORLDS).map(([name, info]) => `<div class="uix-mainmenu__row" style="padding:${8 * s}px ${12 * s}px"><b>${esc(name)}</b><span>${esc(info)}</span></div>`).join('');
   return `<div class="uix-mainmenu-tabs" role="tablist" data-uix-style="mainmenu.worldtabs" style="${px(strip)};background:${colors.stripFill};border-color:${colors.stripBorder}">`
     + `<span class="uix-mainmenu-tabs__line" style="${px(line)};background:${colors.stripBorder}"></span>${tabHtml}</div>`
@@ -1754,11 +1758,11 @@ function mainMenuMock(theme) {
         + `title="Hide until the message changes" aria-label="Hide until the message changes" `
         + `style="left:${lay.greetingClose.x - lay.greeting.x}px;top:${lay.greetingClose.y - lay.greeting.y}px;width:${lay.greetingClose.w}px;height:${lay.greetingClose.h}px;`
         + `--mm-close-text:${screenColors.closeText};--mm-close-hover:${screenColors.closeHoverFill};--mm-close-hover-text:${screenColors.closeHoverText};`
-        + `--mm-close-active:${screenColors.closeActiveFill};--mm-close-stroke:${Math.max(1.5, 1.6 * s)}px"></button>`
+        + `--mm-close-active:${screenColors.closeActiveFill};--mm-close-stroke:${pxLine(1.6, s)}px"></button>`
       : '';
     const greeting = lay.greeting.w > 0 && !mmGreetingDismissed
       ? `<div class="uix-mainmenu__greeting" data-uix-style="mainmenu.greeting" style="${px(lay.greeting)};font-size:${14 * s}px;padding:${20 * s}px;`
-        + `background:${screenColors.greetingFill};border:${Math.max(1, s)}px solid ${screenColors.greetingBorder};color:${screenColors.greetingText}">`
+        + `background:${screenColors.greetingFill};border:${pxLine(1, s)}px solid ${screenColors.greetingBorder};color:${screenColors.greetingText}">`
         + `<b>Welcome, fellow player!</b><br>Vanilla greeting box (game lang entry mainmenu-greeting, translucent over the logo): forum, Discord and issue tracker links.${close}</div>`
       : '';
     right = greeting + mainMenuCredits(lay.credits, s, colors);

@@ -102,7 +102,7 @@ public static class UixSpawnerLayout
         float top = UixDialogShellLayout.ContentTop;
         float lx = p;
         float rx = p + ColumnWidth + ColumnGap;
-        float half = (ColumnWidth - PairGap) / 2f;
+        float half = MathF.Floor((ColumnWidth - PairGap) / 2f); // whole units (R9)
 
         // Left column.
         float ly = top;
@@ -149,11 +149,11 @@ public static class UixSpawnerLayout
         float switchRow = Math.Max(SwitchSize, lh);
         float labelX = rx + SwitchSize + SwitchLabelGap;
         float labelW = ColumnWidth - SwitchSize - SwitchLabelGap;
-        UixRect primerSwitch = new(rx, ry + (switchRow - SwitchSize) / 2f, SwitchSize, SwitchSize);
-        UixRect primerLabel = new(labelX, ry + (switchRow - lh) / 2f, labelW, lh);
+        UixRect primerSwitch = new(rx, ry + UixPixel.CenterUnscaled(switchRow, SwitchSize), SwitchSize, SwitchSize);
+        UixRect primerLabel = new(labelX, ry + UixPixel.CenterUnscaled(switchRow, lh), labelW, lh);
         ry += switchRow + RowGap;
-        UixRect rechargeSwitch = new(rx, ry + (switchRow - SwitchSize) / 2f, SwitchSize, SwitchSize);
-        UixRect rechargeLabel = new(labelX, ry + (switchRow - lh) / 2f, labelW, lh);
+        UixRect rechargeSwitch = new(rx, ry + UixPixel.CenterUnscaled(switchRow, SwitchSize), SwitchSize, SwitchSize);
+        UixRect rechargeLabel = new(labelX, ry + UixPixel.CenterUnscaled(switchRow, lh), labelW, lh);
         ry += switchRow + RowGap;
         UixRect maxChargeLabel = new(rx, ry, half, lh);
         UixRect rechargeRateLabel = new(rx + half + PairGap, ry, half, lh);
@@ -195,7 +195,7 @@ public static class UixSpawnerLayout
         {
             float cx = UixPixel.RoundHalfUp(x + i * (cell + CellGap));
             float field = MathF.Floor(Math.Max(0f, cell - lw - CellLabelGap));
-            labels[offset + i] = new UixRect(cx, y + (ch - lh) / 2f, lw, lh);
+            labels[offset + i] = new UixRect(cx, y + UixPixel.CenterUnscaled(ch, lh), lw, lh);
             inputs[offset + i] = new UixRect(cx + lw + CellLabelGap, y, field, ch);
         }
     }

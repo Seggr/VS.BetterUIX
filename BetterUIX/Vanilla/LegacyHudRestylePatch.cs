@@ -63,7 +63,7 @@ internal static class LegacyGameOverlayPatch
             UixHudPanelKind kind = Kinds.GetValue(__instance,
                 _ => new StrongBox<UixHudPanelKind>(UixHudPanelStyles.Classify(___bgcolor, GuiStyle.DialogDefaultBgColor, GuiStyle.DialogLightBgColor))).Value;
             UixVisual panel = UixHudPanelStyles.Panel(runtime.Theme, kind, UixHudPanelStyles.FromDoubles(___bgcolor));
-            UixCairo.FillVisual(__0, panel, b.bgDrawX, b.bgDrawY, b.OuterWidth, b.OuterHeight, RuntimeEnv.GUIScale);
+            UixCairo.FillVisual(__0, panel, b.bgDrawX, b.bgDrawY, b.OuterWidth, b.OuterHeight, UixPixel.SafeScale(RuntimeEnv.GUIScale));
             return false;
         }
         catch (Exception ex)
@@ -231,7 +231,7 @@ internal static class LegacyItemTooltipPatch
                 return false;
             }
             UixTheme theme = runtime.Theme;
-            float scale = RuntimeEnv.GUIScale;
+            float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
             ElementBounds b = __instance.Bounds;
             var card = new UixRect((float)b.renderX, (float)b.renderY, (float)b.OuterWidth, (float)b.OuterHeight);
             runtime.Shapes.Draw(UixItemTooltipStyles.Card(theme).ToShapeStyle(card, theme, scale), 1000f);
@@ -342,7 +342,7 @@ internal static class LegacyInteractionHelpPatch
     /// <summary>Vanilla's spacing between symbols (drawHelp's local <c>num2</c>).</summary>
     private const double SymbolSpacing = 5.0;
 
-    /// <summary>Alpha of the text stroke (theme shadow colour); width <see cref="StrokeWidth"/>.</summary>
+    /// <summary>Alpha of the text stroke (theme shadow colour); width <see cref="StrokeWidth"/> (unscaled, rounded per scale, R3).</summary>
     private const float StrokeAlpha = 0.6f;
 
     private const double StrokeWidth = 1.5;
@@ -387,10 +387,10 @@ internal static class LegacyInteractionHelpPatch
     private static double DrawHelp(ICoreClientAPI capi, UixTheme theme, Context ctx, double drawY, ItemStack[]? stacks, double lineHeight,
         WorldInteraction wi, float fontSize)
     {
-        double scale = RuntimeEnv.GUIScale;
+        double scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         UixColor textColor = theme.Colors.Text;
         CairoFont font = CairoFont.WhiteMediumText().WithColor(textColor.ToDoubles()).WithFontSize(fontSize)
-            .WithStroke(theme.Colors.Shadow.MultiplyAlpha(StrokeAlpha).ToDoubles(), StrokeWidth);
+            .WithStroke(theme.Colors.Shadow.MultiplyAlpha(StrokeAlpha).ToDoubles(), UixPixel.Line((float)StrokeWidth, (float)scale));
         font.SetupContext(ctx);
         double textHeight = font.GetFontExtents().Height;
         double plusWidth = font.GetTextExtents("+").Width;

@@ -380,9 +380,10 @@ internal class ShowcaseWindowPreview : UixElement
         }
         if (f > 0.005f && f < 0.995f)
         {
-            float lineHeight = Math.Max(1f, 1.5f * s);
-            float inset = 2f * s;
-            var line = new UixRect(rect.X + inset, rect.Y + top - lineHeight / 2f, Math.Max(0f, rect.Width - 2 * inset), lineHeight);
+            float lineHeight = UixPixel.Line(1.5f, s);
+            float inset = UixPixel.RoundHalfUp(2f * s);
+            UixRect box = UixPixel.Snap(rect);
+            var line = new UixRect(box.X + inset, UixPixel.Center(rect.Y + top, lineHeight), Math.Max(0f, box.Width - 2 * inset), lineHeight);
             runtime.Shapes.Draw(UixShapeStyle.Solid(line, theme.Colors.Text.MultiplyAlpha(0.35f), lineHeight / 2f), z);
         }
         UixVisual rim = new UixVisual

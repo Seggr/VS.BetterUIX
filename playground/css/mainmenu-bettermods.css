@@ -31,7 +31,7 @@
 
 /* The dialog card (class dialog, like the Worlds modal): title row, body well, BetterMods' button row. */
 .uix-bmp-dialog {
-  box-sizing: border-box; display: flex; flex-direction: column; translate: 0 -50%; max-height: calc(100% - 24px);
+  box-sizing: border-box; display: flex; flex-direction: column; translate: 0 round(-50%, 1px); max-height: calc(100% - 24px);
   border-radius: var(--uix-radius-lg); border: 1px solid var(--uix-card-border);
   background: linear-gradient(180deg, var(--uix-card-from), var(--uix-card-to)) border-box; box-shadow: var(--uix-elevation-4);
 }
@@ -77,7 +77,7 @@
 }
 .uix-bmp-header > b { font-weight: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .uix-bmp-header > .uix-icon { flex: none; color: color-mix(in srgb, var(--uix-color-primary) 80%, white); }
-.uix-bmp-close { position: absolute; right: 0; top: 50%; translate: 0 -50%; width: 24px; height: 24px; display: grid; place-items: center; }
+.uix-bmp-close { position: absolute; right: 0; top: round(50% - 12px, 1px); width: 24px; height: 24px; display: grid; place-items: center; }
 .uix-bmp-editor > .uix-bmp-header { position: relative; flex: none; }
 
 /* Status line (bettermods.status): tone text with an icon, BetterMods' one line. */

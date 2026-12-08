@@ -437,15 +437,15 @@ public static class UixStatbarStyles
     {
         ArgumentNullException.ThrowIfNull(theme);
         float s = UixPixel.SafeScale(scale);
-        float outset = UixStatbarLayout.FlashRingOutset * s;
+        float outset = UixPixel.RoundHalfUp(UixStatbarLayout.FlashRingOutset * s);
         return new UixShapeStyle
         {
-            Rect = track.Inflate(outset),
+            Rect = UixPixel.Snap(track).Inflate(outset), // whole-pixel outset around the snapped track (R2)
             Radii = UixCornerRadii.All(theme.Radii.Sm * s + outset),
             FillFrom = UixColor.Transparent,
             FillTo = UixColor.Transparent,
             BorderColor = bar.Mix(UixColor.White, FlashRingWhiteMix).WithAlpha(1f),
-            BorderWidth = FlashRingWidth * s,
+            BorderWidth = UixPixel.Line(FlashRingWidth, s), // R3
             ShadowColor = bar.WithAlpha(FlashGlowAlpha),
             ShadowBlur = FlashGlowBlur * s,
             Opacity = UixLegacyMath.Unit(strength),

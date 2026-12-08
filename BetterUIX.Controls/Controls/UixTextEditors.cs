@@ -38,7 +38,7 @@ internal sealed class UixCaret
         {
             return;
         }
-        float scale = Vintagestory.API.Config.RuntimeEnv.GUIScale;
+        float scale = UixPixel.SafeScale(Vintagestory.API.Config.RuntimeEnv.GUIScale);
         float width = UixPixel.Line(1.25f, scale);
         UixColor color = runtime.Theme.Colors.Text.MultiplyAlpha(opacity);
         runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(UixPixel.RoundHalfUp(x), UixPixel.RoundHalfUp(y), width, height), color, 0f), z);

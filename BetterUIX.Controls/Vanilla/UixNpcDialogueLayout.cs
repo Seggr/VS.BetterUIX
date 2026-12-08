@@ -182,7 +182,7 @@ public static class UixNpcDialogueLayout
         float lh = Size(lineHeight);
         var cap = new UixRect(answer.X + AnswerPaddingX, answer.Y + AnswerPaddingY, KeyCapWidth, KeyCapHeight);
         float textX = cap.Right + KeyCapGap;
-        float textY = cap.Y + (KeyCapHeight - lh) * 0.5f;
+        float textY = cap.Y + UixPixel.CenterUnscaled(KeyCapHeight, lh);
         return (cap, new UixRect(textX, textY, Math.Max(0f, answer.Right - AnswerPaddingX - textX), Math.Max(0f, answer.Bottom - AnswerPaddingY - textY)));
     }
 

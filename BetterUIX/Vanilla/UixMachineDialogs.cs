@@ -336,7 +336,7 @@ internal static class UixMachineDialogs
     internal static CairoFont BodyFont(UixTheme theme, float size, UixColor color)
         => UixFonts.Create(theme.Typography, size, theme.Typography.BodyWeight, color);
 
-    internal static ElementBounds Bounds(UixRect rect) => ElementBounds.Fixed(rect.X, rect.Y, rect.Width, rect.Height);
+    internal static ElementBounds Bounds(UixRect rect) => UixFixedBounds.Of(rect); // whole units (R9)
 
     private static UixRect AtOrigin(UixRect rect) => rect with { X = 0f, Y = 0f };
 

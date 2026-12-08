@@ -194,7 +194,7 @@ internal sealed class UixToastHost : GuiDialog
             return;
         }
 
-        float scale = RuntimeEnv.GUIScale;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         float screenW = capi.Render.FrameWidth;
         float screenH = capi.Render.FrameHeight;
         float margin = UixToastMetrics.ScreenMargin * scale;
@@ -276,7 +276,7 @@ internal sealed class UixToastHost : GuiDialog
         }
         UixTheme theme = runtime.Theme;
         UixColorTokens c = theme.Colors;
-        float scale = RuntimeEnv.GUIScale;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         IRenderAPI render = capi.Render;
         render.GlPushMatrix();
         try
@@ -314,10 +314,11 @@ internal sealed class UixToastHost : GuiDialog
             if (e.LifeSeconds > 0f)
             {
                 // Timer line along the bottom edge, shrinking towards the left; inset so it stays inside the rounded corners.
-                float inset = theme.Radii.Lg * 0.5f * scale;
-                float lineH = UixFeedbackStyles.ToastTimerHeight * scale;
-                float full = rect.Width - 2f * inset;
-                var line = new UixRect(rect.X + inset, rect.Bottom - scale - lineH, full * e.TimerFraction, lineH);
+                UixRect box = UixPixel.Snap(rect);
+                float inset = UixPixel.RoundHalfUp(theme.Radii.Lg * 0.5f * scale);
+                float lineH = UixPixel.Line(UixFeedbackStyles.ToastTimerHeight, scale);
+                float full = box.Width - 2f * inset;
+                var line = new UixRect(box.X + inset, box.Bottom - UixPixel.Line(1f, scale) - lineH, full * e.TimerFraction, lineH);
                 runtime.Shapes.Draw(UixShapeStyle.Solid(line, UixFeedbackStyles.ToneColor(c, e.Tone), lineH * 0.5f) with { Opacity = opacity }, z);
             }
         }
@@ -387,7 +388,7 @@ internal sealed class UixToastHost : GuiDialog
         public ToastView(ICoreClientAPI capi, UixToastEntry entry, UixTheme theme)
         {
             UixTypography t = theme.Typography;
-            float scale = RuntimeEnv.GUIScale;
+            float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
             float width = Math.Min(UixFeedbackStyles.ToastWidth, capi.Render.FrameWidth / scale - 2f * UixToastMetrics.ScreenMargin);
             int wrap = Math.Max(1, (int)Math.Floor(UixToastMetrics.TextWidth(width) * scale));
             Title = new UixTextTexture(capi);

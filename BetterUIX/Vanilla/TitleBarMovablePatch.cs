@@ -157,7 +157,7 @@ internal static class TitleBarMovablePatch
             }
             sw.Compose(runtime.Theme);
             __instance.Bounds.CalcWorldBounds();
-            float scale = RuntimeEnv.GUIScale;
+            float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
             float titleLeft = (float)GuiElement.scaled(GuiStyle.ElementToDialogPadding);
             float titleMax = sw.UpdateLayout(__instance, titleLeft, scale).TitleMaxWidth;
             string? original = __instance.Text;
@@ -253,7 +253,7 @@ internal static class TitleBarMovablePatch
                 __1.Handled = true;
                 return false;
             }
-            float scale = RuntimeEnv.GUIScale;
+            float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
             float rx = (float)(__1.X - __instance.Bounds.absX);
             float ry = (float)(__1.Y - __instance.Bounds.absY);
             UixRect menu = UixWorldMapFrameLayout.MenuIconRect(__instance.Bounds.OuterWidth, scale);

@@ -101,7 +101,7 @@ public abstract class UixPopupElement : UixElement, IUixPopupLayerHost
             return;
         }
         UixTheme theme = CurrentTheme;
-        float scale = RuntimeEnv.GUIScale;
+        float scale = GuiScale;
         UixRect anchor = PopupAnchor;
         float min = Math.Max(PopupMinWidth, 0f);
         float width = UixMenuLayout.PanelWidth(Panel.ContentWidth - 2f * UixMenuMetrics.Inset(theme), UixMenuMetrics.Inset(theme), min, UixMenuMetrics.MaxWidth);

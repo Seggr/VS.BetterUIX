@@ -363,10 +363,11 @@ public class UixList : UixElement
             }
             if (s > 0.001f)
             {
-                float bar = UixDataMetrics.SelectedBarWidth * scale;
+                float bar = UixPixel.Line(UixDataMetrics.SelectedBarWidth, scale);
+                UixRect snappedRow = UixPixel.Snap(row);
                 runtime.Shapes.Draw(new UixShapeStyle
                 {
-                    Rect = new UixRect(row.X, row.Y, bar, row.Height),
+                    Rect = new UixRect(snappedRow.X, snappedRow.Y, bar, snappedRow.Height),
                     Radii = new UixCornerRadii(Math.Min(radius, bar), 0f, 0f, Math.Min(radius, bar)),
                     FillFrom = c.Primary.MultiplyAlpha(s),
                     FillTo = c.Primary.MultiplyAlpha(s),

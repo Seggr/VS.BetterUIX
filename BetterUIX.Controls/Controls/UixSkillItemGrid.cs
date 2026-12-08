@@ -65,7 +65,7 @@ public class UixSkillItemGrid : GuiElementSkillItemGrid
         }
 
         EnsureVisuals(runtime.Theme);
-        float scale = RuntimeEnv.GUIScale;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         double slotPx = scaled(UixSkillItemGridLayout.SlotSize);
         double pitchPx = scaled(UixSkillItemGridLayout.Pitch);
         IRenderAPI render = api.Render;

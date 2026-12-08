@@ -326,12 +326,12 @@ public class UixIconPicker : UixElement
                 UixColor fill = UixDataStyles.IconItemFill(c, h.Value, s.Value);
                 runtime.Shapes.Draw(new UixShapeStyle
                 {
-                    Rect = r,
+                    Rect = UixPixel.Snap(r),
                     Radii = UixCornerRadii.All(radius),
                     FillFrom = fill,
                     FillTo = fill,
                     BorderColor = UixDataStyles.IconItemBorder(c, s.Value),
-                    BorderWidth = scale,
+                    BorderWidth = UixPixel.Line(1f, scale),
                     Opacity = opacity,
                 }, ZDepth);
             }

@@ -499,6 +499,101 @@ public class InterfacesPlaygroundJsSyncTests
         AssertJsContains("mainMenuWorldTabStrip", strip, "const pad = roundHalfUp(MAIN_MENU.worldTabStripPadding * safeScale(scale));");
     }
 
+    /// <summary>legacyScrollbarGeometry mirrors <see cref="UixLegacyScrollbarLayout.Compute"/> (wave 2, PX-11): whole-px width and left edge.</summary>
+    [Fact]
+    public void LegacyScrollbarGeometry_JsPort_RoundsWidthAndLeftEdge()
+    {
+        string body = JsFunctionBody("legacyScrollbarGeometry");
+        AssertJsContains("legacyScrollbarGeometry", body,
+            "const width = Math.min(Math.floor(innerW), roundHalfUp(legacyThumbWidth(compact, hover)));",
+            "const x = roundHalfUp(inner.x + (innerW - width) / 2);");
+    }
+
+    /// <summary>Machine dialog ports mirror the PX-07 tier C centring of <see cref="UixMachineDialogLayout"/> (R9 floor centring).</summary>
+    [Fact]
+    public void MachineDialog_JsPorts_FloorCentre()
+    {
+        Match between = Regex.Match(ReadInterfacesJs(), @"(?ms)^function\s+progressBetween\s*\(rowTop\)\s*\{(?<body>.*?)^\}");
+        Assert.True(between.Success, $"{InterfacesJsRelativePath}: function progressBetween(rowTop) not found.");
+        AssertJsContains("progressBetween", Regex.Replace(between.Groups["body"].Value, @"\s+", " ").Trim(),
+            "rect(M.padding + M.progressLeft, M.padding + rowTop + centerUnscaled(M.pitch - 3, M.progressHeight), M.progressRight - M.progressLeft, M.progressHeight)");
+
+        AssertJsContains("firepitLayout", JsFunctionBody("firepitLayout"),
+            "fuelTemperature: rect(M.padding + M.progressLeft, fuel.y + centerUnscaled(M.pitch - 3, 20), 90, 20),");
+
+        AssertJsContains("progressArrow", JsFunctionBody("progressArrow"),
+            "const head = Math.min(Math.min(h, M.arrowHeadSize), w);",
+            "const headTop = fin(r.y) + centerUnscaled(h, head);",
+            "let trackH = Math.min(h, M.arrowTrackHeight);",
+            "if (Number.isInteger(head) && Number.isInteger(trackH) && trackH > 0 && (head - trackH) % 2 !== 0) trackH -= 1;",
+            "track: rect(fin(r.x), headTop + (head - trackH) / 2, Math.max(0, w - head - M.arrowHeadGap), trackH),",
+            "head: rect(fin(r.x) + w - head, headTop, head, head),");
+
+        AssertJsContains("flameGauge", JsFunctionBody("flameGauge"),
+            "const top = fin(r.y) + Math.max(0, centerUnscaled(h, icon + gap + barH));",
+            "bar: rect(fin(r.x) + centerUnscaled(w, barW), top + icon + gap, barW, barH),");
+    }
+
+    /// <summary>Character creation and spawner ports mirror their C# whole-unit splits (PickerParts floor, spawner half, cell labels).</summary>
+    [Fact]
+    public void CharacterCreationAndSpawner_JsPorts_WholeUnits()
+    {
+        AssertJsContains("ccPickerParts", JsFunctionBody("ccPickerParts"),
+            "const ch = Math.min(tdSize(controlHeight), Math.max(0, Math.floor((control.w - 2 * g) / 2)));");
+        AssertJsContains("spawnerLayout", JsFunctionBody("spawnerLayout"),
+            "const half = Math.floor((S.columnWidth - S.pairGap) / 2);");
+        AssertJsContains("spawnerCells", JsFunctionBody("spawnerCells"),
+            "labels.push(rect(cx, y + centerUnscaled(ch, lh), lw, lh));");
+    }
+
+    /// <summary>C# tier C layouts mirrored in interfaces.js (the Worlds window lives in mainmenu-worlds-consts.js).</summary>
+    private static readonly string[] TierCLayoutFiles =
+    {
+        "UixCharacterCreationLayout.cs", "UixChatLayout.cs", "UixCreativeToolDialogLayout.cs", "UixHandbookLayout.cs",
+        "UixMachineDialogLayout.cs", "UixNpcDialogueLayout.cs", "UixSelectorDialogLayout.cs", "UixSpawnerLayout.cs",
+        "UixSystemDialogLayout.cs",
+    };
+
+    /// <summary>
+    /// PX-07 tier C centring: interfaces.js imports <c>centerUnscaled</c> and calls it exactly as often as the mirrored C# layouts
+    /// call <c>UixPixel.CenterUnscaled</c> (comments stripped on both sides), so a C# site centred without a JS twin (or the
+    /// reverse) is caught.
+    /// </summary>
+    [Fact]
+    public void InterfacesJs_CenterUnscaledCallsMatchTheTierCLayouts()
+    {
+        string src = ReadInterfacesJs();
+        Match m = Regex.Match(src, @"(?m)^import\s*\{(?<names>[^}]*)\}\s*from\s*'\./pixel\.js'\s*;");
+        Assert.True(m.Success, $"{InterfacesJsRelativePath}: no named import from './pixel.js'.");
+        Assert.Contains("centerUnscaled", m.Groups["names"].Value.Split(',').Select(n => n.Trim()));
+        static string StripComments(string s) => Regex.Replace(Regex.Replace(s, @"/\*.*?\*/", "", RegexOptions.Singleline), @"//[^\n]*", "");
+        int js = Regex.Matches(StripComments(src.Replace("\r\n", "\n")), @"\bcenterUnscaled\s*\(").Count;
+
+        string dir = Path.Combine(FindRepoRoot(), "BetterUIX.Controls", "Vanilla");
+        int cs = 0;
+        foreach (string file in TierCLayoutFiles)
+        {
+            string path = Path.Combine(dir, file);
+            Assert.True(File.Exists(path), $"Missing {path}");
+            cs += Regex.Matches(StripComments(File.ReadAllText(path).Replace("\r\n", "\n")), @"\bUixPixel\s*\.\s*CenterUnscaled\s*\(").Count;
+        }
+        Assert.True(cs >= 31, $"Only {cs} UixPixel.CenterUnscaled calls in the tier C layouts; the scan is blind.");
+        Assert.True(js == cs, $"{InterfacesJsRelativePath} has {js} centerUnscaled( calls, the mirrored C# layouts have {cs}.");
+    }
+
+    /// <summary>The stage's <c>at(r)</c> snaps edges to whole units like <c>UixFixedBounds.Of</c> (R2 edges, R9; PG-05).</summary>
+    [Fact]
+    public void At_JsPort_SnapsEdgesLikeUixFixedBounds()
+    {
+        Match m = Regex.Match(ReadInterfacesJs(), @"(?ms)^export\s+const\s+at\s*=\s*\(r\)\s*=>\s*\{(?<body>.*?)^\};");
+        Assert.True(m.Success, $"{InterfacesJsRelativePath}: export const at = (r) => {{ ... }}; not found.");
+        string body = Regex.Replace(m.Groups["body"].Value, @"\s+", " ").Trim();
+        AssertJsContains("at", body,
+            "const left = roundHalfUp(r.x);",
+            "const top = roundHalfUp(r.y);",
+            "width:${roundHalfUp(r.x + r.w) - left}px;height:${roundHalfUp(r.y + r.h) - top}px");
+    }
+
     [Fact]
     public void CreditsRoll_MatchesUixCreditsRoll()
     {

@@ -98,7 +98,7 @@ internal sealed class UixHotbarHud : IDisposable
 
         Prepare(runtime, composer);
         UixTheme theme = runtime.Theme;
-        float scale = RuntimeEnv.GUIScale;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
 
         IInventory? hotbarInv = player.InventoryManager.GetOwnInventory("hotbar");
         bool skillFilled = hotbarInv is not null && hotbarInv.Count > UixHotbarLayout.SkillSlotId
@@ -156,7 +156,7 @@ internal sealed class UixHotbarHud : IDisposable
             themeDirty = true;
         }
         UixTheme theme = runtime.Theme;
-        float scale = RuntimeEnv.GUIScale;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         bool scaleChanged = Math.Abs(scale - textScale) > 0.0001f;
         if (themeDirty || !ReferenceEquals(theme, visualsTheme) || scaleChanged)
         {

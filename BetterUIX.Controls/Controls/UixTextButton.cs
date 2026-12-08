@@ -28,6 +28,7 @@ public class UixTextButton : GuiElementTextButton
     private readonly UixTextTexture label;
     private AnimatedValue<UixVisual>? visual;
     private UixTheme? labelTheme;
+    private float labelScale;
     private string labelText = "";
     private bool pressed;
     private bool themed;
@@ -134,6 +135,7 @@ public class UixTextButton : GuiElementTextButton
     {
         labelText = Text ?? "";
         labelTheme = theme;
+        labelScale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         UixButtonMetrics metrics = UixButtonStyles.Metrics(size, theme);
         // Not disposed: see UixFonts.Create.
         label.Generate(labelText, UixFonts.Create(theme.Typography, metrics.FontSize, theme.Typography.ButtonWeight));
@@ -187,9 +189,10 @@ public class UixTextButton : GuiElementTextButton
             return;
         }
         UixTheme theme = runtime.Theme;
-        if (!ReferenceEquals(theme, labelTheme) || !string.Equals(Text ?? "", labelText, StringComparison.Ordinal))
+        if (!ReferenceEquals(theme, labelTheme) || !string.Equals(Text ?? "", labelText, StringComparison.Ordinal)
+            || labelScale != UixPixel.SafeScale(RuntimeEnv.GUIScale))
         {
-            // The text was changed through GuiElementTextButton.Text, or the theme changed without a recompose.
+            // The text was changed through GuiElementTextButton.Text, or the theme or GUI scale changed without a recompose.
             GenerateLabel(theme);
         }
 
@@ -208,7 +211,7 @@ public class UixTextButton : GuiElementTextButton
         visual.Update(deltaTime);
         UixVisual v = visual.Value;
 
-        float scale = RuntimeEnv.GUIScale;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         var layout = new UixRect((float)Bounds.renderX, (float)Bounds.renderY, (float)Bounds.OuterWidth, (float)Bounds.OuterHeight);
         runtime.Shapes.Draw(v.ToShapeStyle(layout, theme, scale), ZDepth);
         if (label.IsEmpty)

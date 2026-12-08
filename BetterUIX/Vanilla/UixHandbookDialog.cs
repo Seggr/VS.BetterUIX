@@ -6,6 +6,7 @@ using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Theme;
 using BetterUIX.Controls.Vanilla;
+using BetterUIX.Controls.Core;
 using HarmonyLib;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -24,7 +25,7 @@ internal readonly record struct HandbookOrigin(double X, double Y, string Suffix
     /// <summary>The dialog itself: no offset, vanilla keys unchanged, clipped list and page.</summary>
     public static HandbookOrigin Dialog { get; } = new(0, 0, "", true);
 
-    public ElementBounds Bounds(UixRect rect) => ElementBounds.Fixed(X + rect.X, Y + rect.Y, rect.Width, rect.Height);
+    public ElementBounds Bounds(UixRect rect) => UixFixedBounds.Of(X, Y, rect); // whole units (R9)
 
     public string Key(string key) => key + Suffix;
 }

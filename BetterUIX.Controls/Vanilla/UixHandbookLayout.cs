@@ -144,7 +144,7 @@ public static class UixHandbookLayout
             PageWell: new UixRect(mainX, Top, wellW, mainH),
             Page: new UixRect(mainX + Inset, Top + Inset, ListWidth, Math.Max(0f, mainH - 2f * Inset)),
             PageScrollbar: new UixRect(scrollX, Top, ScrollbarWidth, mainH),
-            Overview: new UixRect(mainX + (mainW - OverviewWidth) * 0.5f, by, OverviewWidth, ch),
+            Overview: new UixRect(mainX + UixPixel.CenterUnscaled(mainW, OverviewWidth), by, OverviewWidth, ch),
             Close: new UixRect(mainRight - CloseWidth, by, CloseWidth, ch),
             CategoryFilter: new UixRect(categoryX, Top, CategoryWidth, ch));
     }

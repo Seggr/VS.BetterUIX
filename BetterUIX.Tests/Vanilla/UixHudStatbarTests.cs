@@ -851,6 +851,24 @@ public class UixHudStatbarTests
         AssertColorNear(bar.WithAlpha(0.7f), s.ShadowColor, "glow");
     }
 
+    /// <summary>
+    /// Fractional track and scale: the track is edge-snapped first (10.4, 20.6, 100.3, 10.2 -> 10, 21, 101, 10), the outset
+    /// R(2 * s) and the ring Line(2, s) are whole px (R1 / R2 / R3): 1 -> 2/2, 1.125 -> 2/2, 1.25 -> 3/3, 1.375 -> 3/3.
+    /// </summary>
+    [Theory]
+    [InlineData(1f, 2f, 2f)]
+    [InlineData(1.125f, 2f, 2f)]
+    [InlineData(1.25f, 3f, 3f)]
+    [InlineData(1.375f, 3f, 3f)]
+    public void FlashRing_FractionalScale_WholePixelRing(float scale, float outset, float border)
+    {
+        var track = new UixRect(10.4f, 20.6f, 100.3f, 10.2f);
+        UixShapeStyle s = UixStatbarStyles.FlashRing(Theme, track, UixColor.White, 1f, scale);
+        Assert.Equal(new UixRect(10f - outset, 21f - outset, 101f + 2f * outset, 10f + 2f * outset), s.Rect);
+        Assert.Equal(border, s.BorderWidth);
+        Assert.Equal(UixCornerRadii.All(Theme.Radii.Sm * scale + outset), s.Radii);
+    }
+
     [Theory]
     [InlineData(1.5f, 1f)]
     [InlineData(-1f, 0f)]

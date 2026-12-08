@@ -260,7 +260,7 @@ internal sealed class UixThemedDialogTitleBar : GuiElementDialogTitleBar
                 return;
             }
             // Vanilla's (now hidden) menu icon must not open the list.
-            if (Contains(Offset(UixWorldMapFrameLayout.MenuIconRect(Bounds.OuterWidth, RuntimeEnv.GUIScale), (float)Bounds.absX, (float)Bounds.absY),
+            if (Contains(Offset(UixWorldMapFrameLayout.MenuIconRect(Bounds.OuterWidth, UixPixel.SafeScale(RuntimeEnv.GUIScale)), (float)Bounds.absX, (float)Bounds.absY),
                     args.X, args.Y))
             {
                 return;
@@ -268,7 +268,7 @@ internal sealed class UixThemedDialogTitleBar : GuiElementDialogTitleBar
         }
         // A fixed-only bar hides the menu icon: it must not open vanilla's Fixed / Movable list either.
         if (fixedOnly && themed
-            && Contains(Offset(UixWorldMapFrameLayout.MenuIconRect(Bounds.OuterWidth, RuntimeEnv.GUIScale), (float)Bounds.absX, (float)Bounds.absY),
+            && Contains(Offset(UixWorldMapFrameLayout.MenuIconRect(Bounds.OuterWidth, UixPixel.SafeScale(RuntimeEnv.GUIScale)), (float)Bounds.absX, (float)Bounds.absY),
                 args.X, args.Y))
         {
             return;
@@ -306,7 +306,7 @@ internal sealed class UixThemedDialogTitleBar : GuiElementDialogTitleBar
             BlankHoverTexture(CloseHoverField);
             BlankHoverTexture(MenuHoverField);
             UixTheme theme = runtime.Theme;
-            float scale = RuntimeEnv.GUIScale;
+            float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
             float titleLeft = UixModalLayout.TitlePaddingLeft * scale;
             float titleMax;
             if (movableSwitch is { Failed: false })
@@ -409,15 +409,18 @@ internal sealed class UixThemedDialogTitleBar : GuiElementDialogTitleBar
         UixColorTokens c = theme.Colors;
         UixMotion motion = theme.Motion;
         Func<float, float> easing = UixEasing.Resolve(motion.EasingStandard);
-        float scale = RuntimeEnv.GUIScale;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         float x = (float)Bounds.renderX;
         float y = (float)Bounds.renderY;
         float width = (float)Bounds.OuterWidth;
         float height = (float)Bounds.OuterHeight;
         float z = ownerComposer.zDepth;
 
+        // Divider: all four edges on whole device px (R2, PX-11): inset a rounded unit from the snapped bar's sides.
         float thickness = UixPixel.Line(1f, scale);
-        runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(x + scale, y + height - thickness, width - 2f * scale, thickness),
+        UixRect bar = UixPixel.Snap(new UixRect(x, y, width, height));
+        float inset = UixPixel.RoundHalfUp(DividerInset * scale);
+        runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(bar.X + inset, bar.Bottom - thickness, bar.Width - 2f * inset, thickness),
             UixFeedbackStyles.Divider(c), 0f), z);
         if (!titleText.IsEmpty)
         {
@@ -454,14 +457,21 @@ internal sealed class UixThemedDialogTitleBar : GuiElementDialogTitleBar
     internal static void DrawIconButton(UixRuntime runtime, UixIconTexture icon, UixRect hit, float hover, UixColor color, UixTheme theme,
         float scale, float z)
     {
-        float box = Math.Max(hit.Width, hit.Height) + 6f * scale;
-        var back = new UixRect(hit.CenterX - box * 0.5f, hit.CenterY - box * 0.5f, box, box);
+        // A whole-pixel square centred on the icon (R6 centring), IconHoverPad units larger than the hit rect.
+        float box = UixPixel.RoundHalfUp(Math.Max(hit.Width, hit.Height) + IconHoverPad * scale);
+        var back = new UixRect(UixPixel.Center(hit.CenterX, box), UixPixel.Center(hit.CenterY, box), box, box);
         if (hover > 0.001f)
         {
             runtime.Shapes.Draw(UixShapeStyle.Solid(back, UixDataStyles.ItemHover(theme.Colors), theme.Radii.Sm * scale) with { Opacity = hover }, z);
         }
         icon.RenderCentered(hit.CenterX, hit.CenterY, color, z);
     }
+
+    /// <summary>Unscaled inset of the title-bar divider from the bar's left and right edges.</summary>
+    private const float DividerInset = 1f;
+
+    /// <summary>Unscaled amount the hover square of a title-bar icon button exceeds the icon's hit rect (3 per side).</summary>
+    private const float IconHoverPad = 6f;
 
     private static UixRect Offset(UixRect r, float x, float y) => r.Offset(x, y);
 

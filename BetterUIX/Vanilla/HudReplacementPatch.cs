@@ -70,7 +70,7 @@ internal static class IngameErrorPatch
                 return false;
             }
             UixTheme theme = runtime.Theme;
-            float scale = RuntimeEnv.GUIScale;
+            float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
             ElementBounds b = ___elem.Bounds;
             var lane = new UixRect((float)b.renderX, (float)b.renderY, (float)b.OuterWidth, (float)b.OuterHeight);
             ToastState state = States.GetValue(__instance, _ =>
@@ -151,6 +151,7 @@ internal static class IngameDiscoveryPatch
     {
         public GuiElementHoverText? Elem;
         public UixTheme? Theme;
+        public float Scale;
         public double HalfLine;
     }
 
@@ -216,7 +217,7 @@ internal static class IngameDiscoveryPatch
                 return;
             }
             ElementBounds b = ___elem.Bounds;
-            float scale = RuntimeEnv.GUIScale;
+            float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
             (UixRect left, UixRect right) = UixIngameDiscoveryLayout.Rules((float)(b.renderX + b.OuterWidth * 0.5),
                 (float)(b.renderY + state.HalfLine), (float)width, scale);
             UixColor color = UixIngameDiscoveryLayout.RuleColor(runtime.Theme).MultiplyAlpha(Math.Clamp(alpha, 0f, 1f));
@@ -241,15 +242,18 @@ internal static class IngameDiscoveryPatch
             state.Elem = elem;
             state.Theme = null;
         }
-        if (!ReferenceEquals(state.Theme, theme))
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
+        if (!ReferenceEquals(state.Theme, theme) || state.Scale != scale)
         {
+            // Text stroke 2 units wide, rounded per scale (R3); the cache follows the GUI scale.
             CairoFont font = CairoFont.WhiteMediumText().WithFont(theme.Typography.DecorativeFontFamily)
                 .WithColor(UixIngameDiscoveryLayout.TextColor(theme).ToDoubles())
-                .WithStroke(theme.Colors.Shadow.MultiplyAlpha(UixIngameDiscoveryLayout.StrokeAlpha).ToDoubles(), 2.0)
+                .WithStroke(theme.Colors.Shadow.MultiplyAlpha(UixIngameDiscoveryLayout.StrokeAlpha).ToDoubles(), UixPixel.Line(2f, scale))
                 .WithOrientation(EnumTextOrientation.Center);
             elem.Font = font;
             state.HalfLine = font.GetFontExtents().Height * 0.5;
             state.Theme = theme;
+            state.Scale = scale;
         }
         return state;
     }

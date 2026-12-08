@@ -881,7 +881,7 @@ internal sealed class BetterModsCloseButton : GuiElement
             ctx.MoveTo(cx + arm, cy - arm);
             ctx.LineTo(cx - arm, cy + arm);
             ctx.LineCap = LineCap.Round;
-            ctx.LineWidth = Math.Max(1.5, size / 12);
+            ctx.LineWidth = UixPixel.Line((float)(size / 12), 1f); // size is device px already
             ctx.SetSourceRGBA(color.R, color.G, color.B, color.A);
             ctx.Stroke();
         }

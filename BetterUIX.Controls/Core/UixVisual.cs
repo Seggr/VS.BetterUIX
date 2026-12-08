@@ -58,8 +58,17 @@ public readonly record struct UixVisual
         };
     }
 
-    /// <summary>Applies <see cref="OffsetY"/> (scaled) to a layout rectangle in render pixels.</summary>
-    public UixRect Translate(UixRect layoutRect, float guiScale) => layoutRect.Offset(0f, OffsetY * guiScale);
+    /// <summary>
+    /// Applies <see cref="OffsetY"/> to a layout rectangle in render pixels, as a whole device-pixel shift
+    /// (<see cref="OffsetPx"/>; STYLE-GUIDE R1 / R2, audit PX-10): body, label and icon move together by the same whole pixels.
+    /// </summary>
+    public UixRect Translate(UixRect layoutRect, float guiScale) => layoutRect.Offset(0f, OffsetPx(guiScale));
+
+    /// <summary>
+    /// <see cref="OffsetY"/> (press +1, card lift -2 ...) in whole device px at <paramref name="guiScale"/>:
+    /// <c>RoundHalfUp(OffsetY * guiScale)</c>. Also the vertical shift of the element's hit area (<c>UixElement</c>).
+    /// </summary>
+    public float OffsetPx(float guiScale) => UixPixel.RoundHalfUp(OffsetY * guiScale);
 
     /// <summary>
     /// Builds the SDF draw call for this visual over <paramref name="layoutRect"/> (render pixels), pixel-snapped: the
@@ -117,12 +126,20 @@ public static class UixFocusRing
     /// whole pixel count, so the ring's edges land on whole pixels at every GUI scale.
     /// </remarks>
     public static UixShapeStyle Build(UixRect shapeRect, float radius, UixColor color, float guiScale, float strength)
+        => Build(shapeRect, radius, color, guiScale, strength, 1f);
+
+    /// <summary>
+    /// <see cref="Build(UixRect, float, UixColor, float, float)"/> for a ring drawn under a scale animation
+    /// (<paramref name="animScale"/>, 1 at rest; e.g. the active row of an opening <c>UixMenuPanel</c>): the shape rect is
+    /// snapped only at rest (R7); the ring width and gap stay whole pixels.
+    /// </summary>
+    public static UixShapeStyle Build(UixRect shapeRect, float radius, UixColor color, float guiScale, float strength, float animScale)
     {
         float grow = Grow(guiScale);
         UixColor ring = color.MultiplyAlpha(Math.Clamp(strength, 0f, 1f));
         return new UixShapeStyle
         {
-            Rect = UixPixel.Snap(shapeRect).Inflate(grow),
+            Rect = UixPixel.Snap(shapeRect, animScale).Inflate(grow),
             Radii = UixCornerRadii.All(radius * guiScale + grow),
             FillFrom = UixColor.Transparent,
             FillTo = UixColor.Transparent,

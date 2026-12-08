@@ -295,19 +295,19 @@ public static class UixCreativeToolDialogLayout
             statusHeading = new UixRect(P, y, content, lh);
             y = statusHeading.Bottom + HeadingGap;
             status = new UixRect(P, y, content, StatusHeight);
-            statusIcon = new UixRect(status.X + StatusInsetX, status.Y + (StatusHeight - StatusIconSize) * 0.5f, StatusIconSize, StatusIconSize);
+            statusIcon = new UixRect(status.X + StatusInsetX, status.Y + UixPixel.CenterUnscaled(StatusHeight, StatusIconSize), StatusIconSize, StatusIconSize);
             float tx = statusIcon.Right + StatusIconGap;
-            statusText = new UixRect(tx, status.Y + (StatusHeight - lh) * 0.5f, Math.Max(0f, status.Right - StatusInsetX - tx), lh);
+            statusText = new UixRect(tx, status.Y + UixPixel.CenterUnscaled(StatusHeight, lh), Math.Max(0f, status.Right - StatusInsetX - tx), lh);
             y = status.Bottom + SectionGap;
         }
 
         float row = Math.Max(ch, Math.Max(SwitchSize, lh));
-        var sw = new UixRect(P, y + (row - SwitchSize) * 0.5f, SwitchSize, SwitchSize);
-        var label = new UixRect(sw.Right + SwitchLabelGap, y + (row - lh) * 0.5f, lw, lh);
+        var sw = new UixRect(P, y + UixPixel.CenterUnscaled(row, SwitchSize), SwitchSize, SwitchSize);
+        var label = new UixRect(sw.Right + SwitchLabelGap, y + UixPixel.CenterUnscaled(row, lh), lw, lh);
         UixRect infoRect = conditional
-            ? new UixRect(label.Right + InfoIconGap, y + (row - InfoIconSize) * 0.5f, InfoIconSize, InfoIconSize)
+            ? new UixRect(label.Right + InfoIconGap, y + UixPixel.CenterUnscaled(row, InfoIconSize), InfoIconSize, InfoIconSize)
             : default;
-        var copy = new UixRect(P + content - cpw, y + (row - ch) * 0.5f, cpw, ch);
+        var copy = new UixRect(P + content - cpw, y + UixPixel.CenterUnscaled(row, ch), cpw, ch);
         y += row + FooterGap;
         var cancel = new UixRect(P, y, cw0, ch);
         var save = new UixRect(P + content - sw0, y, sw0, ch);
@@ -328,10 +328,10 @@ public static class UixCreativeToolDialogLayout
             Math.Max(lw + LabelColumnGap + TickerInputWidth + SectionGap + SwitchSize + SwitchLabelGap + slw, cw0 + ButtonGap + sw0));
         float row = Math.Max(ch, Math.Max(SwitchSize, lh));
         float y = Top;
-        var label = new UixRect(P, y + (row - lh) * 0.5f, lw, lh);
-        var input = new UixRect(label.Right + LabelColumnGap, y + (row - ch) * 0.5f, TickerInputWidth, ch);
-        var switchLabel = new UixRect(P + content - slw, y + (row - lh) * 0.5f, slw, lh);
-        var sw = new UixRect(switchLabel.X - SwitchLabelGap - SwitchSize, y + (row - SwitchSize) * 0.5f, SwitchSize, SwitchSize);
+        var label = new UixRect(P, y + UixPixel.CenterUnscaled(row, lh), lw, lh);
+        var input = new UixRect(label.Right + LabelColumnGap, y + UixPixel.CenterUnscaled(row, ch), TickerInputWidth, ch);
+        var switchLabel = new UixRect(P + content - slw, y + UixPixel.CenterUnscaled(row, lh), slw, lh);
+        var sw = new UixRect(switchLabel.X - SwitchLabelGap - SwitchSize, y + UixPixel.CenterUnscaled(row, SwitchSize), SwitchSize, SwitchSize);
         y += row + FooterGap;
         return new UixTickerGeometry(content + 2f * P, y + ch + P, label, input, sw, switchLabel, new UixRect(P, y, cw0, ch),
             new UixRect(P + content - sw0, y, sw0, ch));
@@ -372,8 +372,8 @@ public static class UixCreativeToolDialogLayout
         float sw0 = Size(saveWidth);
         float content = Math.Max(StackContentWidth, Math.Max(lw + LabelColumnGap + StackInputWidth, cw0 + ButtonGap + sw0));
         float row = Math.Max(ch, lh);
-        var label = new UixRect(P, Top + (row - lh) * 0.5f, lw, lh);
-        var input = new UixRect(label.Right + LabelColumnGap, Top + (row - ch) * 0.5f, StackInputWidth, ch);
+        var label = new UixRect(P, Top + UixPixel.CenterUnscaled(row, lh), lw, lh);
+        var input = new UixRect(label.Right + LabelColumnGap, Top + UixPixel.CenterUnscaled(row, ch), StackInputWidth, ch);
         float y = Top + row + FooterGap;
         return new UixStackRandomizerGeometry(content + 2f * P, y + ch + P, label, input, new UixRect(P, y, cw0, ch), new UixRect(P + content - sw0, y, sw0, ch));
     }
@@ -391,11 +391,11 @@ public static class UixCreativeToolDialogLayout
         float content = Math.Max(TileContentWidth, cw0 + ButtonGap + sw0);
         float row = Math.Max(ch, lh);
         float y = Top;
-        var nameLabel = new UixRect(P, y + (row - lh) * 0.5f, TileLabelWidth, lh);
-        var name = new UixRect(P + TileLabelWidth, y + (row - ch) * 0.5f, TileInputWidth, ch);
+        var nameLabel = new UixRect(P, y + UixPixel.CenterUnscaled(row, lh), TileLabelWidth, lh);
+        var name = new UixRect(P + TileLabelWidth, y + UixPixel.CenterUnscaled(row, ch), TileInputWidth, ch);
         y += row + SectionGap;
-        var targetLabel = new UixRect(P, y + (row - lh) * 0.5f, TileLabelWidth, lh);
-        var target = new UixRect(P + TileLabelWidth, y + (row - ch) * 0.5f, TileInputWidth, ch);
+        var targetLabel = new UixRect(P, y + UixPixel.CenterUnscaled(row, lh), TileLabelWidth, lh);
+        var target = new UixRect(P + TileLabelWidth, y + UixPixel.CenterUnscaled(row, ch), TileInputWidth, ch);
         y += row + SectionGap;
         var help = new UixRect(P, y, content, Size(helpHeight));
         y = help.Bottom + FooterGap;
@@ -427,7 +427,7 @@ public static class UixCreativeToolDialogLayout
         y += lh + HeadingGap;
         var name = new UixRect(P, y, half, ch);
         var hotkeyWell = new UixRect(right, y, half, ch);
-        var hotkeyText = new UixRect(right + HotkeyPaddingX, y + (ch - th) * 0.5f, Math.Max(0f, half - 2f * HotkeyPaddingX), th);
+        var hotkeyText = new UixRect(right + HotkeyPaddingX, y + UixPixel.CenterUnscaled(ch, th), Math.Max(0f, half - 2f * HotkeyPaddingX), th);
         y += ch + SectionGap;
         var commandsLabel = new UixRect(P, y, content, lh);
         y += lh + HeadingGap;

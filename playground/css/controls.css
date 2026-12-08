@@ -465,6 +465,17 @@
    * = max(1, RoundHalfUp(lw * s)) device px; that / s CSS px under the zoom (round(nearest) breaks ties upward, as
    * RoundHalfUp does). --orn-lw stays the unscaled design width (sync-tested against UixOrnateButtonStyles.Metrics). */
   --orn-line-w: calc(max(1px, round(nearest, var(--orn-lw) * var(--orn-s), 1px)) / var(--orn-s));
+  /* R11 (PX-04): the rest of the frame on whole device px too, like C# UixOrnament.Create: rim = Line(rim, s), bevel =
+   * Line(rim * .45, 1) of the rounded rim, cut / line inset / gem = RoundHalfUp(x * s), gem core inset = R(gem * .28),
+   * panel edge / gem border = Line(1, s). Each is "device px / s" CSS px under the stage zoom; *-r = rounded. */
+  --orn-step: calc(1px / var(--orn-s));
+  --orn-rim-r: calc(max(1px, round(nearest, var(--orn-rim) * var(--orn-s), 1px)) / var(--orn-s));
+  --orn-bevel-r: calc(max(1px, round(nearest, var(--orn-rim-r) * var(--orn-s) * 0.45, 1px)) / var(--orn-s));
+  --orn-cut-r: calc(round(nearest, var(--orn-cut) * var(--orn-s), 1px) / var(--orn-s));
+  --orn-lo-r: calc(round(nearest, var(--orn-lo) * var(--orn-s), 1px) / var(--orn-s));
+  --orn-gem-r: calc(round(nearest, var(--orn-gem) * var(--orn-s), 1px) / var(--orn-s));
+  --orn-gem-core-inset: calc(round(nearest, var(--orn-gem-r) * var(--orn-s) * 0.28, 1px) / var(--orn-s));
+  --orn-edge-w: calc(max(1px, round(nearest, 1px * var(--orn-s), 1px)) / var(--orn-s));
   --_shadow: var(--orn-shadow-n, none);
   --_bright: 1;
   --_y: 0px;
@@ -562,14 +573,14 @@
 }
 
 .uix-ornate__rim::before {
-  --c: var(--orn-cut);
+  --c: var(--orn-cut-r);
   inset: 0;
   background: linear-gradient(135deg, var(--orn-frame-light), var(--orn-frame-dark));
 }
 
 .uix-ornate__rim::after {
-  --_i: calc(var(--orn-rim) * 0.45);
-  --c: calc(var(--orn-cut) - var(--_i) * 0.586);
+  --_i: var(--orn-bevel-r);
+  --c: calc(var(--orn-cut-r) - var(--_i) * 0.586);
   inset: var(--_i);
   background: linear-gradient(135deg, var(--orn-frame-dark), var(--orn-frame-light));
 }
@@ -580,42 +591,42 @@
  * of the height, left / right the same length in px (the bands add up a little in the corners).
  */
 .uix-ornate__panel {
-  --c: calc(var(--orn-cut) - var(--orn-rim) * 0.586);
-  --_band: calc((var(--orn-h) - 2 * var(--orn-rim)) * 0.325);
-  inset: var(--orn-rim);
+  --c: calc(var(--orn-cut-r) - var(--orn-rim-r) * 0.586);
+  --_band: calc((var(--orn-h) - 2 * var(--orn-rim-r)) * 0.325);
+  inset: var(--orn-rim-r);
   background:
     linear-gradient(to bottom, var(--orn-vignette), transparent 32.5%, transparent 67.5%, var(--orn-vignette)),
     linear-gradient(to right, var(--orn-vignette), transparent var(--_band), transparent calc(100% - var(--_band)), var(--orn-vignette)),
     linear-gradient(180deg, var(--orn-panel), var(--orn-panel-dark));
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.55);
+  box-shadow: inset 0 0 0 var(--orn-edge-w) rgba(0, 0, 0, 0.55);
   filter: brightness(var(--_bright));
   transition: filter var(--uix-motion-normal) var(--uix-ease-standard);
 }
 
 .uix-ornate__line {
-  --c: calc(var(--orn-cut) - var(--orn-lo) * 0.586);
+  --c: calc(var(--orn-cut-r) - var(--orn-lo-r) * 0.586);
   --t: var(--orn-line-w);
-  inset: var(--orn-lo);
+  inset: var(--orn-lo-r);
   background: var(--orn-line);
   opacity: 0.85;
 }
 
-/* Gems: diamonds centred on the outer top / bottom edge (they stick out half a gem). */
+/* Gems: diamonds centred on the outer top / bottom edge (they stick out half a gem). Box snapped like C#
+   UixOrnament.Gem: top-left = RoundHalfUp(centre - gem / 2) on whole device px (R6), no sub-pixel translate. */
 .uix-ornate__gem {
-  left: 50%;
-  width: var(--orn-gem);
-  height: var(--orn-gem);
-  translate: -50% -50%;
+  left: round(nearest, 50% - var(--orn-gem-r) / 2, var(--orn-step));
+  width: var(--orn-gem-r);
+  height: var(--orn-gem-r);
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
   background: var(--orn-frame-dark);
 }
 
 .uix-ornate__gem--top {
-  top: 0;
+  top: round(nearest, 0px - var(--orn-gem-r) / 2, var(--orn-step));
 }
 
 .uix-ornate__gem--bottom {
-  top: 100%;
+  top: round(nearest, 100% - var(--orn-gem-r) / 2, var(--orn-step));
 }
 
 .uix-ornate__gem::before,
@@ -623,14 +634,14 @@
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
 
-/* Frame-coloured body inside the 1px border (a 1px diamond border insets the corners by sqrt 2). */
+/* Frame-coloured body inside the border (a diamond border of width w insets the corners by w * sqrt 2). */
 .uix-ornate__gem::before {
-  inset: 1.414px;
+  inset: calc(var(--orn-edge-w) * 1.414);
   background: linear-gradient(135deg, var(--orn-frame-light), var(--orn-frame-dark));
 }
 
 .uix-ornate__gem::after {
-  inset: 28%;
+  inset: var(--orn-gem-core-inset);
   background: linear-gradient(135deg, var(--orn-gem-core), var(--orn-gem-core-dark));
 }
 
@@ -1102,9 +1113,9 @@
   position: absolute;
   left: 0;
   right: 0;
-  top: 50%;
+  /* R6 / PG-05: centred on whole px, R(centre - h / 2), not a sub-pixel translate. */
+  top: round(50% - 3px, 1px);
   height: 6px;
-  translate: 0 -50%;
   border-radius: var(--uix-radius-full);
   background: var(--uix-color-surface-raised);
   box-shadow: inset 0 1px 2px color-mix(in srgb, var(--uix-color-shadow) 50%, transparent);
@@ -1120,10 +1131,10 @@
 
 .uix-slider__thumb {
   position: absolute;
-  top: 50%;
+  top: round(50% - 9px, 1px);
   width: 18px;
   height: 18px;
-  translate: -50% -50%;
+  translate: -50% 0;
   border-radius: 50%;
   border: 2px solid var(--uix-color-primary);
   background: var(--uix-color-text);
@@ -1148,7 +1159,8 @@
   position: absolute;
   bottom: calc(100% + 8px);
   left: 50%;
-  translate: -50% 4px;
+  /* PG-05: the text box's half width rounded (R(-w / 2), ties up like RoundHalfUp), so the label sits on whole px at rest. */
+  translate: round(-50%, 1px) 4px;
   padding: 2px var(--uix-space-2);
   border-radius: var(--uix-radius-sm);
   border: 1px solid var(--uix-color-border);
@@ -1167,10 +1179,10 @@
   content: "";
   position: absolute;
   top: 100%;
-  left: 50%;
+  left: round(50% - 4px, 1px);
   width: 8px;
   height: 8px;
-  translate: -50% -4px;
+  translate: 0 -4px;
   rotate: 45deg;
   background: inherit;
   border-right: 1px solid var(--uix-color-border);
@@ -1182,7 +1194,7 @@
 .uix-slider__thumb.is-dragging .uix-slider__tip,
 .uix-slider[data-tooltip="always"] .uix-slider__tip {
   opacity: 1;
-  translate: -50% 0;
+  translate: round(-50%, 1px) 0;
 }
 
 .uix-slider-row {
@@ -2652,7 +2664,7 @@ button.uix-chip:hover {
   position: absolute;
   width: 16px;
   height: 16px;
-  translate: -50% -50%;
+  translate: -8px -8px;
   border-radius: 50%;
   border: 2px solid #fff;
   box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5), var(--uix-elevation-1);
@@ -3125,7 +3137,7 @@ button.uix-chip:hover {
   font-size: var(--uix-text-xs);
   line-height: 1;
   color: var(--uix-color-text-muted);
-  translate: 0 -50%;
+  translate: 0 round(-50%, 1px); /* PG-05: whole px (R6) */
   white-space: nowrap;
   cursor: pointer;
   transition: color var(--uix-motion-fast) var(--uix-ease-standard);
@@ -3467,7 +3479,7 @@ button.uix-chip:hover {
   height: 9px;
   border-radius: 50%;
   border: 1px solid var(--uix-color-background);
-  translate: -50% -50%;
+  translate: round(-50%, 1px) round(-50%, 1px); /* PG-05: whole px (R6); 9px marker -> -4px, like RoundHalfUp(-4.5) */
 }
 
 .uix-iface-map__marker[hidden] {
@@ -4183,7 +4195,7 @@ body[data-motion="off"] .uix-tooltip {
   box-shadow: 0 0 0 5px color-mix(in srgb, var(--uix-color-primary) 22%, transparent), var(--uix-elevation-2);
 }
 .uix-iface-vslider__bubble {
-  position: absolute; bottom: calc(100% + 6px); transform: translateX(-50%); padding: 3px 7px; white-space: nowrap; pointer-events: none; display: none;
+  position: absolute; bottom: calc(100% + 6px); transform: translateX(round(-50%, 1px)); padding: 3px 7px; white-space: nowrap; pointer-events: none; display: none;
   border-radius: var(--uix-radius-sm); border: 1px solid var(--uix-color-border); box-shadow: var(--uix-elevation-2); color: var(--uix-color-text);
   background: linear-gradient(180deg, color-mix(in srgb, var(--uix-color-surface-raised) 98%, white), var(--uix-color-surface-raised));
   font-family: var(--uix-font-body); font-size: var(--uix-text-sm); z-index: 25;

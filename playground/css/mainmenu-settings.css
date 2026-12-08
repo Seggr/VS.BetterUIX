@@ -31,7 +31,7 @@
 
 /* UixModalDialog on the menu: centred on the game window, scaled by the GUI scale. */
 .uix-mainmenu > .uix-mms-backdrop { inset: 0; }
-.uix-mainmenu > .uix-mms-modal { left: 50%; top: 50%; transform: translate(-50%, -50%) scale(var(--mms-s, 1)); max-width: none; }
+.uix-mainmenu > .uix-mms-modal { left: 50%; top: 50%; transform: translate(round(-50%, 1px), round(-50%, 1px)) scale(var(--mms-s, 1)); max-width: none; }
 .uix-mms-modal .uix-modal__titlebar { cursor: default; }
 .uix-mms-modal .uix-modal__titlebar > .uix-icon { color: var(--uix-color-warning); }
 

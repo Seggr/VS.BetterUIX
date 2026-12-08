@@ -231,22 +231,26 @@ public sealed record UixOrnament
     {
         ArgumentNullException.ThrowIfNull(palette);
         float s = UixPixel.SafeScale(guiScale);
-        float rim = metrics.Rim * s;
-        float gem = metrics.GemSize * s;
+        // Every frame length is whole device px at every scale (STYLE-GUIDE R3 / R11, App. A D2): the fractional design
+        // metrics (rim 2.25, line inset 4.25, line width 1.25 ...) are rounded per scale here, at draw-time geometry, so
+        // the rim, bevel, panel, line and gems land on whole pixels of the (snapped) body. Widths use UixPixel.Line
+        // (never below 1 px), insets and sizes RoundHalfUp. Mirrored in playground/css/controls.css (.uix-btn--ornate --orn-*-r).
+        float rim = UixPixel.Line(metrics.Rim, s);
+        float gem = UixPixel.RoundHalfUp(metrics.GemSize * s);
         return new UixOrnament
         {
             Palette = palette,
             GuiScale = s,
             Rim = rim,
-            Cut = metrics.Cut * s,
-            BevelInset = rim * BevelFraction,
-            LineInset = metrics.LineInset * s,
-            // Lines are whole device px at every scale (STYLE-GUIDE R3 / R11, App. A D2): the fractional design width
-            // (1.25) is rounded per scale here, at draw-time geometry.
+            Cut = UixPixel.RoundHalfUp(metrics.Cut * s),
+            // The 45% bevel step stays at least 1 px (1 px up to rim 3, 2 px from rim 4).
+            BevelInset = UixPixel.Line(rim * BevelFraction, 1f),
+            LineInset = UixPixel.RoundHalfUp(metrics.LineInset * s),
             LineWidth = UixPixel.Line(metrics.LineWidth, s),
             PanelEdgeWidth = UixPixel.Line(1f, s),
             GemSize = gem,
-            GemCoreSize = gem * GemCoreFraction,
+            // Same parity as the gem, so the core diamond centres on whole pixels inside it.
+            GemCoreSize = gem - 2f * UixPixel.RoundHalfUp(gem * (1f - GemCoreFraction) * 0.5f),
             GemBorderWidth = UixPixel.Line(1f, s),
             EmbossShadowOffset = Math.Max(1f, UixPixel.RoundHalfUp(1.5f * s)),
             EmbossHighlightOffset = Math.Max(1f, UixPixel.RoundHalfUp(s)),
@@ -319,9 +323,10 @@ public sealed record UixOrnament
         Opacity = opacity,
     };
 
+    /// <summary>The gem diamond centred on (<paramref name="cx"/>, <paramref name="cy"/>), its box snapped (R6 centring).</summary>
     private UixShapeStyle Gem(float cx, float cy, float opacity) => new()
     {
-        Rect = new UixRect(cx - GemSize * 0.5f, cy - GemSize * 0.5f, GemSize, GemSize),
+        Rect = new UixRect(UixPixel.Center(cx, GemSize), UixPixel.Center(cy, GemSize), GemSize, GemSize),
         Cuts = UixCornerCuts.All(GemSize * 0.5f),
         FillFrom = Palette.FrameLight,
         FillTo = Palette.FrameDark,
@@ -331,9 +336,11 @@ public sealed record UixOrnament
         Opacity = opacity,
     };
 
+    /// <summary>The gem's centre diamond: the gem box inset by the whole-pixel margin <c>(GemSize - GemCoreSize) / 2</c>.</summary>
     private UixShapeStyle GemCore(float cx, float cy, float opacity) => new()
     {
-        Rect = new UixRect(cx - GemCoreSize * 0.5f, cy - GemCoreSize * 0.5f, GemCoreSize, GemCoreSize),
+        Rect = new UixRect(UixPixel.Center(cx, GemSize) + (GemSize - GemCoreSize) * 0.5f, UixPixel.Center(cy, GemSize) + (GemSize - GemCoreSize) * 0.5f,
+            GemCoreSize, GemCoreSize),
         Cuts = UixCornerCuts.All(GemCoreSize * 0.5f),
         FillFrom = Palette.GemCore,
         FillTo = Palette.GemCoreDark,

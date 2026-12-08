@@ -113,7 +113,7 @@ public class UixAlert : UixElement
     public static (float Title, float Body) MeasureTexts(double width, string? title, string? body, bool dismissible, UixTheme? theme = null)
     {
         theme ??= CurrentTheme;
-        float scale = RuntimeEnv.GUIScale;
+        float scale = GuiScale;
         int wrap = Math.Max(1, (int)Math.Floor(UixAlertLayout.TextWidth((float)width, dismissible) * scale));
         float t = UixTextTexture.Measure(title, TitleFont(theme), wrap).Height / scale;
         float b = UixTextTexture.Measure(body, BodyFont(theme), wrap).Height / scale;
@@ -368,7 +368,7 @@ public class UixPanel : UixElement
 
     private static (float Title, float Description) MeasureTexts(double width, string? title, string? description, UixTheme theme)
     {
-        float scale = RuntimeEnv.GUIScale;
+        float scale = GuiScale;
         int wrap = Math.Max(1, (int)Math.Floor((width - 2 * DefaultPadding) * scale));
         return (UixTextTexture.Measure(title, TitleFont(theme), wrap).Height / scale,
             UixTextTexture.Measure(description, DescriptionFont(theme), wrap).Height / scale);

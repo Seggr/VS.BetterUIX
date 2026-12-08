@@ -155,7 +155,7 @@ public class UixTabs : UixElement
     /// <summary>Measures the tabs (unscaled) and lays them out along the list axis.</summary>
     private void Measure(UixTheme theme)
     {
-        float scale = RuntimeEnv.GUIScale;
+        float scale = GuiScale;
         CairoFont labelFont = LabelFont(theme);
         CairoFont countFont = CountFont(theme);
         float padX = UixNavigationStyles.TabPaddingX(theme);
@@ -462,12 +462,15 @@ public class UixTabs : UixElement
         }
         float pos = indicatorPos.Value * s;
         float size = indicatorSize.Value * s;
-        float bar = UixNavigationStyles.IndicatorThickness * s;
+        float bar = UixPixel.Line(UixNavigationStyles.IndicatorThickness, s);
+        float hair = UixPixel.Line(1f, s);
+        float bottom = UixPixel.RoundHalfUp(r.Bottom);
+        float right = UixPixel.RoundHalfUp(r.Right);
 
         switch (Variant)
         {
             case UixTabsVariant.Underline:
-                runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(r.X, r.Bottom - s, r.Width, s), c.Border, 0f) with { Opacity = opacity }, ZDepth);
+                runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(r.X, bottom - hair, r.Width, hair), c.Border, 0f) with { Opacity = opacity }, ZDepth);
                 for (int i = 0; i < items.Length; i++)
                 {
                     float h = hover[i].Value;
@@ -476,7 +479,7 @@ public class UixTabs : UixElement
                         float radius = theme.Radii.Sm * s;
                         runtime.Shapes.Draw(new UixShapeStyle
                         {
-                            Rect = TabRect(i, theme),
+                            Rect = UixPixel.Snap(TabRect(i, theme)),
                             Radii = new UixCornerRadii(radius, radius, 0f, 0f),
                             FillFrom = UixNavigationStyles.HoverFill(c).MultiplyAlpha(h),
                             FillTo = UixNavigationStyles.HoverFill(c).MultiplyAlpha(h),
@@ -486,7 +489,7 @@ public class UixTabs : UixElement
                 }
                 if (selected >= 0)
                 {
-                    runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(r.X + pos, r.Bottom - bar, size, bar), c.Primary, bar) with { Opacity = opacity }, ZDepth);
+                    runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(r.X + pos, bottom - bar, size, bar), c.Primary, bar) with { Opacity = opacity }, ZDepth);
                 }
                 break;
             case UixTabsVariant.Pill:
@@ -501,7 +504,7 @@ public class UixTabs : UixElement
             default:
                 if (ShowRail)
                 {
-                    runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(r.Right - s, r.Y, s, r.Height), c.Border, 0f) with { Opacity = opacity }, ZDepth);
+                    runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(right - hair, r.Y, hair, r.Height), c.Border, 0f) with { Opacity = opacity }, ZDepth);
                 }
                 for (int i = 0; i < items.Length; i++)
                 {
@@ -514,7 +517,7 @@ public class UixTabs : UixElement
                 }
                 if (ShowRail && selected >= 0)
                 {
-                    runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(r.Right - bar, r.Y + pos, bar, size), c.Primary, bar * 0.5f) with { Opacity = opacity }, ZDepth);
+                    runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(right - bar, r.Y + pos, bar, size), c.Primary, bar * 0.5f) with { Opacity = opacity }, ZDepth);
                 }
                 break;
         }

@@ -184,7 +184,7 @@ public class UixCard : UixElement
     {
         theme ??= CurrentTheme;
         float pad = padding ?? DefaultPadding(theme);
-        int wrap = UixTextLayout.WrapWidthPx(GuiElement.scaled(width), pad, RuntimeEnv.GUIScale);
+        int wrap = UixTextLayout.WrapWidthPx(GuiElement.scaled(width), pad, GuiScale);
         return new UixCardTextHeights(
             MeasureUnscaled(title, TitleFont(theme), wrap),
             MeasureUnscaled(body, BodyFont(theme), wrap),

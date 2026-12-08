@@ -207,7 +207,7 @@ public static class UixMachineDialogLayout
         UixRect fuel = Slot(0, rowsTop + FirepitFuelOffset);
         UixRect progress = ProgressBetween(rowsTop);
         var oreTemp = new UixRect(progress.X, progress.Bottom + 2f, progress.Width, 20f);
-        var fuelTemp = new UixRect(Padding + ProgressLeft, fuel.Y + (Pitch - 3f) / 2f - 10f, 90f, 20f);
+        var fuelTemp = new UixRect(Padding + ProgressLeft, fuel.Y + UixPixel.CenterUnscaled(Pitch - 3f, 20f), 90f, 20f);
         // Between the ore slot (ends at +48) and the fuel slot (+110).
         var flame = new UixRect(Padding, ore.Y + 52f, 48f, 52f);
         var outputText = new UixRect(Padding, Padding + ContentTop, FirepitContentWidth, FirepitOutputTextHeight);
@@ -247,11 +247,18 @@ public static class UixMachineDialogLayout
         float x = Finite(rect.X);
         float y = Finite(rect.Y);
         float head = Math.Min(Math.Min(height, ArrowHeadSize), width);
-        float centerY = y + height / 2f;
-        var headRect = new UixRect(x + width - head, centerY - head / 2f, head, head);
+        // R9: the head is floor-centred in the rect; the track is centred on the head, so both share one centre line. With whole
+        // sizes the track takes the head's parity (one unit thinner when head - track is odd, e.g. a 15 head with the 8 track
+        // becomes 7), so its edges stay on whole units too.
+        float headTop = y + UixPixel.CenterUnscaled(height, head);
+        var headRect = new UixRect(x + width - head, headTop, head, head);
         float trackHeight = Math.Min(height, ArrowTrackHeight);
+        if (head == MathF.Floor(head) && trackHeight == MathF.Floor(trackHeight) && trackHeight > 0f && (head - trackHeight) % 2f != 0f)
+        {
+            trackHeight -= 1f;
+        }
         float trackWidth = Math.Max(0f, width - head - ArrowHeadGap);
-        var track = new UixRect(x, centerY - trackHeight / 2f, trackWidth, trackHeight);
+        var track = new UixRect(x, headTop + (head - trackHeight) * 0.5f, trackWidth, trackHeight);
         return new UixProgressArrowGeometry(track, headRect);
     }
 
@@ -273,9 +280,9 @@ public static class UixMachineDialogLayout
         float gap = icon > 0f ? FlameGap : 0f;
         float barHeight = Math.Min(FlameBarHeight, height);
         float groupHeight = icon + gap + barHeight;
-        float top = y + Math.Max(0f, (height - groupHeight) / 2f);
+        float top = y + Math.Max(0f, UixPixel.CenterUnscaled(height, groupHeight));
         float barWidth = Math.Max(0f, width - 2 * FlameBarInset);
-        var bar = new UixRect(x + (width - barWidth) / 2f, top + icon + gap, barWidth, barHeight);
+        var bar = new UixRect(x + UixPixel.CenterUnscaled(width, barWidth), top + icon + gap, barWidth, barHeight);
         return new UixFlameGaugeGeometry(x + width / 2f, top + icon / 2f, icon, bar);
     }
 
@@ -295,8 +302,8 @@ public static class UixMachineDialogLayout
     /// <summary>The progress arrow between the left slot and the output slot of the row starting at content y.</summary>
     private static UixRect ProgressBetween(float rowTop)
     {
-        float centerY = Padding + rowTop + (Pitch - 3f) / 2f;
-        return new UixRect(Padding + ProgressLeft, centerY - ProgressHeight / 2f, ProgressRight - ProgressLeft, ProgressHeight);
+        return new UixRect(Padding + ProgressLeft, Padding + rowTop + UixPixel.CenterUnscaled(Pitch - 3f, ProgressHeight), ProgressRight - ProgressLeft,
+            ProgressHeight);
     }
 
     private static float Finite(float value) => float.IsFinite(value) ? value : 0f;

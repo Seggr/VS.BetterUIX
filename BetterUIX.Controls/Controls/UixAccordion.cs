@@ -124,7 +124,7 @@ public class UixAccordion : UixElement
 
     private void Measure(UixTheme theme, double width)
     {
-        float scale = RuntimeEnv.GUIScale;
+        float scale = GuiScale;
         float padY = UixNavigationStyles.AccordionPaddingY(theme);
         float padX = UixNavigationStyles.AccordionPaddingX(theme);
         float titleLine = (float)(UixTextTexture.Measure("Ag", TitleFont(theme)).Height / scale);
@@ -304,12 +304,12 @@ public class UixAccordion : UixElement
         float radius = theme.Radii.Md;
         runtime.Shapes.Draw(new UixShapeStyle
         {
-            Rect = box,
+            Rect = UixPixel.Snap(box),
             Radii = UixCornerRadii.All(radius * s),
             FillFrom = UixColor.Transparent,
             FillTo = UixColor.Transparent,
             BorderColor = c.Border,
-            BorderWidth = Border * s,
+            BorderWidth = UixPixel.Line(Border, s),
             Opacity = opacity,
         }, ZDepth);
 
@@ -323,7 +323,8 @@ public class UixAccordion : UixElement
             UixRect header = HeaderRect(i, tops);
             if (i > 0)
             {
-                var line = new UixRect(header.X, header.Y - Separator * s, header.Width, Separator * s);
+                float sep = UixPixel.Line(Separator, s);
+                var line = new UixRect(header.X, UixPixel.RoundHalfUp(header.Y) - sep, header.Width, sep);
                 runtime.Shapes.Draw(UixShapeStyle.Solid(line, c.Border, 0f) with { Opacity = opacity }, ZDepth);
             }
 
@@ -338,7 +339,7 @@ public class UixAccordion : UixElement
                 UixColor fill = UixNavigationStyles.HoverFill(c).MultiplyAlpha(hover[i].Value);
                 runtime.Shapes.Draw(new UixShapeStyle
                 {
-                    Rect = header,
+                    Rect = UixPixel.Snap(header),
                     Radii = new UixCornerRadii(top, top, bottom, bottom),
                     FillFrom = fill,
                     FillTo = fill,

@@ -402,7 +402,7 @@ public class UixTable : UixElement
             }
             if (fill.A > 0.001f)
             {
-                runtime.Shapes.Draw(new UixShapeStyle { Rect = rowRect, Radii = radii, FillFrom = fill, FillTo = fill, Opacity = opacity }, ZDepth);
+                runtime.Shapes.Draw(new UixShapeStyle { Rect = UixPixel.Snap(rowRect), Radii = radii, FillFrom = fill, FillTo = fill, Opacity = opacity }, ZDepth);
             }
             if (!lastRow)
             {
@@ -421,7 +421,7 @@ public class UixTable : UixElement
         UixColor headerFill = UixDataStyles.HeaderFill(c);
         runtime.Shapes.Draw(new UixShapeStyle
         {
-            Rect = new UixRect(x0, y0, innerWidth, headerH),
+            Rect = UixPixel.Snap(new UixRect(x0, y0, innerWidth, headerH)),
             Radii = new UixCornerRadii(innerRadius, innerRadius, 0f, 0f),
             FillFrom = headerFill,
             FillTo = headerFill,

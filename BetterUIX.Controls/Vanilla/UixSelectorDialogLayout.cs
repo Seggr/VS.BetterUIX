@@ -143,7 +143,7 @@ public static class UixSelectorDialogLayout
         var inset = new UixRect(RecipePadding, RecipePadding + RecipeContentTop, contentWidth, gridHeight + 2 * RecipeInsetPadding);
         // Centre the visible slots (the grid's last pitch includes a trailing padding).
         float visibleWidth = gridWidth - (Pitch - 48f);
-        var grid = new UixRect(inset.X + (contentWidth - visibleWidth) / 2f, inset.Y + RecipeInsetPadding, gridWidth, gridHeight);
+        var grid = new UixRect(inset.X + UixPixel.CenterUnscaled(contentWidth, visibleWidth), inset.Y + RecipeInsetPadding, gridWidth, gridHeight);
         var name = new UixRect(RecipePadding, inset.Bottom + RecipeNameGap, contentWidth, RecipeNameHeight);
         var description = new UixRect(RecipePadding, name.Bottom + RecipeTextGap, contentWidth, RecipeDescriptionHeight);
         var ingredient = new UixRect(RecipePadding, description.Bottom + RecipeTextGap, contentWidth, RecipeIngredientHeight);

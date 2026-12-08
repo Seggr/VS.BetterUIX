@@ -221,4 +221,65 @@ public class UixShapeStyleTests
         Assert.Equal(6f + 5f * ChamferOffsetFactor, result.BottomRight, 4);
         Assert.Equal(default(UixCornerCuts), default(UixCornerCuts).Offset(5f));
     }
+
+    // ---------- Pixel snapping (STYLE-GUIDE R2 / R4 / R7) ----------
+
+    private static readonly UixRect Fractional = new(10.4f, 20.5f, 100.3f, 50.6f);
+
+    // Edges snapped half up: left R(10.4) = 10, top R(20.5) = 21, right R(110.7) = 111, bottom R(71.1) = 71.
+    private static readonly UixRect FractionalSnapped = new(10f, 21f, 101f, 50f);
+
+    [Fact]
+    public void Solid_FractionalRect_EdgesSnapped()
+    {
+        UixShapeStyle s = UixShapeStyle.Solid(Fractional, UixColor.White, 3f);
+        Assert.Equal(FractionalSnapped, s.Rect);
+        Assert.Equal(UixCornerRadii.All(3f), s.Radii);
+        Assert.Equal(UixColor.White, s.FillFrom);
+        Assert.Equal(UixColor.White, s.FillTo);
+    }
+
+    [Fact]
+    public void Solid_WholeRect_Unchanged()
+    {
+        Assert.Equal(R, UixShapeStyle.Solid(R, UixColor.White, 0f).Rect);
+    }
+
+    [Fact]
+    public void Solid_AtRestOverload_EqualsDefault()
+    {
+        Assert.Equal(UixShapeStyle.Solid(Fractional, UixColor.White, 2f), UixShapeStyle.Solid(Fractional, UixColor.White, 2f, 1f));
+        // Within UixPixel.RestEpsilon of 1 still counts as at rest (snapped).
+        Assert.Equal(FractionalSnapped, UixShapeStyle.Solid(Fractional, UixColor.White, 2f, 1.0004f).Rect);
+    }
+
+    [Theory]
+    [InlineData(0.96f)]
+    [InlineData(1.08f)]
+    [InlineData(0.5f)]
+    public void Solid_Animating_RectNotSnapped(float animScale)
+    {
+        UixShapeStyle s = UixShapeStyle.Solid(Fractional, UixColor.White, 2f, animScale);
+        Assert.Equal(Fractional, s.Rect);
+        Assert.Equal(UixCornerRadii.All(2f), s.Radii);
+    }
+
+    [Fact]
+    public void Snapped_SnapsOnlyTheRect()
+    {
+        UixShapeStyle raw = new()
+        {
+            Rect = Fractional,
+            Radii = UixCornerRadii.All(4f),
+            FillFrom = UixColor.Black,
+            FillTo = UixColor.White,
+            BorderWidth = 1f,
+            Opacity = 0.5f,
+        };
+        UixShapeStyle snapped = raw.Snapped();
+        Assert.Equal(raw with { Rect = FractionalSnapped }, snapped);
+        Assert.Equal(snapped, raw.Snapped(1f));
+        Assert.Equal(raw, raw.Snapped(0.96f));
+        Assert.Equal(snapped, snapped.Snapped()); // idempotent
+    }
 }

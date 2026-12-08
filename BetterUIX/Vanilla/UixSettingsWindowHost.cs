@@ -6,6 +6,7 @@ using HarmonyLib;
 using Vintagestory.API.Client;
 using Vintagestory.API.Config;
 using Vintagestory.Client.NoObf;
+using BetterUIX.Controls.Rendering;
 
 namespace BetterUIX.Vanilla;
 
@@ -69,7 +70,7 @@ internal sealed class EscapeMenuSettingsHost : IUixSettingsWindowHost
 
     public UixSettingsWindowGeometry Geometry()
     {
-        float scale = RuntimeEnv.GUIScale;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         return UixSettingsWindowLayout.Compute(capi.Render.FrameWidth / scale, capi.Render.FrameHeight / scale);
     }
 

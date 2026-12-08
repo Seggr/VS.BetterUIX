@@ -119,7 +119,7 @@ public class UixChatTabs : GuiElementHorizontalTabs
     {
         UixTheme theme = runtime.Theme;
         float alpha = AlphaSource is { } source ? Math.Clamp(source(), 0f, 1f) : 1f;
-        float scale = RuntimeEnv.GUIScale;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         int count = tabs.Length;
         if (widthBuffer.Length != count)
         {

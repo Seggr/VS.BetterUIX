@@ -289,7 +289,16 @@ public class UixSkeleton : UixElement
             float strength = Math.Clamp(1f - MathF.Abs(0.5f - mid) / (UixProgressLogic.ShimmerWidth * 0.5f), 0f, 1f);
             if (strength > 0.001f)
             {
-                runtime.Shapes.Draw(UixShapeStyle.Solid(rect, shimmer.MultiplyAlpha(strength), rect.Width * 0.5f) with { Opacity = visual.Opacity }, ZDepth);
+                // Built unsnapped on purpose (not UixShapeStyle.Solid, which edge-snaps): the shimmer is a continuous animation.
+                UixColor band = shimmer.MultiplyAlpha(strength);
+                runtime.Shapes.Draw(new UixShapeStyle
+                {
+                    Rect = rect,
+                    Radii = UixCornerRadii.All(rect.Width * 0.5f),
+                    FillFrom = band,
+                    FillTo = band,
+                    Opacity = visual.Opacity,
+                }, ZDepth);
             }
             return;
         }

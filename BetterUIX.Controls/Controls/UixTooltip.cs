@@ -184,7 +184,7 @@ public sealed class UixTooltipPresenter : IDisposable
     {
         UixTheme theme = CurrentTheme;
         UixTypography t = theme.Typography;
-        float scale = RuntimeEnv.GUIScale;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         keyTexture.Generate(KeyHint ?? "", UixFonts.Create(t, t.Sizes.Xs, t.BodyWeight));
         float keyPart = keyTexture.IsEmpty ? 0f : keyTexture.Width + KeyGap * scale;
         int wrap = Math.Max(1, (int)Math.Floor((UixFeedbackStyles.TooltipMaxWidth - 2f * PaddingX) * scale - keyPart));
@@ -224,7 +224,7 @@ public sealed class UixTooltipPresenter : IDisposable
             return;
         }
 
-        float scale = RuntimeEnv.GUIScale;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         float keyPart = keyTexture.IsEmpty ? 0f : keyTexture.Width + KeyGap * scale;
         float w = MathF.Ceiling(textTexture.Width + keyPart + 2f * PaddingX * scale);
         float h = MathF.Ceiling(Math.Max(textTexture.Height, keyTexture.Height) + 2f * PaddingY * scale);

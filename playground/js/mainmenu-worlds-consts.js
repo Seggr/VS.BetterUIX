@@ -15,7 +15,7 @@
 // Logic ports: layout -> UixWorldsWindowLayout / UixWorldsListLayout; lists, formatting, servers -> UixWorldListFormat.
 
 import { DIALOG_SHELL } from './interfaces.js';
-import { safeScale } from './pixel.js';
+import { safeScale, roundHalfUp, centerUnscaled, stack, stackStart, stackTotal } from './pixel.js';
 
 /** The window on the main menu (GUI units) and its shell: one size policy for both modes. */
 export const WORLDS_WINDOW = {
@@ -165,7 +165,10 @@ export function worldsWindowRect(screenW, screenH, scale, sidebarW, barH) {
   const areaH = Math.max(0, (fin(screenH) - fin(barH)) / s);
   const w = Math.min(areaW, clamp(areaW - 2 * W.screenMargin, W.minWidth, W.maxWidth));
   const h = Math.min(areaH, clamp(areaH - 2 * W.screenMargin, W.minHeight, W.maxHeight));
-  return rect(left + (areaW - w) / 2, (areaH - h) / 2, w, h);
+  // Whole GUI units for fixed* bounds (R9, PX-08): floor centring, edges snapped (C# UixWorldsWindowLayout.WindowRect).
+  const x = roundHalfUp(left + centerUnscaled(areaW, w));
+  const y = roundHalfUp(centerUnscaled(areaH, h));
+  return rect(x, y, roundHalfUp(left + centerUnscaled(areaW, w) + w) - x, roundHalfUp(centerUnscaled(areaH, h) + h) - y);
 }
 
 /** The shell (window coordinates): title bar, mode tab strip, content between the tabs and the footer, footer row. */
@@ -240,10 +243,13 @@ export function worldsFooterLayout(footer, leftWidths, rightWidths) {
   return { compact, left, right };
 }
 
-/** Rows of a list (well coordinates); the gutter is reserved only when the rows overflow (UixScrollView). */
-export function worldsRowsLayout(count, listW, listH) {
+/**
+ * Rows of a list (well coordinates); the gutter is reserved only when the rows overflow (UixScrollView). Content height and the
+ * scroll gate are the drawn rows' (worldsContentHeight at `scale`, the R13 device-px stack / scale), like C# Rows(..., scale).
+ */
+export function worldsRowsLayout(count, listW, listH, scale = 1) {
   const L = WORLDS_LIST;
-  const content = count > 0 ? count * L.rowHeight + (count - 1) * L.rowGap + 2 * L.listPadding : 0;
+  const content = worldsContentHeight(Math.max(0, count), scale);
   const scrolls = content > listH;
   const rowW = Math.max(0, listW - 2 * L.listPadding - (scrolls ? L.scrollGutter : 0));
   const rows = [];
@@ -278,6 +284,34 @@ export function worldsRowHitTest(rowW, x, y, editable = true) {
   if (editable && x > rowW - WORLDS_LIST.editZoneWidth) return 'edit';
   const p = worldsRowLayout(rowW, editable).play;
   return x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h ? 'play' : 'row';
+}
+
+// ---------- R13 device-px row stack (UixWorldsListLayout.RowStack / ContentHeightPx / ContentHeight / RowAtPx) ----------
+
+/** The drawn rows as a device-px stack (R13): origin R(listPadding * s), height and gap rounded each. */
+export function worldsRowStack(scale) {
+  const s = safeScale(scale);
+  return stack(WORLDS_LIST.listPadding * s, WORLDS_LIST.rowHeight, WORLDS_LIST.rowGap, s);
+}
+
+/** Device-px height of `count` stacked rows plus the padding above and below; 0 for none. */
+export function worldsContentHeightPx(count, scale) {
+  if (count <= 0) return 0;
+  const st = worldsRowStack(scale);
+  return 2 * st.origin + stackTotal(st, count);
+}
+
+/** The scroll range's content height in GUI units: worldsContentHeightPx / scale. */
+export const worldsContentHeight = (count, scale) => worldsContentHeightPx(count, scale) / safeScale(scale);
+
+/** The row at `contentYPx` device px below the content top (scroll applied); -1 in a gap, the padding or outside. */
+export function worldsRowAtPx(contentYPx, count, scale) {
+  if (count <= 0 || !Number.isFinite(contentYPx)) return -1;
+  const st = worldsRowStack(scale);
+  if (contentYPx < st.origin || st.pitch <= 0) return -1;
+  const i = Math.floor((contentYPx - st.origin) / st.pitch);
+  if (i < 0 || i >= count) return -1;
+  return contentYPx - stackStart(st, i) < st.size ? i : -1;
 }
 
 /**

@@ -154,7 +154,7 @@ public abstract class UixToggle : UixElement
         float controlWidth, float controlHeight, string? label, string? description, UixTheme? theme = null)
     {
         theme ??= CurrentTheme;
-        double scale = RuntimeEnv.GUIScale;
+        double scale = GuiScale;
         UixTextMeasurement l = UixTextTexture.Measure(label, LabelFont(theme));
         UixTextMeasurement d = UixTextTexture.Measure(description, DescriptionFont(theme));
         float firstLine = (float)(UixTextTexture.Measure("Ag", LabelFont(theme)).Height / scale);

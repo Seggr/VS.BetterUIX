@@ -22,7 +22,7 @@ internal readonly record struct TraderOrigin(double X, double Y, string Suffix, 
 {
     public static TraderOrigin Dialog { get; } = new(0, 0, "", true);
 
-    public ElementBounds Bounds(UixRect rect) => ElementBounds.Fixed(X + rect.X, Y + rect.Y, rect.Width, rect.Height);
+    public ElementBounds Bounds(UixRect rect) => UixFixedBounds.Of(X, Y, rect); // whole units (R9)
 
     public string Key(string key) => key + Suffix;
 
@@ -375,7 +375,9 @@ internal static class UixTraderDialogs
         composer.AddStaticCustomDraw(o.Bounds(g.Divider), (ctx, _, bounds) =>
         {
             ctx.SetSourceRGBA(line.R, line.G, line.B, line.A);
-            ctx.Rectangle(bounds.drawX, bounds.drawY, Math.Max(1.0, RuntimeEnv.GUIScale), bounds.InnerHeight);
+            double x = UixPixel.RoundHalfUp(bounds.drawX);
+            double y = UixPixel.RoundHalfUp(bounds.drawY);
+            ctx.Rectangle(x, y, UixPixel.Line(1f, UixPixel.SafeScale(RuntimeEnv.GUIScale)), UixPixel.RoundHalfUp(bounds.drawY + bounds.InnerHeight) - y);
             ctx.Fill();
         });
         composer.AddUixButton(Lang.Get("Goodbye!"), content.OnGoodbye, o.Bounds(g.Goodbye), UixButtonVariant.Outline, key: o.Key(GoodbyeKey));

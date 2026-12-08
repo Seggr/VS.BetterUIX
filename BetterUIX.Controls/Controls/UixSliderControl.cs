@@ -116,7 +116,7 @@ public class UixSliderControl : GuiElementSlider
     private void RenderThemed(UixRuntime runtime)
     {
         UixTheme theme = runtime.Theme;
-        float gs = RuntimeEnv.GUIScale;
+        float gs = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         float unit = (float)(gs * Scale);
         int value = GetValue();
         int min = MinGetter!(this);
@@ -147,8 +147,8 @@ public class UixSliderControl : GuiElementSlider
         UixVisual thumb = UixStyleRegistry.Resolve(UixFormStyles.SliderClass, theme).Resolve(state);
         if (enabled && (down || over))
         {
-            float halo = UixFormMetrics.SliderHaloWidth * unit;
-            runtime.Shapes.Draw(UixShapeStyle.Solid(g.Thumb.Inflate(halo), UixFormStyles.SliderHalo(theme.Colors), g.Thumb.Width / 2f + halo), ZDepth);
+            UixRect halo = UixPixel.Snap(g.Thumb).Inflate(UixPixel.RoundHalfUp(UixFormMetrics.SliderHaloWidth * unit));
+            runtime.Shapes.Draw(UixShapeStyle.Solid(halo, UixFormStyles.SliderHalo(theme.Colors), halo.Width / 2f), ZDepth);
             thumb = thumb with { Elevation = Math.Max(thumb.Elevation, 2f) };
         }
         runtime.Shapes.Draw(thumb.ToShapeStyle(g.Thumb, theme, gs), ZDepth);
@@ -193,7 +193,7 @@ public class UixSliderControl : GuiElementSlider
         }
         try
         {
-            runtime.Shapes.Draw(v.ToShapeStyle(bubble, theme, RuntimeEnv.GUIScale), 300f);
+            runtime.Shapes.Draw(v.ToShapeStyle(bubble, theme, UixPixel.SafeScale(RuntimeEnv.GUIScale)), 300f);
             bubbleText.Render(UixPixel.RoundHalfUp(bubble.CenterX - bubbleText.Width / 2f), UixPixel.RoundHalfUp(bubble.CenterY - bubbleText.Height / 2f),
                 v.TextColor.MultiplyAlpha(v.Opacity), 301f);
         }

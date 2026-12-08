@@ -288,7 +288,7 @@ public class UixSelectorDialogLayoutTests
         Assert.Equal(1, l.Rows);
         Assert.Equal(365f, l.Inset.Width);
         Assert.Equal(357f, l.Grid.Width);
-        Assert.Equal(15.5f, l.Grid.X);
+        Assert.Equal(15f, l.Grid.X); // R9: 10 + floor((365 - 354) / 2)
         Assert.Equal(385f, l.Width);
         Assert.Equal(207f, l.Height);
     }
@@ -403,7 +403,13 @@ public class UixSelectorDialogLayoutTests
     {
         UixRecipeSelectorLayout l = UixSelectorDialogLayout.RecipeSelector(count);
         float visibleRight = l.Grid.Right - 3f; // the last pitch carries a trailing 3-unit padding
-        Assert.Equal(l.Grid.X - l.Inset.X, l.Inset.Right - visibleRight, 4);
+        // R9 floor centring in whole units: the left margin is floor((inset - visible) / 2), an odd leftover unit goes right.
+        float left = l.Grid.X - l.Inset.X;
+        float right = l.Inset.Right - visibleRight;
+        Assert.Equal(UixPixel.CenterUnscaled(l.Inset.Width, visibleRight - l.Grid.X), left, 4);
+        Assert.Equal(MathF.Floor(left), left);
+        Assert.InRange(right - left, 0f, 1f);
+        Assert.Equal(l.Inset.Width - (visibleRight - l.Grid.X), left + right, 4);
         Assert.Equal(l.Inset.Y + UixSelectorDialogLayout.RecipeInsetPadding, l.Grid.Y, 4);
         Assert.Equal(l.Inset.Bottom - UixSelectorDialogLayout.RecipeInsetPadding, l.Grid.Bottom, 4);
     }

@@ -503,13 +503,53 @@ public class UixMachineDialogLayoutTests
     }
 
     [Fact]
+    public void ProgressArrow_Height15_OddHead_TrackOneThinner_SharedCentre()
+    {
+        // Head 15 floor-centred at 0; head - track = 15 - 8 is odd, so the track becomes 7, centred on the head: y = (15 - 7) / 2 = 4.
+        UixProgressArrowGeometry g = UixMachineDialogLayout.ProgressArrow(new UixRect(0, 0, 81, 15));
+        AssertRect(new UixRect(66, 0, 15, 15), g.Head);
+        AssertRect(new UixRect(0, 4, 64, 7), g.Track);
+    }
+
+    [Theory]
+    [InlineData(10f)]
+    [InlineData(11f)]
+    [InlineData(12f)]
+    [InlineData(13f)]
+    [InlineData(14f)]
+    [InlineData(15f)]
+    [InlineData(16f)]
+    [InlineData(17f)]
+    [InlineData(18f)]
+    [InlineData(19f)]
+    [InlineData(20f)]
+    public void ProgressArrow_HeadAndTrackShareOneCentreLine_OnWholeUnits(float height)
+    {
+        UixProgressArrowGeometry g = UixMachineDialogLayout.ProgressArrow(new UixRect(80, 64, 81, height));
+        Assert.Equal(g.Head.CenterY, g.Track.CenterY);
+        foreach (float v in new[] { g.Head.Y, g.Head.Height, g.Track.Y, g.Track.Height })
+        {
+            Assert.Equal(MathF.Floor(v), v);
+        }
+        float head = Math.Min(height, UixMachineDialogLayout.ArrowHeadSize);
+        Assert.Equal(head, g.Head.Height);
+        Assert.Equal(64f + MathF.Floor((height - head) / 2f), g.Head.Y); // R9 floor centring
+        // The track is the 8-unit track, one thinner when head - 8 is odd.
+        float expectedTrack = (head - UixMachineDialogLayout.ArrowTrackHeight) % 2f == 0f ? 8f : 7f;
+        Assert.Equal(expectedTrack, g.Track.Height);
+        Assert.True(g.Track.Y >= g.Head.Y && g.Track.Bottom <= g.Head.Bottom);
+    }
+
+    [Fact]
     public void ProgressArrow_NarrowerThanHead_HeadIsWidth_NoTrack()
     {
         UixProgressArrowGeometry g = UixMachineDialogLayout.ProgressArrow(new UixRect(0, 0, 5, 20));
         Assert.Equal(5f, g.Head.Width);
         Assert.Equal(5f, g.Head.Height);
         Assert.Equal(0f, g.Head.X);
-        Assert.Equal(10f, g.Head.CenterY);
+        // R9 floor centring in whole units: y = floor((20 - 5) / 2) = 7, so the odd head's centre is 9.5 (extra unit below).
+        Assert.Equal(7f, g.Head.Y);
+        Assert.Equal(9.5f, g.Head.CenterY);
         Assert.Equal(0f, g.Track.Width);
     }
 

@@ -217,7 +217,7 @@ internal static class WorldsTabsPatch
             MainMenuHost.Text("betteruix:mainmenu-tab-multiplayer", Lang.Get("mainmenu-mp")),
         };
         GuiComposer composer = ScreenManager.GuiComposers.Create(ComposerNames[index],
-                ElementBounds.Fixed(area.X / scale, area.Y / scale, area.Width / scale, area.Height / scale))
+                UixFixedBounds.OfScreen(area, scale)) // §9.4 rounded conversion (PX-08)
             .AddDynamicCustomDraw(ElementBounds.Fill, strip.DrawTabs, "tabs")
             .Compose();
         strip.Composer = composer;
@@ -259,9 +259,11 @@ internal static class WorldsTabsPatch
             {
                 // The underline tab strips' base line, in the panel's border colour, under the tabs.
                 UixColor line = panel.BorderColor.MultiplyAlpha(Math.Clamp(panel.Opacity, 0f, 1f));
-                float lineY = Tabs[0].Bottom - Area.Y - scale;
+                float hair = UixPixel.Line(1f, scale);
+                float lineY = UixPixel.RoundHalfUp(Tabs[0].Bottom - Area.Y) - hair;
+                float lineX = UixPixel.RoundHalfUp(Tabs[0].X - Area.X);
                 ctx.SetSourceRGBA(line.R, line.G, line.B, line.A);
-                ctx.Rectangle(Tabs[0].X - Area.X, lineY, Tabs[^1].Right - Tabs[0].X, scale);
+                ctx.Rectangle(lineX, lineY, UixPixel.RoundHalfUp(Tabs[^1].Right - Area.X) - lineX, hair);
                 ctx.Fill();
             }
             for (int i = 0; i < Tabs.Length && i < Labels.Length; i++)
@@ -269,7 +271,7 @@ internal static class WorldsTabsPatch
                 bool active = i == Active;
                 UixStateStyles styles = UixStyleRegistry.Resolve(active ? UixMainMenuStyles.WorldTabActiveClass : UixMainMenuStyles.WorldTabClass, theme);
                 UixVisual visual = i == Hover && !active ? styles.Hover : styles.Normal;
-                var tab = new UixRect(Tabs[i].X - Area.X, Tabs[i].Y - Area.Y, Tabs[i].Width, Tabs[i].Height);
+                UixRect tab = UixPixel.Snap(new UixRect(Tabs[i].X - Area.X, Tabs[i].Y - Area.Y, Tabs[i].Width, Tabs[i].Height));
                 float opacity = Math.Clamp(visual.Opacity, 0f, 1f);
                 float radius = visual.Radius * scale;
                 UixCairo.FillShape(ctx, new UixShapeStyle
@@ -283,7 +285,7 @@ internal static class WorldsTabsPatch
                 if (active && visual.BorderColor.A > 0f && visual.BorderWidth > 0f)
                 {
                     // The underline indicator (the active class's border colour and width).
-                    float thickness = Math.Max(1f, visual.BorderWidth * scale);
+                    float thickness = UixPixel.Line(visual.BorderWidth, scale);
                     UixColor indicator = visual.BorderColor.MultiplyAlpha(opacity);
                     ctx.SetSourceRGBA(indicator.R, indicator.G, indicator.B, indicator.A);
                     ctx.Rectangle(tab.X, tab.Bottom - thickness, tab.Width, thickness);

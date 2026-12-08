@@ -664,26 +664,88 @@ public class UixOrnamentTests
         UixOrnament one = UixOrnament.Create(P, Md, 1f);
         UixOrnament two = UixOrnament.Create(P, Md, 2f);
 
-        Assert.Equal(Md.Rim, one.Rim);
-        Assert.Equal(Md.Cut, one.Cut);
-        Assert.Equal(Md.LineInset, one.LineInset);
-        Assert.Equal(Md.GemSize, one.GemSize);
-        Assert.Equal(Md.Rim * UixOrnament.BevelFraction, one.BevelInset, 5);
-        Assert.Equal(Md.GemSize * UixOrnament.GemCoreFraction, one.GemCoreSize, 5);
+        // Every frame length is whole device px, rounded per scale (STYLE-GUIDE R3 / R11, App. A D2), not scaled linearly from
+        // the fractional design metrics (Md: rim 2.25, cut 10, line inset 4.25, line width 1.25, gem 10).
+        Assert.Equal(1f, one.GuiScale);
+        Assert.Equal(2f, one.Rim);          // Line(2.25, 1) = R(2.25)
+        Assert.Equal(10f, one.Cut);
+        Assert.Equal(4f, one.LineInset);    // R(4.25)
+        Assert.Equal(10f, one.GemSize);
+        Assert.Equal(1f, one.BevelInset);   // Line(2 * 0.45 = 0.9, 1)
+        Assert.Equal(4f, one.GemCoreSize);  // 10 - 2 * R(10 * 0.56 / 2 = 2.8)
 
         Assert.Equal(2f, two.GuiScale);
-        Assert.Equal(2f * one.Rim, two.Rim, 5);
-        Assert.Equal(2f * one.Cut, two.Cut, 5);
-        Assert.Equal(2f * one.BevelInset, two.BevelInset, 5);
-        Assert.Equal(2f * one.LineInset, two.LineInset, 5);
-        // Line widths are whole device px rounded per scale (STYLE-GUIDE R3, App. A D2: max(1, R(lw * s))), not scaled
-        // linearly: Md's 1.25 design width is 1 px at scale 1 and R(2.5) = 3 px at scale 2.
+        Assert.Equal(5f, two.Rim);          // R(4.5)
+        Assert.Equal(20f, two.Cut);
+        Assert.Equal(2f, two.BevelInset);   // Line(5 * 0.45 = 2.25, 1)
+        Assert.Equal(9f, two.LineInset);    // R(8.5)
+        // Line widths: max(1, R(lw * s)): Md's 1.25 design width is 1 px at scale 1 and R(2.5) = 3 px at scale 2.
         Assert.Equal(1f, one.LineWidth);
         Assert.Equal(3f, two.LineWidth);
         Assert.Equal(UixPixel.Line(Md.LineWidth, 1f), one.LineWidth);
         Assert.Equal(UixPixel.Line(Md.LineWidth, 2f), two.LineWidth);
-        Assert.Equal(2f * one.GemSize, two.GemSize, 5);
-        Assert.Equal(2f * one.GemCoreSize, two.GemCoreSize, 5);
+        Assert.Equal(20f, two.GemSize);
+        Assert.Equal(8f, two.GemCoreSize);  // 20 - 2 * R(5.6)
+    }
+
+    /// <summary>
+    /// Per-scale whole-pixel frame lengths (STYLE-GUIDE R3 / R11) at the common fractional GUI scales, computed by hand from the
+    /// metrics (Sm 2 / 7 / 3.25 / 1 / 8, Md 2.25 / 10 / 4.25 / 1.25 / 10, Lg 2.75 / 12 / 5.25 / 1.5 / 12):
+    /// rim = Line(rim * s), bevel = Line(rim_px * 0.45, 1), cut = R(cut * s), lineInset = R(inset * s), lineWidth = Line(lw * s),
+    /// gem = R(gem * s), core = gem - 2 * R(gem * 0.56 / 2) (same parity as the gem, so it centres on whole pixels).
+    /// </summary>
+    [Theory]
+    [InlineData(UixButtonSize.Sm, 1f, 2, 1, 7, 3, 1, 8, 4)]
+    [InlineData(UixButtonSize.Sm, 1.125f, 2, 1, 8, 4, 1, 9, 3)] // gem 9 (odd) keeps an odd core: 9 - 2 * R(2.52) = 3
+    [InlineData(UixButtonSize.Sm, 1.25f, 3, 1, 9, 4, 1, 10, 4)]
+    [InlineData(UixButtonSize.Sm, 1.375f, 3, 1, 10, 4, 1, 11, 5)]
+    [InlineData(UixButtonSize.Md, 1f, 2, 1, 10, 4, 1, 10, 4)]
+    [InlineData(UixButtonSize.Md, 1.125f, 3, 1, 11, 5, 1, 11, 5)]
+    [InlineData(UixButtonSize.Md, 1.25f, 3, 1, 13, 5, 2, 13, 5)]
+    [InlineData(UixButtonSize.Md, 1.375f, 3, 1, 14, 6, 2, 14, 6)]
+    [InlineData(UixButtonSize.Lg, 1f, 3, 1, 12, 5, 2, 12, 6)]
+    [InlineData(UixButtonSize.Lg, 1.125f, 3, 1, 14, 6, 2, 14, 6)]
+    [InlineData(UixButtonSize.Lg, 1.25f, 3, 1, 15, 7, 2, 15, 7)]
+    [InlineData(UixButtonSize.Lg, 1.375f, 4, 2, 17, 7, 2, 17, 7)]
+    public void Create_FractionalScales_WholePixelLengths(UixButtonSize size, float scale, int rim, int bevel, int cut, int lineInset,
+        int lineWidth, int gem, int core)
+    {
+        UixOrnament o = UixOrnament.Create(P, UixOrnateButtonStyles.Metrics(size), scale);
+        Assert.Equal(rim, o.Rim);
+        Assert.Equal(bevel, o.BevelInset);
+        Assert.Equal(cut, o.Cut);
+        Assert.Equal(lineInset, o.LineInset);
+        Assert.Equal(lineWidth, o.LineWidth);
+        Assert.Equal(gem, o.GemSize);
+        Assert.Equal(core, o.GemCoreSize);
+        // Core keeps the gem's parity, so the (gem - core) / 2 margin is a whole pixel.
+        Assert.Equal(0f, (o.GemSize - o.GemCoreSize) % 2f);
+        Assert.True(o.GemCoreSize > 0f && o.GemCoreSize < o.GemSize);
+    }
+
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(1.125f)]
+    [InlineData(1.25f)]
+    [InlineData(1.375f)]
+    public void BuildLayers_FractionalScale_GemsOnWholePixels(float scale)
+    {
+        UixOrnament o = UixOrnament.Create(P, Md, scale);
+        UixShapeStyle body = Body();
+        UixShapeStyle[] layers = Build(o, body);
+        foreach (int layer in new[] { UixOrnament.TopGemLayer, UixOrnament.TopGemCoreLayer, UixOrnament.BottomGemLayer, UixOrnament.BottomGemCoreLayer })
+        {
+            UixRect r = layers[layer].Rect;
+            Assert.Equal(MathF.Round(r.X), r.X);
+            Assert.Equal(MathF.Round(r.Y), r.Y);
+            Assert.Equal(MathF.Round(r.Width), r.Width);
+            Assert.Equal(MathF.Round(r.Height), r.Height);
+        }
+        // The core sits centred inside its gem (whole-pixel margin on both sides).
+        UixRect gemRect = layers[UixOrnament.TopGemLayer].Rect;
+        UixRect coreRect = layers[UixOrnament.TopGemCoreLayer].Rect;
+        Assert.Equal(coreRect.X - gemRect.X, gemRect.Right - coreRect.Right);
+        Assert.Equal(coreRect.Y - gemRect.Y, gemRect.Bottom - coreRect.Bottom);
     }
 
     [Theory]

@@ -325,12 +325,12 @@ public class UixChoiceGrid : UixElement
                 UixColor fill = UixDataStyles.IconItemFill(c, h.Value, s.Value);
                 runtime.Shapes.Draw(new UixShapeStyle
                 {
-                    Rect = r,
+                    Rect = UixPixel.Snap(r),
                     Radii = UixCornerRadii.All(radius),
                     FillFrom = fill,
                     FillTo = fill,
                     BorderColor = UixDataStyles.IconItemBorder(c, s.Value),
-                    BorderWidth = scale,
+                    BorderWidth = UixPixel.Line(1f, scale),
                     Opacity = opacity,
                 }, ZDepth);
             }
@@ -352,8 +352,8 @@ public class UixChoiceGrid : UixElement
     {
         if (chosen > 0.001f)
         {
-            float d = (RingOffset + 2f) * scale;
-            var ring = new UixRect(r.X - d, r.Y - d, r.Width + 2f * d, r.Height + 2f * d);
+            float d = UixPixel.RoundHalfUp(RingOffset * scale) + UixPixel.Line(2f, scale);
+            var ring = UixPixel.Snap(r).Inflate(d);
             runtime.Shapes.Draw(new UixShapeStyle
             {
                 Rect = ring,
@@ -361,7 +361,7 @@ public class UixChoiceGrid : UixElement
                 FillFrom = UixColor.Transparent,
                 FillTo = UixColor.Transparent,
                 BorderColor = c.Text.MultiplyAlpha(chosen),
-                BorderWidth = 2f * scale,
+                BorderWidth = UixPixel.Line(2f, scale),
                 Opacity = opacity,
             }, ZDepth);
         }
@@ -371,12 +371,12 @@ public class UixChoiceGrid : UixElement
         var cell = new UixRect(r.CenterX - w * 0.5f, r.CenterY - h * 0.5f, w, h);
         runtime.Shapes.Draw(new UixShapeStyle
         {
-            Rect = cell,
+            Rect = UixPixel.Snap(cell, grow), // hover grow is a scale animation: snapped only at rest (R7)
             Radii = UixCornerRadii.All(radius * grow),
             FillFrom = color,
             FillTo = color,
             BorderColor = UixDataStyles.SwatchBorder,
-            BorderWidth = scale,
+            BorderWidth = UixPixel.Line(1f, scale),
             Opacity = opacity,
         }, ZDepth);
     }

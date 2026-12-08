@@ -404,7 +404,7 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
         }
         if (kind == ListKind.Public && pubState == PublicState.Loading)
         {
-            UixWorldsRows skeleton = UixWorldsListLayout.Rows(UixWorldsPublicLayout.LoadingRows, pane.List.Width, pane.List.Height);
+            UixWorldsRows skeleton = UixWorldsListLayout.Rows(UixWorldsPublicLayout.LoadingRows, pane.List.Width, pane.List.Height, MainMenuUi.GuiScale);
             for (int i = 0; i < skeleton.Rows.Length; i++)
             {
                 UixRect r = skeleton.Rows[i];
@@ -417,7 +417,7 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
         }
         if (kind == ListKind.Public && pubState == PublicState.Down)
         {
-            UixRect row = UixWorldsListLayout.Rows(1, pane.List.Width, pane.List.Height).Rows[0];
+            UixRect row = UixWorldsListLayout.Rows(1, pane.List.Width, pane.List.Height, MainMenuUi.GuiScale).Rows[0];
             float bh = UixButtonStyles.Metrics(UixButtonSize.Sm, theme).Height;
             string retry = T("worlds-retry", "Retry");
             float bw = (float)UixButton.MeasureWidth(retry, UixIcon.Refresh, UixButtonSize.Sm, theme);

@@ -30,7 +30,7 @@ public static class UixKeyHint
         ArgumentNullException.ThrowIfNull(theme);
         ArgumentNullException.ThrowIfNull(ctx);
         ArgumentNullException.ThrowIfNull(font);
-        double scale = RuntimeEnv.GUIScale;
+        double scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         string label = keycode ?? "";
         double textWidth = font.GetTextExtents(label).Width;
         UixKeyChipGeometry g = UixKeyHintLayout.Chip(x, y, textWidth, lineHeight, textHeight, plusWidth, symbolSpacing, leftRightPadding, scale,

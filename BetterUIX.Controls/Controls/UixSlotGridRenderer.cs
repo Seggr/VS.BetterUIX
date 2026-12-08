@@ -61,7 +61,7 @@ internal sealed class UixSlotGridRenderer : IDisposable
 
         UixTheme theme = runtime.Theme;
         EnsureVisuals(theme);
-        float scale = RuntimeEnv.GUIScale;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         double slotPx = GuiElement.scaled(UixSlotGridLayout.SlotSize);
         double padPx = GuiElement.scaled(UixSlotGridLayout.SlotPadding);
         double half = slotPx / 2.0;

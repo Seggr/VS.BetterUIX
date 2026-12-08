@@ -180,9 +180,9 @@ public static class UixSystemDialogLayout
         float rowY = text.Bottom + SectionGap;
         float lh = Size(labelHeight);
         float row = Math.Max(SwitchSize, lh);
-        var sw = new UixRect(P, rowY + (row - SwitchSize) * 0.5f, SwitchSize, SwitchSize);
+        var sw = new UixRect(P, rowY + UixPixel.CenterUnscaled(row, SwitchSize), SwitchSize, SwitchSize);
         float labelX = sw.Right + SwitchLabelGap;
-        var label = new UixRect(labelX, rowY + (row - lh) * 0.5f, P + content - labelX, lh);
+        var label = new UixRect(labelX, rowY + UixPixel.CenterUnscaled(row, lh), P + content - labelX, lh);
         float y = rowY + row + FooterGap;
         var apply = new UixRect(P + content - aw, y, aw, ch);
         var ignore = new UixRect(apply.X - ButtonGap - iw, y, iw, ch);
@@ -229,7 +229,7 @@ public static class UixSystemDialogLayout
         float lh = Size(lineHeight);
         float column = DisconnectedWidth - P - SignalColumnWidth;
         var text = new UixRect(P, P, DisconnectedTextWidth, th);
-        var signal = new UixRect(column + (SignalColumnWidth - SignalSize) * 0.5f, P, SignalSize, SignalSize);
+        var signal = new UixRect(column + UixPixel.CenterUnscaled(SignalColumnWidth, SignalSize), P, SignalSize, SignalSize);
         var counter = new UixRect(column, signal.Bottom + SignalCounterGap, SignalColumnWidth, lh);
         float height = Math.Max(text.Bottom, counter.Bottom) + P;
         return new UixDisconnectedGeometry(DisconnectedWidth, height, text, signal, counter);

@@ -98,7 +98,8 @@ public static class UixWorldsWindowLayout
         float areaH = Math.Max(0f, (Fin(screenH) - Fin(barH)) / s);
         float w = Math.Min(areaW, Clamp(areaW - 2f * ScreenMargin, MinWidth, MaxWidth));
         float h = Math.Min(areaH, Clamp(areaH - 2f * ScreenMargin, MinHeight, MaxHeight));
-        return new UixRect(left + (areaW - w) / 2f, (areaH - h) / 2f, w, h);
+        // Whole unscaled units for fixed* bounds (R9, PX-08): floor centring, edges snapped.
+        return UixPixel.Snap(new UixRect(left + UixPixel.CenterUnscaled(areaW, w), UixPixel.CenterUnscaled(areaH, h), w, h));
     }
 
     /// <summary>The shell of a <paramref name="w"/> x <paramref name="h"/> window (the compact dialog shell's padding and title bar).</summary>
@@ -220,11 +221,16 @@ public static class UixWorldsListLayout
     /// <summary>Two presses on the same row within this many milliseconds are a double-click (play / join).</summary>
     public const float DoubleClickMs = 400f;
 
-    /// <summary>Rows of <paramref name="count"/> items in a well of <paramref name="listW"/> x <paramref name="listH"/> (well coordinates).</summary>
-    public static UixWorldsRows Rows(int count, float listW, float listH)
+    /// <summary>
+    /// Rows of <paramref name="count"/> items in a well of <paramref name="listW"/> x <paramref name="listH"/> (well coordinates).
+    /// The content height and the scroll gate are the drawn rows' (<see cref="ContentHeight"/> at GUI scale
+    /// <paramref name="scale"/>, the R13 device-px stack / scale), so the gutter, the thumb and the scroll range agree; at
+    /// scale 1 that is the unscaled <c>n * RowHeight + (n - 1) * RowGap + 2 * ListPadding</c>.
+    /// </summary>
+    public static UixWorldsRows Rows(int count, float listW, float listH, float scale = 1f)
     {
         int n = Math.Max(0, count);
-        float content = n > 0 ? n * RowHeight + (n - 1) * RowGap + 2f * ListPadding : 0f;
+        float content = ContentHeight(n, scale);
         bool scrolls = content > UixWorldsWindowLayout.Fin(listH);
         float rowW = Math.Max(0f, UixWorldsWindowLayout.Fin(listW) - 2f * ListPadding - (scrolls ? ScrollGutter : 0f));
         var rows = new UixRect[n];
@@ -289,23 +295,88 @@ public static class UixWorldsListLayout
     /// <summary>The scroll offset (0 .. content - view) that brings row <paramref name="index"/> fully into a view of <paramref name="viewH"/>.</summary>
     public static float ScrollToRow(int index, float currentOffset, float viewH, float contentH)
     {
+        float top = ListPadding + index * (RowHeight + RowGap);
+        return ScrollInto(index, top, top + RowHeight, ListPadding, currentOffset, viewH, contentH);
+    }
+
+    /// <summary>
+    /// <see cref="ScrollToRow(int, float, float, float)"/> for the drawn rows, which sit on the device-px stack
+    /// <see cref="RowStack"/> at GUI scale <paramref name="scale"/> (R13): row tops, padding and the content height are the
+    /// whole-pixel ones divided by the scale; the offset stays unscaled.
+    /// </summary>
+    public static float ScrollToRow(int index, float currentOffset, float viewH, int count, float scale)
+    {
+        float s = UixPixel.SafeScale(scale);
+        UixPixelStack stack = RowStack(s);
+        float top = stack.Start(Math.Max(0, index)) / s;
+        return ScrollInto(index, top, top + stack.Size / s, stack.Origin / s, currentOffset, viewH, ContentHeight(count, s));
+    }
+
+    private static float ScrollInto(int index, float top, float bottom, float padding, float currentOffset, float viewH, float contentH)
+    {
         float max = Math.Max(0f, contentH - viewH);
         float offset = UixWorldsWindowLayout.Clamp(float.IsFinite(currentOffset) ? currentOffset : 0f, 0f, max);
         if (index < 0)
         {
             return offset;
         }
-        float top = ListPadding + index * (RowHeight + RowGap);
-        float bottom = top + RowHeight;
-        if (top - ListPadding < offset)
+        if (top - padding < offset)
         {
-            offset = top - ListPadding;
+            offset = top - padding;
         }
-        else if (bottom + ListPadding > offset + viewH)
+        else if (bottom + padding > offset + viewH)
         {
-            offset = bottom + ListPadding - viewH;
+            offset = bottom + padding - viewH;
         }
         return UixWorldsWindowLayout.Clamp(offset, 0f, max);
+    }
+
+    /// <summary>
+    /// The drawn rows as a device-px stack (STYLE-GUIDE R13, <see cref="UixPixel.Stack"/>), relative to the well's top before
+    /// scrolling: origin <c>R(ListPadding * s)</c>, row height <c>R(RowHeight * s)</c> and gap <c>R(RowGap * s)</c> each rounded
+    /// first, so every gap between two rows is the same whole number of pixels.
+    /// </summary>
+    public static UixPixelStack RowStack(float scale)
+    {
+        float s = UixPixel.SafeScale(scale);
+        return UixPixel.Stack(ListPadding * s, RowHeight, RowGap, s);
+    }
+
+    /// <summary>Device-px height of <paramref name="count"/> stacked rows plus the padding above and below (R13); 0 for none.</summary>
+    public static float ContentHeightPx(int count, float scale)
+    {
+        if (count <= 0)
+        {
+            return 0f;
+        }
+        UixPixelStack stack = RowStack(scale);
+        return 2f * stack.Origin + stack.Total(count);
+    }
+
+    /// <summary>The scroll range's content height in unscaled units: <see cref="ContentHeightPx"/> / scale.</summary>
+    public static float ContentHeight(int count, float scale) => ContentHeightPx(count, scale) / UixPixel.SafeScale(scale);
+
+    /// <summary>
+    /// <see cref="RowAt"/> on the device-px stack: the row at <paramref name="contentYPx"/> device px below the well content's top
+    /// (scroll applied), -1 in a gap, in the padding or outside.
+    /// </summary>
+    public static int RowAtPx(float contentYPx, int count, float scale)
+    {
+        if (count <= 0 || !float.IsFinite(contentYPx))
+        {
+            return -1;
+        }
+        UixPixelStack stack = RowStack(scale);
+        if (contentYPx < stack.Origin || stack.Pitch <= 0f)
+        {
+            return -1;
+        }
+        int i = (int)MathF.Floor((contentYPx - stack.Origin) / stack.Pitch);
+        if (i < 0 || i >= count)
+        {
+            return -1;
+        }
+        return contentYPx - stack.Start(i) < stack.Size ? i : -1;
     }
 }
 

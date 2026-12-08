@@ -97,7 +97,7 @@ public class UixLabel : UixElement
         theme ??= CurrentTheme;
         int wrap = width > 0 ? Math.Max(1, (int)Math.Floor(GuiElement.scaled(width))) : 0;
         UixTextMeasurement m = UixTextTexture.Measure(text, Font(theme, size, weight), wrap);
-        double scale = RuntimeEnv.GUIScale;
+        double scale = GuiScale;
         return (m.Width / scale, m.Height / scale);
     }
 

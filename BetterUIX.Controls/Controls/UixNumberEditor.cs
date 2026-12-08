@@ -163,7 +163,7 @@ public class UixNumberEditor : GuiElementNumberInput
             return;
         }
         UixTheme theme = runtime.Theme;
-        float scale = RuntimeEnv.GUIScale;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         int mouseX = api.Input.MouseX;
         int mouseY = api.Input.MouseY;
         bool focused = hasFocus;
@@ -243,7 +243,7 @@ public class UixNumberEditor : GuiElementNumberInput
         float opacity = v.Opacity * fieldOpacity;
         runtime.Shapes.Draw(new UixShapeStyle
         {
-            Rect = rect,
+            Rect = UixPixel.Snap(rect),
             Radii = radii,
             FillFrom = v.FillFrom,
             FillTo = v.FillTo,

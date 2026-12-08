@@ -334,7 +334,25 @@ public abstract class UixElement : GuiElement
     protected bool IsPointerOver(int x, int y)
         => !(inRender && UixOverlays.IsPointerCovered) && IsPositionInside(x, y) && !UixPopups.IsBlocked(this, x, y);
 
-    public override bool IsPositionInside(int posX, int posY) => visible && base.IsPositionInside(posX, posY);
+    /// <summary>
+    /// Inside the layout bounds, or inside the bounds shifted by the current visual's <see cref="UixVisual.OffsetY"/> (press,
+    /// hover lift): the hit area covers what is drawn (audit PX-10) and, as the union with the rest position, never flickers
+    /// at an edge while the offset animates.
+    /// </summary>
+    public override bool IsPositionInside(int posX, int posY)
+    {
+        if (!visible)
+        {
+            return false;
+        }
+        if (base.IsPositionInside(posX, posY))
+        {
+            return true;
+        }
+        float dy = visual is null ? 0f : visual.Value.OffsetPx(GuiScale);
+        return dy != 0f && posX >= Bounds.absX && posX < Bounds.absX + Bounds.OuterWidth
+            && posY >= Bounds.absY + dy && posY < Bounds.absY + dy + Bounds.OuterHeight;
+    }
 
     /// <summary>Hidden elements and presses inside another element's open popup are ignored.</summary>
     public override void OnMouseDown(ICoreClientAPI capi, MouseEvent args)

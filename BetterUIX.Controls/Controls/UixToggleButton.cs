@@ -61,11 +61,11 @@ public class UixToggleButton : GuiElementToggleButton
         try
         {
             UixTheme theme = UixRuntime.Current!.Theme;
-            float unit = (float)(RuntimeEnv.GUIScale * Scale);
+            float unit = (float)(UixPixel.SafeScale(RuntimeEnv.GUIScale) * Scale);
             UixRect iconRect = UixVanillaControlLayout.ToggleIconRect(BoundsRect(), unit);
             if (!string.IsNullOrEmpty(icon))
             {
-                iconTexture.Generate(icon, (int)Math.Round(iconRect.Width), (int)Math.Round(iconRect.Height));
+                iconTexture.Generate(icon, (int)UixPixel.RoundHalfUp(iconRect.Width), (int)UixPixel.RoundHalfUp(iconRect.Height));
             }
             else
             {
@@ -106,7 +106,7 @@ public class UixToggleButton : GuiElementToggleButton
     private void RenderThemed(UixRuntime runtime, float deltaTime)
     {
         UixTheme theme = runtime.Theme;
-        float scale = RuntimeEnv.GUIScale;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         UixRect rect = BoundsRect();
         bool hovered = Bounds.PointInside(api.Input.MouseX, api.Input.MouseY);
         // A momentary button (icon / action buttons) is On only while pressed: that is its pressed look. A toggleable one shows on / off.

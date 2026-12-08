@@ -142,7 +142,7 @@ public class UixSelect : UixPopupElement
         UixTheme theme = CurrentTheme;
         UixInputMetrics m = UixFormMetrics.Input(UixInputSize.Md, theme);
         CairoFont font = ValueFont(theme);
-        float available = (float)Bounds.OuterWidth - (2f * m.PaddingX + ChevronSpace(theme)) * RuntimeEnv.GUIScale;
+        float available = (float)Bounds.OuterWidth - (2f * m.PaddingX + ChevronSpace(theme)) * GuiScale;
         string text = selectedIndex >= 0 ? options[selectedIndex].Label : placeholder;
         valueText.Generate(UixTextFit.Truncate(text, available, s => UixTextTexture.Measure(s, font).Width), font);
     }

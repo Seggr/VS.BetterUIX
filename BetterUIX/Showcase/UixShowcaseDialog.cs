@@ -6,6 +6,7 @@ using BetterUIX.Controls.Theme;
 using BetterUIX.Showcase.Views;
 using Vintagestory.API.Client;
 using Vintagestory.API.Config;
+using BetterUIX.Controls.Rendering;
 
 namespace BetterUIX.Showcase;
 
@@ -298,7 +299,7 @@ public sealed class UixShowcaseDialog : GuiDialog
     /// <summary>Drags the window by an unscaled delta, keeping the title row reachable on screen.</summary>
     private void MoveBy(double dx, double dy)
     {
-        float scale = RuntimeEnv.GUIScale;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         double screenW = capi.Render.FrameWidth / scale;
         double screenH = capi.Render.FrameHeight / scale;
         double baseX = (screenW - Width) / 2;

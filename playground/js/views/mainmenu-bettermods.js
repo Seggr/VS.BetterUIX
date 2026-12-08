@@ -9,6 +9,7 @@ import { initWidgets } from '../widgets/index.js';
 import { applyOrnateCapShift, loadOrnatePalettes, ornateBtn, ornateShadowVars } from '../ornate.js';
 import * as I from '../interfaces.js';
 import { modsWindowRect } from '../mainmenu-mods-consts.js';
+import { centerUnscaled } from '../pixel.js';
 import {
   BM_BROWSER, BM_EDITOR, BM_MOCK, BM_POPUP, BM_STYLE, BM_TEXT, BROWSER_DEFAULT_SORT, BROWSER_SORTS, browserCountText, browserFilter,
   BROWSER_CLEAR_WIDTH, browserFacetLayout, browserLayout, browserPageCount, browserPageSize, browserPageText, browserSort, browserTocWidth, confirmButtons, confirmDialogWidth,
@@ -334,7 +335,7 @@ function editorWindow() {
   const note = !file.declared ? `<p class="uix-bmp-ed__notice">${icon('info', { size: 14 })}${esc(BM_TEXT.undeclaredNote)}</p>` : '';
   const innerW = width - E.scrollbarGutter - 6 - 20;
   const status = ed.status ? `<p class="uix-bmp-status" data-tone="${ed.tone}" data-uix-style="bettermods.status">${icon(ed.tone === 'success' ? 'check-circle' : ed.tone === 'danger' ? 'x-circle' : 'info', { size: 14 })}${esc(ed.status)}</p>` : `<p class="uix-bmp-status"></p>`;
-  return `<div class="uix-bmp-window uix-bmp-editor" data-uix-style="window" data-bmp-editor style="left:${(W - outerW) / 2}px;top:${(H - outerH) / 2}px;width:${outerW}px;height:${outerH}px;padding:${P.dialogPadding}px">`
+  return `<div class="uix-bmp-window uix-bmp-editor" data-uix-style="window" data-bmp-editor style="left:${centerUnscaled(W, outerW)}px;top:${centerUnscaled(H, outerH)}px;width:${outerW}px;height:${outerH}px;padding:${P.dialogPadding}px">`
     + `<div class="uix-bmp-header" data-uix-style="bettermods.header" style="height:${E.titleHeight}px"><b>${esc(BM_TEXT.editorTitlePrefix)}Carry Capacity</b>`
     + `<button type="button" class="uix-iface-titlebar__close uix-bmp-close" aria-label="Close (Escape = Cancel)" title="Close (Escape): Cancel, back to the Mods screen" data-bmp-btn="Cancel">${icon('x', { size: 14 })}</button></div>`
     + `<div class="uix-bmp-ed__top" style="margin-top:${E.titleGap}px">${fileRow}${note}</div>`

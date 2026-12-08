@@ -232,6 +232,71 @@ public class MainMenuPlaygroundJsSyncTests
         }
     }
 
+    /// <summary>Whitespace-normalised body (line comments stripped) of <c>export function {name}(...) { ... }</c> in <paramref name="file"/>.</summary>
+    private static string ModuleFunctionBody(string file, string name)
+    {
+        Match fn = Regex.Match(ReadModule(file), @"(?ms)^export\s+function\s+" + Regex.Escape(name) + @"\s*\([^)]*\)\s*\{(?<body>.*?)^\}");
+        Assert.True(fn.Success, $"playground/js/{file}: export function {name}(...) not found.");
+        return Regex.Replace(Regex.Replace(fn.Groups["body"].Value, @"//[^\n]*", ""), @"\s+", " ").Trim();
+    }
+
+    private static void AssertModuleContains(string file, string function, string body, params string[] statements)
+    {
+        foreach (string statement in statements)
+        {
+            Assert.True(body.Contains(statement, StringComparison.Ordinal),
+                $"playground/js/{file}: {function} no longer contains '{statement}'; body: {body}");
+        }
+    }
+
+    /// <summary>worldsWindowRect mirrors <see cref="UixWorldsWindowLayout.WindowRect"/> (wave 2): R9 floor centring, edges snapped.</summary>
+    [Fact]
+    public void WorldsWindowRect_JsPort_FloorCentresAndSnapsEdges()
+    {
+        string body = ModuleFunctionBody(WorldsJs, "worldsWindowRect");
+        AssertModuleContains(WorldsJs, "worldsWindowRect", body,
+            "const x = roundHalfUp(left + centerUnscaled(areaW, w));",
+            "const y = roundHalfUp(centerUnscaled(areaH, h));",
+            "return rect(x, y, roundHalfUp(left + centerUnscaled(areaW, w) + w) - x, roundHalfUp(centerUnscaled(areaH, h) + h) - y);");
+        Assert.DoesNotContain("(areaW - w) / 2", body);
+    }
+
+    /// <summary>
+    /// The R13 row-stack ports (worldsRowStack / worldsContentHeightPx / worldsContentHeight / worldsRowAtPx) mirror
+    /// <see cref="UixWorldsListLayout.RowStack"/>, <see cref="UixWorldsListLayout.ContentHeightPx"/>,
+    /// <see cref="UixWorldsListLayout.ContentHeight"/> and <see cref="UixWorldsListLayout.RowAtPx"/>.
+    /// </summary>
+    [Fact]
+    public void WorldsRowStack_JsPorts_MatchUixWorldsListLayout()
+    {
+        AssertModuleContains(WorldsJs, "worldsRowStack", ModuleFunctionBody(WorldsJs, "worldsRowStack"),
+            "const s = safeScale(scale);",
+            "return stack(WORLDS_LIST.listPadding * s, WORLDS_LIST.rowHeight, WORLDS_LIST.rowGap, s);");
+        AssertModuleContains(WorldsJs, "worldsContentHeightPx", ModuleFunctionBody(WorldsJs, "worldsContentHeightPx"),
+            "if (count <= 0) return 0;",
+            "return 2 * st.origin + stackTotal(st, count);");
+        AssertModuleContains(WorldsJs, "worldsRowAtPx", ModuleFunctionBody(WorldsJs, "worldsRowAtPx"),
+            "if (count <= 0 || !Number.isFinite(contentYPx)) return -1;",
+            "if (contentYPx < st.origin || st.pitch <= 0) return -1;",
+            "const i = Math.floor((contentYPx - st.origin) / st.pitch);",
+            "if (i < 0 || i >= count) return -1;",
+            "return contentYPx - stackStart(st, i) < st.size ? i : -1;");
+        Assert.Matches(@"(?m)^export\s+const\s+worldsContentHeight\s*=\s*\(count,\s*scale\)\s*=>\s*worldsContentHeightPx\(count,\s*scale\)\s*/\s*safeScale\(scale\);",
+            ReadModule(WorldsJs));
+    }
+
+    /// <summary>worldsRowsLayout mirrors <see cref="UixWorldsListLayout.Rows"/>: scale parameter (default 1), scaled content height and gate.</summary>
+    [Fact]
+    public void WorldsRowsLayout_JsPort_UsesScaledContentHeight()
+    {
+        Assert.Matches(@"(?m)^export\s+function\s+worldsRowsLayout\s*\(\s*count\s*,\s*listW\s*,\s*listH\s*,\s*scale\s*=\s*1\s*\)", ReadModule(WorldsJs));
+        AssertModuleContains(WorldsJs, "worldsRowsLayout", ModuleFunctionBody(WorldsJs, "worldsRowsLayout"),
+            "const content = worldsContentHeight(Math.max(0, count), scale);",
+            "const scrolls = content > listH;",
+            "const rowW = Math.max(0, listW - 2 * L.listPadding - (scrolls ? L.scrollGutter : 0));",
+            "return { rows, contentHeight: content, scrolls };");
+    }
+
     [Fact]
     public void WorldsJs_HasNoUnsyncedConstBlocks()
         => AssertNoUnsyncedBlocks(WorldsJs,
@@ -263,7 +328,7 @@ public class MainMenuPlaygroundJsSyncTests
     }
 
     [Fact]
-    public void ModsCard_MatchesUixModCardLayout() => AssertConstBlock(ModsJs, "MODS_CARD", typeof(UixModCardLayout), 17);
+    public void ModsCard_MatchesUixModCardLayout() => AssertConstBlock(ModsJs, "MODS_CARD", typeof(UixModCardLayout), 18);
 
     [Fact]
     public void ModsStyle_MatchesUixModsScreenStyles() => AssertConstBlock(ModsJs, "MODS_STYLE", typeof(UixModsScreenStyles), 8);
@@ -450,6 +515,39 @@ public class MainMenuPlaygroundJsSyncTests
 
     [Fact]
     public void PauseStyle_MatchesUixPauseMenuStyles() => AssertConstBlock(PauseJs, "PAUSE_STYLE", typeof(UixPauseMenuStyles), 5);
+
+    /// <summary>
+    /// pauseMenuLayout mirrors <see cref="UixPauseMenuLayout.Compute"/>'s R13 column (wave 2 review): every vertical metric rounded
+    /// first, avail floored, the shrink steps floored, the panel top rounded, the column accumulated from panel.y + padY.
+    /// </summary>
+    [Fact]
+    public void PauseMenuLayout_JsPort_UsesWholePixelPitch()
+    {
+        string body = ModuleFunctionBody(PauseJs, "pauseMenuLayout");
+        AssertModuleContains(PauseJs, "pauseMenuLayout", body,
+            "const R = roundHalfUp;",
+            "const padY = R(P.panelPaddingY * s);",
+            "const headingH = R(P.headingHeight * s);",
+            "const headingGap = R(P.headingGap * s);",
+            "const statusRowH = R(P.statusHeight * s);",
+            "const statusGap = R(P.statusGap * s);",
+            "const statusButtonsGap = R(P.statusButtonsGap * s);",
+            "const bh = R(P.buttonHeight * s);",
+            "const avail = Math.floor(Math.max(0, H - 2 * P.margin * s));",
+            "const statusH = statusLines > 0 ? statusLines * statusRowH + (statusLines - 1) * statusGap + statusButtonsGap : 0;",
+            "const fixed = 2 * padY + headingH + headingGap + statusH + n * bh;",
+            "let rowGap = R(P.buttonGap * s);",
+            "let groupGap = R(P.groupGap * s);",
+            "if (fixed + gaps() > avail) groupGap = Math.floor(Math.max(0, avail - fixed - Math.max(0, n - 1) * rowGap) / Math.max(1, breaks));",
+            "if (fixed + gaps() > avail) { groupGap = 0; rowGap = Math.max(R(P.minButtonGap * s), Math.floor((avail - fixed) / Math.max(1, n - 1))); }",
+            "const panelH = fixed + gaps();",
+            "const y = R(Math.max(P.margin * s, (H - panelH) / 2));",
+            "let cy = panel.y + padY;",
+            "cy += statusRowH + (i < statusLines - 1 ? statusGap : statusButtonsGap);",
+            "if (i > 0 && g !== groups[i - 1]) groupBreaks++;",
+            "return rect(x, cy + i * (bh + rowGap) + groupBreaks * groupGap, cw, bh);");
+        Assert.Matches(@"(?m)^import\s*\{[^}]*\broundHalfUp\b[^}]*\}\s*from\s*'\./pixel\.js'", ReadModule(PauseJs));
+    }
 
     [Fact]
     public void PauseJs_HasNoUnsyncedConstBlocks()

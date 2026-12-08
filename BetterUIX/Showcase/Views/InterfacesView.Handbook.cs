@@ -9,6 +9,7 @@ using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 using Vintagestory.GameContent;
+using BetterUIX.Controls.Rendering;
 
 namespace BetterUIX.Showcase.Views;
 
@@ -124,7 +125,7 @@ public sealed partial class InterfacesView
         public void RenderListEntryTo(ICoreClientAPI api, float dt, double x, double y, double cellWidth, double cellHeight)
         {
             UixTheme theme = UixRuntime.Current?.Theme ?? UixDefaultTheme.Dark;
-            float s = RuntimeEnv.GUIScale;
+            float s = UixPixel.SafeScale(RuntimeEnv.GUIScale);
             if (label is null)
             {
                 label = new UixTextTexture(capi);

@@ -28,9 +28,12 @@ internal static class LoadingDraw
     /// <summary>The <see cref="UixStyleRegistry"/> visual of <paramref name="className"/> for the menu theme (normal state).</summary>
     public static UixVisual Visual(string className) => UixStyleRegistry.Resolve(className, MainMenuHost.Theme).Normal;
 
-    /// <summary>Unscaled fixed bounds for a rect in render pixels (parent: the full-window composer bounds).</summary>
+    /// <summary>
+    /// Unscaled fixed bounds for a rect in render pixels (parent: the full-window composer bounds): the loading screens' one
+    /// rounded conversion (§9.4, PX-08), edges snapped to whole device px and divided by the scale.
+    /// </summary>
     public static ElementBounds Fixed(UixRect rect, float scale)
-        => ElementBounds.Fixed(rect.X / scale, rect.Y / scale, Math.Max(0f, rect.Width) / scale, Math.Max(0f, rect.Height) / scale);
+        => UixFixedBounds.OfScreen(rect with { Width = Math.Max(0f, rect.Width), Height = Math.Max(0f, rect.Height) }, scale);
 
     /// <summary>A vanilla font at <paramref name="size"/> (unscaled) in <paramref name="color"/>.</summary>
     public static CairoFont Font(CairoFont font, float size, UixColor color)

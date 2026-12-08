@@ -130,13 +130,21 @@ internal sealed class WorldsListElement : UixElement
     /// <summary>Scrolls the selected row fully into view.</summary>
     public void ScrollToSelected()
     {
-        UixWorldsRows layout = Layout();
-        offset = UixWorldsListLayout.ScrollToRow(Selected, offset, ViewHeight, layout.ContentHeight);
+        offset = UixWorldsListLayout.ScrollToRow(Selected, offset, ViewHeight, rows.Count, GuiScale);
     }
+
+    /// <summary>
+    /// Scroll range content height (unscaled) of the drawn rows: their device-px R13 stack / scale
+    /// (<see cref="UixWorldsListLayout.ContentHeight"/>), so the last row ends exactly at the bottom when scrolled down.
+    /// </summary>
+    private float ContentHeight => UixWorldsListLayout.ContentHeight(rows.Count, GuiScale);
+
+    /// <summary>The scroll offset in whole device px (R6: scroll offsets are rounded to device px).</summary>
+    private float OffsetPx(float scale) => UixPixel.RoundHalfUp(offset * scale);
 
     private float ViewHeight => (float)Bounds.fixedHeight;
 
-    private UixWorldsRows Layout() => UixWorldsListLayout.Rows(rows.Count, (float)Bounds.fixedWidth, ViewHeight);
+    private UixWorldsRows Layout() => UixWorldsListLayout.Rows(rows.Count, (float)Bounds.fixedWidth, ViewHeight, GuiScale);
 
     /// <summary>
     /// Left edge (screen pixels) of the rows' button column (row play / join button and pen), where the hover text must not reach so
@@ -155,7 +163,7 @@ internal sealed class WorldsListElement : UixElement
 
     private void ClampOffset()
     {
-        float max = Math.Max(0f, Layout().ContentHeight - ViewHeight);
+        float max = Math.Max(0f, ContentHeight - ViewHeight);
         offset = Math.Clamp(offset, 0f, max);
     }
 
@@ -222,11 +230,10 @@ internal sealed class WorldsListElement : UixElement
         if (draggingThumb)
         {
             UixRect rect = LayoutRect;
-            UixWorldsRows layout = Layout();
             float track = rect.Height - 2f * UixScrollView.EdgeInset * GuiScale;
-            float thumbH = ThumbHeight(rect, layout.ContentHeight);
+            float thumbH = ThumbHeight(rect, ContentHeight);
             float range = Math.Max(1f, track - thumbH);
-            float maxOffset = Math.Max(0f, layout.ContentHeight - ViewHeight);
+            float maxOffset = Math.Max(0f, ContentHeight - ViewHeight);
             offset = dragStartOffset + (args.Y - dragStartY) / range * maxOffset;
             ClampOffset();
             args.Handled = true;
@@ -273,7 +280,7 @@ internal sealed class WorldsListElement : UixElement
 
     public override void OnMouseWheel(ICoreClientAPI capi, MouseWheelEventArgs args)
     {
-        if (!IsPositionInside(capi.Input.MouseX, capi.Input.MouseY) || Layout().ContentHeight <= ViewHeight)
+        if (!IsPositionInside(capi.Input.MouseX, capi.Input.MouseY) || ContentHeight <= ViewHeight)
         {
             return;
         }
@@ -291,8 +298,9 @@ internal sealed class WorldsListElement : UixElement
         {
             return (-1, UixWorldsRowPart.Row);
         }
-        float contentY = (y - rect.Y) / scale + offset;
-        int row = UixWorldsListLayout.RowAt(contentY, rows.Count);
+        // The drawn rows' device-px stack (R13), the same geometry RenderElement draws.
+        float contentYPx = y - UixPixel.RoundHalfUp(rect.Y) + OffsetPx(scale);
+        int row = UixWorldsListLayout.RowAtPx(contentYPx, rows.Count, scale);
         if (row < 0)
         {
             return (-1, UixWorldsRowPart.Row);
@@ -305,7 +313,8 @@ internal sealed class WorldsListElement : UixElement
             return (-1, UixWorldsRowPart.Row);
         }
         WorldsRowModel model = rows[row];
-        UixWorldsRowPart part = UixWorldsListLayout.HitTest(r.Width, rx, contentY - r.Y, model.Editable);
+        float ry = (contentYPx - UixWorldsListLayout.RowStack(scale).Start(row)) / scale;
+        UixWorldsRowPart part = UixWorldsListLayout.HitTest(r.Width, rx, ry, model.Editable);
         if (part == UixWorldsRowPart.Play && !model.HasPlay)
         {
             part = UixWorldsRowPart.Row;
@@ -330,8 +339,8 @@ internal sealed class WorldsListElement : UixElement
         }
         float inset = UixScrollView.EdgeInset * scale;
         float track = rect.Height - 2f * inset;
-        float thumbH = ThumbHeight(rect, layout.ContentHeight);
-        float maxOffset = Math.Max(1f, layout.ContentHeight - ViewHeight);
+        float thumbH = ThumbHeight(rect, ContentHeight);
+        float maxOffset = Math.Max(1f, ContentHeight - ViewHeight);
         float y = rect.Y + inset + (track - thumbH) * Math.Clamp(offset / maxOffset, 0f, 1f);
         float w = UixScrollView.ThumbHoverWidth * scale;
         return new UixRect(rect.Right - inset - w, y, w, thumbH);
@@ -365,15 +374,18 @@ internal sealed class WorldsListElement : UixElement
         UixScissor.Push(api, rect.Inflate(-1f));
         try
         {
+            // R13: rows on the device-px stack (height and gap rounded each, pitch accumulated), scrolled by whole pixels.
+            UixPixelStack stack = UixWorldsListLayout.RowStack(scale);
+            float listTop = UixPixel.RoundHalfUp(rect.Y) - OffsetPx(scale);
             for (int i = 0; i < rows.Count; i++)
             {
                 UixRect r = layout.Rows[i];
-                float top = r.Y - offset;
-                if (top + r.Height < 0f || top > ViewHeight)
+                float top = listTop + stack.Start(i);
+                if (top + stack.Size < rect.Y || top > rect.Bottom)
                 {
                     continue;
                 }
-                var screen = new UixRect(rect.X + r.X * scale, rect.Y + top * scale, r.Width * scale, r.Height * scale);
+                var screen = new UixRect(rect.X + r.X * scale, top, r.Width * scale, stack.Size);
                 DrawRow(runtime, i, screen, r.Width, hoverRow == i ? hoverPart : (UixWorldsRowPart?)null, visual.Opacity);
             }
         }
@@ -422,7 +434,7 @@ internal sealed class WorldsListElement : UixElement
             UixVisual sel = UixStyleRegistry.Resolve(UixWorldsStyles.RowSelectedClass, theme).Normal;
             runtime.Shapes.Draw(new UixShapeStyle
             {
-                Rect = screen,
+                Rect = UixPixel.Snap(screen),
                 Radii = UixCornerRadii.All(sel.Radius * scale),
                 FillFrom = UixColor.Transparent,
                 FillTo = UixColor.Transparent,

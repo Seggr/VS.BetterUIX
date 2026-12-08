@@ -111,7 +111,7 @@ public class UixSystemDialogLayoutTests
         UixConfirmRemappingGeometry g = UixSystemDialogLayout.ConfirmRemapping(80f, 20f, 36f, 140f, 110f, 130f);
         AssertRect(new UixRect(10, 32, 500, 80), g.Text);
         AssertRect(new UixRect(10, 122, 25, 25), g.Switch);
-        AssertRect(new UixRect(45, 124.5f, 465, 20), g.SwitchLabel);
+        AssertRect(new UixRect(45, 124, 465, 20), g.SwitchLabel); // R9: 122 + floor((25 - 20) / 2)
         AssertRect(new UixRect(10, 163, 140, 36), g.Remind);
         AssertRect(new UixRect(262, 163, 110, 36), g.Ignore);
         AssertRect(new UixRect(380, 163, 130, 36), g.Apply);
@@ -123,12 +123,14 @@ public class UixSystemDialogLayoutTests
     public void ConfirmRemapping_TallLabel_SwitchCentred()
     {
         UixConfirmRemappingGeometry g = UixSystemDialogLayout.ConfirmRemapping(80f, 40f, 36f, 140f, 110f, 130f);
-        Assert.Equal(129.5f, g.Switch.Y, 3);
+        Assert.Equal(129f, g.Switch.Y, 3); // R9: 122 + floor((40 - 25) / 2)
         Assert.Equal(122f, g.SwitchLabel.Y, 3);
         Assert.Equal(178f, g.Remind.Y);
         Assert.Equal(178f, g.Ignore.Y);
         Assert.Equal(178f, g.Apply.Y);
-        Assert.Equal(g.Switch.CenterY, g.SwitchLabel.CenterY, 3);
+        // Floor centring (R9, UixPixel.CenterUnscaled): the odd leftover unit goes below the switch, so its centre sits 0.5 above
+        // the label's.
+        Assert.Equal(g.SwitchLabel.CenterY - 0.5f, g.Switch.CenterY, 3);
     }
 
     [Fact]
@@ -212,7 +214,7 @@ public class UixSystemDialogLayoutTests
     {
         UixDisconnectedGeometry g = UixSystemDialogLayout.Disconnected(40f, 20f);
         AssertRect(new UixRect(10, 10, 310, 40), g.Text);
-        AssertRect(new UixRect(337.5f, 10, 25, 25), g.Signal);
+        AssertRect(new UixRect(337, 10, 25, 25), g.Signal); // R9: 330 + floor((40 - 25) / 2)
         AssertRect(new UixRect(330, 39, 40, 20), g.Counter);
         Assert.Equal(380f, g.Width);
         Assert.Equal(69f, g.Height);
@@ -234,7 +236,9 @@ public class UixSystemDialogLayoutTests
         UixDisconnectedGeometry g = UixSystemDialogLayout.Disconnected(textHeight, lineHeight);
         AssertInside(g.Width, g.Height, P, new[] { g.Text, g.Signal, g.Counter });
         AssertNoOverlaps(g.Text, g.Signal, g.Counter);
-        Assert.Equal(g.Signal.CenterX, g.Counter.CenterX, 3);
+        // Floor centring (R9): the signal's left margin in the counter column is floor((40 - 25) / 2); the odd unit goes right.
+        Assert.Equal(g.Counter.X + UixPixel.CenterUnscaled(g.Counter.Width, g.Signal.Width), g.Signal.X, 3);
+        Assert.InRange(g.Counter.CenterX - g.Signal.CenterX, 0f, 0.5f);
     }
 
     // ---------- Signal bars ----------
@@ -265,10 +269,11 @@ public class UixSystemDialogLayoutTests
     [Fact]
     public void SignalBars_OffsetBox_Translated()
     {
-        UixRect[] bars = UixSystemDialogLayout.SignalBars(new UixRect(337.5f, 10, 25, 25));
-        AssertRect(new UixRect(338.5f, 28, 4, 6), bars[0]);
-        AssertRect(new UixRect(356.5f, 13, 4, 21), bars[3]);
-        var box = new UixRect(337.5f, 10, 25, 25);
+        // The Disconnected dialog's signal box (337, 10 after R9 floor centring).
+        UixRect[] bars = UixSystemDialogLayout.SignalBars(new UixRect(337f, 10, 25, 25));
+        AssertRect(new UixRect(338f, 28, 4, 6), bars[0]);
+        AssertRect(new UixRect(356f, 13, 4, 21), bars[3]);
+        var box = new UixRect(337f, 10, 25, 25);
         Assert.All(bars, b => Assert.True(box.Contains(b), $"{b} outside {box}"));
     }
 

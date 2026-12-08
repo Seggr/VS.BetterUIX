@@ -149,6 +149,140 @@ public class UixPauseMenuLayoutTests
         Assert.True(r.Panel.Bottom > 300f, "panel taller than the window, as in the JS port");
     }
 
+    // ---------- Compute: R13 stacked pitch on whole device px ----------
+
+    private static readonly int[] Groups6 = { 0, 0, 1, 1, 1, 2 };
+
+    /// <summary>
+    /// 1920 x 1080, groups [0, 0, 1, 1, 1, 2]: button height, row gap and group gap are each rounded first (R13), then accumulated.
+    /// 1 -> 44 / 10 / 14; 1.125 -> R(49.5) = 50 / R(11.25) = 11 / R(15.75) = 16; 1.25 -> 55 / R(12.5) = 13 / R(17.5) = 18;
+    /// 1.375 -> R(60.5) = 61 / R(13.75) = 14 / R(19.25) = 19.
+    /// </summary>
+    [Theory]
+    [InlineData(1f, 0, 44f, 10f, 14f)]
+    [InlineData(1.125f, 0, 50f, 11f, 16f)]
+    [InlineData(1.25f, 0, 55f, 13f, 18f)]
+    [InlineData(1.375f, 0, 61f, 14f, 19f)]
+    [InlineData(1.125f, 2, 50f, 11f, 16f)]
+    [InlineData(1.375f, 1, 61f, 14f, 19f)]
+    public void Compute_1920x1080_FractionalScale_EvenPitchWholePixels(float scale, int rows, float bh, float rowGap, float groupGap)
+    {
+        UixPauseMenuRects r = UixPauseMenuLayout.Compute(1920f, 1080f, scale, UixPauseMenuMode.Panel, rows, Groups6);
+        UixRect[] b = r.Buttons;
+        Assert.Equal(6, b.Length);
+        foreach (UixRect button in b)
+        {
+            Assert.Equal(bh, button.Height);
+            Assert.Equal(MathF.Floor(button.Y), button.Y);
+            Assert.Equal(b[0].X, button.X);
+            Assert.Equal(b[0].Width, button.Width);
+        }
+        // Within a group: the same whole-pixel pitch (height + row gap) everywhere.
+        Assert.Equal(bh + rowGap, b[1].Y - b[0].Y);
+        Assert.Equal(bh + rowGap, b[3].Y - b[2].Y);
+        Assert.Equal(bh + rowGap, b[4].Y - b[3].Y);
+        // Across a group break: the pitch plus one constant group gap.
+        Assert.Equal(bh + rowGap + groupGap, b[2].Y - b[1].Y);
+        Assert.Equal(bh + rowGap + groupGap, b[5].Y - b[4].Y);
+        // The column stays inside the panel.
+        Assert.True(b[0].Y >= r.Heading.Bottom, $"first button {b[0]} overlaps the heading {r.Heading}");
+        Assert.True(b[5].Bottom <= r.Panel.Bottom, $"last button {b[5]} below the panel {r.Panel}");
+    }
+
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(1.125f)]
+    [InlineData(1.25f)]
+    [InlineData(1.375f)]
+    [InlineData(1.5f)]
+    [InlineData(2f)]
+    public void Compute_ShortWindow_CompressedGaps_StillEvenPitch(float scale)
+    {
+        // Short enough (avail 440 * s - 48 * s) that the group gaps collapse and the row gap is shrunk (floored) to fit.
+        UixPauseMenuRects r = UixPauseMenuLayout.Compute(1280f, 440f * scale, scale, UixPauseMenuMode.Panel, 0, Groups6);
+        UixRect[] b = r.Buttons;
+        float pitch = b[1].Y - b[0].Y;
+        float groupStep = b[2].Y - b[1].Y;
+        Assert.Equal(MathF.Floor(pitch), pitch);
+        Assert.Equal(pitch, b[3].Y - b[2].Y);
+        Assert.Equal(pitch, b[4].Y - b[3].Y);
+        Assert.Equal(groupStep, b[5].Y - b[4].Y);
+        Assert.True(groupStep >= pitch);
+        Assert.All(b, x => Assert.Equal(b[0].Height, x.Height));
+        Assert.All(b, x => Assert.Equal(MathF.Floor(x.Y), x.Y));
+        Assert.Equal(UixPixel.RoundHalfUp(UixPauseMenuLayout.PanelPaddingY * scale), r.Panel.Bottom - b[5].Bottom);
+    }
+
+    /// <summary>
+    /// Exact R13 column at 1920 x 1080, groups [0, 0, 1, 1, 1, 2], no status. Every vertical metric rounded first
+    /// (pad / heading / heading gap / button / row gap / group gap): 1 -> 20/36/12/44/10/14, 1.125 -> 23/41/14/50/11/16,
+    /// 1.25 -> 25/45/15/55/13/18, 1.375 -> 28/50/17/61/14/19; panelH = 2 pad + heading + gap + 6 bh + 5 row + 2 group;
+    /// top = R((1080 - panelH) / 2); first button = top + pad + heading + gap.
+    /// </summary>
+    [Theory]
+    [InlineData(1f, 325f, 430f, 44f, new[] { 393f, 447f, 515f, 569f, 623f, 691f })]
+    [InlineData(1.125f, 296f, 488f, 50f, new[] { 374f, 435f, 512f, 573f, 634f, 711f })]
+    [InlineData(1.25f, 270f, 541f, 55f, new[] { 355f, 423f, 509f, 577f, 645f, 731f })]   // top R(269.5)
+    [InlineData(1.375f, 242f, 597f, 61f, new[] { 337f, 412f, 506f, 581f, 656f, 750f })]  // top R(241.5)
+    public void Compute_1920x1080_NoStatus_ExactColumn(float scale, float panelY, float panelH, float bh, float[] tops)
+    {
+        UixPauseMenuRects r = UixPauseMenuLayout.Compute(1920f, 1080f, scale, UixPauseMenuMode.Panel, 0, Groups6);
+        Assert.Equal(panelY, r.Panel.Y);
+        Assert.Equal(panelH, r.Panel.Height);
+        Assert.Equal(tops, r.Buttons.Select(b => b.Y).ToArray());
+        Assert.All(r.Buttons, b => Assert.Equal(bh, b.Height));
+    }
+
+    /// <summary>
+    /// 1.125, two status rows (row R(31.5) = 32, gap R(6.75) = 7, to buttons R(15.75) = 16): panelH 488 + 87 = 575,
+    /// top R(252.5) = 253, status at 253 + 23 + 41 + 14 = 331 and 370, buttons from 370 + 32 + 16 = 418.
+    /// </summary>
+    [Fact]
+    public void Compute_1920x1080_Scale1125_TwoStatus_ExactColumn()
+    {
+        UixPauseMenuRects r = UixPauseMenuLayout.Compute(1920f, 1080f, 1.125f, UixPauseMenuMode.Panel, 2, Groups6);
+        Assert.Equal(253f, r.Panel.Y);
+        Assert.Equal(575f, r.Panel.Height);
+        Assert.Equal(new[] { 331f, 370f }, r.Status.Select(s => s.Y).ToArray());
+        Assert.All(r.Status, s => Assert.Equal(32f, s.Height));
+        Assert.Equal(new[] { 418f, 479f, 556f, 617f, 678f, 755f }, r.Buttons.Select(b => b.Y).ToArray());
+    }
+
+    /// <summary>
+    /// Invariants at every scale and status count: panel top, heading, status rows and buttons on whole pixels; the column ends
+    /// exactly one rounded padding R(20 * s) above the panel's bottom edge; equal gaps within a group, one constant group step.
+    /// </summary>
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(1.125f)]
+    [InlineData(1.25f)]
+    [InlineData(1.375f)]
+    [InlineData(1.5f)]
+    [InlineData(1.75f)]
+    [InlineData(2f)]
+    public void Compute_ColumnEndsOnePaddingAboveThePanelBottom(float scale)
+    {
+        foreach ((float w, float h) in new[] { (1920f, 1080f), (1280f, 720f), (2560f, 1440f), (1366f, 768f) })
+        {
+            for (int rows = 0; rows <= 2; rows++)
+            {
+                UixPauseMenuRects r = UixPauseMenuLayout.Compute(w, h, scale, UixPauseMenuMode.Panel, rows, Groups6);
+                UixRect[] b = r.Buttons;
+                string what = $"{w}x{h} s{scale} rows {rows}";
+                Assert.True(r.Panel.Bottom - b[^1].Bottom == UixPixel.RoundHalfUp(UixPauseMenuLayout.PanelPaddingY * scale),
+                    $"{what}: panel bottom {r.Panel.Bottom} - last button bottom {b[^1].Bottom} != R(20 * s)");
+                foreach (UixRect e in new[] { r.Panel, r.Heading }.Concat(r.Status).Concat(b))
+                {
+                    Assert.True(e.Y == MathF.Floor(e.Y) && e.Height == MathF.Floor(e.Height), $"{what}: {e} not on whole pixels");
+                }
+                Assert.Equal(b[1].Y - b[0].Y, b[3].Y - b[2].Y);
+                Assert.Equal(b[3].Y - b[2].Y, b[4].Y - b[3].Y);
+                Assert.Equal(b[2].Y - b[1].Y, b[5].Y - b[4].Y);
+                Assert.Equal(r.Panel.Y + UixPixel.RoundHalfUp(UixPauseMenuLayout.PanelPaddingY * scale), r.Heading.Y);
+            }
+        }
+    }
+
     // ---------- Compute: guards ----------
 
     [Theory]
@@ -190,7 +324,8 @@ public class UixPauseMenuLayoutTests
     public void Compute_PanelCentred_ClampedToMargin(float w, float h, float s, int rows)
     {
         UixPauseMenuRects r = Compute(w, h, s, rows);
-        Near(Math.Max(UixPauseMenuLayout.Margin * s, (h - r.Panel.Height) / 2f), r.Panel.Y, "panel y");
+        // The panel top is on a whole pixel (R13): R(max(margin, (h - panelH) / 2)).
+        Near(UixPixel.RoundHalfUp(Math.Max(UixPauseMenuLayout.Margin * s, (h - r.Panel.Height) / 2f)), r.Panel.Y, "panel y");
     }
 
     [Fact]

@@ -151,7 +151,7 @@ public sealed class UixInlineBadge : IDisposable
         label.Render(rect.X + theme.Spacing.Get(2) * scale, rect.CenterY - label.Height * 0.5f, v.TextColor.MultiplyAlpha(opacity), z);
     }
 
-    private static float RuntimeEnvScale => Vintagestory.API.Config.RuntimeEnv.GUIScale;
+    private static float RuntimeEnvScale => UixPixel.SafeScale(Vintagestory.API.Config.RuntimeEnv.GUIScale);
 
     public void Dispose() => label.Dispose();
 }

@@ -41,7 +41,7 @@ internal readonly record struct TextDialogOrigin(double X, double Y, string Suff
     /// <summary>The dialog itself: no offset, vanilla keys unchanged.</summary>
     public static TextDialogOrigin Dialog { get; } = new(0, 0, "");
 
-    public ElementBounds Bounds(UixRect rect) => ElementBounds.Fixed(X + rect.X, Y + rect.Y, rect.Width, rect.Height);
+    public ElementBounds Bounds(UixRect rect) => UixFixedBounds.Of(X, Y, rect); // whole units (R9)
 
     public string Key(string key) => key + Suffix;
 }
@@ -266,7 +266,7 @@ internal static class UixTextDialogs
             {
                 var config = (TextAreaConfig)TextInputConfigField!.GetValue(dialog)!;
                 GuiElementTextArea area = composer.GetTextArea(TextKey);
-                area.SetMaxHeight((int)(config.MaxHeight * RuntimeEnv.GUIScale));
+                area.SetMaxHeight((int)(config.MaxHeight * UixPixel.SafeScale(RuntimeEnv.GUIScale)));
                 if (dialog.IsOpened())
                 {
                     composer.FocusElement(area.TabIndex);

@@ -246,7 +246,7 @@ public static class UixCharacterCreationLayout
             PaneTop: paneTop,
             PaneHeight: paneHeight,
             Preview: preview,
-            ShowDressed: new UixRect(previewX + (PreviewWidth - ToggleWidth) * 0.5f, preview.Bottom + ToggleGap, ToggleWidth, ToggleHeight),
+            ShowDressed: new UixRect(previewX + UixPixel.CenterUnscaled(PreviewWidth, ToggleWidth), preview.Bottom + ToggleGap, ToggleWidth, ToggleHeight),
             Randomize: new UixRect(P, by, RandomizeWidth, ch),
             LastSelection: new UixRect(P + RandomizeWidth + ButtonGap, by, LastSelectionWidth, ch),
             ConfirmSkin: new UixRect(contentRight - ConfirmWidth, by, ConfirmWidth, ch),
@@ -283,7 +283,7 @@ public static class UixCharacterCreationLayout
             CostLine: cost,
             CostNote: note,
             Preview: preview,
-            ShowDressed: new UixRect(previewX + (PreviewWidth - ToggleWidth) * 0.5f, preview.Bottom + ToggleGap, ToggleWidth, ToggleHeight),
+            ShowDressed: new UixRect(previewX + UixPixel.CenterUnscaled(PreviewWidth, ToggleWidth), preview.Bottom + ToggleGap, ToggleWidth, ToggleHeight),
             Cancel: new UixRect(P, by, CancelWidth, ch),
             Confirm: new UixRect(contentRight - ConfirmWidth, by, ConfirmWidth, ch));
     }
@@ -303,7 +303,7 @@ public static class UixCharacterCreationLayout
     /// <summary>Splits an arrow picker row into the previous button, the select and the next button (square buttons of the control height).</summary>
     public static (UixRect Prev, UixRect Select, UixRect Next) PickerParts(UixRect control, float controlHeight)
     {
-        float ch = Math.Min(Size(controlHeight), Math.Max(0f, (control.Width - 2f * PickerArrowGap) * 0.5f));
+        float ch = Math.Min(Size(controlHeight), Math.Max(0f, MathF.Floor((control.Width - 2f * PickerArrowGap) * 0.5f)));
         return (
             new UixRect(control.X, control.Y, ch, ch),
             new UixRect(control.X + ch + PickerArrowGap, control.Y, Math.Max(0f, control.Width - 2f * (ch + PickerArrowGap)), ch),

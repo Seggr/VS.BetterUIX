@@ -334,5 +334,5 @@ internal static class UixSettingsPanel
         }
     }
 
-    private static ElementBounds Bounds(UixRect r, double ox, double oy) => ElementBounds.Fixed(ox + r.X, oy + r.Y, r.Width, r.Height);
+    private static ElementBounds Bounds(UixRect r, double ox, double oy) => UixFixedBounds.Of(ox, oy, r); // whole units (R9)
 }

@@ -41,7 +41,7 @@ internal readonly record struct SystemDialogOrigin(double X, double Y, string Su
 {
     public static SystemDialogOrigin Dialog { get; } = new(0, 0, "", true);
 
-    public ElementBounds Bounds(UixRect rect) => ElementBounds.Fixed(X + rect.X, Y + rect.Y, rect.Width, rect.Height);
+    public ElementBounds Bounds(UixRect rect) => UixFixedBounds.Of(X, Y, rect); // whole units (R9)
 
     public string Key(string key) => key + Suffix;
 }
@@ -322,12 +322,13 @@ internal static class UixSystemDialogs
     private static void DrawSignal(Context ctx, ElementBounds bounds, UixTheme theme)
     {
         UixRect[] bars = UixSystemDialogLayout.SignalBars(new UixRect((float)bounds.drawX, (float)bounds.drawY, (float)bounds.InnerWidth, (float)bounds.InnerHeight));
-        double radius = Math.Max(0.5, RuntimeEnv.GUIScale);
+        double radius = UixPixel.SafeScale(RuntimeEnv.GUIScale); // 1 unit corner radius (a radius, not a line: R3 does not apply)
         for (int i = 0; i < bars.Length; i++)
         {
             UixColor color = i < UixSystemDialogLayout.SignalLitBars ? theme.Colors.Danger : theme.Colors.TextMuted.MultiplyAlpha(0.35f);
+            UixRect bar = UixPixel.Snap(bars[i]);
             ctx.NewPath();
-            UixCairo.RoundedRect(ctx, bars[i].X, bars[i].Y, bars[i].Width, bars[i].Height, radius);
+            UixCairo.RoundedRect(ctx, bar.X, bar.Y, bar.Width, bar.Height, radius);
             ctx.SetSourceRGBA(color.R, color.G, color.B, color.A);
             ctx.Fill();
         }

@@ -133,7 +133,7 @@ public static class UixChatLayout
         float label = NonNegative(labelWidth);
         float lane = NonNegative(chipLane) * s;
         float height = MathF.Min(ChipHeight * s, chrome.Height);
-        float y = chrome.Y + (chrome.Height - height) * 0.5f;
+        float y = chrome.Y + UixPixel.CenterUnscaled(chrome.Height, height);
         float right = chrome.Right - InputPaddingX * s;
         if (label <= 0f || lane <= 0f)
         {

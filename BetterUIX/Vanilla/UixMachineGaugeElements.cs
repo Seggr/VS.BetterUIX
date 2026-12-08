@@ -151,7 +151,7 @@ internal sealed class UixMachineSymbols : GuiElementCustomDraw
             return;
         }
         UixTheme theme = runtime.Theme;
-        float scale = RuntimeEnv.GUIScale;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         float ox = (float)Bounds.renderX;
         float oy = (float)Bounds.renderY;
         foreach (UixMachineGauge gauge in gauges)
@@ -339,7 +339,7 @@ internal sealed class UixLiquidMeter : GuiElementCustomDraw
             return;
         }
         UixTheme theme = runtime.Theme;
-        float scale = RuntimeEnv.GUIScale;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         var rect = new UixRect((float)Bounds.renderX, (float)Bounds.renderY, (float)Bounds.OuterWidth, (float)Bounds.OuterHeight);
         UixVisual well = UixFeedbackStyles.Panel(theme).Normal with { Radius = Radius(theme) };
         runtime.Shapes.Draw(well.ToShapeStyle(rect, theme, scale), 50f);
@@ -347,10 +347,11 @@ internal sealed class UixLiquidMeter : GuiElementCustomDraw
         base.RenderInteractiveElements(deltaTime);
         if (sampledLevel > 0.005f && sampledLevel < 0.995f)
         {
-            float lineHeight = Math.Max(1f, 1.5f * scale);
-            float inset = 2f * scale;
+            float lineHeight = UixPixel.Line(1.5f, scale);
+            float inset = UixPixel.RoundHalfUp(2f * scale);
             float y = rect.Y + UixMachineGauges.FillTop(sampledLevel, rect.Height);
-            var line = new UixRect(rect.X + inset, y - lineHeight / 2f, Math.Max(0f, rect.Width - 2 * inset), lineHeight);
+            UixRect box = UixPixel.Snap(rect);
+            var line = new UixRect(box.X + inset, UixPixel.Center(y, lineHeight), Math.Max(0f, box.Width - 2 * inset), lineHeight);
             runtime.Shapes.Draw(UixShapeStyle.Solid(line, theme.Colors.Text.MultiplyAlpha(0.35f), lineHeight / 2f), 50f);
         }
         UixVisual rim = new UixVisual

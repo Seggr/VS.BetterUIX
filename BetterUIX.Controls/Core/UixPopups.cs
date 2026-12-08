@@ -275,12 +275,29 @@ public static class UixScissor
             return;
         }
         ElementBounds top = render.ScissorStack.Peek();
-        int x = (int)UixPixel.RoundHalfUp(top.renderX);
-        int y = (int)UixPixel.RoundHalfUp(top.renderY);
-        int w = Math.Max(0, (int)UixPixel.RoundHalfUp(top.InnerWidth));
-        int h = Math.Max(0, (int)UixPixel.RoundHalfUp(top.InnerHeight));
+        // The same whole-pixel cover as PushScissor's RectBounds (floor / ceil of the edges), so both paths clip identically.
+        UixRect r = PixelCover(RectOf(top));
+        int x = (int)r.X;
+        int y = (int)r.Y;
+        int w = Math.Max(0, (int)r.Width);
+        int h = Math.Max(0, (int)r.Height);
         render.GlScissor(x, render.FrameHeight - y - h, w, h);
         render.GlScissorFlag(true);
+    }
+
+    /// <summary>
+    /// The whole-pixel clip rectangle covering <paramref name="rect"/> (render pixels): left / top floored, right / bottom
+    /// ceiled (deliberate, so a clip never cuts a partly covered pixel), the size the difference of those edges (R2), not a
+    /// separately rounded width. An empty (or negative, or NaN) width or height stays 0 instead of growing to a 1 px clip at a
+    /// fractional origin. Used by <see cref="Push"/> and <see cref="Reapply"/> alike.
+    /// </summary>
+    public static UixRect PixelCover(UixRect rect)
+    {
+        float left = MathF.Floor(rect.X);
+        float top = MathF.Floor(rect.Y);
+        float width = rect.Width > 0f ? MathF.Max(0f, MathF.Ceiling(rect.X + rect.Width) - left) : 0f;
+        float height = rect.Height > 0f ? MathF.Max(0f, MathF.Ceiling(rect.Y + rect.Height) - top) : 0f;
+        return new UixRect(left, top, width, height);
     }
 
     /// <summary>The rectangle a clip bounds covers in render pixels (what <c>PushScissor</c> reads: render position and inner size).</summary>
@@ -297,8 +314,7 @@ public static class UixScissor
 
         public RectBounds(UixRect rect)
         {
-            this.rect = new UixRect(
-                MathF.Floor(rect.X), MathF.Floor(rect.Y), MathF.Max(0f, MathF.Ceiling(rect.Width)), MathF.Max(0f, MathF.Ceiling(rect.Height)));
+            this.rect = PixelCover(rect);
         }
 
         public override double renderX => rect.X;

@@ -25,6 +25,7 @@ public class UixChatInput : GuiElementChatInput
     private readonly UixTextTexture chipLabel;
     private string? chipText;
     private UixTheme? chipTheme;
+    private float chipScale;
     private bool themed;
 
     /// <param name="capi">The client API.</param>
@@ -84,7 +85,7 @@ public class UixChatInput : GuiElementChatInput
     /// <summary>The chrome rectangle in render pixels.</summary>
     public UixRect ChromeRect()
     {
-        float s = RuntimeEnv.GUIScale;
+        float s = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         (float l, float t, float r, float b) = ChromeInsets;
         return new UixRect(
             (float)Bounds.renderX - l * s,
@@ -107,7 +108,7 @@ public class UixChatInput : GuiElementChatInput
         {
             UixTheme theme = runtime.Theme;
             float alpha = AlphaSource is { } source ? Math.Clamp(source(), 0f, 1f) : 1f;
-            float scale = RuntimeEnv.GUIScale;
+            float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
             UixInteractionState state = !enabled ? UixInteractionState.Disabled : focused ? UixInteractionState.Active : UixInteractionState.Normal;
             UixVisual chrome = UixChatStyles.Fade(UixStyleRegistry.Resolve(UixChatStyles.InputClass, theme).Resolve(state), alpha);
             UixRect chromeRect = ChromeRect();
@@ -164,7 +165,7 @@ public class UixChatInput : GuiElementChatInput
         {
             return base.IsPositionInside(posX, posY);
         }
-        float s = RuntimeEnv.GUIScale;
+        float s = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         (float l, float t, float r, float b) = ChromeInsets;
         double x = Bounds.absX - l * s;
         double y = Bounds.absY - t * s;
@@ -178,10 +179,12 @@ public class UixChatInput : GuiElementChatInput
         {
             return;
         }
-        if (!string.Equals(text, chipText, StringComparison.Ordinal) || !ReferenceEquals(theme, chipTheme))
+        // Keyed on the GUI scale too: the text texture is rasterised at the current scale.
+        if (!string.Equals(text, chipText, StringComparison.Ordinal) || !ReferenceEquals(theme, chipTheme) || chipScale != scale)
         {
             chipText = text;
             chipTheme = theme;
+            chipScale = scale;
             chipLabel.Generate(text, ChipFont);
         }
         if (chipLabel.IsEmpty)

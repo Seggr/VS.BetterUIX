@@ -157,7 +157,7 @@ public sealed class UixMenuPanel : IDisposable
         UixTypography t = theme.Typography;
         CairoFont labelFont = UixFonts.Create(t, t.Sizes.Sm, t.BodyWeight);
         CairoFont smallFont = UixFonts.Create(t, t.Sizes.Xs, t.BodyWeight);
-        float scale = RuntimeEnv.GUIScale;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
 
         check.Generate(UixIcon.Check, UixMenuMetrics.IconSize, strokeWidth: 2.0);
         foreach (UixIcon icon in items.Where(i => i.Icon.HasValue).Select(i => i.Icon!.Value).Distinct())
@@ -221,7 +221,7 @@ public sealed class UixMenuPanel : IDisposable
         {
             return -1;
         }
-        float scale = RuntimeEnv.GUIScale;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         return UixMenuLayout.IndexAt(tops, heights, (y - rect.Y) / scale + scrollOffset);
     }
 
@@ -244,7 +244,7 @@ public sealed class UixMenuPanel : IDisposable
             return;
         }
         UixTheme theme = runtime.Theme;
-        float unit = RuntimeEnv.GUIScale * animScale;
+        float unit = UixPixel.SafeScale(RuntimeEnv.GUIScale) * animScale;
 
         runtime.Shapes.Draw((box with { Opacity = box.Opacity * opacity }).ToShapeStyle(rect, theme, unit, animScale), z);
 
@@ -267,11 +267,11 @@ public sealed class UixMenuPanel : IDisposable
         }
         if (scrolls)
         {
-            DrawScrollbar(runtime, rect, unit, opacity, z);
+            DrawScrollbar(runtime, rect, unit, animScale, opacity, z);
         }
     }
 
-    private void DrawScrollbar(UixRuntime runtime, UixRect rect, float unit, float opacity, float z)
+    private void DrawScrollbar(UixRuntime runtime, UixRect rect, float unit, float animScale, float opacity, float z)
     {
         UixTheme theme = runtime.Theme;
         float inset = UixMenuMetrics.Inset(theme);
@@ -280,7 +280,7 @@ public sealed class UixMenuPanel : IDisposable
         float start = UixScrollLogic.ThumbStart(scrollOffset, FullHeight, Height, track, thumb);
         float w = UixMenuMetrics.ScrollbarWidth * unit;
         var r = new UixRect(rect.Right - (UixMenuMetrics.Border + 2f) * unit - w, rect.Y + (inset + start) * unit, w, thumb * unit);
-        runtime.Shapes.Draw(UixShapeStyle.Solid(r, theme.Colors.Border, w * 0.5f) with { Opacity = opacity }, z);
+        runtime.Shapes.Draw(UixShapeStyle.Solid(r, theme.Colors.Border, w * 0.5f, animScale) with { Opacity = opacity }, z);
     }
 
     private void RenderRows(UixRuntime runtime, UixRect rect, float animScale, float opacity, float z, float deltaTime, float ringStrength, float unit)
@@ -307,7 +307,7 @@ public sealed class UixMenuPanel : IDisposable
                 {
                     float border = UixMenuMetrics.Border * unit;
                     var line = new UixRect(rect.X + border, top + UixMenuMetrics.SeparatorMargin(theme) * unit, rect.Width - 2f * border, UixPixel.Line(1f, unit));
-                    runtime.Shapes.Draw(UixShapeStyle.Solid(line, c.Border, 0f) with { Opacity = opacity }, z);
+                    runtime.Shapes.Draw(UixShapeStyle.Solid(line, c.Border, 0f, animScale) with { Opacity = opacity }, z);
                     continue;
                 }
                 case UixMenuItemKind.Header:
@@ -325,14 +325,16 @@ public sealed class UixMenuPanel : IDisposable
             if (hl > 0.001f)
             {
                 runtime.Shapes.Draw(
-                    UixShapeStyle.Solid(row, UixSelectionStyles.ItemHighlight(c, item.Danger).MultiplyAlpha(hl), theme.Radii.Sm * unit)
+                    UixShapeStyle.Solid(row, UixSelectionStyles.ItemHighlight(c, item.Danger).MultiplyAlpha(hl), theme.Radii.Sm * unit, animScale)
                         with { Opacity = rowOpacity }, z);
             }
             if (i == ActiveIndex && ringStrength > 0.001f)
             {
                 float d = 2f * UixFocusRing.Offset * unit;
                 var inner = new UixRect(row.X + d, row.Y + d, row.Width - 2f * d, row.Height - 2f * d);
-                runtime.Shapes.Draw(UixFocusRing.Build(inner, Math.Max(0f, theme.Radii.Sm - 2f * UixFocusRing.Offset), c.FocusRing, unit, ringStrength * opacity), z);
+                // The panel may be scale-animating (open .96 -> 1): the ring snaps only at rest (R7).
+                runtime.Shapes.Draw(UixFocusRing.Build(inner, Math.Max(0f, theme.Radii.Sm - 2f * UixFocusRing.Offset), c.FocusRing, unit,
+                    ringStrength * opacity, animScale), z);
             }
 
             float cy = row.CenterY;

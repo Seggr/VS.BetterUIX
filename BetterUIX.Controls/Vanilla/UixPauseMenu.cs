@@ -158,48 +158,60 @@ public static class UixPauseMenuLayout
         float sideRoom = Math.Max(0f, w - 2f * Margin * s);
         float cw = Math.Min(ContentWidth * s, Math.Max(0f, sideRoom - 2f * PanelPaddingX * s));
         float padX = PanelPaddingX * s;
-        float padY = PanelPaddingY * s;
-        float avail = Math.Max(0f, h - 2f * Margin * s);
 
-        float statusH = rows > 0 ? rows * StatusHeight * s + (rows - 1) * StatusGap * s + StatusButtonsGap * s : 0f;
-        float fixedH = 2f * padY + HeadingHeight * s + HeadingGap * s + statusH + n * ButtonHeight * s;
-        float rowGap = ButtonGap * s;
-        float groupGap = GroupGap * s;
+        // The column is laid out in whole device px (R13): every vertical size and gap is rounded first, then accumulated, so
+        // the buttons (and the status rows) have equal gaps, the fit check sees the heights actually drawn, and the column ends
+        // exactly one padding above the panel's bottom edge at every scale.
+        static float R(float v) => UixPixel.RoundHalfUp(v);
+        float padY = R(PanelPaddingY * s);
+        float headingH = R(HeadingHeight * s);
+        float headingGap = R(HeadingGap * s);
+        float statusRowH = R(StatusHeight * s);
+        float statusGap = R(StatusGap * s);
+        float statusButtonsGap = R(StatusButtonsGap * s);
+        float bh = R(ButtonHeight * s);
+        float avail = MathF.Floor(Math.Max(0f, h - 2f * Margin * s));
+
+        float statusH = rows > 0 ? rows * statusRowH + (rows - 1) * statusGap + statusButtonsGap : 0f;
+        float fixedH = 2f * padY + headingH + headingGap + statusH + n * bh;
+        float rowGap = R(ButtonGap * s);
+        float groupGap = R(GroupGap * s);
         float Gaps() => Math.Max(0, n - 1) * rowGap + breaks * groupGap;
+        // Height policy: group gaps shrink first, then row gaps (down to MinButtonGap); floored so the rounded column fits.
         if (fixedH + Gaps() > avail)
         {
-            groupGap = Math.Max(0f, avail - fixedH - Math.Max(0, n - 1) * rowGap) / Math.Max(1, breaks);
+            groupGap = MathF.Floor(Math.Max(0f, avail - fixedH - Math.Max(0, n - 1) * rowGap) / Math.Max(1, breaks));
         }
         if (fixedH + Gaps() > avail)
         {
             groupGap = 0f;
-            rowGap = Math.Max(MinButtonGap * s, (avail - fixedH) / Math.Max(1, n - 1));
+            rowGap = Math.Max(R(MinButtonGap * s), MathF.Floor((avail - fixedH) / Math.Max(1, n - 1)));
         }
         float panelH = fixedH + Gaps();
 
-        // The panel is centred vertically in the window; it starts at the margin when it does not fit.
-        float y = Math.Max(Margin * s, (h - panelH) / 2f);
+        // The panel is centred vertically in the window (top on a whole pixel); it starts at the margin when it does not fit.
+        float y = R(Math.Max(Margin * s, (h - panelH) / 2f));
         float pw = cw + 2f * padX;
         var panel = new UixRect((w - pw) / 2f, y, pw, panelH);
         float x = panel.X + padX;
         float cy = panel.Y + padY;
-        var heading = new UixRect(x, cy, cw, HeadingHeight * s);
-        cy += HeadingHeight * s + HeadingGap * s;
+        var heading = new UixRect(x, cy, cw, headingH);
+        cy += headingH + headingGap;
         var status = new UixRect[rows];
         for (int i = 0; i < rows; i++)
         {
-            status[i] = new UixRect(x, cy, cw, StatusHeight * s);
-            cy += StatusHeight * s + (i < rows - 1 ? StatusGap * s : StatusButtonsGap * s);
+            status[i] = new UixRect(x, cy, cw, statusRowH);
+            cy += statusRowH + (i < rows - 1 ? statusGap : statusButtonsGap);
         }
         var buttons = new UixRect[n];
+        int groupBreaks = 0;
         for (int i = 0; i < n; i++)
         {
-            if (i > 0)
+            if (i > 0 && groups[i] != groups[i - 1])
             {
-                cy += rowGap + (groups[i] != groups[i - 1] ? groupGap : 0f);
+                groupBreaks++;
             }
-            buttons[i] = new UixRect(x, cy, cw, ButtonHeight * s);
-            cy += ButtonHeight * s;
+            buttons[i] = new UixRect(x, cy + i * (bh + rowGap) + groupBreaks * groupGap, cw, bh);
         }
         return new UixPauseMenuRects(new UixRect(0f, 0f, w, h), panel, heading, status, buttons, mode != UixPauseMenuMode.Panel);
     }

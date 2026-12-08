@@ -133,6 +133,89 @@ public class UixModsScreenLayoutTests
 
 public class UixModCardLayoutTests
 {
+    /// <summary>
+    /// SC-03: the switched-off card's dim inset is <see cref="UixModCardLayout.DimInset"/> (2 units) in whole device px,
+    /// R(2 * s): 1 -> 2, 1.125 -> R(2.25) = 2, 1.25 -> R(2.5) = 3, 1.375 -> R(2.75) = 3, 1.5 -> 3, 2 -> 4; an unusable scale is 1.
+    /// </summary>
+    [Theory]
+    [InlineData(1d, 2f)]
+    [InlineData(1.125d, 2f)]
+    [InlineData(1.25d, 3f)]
+    [InlineData(1.375d, 3f)]
+    [InlineData(1.5d, 3f)]
+    [InlineData(2d, 4f)]
+    [InlineData(0d, 2f)]
+    [InlineData(-1d, 2f)]
+    [InlineData(double.NaN, 2f)]
+    public void DimInsetPx_RoundedPerScale(double scale, float expectedPx)
+    {
+        Assert.Equal(2d, UixModCardLayout.DimInset);
+        Assert.Equal(expectedPx, UixModCardLayout.DimInsetPx(scale));
+    }
+
+    /// <summary>
+    /// DimRect(100, 50, 300, 73, split 260): card (100, 50, 300, 73); inset 2 at 1 / 1.125 gives (102, 52, 360 - 102, 73 - 4),
+    /// inset 3 at 1.25 / 1.375 gives (103, 53, 360 - 103, 73 - 6).
+    /// </summary>
+    [Theory]
+    [InlineData(1d, 102f, 52f, 258f, 69f)]
+    [InlineData(1.125d, 102f, 52f, 258f, 69f)]
+    [InlineData(1.25d, 103f, 53f, 257f, 67f)]
+    [InlineData(1.375d, 103f, 53f, 257f, 67f)]
+    public void DimRect_ExactPerScale(double scale, float x, float y, float w, float h)
+    {
+        Assert.Equal(new UixRect(x, y, w, h), UixModCardLayout.DimRect(100f, 50f, 300f, 73f, 260f, scale));
+    }
+
+    [Fact]
+    public void DimRect_FractionalCard_EdgesSnappedSplitRounded()
+    {
+        // Card (100.4, 50.6, 300.2, 72.7) snaps to left 100, top 51, bottom R(123.3) = 123 (height 72); split right R(359.9) = 360;
+        // inset 3 at 1.25: (103, 54, 360 - 103, 72 - 6).
+        Assert.Equal(new UixRect(103f, 54f, 257f, 66f), UixModCardLayout.DimRect(100.4f, 50.6f, 300.2f, 72.7f, 259.5f, 1.25));
+    }
+
+    [Theory]
+    [InlineData(1f, 73f)]   // split left of the inset: width 0
+    [InlineData(260f, 3f)]  // card shorter than both insets: height 0
+    public void DimRect_NeverNegative(float split, float outerH)
+    {
+        UixRect r = UixModCardLayout.DimRect(100f, 50f, 300f, outerH, split, 1d);
+        Assert.True(r.Width >= 0f && r.Height >= 0f, $"{r}");
+    }
+
+    [Theory]
+    [InlineData(1d)]
+    [InlineData(1.125d)]
+    [InlineData(1.25d)]
+    [InlineData(1.375d)]
+    [InlineData(1.5d)]
+    [InlineData(2d)]
+    public void DimRect_WholePixelsInsideTheCard(double scale)
+    {
+        UixRect r = UixModCardLayout.DimRect(100f, 50f, 300.4f, 73.6f, 259.7f, scale);
+        UixRect card = UixPixel.Snap(new UixRect(100f, 50f, 300.4f, 73.6f));
+        foreach (float v in new[] { r.X, r.Y, r.Width, r.Height })
+        {
+            Assert.Equal(MathF.Floor(v), v);
+        }
+        float inset = UixModCardLayout.DimInsetPx(scale);
+        Assert.Equal(card.X + inset, r.X);
+        Assert.Equal(card.Y + inset, r.Y);
+        Assert.Equal(card.Bottom - inset, r.Bottom);
+        Assert.True(r.Right <= card.Right);
+    }
+
+    [Fact]
+    public void ModsCardPatch_DrawsTheDimOverlayThroughDimRect()
+    {
+        string root = BetterUIX.Tests.Theme.MainMenuPlaygroundJsSyncTests.FindRepoRoot();
+        string path = System.IO.Path.Combine(root, "BetterUIX", "Vanilla", "MainMenu", "ModsScreen", "ModsCardPatch.cs");
+        Assert.True(System.IO.File.Exists(path), $"Missing {path}");
+        string src = System.Text.RegularExpressions.Regex.Replace(System.IO.File.ReadAllText(path), @"\s+", "");
+        Assert.Contains("UixModCardLayout.DimRect(", src);
+    }
+
     [Theory]
     [InlineData(1d, 94d)]
     [InlineData(2d, 89d)]

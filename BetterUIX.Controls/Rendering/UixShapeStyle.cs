@@ -145,13 +145,31 @@ public readonly record struct UixShapeStyle
     /// <summary>Default <see cref="VignetteRange"/>: like a radial vignette that is clear inside 35% of the radius.</summary>
     public const float DefaultVignetteRange = 0.65f;
 
-    public static UixShapeStyle Solid(UixRect rect, UixColor fill, float radius) => new()
+    /// <summary>
+    /// A solid fill over <paramref name="rect"/> (render pixels), edge-snapped to whole device pixels (STYLE-GUIDE §8.1 R2,
+    /// R4): every divider, accent bar and hover fill built here lands on whole pixels. Whole-pixel rects come back unchanged.
+    /// Use the <c>animScale</c> overload for a shape drawn under a scale animation (R7).
+    /// </summary>
+    public static UixShapeStyle Solid(UixRect rect, UixColor fill, float radius) => Solid(rect, fill, radius, 1f);
+
+    /// <summary>
+    /// <see cref="Solid(UixRect, UixColor, float)"/> for a shape drawn under a scale animation (<paramref name="animScale"/>,
+    /// 1 at rest; e.g. a popover opening from 0.96, a slider halo growing): snapped only at rest (R7).
+    /// </summary>
+    public static UixShapeStyle Solid(UixRect rect, UixColor fill, float radius, float animScale) => new()
     {
-        Rect = rect,
+        Rect = UixPixel.Snap(rect, animScale),
         Radii = UixCornerRadii.All(radius),
         FillFrom = fill,
         FillTo = fill,
     };
+
+    /// <summary>
+    /// This style with its <see cref="Rect"/> edge-snapped (R2; only at rest for <paramref name="animScale"/> != 1, R7). For
+    /// shapes built with an object initialiser instead of <see cref="Solid(UixRect, UixColor, float)"/> or
+    /// <c>UixVisual.ToShapeStyle</c>.
+    /// </summary>
+    public UixShapeStyle Snapped(float animScale = 1f) => this with { Rect = UixPixel.Snap(Rect, animScale) };
 
     /// <summary>True when nothing would be visible (fully transparent fill, border and shadow, or zero opacity).</summary>
     public bool IsInvisible =>

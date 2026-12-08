@@ -329,4 +329,58 @@ public class UixVisualTests
         Assert.Equal(UixPixel.Line(UixFocusRing.Width, scale), ring.BorderWidth);
         Assert.True(IsWhole(ring.BorderWidth));
     }
+
+    // ---------- OffsetPx / Translate: whole device-px offsets (R1, audit PX-10) ----------
+
+    [Theory]
+    [InlineData(-2f, 1f, -2f)]
+    [InlineData(-2f, 1.125f, -2f)]  // R(-2.25)
+    [InlineData(-2f, 1.25f, -2f)]   // R(-2.5): half up toward +inf
+    [InlineData(-2f, 1.375f, -3f)]  // R(-2.75)
+    [InlineData(-2f, 1.5f, -3f)]
+    [InlineData(1f, 1.25f, 1f)]     // R(1.25)
+    [InlineData(1f, 1.375f, 1f)]    // R(1.375)
+    [InlineData(1f, 1.5f, 2f)]      // R(1.5)
+    [InlineData(-1f, 1.5f, -1f)]    // R(-1.5)
+    [InlineData(-1f, 1.375f, -1f)]  // R(-1.375)
+    [InlineData(0f, 1.375f, 0f)]
+    public void OffsetPx_RoundsHalfUpPerScale(float offsetY, float scale, float expected)
+    {
+        var v = new UixVisual { OffsetY = offsetY };
+        Assert.Equal(expected, v.OffsetPx(scale));
+        Assert.Equal(UixPixel.RoundHalfUp(offsetY * scale), v.OffsetPx(scale));
+    }
+
+    [Theory]
+    [MemberData(nameof(Scales))]
+    public void Translate_ShiftsByWholePixels(float scale)
+    {
+        var v = new UixVisual { OffsetY = -2f };
+        var rect = new UixRect(10f, 20f, 100f, 40f);
+        UixRect moved = v.Translate(rect, scale);
+        Assert.Equal(rect with { Y = rect.Y + v.OffsetPx(scale) }, moved);
+        Assert.True(IsWhole(moved.Y - rect.Y), $"offset {moved.Y - rect.Y} at scale {scale} is not whole");
+    }
+
+    [Theory]
+    [MemberData(nameof(Scales))]
+    public void FocusRing_Build_Animating_RectNotSnapped_WidthsWhole(float scale)
+    {
+        UixShapeStyle ring = UixFocusRing.Build(FractionalRect, 6f, UixColor.White, scale, 1f, 0.96f);
+        float grow = UixFocusRing.Grow(scale);
+        Assert.Equal(FractionalRect.Inflate(grow), ring.Rect);
+        Assert.Equal(UixPixel.Line(UixFocusRing.Width, scale), ring.BorderWidth);
+        Assert.True(IsWhole(grow) && IsWhole(ring.BorderWidth));
+        Assert.Equal(UixCornerRadii.All(6f * scale + grow), ring.Radii);
+    }
+
+    [Theory]
+    [MemberData(nameof(Scales))]
+    public void FocusRing_Build_AtRestOverload_EqualsFiveArgBuild(float scale)
+    {
+        UixShapeStyle five = UixFocusRing.Build(FractionalRect, 6f, UixColor.White, scale, 0.8f);
+        Assert.Equal(five, UixFocusRing.Build(FractionalRect, 6f, UixColor.White, scale, 0.8f, 1f));
+        Assert.Equal(five, UixFocusRing.Build(FractionalRect, 6f, UixColor.White, scale, 0.8f, 1.0004f));
+        AssertWholeRect(five.Rect);
+    }
 }

@@ -26,7 +26,7 @@ internal readonly record struct CreativeOrigin(double X, double Y, string Suffix
 {
     public static CreativeOrigin Dialog { get; } = new(0, 0, "", true);
 
-    public ElementBounds Bounds(UixRect rect) => ElementBounds.Fixed(X + rect.X, Y + rect.Y, rect.Width, rect.Height);
+    public ElementBounds Bounds(UixRect rect) => UixFixedBounds.Of(X, Y, rect); // whole units (R9)
 
     public string Key(string key) => key + Suffix;
 }
@@ -138,7 +138,7 @@ internal static class UixCreativeInventory
         int currentTab = CurrentTabField!.GetValue(dialog) is int t ? t : 0;
         GuiTab[] tabs = Tabs(capi, inventory, currentTab, out int selected);
         UixTabItem[] items = TabItems(tabs);
-        string navKey = string.Join('|', items.Select(i => i.Label)) + "|" + RuntimeEnv.GUIScale + "|"
+        string navKey = string.Join('|', items.Select(i => i.Label)) + "|" + UixPixel.SafeScale(RuntimeEnv.GUIScale) + "|"
             + System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(theme);
         if (state.NavWidthKey != navKey)
         {

@@ -92,7 +92,7 @@ public class UixScrollbar : GuiElementScrollbar
     {
         ArgumentNullException.ThrowIfNull(runtime);
         UixTheme theme = runtime.Theme;
-        UixLegacyScrollbarGeometry g = UixLegacyScrollbarLayout.Compute(inner, handlePosition, handleHeight, hover, compact, RuntimeEnv.GUIScale);
+        UixLegacyScrollbarGeometry g = UixLegacyScrollbarLayout.Compute(inner, handlePosition, handleHeight, hover, compact, UixPixel.SafeScale(RuntimeEnv.GUIScale));
         if (g.Width <= 0f)
         {
             return;

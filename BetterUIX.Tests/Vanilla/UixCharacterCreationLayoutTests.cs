@@ -76,7 +76,7 @@ public class UixCharacterCreationLayoutTests
     {
         UixCharacterCreationGeometry g = UixCharacterCreationLayout.Create(DefaultParts(), Ch, Lh, TabStrip);
         AssertRect(new UixRect(246, 83, 265, 446), g.Preview);
-        AssertRect(new UixRect(303.5f, 537, 150, 32), g.ShowDressed);
+        AssertRect(new UixRect(303, 537, 150, 32), g.ShowDressed); // R9: 246 + floor((265 - 150) / 2)
         AssertRect(new UixRect(10, 581, 120, 36), g.Randomize);
         AssertRect(new UixRect(138, 581, 140, 36), g.LastSelection);
         AssertRect(new UixRect(607, 581, 140, 36), g.ConfirmSkin);
@@ -186,7 +186,7 @@ public class UixCharacterCreationLayoutTests
         AssertRect(new UixRect(10, 310, 220, 20), g.CostLine);
         AssertRect(new UixRect(10, 332, 220, 30), g.CostNote);
         AssertRect(new UixRect(246, 32, 265, 348), g.Preview);
-        AssertRect(new UixRect(303.5f, 388, 150, 32), g.ShowDressed);
+        AssertRect(new UixRect(303, 388, 150, 32), g.ShowDressed); // R9: 246 + floor(57.5)
         AssertRect(new UixRect(10, 432, 110, 36), g.Cancel);
         AssertRect(new UixRect(371, 432, 140, 36), g.Confirm);
     }

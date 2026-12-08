@@ -81,14 +81,21 @@ internal sealed class ShowcaseEasingCurve : UixElement
         double h = Bounds.fixedHeight;
         frame = Bake(w, h, ctx =>
         {
-            ctx.LineWidth = 1 * s;
+            // Snapped outline (R2, R3, R5): whole-pixel edges, stroke path inset by half the rounded width.
+            double lw = UixPixel.Line(1f, (float)s);
+            double inset = UixPixel.StrokeInset(lw);
+            double left = UixPixel.RoundHalfUp(Pad * s);
+            double right = UixPixel.RoundHalfUp((w - Pad) * s);
+            double top = UixPixel.RoundHalfUp(Pad * s);
+            double bottom = UixPixel.RoundHalfUp((h - Pad) * s);
+            ctx.LineWidth = lw;
             ctx.SetDash(new[] { 2 * s, 3 * s }, 0);
-            ctx.Rectangle(Pad * s + 0.5, Pad * s + 0.5, (w - 2 * Pad) * s, (h - 2 * Pad) * s);
+            ctx.Rectangle(left + inset, top + inset, right - left - lw, bottom - top - lw);
             ctx.Stroke();
         });
         curve = Bake(w, h, ctx =>
         {
-            ctx.LineWidth = 2 * s;
+            ctx.LineWidth = UixPixel.Line(2f, (float)s);
             ctx.LineJoin = LineJoin.Round;
             ctx.LineCap = LineCap.Round;
             for (int i = 0; i <= 60; i++)

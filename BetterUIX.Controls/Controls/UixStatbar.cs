@@ -66,7 +66,7 @@ public static class UixStatbarRenderer
         ArgumentNullException.ThrowIfNull(runtime);
         ArgumentNullException.ThrowIfNull(ticks);
         UixTheme theme = runtime.Theme;
-        float scale = RuntimeEnv.GUIScale;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         float range = frame.Max - frame.Min;
         float valueFraction = UixStatbarLayout.Fraction(frame.Value, frame.Min, frame.Max);
         float? ghost = null;

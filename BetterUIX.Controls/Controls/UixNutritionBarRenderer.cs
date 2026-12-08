@@ -29,6 +29,7 @@ public sealed class UixNutritionBarRenderer : IDisposable
     private UixNutritionLevels tooltipLevels;
     private IReadOnlyList<string>? tooltipLabels;
     private UixTheme? tooltipTheme;
+    private float tooltipScale;
 
     /// <summary>The segment rects of the last <see cref="Draw"/> (index = <see cref="UixNutritionCategory"/>).</summary>
     public ReadOnlySpan<UixRect> Segments => segments;
@@ -87,12 +88,15 @@ public sealed class UixNutritionBarRenderer : IDisposable
 
         UixTheme theme = runtime.Theme;
         tooltip ??= new UixTextTexture(capi);
-        if (tooltip.IsEmpty || !levels.Equals(tooltipLevels) || !ReferenceEquals(labels, tooltipLabels) || !ReferenceEquals(theme, tooltipTheme))
+        // Keyed on the GUI scale too: the text texture is rasterised at the current scale.
+        if (tooltip.IsEmpty || !levels.Equals(tooltipLevels) || !ReferenceEquals(labels, tooltipLabels) || !ReferenceEquals(theme, tooltipTheme)
+            || tooltipScale != scale)
         {
             tooltip.Generate(TooltipText(levels, labels), UixFonts.Create(theme.Typography, theme.Typography.Sizes.Sm, theme.Typography.BodyWeight));
             tooltipLevels = levels;
             tooltipLabels = labels;
             tooltipTheme = theme;
+            tooltipScale = scale;
         }
         UixVisual bubbleVisual = UixStyleRegistry.Resolve(UixNutritionBarStyles.TooltipClass, theme).Normal;
         UixRect bubble = UixNutritionBarLayout.TooltipRect(mx, my, tooltip.Width, tooltip.Height, scale, capi.Render.FrameWidth, capi.Render.FrameHeight);

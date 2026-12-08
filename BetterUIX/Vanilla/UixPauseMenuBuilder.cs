@@ -132,7 +132,7 @@ internal static class UixPauseMenuBuilder
         }
 
         UixPauseMenuRects rects = UixPauseMenuLayout.Compute(w, h, scale, UixPauseMenuMode.Panel, totalRows, groups);
-        GuiComposer composer = capi.Gui.CreateCompo(PauseMenuPatch.HomeComposer, ElementBounds.Fixed(0, 0, w / scale, h / scale));
+        GuiComposer composer = capi.Gui.CreateCompo(PauseMenuPatch.HomeComposer, ScreenBounds(w, h, scale));
         AddBackdrop(capi, composer, rects.Scrim, rects.Panel, rects.Floating, scale);
         composer.AddInteractiveElement(new PauseText(capi, Bounds(rects.Heading, scale), UixPauseMenuStyles.HeadingClass, heading ?? "",
             UixPauseMenuLayout.HeadingFontSize, bold: true, center: true, wrap: false));
@@ -199,7 +199,7 @@ internal static class UixPauseMenuBuilder
         float w = capi.Render.FrameWidth;
         float h = capi.Render.FrameHeight;
         UixPauseConfirmRects rects = UixPauseConfirmLayout.Compute(w, h, scale, vanillaSwitch is not null);
-        GuiComposer composer = capi.Gui.CreateCompo(PauseMenuPatch.ConfirmComposer, ElementBounds.Fixed(0, 0, w / scale, h / scale));
+        GuiComposer composer = capi.Gui.CreateCompo(PauseMenuPatch.ConfirmComposer, ScreenBounds(w, h, scale));
         AddBackdrop(capi, composer, rects.Scrim, rects.Panel, false, scale);
         composer.AddInteractiveElement(new PauseText(capi, Bounds(rects.Title, scale), UixPauseMenuStyles.HeadingClass, texts[0],
             UixPauseConfirmLayout.TitleFontSize, bold: true, center: false, wrap: false));
@@ -207,13 +207,13 @@ internal static class UixPauseMenuBuilder
             string.IsNullOrEmpty(text) ? texts[1] : text, UixPauseConfirmLayout.BodyFontSize, bold: false, center: false, wrap: true));
         if (vanillaSwitch is not null)
         {
-            UixRect r = rects.SwitchRow;
-            double x = r.X / scale;
-            double y = r.Y / scale + (r.Height / scale - SwitchSize) / 2.0;
+            UixRect r = UixFixedBounds.FromScreen(rects.SwitchRow, scale); // edges on whole device px (§9.4, PX-08)
+            double x = r.X;
+            double y = r.Y + UixPixel.CenterUnscaled(r.Height, SwitchSize);
             composer.AddSwitch(_ => { }, ElementBounds.Fixed(x, y, SwitchSize, SwitchSize), SwitchKey, SwitchSize);
             double labelX = x + SwitchSize + SwitchLabelGap;
             composer.AddInteractiveElement(new PauseText(capi,
-                ElementBounds.Fixed(labelX, r.Y / scale, Math.Max(1.0, r.X / scale + r.Width / scale - labelX), r.Height / scale),
+                ElementBounds.Fixed(labelX, r.Y, Math.Max(1.0, r.Right - labelX), r.Height),
                 UixPauseMenuStyles.BodyClass, texts[2], UixPauseConfirmLayout.BodyFontSize, bold: false, center: false, wrap: false));
         }
         AddButton(capi, composer, buttons[0], Bounds(rects.Cancel, scale));
@@ -228,7 +228,11 @@ internal static class UixPauseMenuBuilder
 
     private static float Scale() => UixPixel.SafeScale(RuntimeEnv.GUIScale);
 
-    private static ElementBounds Bounds(UixRect r, float scale) => ElementBounds.Fixed(r.X / scale, r.Y / scale, r.Width / scale, r.Height / scale);
+    /// <summary>The one screen px -> <c>fixed*</c> conversion of the pause screens (§9.4, PX-08): edges snapped in device px, / scale.</summary>
+    private static ElementBounds Bounds(UixRect r, float scale) => UixFixedBounds.OfScreen(r, scale);
+
+    /// <summary>The full-screen composer root (the frame size is whole device px).</summary>
+    private static ElementBounds ScreenBounds(float w, float h, float scale) => Bounds(new UixRect(0f, 0f, w, h), scale);
 
     private static float YOf(GuiElement element) => (float)(element.Bounds.fixedY + element.Bounds.fixedOffsetY);
 
@@ -278,13 +282,14 @@ internal static class UixPauseMenuBuilder
         }
         bool lead = st.Tone != UixPauseStatusTone.Neutral;
         bool tip = st.Tip.Length > 0;
-        float boxW = rect.Width / scale;
-        float boxH = rect.Height / scale;
-        float textW = rows > 1 ? textAvail : Math.Min(textAvail, measured.Width / scale + TextSlack);
-        float textH = Math.Min(boxH, Math.Max(1f, measured.Height / scale));
+        UixRect unit = UixFixedBounds.FromScreen(rect, scale); // edges on whole device px (§9.4, PX-08)
+        float boxW = unit.Width;
+        float boxH = unit.Height;
+        float textW = rows > 1 ? textAvail : Math.Min(textAvail, MathF.Ceiling(measured.Width / scale) + TextSlack);
+        float textH = Math.Min(boxH, Math.Max(1f, MathF.Ceiling(measured.Height / scale)));
         float leadW = lead ? StatusIconSize + StatusIconGap : 0f;
         float tipW = tip ? StatusIconGap + InfoIconSize : 0f;
-        float start = Math.Max(StatusPadding, (boxW - (leadW + textW + tipW)) / 2f);
+        float start = Math.Max(StatusPadding, UixPixel.CenterUnscaled(boxW, leadW + textW + tipW));
         string styleClass = UixPauseMenuStyles.StatusClassFor(st.Tone);
         UixIcon? icon = st.Tone switch
         {
@@ -299,7 +304,7 @@ internal static class UixPauseMenuBuilder
         UixColor color = UixStyleRegistry.Resolve(styleClass, theme).Normal.TextColor;
         CairoFont font = UixFonts.Create(theme.Typography, UixPauseMenuLayout.StatusFontSize, theme.Typography.BodyWeight, color)
             .WithOrientation(rows > 1 ? EnumTextOrientation.Center : EnumTextOrientation.Left);
-        var bounds = ElementBounds.Fixed(rect.X / scale + start + leadW, rect.Y / scale + (boxH - textH) / 2f, textW, textH);
+        var bounds = ElementBounds.Fixed(unit.X + start + leadW, unit.Y + UixPixel.CenterUnscaled(boxH, textH), textW, textH);
         var richtext = new PauseStatusText(capi, VtmlUtil.Richtextify(capi, st.Vtml, font, st.OnLink), bounds,
             UixPauseMenuLayout.StatusFontSize, styleClass);
         composer.AddInteractiveElement(richtext, st.Key);

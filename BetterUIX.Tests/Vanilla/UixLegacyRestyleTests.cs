@@ -136,6 +136,53 @@ public class UixLegacyRestyleTests
         Assert.Equal(6f, g.Width);
     }
 
+    /// <summary>
+    /// Whole device px (R2, PX-11): width = R(thumb * s), x = R(inner.X + (inner.W - width) / 2). Rest thumb 6 / hover 8
+    /// (compact 4 / 6). E.g. 1.125: R(6.75) = 7, x = R(100 + 6.5) = 107; 1.25: R(7.5) = 8, x = 106; 1.375: R(8.25) = 8, x = 106.
+    /// </summary>
+    [Theory]
+    [InlineData(1f, false, 0f, 100f, 20f, 6f, 107f)]
+    [InlineData(1.125f, false, 0f, 100f, 20f, 7f, 107f)]
+    [InlineData(1.25f, false, 0f, 100f, 20f, 8f, 106f)]
+    [InlineData(1.375f, false, 0f, 100f, 20f, 8f, 106f)]
+    [InlineData(1.375f, false, 0.5f, 100f, 20f, 10f, 105f)] // thumb 7 x 1.375 = 9.625
+    [InlineData(1.125f, true, 0f, 100f, 20f, 5f, 108f)]     // compact 4 x 1.125 = 4.5 -> 5, x = R(107.5) = 108
+    [InlineData(1.375f, true, 1f, 100f, 20f, 8f, 106f)]     // compact hover 6 x 1.375 = 8.25
+    [InlineData(1.125f, false, 0f, 100.3f, 20.4f, 7f, 107f)] // fractional inner: x = R(100.3 + 6.7)
+    [InlineData(1.25f, false, 0f, 100.2f, 20.4f, 8f, 106f)]  // x = R(100.2 + 6.2) = R(106.4)
+    public void Compute_FractionalScale_WholePixelTrack(float scale, bool compact, float hover, float innerX, float innerW, float width,
+        float x)
+    {
+        var inner = new UixRect(innerX, 50f, innerW, 200f);
+        UixLegacyScrollbarGeometry g = UixLegacyScrollbarLayout.Compute(inner, 30f, 40f, hover, compact, scale);
+        Assert.Equal(width, g.Width);
+        Assert.Equal(width, g.Track.Width);
+        Assert.Equal(x, g.Track.X);
+        Assert.Equal(g.Track.X, g.Thumb.X);
+        Assert.Equal(g.Track.Width, g.Thumb.Width);
+        Assert.Equal(MathF.Floor(g.Track.X), g.Track.X);
+        Assert.Equal(MathF.Floor(g.Track.Right), g.Track.Right);
+    }
+
+    /// <summary>
+    /// Capped by a fractional inner width, the width is floor(inner) (stays whole and inside): inner 3.4 at scale 4 (thumb 32)
+    /// gives 3 at x = R(5 + 0.2) = 5; inner 5.3 + 3.6 gives 3 at x = R(5.3 + 0.3) = 6.
+    /// </summary>
+    [Theory]
+    [InlineData(5f, 3.4f, 3f, 5f)]
+    [InlineData(5.3f, 3.6f, 3f, 6f)]
+    [InlineData(0f, 0.6f, 0f, 0f)]   // floor(0.6) = 0: no track instead of a sub-pixel one; x = R(0.3) = 0
+    [InlineData(2f, 9.9f, 9f, 2f)]   // floor(9.9) = 9 < R(8 * 4); x = R(2 + 0.45) = 2
+    public void Compute_FractionalInnerWidthCap_FlooredWidth(float innerX, float innerW, float width, float x)
+    {
+        UixLegacyScrollbarGeometry g = UixLegacyScrollbarLayout.Compute(new UixRect(innerX, 0f, innerW, 100f), 0f, 10f, 1f, false, 4f);
+        Assert.Equal(width, g.Width);
+        Assert.Equal(width, g.Track.Width);
+        Assert.Equal(x, g.Track.X);
+        Assert.Equal(g.Track.X, g.Thumb.X);
+        Assert.Equal(g.Width, g.Thumb.Width);
+    }
+
     [Fact]
     public void Compute_WidthCappedAtInnerWidth()
     {

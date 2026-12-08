@@ -255,8 +255,9 @@ internal static class UixCharacterStatsDrawer
         List<RowSpec> specs = Rows(extra, capi);
         UixCharacterStatsDrawerGeometry g = UixCharacterStatsDrawerLayout.Compute((float)(wb.OuterHeight / scale), specs.Select(s => s.Kind).ToArray());
         UixDrawerPlacementResult placement = Place(capi, wb, g.Height * scale);
-        float x = placement.Drawer.X / scale;
-        float y = placement.Drawer.Y / scale;
+        UixRect at = UixFixedBounds.FromScreen(placement.Drawer, scale); // edges on whole device px (§9.4, PX-08)
+        float x = at.X;
+        float y = at.Y;
 
         UixTheme theme = UixMachineDialogs.Theme();
         CairoFont valueFont = UixMachineDialogs.BodyFont(theme, (float)GuiStyle.DetailFontSize, theme.Colors.Text);
@@ -448,8 +449,9 @@ internal sealed class StatsDrawerFollower : GuiElement
         ElementBounds d = drawer.Bounds;
         UixDrawerPlacementResult placement = UixCharacterStatsDrawer.Place(api, w, d.OuterHeight);
         toggle.PlaceOn(placement.Side);
-        float x = placement.Drawer.X / scale;
-        float y = placement.Drawer.Y / scale;
+        UixRect at = UixFixedBounds.FromScreen(placement.Drawer, scale); // edges on whole device px (§9.4, PX-08)
+        float x = at.X;
+        float y = at.Y;
         if (Math.Abs(d.fixedX - x) < 0.01 && Math.Abs(d.fixedY - y) < 0.01 && d.Alignment == EnumDialogArea.None)
         {
             return;
@@ -546,7 +548,7 @@ internal sealed class UixDrawerToggle : UixElement
         float radius = theme.Radii.Md * s;
         runtime.Shapes.Draw(new UixShapeStyle
         {
-            Rect = r,
+            Rect = UixPixel.Snap(r),
             Radii = side == UixDrawerSide.Left ? new UixCornerRadii(radius, 0f, 0f, radius) : new UixCornerRadii(0f, radius, radius, 0f),
             FillFrom = UixColor.Lerp(c.Surface, c.SurfaceRaised, hover.Value),
             FillTo = UixColor.Lerp(c.Surface, c.SurfaceRaised, hover.Value),

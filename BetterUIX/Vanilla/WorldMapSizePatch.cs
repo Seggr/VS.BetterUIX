@@ -9,6 +9,7 @@ using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 using Vintagestory.GameContent;
+using BetterUIX.Controls.Rendering;
 
 namespace BetterUIX.Vanilla;
 
@@ -137,7 +138,7 @@ internal static class WorldMapSizePatch
         try
         {
             IRenderAPI render = host.Api.Render;
-            UixMapSize fit = UixWorldMapSizing.FitMapSize(___mapWidth, ___mapHeight, render.FrameWidth, render.FrameHeight, RuntimeEnv.GUIScale);
+            UixMapSize fit = UixWorldMapSizing.FitMapSize(___mapWidth, ___mapHeight, render.FrameWidth, render.FrameHeight, UixPixel.SafeScale(RuntimeEnv.GUIScale));
             composeSpacerHeight = UixWorldMapSizing.SpacerHeight(fit.Height);
             if (fit.Width == ___mapWidth && fit.Height == ___mapHeight)
             {

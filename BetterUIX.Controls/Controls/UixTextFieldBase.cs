@@ -429,7 +429,7 @@ public abstract class UixTextFieldBase : UixElement
     }
 
     /// <summary>The vanilla editor text inset in unscaled pixels at the current GUI scale.</summary>
-    protected static float TextInset => UixInputLayout.TextInset(RuntimeEnv.GUIScale);
+    protected static float TextInset => UixInputLayout.TextInset(GuiScale);
 }
 
 /// <summary>A single-line text input (sizes sm / md) with placeholder, helper / error text and disabled state.</summary>

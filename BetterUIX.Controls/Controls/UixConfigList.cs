@@ -68,7 +68,7 @@ public class UixConfigList : UixElement
         ArgumentNullException.ThrowIfNull(entries);
         theme ??= CurrentTheme;
         UixConfigListLayout columns = CreateLayout(entries, width, theme, entries.Select(_ => 0f).ToArray());
-        float scale = Vintagestory.API.Config.RuntimeEnv.GUIScale;
+        float scale = GuiScale;
         CairoFont label = LabelFont(theme);
         CairoFont description = DescriptionFont(theme);
         CairoFont section = SectionFont(theme);
@@ -185,7 +185,7 @@ public class UixConfigList : UixElement
                 var radii = i == last ? new UixCornerRadii(0f, 0f, r, r) : UixCornerRadii.All(0f);
                 runtime.Shapes.Draw(new UixShapeStyle
                 {
-                    Rect = row,
+                    Rect = UixPixel.Snap(row),
                     Radii = radii,
                     FillFrom = UixDataStyles.ConfigRowHover(c).MultiplyAlpha(h),
                     FillTo = UixDataStyles.ConfigRowHover(c).MultiplyAlpha(h),

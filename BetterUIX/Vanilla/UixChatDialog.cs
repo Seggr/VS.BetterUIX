@@ -194,7 +194,7 @@ internal static class UixChatDialog
         ElementBounds dialogBounds = ElementBounds.Fixed(EnumDialogArea.LeftBottom, 0.0, 0.0, g.Width, g.Height)
             .WithFixedAlignmentOffset(GuiStyle.DialogToScreenPadding, -UixChatLayout.BottomOffset);
         GuiComposer composer = capi.Gui.CreateCompo("chatdialog", dialogBounds);
-        (UixChatInput _, UixChatTabs tabsElement) = AddChatContent(composer, capi, theme, g, r => ElementBounds.Fixed(r.X, r.Y, r.Width, r.Height), content);
+        (UixChatInput _, UixChatTabs tabsElement) = AddChatContent(composer, capi, theme, g, UixFixedBounds.Of, content);
         composer.Compose();
         dialog.Composers[ChatKey] = composer;
         AfterCompose(composer, tabsElement, ScrollbarKey, g, theme);

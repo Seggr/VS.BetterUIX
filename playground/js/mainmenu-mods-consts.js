@@ -42,6 +42,7 @@ export const MODS_CARD = {
   switchColumn: 40,
   switchBox: 25,
   versionTextGap: 10,
+  dimInset: 2,
   versionMaxWidth: 120,
   buttonPadX: 8,
   buttonPadY: 3,

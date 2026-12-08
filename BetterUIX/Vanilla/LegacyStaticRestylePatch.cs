@@ -7,6 +7,7 @@ using HarmonyLib;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
+using BetterUIX.Controls.Rendering;
 
 namespace BetterUIX.Vanilla;
 
@@ -52,7 +53,7 @@ internal static class LegacyInsetPatch
             ElementBounds b = __instance.Bounds;
             b.CalcWorldBounds();
             UixVisual well = UixLegacyStyles.Inset(runtime.Theme, ___brightness);
-            LegacyRestyle.FillVisual(__0, well, b.drawX, b.drawY, b.OuterWidth, b.OuterHeight, RuntimeEnv.GUIScale);
+            LegacyRestyle.FillVisual(__0, well, b.drawX, b.drawY, b.OuterWidth, b.OuterHeight, UixPixel.SafeScale(RuntimeEnv.GUIScale));
             return false;
         }
         catch (Exception ex)
@@ -108,15 +109,16 @@ internal static class LegacyDialogBackgroundPatch
             ElementBounds b = __instance.Bounds;
             b.CalcWorldBounds();
             double top = ___withTitlebar ? GuiElement.scaled(GuiStyle.TitleBarHeight) : 0.0;
-            double x = b.bgDrawX;
-            double y = b.bgDrawY + top;
-            double w = b.OuterWidth;
-            double h = b.OuterHeight - top - 1.0;
+            // Edges on whole device px (R2, PX-11); like vanilla the panel stops one px short of the bottom edge.
+            double x = UixPixel.RoundHalfUp(b.bgDrawX);
+            double y = UixPixel.RoundHalfUp(b.bgDrawY + top);
+            double w = UixPixel.RoundHalfUp(b.bgDrawX + b.OuterWidth) - x;
+            double h = UixPixel.RoundHalfUp(b.bgDrawY + b.OuterHeight) - 1.0 - y;
             if (w <= 0 || h <= 0)
             {
                 return false;
             }
-            float scale = RuntimeEnv.GUIScale;
+            float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
             UixLegacyDialogBackground paint = UixLegacyStyles.DialogBackground(runtime.Theme, __instance.Shade, __instance.Alpha, (float)___strokeWidth);
             if (paint.ShadowWidth > 0f && paint.ShadowColor.A > 0f)
             {
@@ -124,7 +126,7 @@ internal static class LegacyDialogBackgroundPatch
                 __0.NewPath();
                 LegacyRestyle.RoundedRect(__0, x, y, w, h, radius);
                 __0.SetSourceRGBA(paint.ShadowColor.R, paint.ShadowColor.G, paint.ShadowColor.B, paint.ShadowColor.A);
-                __0.LineWidth = paint.ShadowWidth;
+                __0.LineWidth = UixPixel.Line(paint.ShadowWidth, scale); // unscaled shade width, rounded per scale (R3)
                 __0.Stroke();
                 // Vanilla's blur of the shade (same radius and region).
                 double blur = GuiElement.scaled(9.0);

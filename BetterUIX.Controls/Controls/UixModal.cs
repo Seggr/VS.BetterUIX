@@ -471,7 +471,7 @@ public class UixModalDialog : GuiDialog
     private void Compose()
     {
         DisposeComposer();
-        float scale = RuntimeEnv.GUIScale;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         double screenW = capi.Render.FrameWidth / scale;
         double screenH = capi.Render.FrameHeight / scale;
         GuiComposer composer = capi.Gui.CreateCompo(composerKey, ElementBounds.Fixed(0, 0, screenW, screenH));
@@ -497,7 +497,7 @@ public class UixModalDialog : GuiDialog
         {
             return;
         }
-        float scale = RuntimeEnv.GUIScale;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         (float x, float y) = UixDragLogic.Clamp((float)(parts.Panel.fixedX + dx), (float)(parts.Panel.fixedY + dy),
             (float)parts.Width, capi.Render.FrameWidth / scale, capi.Render.FrameHeight / scale);
         parts.Panel.fixedX = x;
@@ -637,7 +637,7 @@ public class UixModalDialog : GuiDialog
         runtime.Shapes.Draw(UixShapeStyle.Solid(screen, theme.Colors.Overlay, 0f) with { Opacity = p }, 40f);
 
         float animScale = closing ? 0.97f + 0.03f * p : 0.95f + 0.05f * p;
-        float rise = closing ? 0f : 8f * (1f - p) * RuntimeEnv.GUIScale;
+        float rise = closing ? 0f : 8f * (1f - p) * UixPixel.SafeScale(RuntimeEnv.GUIScale);
         ElementBounds panel = parts.Panel;
         float cx = (float)(panel.renderX + panel.OuterWidth * 0.5);
         float cy = (float)(panel.renderY + panel.OuterHeight * 0.5);

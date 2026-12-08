@@ -28,14 +28,16 @@ public class UixWorldsWindowLayoutTests
     [Fact]
     public void WindowRect_1280x720_Scale1_900x640()
     {
-        NearRect(new UixRect(341.5f, 24f, 900f, 640f), UixWorldsWindowLayout.WindowRect(1280f, 720f, 1f, 303f, 32f));
+        // Area 977 x 688: floor centring in whole units (R9): x = 303 + floor((977 - 900) / 2) = 341.
+        NearRect(new UixRect(341f, 24f, 900f, 640f), UixWorldsWindowLayout.WindowRect(1280f, 720f, 1f, 303f, 32f));
     }
 
     [Fact]
     public void WindowRect_1920x1080_Scale1_900x680()
     {
         UixRect r = UixWorldsWindowLayout.WindowRect(1920f, 1080f, 1f, 303f, 32f);
-        NearRect(new UixRect(303f + (1617f - 900f) / 2f, (1048f - 680f) / 2f, 900f, 680f), r);
+        // R9 floor centring: 303 + floor(717 / 2) = 661 (the odd unit goes after the window).
+        NearRect(new UixRect(303f + MathF.Floor((1617f - 900f) / 2f), (1048f - 680f) / 2f, 900f, 680f), r);
     }
 
     [Fact]
@@ -50,7 +52,7 @@ public class UixWorldsWindowLayoutTests
         UixRect r = UixWorldsWindowLayout.WindowRect(2560f, 1440f, 2f, 606f, 64f);
         Near(900f, r.Width);
         Near(640f, r.Height);
-        Near(303f + (977f - 900f) / 2f, r.X);
+        Near(303f + MathF.Floor((977f - 900f) / 2f), r.X); // 341 (R9 floor centring)
         Near(24f, r.Y);
     }
 
@@ -381,6 +383,207 @@ public class UixWorldsWindowLayoutTests
     public void ScrollToRow_ContentFits_AlwaysZero()
     {
         Near(0f, UixWorldsListLayout.ScrollToRow(2, 50f, 400f, 184f));
+    }
+
+    // ---------- R13 device-px row stack (RowStack / ContentHeightPx / ContentHeight / RowAtPx / ScrollToRow(scale)) ----------
+
+    public static IEnumerable<object[]> StackScales() => new[] { 1f, 1.125f, 1.25f, 1.375f, 1.5f, 2f }.Select(s => new object[] { s });
+
+    /// <summary>
+    /// Padding 4, row 56, gap 4, each rounded first (R13): 1 -> 4/56/4; 1.125 -> R(4.5)=5 / R(63)=63 / R(4.5)=5;
+    /// 1.25 -> 5/70/5; 1.375 -> R(5.5)=6 / 77 / R(5.5)=6. Content of 3 rows = 2 * origin + 3 * size + 2 * gap.
+    /// </summary>
+    [Theory]
+    [InlineData(1f, 4f, 56f, 4f, 184f)]
+    [InlineData(1.125f, 5f, 63f, 5f, 209f)]
+    [InlineData(1.25f, 5f, 70f, 5f, 230f)]
+    [InlineData(1.375f, 6f, 77f, 6f, 255f)]
+    public void RowStack_And_ContentHeight_ExactPerScale(float scale, float origin, float size, float gap, float content3Px)
+    {
+        UixPixelStack st = UixWorldsListLayout.RowStack(scale);
+        Assert.Equal(origin, st.Origin);
+        Assert.Equal(size, st.Size);
+        Assert.Equal(gap, st.Gap);
+        Assert.Equal(size + gap, st.Pitch);
+        Assert.Equal(content3Px, UixWorldsListLayout.ContentHeightPx(3, scale));
+        Near(content3Px / scale, UixWorldsListLayout.ContentHeight(3, scale));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-2)]
+    public void ContentHeightPx_NoRows_Zero(int count)
+    {
+        Assert.Equal(0f, UixWorldsListLayout.ContentHeightPx(count, 1.25f));
+        Assert.Equal(0f, UixWorldsListLayout.ContentHeight(count, 1.25f));
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(-1f)]
+    [InlineData(float.NaN)]
+    public void RowStack_InvalidScale_IsScaleOne(float scale)
+    {
+        Assert.Equal(UixWorldsListLayout.RowStack(1f), UixWorldsListLayout.RowStack(scale));
+        Assert.Equal(184f, UixWorldsListLayout.ContentHeight(3, scale));
+    }
+
+    [Fact]
+    public void RowStack_Scale1_MatchesUnscaledLayout()
+    {
+        // At scale 1 the device-px stack is the unscaled RowAt / ContentHeight geometry.
+        for (float y = -2f; y < 200f; y += 0.5f)
+        {
+            Assert.Equal(UixWorldsListLayout.RowAt(y, 3), UixWorldsListLayout.RowAtPx(y, 3, 1f));
+        }
+    }
+
+    /// <summary>Scale 1.125: origin 5, row 63, gap 5, pitch 68: row 0 = [5, 68), gap [68, 73), row 1 = [73, 136), row 2 = [141, 204).</summary>
+    [Theory]
+    [InlineData(4.9f, -1)] // padding
+    [InlineData(5f, 0)]
+    [InlineData(67.9f, 0)]
+    [InlineData(68f, -1)] // gap
+    [InlineData(72.9f, -1)] // gap
+    [InlineData(73f, 1)]
+    [InlineData(135.9f, 1)]
+    [InlineData(136f, -1)] // gap
+    [InlineData(141f, 2)]
+    [InlineData(203.9f, 2)]
+    [InlineData(204f, -1)] // bottom padding after the last row
+    [InlineData(209f, -1)] // past the content
+    [InlineData(float.NaN, -1)]
+    [InlineData(float.PositiveInfinity, -1)]
+    [InlineData(-3f, -1)]
+    public void RowAtPx_Scale1125_Boundaries(float yPx, int expected)
+    {
+        Assert.Equal(expected, UixWorldsListLayout.RowAtPx(yPx, 3, 1.125f));
+    }
+
+    [Fact]
+    public void RowAtPx_NoRows_MinusOne()
+    {
+        Assert.Equal(-1, UixWorldsListLayout.RowAtPx(10f, 0, 1.25f));
+    }
+
+    /// <summary>
+    /// Hit test, draw positions and content height agree for n rows: every drawn row (stack Start .. Start + Size) hits its own
+    /// index on every whole pixel, every gap pixel hits -1, rows are evenly spaced (equal pitch), and the content height ends
+    /// exactly one padding (the origin) below the last row.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(StackScales))]
+    public void RowStack_HitTestDrawAndContentAgree(float scale)
+    {
+        const int n = 7;
+        UixPixelStack st = UixWorldsListLayout.RowStack(scale);
+        float content = UixWorldsListLayout.ContentHeightPx(n, scale);
+        Assert.Equal(st.Start(n - 1) + st.Size + st.Origin, content);
+        for (int i = 0; i < n; i++)
+        {
+            float top = st.Start(i);
+            Assert.Equal(MathF.Floor(top), top);
+            if (i > 0)
+            {
+                Assert.Equal(st.Pitch, top - st.Start(i - 1));
+            }
+            for (float y = top; y < top + st.Size; y += 1f)
+            {
+                Assert.Equal(i, UixWorldsListLayout.RowAtPx(y, n, scale));
+            }
+            Assert.Equal(i, UixWorldsListLayout.RowAtPx(top + st.Size - 0.01f, n, scale));
+            float gapEnd = i < n - 1 ? st.Start(i + 1) : content;
+            for (float y = top + st.Size; y < gapEnd; y += 1f)
+            {
+                Assert.Equal(-1, UixWorldsListLayout.RowAtPx(y, n, scale));
+            }
+        }
+        for (float y = 0f; y < st.Origin; y += 1f)
+        {
+            Assert.Equal(-1, UixWorldsListLayout.RowAtPx(y, n, scale));
+        }
+        Assert.Equal(content / UixPixel.SafeScale(scale), UixWorldsListLayout.ContentHeight(n, scale));
+    }
+
+    /// <summary>
+    /// Scale 1.125, 3 rows, view 100: content 209 / 1.125 = 185.78, max offset 85.78; row tops 5 / 73 / 141 px = 4.44 / 64.89 /
+    /// 125.33 units, rows 56 units tall, padding 4.44 units.
+    /// </summary>
+    [Theory]
+    [InlineData(2, 0f, 209f / 1.125f - 100f)] // last row: scrolled down to exactly the max (bottom + padding = content)
+    [InlineData(1, 0f, (73f + 63f + 5f) / 1.125f - 100f)] // below the view: bottom + padding at the view bottom (25.33)
+    [InlineData(0, 60f, 0f)] // above the view: top - padding = 0
+    [InlineData(1, 30f, 30f)] // already fully visible: unchanged
+    [InlineData(-1, 500f, 209f / 1.125f - 100f)] // no row: current offset clamped to the max
+    [InlineData(-1, float.NaN, 0f)]
+    public void ScrollToRow_Scaled_UsesTheDeviceStack(int index, float current, float expected)
+    {
+        Near(expected, UixWorldsListLayout.ScrollToRow(index, current, 100f, 3, 1.125f));
+    }
+
+    [Theory]
+    [MemberData(nameof(StackScales))]
+    public void ScrollToRow_Scaled_RowEndsInsideTheView(float scale)
+    {
+        const int n = 9;
+        const float view = 150f;
+        UixPixelStack st = UixWorldsListLayout.RowStack(scale);
+        for (int i = 0; i < n; i++)
+        {
+            float offset = UixWorldsListLayout.ScrollToRow(i, 0f, view, n, scale);
+            float topPx = st.Start(i) - offset * scale;
+            float bottomPx = topPx + st.Size;
+            Assert.True(topPx >= -1e-3f && bottomPx <= view * scale + 1e-3f,
+                $"scale {scale} row {i}: [{topPx}, {bottomPx}) px not inside the {view * scale} px view (offset {offset})");
+            Assert.InRange(offset, 0f, Math.Max(0f, UixWorldsListLayout.ContentHeight(n, scale) - view) + 1e-4f);
+        }
+    }
+
+    /// <summary>
+    /// Rows decides the scroll gate from the drawn (scaled) content: 3 rows in a 185-unit well scroll at 1.125
+    /// (209 px / 1.125 = 185.78 > 185, row width 500 - 8 - 12 = 480) but not at 1 (184, row width 492).
+    /// </summary>
+    [Theory]
+    [InlineData(1f, 184f, false, 492f)]
+    [InlineData(1.125f, 209f / 1.125f, true, 480f)]
+    [InlineData(1.25f, 184f, false, 492f)]        // 230 / 1.25
+    [InlineData(1.375f, 255f / 1.375f, true, 480f)] // 185.45
+    public void Rows_Scaled_ContentAndScrollGate(float scale, float content, bool scrolls, float rowW)
+    {
+        UixWorldsRows r = UixWorldsListLayout.Rows(3, 500f, 185f, scale);
+        Near(content, r.ContentHeight);
+        Assert.Equal(scrolls, r.Scrolls);
+        Assert.Equal(UixWorldsListLayout.ContentHeight(3, scale), r.ContentHeight);
+        Assert.Equal(3, r.Rows.Length);
+        Assert.All(r.Rows, row => Near(rowW, row.Width));
+    }
+
+    [Fact]
+    public void Rows_DefaultScale_IsScaleOne()
+    {
+        UixWorldsRows a = UixWorldsListLayout.Rows(5, 500f, 200f);
+        UixWorldsRows b = UixWorldsListLayout.Rows(5, 500f, 200f, 1f);
+        Assert.Equal(a.ContentHeight, b.ContentHeight);
+        Assert.Equal(a.Scrolls, b.Scrolls);
+        Assert.Equal(a.Rows, b.Rows);
+        Assert.Equal(5f * 56f + 4f * 4f + 8f, a.ContentHeight);
+    }
+
+    [Theory]
+    [MemberData(nameof(StackScales))]
+    public void Rows_Scrolls_IffScaledContentExceedsTheWell(float scale)
+    {
+        for (int n = 0; n <= 12; n++)
+        {
+            UixWorldsRows r = UixWorldsListLayout.Rows(n, 500f, 400f, scale);
+            Assert.Equal(UixWorldsListLayout.ContentHeight(n, scale) > 400f, r.Scrolls);
+        }
+    }
+
+    [Fact]
+    public void ScrollToRow_Scaled_ContentFits_AlwaysZero()
+    {
+        Near(0f, UixWorldsListLayout.ScrollToRow(2, 50f, 400f, 3, 1.375f));
     }
 }
 

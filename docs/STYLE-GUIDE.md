@@ -469,7 +469,7 @@ vertical tab 36, chip / badge 22, count badge 18, close button 28, table header 
 
 | # | Rule |
 |---|---|
-| R1 | **One rounding function**: `RoundHalfUp(v) = floor(v + 0.5)`. It commutes with whole-pixel translation, so a label moving with its body by n px moves exactly n px. `MathF.Round` / `Math.Round` (banker's) and `(int)` truncation (incl. `scaledi`) are banned for device-pixel positions and sizes. Deliberate `floor`/`ceil` (wrap widths, measured widths) is allowed where §6 says so |
+| R1 | **One rounding function**: `RoundHalfUp(v)` = nearest whole, halves up, computed exactly as `r = floor(v); v - r >= 0.5 ? r + 1 : r` (`UixPixel.RoundHalfUp`; never `floor(v + 0.5)`, whose addition rounds 0.49999997f up). It commutes with whole-pixel translation, so a label moving with its body by n px moves exactly n px. `MathF.Round` / `Math.Round` (banker's) and `(int)` truncation (incl. `scaledi`) are banned for device-pixel positions and sizes. Deliberate `floor`/`ceil` (wrap widths, measured widths) is allowed where §6 says so |
 | R2 | **Snap edges, not centres**: `left = R(x)`, `top = R(y)`, `right = R(x + w)`, `bottom = R(y + h)`, `w = right - left`. Never round a centre and derive edges; never round `w` independently of `x` |
 | R3 | **Line width**: `lw = max(1, RoundHalfUp(unscaledLw * scale))` for every border, divider, ring, caret, tick, indicator and icon stroke drawn in device px. No fractional or 0.5 px lines; minimums like `max(1.5, ...)` are banned |
 | R4 | **SDF shapes** (`uixshape`): the border is drawn inside the shape edge (CSS border-box). Snap the rect (R2), pass the R3 width, no half-pixel offset |
@@ -509,51 +509,52 @@ Constants: `MinLineWidth` 1, `FallbackScale` 1, `MinScale` 0.01, `RestEpsilon` 0
 JS mirror: `roundHalfUp`, `snap(r, animScale)`, `line`, `strokeInset`, `position`, `center`, `centerUnscaled`,
 `safeScale`, `isAtRest`, `stack` (+ `stackStart`, `stackTotal` for the struct members).
 
-Adopted (wave 1, 2026-12-07; in-game check pending): `UixVisual.ToShapeStyle` (SDF path; an `animScale` overload keeps
-animated popovers unsnapped), `UixFocusRing.Build` / `Chamfer`, `UixSlotStyles.ToShape`, `UixCairo.FillVisual` /
-`FillShape` (`LegacyRestyle.FillVisual` delegates), `UixIconTexture.RenderCentered`, `UixTextTexture.Render`, the
-device-px rounding in layouts and HUD patches, the ornament line widths (`UixOrnament.Create`: `LineWidth`,
-`PanelEdgeWidth`, `GemBorderWidth` via `Line`), the hairline sites of PX-03 (b) (`UixConfigList`, `UixMenuPanel`,
-`UixTable`, `UixNumberEditor`, `UixAlert`, `UixModal`, `UixTextEditors`, Worlds list/panels/edit, title bar, stats
-drawer, map sidebar, `SlotGridWindow`, `UixHudRestyle`, `InterfacePreviews`), the main-menu button stack and the Worlds
-tab strip via `Stack` (PX-06, mirrored in `playground/js/interfaces.js`), and `SafeScale` for every scale read
-(SC-04: `UixElement.GuiScale`, `MainMenuUi.GuiScale`, §9.1). The former HUD idiom `max(1, RoundHalfUp(unscaled * s))`
-(`UixHudRestyle`, `SlotGridWindow`) is now `UixPixel.Line`. The playground ornament line width rounds per scale in CSS
-(`--orn-s`, `--orn-line-w`, R11).
+Adopted (waves 1 and 2, 2026-12-07; in-game check pending):
 
-Remaining follow-ups (not yet adopted):
+- SDF shapes: `UixVisual.ToShapeStyle` (an `animScale` overload keeps animated popovers unsnapped), `UixShapeStyle.Solid`
+  (edge-snapped; `animScale` overload) and `UixShapeStyle.Snapped(animScale)` for object-initialiser shapes,
+  `UixFocusRing.Build` / `Chamfer` (an `animScale` overload for the opening `UixMenuPanel`), `UixSlotStyles.ToShape`,
+  `UixStatbarStyles.FlashRing`. Only the `UixProgress` shimmer stays unsnapped on purpose (moving sweep).
+- Cairo: `UixCairo.FillVisual` / `FillShape` (`LegacyRestyle.FillVisual` delegates), dialog background edges and shade width.
+- Textures: `UixIconTexture.RenderCentered`, `UixTextTexture.Render`, `UixToggleButton` icon size; text-texture caches keyed
+  on the GUI scale (`UixNutritionBarRenderer`, `UixChatInput` chip, `UixTextButton` label, HUD discovery / error).
+- Lines (`UixPixel.Line`, PX-03): every hairline, divider, indicator, ring and stroke of the library, HUD, tier B / C
+  windows, main menu, Worlds, BetterMods and showcase; ornament line, rim, bevel, cut, inset and gems (`UixOrnament.Create`,
+  PX-04), mirrored in CSS (`--orn-line-w`, `--orn-*-r`, `--orn-edge-w`).
+- Offsets: `UixVisual.Translate` / `OffsetPx` (whole-px `OffsetY`, the hit area follows it, PX-10).
+- Stacks (R13, `Stack`): main-menu buttons, Worlds tab strip, Worlds list rows (`UixWorldsListLayout.RowStack`, device-px
+  content height, hit test and scroll), pause-menu column (`UixPauseMenuLayout`, whole-px heading / status / buttons).
+- `fixed*` (R9): tier C layouts centre with `CenterUnscaled`; tier C origins go through `UixFixedBounds.Of`; screen-px menus
+  (main menu, loading, greeting, Worlds tabs, pause, stats drawer) through `UixFixedBounds.OfScreen` (edges snapped in device
+  px, then / scale, so R13 stacks keep their pitch); `UixWorldsWindowLayout.WindowRect` returns whole units.
+- Clips: `UixScissor.PixelCover` (floor / ceil edges, empty stays empty) for both `Push` and `Reapply`.
+- Scale (§9.1, SC-04): every scale read goes through `UixElement.GuiScale`, `MainMenuUi.GuiScale` or `UixPixel.SafeScale`;
+  `UixSettingsWindow` keeps `builtScale > 0 ? builtScale : scale` (falls back to the current scale on purpose).
+- Playground: `pixel.js` port, `I.at()` edge snapping, `round()`-based centring offsets, JS mirrors of every changed layout.
 
-- Shapes built directly with `UixShapeStyle.Solid` / `new UixShapeStyle` bypass `Snap` (e.g. `UixModal` divider x, slider
-  halos).
-- `UixFocusRing.Build` snaps even inside an animating `UixMenuPanel` (should pass the panel's anim scale, R7).
-- Worlds list rows scroll in unscaled content; R13 there needs a device-px content height, hit test and scroll offset.
-- Pause-menu stack (`UixPauseMenuLayout`, group gaps) is an R13 candidate.
-- `UixPopups` rounds the scissor size separately instead of snapping its edges (R2).
-- Ornate CSS panel-edge / gem borders are still a fixed 1px, not rounded per scale; ornate rim / line inset stay
-  fractional (PX-04 rest).
-- ~40 in-game raw `RuntimeEnv.GUIScale` reads that only multiply (no division) still bypass `SafeScale` (§9.1).
+Remaining follow-ups: see §8.3.
 
 ### 8.3 Known deviations (migrate via TODO-0220)
 
 **General statement:** every remaining `MathF.Round` / `Math.Round` and every `Math.Max(1, scale)` /
 `Math.Max(1f, x * s)` in code that produces device-pixel positions, sizes or line widths is a deviation from R1 / R3,
-whether or not it is listed here. Wave 1 (2026-12-07) cleared the library's device-px `MathF.Round` calls; about 14
-files in `BetterUIX.Controls` still call `MathF.Round` / `Math.Round`, almost all for values, not device px (check each
-on touch). Rows fixed in wave 1 are removed from this table (button label / icon size, popup / scroll / text-texture
-rounding, `UixOrnament` line widths and emboss offset, `UixVisual.ToShapeStyle`, `LegacyRestyle`, the `max(1, scale)`
-hairlines except `UixFlatList`, `UixIconTexture.RenderCentered`, `UixMainMenuScreenLayout` stack); in-game check
-pending. Remaining examples:
+whether or not it is listed here. Wave 1 (2026-12-07) cleared the library's device-px `MathF.Round` calls; wave 2
+(2026-12-07) cleared the hairline sweep (PX-03), the ornate metrics (PX-04), tier C / menu `fixed*` rounding (PX-07,
+PX-08, `UixFixedBounds`), the `OffsetY` translate (PX-10), the tier B / title-bar residue (PX-11), `UixShapeStyle.Solid`
+(now edge-snapped, with an `animScale` overload) and `UixShapeStyle.Snapped`, the menu-panel focus ring (R7), the
+`UixPopups` scissor, the Worlds list and pause-menu stacks (R13) and the remaining raw `RuntimeEnv.GUIScale` reads; in-game
+check pending. The 10 library files that still call `MathF.Round` / `Math.Round` round values, not device px (colour
+bytes, cache keys, numeric fields, percentages). Remaining:
 
 | Where | What |
 |---|---|
-| `UixToggleButton` | icon texture size via banker's `(int)Math.Round` |
-| `UixOrnament.Create` (`UixOrnateButtonStyles.cs`) | `Rim` / `LineInset` / `Cut` stay fractional (`metrics * s`, e.g. rim 2.25); playground ornate panel-edge / gem borders a fixed 1px, not per scale (PX-04 rest) |
-| `UixFlatList` (`BorderWidth = scale`), `WorldsTabsPatch` / `WorldsPanels` indicators (`max(1, bw * scale)`), `UixTabs`, `UixAccordion`, `UixPagination`, `UixToasts`, `UixMachineGaugeElements`, `MainMenuScreen` | hairlines not yet on `UixPixel.Line` (PX-03 (a)/(c) rest) |
-| Shapes built via `UixShapeStyle.Solid` / `new UixShapeStyle` | bypass `UixVisual.ToShapeStyle`, so unsnapped (e.g. `UixModal` divider x, slider halos) |
-| `UixFocusRing.Build` inside `UixMenuPanel` | snaps while the panel animates (R7) |
-| `UixPopups` | scissor size rounded separately instead of edge-snapped (R2) |
-| Worlds list rows, `UixPauseMenuLayout` (group gaps) | stacks not on R13 pitch; Worlds rows scroll in unscaled content (needs device-px content height, hit test and scroll) |
-| several tier C layouts | half-unit centring into `fixed*` (R9, PX-07) |
+| `LegacyInteractionHelpPatch` (`LegacyHudRestylePatch.cs`, `DrawHelp` / `DrawKey` / `DrawMouseButton`) | port of vanilla's `DrawWorldInteractionUtil` keeps vanilla's unscaled spacings (`+ 1.0`, `SymbolSpacing` 5, `2.0`); the text stroke is now rounded per scale (PX-03 (c) rest) |
+| Playground Worlds list (`views/mainmenu-worlds.js`) | still lays rows out with the unscaled `worldsRowsLayout` positions; the R13 row-stack mirror (`worldsRowStack`, `worldsContentHeight`, `worldsRowAtPx`) exists but is not used by the view |
+| Pause menu status rows (`UixPauseMenuLayout`) | not yet confirmed on R13: since the wave 2 review the row height and gaps are rounded each and accumulated like the buttons, (mirrored in `ingame-pause-consts.js`), but no test covers a status-row pitch yet, and two-row lines span rows (`SpanRows`); keep listed until the in-game check |
+| `ModsCardPatch` (card, icon well, dim, switch) | origin `(int)b.absX` / `(int)b.absY` truncation kept on purpose: vanilla blits the cell's textures there (PX-05 rest) |
+| `UixProgress` shimmer bands | drawn unsnapped on purpose (a moving gradient sweep, like R7) |
+| Playground CSS centring | `left` / `top: 50%` anchors of variable-size boxes (slider tip, BetterMods dialog, settings modal, loading scrollbar parts, map markers) still land on half px when the container is odd; only the `-50%` offset is rounded (`round(-50%, 1px)`, PG-05 rest) |
+| Tier C layouts not routed through an origin `Bounds()` helper | only the listed layouts use `UixPixel.CenterUnscaled`; others still rely on the `UixFixedBounds` safety net where they use it (R9) |
 
 ## 9. Scaling, resolution and responsive behaviour
 
@@ -937,7 +938,9 @@ spinner (`UixProgress`), item-tooltip card (`UixItemTooltipStyles`, listed above
   Tooltip, TooltipForLast.
 - Rendering (`BetterUIX.Controls/Rendering/`): `SdfShapeRenderer`, `UixShapeStyle`, `Tween`, `AnimatedValue`, `UixEasing`,
   `UixGlStateGuard`, `UixPixelAlpha`, `UixPixel` (pixel snapping, §8.2); shaders `BetterUIX/assets/betteruix/shaders/uixshape.{vsh,fsh}`.
-- Core: `UixSafeApi`, `UixEscapeRouting`, `UixOverlays`, `UixPopups`, `UixTextTexture` / `UixTextLayout`, `UixIconTexture`.
+- Core: `UixSafeApi`, `UixEscapeRouting`, `UixOverlays`, `UixPopups` (+ `UixScissor.PixelCover`), `UixTextTexture` /
+  `UixTextLayout`, `UixIconTexture`, `UixFixedBounds` (layout rect -> `ElementBounds.Fixed`: `Of` whole units for tier C,
+  `OfScreen` / `FromScreen` for screen-px menus, §8.1 R9, §9.4).
 - Vanilla helpers (Controls): `UixDialogShellLayout`, `UixBoundsPlacement`, `UixComposeFallback`, `UixVtmlColors`,
   `UixDialogSizeMemory`, `UixLegacyScrollbarLayout`, `UixNavItemLayout`, `UixScrollLogic`.
 - Harmony (`BetterUIX/Vanilla/`): `VanillaUiHost` (`HarmonyId = "betteruix.vanilla"`, `TryPatch` / `TryPatchMany`);

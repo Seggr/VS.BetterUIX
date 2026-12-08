@@ -390,26 +390,26 @@ public class UixColorPicker : UixElement
             if (i == pressedSwatch)
             {
                 // aria-pressed: a 2px text-coloured outline 1px outside.
-                float o = 3f * scale;
+                float o = UixPixel.RoundHalfUp(1f * scale) + UixPixel.Line(2f, scale);
                 runtime.Shapes.Draw(new UixShapeStyle
                 {
-                    Rect = scaled.Inflate(o),
+                    Rect = UixPixel.Snap(scaled, grow).Inflate(o),
                     Radii = UixCornerRadii.All(radius + o),
                     FillFrom = UixColor.Transparent,
                     FillTo = UixColor.Transparent,
                     BorderColor = theme.Colors.Text,
-                    BorderWidth = 2f * scale,
+                    BorderWidth = UixPixel.Line(2f, scale),
                     Opacity = opacity,
                 }, ZDepth);
             }
             runtime.Shapes.Draw(new UixShapeStyle
             {
-                Rect = scaled,
+                Rect = UixPixel.Snap(scaled, grow), // hover grow is a scale animation: snapped only at rest (R7)
                 Radii = UixCornerRadii.All(radius),
                 FillFrom = swatches[i].Color,
                 FillTo = swatches[i].Color,
                 BorderColor = UixDataStyles.SwatchBorder,
-                BorderWidth = scale,
+                BorderWidth = UixPixel.Line(1f, scale),
                 Opacity = opacity,
             }, ZDepth);
         }
@@ -433,7 +433,7 @@ public class UixColorPicker : UixElement
 
     private static UixShapeStyle Gradient(UixRect rect, UixCornerRadii radii, UixColor from, UixColor to, float angle, float opacity) => new()
     {
-        Rect = rect,
+        Rect = UixPixel.Snap(rect),
         Radii = radii,
         FillFrom = from,
         FillTo = to,
@@ -450,18 +450,19 @@ public class UixColorPicker : UixElement
         UixTheme theme = runtime.Theme;
         float scale = GuiScale;
         float size = UixDataMetrics.PickerHandleSize * scale;
-        float ring = size + 2f * scale;
+        float hair = UixPixel.Line(1f, scale);
+        var inner = new UixRect(cx - size * 0.5f, cy - size * 0.5f, size, size);
+        UixRect ring = UixPixel.Snap(inner).Inflate(hair);
         runtime.Shapes.Draw(new UixShapeStyle
         {
-            Rect = new UixRect(cx - ring * 0.5f, cy - ring * 0.5f, ring, ring),
-            Radii = UixCornerRadii.All(ring * 0.5f),
+            Rect = ring,
+            Radii = UixCornerRadii.All(ring.Width * 0.5f),
             FillFrom = UixColor.Transparent,
             FillTo = UixColor.Transparent,
             BorderColor = UixDataStyles.HandleRing,
-            BorderWidth = scale,
+            BorderWidth = hair,
             Opacity = opacity,
         }, ZDepth);
-        var inner = new UixRect(cx - size * 0.5f, cy - size * 0.5f, size, size);
         var handle = new UixVisual
         {
             Radius = UixDataMetrics.PickerHandleSize * 0.5f,

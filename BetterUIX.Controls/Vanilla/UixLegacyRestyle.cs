@@ -42,8 +42,10 @@ public static class UixLegacyScrollbarLayout
         float s = UixPixel.SafeScale(scale);
         float innerW = Math.Max(0f, Finite(inner.Width));
         float innerH = Math.Max(0f, Finite(inner.Height));
-        float width = Math.Min(innerW, ThumbWidth(compact, hover) * s);
-        float x = inner.X + (innerW - width) * 0.5f;
+        // Whole device px (R2, PX-11): the width rounded (and, when capped by a fractional inner width, floored so it stays
+        // inside), the left edge rounded, so both edges are whole.
+        float width = Math.Min(MathF.Floor(innerW), UixPixel.RoundHalfUp(ThumbWidth(compact, hover) * s));
+        float x = UixPixel.RoundHalfUp(inner.X + (innerW - width) * 0.5f);
         var track = new UixRect(x, inner.Y, width, innerH);
         float height = Math.Clamp(Finite(handleHeight), 0f, innerH);
         float top = Math.Clamp(Finite(handlePosition), 0f, Math.Max(0f, innerH - height));

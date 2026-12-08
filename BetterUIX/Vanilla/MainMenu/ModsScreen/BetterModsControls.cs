@@ -365,12 +365,17 @@ internal static class BetterModsControls
         bool enabled = number.Enabled;
         ModsPaint.Fill(ctx, Look(UixFormStyles.InputClass, theme, enabled), b.drawX, b.drawY, b.OuterWidth, b.OuterHeight);
         // Vanilla's stepper column: 17 px wide at the right edge, two halves (up / down).
-        double spacing = GuiElement.scaled(17.0) * number.Scale;
-        double x = b.drawX + b.InnerWidth - GuiElement.scaled(18.0) * number.Scale;
+        double spacing = UixPixel.RoundHalfUp(GuiElement.scaled(17.0) * number.Scale);
+        double x = UixPixel.RoundHalfUp(b.drawX + b.InnerWidth - GuiElement.scaled(18.0) * number.Scale);
         double half = b.OuterHeight / 2.0;
         UixVisual stepper = Look(UixNumberEditor.StepperClass, theme, enabled);
-        ModsPaint.Fill(ctx, stepper with { Radius = theme.Radii.Sm }, x, b.drawY + 1, spacing, half - 1.5);
-        ModsPaint.Fill(ctx, stepper with { Radius = theme.Radii.Sm }, x, b.drawY + half + 0.5, spacing, half - 1.5);
+        // Two halves on whole device px: a hairline inset at the top and bottom, a hairline gap at the middle (R2, R3).
+        double hair = UixPixel.Line(1f, (float)S);
+        double top = UixPixel.RoundHalfUp(b.drawY) + hair;
+        double split = UixPixel.RoundHalfUp(b.drawY + half);
+        double bottom = UixPixel.RoundHalfUp(b.drawY + b.OuterHeight) - hair;
+        ModsPaint.Fill(ctx, stepper with { Radius = theme.Radii.Sm }, x, top, spacing, Math.Max(0.0, split - top));
+        ModsPaint.Fill(ctx, stepper with { Radius = theme.Radii.Sm }, x, split + hair, spacing, Math.Max(0.0, bottom - split - hair));
         UixColor glyph = enabled ? theme.Colors.TextMuted : theme.Colors.TextMuted.MultiplyAlpha(0.5f);
         double cw = Math.Min(spacing * 0.55, 9 * S);
         double cx = x + spacing / 2;

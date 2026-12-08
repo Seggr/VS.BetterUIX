@@ -166,6 +166,29 @@ public static class UixModCardLayout
     /// <summary>Gap between the version slot and the on/off column (ModCellLayout.UnscaledVersionTextGap).</summary>
     public const double VersionTextGap = 10;
 
+    /// <summary>
+    /// Inset (unscaled, rounded per scale to whole device px) of a switched-off card's dim overlay inside the card: top, left and
+    /// bottom; the right edge ends at the click split (audit SC-03).
+    /// </summary>
+    public const double DimInset = 2;
+
+    /// <summary><see cref="DimInset"/> in whole device px at GUI scale <paramref name="scale"/> (sanitised): <c>RoundHalfUp(2 * s)</c>.</summary>
+    public static float DimInsetPx(double scale) => UixPixel.RoundHalfUp((float)(DimInset * UixPixel.SafeScale(scale)));
+
+    /// <summary>
+    /// The dim overlay of a switched-off card (render px, audit SC-03): the card <paramref name="x"/>, <paramref name="y"/>,
+    /// <paramref name="outerWidth"/> x <paramref name="outerHeight"/> edge-snapped (R2), inset by <see cref="DimInsetPx"/> at the
+    /// top, left and bottom; the right edge is the click split (<paramref name="split"/> px from the card's left, rounded half up).
+    /// Width and height never go below 0.
+    /// </summary>
+    public static UixRect DimRect(float x, float y, float outerWidth, float outerHeight, float split, double scale)
+    {
+        UixRect card = UixPixel.Snap(new UixRect(x, y, outerWidth, outerHeight));
+        float inset = DimInsetPx(scale);
+        float right = UixPixel.RoundHalfUp(x + split);
+        return new UixRect(card.X + inset, card.Y + inset, Math.Max(0f, right - card.X - inset), Math.Max(0f, card.Height - 2f * inset));
+    }
+
     /// <summary>Widest a version label is drawn before BetterMods elides it.</summary>
     public const double VersionMaxWidth = 120;
 

@@ -42,7 +42,7 @@ public class UixCreativeToolDialogLayoutTests
         Assert.Equal(default, g.StatusIcon);
         Assert.Equal(default, g.StatusText);
         Assert.Equal(default, g.Info);
-        AssertRect(new UixRect(10, 273.5f, 25, 25), g.Switch);
+        AssertRect(new UixRect(10, 273, 25, 25), g.Switch); // R9: 268 + floor((36 - 25) / 2)
         AssertRect(new UixRect(45, 276, 100, 20), g.SwitchLabel);
         AssertRect(new UixRect(540, 268, 170, 36), g.Copy);
         AssertRect(new UixRect(10, 320, 100, 36), g.Cancel);
@@ -63,7 +63,7 @@ public class UixCreativeToolDialogLayoutTests
         AssertRect(new UixRect(10, 174, 600, 30), g.Status);
         AssertRect(new UixRect(18, 182, 14, 14), g.StatusIcon);
         AssertRect(new UixRect(38, 179, 564, 20), g.StatusText);
-        AssertRect(new UixRect(10, 219.5f, 25, 25), g.Switch);
+        AssertRect(new UixRect(10, 219, 25, 25), g.Switch); // R9: 214 + floor(5.5)
         AssertRect(new UixRect(45, 222, 100, 20), g.SwitchLabel);
         AssertRect(new UixRect(151, 224, 16, 16), g.Info);
         AssertRect(new UixRect(440, 214, 170, 36), g.Copy);
@@ -112,7 +112,7 @@ public class UixCreativeToolDialogLayoutTests
         Assert.Equal(130f, g.Height);
         AssertRect(new UixRect(10, 40, 70, 20), g.Label);
         AssertRect(new UixRect(92, 32, 130, 36), g.Input);
-        AssertRect(new UixRect(330, 37.5f, 25, 25), g.Switch);
+        AssertRect(new UixRect(330, 37, 25, 25), g.Switch); // R9: 32 + floor(5.5)
         AssertRect(new UixRect(365, 40, 45, 20), g.SwitchLabel);
         AssertRect(new UixRect(10, 84, 100, 36), g.Cancel);
         AssertRect(new UixRect(310, 84, 100, 36), g.Save);

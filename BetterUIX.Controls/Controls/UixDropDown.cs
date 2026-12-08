@@ -167,7 +167,7 @@ public class UixDropDown : GuiElementDropDown, IUixPopupOwner
     private void RenderField(UixRuntime runtime, float deltaTime)
     {
         UixTheme theme = runtime.Theme;
-        float scale = RuntimeEnv.GUIScale;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         bool open = listMenu.IsOpened;
         var rect = new UixRect((float)Bounds.renderX, (float)Bounds.renderY, (float)Bounds.OuterWidth, (float)Bounds.OuterHeight);
         bool hovered = Bounds.PointInside(api.Input.MouseX, api.Input.MouseY);
@@ -309,7 +309,7 @@ public class UixListMenu : GuiElementListMenu
     private void RenderThemed(UixRuntime runtime)
     {
         UixTheme theme = runtime.Theme;
-        float gs = RuntimeEnv.GUIScale;
+        float gs = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         float unit = (float)(Scale * gs);
         EnsureLabels(theme);
 
