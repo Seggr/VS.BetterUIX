@@ -169,7 +169,7 @@ const ibtn = (label, iconName, { variant = 'primary', size = 'md', disabled = fa
   if (!GLYPHS[iconName]) return html;
   return label ? html.replace('<span>', `${glyph(iconName)}<span>`) : html.replace(/(<button[^>]*class="[^"]*)("[^>]*>)/, '$1 uix-btn--icon$2').replace('></button>', `>${glyph(iconName)}</button>`);
 };
-const badge = (variant, text, title = '', iconName = '') => `<span class="uix-badge uix-badge--${variant}" data-uix-style="badge.${variant}"${title ? ` title="${esc(title)}"` : ''}>${iconName ? ico(iconName, 11) : ''}${text}</span>`;
+const badge = (variant, text, title = '', iconName = '') => `<span class="uix-badge uix-badge--${variant}" data-uix-style="badge.${variant}"${title ? ` title="${esc(title)}"` : ''}>${iconName ? ico(iconName, 12) : ''}${text}</span>`;
 const versionBadge = (v) => (v === CLIENT_VERSION
   ? badge('secondary', `v${esc(v)}`, 'Same game version as yours')
   : badge('warning', `v${esc(v)}`, `Different game version: you have v${CLIENT_VERSION}`, 'alert-triangle'));

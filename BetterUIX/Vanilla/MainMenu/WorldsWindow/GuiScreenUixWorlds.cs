@@ -495,14 +495,17 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
         };
         float x = extra.X + 60f;
         float chipH = Math.Min(extra.Height, (float)UixChip.Measure("Ag", false, false, UixChipSize.Md, theme).Height);
+        // TY-06: never drop a chip silently; when the row is too narrow the widest chips share the room (whole units) and the chip
+        // ellipsizes its label with the full text in a tooltip.
+        float[] natural = chips.Select(chip => (float)UixChip.Measure(chip.Label, true, false, UixChipSize.Md, theme).Width).ToArray();
+        float minWidth = (float)UixChip.Measure(UixTextFit.Ellipsis, true, false, UixChipSize.Md, theme).Width;
+        float[] widths = UixChipLayout.ShareWidths(natural, extra.Right - x, 8f, minWidth);
         for (int i = 0; i < chips.Length; i++)
         {
             (string label, bool on, Action<bool> set) = chips[i];
-            float cw = (float)UixChip.Measure(label, true, false, UixChipSize.Md, theme).Width;
-            if (x + cw > extra.Right)
-            {
-                break;
-            }
+            // Never 0: UixChip treats a fixed width of 0 as "content size" and would overflow. A 1-unit chip (only when the row has
+            // less than 1 unit per chip) draws an empty label; its tooltip still names it.
+            float cw = Math.Max(1f, MathF.Floor(widths[i]));
             Action<bool> setter = set;
             c.AddUixChip(label, ElementBounds.Fixed(x, extra.Y + (extra.Height - chipH) / 2f, cw, chipH), UixIcon.Check, UixChipSize.Md,
                 selectable: true, selected: on, onToggled: v => { setter(v); RefreshList(); }, enabled: pubState == PublicState.Ready, key: "filter-" + i);
@@ -1625,7 +1628,7 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
         WorldEntry w = worlds[spVisible[tipRow]];
         string file = $"<font opacity=\"{UixWorldsStyles.DimTextAlpha.ToString(System.Globalization.CultureInfo.InvariantCulture)}\">{w.Info.File} · {UixWorldListFormat.FormatSize(w.Info.SizeBytes)}</font>";
         string vtml = "<strong>" + w.Title + "</strong>\r\n" + (string.IsNullOrEmpty(w.HoverText) ? "" : w.HoverText + "\r\n") + file;
-        CairoFont font = CairoFont.WhiteDetailText();
+        CairoFont font = MainMenuUi.Font(MainMenuUi.DetailFontSize, runtime.Theme.Typography.BodyWeight); // theme face, size kept (TY-04)
         font.Color = runtime.Theme.Colors.Text.ToDoubles();
         RichTextComponentBase[] components = VtmlUtil.Richtextify(Api, vtml, font);
         float width = UixWorldsTooltipLayout.Width;

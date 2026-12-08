@@ -2,6 +2,9 @@
 
 import { icon } from '../icons.js';
 
+/** UixButton.IconSize per button size (0.95 x font snapped to the icon scale, TY-09 / D19). */
+const BUTTON_ICON_SIZE = { sm: 14, md: 16, lg: 20 };
+
 export { icon };
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -33,7 +36,7 @@ export function btn(label, { variant = 'primary', size = 'md', iconName, iconRig
   const isClose = iconOnly && iconName === 'x' && variant === 'ghost';
   const tag = attrs.includes('data-uix-style') ? '' : isClose ? styleAttr('button.close')
     : BUTTON_STYLE_VARIANTS.includes(variant) ? styleAttr(`button.${variant}`) : '';
-  return `<button type="button" class="uix-btn uix-btn--${variant} uix-btn--${size}${iconOnly ? ' uix-btn--icon' : ''} ${cls}"${tag} ${disabled ? 'disabled' : ''} ${attrs}>${iconName ? icon(iconName) : ''}${label ? `<span>${label}</span>` : ''}${iconRight ? icon(iconRight) : ''}</button>`;
+  return `<button type="button" class="uix-btn uix-btn--${variant} uix-btn--${size}${iconOnly ? ' uix-btn--icon' : ''} ${cls}"${tag} ${disabled ? 'disabled' : ''} ${attrs}>${iconName ? icon(iconName, { size: BUTTON_ICON_SIZE[size] ?? 16 }) : ''}${label ? `<span>${label}</span>` : ''}${iconRight ? icon(iconRight, { size: BUTTON_ICON_SIZE[size] ?? 16 }) : ''}</button>`;
 }
 
 export function spinner(size = '') {

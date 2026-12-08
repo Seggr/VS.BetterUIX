@@ -1,4 +1,5 @@
 using System;
+using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Theme;
@@ -15,8 +16,11 @@ namespace BetterUIX.Vanilla.MainMenu.ModsScreen;
 /// </summary>
 internal static class ModsPaint
 {
-    /// <summary>ASCII ellipsis (Cairo's toy font API does no glyph fallback; BetterMods uses the same).</summary>
-    public const string Ellipsis = "...";
+    /// <summary>
+    /// The ellipsis: U+2026 (<see cref="UixTextFit.Ellipsis"/>, STYLE-GUIDE §6, TY-06). The texts are drawn with the theme face
+    /// (Alegreya Sans, or the game font as the fallback), which both have the glyph; the ASCII "..." is retired.
+    /// </summary>
+    public const string Ellipsis = UixTextFit.Ellipsis;
 
     /// <summary>The menu GUI scale: <see cref="MainMenuUi.GuiScale"/>, the one menu-side accessor (STYLE-GUIDE §9.1).</summary>
     public static double Scale => MainMenuUi.GuiScale;
@@ -67,32 +71,25 @@ internal static class ModsPaint
         return e.Ascent + e.Descent;
     }
 
-    /// <summary><paramref name="text"/> cut to <paramref name="maxPx"/> with an ASCII ellipsis (binary chop).</summary>
-    public static string Elide(string text, CairoFont font, double maxPx)
+    /// <summary>
+    /// <paramref name="text"/> cut to <paramref name="maxPx"/> with the ellipsis (<see cref="UixTextFit.Truncate"/>, the one fit
+    /// helper, text-element safe); "" when not even the ellipsis fits.
+    /// </summary>
+    public static string Elide(string text, CairoFont font, double maxPx) => Elide(text, font, maxPx, out _);
+
+    /// <summary>
+    /// <see cref="Elide(string, CairoFont, double)"/>, telling whether the text was cut (<paramref name="cut"/>): the caller then
+    /// records the drawn rect with the full text for a tooltip (<see cref="ModsTextTips"/>, never truncate silently).
+    /// </summary>
+    public static string Elide(string text, CairoFont font, double maxPx, out bool cut)
     {
+        cut = false;
         if (string.IsNullOrEmpty(text) || Width(font, text) <= maxPx)
         {
             return text ?? "";
         }
-        if (maxPx <= Width(font, Ellipsis))
-        {
-            return "";
-        }
-        int low = 0;
-        int high = text.Length;
-        while (low < high)
-        {
-            int mid = (low + high + 1) / 2;
-            if (Width(font, text[..mid] + Ellipsis) <= maxPx)
-            {
-                low = mid;
-            }
-            else
-            {
-                high = mid - 1;
-            }
-        }
-        return low <= 0 ? Ellipsis : text[..low].TrimEnd() + Ellipsis;
+        cut = true;
+        return UixTextFit.Truncate(text, (float)maxPx, s => (float)Width(font, s));
     }
 
     /// <summary>A small filled down chevron (the drop-down arrow), centred on (<paramref name="cx"/>, <paramref name="cy"/>).</summary>

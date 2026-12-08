@@ -408,8 +408,9 @@ public class UixStepper : UixElement
         set => current = Math.Clamp(value, 0, steps.Length);
     }
 
-    /// <summary>The label for a "Next" button in the current state (Next / Finish / Restart).</summary>
-    public string NextLabel => UixStepperLogic.NextLabel(current, steps.Length);
+    /// <summary>The label for a "Next" button in the current state (Next / Finish / Restart), localized (<see cref="UixStrings"/>).</summary>
+    public string NextLabel
+        => UixStrings.Text(UixStepperLogic.NextLabelKey(current, steps.Length), UixStepperLogic.NextLabel(current, steps.Length));
 
     public bool CanGoBack => UixStepperLogic.CanGoBack(current);
 

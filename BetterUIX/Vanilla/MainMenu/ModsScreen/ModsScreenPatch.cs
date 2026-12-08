@@ -226,8 +226,23 @@ internal static class ModsScreenPatch
         }
     }
 
+    /// <summary>The cell list's clip (vanilla's <c>clippingBounds</c> of the screen), or null when it cannot be read.</summary>
+    internal static ElementBounds? ListClip(GuiScreenMods screen)
+    {
+        try
+        {
+            return clippingBounds is null ? null : clippingBounds(screen);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
     private static void Decorate(GuiScreenMods screen, GuiComposer composer, BetterModsBridge bridge)
     {
+        // A new screen build: the shared text tooltip of the previous one goes (it may still hold its textures).
+        ModsTooltipHost.Reset();
         ElementBounds? clip = clippingBounds!(screen);
         ElementBounds? list = listBounds!(screen);
         ElementBounds? inset = clip?.ParentBounds;

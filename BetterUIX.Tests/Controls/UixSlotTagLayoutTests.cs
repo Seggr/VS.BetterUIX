@@ -20,9 +20,9 @@ public class UixSlotTagLayoutTests
     public void Compute_WithIcon_Scale1_ExactNumbers()
     {
         UixSlotTagGeometry g = UixSlotTagLayout.Compute(Slot, 12f, true, 1f);
-        AssertRect(new UixRect(2, 1, 29, 14), g.Tag);
+        AssertRect(new UixRect(2, 1, 31, 14), g.Tag);
         Assert.Equal(5f, g.TextX);
-        Assert.Equal(23f, g.IconCenterX);
+        Assert.Equal(24f, g.IconCenterX);
         Assert.Equal(8f, g.CenterY);
     }
 
@@ -32,7 +32,7 @@ public class UixSlotTagLayoutTests
         UixSlotTagGeometry g = UixSlotTagLayout.Compute(Slot, 12f, true, 2f);
         AssertRect(new UixRect(4, 2, 40, 28), g.Tag);
         Assert.Equal(10f, g.TextX);
-        Assert.Equal(28f, g.IconCenterX);
+        Assert.Equal(26f, g.IconCenterX);
         Assert.Equal(16f, g.CenterY);
     }
 
@@ -41,7 +41,7 @@ public class UixSlotTagLayoutTests
     {
         UixSlotTagGeometry g = UixSlotTagLayout.Compute(Slot, 60f, true, 1f);
         Assert.Equal(44f, g.Tag.Width);
-        Assert.Equal(38f, g.IconCenterX);
+        Assert.Equal(37f, g.IconCenterX);
         Assert.True(g.IconCenterX + UixSlotTagLayout.IconSize / 2f <= g.Tag.Right);
     }
 
@@ -58,8 +58,8 @@ public class UixSlotTagLayoutTests
     public void Compute_NaNText_WithIcon_IconOnly()
     {
         UixSlotTagGeometry g = UixSlotTagLayout.Compute(Slot, float.NaN, true, 1f);
-        Assert.Equal(16f, g.Tag.Width);
-        Assert.Equal(10f, g.IconCenterX);
+        Assert.Equal(18f, g.Tag.Width);
+        Assert.Equal(11f, g.IconCenterX);
     }
 
     [Theory]
@@ -75,9 +75,24 @@ public class UixSlotTagLayoutTests
     public void Compute_OffsetSlot_TranslatesTag()
     {
         UixSlotTagGeometry g = UixSlotTagLayout.Compute(new UixRect(100, 200, 48, 48), 12f, true, 1f);
-        AssertRect(new UixRect(102, 201, 29, 14), g.Tag);
+        AssertRect(new UixRect(102, 201, 31, 14), g.Tag);
         Assert.Equal(105f, g.TextX);
-        Assert.Equal(123f, g.IconCenterX);
+        Assert.Equal(124f, g.IconCenterX);
         Assert.Equal(208f, g.CenterY);
+    }
+
+    /// <summary>The tag text is 12 (TY-01 floor; was 10) and, centred on CenterY, fits inside the 14 px tag at any scale.</summary>
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(1.25f)]
+    [InlineData(2f)]
+    public void FontSize_Is12_FitsTagHeight(float scale)
+    {
+        Assert.Equal(12f, UixSlotTagLayout.FontSize);
+        Assert.Equal(14f, UixSlotTagLayout.Height);
+        UixSlotTagGeometry g = UixSlotTagLayout.Compute(Slot, 12f, true, scale);
+        float half = UixSlotTagLayout.FontSize * scale / 2f;
+        Assert.True(g.CenterY - half >= g.Tag.Y, $"text top {g.CenterY - half} above tag top {g.Tag.Y}");
+        Assert.True(g.CenterY + half <= g.Tag.Y + g.Tag.Height, $"text bottom {g.CenterY + half} below tag bottom {g.Tag.Y + g.Tag.Height}");
     }
 }

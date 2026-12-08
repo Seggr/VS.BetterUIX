@@ -104,6 +104,16 @@ internal static class MainMenuUi
         }
     }
 
+    /// <summary>
+    /// A font for mod-drawn main-menu text (STYLE-GUIDE §6, TY-04): <see cref="UixFonts.Create"/> on <see cref="Theme"/>'s typography
+    /// (Alegreya Sans, or the game's font where Cairo cannot resolve a theme family), white unless <paramref name="color"/> is given.
+    /// </summary>
+    public static CairoFont Font(float unscaledSize, UixFontWeight weight, UixColor? color = null)
+        => UixFonts.Create(Theme.Typography, unscaledSize, weight, color);
+
+    /// <summary>Vanilla's detail text size (<c>GuiStyle.DetailFontSize</c>, 14): the size the menu bar texts keep (§6 exception).</summary>
+    public static float DetailFontSize => (float)GuiStyle.DetailFontSize;
+
     /// <summary>The active theme preset (null when no theme host could be loaded).</summary>
     public static UixThemePreset? Preset => MainMenuHost.ActiveThemeHost?.Preset;
 

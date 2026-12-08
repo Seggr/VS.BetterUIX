@@ -444,6 +444,15 @@ public class UixStepperLogicTests
     }
 
     [Theory]
+    [InlineData(5, 5, "controls-stepper-restart")]
+    [InlineData(4, 5, "controls-stepper-finish")]
+    [InlineData(0, 5, "controls-stepper-next")]
+    public void NextLabelKey(int current, int count, string expected)
+    {
+        Assert.Equal(expected, UixStepperLogic.NextLabelKey(current, count));
+    }
+
+    [Theory]
     [InlineData(0, 2, 0f)]   // no connector into the first step
     [InlineData(1, 0, 0f)]
     [InlineData(1, 1, 1f)]
@@ -671,9 +680,9 @@ public class UixNavItemLayoutTests
     [InlineData(0f)]
     [InlineData(-10f)]
     [InlineData(float.NaN)]
-    public void FitLabel_NoBudget_JustTheEllipsis(float width)
+    public void FitLabel_NoBudget_EmptyAndTruncated(float width)
     {
-        Assert.Equal(UixTextFit.Ellipsis, UixNavItemLayout.FitLabel("Abcdef", width, Measure, out bool truncated));
+        Assert.Equal("", UixNavItemLayout.FitLabel("Abcdef", width, Measure, out bool truncated));
         Assert.True(truncated);
     }
 

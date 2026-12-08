@@ -233,7 +233,7 @@ public class UixSlider : UixElement
         UixTheme theme = CurrentTheme;
         if (Tooltip != UixSliderTooltip.Never)
         {
-            CairoFont tipFont = UixFonts.Create(theme.Typography, theme.Typography.Sizes.Xs, theme.Typography.BodyWeight);
+            CairoFont tipFont = UixFonts.Create(theme.Typography, theme.Typography.Sizes.Sm, theme.Typography.BodyWeight); // value: essential, sm (TY-03)
             for (int i = 0; i < values.Length; i++)
             {
                 string text = FormatValue(values[i]);

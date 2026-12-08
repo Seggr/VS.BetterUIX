@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using BetterUIX.Controls.Core;
 
 namespace BetterUIX.Controls.Controls;
 
@@ -433,6 +434,10 @@ public static class UixStepperLogic
     /// <summary>Label of the Next button: "Next", "Finish" on the last step, "Restart" when all are complete.</summary>
     public static string NextLabel(int current, int count)
         => current >= count ? "Restart" : current == count - 1 ? "Finish" : "Next";
+
+    /// <summary>The lang key of <see cref="NextLabel"/> (<see cref="UixStrings"/>; the English text is the default).</summary>
+    public static string NextLabelKey(int current, int count)
+        => current >= count ? UixStrings.StepRestartKey : current == count - 1 ? UixStrings.StepFinishKey : UixStrings.StepNextKey;
 
     /// <summary>Fill 0..1 of the connector leading INTO step <paramref name="index"/> (filled once that step is reached).</summary>
     public static float ConnectorFill(int index, int current) => index >= 1 && index <= current ? 1f : 0f;

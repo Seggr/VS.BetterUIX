@@ -242,7 +242,7 @@ internal static class UixTraderDialogs
         => UixTraderLayout.PaneHeight(GoodsGeometry(theme, columns, rows, 0f).ContentHeight);
 
     public static UixTraderGoodsGeometry GoodsGeometry(UixTheme theme, int columns, int rows, float paneHeight)
-        => UixTraderLayout.Goods(columns, rows, ControlHeight(theme), LineHeight(UixTextSize.Sm, theme), LineHeight(UixTextSize.Xs, theme),
+        => UixTraderLayout.Goods(columns, rows, ControlHeight(theme), LineHeight(UixTextSize.Sm, theme), LineHeight(UixTextSize.Sm, theme),
             ButtonWidth(Lang.Get("Goodbye!"), theme), ButtonWidth(Lang.Get("Buy / Sell"), theme), paneHeight);
 
     public static UixAuctionTabGeometry AuctionGeometry(UixTheme theme, bool own, bool hasSearch, float paneHeight)
@@ -364,7 +364,7 @@ internal static class UixTraderDialogs
         int cols = Math.Max(1, content.Columns);
         int rows = Math.Max(1, content.Rows);
         int goods = rows * cols;
-        composer.AddUixLabel(content.Notice, o.Bounds(g.Notice), UixTextSize.Xs, tone: UixLabelTone.Muted, key: o.Key(NoticeKey));
+        composer.AddUixLabel(content.Notice, o.Bounds(g.Notice), UixTextSize.Sm, tone: UixLabelTone.Muted, key: o.Key(NoticeKey)); // sm (TY-03)
         AddColumn(composer, g.Buy, o, content, theme, Lang.Get("You can Buy"), Lang.Get("trader-yourselection"),
             Enumerable.Range(0, goods).ToArray(), Enumerable.Range(goods, cols).ToArray(), TraderSellingKey, PlayerBuyingKey, CostKey, PlayerMoneyKey, "buy",
             content.CostText, content.PlayerMoneyText);
@@ -501,7 +501,7 @@ internal static class UixTraderDialogs
         Action<bool> onDelivery, ActionConsumable onCancel, ActionConsumable onPurchase)
     {
         CairoFont name = UixFonts.Create(theme.Typography, theme.Typography.Sizes.Sm, UixFontWeight.Medium, theme.Colors.Text);
-        CairoFont detail = UixMachineDialogs.BodyFont(theme, theme.Typography.Sizes.Xs, theme.Colors.TextMuted);
+        CairoFont detail = UixMachineDialogs.BodyFont(theme, theme.Typography.Sizes.Sm, theme.Colors.TextMuted); // sm (TY-03)
         var item = new List<RichTextComponentBase>
         {
             new ItemstackTextComponent(capi, stack, 60.0, 10.0),

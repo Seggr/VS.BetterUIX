@@ -88,7 +88,7 @@
 .uix-mods-card__top { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .uix-mods-card__title { font-family: var(--uix-font-heading); font-weight: var(--uix-weight-heading); font-size: var(--uix-text-base); overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
 .uix-mods-card__spacer { flex: 1 1 auto; }
-.uix-mods-badge { height: 18px; padding: 0 6px; font-size: 11px; flex: none; }
+.uix-mods-badge { height: 18px; padding: 0 6px; font-size: var(--uix-text-xs); flex: none; }
 .uix-mods-version { display: inline-flex; align-items: center; gap: 3px; flex: none; font-size: var(--uix-text-sm); color: var(--uix-color-text-muted); font-variant-numeric: tabular-nums; }
 .uix-mods-version.is-picker {
   height: 22px; padding: 0 5px 0 7px; cursor: pointer; border-radius: var(--uix-radius-sm); color: var(--uix-color-text);

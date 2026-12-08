@@ -208,9 +208,10 @@ internal sealed class MainMenuCreditsRenderer : IDisposable
 
     private static CairoFont Font(in UixVisual visual, bool heading)
     {
-        CairoFont font = CairoFont.WhiteSmallishText()
-            .WithFontSize(heading ? UixCreditsRoll.HeadingFontSize : UixCreditsRoll.NameFontSize)
-            .WithWeight(heading ? FontWeight.Bold : FontWeight.Normal);
+        // TY-04: the theme face (UixFonts), heading weight for headings.
+        UixTypography typography = MainMenuUi.Theme.Typography;
+        CairoFont font = MainMenuUi.Font(heading ? UixCreditsRoll.HeadingFontSize : UixCreditsRoll.NameFontSize,
+            heading ? typography.HeadingWeight : typography.BodyWeight);
         font.Color = visual.TextColor.ToDoubles();
         return font;
     }

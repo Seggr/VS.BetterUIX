@@ -1,4 +1,5 @@
 using System;
+using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Theme;
@@ -95,13 +96,13 @@ internal sealed class PauseBox : UixElement
 
 /// <summary>
 /// One block of text in a <c>pause.*</c> class colour (the heading, the confirm's title / text, the advertise switch label), baked
-/// once with the theme font (white glyphs, tinted per frame). Single-line texts shrink to fit the width (down to 60 %) instead of
-/// overflowing the panel; wrapped texts wrap at the bounds' width and start at the top.
+/// once with the theme font (white glyphs, tinted per frame). Single-line texts follow the one text-fit policy
+/// (<see cref="UixTextFit.DisplayLabel"/>, STYLE-GUIDE §6, D6, TY-06): they shrink by at most 15 % and never below the essential
+/// floor (<c>sm</c>), then ellipsize with the full text in a tooltip on hover; wrapped texts wrap at the bounds' width and start at
+/// the top.
 /// </summary>
 internal sealed class PauseText : UixElement
 {
-    private const float MinFitScale = 0.6f;
-
     private readonly UixTextTexture texture;
     private readonly string text;
     private readonly float fontSize;
@@ -109,6 +110,8 @@ internal sealed class PauseText : UixElement
     private readonly bool center;
     private readonly bool wrap;
     private bool broken;
+    private string? tooltipText;
+    private UixTooltipPresenter? tooltip;
 
     public PauseText(ICoreClientAPI capi, ElementBounds bounds, string styleClass, string text, float fontSize, bool bold, bool center, bool wrap)
         : base(capi, bounds, styleClass)
@@ -132,14 +135,16 @@ internal sealed class PauseText : UixElement
             texture.Generate(text, UixFonts.Create(theme.Typography, fontSize, weight), widthPx);
             return;
         }
-        CairoFont font = UixFonts.Create(theme.Typography, fontSize, weight);
-        int measured = UixTextTexture.Measure(text, font).Width;
-        if (measured > widthPx && measured > 0)
+        UixTypography typography = theme.Typography;
+        UixFittedText fit = UixTextFit.DisplayLabel(text, widthPx, fontSize, typography.Sizes.Sm,
+            (s, size) => UixTextTexture.Measure(s, UixFonts.Create(typography, size, weight)).Width);
+        texture.Generate(fit.Text, UixFonts.Create(typography, fit.FontSize, weight));
+        if (!string.Equals(tooltipText, fit.Tooltip, StringComparison.Ordinal))
         {
-            float size = fontSize * Math.Max(MinFitScale, widthPx / (float)measured);
-            font = UixFonts.Create(theme.Typography, size, weight);
+            tooltip?.Dispose();
+            tooltip = fit.Tooltip is null ? null : new UixTooltipPresenter(api, fit.Tooltip);
+            tooltipText = fit.Tooltip;
         }
-        texture.Generate(text, font);
     }
 
     protected override void RenderElement(float deltaTime, UixVisual visual, UixRuntime runtime)
@@ -154,6 +159,8 @@ internal sealed class PauseText : UixElement
             float x = center ? r.X + (r.Width - texture.Width) * 0.5f : r.X;
             float y = wrap ? r.Y : r.Y + (r.Height - texture.Height) * 0.5f;
             texture.Render(x, y, visual.TextColor.MultiplyAlpha(visual.Opacity), ZDepth);
+            // An ellipsized label shows its full text on hover (one hit rect: the element's bounds).
+            tooltip?.Render(runtime, r, IsPointerOver(api.Input.MouseX, api.Input.MouseY), false, UixSafeApi.IsLeftMouseDown(api), deltaTime);
         }
         catch (Exception ex)
         {
@@ -166,6 +173,8 @@ internal sealed class PauseText : UixElement
     {
         base.Dispose();
         texture.Dispose();
+        tooltip?.Dispose();
+        tooltip = null;
     }
 }
 

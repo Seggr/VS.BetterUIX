@@ -230,8 +230,10 @@ internal static class UixMachineDialogs
         int lines = text.QuantityTextLines;
         if (UixMachineGauges.FirepitOutputTextShrinks(lines))
         {
-            text.Bounds.fixedOffsetY = UixMachineGauges.FirepitOutputTextOffsetY(lines, text.Font.GetFontExtents().Height / UixPixel.SafeScale(RuntimeEnv.GUIScale));
+            // Vanilla's shrink for long output, kept at xs 13 (above the 12 hard floor; STYLE-GUIDE §6 exception), with the lift
+            // computed from that final font height.
             text.Font.WithFontSize(theme.Typography.Sizes.Xs);
+            text.Bounds.fixedOffsetY = UixMachineGauges.FirepitOutputTextOffsetY(lines, text.Font.GetFontExtents().Height / UixPixel.SafeScale(RuntimeEnv.GUIScale));
             text.RecomposeText();
         }
         text.Bounds.CalcWorldBounds();

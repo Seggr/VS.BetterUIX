@@ -246,8 +246,10 @@ internal static class IngameDiscoveryPatch
         if (!ReferenceEquals(state.Theme, theme) || state.Scale != scale)
         {
             // Text stroke 2 units wide, rounded per scale (R3); the cache follows the GUI scale.
-            CairoFont font = CairoFont.WhiteMediumText().WithFont(theme.Typography.DecorativeFontFamily)
-                .WithColor(UixIngameDiscoveryLayout.TextColor(theme).ToDoubles())
+            // TY-01: the heading face (Alegreya Sans Bold) via UixFonts, not the unshipped decorative family; vanilla's medium size.
+            CairoFont font = UixFonts.Create(theme.Typography, (float)CairoFont.WhiteMediumText().UnscaledFontsize, theme.Typography.HeadingWeight,
+                    UixIngameDiscoveryLayout.TextColor(theme))
+                .WithLineHeightMultiplier(1.0) // vanilla's line box, so the centring below is unchanged
                 .WithStroke(theme.Colors.Shadow.MultiplyAlpha(UixIngameDiscoveryLayout.StrokeAlpha).ToDoubles(), UixPixel.Line(2f, scale))
                 .WithOrientation(EnumTextOrientation.Center);
             elem.Font = font;

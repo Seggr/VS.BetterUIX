@@ -56,9 +56,9 @@ internal static class LoadingScreenBuilder
             logsLink: true);
 
         string status = exit ? MainMenuUi.Text("betteruix:loading-saving-world", "Saving the world...") : Lang.Get("Loading...");
-        CairoFont statusFont = LoadingDraw.Font(CairoFont.WhiteSmallishText(), UixLoadingScreenLayout.StatusFontSize,
+        CairoFont statusFont = LoadingDraw.Font(UixLoadingScreenLayout.StatusFontSize,
             LoadingDraw.Visual(UixLoadingScreenStyles.StatusClass).TextColor).WithOrientation(EnumTextOrientation.Center);
-        CairoFont logFont = LoadingDraw.WithLineHeight(LoadingDraw.Font(CairoFont.WhiteSmallText(), UixLoadingScreenLayout.LogFontSize,
+        CairoFont logFont = LoadingDraw.WithLineHeight(LoadingDraw.Font(UixLoadingScreenLayout.LogFontSize,
             LoadingDraw.Visual(UixLoadingScreenStyles.LogLineClass).TextColor), UixLoadingScreenLayout.LogLineHeight);
 
         // The log sits inside the clip: its bounds are relative to the clip box (origin 0, 0), scrolled by a negative fixedY like vanilla.
@@ -104,7 +104,7 @@ internal static class LoadingScreenBuilder
         (float w, float h) = Window(manager);
         UixLoadingScreenRects r = UixLoadingScreenLayout.Compute(w, h, s, UixLoadingScreenKind.Message);
 
-        CairoFont font = LoadingDraw.WithLineHeight(LoadingDraw.Font(CairoFont.WhiteSmallishText(), UixLoadingScreenLayout.MessageFontSize,
+        CairoFont font = LoadingDraw.WithLineHeight(LoadingDraw.Font(UixLoadingScreenLayout.MessageFontSize,
             LoadingDraw.Visual(UixLoadingScreenStyles.MessageClass).TextColor), UixLoadingScreenLayout.MessageLineHeight);
         // Vanilla's error text is Lang.Get("error-connecting", message); the template with its placeholder tells it from the progress texts.
         string errorTemplate = Lang.Get("error-connecting", "{0}");
@@ -136,10 +136,10 @@ internal static class LoadingScreenBuilder
         // Vanilla greys the "Full Trace" part with <font color="#bbb">: the meta colour instead.
         string reason = TraceColor.Replace(state.Reason, "color=\"" + Hex6(LoadingDraw.Visual(UixLoadingScreenStyles.LogLineMetaClass).TextColor) + "\"");
 
-        CairoFont titleFont = LoadingDraw.Font(CairoFont.WhiteSmallishText(), UixDisconnectedLayout.TitleFontSize,
-                LoadingDraw.Visual(UixLoadingScreenStyles.TitleClass).TextColor)
-            .WithWeight(Cairo.FontWeight.Bold).WithOrientation(EnumTextOrientation.Center);
-        CairoFont reasonFont = LoadingDraw.WithLineHeight(LoadingDraw.Font(CairoFont.WhiteSmallText(), UixDisconnectedLayout.ReasonFontSize,
+        CairoFont titleFont = LoadingDraw.Font(UixDisconnectedLayout.TitleFontSize,
+                LoadingDraw.Visual(UixLoadingScreenStyles.TitleClass).TextColor, MainMenuUi.Theme.Typography.HeadingWeight)
+            .WithOrientation(EnumTextOrientation.Center);
+        CairoFont reasonFont = LoadingDraw.WithLineHeight(LoadingDraw.Font(UixDisconnectedLayout.ReasonFontSize,
                 LoadingDraw.Visual(UixLoadingScreenStyles.ReasonClass).TextColor), UixDisconnectedLayout.ReasonLineHeight)
             .WithOrientation(EnumTextOrientation.Center);
 

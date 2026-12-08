@@ -352,7 +352,8 @@ public static class UixModalContent
         parts.Elements.Add(closeButton);
         if (interactive)
         {
-            composer.AddInteractiveElement(new UixTooltip(capi, closeButton, "Close", "Esc"), keyPrefix + "-close-tip");
+            composer.AddInteractiveElement(new UixTooltip(capi, closeButton, UixStrings.Text(UixStrings.ModalCloseKey, UixStrings.ModalCloseDefault),
+                UixStrings.Text(UixStrings.ModalCloseHintKey, UixStrings.ModalCloseHintDefault)), keyPrefix + "-close-tip");
         }
 
         var bodyBounds = ElementBounds.Fixed(UixModalLayout.BodyPadding, titleBar + UixModalLayout.BodyPadding, bodyWidth, viewHeight);

@@ -77,9 +77,9 @@ internal sealed class TitleBarMovableSwitch : IDisposable
         }
     }
 
-    /// <summary>The label font: the theme's extra-small body text (drawn muted, brightening on hover).</summary>
+    /// <summary>The label font: the theme's small body text (drawn muted, brightening on hover; sm since TY-03, was xs).</summary>
     public static CairoFont LabelFont(UixTheme theme)
-        => UixFonts.Create(theme.Typography, theme.Typography.Sizes.Xs, theme.Typography.BodyWeight);
+        => UixFonts.Create(theme.Typography, theme.Typography.Sizes.Sm, theme.Typography.BodyWeight);
 
     /// <summary>Bakes the label for <paramref name="theme"/> (call from a compose callback).</summary>
     public void Compose(UixTheme theme)

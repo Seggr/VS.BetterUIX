@@ -419,6 +419,57 @@ public static class UixChipLayout
         return 0;
     }
 
+    /// <summary>
+    /// Widths that put every chip of a row in <paramref name="available"/> with <paramref name="gap"/> between them, so none is dropped
+    /// (STYLE-GUIDE §6 text fit, TY-06): all widths unchanged when they fit; else the widest chips are capped at one common width (as
+    /// large as fits, never below <paramref name="minWidth"/> unless even that does not fit, then the room split evenly). The callers
+    /// ellipsize the labels of capped chips and show the full label in a tooltip. Invalid widths count as 0; never negative.
+    /// </summary>
+    public static float[] ShareWidths(IReadOnlyList<float> widths, float available, float gap, float minWidth)
+    {
+        ArgumentNullException.ThrowIfNull(widths);
+        int n = widths.Count;
+        var result = new float[n];
+        if (n == 0)
+        {
+            return result;
+        }
+        float room = Math.Max(0f, (float.IsFinite(available) ? available : 0f) - Math.Max(0f, float.IsFinite(gap) ? gap : 0f) * (n - 1));
+        float total = 0f;
+        for (int i = 0; i < n; i++)
+        {
+            result[i] = float.IsFinite(widths[i]) && widths[i] > 0f ? widths[i] : 0f;
+            total += result[i];
+        }
+        if (total <= room)
+        {
+            return result;
+        }
+        // Water-fill: the largest cap c with sum(min(w, c)) <= room.
+        float[] sorted = (float[])result.Clone();
+        Array.Sort(sorted);
+        float below = 0f;
+        float cap = room / n;
+        for (int i = 0; i < n; i++)
+        {
+            float c = (room - below) / (n - i);
+            if (c <= sorted[i])
+            {
+                cap = c;
+                break;
+            }
+            below += sorted[i];
+        }
+        float min = float.IsFinite(minWidth) && minWidth > 0f ? minWidth : 0f;
+        float floorCap = min * n <= room ? min : room / n;
+        cap = Math.Max(cap, floorCap);
+        for (int i = 0; i < n; i++)
+        {
+            result[i] = Math.Min(result[i], cap);
+        }
+        return result;
+    }
+
     /// <summary>Left edges of chips laid out from 0 with <paramref name="gap"/> between them.</summary>
     public static float[] Lefts(IReadOnlyList<float> widths, float gap)
     {
@@ -434,38 +485,3 @@ public static class UixChipLayout
     }
 }
 
-/// <summary>Pure text truncation with an ellipsis (CSS text-overflow: ellipsis), measurement injected.</summary>
-public static class UixTextFit
-{
-    public const string Ellipsis = "…";
-
-    /// <summary>
-    /// <paramref name="text"/> when it fits <paramref name="maxWidth"/>, else the longest prefix (trailing
-    /// spaces trimmed) followed by an ellipsis that fits; just the ellipsis when nothing else fits.
-    /// <paramref name="measure"/> returns a string's width in the same unit.
-    /// </summary>
-    public static string Truncate(string? text, float maxWidth, Func<string, float> measure, string ellipsis = Ellipsis)
-    {
-        ArgumentNullException.ThrowIfNull(measure);
-        text ??= "";
-        if (text.Length == 0 || measure(text) <= maxWidth)
-        {
-            return text;
-        }
-        int lo = 0;
-        int hi = text.Length - 1;
-        while (lo < hi)
-        {
-            int mid = (lo + hi + 1) / 2;
-            if (measure(text[..mid].TrimEnd() + ellipsis) <= maxWidth)
-            {
-                lo = mid;
-            }
-            else
-            {
-                hi = mid - 1;
-            }
-        }
-        return lo == 0 ? ellipsis : text[..lo].TrimEnd() + ellipsis;
-    }
-}

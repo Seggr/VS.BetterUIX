@@ -98,7 +98,7 @@ export default {
     return header('Buttons', 'UixButton is shipped: these mirror UixButtonStyles exactly (variant colours are derived with the same Lighten/Darken maths in theme.js). Active presses 1px down (OffsetY), disabled is 50% opacity, keyboard focus shows the 2px ring 2px outside.')
       + section('Variants × sizes', 'Hover, press and Tab through them. Elevation: filled 1 → hover 2 → active 0; secondary 1 → 1 → 0; outline / ghost 0.', matrix)
       + section('State snapshot', 'Forced states for side-by-side review (classes <code>is-hover</code>, <code>is-active</code>, <code>is-focus</code>).', states)
-      + section('Icons, icon buttons, busy', 'Icon buttons are square (width = height). Icons are 0.95 × the size\'s font size.', icons)
+      + section('Icons, icon buttons, busy', 'Icon buttons are square (width = height). Icons are 0.95 × the size\'s font size snapped to the icon scale: sm 14, md 16, lg 20.', icons)
       + section('Toggle button, toggle group, segmented control', 'Design spec (not in C# yet): pressed toggles use a primary-tinted raised fill; the segmented thumb slides with easing-emphasized.', toggles)
       + section('Metrics', 'Unscaled pixels from the current theme (multiply by GUI scale in game).', table);
   },

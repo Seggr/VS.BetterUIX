@@ -171,7 +171,8 @@ Weights: body Normal, heading Bold, button Medium (`UixTypography.ResolveFace`; 
 `Alegreya Sans Medium`). Line height 1.35. `decorative-font-family` (`Lora`) is **not shipped**: MUST NOT be used until
 TODO-0020 resolves (headings use Alegreya Sans Bold). Known deviation (TODO-0020): the GuiStyle bridge still writes it
 to `GuiStyle.DecorativeFontName` (`UixGuiStyleBridge.Apply`, default `UixTypography.DecorativeFontFamily = "Lora"`), so
-vanilla elements that use the decorative font ask for an unshipped family.
+vanilla elements that use the decorative font ask for an unshipped family. Mod-drawn text never asks for it (the discovery
+banner moved to the heading face in wave 4, TY-01).
 
 ### 3.7 Motion tokens
 
@@ -321,7 +322,9 @@ floors (§4.2) hold at maximum tint. Anchor: hotbar stability gauge (`UixHotbarH
 - Fonts: `BetterUIX/assets/betteruix/fonts/` (Alegreya Sans, OFL) via `FontRegistrar`; playground `css/fonts.css`. New
   fonts MUST be OFL-equivalent and added to all three plus §13.
 - Font objects MUST come from `UixFonts.Create(theme.Typography, size, weight)`; game fonts (`CairoFont.WhiteDetailText`
-  etc.) only where the element stays vanilla-drawn (tier A/B).
+  etc.) only where the element stays vanilla-drawn (tier A/B). Main-menu, loading and Mods screen text uses
+  `MainMenuUi.Font(size, weight)` (`UixFonts.Create` on `MainMenuUi.Theme`, whose families fall back to the game font only
+  when Cairo cannot resolve them); vanilla sizes kept there until TY-05 (`MainMenuUi.DetailFontSize` = 14 for the bar).
 - **Sizes MUST be tokens** (`theme.Typography.Sizes.Get(UixTextSize.*)` / `var(--uix-text-*)`). Literal sizes only from
   the exception table.
 
@@ -329,16 +332,26 @@ floors (§4.2) hold at maximum tint. Anchor: hotbar stability gauge (`UixHotbarH
 |---|---|---|---|
 | Vanilla `GuiStyle` fonts in tier A/B elements | Detail 14, Small 16, Smallish 20, SubNormal 24, Normal 30, Large 40 | Vanilla-locked; bridge deliberately does not map font sizes | Allowed |
 | Main-menu bar login/version text | 14 (`GuiStyle` Detail) | Vanilla-locked bar | Allowed; playground MUST match (13 today is drift) |
-| Slot tag price text (`UixSlotTagLayout`) | 10 | Fits a 48 px vanilla slot; tooltip repeats the price | Allowed, non-essential |
+| Slot tag price text (`UixSlotTagLayout`) | 12 (was 10) | Fits a 48 px vanilla slot; 14 px tag kept (the centred line box leaves the ink inside); tooltip repeats the price | Allowed, non-essential; at the hard floor since wave 4 |
+| Firepit output text, more than `FirepitOutputTextMaxLines` lines (`UixMachineDialogs`) | xs 13 (else sm 15) | Vanilla shrinks the long output to fit its box; the lift comes from the shrunk font | Allowed (above the 12 hard floor) |
 | Ornate button labels (`UixOrnateButtonStyles.Metrics`) | Sm 13 / Md 17 / Lg 21 | Approved art: label ~38 % of the ornate heights 33 / 44 / 55 | Md 17 and Lg 21 allowed as art metrics (App. A D25); **Sm 13 is a deviation for essential labels**: essential actions use ornate Md+ until Sm is raised to 15 |
-| Worlds badges / tab count (`WorldsBadge`) | 11 | none | **Deviation**: raise to >= 12 |
+| Worlds badges / tab count (`WorldsBadge`, `WorldsPanels`) | xs 13 | Token since wave 4 (TY-02); was 11 | Resolved (CSS badges / counts on `--uix-text-xs` too) |
 | Loading / pause / main-menu literals 14/16/20/24, chat 16 | | | **Deviation**: map to nearest token on touch |
 
-- Floors: essential text >= `sm` (15); `xs` (13) only for non-essential meta; nothing below 12 except the slot tag.
+- Floors: essential text >= `sm` (15); `xs` (13) only for non-essential meta (and the firepit long-output exception); nothing
+  below 12.
 - Shrink-to-fit MAY scale display labels (ornate buttons, titles) by at most 15 % and never below their role's floor;
-  then ellipsis. `PauseText` shrinking to 60 % is a deviation.
+  then ellipsis (`UixTextFit.DisplayLabel`; `PauseText` uses it since wave 4, the 60 % shrink is gone).
 - Text fit (one policy): wrap body text; single-line labels ellipsize with `…` (U+2026) and show the full text in a
-  tooltip (`TitleBarTitleTooltip`, `UixNavItemLayout`); never truncate silently, never drop items silently.
+  tooltip (`TitleBarTitleTooltip`, `UixNavItemLayout`); never truncate silently, never drop items silently. The one
+  helper is `UixTextFit` (`BetterUIX.Controls/Controls/UixTextFit.cs`, pure): `Truncate`, `Label` (ellipsis + tooltip text),
+  `DisplayLabel` (shrink <= `MaxShrink` 15 % to `MinDisplaySize`, then ellipsis), `TooltipFor`; rows of chips share their
+  width with `UixChipLayout.ShareWidths` and a fixed-width `UixChip` ellipsizes its label with a tooltip (Worlds filter
+  chips). Cuts fall on text-element boundaries (a surrogate pair or a base + combining mark is never split); when not even the
+  ellipsis fits the result is "" (still flagged, the full text in the tooltip). ASCII `"..."` is not an ellipsis
+  (`ModsPaint.Ellipsis` and the library strings use U+2026; the glyph is in Alegreya Sans, the game's Lora / Almendra / Montserrat
+  and the system "sans-serif" fallbacks). The Mods screen records its cut texts in `ModsTextTips` (drawn text rect + full text) and
+  shows them on hover.
 - Measurement (one method): unscaled width = `ceil(UixTextTexture.Measure(...) / scale)` (pattern `UixLabel`, `UixAlert`,
   `UixToasts`); wrap width in device px = `floor(unscaledBox * scale - 2 * pad * scale)`; text textures carry 2 device
   px of width slack (`UixTextLayout.WidthSlackPx`). The `+1` variant in some tier C windows and `GetTextExtents`
@@ -348,7 +361,9 @@ floors (§4.2) hold at maximum tint. Anchor: hotbar stability gauge (`UixHotbarH
 - Vertical placement: single-line labels centre the line box (half-leading from `UixTextLayout`); all-caps labels centre
   on cap height (`UixOrnateButtonStyles.LabelTop`); mixed runs share a floored baseline. Vanilla
   `GenTextTexture(text, font, maxWidth)` is banned (DES-0001 c4).
-- Strings: localised via `BetterUIX/assets/betteruix/lang/en.json`, kebab-case keys grouped by area.
+- Strings: localised via `BetterUIX/assets/betteruix/lang/en.json`, kebab-case keys grouped by area. The controls
+  library's own strings go through `UixStrings.Text(key, englishDefault)` (`BetterUIX.Controls/Core/UixStrings.cs`, keys in
+  the `controls--block` of `en.json`, `controls-*`); the default is used when the key has no translation.
 
 ## 7. Layout and spacing
 
@@ -682,11 +697,15 @@ only, resolve every part through `UixStyleRegistry.Resolve(class)` per state, fa
 | 14 | Chip, checkbox tick, action icons, Sm button, sort |
 | 16 | Default inline: inputs, menus, nav items, Md button |
 | 18 | Alerts, modal/toast titles, avatars |
-| 20 | Lg button (today `round(font * .95)` = 19: deviation), data cards |
+| 20 | Lg button (`UixButton.IconSize` = 0.95 x font snapped, D19), data cards |
 | 24 | Empty states, feature icons |
 
 - Lucide-style stroke icons, 24-unit view box, stroke 2 (3 for check/dash, 2.5 for chip remove) (`UixIcon`,
-  DES-0005); baked with `linearMag: true`; at device size the stroke follows R3.
+  DES-0005); baked with `linearMag: true`; at device size the stroke follows R3: `UixIconScale.StrokePx` =
+  `UixPixel.Line(stroke, devicePx / 24)` (2 units at 16 px = 1 px, at 24 px = 2 px), applied by `UixIconTexture.Generate`
+  and every Cairo icon path (`UixIconScale.ViewBoxStroke`; playground `icons.js` `iconViewBoxStroke`).
+- Sizes come from `UixIconScale` (`Xs` 12 .. `Xxl` 24, `Snap` = nearest step, halfway up; playground `ICON_SCALE` /
+  `snapIconSize`). Known deviation: the firepit flame (`UixMachineDialogLayout` 28) is gauge art, not an icon.
 - Colour by role: `text` default, `text-muted` decorative/secondary, `primary` interactive emphasis, semantic tone
   colours only with their meaning. Sizes outside the table (10, 11, 28) are deviations.
 
@@ -938,7 +957,7 @@ when converted: `menu.item`, `slider.range`, `accordion`, `stepper.*`, `hotkey.c
 | `js/mainmenu-*-consts.js`, `js/ingame-pause-consts.js` | Synced const mirrors (`MainMenuPlaygroundJsSyncTests`); `mainmenu-mods-consts.js` `MODS_MANAGER` / `MODS_ROW` / `STATUS_BAR` mirror `UixModManagerLayout` / `UixModRowLayout` / `UixStatusBarStyles` (approved mockup `mm-c`) |
 | `playground/fantasy-buttons.html` | Standalone source mock-up of the ornate button art (`UixOrnatePalette`, `button.ornate.*`); playground-only by design, uses web font Cinzel which is not shipped; `ornate-palettes.json` + `OrnatePlaygroundJsSyncTests` carry the synced values |
 | `js/interfaces.js`, `inventory.js`, `ornate.js` | Synced const mirrors (windows + legacy restyle, slots, ornate) |
-| `js/theme.js`, `presets.js`, `color.js`, `easing.js`, `icons.js`, `editor.js`, `section-nav.js` | Theme maths (float32 mirror), presets, colour, easing, icons, toolbar, section nav |
+| `js/theme.js`, `presets.js`, `color.js`, `easing.js`, `icons.js`, `editor.js`, `section-nav.js` | Theme maths (float32 mirror), presets, colour, easing, icons (`ICON_SCALE` const block + `snapIconSize` / `iconStrokePx` / `iconViewBoxStroke`, port of `UixIconScale`), toolbar, section nav |
 | `js/pixel.js` | Port of `UixPixel` (§8.2): `PIXEL` const block + `roundHalfUp`, `snap`, `line`, `strokeInset`, `position`, `center`, `centerUnscaled`, `safeScale`, `isAtRest`, `stack` |
 | `css/base.css`, `controls.css`, `mockups.css`, `fonts.css`, `ingame-pause.css`, `mainmenu-*.css` | Styles |
 | `playground/README.md` | Shipped C# wins on disagreement; playground is spec for unbuilt controls |
@@ -956,14 +975,17 @@ when converted: `menu.item`, `slider.range`, `accordion`, `stepper.*`, `hotkey.c
 - Rendering (`BetterUIX.Controls/Rendering/`): `SdfShapeRenderer`, `UixShapeStyle`, `Tween`, `AnimatedValue`, `UixEasing`,
   `UixGlStateGuard`, `UixPixelAlpha`, `UixPixel` (pixel snapping, §8.2); shaders `BetterUIX/assets/betteruix/shaders/uixshape.{vsh,fsh}`.
 - Core: `UixSafeApi`, `UixEscapeRouting`, `UixOverlays`, `UixPopups` (+ `UixScissor.PixelCover`), `UixTextTexture` /
-  `UixTextLayout`, `UixIconTexture`, `UixFixedBounds` (layout rect -> `ElementBounds.Fixed`: `Of` whole units for tier C,
+  `UixTextLayout`, `UixIconTexture`, `UixIconScale` (§10.3 sizes + R3 strokes), `UixStrings` (library lang keys, §6),
+  `UixFixedBounds` (layout rect -> `ElementBounds.Fixed`: `Of` whole units for tier C,
   `OfScreen` / `FromScreen` for screen-px menus, §8.1 R9, §9.4).
 - Vanilla helpers (Controls): `UixDialogShellLayout`, `UixBoundsPlacement`, `UixComposeFallback`, `UixVtmlColors`,
   `UixDialogSizeMemory`, `UixLegacyScrollbarLayout`, `UixNavItemLayout`, `UixScrollLogic`.
+- Text fit (Controls): `UixTextFit` / `UixFittedText` (§6 one policy), `UixChipLayout.ShareWidths` (chip rows).
 - Harmony (`BetterUIX/Vanilla/`): `VanillaUiHost` (`HarmonyId = "betteruix.vanilla"`, `TryPatch` / `TryPatchMany`);
   `VanillaUiPatching` (early menu load); tier C kit `VanillaDialogPatchKit` (`IsExact`, `TrySetAside`);
   `UixThemedDialogTitleBar`, `TitleBarTitleTooltip`, `DialogSizeStore`.
 - Main menu (`BetterUIX/Vanilla/MainMenu/`): `MainMenuApiFixes` (white-vertex quad, mouse state), `MainMenuUixRuntime`,
+  `MainMenuUi.Font` (theme fonts for mod-drawn menu text, §6),
   `MainMenuScreen`, `MainMenuLeftPatch`, `MainMenuLogo`, `WorldsWindow/*`, `SettingsScreen/*`, `ModsScreen/*`,
   `LoadingScreens/*`; pause `PauseMenuPatch`.
 - Showcase: `BetterUIX/Showcase/UixShowcaseDialog.cs`, views `BetterUIX/Showcase/Views/`.

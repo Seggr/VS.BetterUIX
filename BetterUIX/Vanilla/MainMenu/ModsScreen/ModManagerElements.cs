@@ -28,6 +28,8 @@ internal sealed class ModsProfileList : GuiElement
     private readonly UixIconTexture viewedIcon;
     private readonly UixIconTexture otherIcon;
     private readonly AnimatedValue<float>[] hover;
+    private readonly bool[] cut;
+    private readonly ModsTextTips tips = new();
     private double scroll;
 
     public ModsProfileList(ICoreClientAPI capi, ElementBounds bounds, string[] names, int viewed, int active, Action<int, EnumMouseButton> onTab)
@@ -39,6 +41,7 @@ internal sealed class ModsProfileList : GuiElement
         this.onTab = onTab;
         labels = new UixTextTexture[names.Length];
         hover = new AnimatedValue<float>[names.Length];
+        cut = new bool[names.Length];
         for (int i = 0; i < names.Length; i++)
         {
             labels[i] = new UixTextTexture(capi);
@@ -70,7 +73,7 @@ internal sealed class ModsProfileList : GuiElement
         double labelMax = (Bounds.fixedWidth - 2 * PadX - IconSize - IconGap - DotSize - DotInset) * s;
         for (int i = 0; i < names.Length; i++)
         {
-            labels[i].Generate(ModsPaint.Elide(names[i], font, Math.Max(1, labelMax)), font);
+            labels[i].Generate(ModsPaint.Elide(names[i], font, Math.Max(1, labelMax), out cut[i]), font);
         }
         viewedIcon.Generate(UixIcon.CheckCircle, (float)IconSize);
         otherIcon.Generate(UixIcon.List, (float)IconSize);
@@ -113,6 +116,7 @@ internal sealed class ModsProfileList : GuiElement
             UixStateStyles item = UixStyleRegistry.Resolve(UixNavigationStyles.ItemClass, theme);
             UixStateStyles chosen = UixStyleRegistry.Resolve(UixNavigationStyles.ItemSelectedClass, theme);
             UixVisual dot = UixStyleRegistry.Resolve(UixModsScreenStyles.ProfileTabAppliedClass, theme).Normal;
+            tips.Clear();
             api.Render.PushScissor(Bounds, true);
             try
             {
@@ -133,7 +137,15 @@ internal sealed class ModsProfileList : GuiElement
                     float ix = rect.X + (float)(PadX * s);
                     (i == viewed ? viewedIcon : otherIcon).RenderCentered(ix + (float)(IconSize * s / 2), cy, color, 50f);
                     UixTextTexture label = labels[i];
-                    label.Render(ix + (float)((IconSize + IconGap) * s), cy - label.Height * 0.5f, color, 50f);
+                    float lx = ix + (float)((IconSize + IconGap) * s);
+                    label.Render(lx, cy - label.Height * 0.5f, color, 50f);
+                    if (cut[i])
+                    {
+                        // The visible part of the drawn label (the list scrolls under its scissor) carries the full name (TY-06).
+                        double top = Math.Max(cy - label.Height * 0.5f, Bounds.absY);
+                        double bottom = Math.Min(cy + label.Height * 0.5f, Bounds.absY + Bounds.OuterHeight);
+                        tips.Add(lx, top, label.Width, bottom - top, names[i]);
+                    }
                     if (i == active)
                     {
                         float d = (float)(DotSize * s);
@@ -146,6 +158,7 @@ internal sealed class ModsProfileList : GuiElement
             {
                 api.Render.PopScissor();
             }
+            tips.Render(api, rt, 0, 0, hovered >= 0, deltaTime);
         }
         catch (Exception ex)
         {
@@ -190,6 +203,7 @@ internal sealed class ModsProfileList : GuiElement
         }
         viewedIcon.Dispose();
         otherIcon.Dispose();
+        tips.Release();
     }
 }
 
@@ -208,6 +222,19 @@ internal sealed class ModsLayoutChrome : GuiElement
     private readonly UixRect statusBar;
     private readonly ElementBounds content;
     private readonly TextDrawUtil textUtil = new();
+
+    /// <summary>
+    /// The cut group label, recorded relative to the point the chrome paints from (<c>content.drawX / drawY</c>) and shown in full by a
+    /// <see cref="ModsTextTipLayer"/> at <see cref="TipOrigin"/>.
+    /// </summary>
+    public ModsTextTips Tips { get; } = new();
+
+    /// <summary>
+    /// The screen position of the chrome's paint origin <c>content.drawX / drawY</c>: draw coordinates are relative to the composer's
+    /// drawing surface and include the content box's padding, so the same point on screen is <c>absX + absPaddingX</c> (abs is the
+    /// outer edge). Hit test and tooltip anchor use it, so they match the painted text.
+    /// </summary>
+    public (double X, double Y) TipOrigin => (content.absX + content.absPaddingX, content.absY + content.absPaddingY);
 
     public ModsLayoutChrome(ICoreClientAPI capi, ElementBounds bounds, ElementBounds content, string groupLabel, string hint,
         UixRect labelRect, UixRect hintRect, UixRect divider, UixRect statusBar)
@@ -239,8 +266,13 @@ internal sealed class ModsLayoutChrome : GuiElement
             UixVisual note = UixStyleRegistry.Resolve(UixModsScreenStyles.NoteClass, theme).Normal;
             UixVisual bar = UixStyleRegistry.Resolve(UixStatusBarStyles.StatusBarClass, theme).Normal;
             CairoFont font = ModsPaint.Font(theme, theme.Typography.Sizes.Xs, theme.Typography.ButtonWeight, note.TextColor);
-            ModsPaint.Line(ctxStatic, font, ModsPaint.Elide(groupLabel, font, labelRect.Width * s), ox + labelRect.X * s,
-                oy + labelRect.CenterY * s);
+            string shownLabel = ModsPaint.Elide(groupLabel, font, labelRect.Width * s, out bool labelCut);
+            ModsPaint.Line(ctxStatic, font, shownLabel, ox + labelRect.X * s, oy + labelRect.CenterY * s);
+            Tips.Clear();
+            if (labelCut)
+            {
+                Tips.AddLine(font, shownLabel, labelRect.X * s, labelRect.CenterY * s, groupLabel);
+            }
             if (hintRect.Height > 0 && hint.Length > 0)
             {
                 CairoFont hintFont = ModsPaint.Font(theme, theme.Typography.Sizes.Xs, theme.Typography.BodyWeight, note.TextColor);
@@ -290,7 +322,9 @@ internal sealed class ModsStatusBar : GuiElement
     private readonly UixTextTexture text;
     private readonly System.Func<(string Status, int[] Counts)> read;
     private readonly Action<int[]> applyCounts;
+    private readonly ModsTextTips tips = new();
     private string shown = "";
+    private bool shownCut;
     private float wait;
 
     public ModsStatusBar(ICoreClientAPI capi, ElementBounds bounds, System.Func<(string Status, int[] Counts)> read, Action<int[]> applyCounts)
@@ -329,16 +363,24 @@ internal sealed class ModsStatusBar : GuiElement
                     shown = status;
                     UixTheme theme = rt.Theme;
                     CairoFont font = ModsPaint.Font(theme, theme.Typography.Sizes.Xs, theme.Typography.BodyWeight, UixColor.White);
-                    text.Generate(ModsPaint.Elide(status, font, Bounds.InnerWidth), font);
+                    text.Generate(ModsPaint.Elide(status, font, Bounds.InnerWidth, out shownCut), font);
                 }
             }
+            tips.Clear();
             if (text.IsEmpty)
             {
+                // Nothing drawn: no tip to hover, but a tooltip this bar owns still has to hide.
+                tips.Render(api, rt, 0, 0, false, deltaTime);
                 return;
             }
             UixVisual bar = UixStyleRegistry.Resolve(UixStatusBarStyles.StatusBarClass, rt.Theme).Normal;
             float y = (float)(Bounds.absY + Bounds.OuterHeight / 2) - text.Height * 0.5f;
             text.Render((float)Bounds.absX, y, bar.TextColor.MultiplyAlpha(Math.Clamp(bar.Opacity, 0f, 1f)), 50f);
+            if (shownCut)
+            {
+                tips.Add(Bounds.absX, y, text.Width, text.Height, shown);
+            }
+            tips.Render(api, rt, 0, 0, !UixPopups.IsBlocked(this, api.Input.MouseX, api.Input.MouseY), deltaTime);
         }
         catch (Exception ex)
         {
@@ -350,6 +392,7 @@ internal sealed class ModsStatusBar : GuiElement
     {
         base.Dispose();
         text.Dispose();
+        tips.Release();
     }
 }
 

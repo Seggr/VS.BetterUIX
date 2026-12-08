@@ -54,7 +54,7 @@ public class UixConfigList : UixElement
         => UixFonts.Create(theme.Typography, theme.Typography.Sizes.Sm, theme.Typography.BodyWeight);
 
     private static CairoFont SectionFont(UixTheme theme)
-        => UixFonts.Create(theme.Typography, theme.Typography.Sizes.Xs, theme.Typography.BodyWeight);
+        => UixFonts.Create(theme.Typography, theme.Typography.Sizes.Sm, theme.Typography.BodyWeight); // section headings: sm (TY-03; was xs)
 
     private static int WrapPx(float unscaledWidth) => Math.Max(1, (int)Math.Floor(GuiElement.scaled(unscaledWidth)));
 

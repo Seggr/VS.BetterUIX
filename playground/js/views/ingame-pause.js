@@ -90,8 +90,8 @@ function statusLines() {
 function statusHtml(r, line, s, colors) {
   const cls = line.tone ? `pause.status.${line.tone}` : 'pause.status';
   const fill = line.tone === 'ok' ? colors.okFill : line.tone === 'warn' ? colors.warnFill : 'transparent';
-  const lead = line.tone === 'ok' ? `<span class="uix-pm-status__icon" style="color:${colors.okIcon}">${icon('check-circle', { size: 15 * s })}</span>`
-    : line.tone === 'warn' ? `<span class="uix-pm-status__icon" style="color:${colors.warnIcon}">${icon('alert-triangle', { size: 15 * s })}</span>` : '';
+  const lead = line.tone === 'ok' ? `<span class="uix-pm-status__icon" style="color:${colors.okIcon}">${icon('check-circle', { size: 16 * s })}</span>`
+    : line.tone === 'warn' ? `<span class="uix-pm-status__icon" style="color:${colors.warnIcon}">${icon('alert-triangle', { size: 16 * s })}</span>` : '';
   const tip = line.tip ? `<span class="uix-pm-status__tip" title="${esc(line.tip)}" style="color:${colors.muted}">${icon('info', { size: 14 * s })}</span>` : '';
   return `<div class="uix-pm-status${line.tone ? ` is-${line.tone}` : ''}" data-uix-style="${cls}" data-pm-key="${line.key}" title="${esc(line.tip || '')}" `
     + `style="${px(r)};font-size:${PAUSE_MENU.statusFontSize * s}px;color:${colors.text};background:${fill};gap:${6 * s}px;padding:0 ${8 * s}px">`

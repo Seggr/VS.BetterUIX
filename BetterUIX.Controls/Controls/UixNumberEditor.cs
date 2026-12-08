@@ -26,8 +26,8 @@ public class UixNumberEditor : GuiElementNumberInput
     /// <summary>Width of the step column (vanilla's hit area, <c>rightSpacing</c> 17).</summary>
     public const float StepperWidth = 17f;
 
-    /// <summary>Chevron size in the step halves.</summary>
-    public const float StepperIconSize = 10f;
+    /// <summary>Chevron size in the step halves (icon scale xs 12, TY-09; was 10).</summary>
+    public const float StepperIconSize = UixIconScale.Xs;
 
     private readonly UixCaret caret = new();
     private readonly UixIconTexture upIcon;

@@ -111,6 +111,10 @@ internal sealed class BetterModsBridge
         tryGetTabRect = r.Method(UixModsScreenContract.ProfileTabs, "TryGetTabRect");
         TooltipType = r.Type(UixModsScreenContract.CardTooltip);
         TooltipRender = r.Method(UixModsScreenContract.CardTooltip, "RenderInteractiveElements");
+        // Optional (not part of the contract): BetterMods 1.2.x decides its card tooltip in a private HoveredText() and registers the
+        // element under its ElementKey const. Missing on another build = visibility unknown (CardTooltipShowing returns null).
+        tooltipHoveredText = OptionalMethod(TooltipType, "HoveredText");
+        tooltipKey = OptionalConst(TooltipType, "ElementKey");
         profiles = r.Property(r.Type(UixModsScreenContract.ProfileStore), "Profiles");
         activeProfile = r.Property(r.Type(UixModsScreenContract.ProfileStore), "ActiveProfile");
         profileId = r.Field(UixModsScreenContract.ModProfile, "Id");
@@ -147,6 +151,58 @@ internal sealed class BetterModsBridge
 
     /// <summary>Its render method (prefix hides it while the detail pane shows).</summary>
     public MethodInfo TooltipRender { get; }
+
+    private readonly MethodInfo? tooltipHoveredText;
+    private readonly string? tooltipKey;
+
+    /// <summary>
+    /// Whether BetterMods' card tooltip shows this frame (its own decision: a hovered card with hover text, not over a card control,
+    /// not suppressed); null when that cannot be read (member missing, element not found, call failed).
+    /// </summary>
+    public bool? CardTooltipShowing(GuiScreenMods screen)
+    {
+        if (tooltipHoveredText is null || tooltipKey is null)
+        {
+            return null;
+        }
+        try
+        {
+            GuiElement? element = screen.ElementComposer?.GetElement(tooltipKey);
+            if (element is null || !TooltipType.IsInstanceOfType(element))
+            {
+                return null;
+            }
+            return !string.IsNullOrEmpty(tooltipHoveredText.Invoke(element, null) as string);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private static MethodInfo? OptionalMethod(Type type, string name)
+    {
+        try
+        {
+            return AccessTools.Method(type, name, Type.EmptyTypes);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private static string? OptionalConst(Type type, string name)
+    {
+        try
+        {
+            return AccessTools.Field(type, name)?.GetRawConstantValue() as string;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
 
     /// <summary>
     /// Checks the contract and resolves every member; null (logged with every miss) when BetterMods is not the expected build. Never

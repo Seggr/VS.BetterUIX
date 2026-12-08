@@ -99,7 +99,7 @@ function fontVars(theme) {
   return {
     title: f('lg', 'heading'), // UixTitleBar.TitleFont
     deathTitle: f('lg', 'heading'), // UixDeathScreen title (Lg, heading weight)
-    label: f('xs', 'body'), // TitleBarMovableSwitch.LabelFont
+    label: f('sm', 'body'), // TitleBarMovableSwitch.LabelFont (sm since TY-03; also measures the sm barber note)
     sidebarLabel: f('sm', 'body'), // UixMapLayerSidebar.LabelFont
     section: f('xs', 'button'), // UixMapLayerSidebar.SectionFont
     chatTab: f('sm', 'button'), // UixChatDialog.TabFont
@@ -711,7 +711,7 @@ function hudErrorLane(theme) {
 function hudDiscovery(theme) {
   const v = themeToCssVars(theme);
   const title = "Discovered lore 'Blind Bat Rickhart', Part 2 / 6";
-  const font = `${v['--uix-text-xl']} ${v['--uix-font-decorative']}`;
+  const font = `${v['--uix-weight-heading']} ${v['--uix-text-xl']} ${v['--uix-font-heading']}`; // TY-01: heading face
   const w = I.INGAME_DISCOVERY.textBoxWidth;
   const rules = I.discoveryRules(w / 2, 15, measure(title, font));
   const rule = (r) => `<i style="${px(r)};background:${I.discoveryRuleColor(theme)}"></i>`;
@@ -1206,13 +1206,13 @@ const BARBER_NOTE = 'Unchanged parts are free. Closing without confirming restor
 function barberWindow(theme) {
   const ch = theme.spacing.base * 9;
   const parts = ccParts(true);
-  const xs = tdLine(theme, 'xs');
+  const sm = tdLine(theme, 'sm');
   const noteLines = Math.max(1, Math.ceil(measure(BARBER_NOTE, fonts.label) / I.CHARACTER_CREATION.columnWidth));
-  const g = I.barberLayout(ccRows(parts), ch, tdLine(theme, 'sm'), noteLines * xs);
+  const g = I.barberLayout(ccRows(parts), ch, sm, noteLines * sm); // note: sm (TY-03)
   const cost = parts.reduce((a, p) => a + (p.original !== p.names[p.selected] ? p.price : 0), 0);
   const body = parts.map((p, i) => ccPart(theme, p, g.parts[i], 'Barber', ch)).join('')
     + text(g.costLine, `Cost: <span data-cc-total>${cost}</span> gears`)
-    + text(g.costNote, esc(BARBER_NOTE), { muted: true, style: 'font-size:var(--uix-text-xs);white-space:normal' })
+    + text(g.costNote, esc(BARBER_NOTE), { muted: true, style: 'font-size:var(--uix-text-sm);white-space:normal' })
     + ccWell(g.preview, '(player model)')
     + `<div style="${px(g.showDressed)};display:flex;align-items:center;justify-content:center">${sw('Show dressed')}</div>`
     + tdButton(g.cancel, 'Cancel', 'outline', 'Barber: Cancel')
@@ -1432,13 +1432,13 @@ const inPane = (pane, r) => ({ x: pane.x + r.x, y: pane.y + r.y, w: r.w, h: r.h 
 
 function traderPane(theme) {
   const ch = theme.spacing.base * 9;
-  const goods = I.traderGoodsLayout(4, 4, ch, tdLine(theme, 'sm'), tdLine(theme, 'xs'), traderButtonWidth('Goodbye!'), traderButtonWidth('Buy / Sell'), 0);
+  const goods = I.traderGoodsLayout(4, 4, ch, tdLine(theme, 'sm'), tdLine(theme, 'sm'), traderButtonWidth('Goodbye!'), traderButtonWidth('Buy / Sell'), 0);
   return { ch, height: I.traderPaneHeight(goods.contentHeight), shell: I.traderShellLayout(theme.spacing.base * 10 + 1, I.traderPaneHeight(goods.contentHeight)) };
 }
 
 function traderGoodsWindow(theme) {
   const { ch, height, shell } = traderPane(theme);
-  const g = I.traderGoodsLayout(4, 4, ch, tdLine(theme, 'sm'), tdLine(theme, 'xs'), traderButtonWidth('Goodbye!'), traderButtonWidth('Buy / Sell'), height);
+  const g = I.traderGoodsLayout(4, 4, ch, tdLine(theme, 'sm'), tdLine(theme, 'sm'), traderButtonWidth('Goodbye!'), traderButtonWidth('Buy / Sell'), height);
   const p = (r) => inPane(shell.pane, r);
   const column = (c, heading, goods, cartHeading, cart, total, money, demand) =>
     text(p(c.heading), heading, { style: 'font-weight:var(--uix-weight-button)' })
@@ -1447,7 +1447,7 @@ function traderGoodsWindow(theme) {
     + tradeGrid(p(c.cartWell), p(c.cart), 4, 1, cart, demand ? 'Demand' : 'Price')
     + text(p(c.total), total) + text(p(c.money), money, { muted: true });
   const body = traderTabs(shell.tabs, 0)
-    + text(p(g.notice), 'Delivery of new goods in 3 days', { muted: true, style: 'font-size:var(--uix-text-xs)' })
+    + text(p(g.notice), 'Delivery of new goods in 3 days', { muted: true, style: 'font-size:var(--uix-text-sm)' })
     + column(g.buy, 'You can Buy', TRADER_SELLS, 'Your Selection', TRADER_SELECTION, 'Total Cost: 20 Gears', 'You have 46 Gears', false)
     + column(g.sell, 'You can Sell', TRADER_BUYS, 'Your Offer', TRADER_OFFER, 'Total Gain: 2 Gears', `${TRADER_NAME} has 1204 Gears`, true)
     + `<i class="uix-iface-trade-divider" style="${px(p(g.divider))}"></i>`
@@ -1460,8 +1460,8 @@ function traderGoodsWindow(theme) {
 /** UixNumberEditor: a vanilla number input with the themed chrome (input class) and the step halves (input.stepper). */
 const numberEditor = (r, value, label) => `<div class="uix-input uix-numedit" style="${px(r)}"><input type="text" inputmode="numeric" value="${value}" aria-label="${esc(label)}">`
   + '<span class="uix-numedit__steps">'
-  + `<button type="button" class="uix-stepper" data-uix-style="input.stepper" tabindex="-1" aria-label="Increase ${esc(label)}">${icon('chevron-up', { size: 10, stroke: 2.5 })}</button>`
-  + `<button type="button" class="uix-stepper" data-uix-style="input.stepper" tabindex="-1" aria-label="Decrease ${esc(label)}">${icon('chevron-down', { size: 10, stroke: 2.5 })}</button>`
+  + `<button type="button" class="uix-stepper" data-uix-style="input.stepper" tabindex="-1" aria-label="Increase ${esc(label)}">${icon('chevron-up', { size: 12, stroke: 2.5 })}</button>`
+  + `<button type="button" class="uix-stepper" data-uix-style="input.stepper" tabindex="-1" aria-label="Decrease ${esc(label)}">${icon('chevron-down', { size: 12, stroke: 2.5 })}</button>`
   + '</span></div>';
 
 function auctionRows(list, rows) {
@@ -1501,7 +1501,7 @@ function confirmPurchaseWindow(theme) {
   const ch = theme.spacing.base * 9;
   const sm = tdLine(theme, 'sm');
   const desc = 'Mining tool. Breaks stone and ore faster than by hand.';
-  const itemHeight = Math.max(60, sm + smLines(desc, I.TRADER.smallContentWidth - 70) * tdLine(theme, 'xs'));
+  const itemHeight = Math.max(60, sm + smLines(desc, I.TRADER.smallContentWidth - 70) * tdLine(theme, 'sm'));
   const g = I.confirmPurchaseLayout(itemHeight, sm, sm + 4, ch, traderButtonWidth('Cancel'), traderButtonWidth('Purchase'));
   const sg = I.legacySwitchGeometry(0, 0, I.TRADER.switchSize, 4);
   const body = `<div class="uix-iface-trade-item" style="${px(g.item)}"><span class="uix-auction-icon" data-uix-style="auction.cell.icon">${icon('pickaxe', { size: 30 })}</span>`

@@ -175,5 +175,14 @@
   "modsscreen-viewing-other": "Viewing {0}: changes apply on Apply Profile.",
   "loading--block": "--- World loading screens: add loading-* keys directly below this line, each ending with a comma ---",
   "loading-saving-world": "Saving the world...",
+  "controls--block": "--- Controls library (BetterUIX.Controls, UixStrings): add controls-* keys directly below this line, each ending with a comma ---",
+  "controls-hotkey-prompt": "Press a key…",
+  "controls-iconpicker-filter": "Filter icons…",
+  "controls-modal-close": "Close",
+  "controls-modal-close-hint": "Esc",
+  "controls-select-placeholder": "Select…",
+  "controls-stepper-finish": "Finish",
+  "controls-stepper-next": "Next",
+  "controls-stepper-restart": "Restart",
   "mainmenu-round2--end": "--- end of the main menu round 2 blocks (keep this entry last) ---"
 }

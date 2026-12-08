@@ -125,7 +125,7 @@ internal sealed class WorldsShellElement : UixElement
         title.Generate(TitleText, UixTitleBar.TitleFont(theme));
         closeIcon.Generate(UixIcon.Close, UixCloseButtonStyles.IconSize);
         CairoFont tabFont = WorldsFonts.Tab(theme);
-        CairoFont small = UixFonts.Create(theme.Typography, 11f, theme.Typography.ButtonWeight);
+        CairoFont small = UixFonts.Create(theme.Typography, theme.Typography.Sizes.Xs, theme.Typography.ButtonWeight); // xs (TY-02; was 11)
         for (int i = 0; i < tabs.Length; i++)
         {
             tabLabels[i].Generate(tabs[i].Label, tabFont);

@@ -1,4 +1,42 @@
 // Minimal stroke icon set (24x24 viewBox, currentColor). Drawn for the playground; swap freely.
+//
+// Flat constant block (sync test compares it with BetterUIX.Controls.Core.UixIconScale):
+//   ICON_SCALE <- UixIconScale (Xs, Sm, Md, Lg, Xl, Xxl, ViewBox)
+// Function ports (keep them line-for-line with the C#): snapIconSize (Snap), iconStrokePx (StrokePx), iconViewBoxStroke (ViewBoxStroke).
+
+import { line } from './pixel.js';
+
+/** STYLE-GUIDE section 10.3 icon size scale (App. A D19, TY-09). */
+export const ICON_SCALE = {
+  xs: 12,
+  sm: 14,
+  md: 16,
+  lg: 18,
+  xl: 20,
+  xxl: 24,
+  viewBox: 24,
+};
+
+const ICON_STEPS = [ICON_SCALE.xs, ICON_SCALE.sm, ICON_SCALE.md, ICON_SCALE.lg, ICON_SCALE.xl, ICON_SCALE.xxl];
+
+/** UixIconScale.Snap: the nearest scale step, halfway goes up (19 -> 20); NaN / <= 0 -> md. */
+export function snapIconSize(size) {
+  if (!Number.isFinite(size) || size <= 0) return ICON_SCALE.md;
+  let best = ICON_STEPS[0];
+  for (const step of ICON_STEPS) if (Math.abs(step - size) <= Math.abs(best - size)) best = step;
+  return best;
+}
+
+/** UixIconScale.StrokePx: R3 device-px stroke of a view-box stroke on an icon devicePx wide: line(stroke, devicePx / 24). */
+export function iconStrokePx(viewBoxStroke, devicePx) {
+  return Number.isFinite(devicePx) && devicePx > 0 ? line(viewBoxStroke, devicePx / ICON_SCALE.viewBox) : 0;
+}
+
+/** UixIconScale.ViewBoxStroke: the view-box stroke that draws iconStrokePx device px (the stroke itself for an unusable size). */
+export function iconViewBoxStroke(viewBoxStroke, devicePx) {
+  const px = iconStrokePx(viewBoxStroke, devicePx);
+  return px > 0 ? px * ICON_SCALE.viewBox / devicePx : viewBoxStroke;
+}
 
 const P = {
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
@@ -73,8 +111,12 @@ const P = {
 
 export const ICON_NAMES = Object.keys(P);
 
-/** Returns an inline SVG string. */
+/**
+ * Returns an inline SVG string. The stroke follows R3 at the given size (iconViewBoxStroke, TY-09): whole px like the C# bake
+ * (2 units at 16 px = 1 px); a CSS-resized icon keeps the stroke of its `size` argument, so pass the size it is drawn at.
+ */
 export function icon(name, { size = 16, cls = '', stroke = 2 } = {}) {
   const body = P[name] ?? P.info;
-  return `<svg class="uix-icon ${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  const sw = Math.round(iconViewBoxStroke(stroke, size) * 1000) / 1000;
+  return `<svg class="uix-icon ${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 }

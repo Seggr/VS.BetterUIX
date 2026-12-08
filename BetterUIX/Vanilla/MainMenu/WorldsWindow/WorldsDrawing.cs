@@ -103,7 +103,7 @@ internal sealed class WorldsGlyphCache : IDisposable
             ctx.LineCap = LineCap.Round;
             ctx.LineJoin = LineJoin.Round;
             ctx.SetSourceRGBA(1, 1, 1, 1);
-            ctx.LineWidth = 2.0;
+            ctx.LineWidth = UixIconScale.ViewBoxStroke(2.0, px); // R3 stroke (TY-09)
             foreach (UixPathCommand c in UixSvgPath.ParseIcon(glyph.Body ?? ""))
             {
                 switch (c.Op)
@@ -161,9 +161,8 @@ internal sealed class WorldsGlyphCache : IDisposable
 internal sealed class WorldsBadge : IDisposable
 {
     public const float Height = 18f;
-    public const float FontSize = 11f;
     public const float PaddingX = 6f;
-    public const float GlyphSize = 11f;
+    public const float GlyphSize = UixIconScale.Xs; // icon scale (TY-09; was 11)
     public const float GlyphGap = 3f;
 
     private readonly UixTextTexture text;
@@ -189,7 +188,8 @@ internal sealed class WorldsBadge : IDisposable
     {
         if (Label.Length > 0)
         {
-            text.Generate(Label, UixFonts.Create(theme.Typography, FontSize, theme.Typography.ButtonWeight));
+            // xs token (13; was a literal 11 below the floor, TY-02 / D5).
+            text.Generate(Label, UixFonts.Create(theme.Typography, theme.Typography.Sizes.Xs, theme.Typography.ButtonWeight));
         }
     }
 

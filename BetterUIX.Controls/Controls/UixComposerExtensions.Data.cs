@@ -99,12 +99,13 @@ public static partial class UixComposerExtensions
     public static UixColorPicker GetUixColorPicker(this GuiComposer composer, string key) => (UixColorPicker)composer.GetElement(key);
 
     /// <summary>
-    /// Adds a <see cref="UixSearchInput"/> ("Filter icons…", key <c>{key}-search</c>) and under it a
+    /// Adds a <see cref="UixSearchInput"/> (placeholder: lang key <c>controls-iconpicker-filter</c>, "Filter icons…", when null;
+    /// key <c>{key}-search</c>) and under it a
     /// <see cref="UixIconPicker"/> filtered by it. Give a fixed width (0 = 420); the bounds' height is set to
     /// the whole block (search, gap, picker). <paramref name="onSelected"/> receives the chosen icon.
     /// </summary>
     public static GuiComposer AddUixIconPicker(this GuiComposer composer, ElementBounds bounds, UixIcon? selected = null,
-        Action<UixIcon>? onSelected = null, IReadOnlyList<UixIcon>? icons = null, string placeholder = "Filter icons…",
+        Action<UixIcon>? onSelected = null, IReadOnlyList<UixIcon>? icons = null, string? placeholder = null,
         string? key = null)
     {
         ArgumentNullException.ThrowIfNull(bounds);
@@ -124,7 +125,7 @@ public static partial class UixComposerExtensions
         var picker = new UixIconPicker(composer.Api,
             ElementBounds.Fixed(bounds.fixedX, bounds.fixedY + searchHeight + gap, bounds.fixedWidth, pickerHeight), icons, selected, onSelected);
         var search = new UixSearchInput(composer.Api, ElementBounds.Fixed(bounds.fixedX, bounds.fixedY, bounds.fixedWidth, searchHeight),
-            null, placeholder, text => picker.Filter = text);
+            null, placeholder ?? UixStrings.Text(UixStrings.IconFilterKey, UixStrings.IconFilterDefault), text => picker.Filter = text);
         bounds.fixedHeight = searchHeight + gap + pickerHeight;
         AddField(composer, search, key is null ? null : key + "-search");
         composer.AddInteractiveElement(picker, key);

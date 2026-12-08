@@ -475,6 +475,10 @@ internal static class ModManagerLayout
             plan.Hint, plan.Sidebar.GroupLabel, plan.Sidebar.Hint, frame.Divider, frame.StatusBar);
         composer.AddStaticElement(chrome, ChromeKey);
         ReParent(composer, chrome.Bounds, content);
+        // The chrome is static (no per-frame pass): a layer shows its cut group label in full on hover (TY-06).
+        var chromeTips = new ModsTextTipLayer(composer.Api, ElementBounds.Fixed(0, 0, 1, 1), chrome.Tips, () => chrome.TipOrigin);
+        composer.AddInteractiveElement(chromeTips, ChromeKey + "-tips");
+        ReParent(composer, chromeTips.Bounds, content);
 
         double footerLeft = plan.Buttons.Where(b => b.Style is not null).Select(b => (double)b.Rect.X).DefaultIfEmpty(frame.StatusBar.Right).Min();
         UixRect statusRect = new(frame.StatusBar.X + UixStatusBarStyles.TextInset, frame.StatusBar.Y + UixStatusBarStyles.PaddingTop,

@@ -152,7 +152,7 @@ function stageInner(size, theme) {
     html += panelOpen(lay, colors, s, err)
       + `<div class="uix-ld-message" data-uix-style="loading.message" style="left:${pad}px;top:0;width:${lay.panel.w - 2 * pad}px;height:100%;`
       + `font-size:${L.messageFontSize * s}px;line-height:${L.messageLineHeight * s}px;color:${colors.text}">`
-      + (err ? `<span class="uix-ld-message__icon">${icon('x-circle', { size: 26 * s })}</span>` : '') + `<span>${mpMessage().split('\n').map((l) => (l.startsWith('<span') ? l : esc(l))).join('\n')}</span></div></div>`;
+      + (err ? `<span class="uix-ld-message__icon">${icon('x-circle', { size: 24 * s })}</span>` : '') + `<span>${mpMessage().split('\n').map((l) => (l.startsWith('<span') ? l : esc(l))).join('\n')}</span></div></div>`;
   } else {
     const D = LOADING_DISCONNECTED;
     const c = lay.content;

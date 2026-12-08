@@ -1,4 +1,5 @@
 using System;
+using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Rendering;
 
 namespace BetterUIX.Controls.Controls;
@@ -28,11 +29,11 @@ public static class UixSlotTagLayout
     /// <summary>Tag height.</summary>
     public const float Height = 14f;
 
-    /// <summary>Font size of the tag text.</summary>
-    public const float FontSize = 10f;
+    /// <summary>Font size of the tag text (12, the hard floor, D5; was 10. Ink fits the 14 px tag: the line box is centred).</summary>
+    public const float FontSize = 12f;
 
-    /// <summary>Size of the trailing icon.</summary>
-    public const float IconSize = 10f;
+    /// <summary>Size of the trailing icon (icon scale xs 12, TY-09; was 10).</summary>
+    public const float IconSize = UixIconScale.Xs;
 
     /// <summary>Gap between the text and the icon.</summary>
     public const float IconGap = 1f;

@@ -21,8 +21,8 @@ namespace BetterUIX.Vanilla.MainMenu;
 /// <c>updateButtonActiveFlag</c>), <c>Enabled</c>, the click handler, sounds and keyboard activation stay vanilla's. Four textures
 /// are baked at compose (normal, hover, pressed / current screen, disabled) from the style class's visuals and the palette's
 /// <see cref="UixOrnament"/> layers (<see cref="UixCairo.FillShape"/>), each with a margin for the gems and the drop shadow; the
-/// label is the ornate small-caps label with its emboss passes. Fonts: the game's button font (the theme's fonts are only
-/// registered once a world loaded).
+/// label is the ornate small-caps label with its emboss passes. Fonts: the theme's (<see cref="MainMenuUi.Font"/>; the menu runtime
+/// registers the bundled fonts on first use and falls back to the game font only where a family does not resolve).
 /// </summary>
 internal sealed class MainMenuOrnateButton : GuiElementTextButton
 {
@@ -58,7 +58,8 @@ internal sealed class MainMenuOrnateButton : GuiElementTextButton
         }
     }
 
-    private static CairoFont LabelFont(float size) => CairoFont.ButtonText().WithFontSize(size).WithWeight(FontWeight.Bold);
+    // TY-04: the theme face (UixFonts), Bold like the ornate label (STYLE-GUIDE §6); not the game's button font.
+    private static CairoFont LabelFont(float size) => MainMenuUi.Font(size, UixFontWeight.Bold);
 
     /// <summary>The bounds are the layout's (full column width); vanilla's text auto-size must not change them.</summary>
     public override void BeforeCalcBounds()

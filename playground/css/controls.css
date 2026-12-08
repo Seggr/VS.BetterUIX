@@ -231,6 +231,7 @@
   --_h: calc(var(--uix-space-base) * 9);
   --_px: calc(var(--uix-space-base) * 4);
   --_fs: var(--uix-text-base);
+  --_icon: 16px;
   --_r: var(--uix-radius-md);
   --_from: var(--_n-from);
   --_to: var(--_n-to);
@@ -269,6 +270,7 @@
   --_h: calc(var(--uix-space-base) * 7);
   --_px: calc(var(--uix-space-base) * 3);
   --_fs: var(--uix-text-sm);
+  --_icon: 14px;
   --_r: var(--uix-radius-md);
 }
 
@@ -276,6 +278,7 @@
   --_h: calc(var(--uix-space-base) * 9);
   --_px: calc(var(--uix-space-base) * 4);
   --_fs: var(--uix-text-base);
+  --_icon: 16px;
   --_r: var(--uix-radius-md);
 }
 
@@ -283,6 +286,7 @@
   --_h: calc(var(--uix-space-base) * 11);
   --_px: calc(var(--uix-space-base) * 6);
   --_fs: var(--uix-text-lg);
+  --_icon: 20px;
   --_r: var(--uix-radius-lg);
 }
 
@@ -320,9 +324,10 @@
   cursor: not-allowed;
 }
 
+/* UixButton.IconSize: 0.95 x the font size snapped to the icon scale (section 10.3, D19): sm 14, md 16, lg 20 (was 19). */
 .uix-btn .uix-icon {
-  width: calc(var(--_fs) * 0.95);
-  height: calc(var(--_fs) * 0.95);
+  width: var(--_icon);
+  height: var(--_icon);
 }
 
 /* Icon button: square, height == width. */
@@ -725,7 +730,7 @@
 }
 
 .uix-field__hint {
-  font-size: var(--uix-text-xs);
+  font-size: var(--uix-text-sm);
   color: var(--uix-color-text-muted);
 }
 
@@ -733,7 +738,7 @@
   display: flex;
   align-items: center;
   gap: var(--uix-space-1);
-  font-size: var(--uix-text-xs);
+  font-size: var(--uix-text-sm);
   color: color-mix(in srgb, var(--uix-color-danger) 80%, white);
 }
 
@@ -1166,7 +1171,7 @@
   border: 1px solid var(--uix-color-border);
   background: var(--uix-color-surface-raised);
   color: var(--uix-color-text);
-  font-size: var(--uix-text-xs);
+  font-size: var(--uix-text-sm);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   box-shadow: var(--uix-elevation-2);
@@ -1917,7 +1922,7 @@ button.uix-chip:hover {
 .uix-chip--sm {
   height: 22px;
   padding: 0 4px 0 8px;
-  font-size: var(--uix-text-xs);
+  font-size: var(--uix-text-sm);
 }
 
 .uix-chip__remove {
@@ -2483,7 +2488,7 @@ button.uix-chip:hover {
 .uix-config__section {
   padding: var(--uix-space-3) var(--uix-space-4) var(--uix-space-1);
   color: var(--uix-color-text-muted);
-  font-size: var(--uix-text-xs);
+  font-size: var(--uix-text-sm);
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
@@ -3134,7 +3139,7 @@ button.uix-chip:hover {
 .uix-iface-titlebar__label {
   font-family: var(--uix-font-body);
   font-weight: var(--uix-weight-body);
-  font-size: var(--uix-text-xs);
+  font-size: var(--uix-text-sm);
   line-height: 1;
   color: var(--uix-color-text-muted);
   translate: 0 round(-50%, 1px); /* PG-05: whole px (R6) */
@@ -3870,7 +3875,9 @@ body.is-picking .uix-iface-grip { pointer-events: auto; }
   left: 0;
   right: 0;
   text-align: center;
-  font-family: var(--uix-font-decorative);
+  /* TY-01: heading face (Alegreya Sans Bold), not the unshipped decorative family. */
+  font-family: var(--uix-font-heading);
+  font-weight: var(--uix-weight-heading);
   font-size: var(--uix-text-xl);
   line-height: 30px;
   text-shadow: 0 1px 3px color-mix(in srgb, var(--uix-color-shadow) 80%, transparent);
@@ -3947,7 +3954,7 @@ body[data-motion="off"] .uix-tooltip {
 .uix-iface-hotkey__cap {
   display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: var(--uix-radius-sm);
   background: var(--uix-color-surface-raised); box-shadow: 0 2px 0 var(--uix-color-border);
-  font-family: var(--uix-font-button); font-weight: var(--uix-weight-button); font-size: var(--uix-text-xs); line-height: 1;
+  font-family: var(--uix-font-button); font-weight: var(--uix-weight-button); font-size: var(--uix-text-sm); line-height: 1;
 }
 .uix-iface-hotkey__prompt { font-size: var(--uix-text-sm); color: var(--uix-color-text-muted); }
 
@@ -4053,7 +4060,7 @@ body[data-motion="off"] .uix-tooltip {
    auction.cell.icon (UixTradeStyles.AuctionCell / AuctionIcon), input.stepper (UixNumberEditor.StepperStyles). */
 .uix-slot-tag { position: absolute; display: inline-flex; align-items: center; box-sizing: border-box; border-radius: var(--uix-radius-sm); background: color-mix(in srgb, var(--uix-color-background) 70%, transparent); color: var(--uix-color-text); font-family: var(--uix-font-body); font-weight: var(--uix-weight-button); line-height: 1; white-space: nowrap; pointer-events: none; }
 .uix-currency { display: inline-flex; color: var(--uix-color-warning); }
-.uix-slot-tag .uix-currency .uix-icon { width: 10px; height: 10px; }
+.uix-slot-tag .uix-currency .uix-icon { width: 12px; height: 12px; }
 .uix-auction-cell { position: absolute; box-sizing: border-box; display: grid; grid-template-columns: 35px 270px 85px 200px 1fr; align-items: center; border: 1px solid transparent; border-radius: var(--uix-radius-sm); background: transparent; color: var(--uix-color-text); font-family: var(--uix-font-body); font-size: var(--uix-text-sm); cursor: pointer; transition: background-color var(--uix-motion-normal, 150ms) ease; }
 .uix-auction-cell:hover { background: color-mix(in srgb, var(--uix-color-surface-raised) 60%, transparent); }
 .uix-auction-cell:active { background: color-mix(in srgb, var(--uix-color-surface-raised) 85%, transparent); }
@@ -4061,7 +4068,7 @@ body[data-motion="off"] .uix-tooltip {
 .uix-auction-cell.is-selected:hover { background: color-mix(in srgb, var(--uix-color-primary) 24%, transparent); }
 .uix-auction-cell.is-selected:active { background: color-mix(in srgb, var(--uix-color-primary) 30%, transparent); }
 .uix-auction-icon { position: relative; display: grid; place-items: center; box-sizing: border-box; border-radius: var(--uix-radius-sm); background: color-mix(in srgb, var(--uix-color-surface-raised) 60%, transparent); color: var(--uix-color-text-muted); }
-.uix-auction-icon b { position: absolute; right: 2px; bottom: 0; font-size: 10px; font-weight: 600; color: var(--uix-color-text); }
+.uix-auction-icon b { position: absolute; right: 2px; bottom: 0; font-size: 12px; font-weight: 600; color: var(--uix-color-text); }
 .uix-auction-cell__name { padding-left: 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .uix-auction-cell__price { display: inline-flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; }
 .uix-auction-cell__expire { font-size: var(--uix-text-xs); color: var(--uix-color-text-muted); }
@@ -4077,7 +4084,7 @@ body[data-motion="off"] .uix-tooltip {
 .uix-iface-trade-glyph { position: absolute; display: grid; place-items: center; }
 .uix-iface-trade-item { position: absolute; display: flex; gap: 10px; align-items: flex-start; font-family: var(--uix-font-body); font-size: var(--uix-text-sm); color: var(--uix-color-text); }
 .uix-iface-trade-item > .uix-auction-icon { flex: none; width: 60px; height: 60px; }
-.uix-iface-trade-desc { font-size: var(--uix-text-xs); color: var(--uix-color-text-muted); }
+.uix-iface-trade-desc { font-size: var(--uix-text-sm); color: var(--uix-color-text-muted); }
 
 /* Chat (batch 6e; UixChatLayout + UixChatStyles chat.tab / chat.tab.active / chat.unread / chat.input / chat.input.group). */
 .uix-chat { position: relative; flex: none; }

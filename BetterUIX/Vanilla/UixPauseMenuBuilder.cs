@@ -42,8 +42,8 @@ internal static class UixPauseMenuBuilder
     // Inner metrics of a hosting line (playground statusHtml): padding, icon gap, tone icon, info icon (unscaled).
     private const float StatusPadding = 8f;
     private const float StatusIconGap = 6f;
-    private const float StatusIconSize = 15f;
-    private const float InfoIconSize = 14f;
+    private const float StatusIconSize = UixIconScale.Md; // icon scale (TY-09; was 15)
+    private const float InfoIconSize = UixIconScale.Sm;
 
     // Extra width for a single-line hosting text over its plain-text measure (VTML links), so it never wraps.
     private const float TextSlack = 6f;

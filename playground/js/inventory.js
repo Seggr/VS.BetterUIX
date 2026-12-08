@@ -117,8 +117,8 @@ export const SLOT_TAG = {
   insetY: 1,
   paddingX: 3,
   height: 14,
-  fontSize: 10,
-  iconSize: 10,
+  fontSize: 12, // D5 hard floor (was 10)
+  iconSize: 12, // UixIconScale.Xs (TY-09; was 10)
   iconGap: 1,
 };
 

@@ -267,7 +267,7 @@ public class UixBadge : UixElement
 /// Static by default; <see cref="Selectable"/> makes it a filter chip (click / Enter / Space toggles,
 /// primary-tinted when selected, aria-pressed) and <see cref="Removable"/> adds a trailing remove button
 /// (click it, or Delete / Backspace while the chip has focus) that hides the chip and raises
-/// <see cref="OnRemoved"/>. Sizes md (26px) and sm (22px, xs text). Width / height 0 = content size.
+/// <see cref="OnRemoved"/>. Sizes md (26px) and sm (22px), both sm text. Width / height 0 = content size.
 /// </summary>
 public class UixChip : UixElement
 {
@@ -283,6 +283,8 @@ public class UixChip : UixElement
     private bool selected;
     private bool removePressed;
     private bool labelComposed;
+    private string? labelTipText;
+    private UixTooltipPresenter? labelTip;
 
     public UixChip(ICoreClientAPI capi, string text, ElementBounds bounds, UixIcon? icon = null, UixChipSize size = UixChipSize.Md,
         bool selectable = false, bool selected = false, bool removable = false, bool enabled = true)
@@ -337,8 +339,51 @@ public class UixChip : UixElement
         text = next;
         if (labelComposed)
         {
-            UixTheme theme = CurrentTheme;
-            label.Generate(text, Font(theme, size));
+            GenerateLabel(CurrentTheme);
+        }
+    }
+
+    /// <summary>
+    /// Unscaled room for the label inside a chip of fixed width <paramref name="width"/> (padding, icon and remove button taken off);
+    /// infinity when the width is not set (content size).
+    /// </summary>
+    private float LabelRoom(UixTheme theme, double width)
+    {
+        if (!(width > 0))
+        {
+            return float.PositiveInfinity;
+        }
+        (float left, float right) = UixFeedbackStyles.ChipPadding(size, theme);
+        double room = width - left - right;
+        if (icon.HasValue)
+        {
+            room -= UixFeedbackStyles.ChipIconSize + UixFeedbackStyles.ChipGap;
+        }
+        if (removable)
+        {
+            room -= UixFeedbackStyles.ChipGap + RemoveSize(size) - (size == UixChipSize.Md ? 4 : 0);
+        }
+        return (float)Math.Max(0, room);
+    }
+
+    /// <summary>
+    /// Bakes the label. A chip given a fixed width narrower than its content (e.g. a filter row sharing its width) ellipsizes the label
+    /// and shows the full text in a tooltip on hover (STYLE-GUIDE §6 text fit, <see cref="UixTextFit.Label"/>, TY-06).
+    /// </summary>
+    private void GenerateLabel(UixTheme theme)
+    {
+        CairoFont font = Font(theme, size);
+        float room = LabelRoom(theme, Bounds.fixedWidth);
+        UixFittedText fit = float.IsFinite(room)
+            // + 0.5 device px: content-sized chips round their width up (Measure), so float noise never cuts a label that fits.
+            ? UixTextFit.Label(text, room * GuiScale + 0.5f, theme.Typography.Sizes.Sm, s => UixTextTexture.Measure(s, font).Width)
+            : new UixFittedText(text, theme.Typography.Sizes.Sm, false, null);
+        label.Generate(fit.Text, font);
+        if (!string.Equals(labelTipText, fit.Tooltip, StringComparison.Ordinal))
+        {
+            labelTip?.Dispose();
+            labelTip = fit.Tooltip is null ? null : new UixTooltipPresenter(api, fit.Tooltip);
+            labelTipText = fit.Tooltip;
         }
     }
 
@@ -353,7 +398,7 @@ public class UixChip : UixElement
     private static UixTheme CurrentTheme => UixRuntime.Current?.Theme ?? UixDefaultTheme.Dark;
 
     private static CairoFont Font(UixTheme theme, UixChipSize size)
-        => UixFonts.Create(theme.Typography, size == UixChipSize.Sm ? theme.Typography.Sizes.Xs : theme.Typography.Sizes.Sm, theme.Typography.BodyWeight);
+        => UixFonts.Create(theme.Typography, theme.Typography.Sizes.Sm, theme.Typography.BodyWeight); // both sizes sm: chip labels are essential (TY-03, D5)
 
     private static float RemoveSize(UixChipSize size) => size == UixChipSize.Sm ? UixFeedbackStyles.ChipRemoveSizeSm : UixFeedbackStyles.ChipRemoveSize;
 
@@ -405,7 +450,7 @@ public class UixChip : UixElement
     {
         Bounds.CalcWorldBounds();
         UixTheme theme = CurrentTheme;
-        label.Generate(text, Font(theme, size));
+        GenerateLabel(theme);
         labelComposed = true;
         if (icon.HasValue)
         {
@@ -538,6 +583,8 @@ public class UixChip : UixElement
             x += s + UixFeedbackStyles.ChipGap * scale;
         }
         label.Render(x, rect.CenterY - label.Height * 0.5f, color, ZDepth);
+        // A cut label shows its full text on hover (the chip's own hit rect, the same one clicks use).
+        labelTip?.Render(runtime, rect, IsPointerOver(api.Input.MouseX, api.Input.MouseY), false, UixSafeApi.IsLeftMouseDown(api), deltaTime);
 
         if (!removable)
         {
@@ -562,5 +609,7 @@ public class UixChip : UixElement
         label.Dispose();
         iconTexture.Dispose();
         removeIcon.Dispose();
+        labelTip?.Dispose();
+        labelTip = null;
     }
 }

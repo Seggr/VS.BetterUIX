@@ -240,7 +240,8 @@ public sealed class UixIconTexture : IDisposable
             ctx.LineCap = LineCap.Round;
             ctx.LineJoin = LineJoin.Round;
             ctx.SetSourceRGBA(1, 1, 1, 1);
-            ctx.LineWidth = strokeWidth ?? StrokeWidth(icon);
+            // R3 (TY-09): the stroke lands on whole device px (2 units at 16 px = 1 px, at 24 px = 2 px), not 1.33 px.
+            ctx.LineWidth = UixIconScale.ViewBoxStroke(strokeWidth ?? StrokeWidth(icon), px);
             AppendPath(ctx, icon);
             ctx.Stroke();
             var loaded = new LoadedTexture(capi);

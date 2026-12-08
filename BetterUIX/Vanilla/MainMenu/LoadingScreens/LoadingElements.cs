@@ -35,13 +35,12 @@ internal static class LoadingDraw
     public static ElementBounds Fixed(UixRect rect, float scale)
         => UixFixedBounds.OfScreen(rect with { Width = Math.Max(0f, rect.Width), Height = Math.Max(0f, rect.Height) }, scale);
 
-    /// <summary>A vanilla font at <paramref name="size"/> (unscaled) in <paramref name="color"/>.</summary>
-    public static CairoFont Font(CairoFont font, float size, UixColor color)
-    {
-        CairoFont f = font.WithFontSize(size);
-        f.Color = color.ToDoubles();
-        return f;
-    }
+    /// <summary>
+    /// The theme face (<see cref="MainMenuUi.Font"/>, STYLE-GUIDE §6, TY-04) at <paramref name="size"/> (unscaled) in
+    /// <paramref name="color"/>; body weight unless <paramref name="weight"/> is given.
+    /// </summary>
+    public static CairoFont Font(float size, UixColor color, UixFontWeight? weight = null)
+        => MainMenuUi.Font(size, weight ?? MainMenuUi.Theme.Typography.BodyWeight, color);
 
     /// <summary>Sets the font's line height multiplier so one line is <paramref name="lineHeight"/> (unscaled) high.</summary>
     public static CairoFont WithLineHeight(CairoFont font, float lineHeight)
@@ -82,7 +81,7 @@ internal static class LoadingDraw
         ctx.Scale(size / 24.0, size / 24.0);
         ctx.LineCap = LineCap.Round;
         ctx.LineJoin = LineJoin.Round;
-        ctx.LineWidth = 2.0;
+        ctx.LineWidth = UixIconScale.ViewBoxStroke(2.0, (float)size); // R3 stroke (TY-09)
         ctx.NewPath();
         foreach (UixPathCommand c in commands)
         {
@@ -351,7 +350,7 @@ internal sealed class LoadingText : GuiElementDynamicText
     private const float LogPadX = 6f;
 
     /// <summary>Size of the error icon above an error message (unscaled).</summary>
-    private const float MessageIconSize = 26f;
+    private const float MessageIconSize = UixIconScale.Xxl; // icon scale (TY-09; was 26)
 
     private readonly LoadingTextMode mode;
     private readonly System.Func<string, bool>? isError;
@@ -774,7 +773,7 @@ internal sealed class LoadingGhostButton : GuiElementTextButton
             using (Context ctx = genContext(surface))
             {
                 UixCairo.FillVisual(ctx, visual, 0, 0, w, h, scale);
-                CairoFont font = LoadingDraw.Font(CairoFont.WhiteSmallText(), LabelFontSize, visual.TextColor);
+                CairoFont font = LoadingDraw.Font(LabelFontSize, visual.TextColor);
                 font.SetupContext(ctx);
                 double tw = ctx.TextExtents(label).XAdvance;
                 UixColor color = visual.TextColor.MultiplyAlpha(Math.Clamp(visual.Opacity, 0f, 1f));

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Rendering;
 using Xunit;
@@ -596,6 +597,73 @@ public class UixChipLayoutTests
         Assert.Equal(0, UixChipLayout.FitCount(Array.Empty<float>(), 0f, 4f, Overflow));
     }
 
+    // ---------- ShareWidths (text fit: no chip dropped) ----------
+
+    [Fact]
+    public void ShareWidths_AllFit_Unchanged()
+        => Assert.Equal(new[] { 50f, 60f, 70f }, UixChipLayout.ShareWidths(new[] { 50f, 60f, 70f }, 300f, 8f, 20f));
+
+    [Fact]
+    public void ShareWidths_WidestCappedAtCommonWidth()
+        => Assert.Equal(new[] { 30f, 52f, 52f }, UixChipLayout.ShareWidths(new[] { 30f, 60f, 90f }, 150f, 8f, 20f));
+
+    [Fact]
+    public void ShareWidths_MinDoesNotFit_RoomSplitEvenly()
+        => Assert.Equal(new[] { 20f, 20f }, UixChipLayout.ShareWidths(new[] { 100f, 100f }, 50f, 10f, 30f));
+
+    [Fact]
+    public void ShareWidths_InvalidWidthCountsAsZero()
+        => Assert.Equal(new[] { 0f, 50f }, UixChipLayout.ShareWidths(new[] { float.NaN, 50f }, 100f, 0f, 0f));
+
+    [Fact]
+    public void ShareWidths_Empty()
+        => Assert.Empty(UixChipLayout.ShareWidths(Array.Empty<float>(), 100f, 4f, 20f));
+
+    [Fact]
+    public void ShareWidths_Null_Throws()
+        => Assert.Throws<ArgumentNullException>(() => UixChipLayout.ShareWidths(null!, 100f, 4f, 20f));
+
+    /// <summary>
+    /// Property sweep: every chip keeps a slot (same count, never negative, never wider than asked, a positive chip stays positive
+    /// while there is room), and whenever n * minWidth fits the room the row (widths + gaps) fits the available width.
+    /// </summary>
+    [Fact]
+    public void ShareWidths_Property_FitsAndDropsNothing()
+    {
+        var rng = new Random(20261207);
+        for (int iter = 0; iter < 2000; iter++)
+        {
+            int n = rng.Next(1, 9);
+            float[] widths = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                widths[i] = 1f + (float)rng.NextDouble() * 150f;
+            }
+            float gap = (float)rng.NextDouble() * 10f;
+            float min = (float)rng.NextDouble() * 40f;
+            float available = gap * (n - 1) + (float)rng.NextDouble() * 500f;
+            float room = available - gap * (n - 1);
+
+            float[] r = UixChipLayout.ShareWidths(widths, available, gap, min);
+            string ctx = $"widths=[{string.Join(", ", widths)}] avail={available} gap={gap} min={min} -> [{string.Join(", ", r)}]";
+
+            Assert.Equal(n, r.Length);
+            for (int i = 0; i < n; i++)
+            {
+                Assert.True(r[i] >= 0f && r[i] <= widths[i] + 1e-4f, $"chip {i} out of range: {ctx}");
+                if (room > 0f)
+                {
+                    Assert.True(r[i] > 0f, $"chip {i} dropped: {ctx}");
+                }
+            }
+            if (n * min <= room)
+            {
+                float used = r.Sum() + gap * (n - 1);
+                Assert.True(used <= available + 1e-3f, $"row overflows ({used} > {available}): {ctx}");
+            }
+        }
+    }
+
     [Fact]
     public void Lefts()
     {
@@ -625,11 +693,88 @@ public class UixTextFitTests
     [InlineData("Hello world", 80f, "Hello w…")]
     [InlineData("Hello world", 109f, "Hello wor…")]   // 10 chars + ellipsis would be 110
     [InlineData("Hello world", 15f, "…")]          // nothing but the ellipsis fits
-    [InlineData("Hello world", 5f, "…")]           // not even the ellipsis: still the ellipsis
+    [InlineData("Hello world", 5f, "")]            // not even the ellipsis fits: nothing
+    [InlineData("Hello", 5f, "")]
+    [InlineData("Hello", float.NaN, "")]
+    [InlineData("Hello", 10f, "…")]
     [InlineData("", 0f, "")]
     public void Truncate(string text, float max, string expected)
     {
         Assert.Equal(expected, UixTextFit.Truncate(text, max, Measure));
+    }
+
+    // Text-element boundaries (measure = 10 per UTF-16 unit): a surrogate pair or a base + combining mark is never split.
+
+    [Theory]
+    [InlineData("ab\U0001F600cd", 40f, "ab…")]            // "ab" + half the emoji + "…" would be 40: not allowed
+    [InlineData("ab\U0001F600cd", 50f, "ab\U0001F600…")]
+    [InlineData("ééé", 40f, "é…")] // decomposed é: base + combining acute
+    [InlineData("ééé", 30f, "é…")]
+    public void Truncate_TextElementBoundaries(string text, float max, string expected)
+    {
+        Assert.Equal(expected, UixTextFit.Truncate(text, max, Measure));
+    }
+
+    [Theory]
+    [InlineData("ééé", 40f, "ééé")] // precomposed é (one UTF-16 unit each): 30 fits unchanged
+    [InlineData("ééé", 30f, "ééé")]
+    [InlineData("ééé", 25f, "é…")]
+    public void Truncate_PrecomposedAccents(string text, float max, string expected)
+    {
+        Assert.Equal(expected, UixTextFit.Truncate(text, max, Measure));
+    }
+
+    /// <summary>Property sweep over mixed surrogate pairs, combining marks and spaces: no lone surrogate, no leading combining mark.</summary>
+    [Fact]
+    public void Truncate_Property_NeverSplitsATextElement()
+    {
+        string[] pieces = { "a", "b", " ", "\U0001F600", "\U0001F44D", "é", "ọ̈", "é", "中" };
+        var rng = new Random(20261207);
+        for (int iter = 0; iter < 3000; iter++)
+        {
+            var sb = new System.Text.StringBuilder();
+            int n = rng.Next(1, 12);
+            for (int i = 0; i < n; i++)
+            {
+                sb.Append(pieces[rng.Next(pieces.Length)]);
+            }
+            string text = sb.ToString();
+            float max = rng.Next(0, 130);
+            string shown = UixTextFit.Truncate(text, max, Measure);
+            string ctx = $"'{text}' max={max} -> '{shown}'";
+
+            if (shown == text)
+            {
+                continue;
+            }
+            if (shown.Length == 0)
+            {
+                Assert.True(Measure(UixTextFit.Ellipsis) > max, $"empty although the ellipsis fits: {ctx}");
+                continue;
+            }
+            Assert.EndsWith(UixTextFit.Ellipsis, shown);
+            Assert.True(Measure(shown) <= max, $"overflows: {ctx}");
+            string prefix = shown[..^UixTextFit.Ellipsis.Length];
+            Assert.StartsWith(prefix, text, StringComparison.Ordinal);
+            for (int i = 0; i < prefix.Length; i++)
+            {
+                if (char.IsHighSurrogate(prefix[i]))
+                {
+                    Assert.True(i + 1 < prefix.Length && char.IsLowSurrogate(prefix[i + 1]), $"lone high surrogate at {i}: {ctx}");
+                }
+                else if (char.IsLowSurrogate(prefix[i]))
+                {
+                    Assert.True(i > 0 && char.IsHighSurrogate(prefix[i - 1]), $"lone low surrogate at {i}: {ctx}");
+                }
+            }
+            // The cut lands on a text-element boundary: what follows the prefix in the source never starts with a combining mark.
+            if (prefix.Length < text.Length)
+            {
+                var category = System.Globalization.CharUnicodeInfo.GetUnicodeCategory(text, prefix.Length);
+                Assert.True(category != System.Globalization.UnicodeCategory.NonSpacingMark
+                    && !char.IsLowSurrogate(text[prefix.Length]), $"cut inside a text element: {ctx}");
+            }
+        }
     }
 
     [Fact]

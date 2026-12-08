@@ -292,7 +292,7 @@ internal static class WorldsTabsPatch
                     ctx.Fill();
                 }
 
-                CairoFont font = CairoFont.WhiteSmallishText().WithFontSize(UixMainMenuLayout.WorldTabFontSize).WithWeight(FontWeight.Normal);
+                CairoFont font = MainMenuUi.Font(UixMainMenuLayout.WorldTabFontSize, MainMenuUi.Theme.Typography.BodyWeight); // theme face (TY-04)
                 font.Color = visual.TextColor.MultiplyAlpha(opacity).ToDoubles();
                 font.SetupContext(ctx);
                 TextExtents extents = font.GetTextExtents(Labels[i]);

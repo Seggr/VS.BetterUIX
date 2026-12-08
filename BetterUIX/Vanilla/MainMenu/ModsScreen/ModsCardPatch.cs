@@ -74,6 +74,9 @@ internal static partial class ModsCardPatch
 
         public AnimatedValue<float> MenuHover { get; } = AnimatedValue.Float(0f);
         public AnimatedValue<float> VersionHover { get; } = AnimatedValue.Float(0f);
+
+        /// <summary>The cut texts of the last paint (cell-local render px); rects only, the tooltip is the screen's shared one (TY-06).</summary>
+        public ModsTextTips Tips { get; } = new();
     }
 
     /// <summary>The element's client API (BetterUIX reads it from vanilla's private field).</summary>
@@ -174,6 +177,7 @@ internal static partial class ModsCardPatch
 
     private static void Repaint(GuiElementModCell cell, CellPaint paint, BetterModsBridge bridge)
     {
+        paint.Tips.Clear();
         ICoreClientAPI capi = elementApi!(cell);
         int version = MainMenuUi.Version;
         bool runtime = MainMenuUi.TryGetRuntime(capi, out UixRuntime? rt);
@@ -219,7 +223,13 @@ internal static partial class ModsCardPatch
         {
             CairoFont title = ModsPaint.Font(theme, theme.Typography.Sizes.Base, theme.Typography.HeadingWeight, card.Normal.TextColor);
             bridge.DrawTitle(cell, layerCtx, title, entry?.Title ?? "");
-            CairoFont detail = (entry?.DetailTextFont ?? CairoFont.WhiteSmallText()).Clone();
+            // TY-04: the theme face at the entry's size and colour (vanilla / BetterMods choose those).
+            CairoFont source = entry?.DetailTextFont ?? CairoFont.WhiteSmallText();
+            CairoFont detail = ModsPaint.Font(theme, (float)source.UnscaledFontsize, theme.Typography.BodyWeight, UixColor.White);
+            if (source.Color is { Length: 4 } sourceColor)
+            {
+                detail.Color = (double[])sourceColor.Clone();
+            }
             bridge.DrawDetail(cell, layerCtx, detail, entry?.DetailText ?? "");
         }
         IReadOnlyList<ModsPlacedButton> placed = bridge.PlacedButtons(cell, out double rowTop, out double rowHeight);
@@ -252,12 +262,17 @@ internal static partial class ModsCardPatch
             double x = UixModCardLayout.TextIndent(b.absPaddingX, hasIcon, s);
             double right = UixModCardLayout.ContentRight(b.absPaddingX, b.InnerWidth, s);
             double cy = UixModCardLayout.MiddleCentre(b.absPaddingY, b.OuterHeight, rowTop >= 0 ? rowTop : null, s);
-            ModsPaint.Line(ctx, font, ModsPaint.Elide(line, font, right - x), x, cy);
+            string shownLine = ModsPaint.Elide(line, font, right - x, out bool lineCut);
+            ModsPaint.Line(ctx, font, shownLine, x, cy);
+            if (lineCut)
+            {
+                paint.Tips.AddLine(font, shownLine, x, cy, line);
+            }
         }
 
         foreach (ModsPlacedButton p in placed)
         {
-            DrawCardButton(ctx, theme, p.Button, p.Text, p.X, rowTop, p.Width, rowHeight, UixInteractionState.Normal);
+            DrawCardButton(ctx, theme, p.Button, p.Text, p.X, rowTop, p.Width, rowHeight, UixInteractionState.Normal, tips: paint.Tips);
         }
 
         if (hasZone)
@@ -267,7 +282,13 @@ internal static partial class ModsCardPatch
             CairoFont font = ModsPaint.Font(theme, theme.Typography.Sizes.Xs, theme.Typography.BodyWeight, v.TextColor);
             double arrow = UixModCardLayout.TriggerArrowColumn * s;
             double pad = UixModCardLayout.TriggerPadX * s;
-            ModsPaint.Line(ctx, font, ModsPaint.Elide(entry?.RightTopText ?? "", font, zw - pad - arrow), zx + pad, zy + zh / 2);
+            string versionText = entry?.RightTopText ?? "";
+            string shownVersion = ModsPaint.Elide(versionText, font, zw - pad - arrow, out bool versionCut);
+            ModsPaint.Line(ctx, font, shownVersion, zx + pad, zy + zh / 2);
+            if (versionCut)
+            {
+                paint.Tips.AddLine(font, shownVersion, zx + pad, zy + zh / 2, versionText);
+            }
             ModsPaint.Chevron(ctx, zx + zw - pad - 4.5 * s, zy + zh / 2, 9 * s, theme.Colors.TextMuted);
         }
 
@@ -334,9 +355,12 @@ internal static partial class ModsCardPatch
         }
     }
 
-    /// <summary>One card button: framed buttons by style class, bare labels in their tone colour.</summary>
+    /// <summary>
+    /// One card button: framed buttons by style class, bare labels in their tone colour. A cut label is recorded in
+    /// <paramref name="tips"/> (drawn text rect, full text) when given.
+    /// </summary>
     internal static void DrawCardButton(Context ctx, UixTheme theme, ModsCardButton button, string text, double x, double y, double w, double h,
-        UixInteractionState state, bool centreLabels = false)
+        UixInteractionState state, bool centreLabels = false, ModsTextTips? tips = null)
     {
         double s = ModsPaint.Scale;
         if (button.IsFramed)
@@ -351,15 +375,24 @@ internal static partial class ModsCardPatch
             ModsPaint.Fill(ctx, v, x, y, w, h);
             UixColor color = v.TextColor.MultiplyAlpha(Math.Clamp(v.Opacity, 0f, 1f));
             CairoFont font = ModsPaint.Font(theme, theme.Typography.Sizes.Xs, theme.Typography.ButtonWeight, color);
-            string label = ModsPaint.Elide(text, font, w - 2 * UixModCardLayout.ButtonPadX * s);
+            string label = ModsPaint.Elide(text, font, w - 2 * UixModCardLayout.ButtonPadX * s, out bool cut);
             ModsPaint.LineCentred(ctx, font, label, x, y, w, h);
+            if (cut)
+            {
+                tips?.AddLine(font, label, x + Math.Max(0, (w - ModsPaint.Width(font, label)) / 2), y + h / 2, text);
+            }
             return;
         }
         UixModsTone tone = button.Kind == ModsCardButtonKind.Info ? UixModsTone.Success : UixModsTone.Warning;
         CairoFont labelFont = ModsPaint.Font(theme, theme.Typography.Sizes.Xs, theme.Typography.ButtonWeight, UixModsScreenStyles.ToneText(theme, tone));
-        string bare = ModsPaint.Elide(text, labelFont, w);
+        string bare = ModsPaint.Elide(text, labelFont, w, out bool bareCut);
         double tw = ModsPaint.Width(labelFont, bare);
-        ModsPaint.Line(ctx, labelFont, bare, centreLabels ? x + (w - tw) / 2 : x + w - tw, y + h / 2);
+        double bareX = centreLabels ? x + (w - tw) / 2 : x + w - tw;
+        ModsPaint.Line(ctx, labelFont, bare, bareX, y + h / 2);
+        if (bareCut)
+        {
+            tips?.AddLine(labelFont, bare, bareX, y + h / 2, text);
+        }
     }
 
     // ---------- per frame ----------
@@ -446,6 +479,8 @@ internal static partial class ModsCardPatch
             ModContainer? mod = __instance.cell?.Mod;
             bool failed = mod?.Info is null || mod.Error.HasValue;
             double split = UixModCardLayout.ClickSplit(b.InnerWidth, s);
+            // Full text of the cut names / labels on hover (TY-06), drawn at the tooltip depth.
+            paint.Tips.Render(__0, rt, (int)b.absX, (int)b.absY, TipsAllowed(__instance, __0), __1);
             if (!__instance.On && !failed)
             {
                 // CL-03: the veil is the mods.card.dim class (style documents apply).
@@ -490,6 +525,32 @@ internal static partial class ModsCardPatch
         }
     }
 
+    /// <summary>
+    /// Whether the pointer may show a cell's text tooltips: over the cell and inside the list's real clip (the screen's
+    /// <c>clippingBounds</c>, <see cref="ModsScreenPatch.ListClip"/>; unknown clip = no tips), no popup / row menu over it, and
+    /// BetterMods' own card tooltip not showing for that cell (<see cref="BetterModsBridge.CardTooltipShowing"/>; when its visibility
+    /// cannot be read, our tips stay off on every card that has BetterMods hover text, where BetterMods may show its tooltip).
+    /// </summary>
+    private static bool TipsAllowed(GuiElementModCell cell, ICoreClientAPI api)
+    {
+        int mx = api.Input.MouseX;
+        int my = api.Input.MouseY;
+        if (!cell.Bounds.PointInside(mx, my) || ModManagerLayout.MenuCoversRows)
+        {
+            return false;
+        }
+        if (ModsScreenState.Screen is not { } screen || ModsScreenPatch.ListClip(screen) is not { } clip || !clip.PointInside(mx, my))
+        {
+            return false;
+        }
+        if (ModsScreenState.Bridge is not { } bridge || bridge.PopupOpen(screen))
+        {
+            return false;
+        }
+        bool? theirs = bridge.CardTooltipShowing(screen);
+        return theirs is null ? string.IsNullOrEmpty(cell.cell?.HoverText) : !theirs.Value;
+    }
+
     /// <summary>A failure while drawing: the part goes off and the cell is rebuilt as BetterMods draws it.</summary>
     private static void Unpaint(GuiElementModCell cell, CellPaint paint, Exception ex)
     {
@@ -518,5 +579,6 @@ internal static partial class ModsCardPatch
     public static void Reset()
     {
         paints = new ConditionalWeakTable<GuiElementModCell, CellPaint>();
+        ModsTooltipHost.Reset();
     }
 }

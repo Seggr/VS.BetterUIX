@@ -234,7 +234,7 @@ internal sealed class WorldEditNewWorldView : WorldEditView
         // Vanilla's hover texts (InitGui / OnClickCellLeft write them): invisible carriers, shown by the view's own hover box.
         for (int i = 0; i < cells.Count; i++)
         {
-            var carrier = new GuiElementHoverText(Api, hoverTexts.Length > i ? hoverTexts[i] : "", CairoFont.WhiteDetailText(), 320, ElementBounds.Fixed(0, 0, 1, 1));
+            var carrier = new GuiElementHoverText(Api, hoverTexts.Length > i ? hoverTexts[i] : "", MainMenuUi.Font(MainMenuUi.DetailFontSize, MainMenuUi.Theme.Typography.BodyWeight), 320, ElementBounds.Fixed(0, 0, 1, 1));
             carrier.SetAutoDisplay(false);
             carrier.SetVisible(false);
             c.AddInteractiveElement(carrier, "hovertext-" + i);
@@ -387,7 +387,7 @@ internal sealed class WorldEditNewWorldView : WorldEditView
         string text = (Screen.ElementComposer?.GetElement("hovertext-" + tipCard) as GuiElementHoverText)?.Text ?? "";
         string title = cells[tipCard].Title ?? "";
         string vtml = "<strong>" + title.Replace("<", "&lt;").Replace(">", "&gt;") + "</strong>" + (text.Length > 0 ? "\r\n" + text.TrimEnd('\r', '\n') : "");
-        CairoFont font = CairoFont.WhiteDetailText();
+        CairoFont font = MainMenuUi.Font(MainMenuUi.DetailFontSize, runtime.Theme.Typography.BodyWeight); // theme face, size kept (TY-04)
         font.Color = runtime.Theme.Colors.Text.ToDoubles();
         RichTextComponentBase[] components = Vintagestory.API.Common.VtmlUtil.Richtextify(Api, vtml, font);
         float width = UixWorldsTooltipLayout.Width;

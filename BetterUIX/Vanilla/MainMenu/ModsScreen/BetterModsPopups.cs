@@ -797,7 +797,7 @@ internal sealed class BetterModsTitleIcon : GuiElement
             ctx.Scale(size / 24.0, size / 24.0);
             ctx.LineCap = LineCap.Round;
             ctx.LineJoin = LineJoin.Round;
-            ctx.LineWidth = 2.0;
+            ctx.LineWidth = UixIconScale.ViewBoxStroke(2.0, (float)size); // R3 stroke (TY-09)
             ctx.NewPath();
             foreach (UixPathCommand c in commands)
             {

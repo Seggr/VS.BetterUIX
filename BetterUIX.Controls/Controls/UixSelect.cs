@@ -24,7 +24,13 @@ public class UixSelect : UixPopupElement
     private readonly UixFlipIcon chevron;
     private UixSelectOption[] options;
     private int selectedIndex;
-    private string placeholder;
+    private string? placeholder;
+
+    /// <summary>
+    /// The placeholder shown: the caller's, else the lang key's text, re-read at every compose so it follows Lang loading and
+    /// language switches (LO-01).
+    /// </summary>
+    private string PlaceholderText => placeholder ?? UixStrings.Text(UixStrings.SelectPlaceholderKey, UixStrings.SelectPlaceholderDefault);
     private bool composed;
 
     public UixSelect(
@@ -40,7 +46,7 @@ public class UixSelect : UixPopupElement
         ArgumentNullException.ThrowIfNull(options);
         this.options = options.ToArray();
         this.selectedIndex = selectedIndex >= 0 && selectedIndex < this.options.Length ? selectedIndex : -1;
-        this.placeholder = placeholder ?? "Select…";
+        this.placeholder = placeholder;
         OnChanged = onChanged;
         valueText = new UixTextTexture(capi);
         chevron = new UixFlipIcon(capi);
@@ -65,7 +71,7 @@ public class UixSelect : UixPopupElement
 
     public string Placeholder
     {
-        get => placeholder;
+        get => PlaceholderText;
         set
         {
             placeholder = value ?? "";
@@ -117,7 +123,7 @@ public class UixSelect : UixPopupElement
         if (Bounds.fixedWidth <= 0)
         {
             CairoFont font = ValueFont(theme);
-            double widest = options.Select(o => o.Label).Append(placeholder)
+            double widest = options.Select(o => o.Label).Append(PlaceholderText)
                 .Max(l => UixTextTexture.Measure(l, font).Width) / UixPixel.SafeScale(RuntimeEnv.GUIScale);
             Bounds.fixedWidth = Math.Ceiling(widest + 2 * m.PaddingX + ChevronSpace(theme));
         }
@@ -143,7 +149,7 @@ public class UixSelect : UixPopupElement
         UixInputMetrics m = UixFormMetrics.Input(UixInputSize.Md, theme);
         CairoFont font = ValueFont(theme);
         float available = (float)Bounds.OuterWidth - (2f * m.PaddingX + ChevronSpace(theme)) * GuiScale;
-        string text = selectedIndex >= 0 ? options[selectedIndex].Label : placeholder;
+        string text = selectedIndex >= 0 ? options[selectedIndex].Label : PlaceholderText;
         valueText.Generate(UixTextFit.Truncate(text, available, s => UixTextTexture.Measure(s, font).Width), font);
     }
 
@@ -211,7 +217,13 @@ public class UixMultiSelect : UixPopupElement
     private readonly Dictionary<int, float> overflowWidths = new();
     private readonly List<(int Option, UixRect Remove)> removeRects = new();
     private UixSelectOption[] options;
-    private string placeholder;
+    private string? placeholder;
+
+    /// <summary>
+    /// The placeholder shown: the caller's, else the lang key's text, re-read at every compose so it follows Lang loading and
+    /// language switches (LO-01).
+    /// </summary>
+    private string PlaceholderText => placeholder ?? UixStrings.Text(UixStrings.SelectPlaceholderKey, UixStrings.SelectPlaceholderDefault);
     private int overflowShown = -1;
     private bool composed;
 
@@ -227,7 +239,7 @@ public class UixMultiSelect : UixPopupElement
     {
         ArgumentNullException.ThrowIfNull(options);
         this.options = options.ToArray();
-        this.placeholder = placeholder ?? "Select…";
+        this.placeholder = placeholder;
         OnChanged = onChanged;
         chipTexts = this.options.Select(_ => new UixTextTexture(capi)).ToArray();
         removeHover = this.options.Select(_ => AnimatedValue.Float(0f)).ToArray();
@@ -302,7 +314,8 @@ public class UixMultiSelect : UixPopupElement
         }
     }
 
-    private static CairoFont ChipFont(UixTheme theme) => UixFonts.Create(theme.Typography, theme.Typography.Sizes.Xs, theme.Typography.BodyWeight);
+    // Selected values are essential text: sm (TY-03, D5; was xs).
+    private static CairoFont ChipFont(UixTheme theme) => UixFonts.Create(theme.Typography, theme.Typography.Sizes.Sm, theme.Typography.BodyWeight);
 
     public override void BeforeCalcBounds()
     {
@@ -322,7 +335,7 @@ public class UixMultiSelect : UixPopupElement
         {
             chipTexts[i].Generate(options[i].Label, chipFont);
         }
-        placeholderText.Generate(placeholder,
+        placeholderText.Generate(PlaceholderText,
             UixFonts.Create(theme.Typography, UixFormMetrics.Input(UixInputSize.Md, theme).FontSize, theme.Typography.BodyWeight));
         removeIcon.Generate(UixIcon.Close, UixMenuMetrics.ChipRemoveIconSize, UixMenuMetrics.ChipRemoveStroke);
         chevron.Generate(UixIcon.ChevronDown, UixIcon.ChevronUp, UixMenuMetrics.IconSize);

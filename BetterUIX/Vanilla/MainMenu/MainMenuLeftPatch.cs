@@ -355,7 +355,7 @@ internal static class MainMenuLeftPatch
         ICoreClientAPI api = manager.api;
         float scale = MainMenuUi.GuiScale;
         float sidebarWidth = CurrentSidebarWidth(left);
-        CairoFont loginFont = CairoFont.WhiteDetailText().WithFontSize(LoginFontSize);
+        CairoFont loginFont = MainMenuUi.Font(LoginFontSize, MainMenuUi.Theme.Typography.BodyWeight); // theme face (TY-04)
         loginFont.Color = UixStyleRegistry.Resolve(UixMainMenuStyles.FooterClass, MainMenuHost.Theme).Normal.TextColor.ToDoubles();
         // Vanilla's new-version banner keeps its place at the top (it slides in over the logo when an update exists).
         ElementBounds newVersionBounds = ElementBounds.Fixed(0.0, 0.0,
@@ -408,7 +408,7 @@ internal static class MainMenuLeftPatch
         {
             present.Add(key);
         }
-        CairoFont placeholderFont = CairoFont.ButtonText();
+        CairoFont placeholderFont = MainMenuUi.Font(MainMenuUi.DetailFontSize, MainMenuUi.Theme.Typography.BodyWeight); // never drawn (hidden)
         foreach (string key in UixMainMenuLayout.MissingVanillaButtonKeys(present))
         {
             composer.AddButton(key, NoAction, Fixed(layout.Buttons.Length > 0 ? layout.Buttons[0] : layout.Bar, scale), placeholderFont,
@@ -466,7 +466,7 @@ internal static class MainMenuLeftPatch
     private static bool NoAction() => false;
 
     private static CairoFont NewVersionFont()
-        => CairoFont.WhiteDetailText().WithWeight(FontWeight.Bold).WithColor(GuiStyle.DarkBrownColor);
+        => MainMenuUi.Font(MainMenuUi.DetailFontSize, UixFontWeight.Bold).WithColor(GuiStyle.DarkBrownColor); // theme face (TY-04)
 
     private static ActionConsumable Handler(GuiCompositeMainMenuLeft left, MethodInfo method)
         => (ActionConsumable)Delegate.CreateDelegate(typeof(ActionConsumable), left, method);

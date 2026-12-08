@@ -69,7 +69,7 @@ public sealed class UixHotkeyInputTests : IDisposable
         Assert.Equal(UixHotkeyInputState.Idle, input.InputState);
         Assert.False(input.IsCapturing);
         Assert.Equal("CTRL + Q", input.Value);
-        Assert.Equal("Press a key...", input.CapturePrompt);
+        Assert.Equal("Press a key…", input.CapturePrompt);
         Assert.Equal("?", input.UnboundText);
         Assert.Null(UixHotkeyInput.ActiveCapture);
         Assert.Empty(log.Events);

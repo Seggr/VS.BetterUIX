@@ -204,7 +204,7 @@ const ibtn = (label, iconName, { variant = 'primary', size = 'md', disabled = fa
   if (!local) return html;
   return label ? html.replace('<span>', `${glyph(iconName)}<span>`) : html.replace(/(<button[^>]*class="[^"]*)("[^>]*>)/, '$1 uix-btn--icon$2').replace('></button>', `>${glyph(iconName)}</button>`);
 };
-const badge = (variant, text, title = '', iconName = '') => `<span class="uix-badge uix-badge--${variant}" data-uix-style="badge.${variant}"${title ? ` title="${esc(title)}"` : ''}>${iconName ? ico(iconName, 11) : ''}${esc(text)}</span>`;
+const badge = (variant, text, title = '', iconName = '') => `<span class="uix-badge uix-badge--${variant}" data-uix-style="badge.${variant}"${title ? ` title="${esc(title)}"` : ''}>${iconName ? ico(iconName, 12) : ''}${esc(text)}</span>`;
 
 function styleVars() {
   const S = E.WORLDEDIT_STYLE;

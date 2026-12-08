@@ -623,7 +623,7 @@ export const css = `
 .mk-b6-recipe__arrow { color: var(--uix-color-text-muted); }
 
 /* trader */
-.mk-b6-price { position: absolute; left: 2px; top: 1px; display: inline-flex; padding: 0 3px; border-radius: var(--uix-radius-sm); background: color-mix(in srgb, var(--uix-color-background) 70%, transparent); font-size: 10px; line-height: 14px; color: var(--uix-color-text); pointer-events: none; }
+.mk-b6-price { position: absolute; left: 2px; top: 1px; display: inline-flex; padding: 0 3px; border-radius: var(--uix-radius-sm); background: color-mix(in srgb, var(--uix-color-background) 70%, transparent); font-size: 12px; line-height: 14px; color: var(--uix-color-text); pointer-events: none; }
 .mk-b6-price .uix-icon { width: 10px; height: 10px; }
 .mk-b6-cell { position: absolute; display: grid; grid-template-columns: 36px 220px 70px 1fr 110px; align-items: center; gap: 10px; padding: 0 10px 0 2px; box-sizing: border-box; border-radius: var(--uix-radius-sm); font-family: var(--uix-font-body); font-size: var(--uix-text-sm); color: var(--uix-color-text); }
 .mk-b6-cell.is-selected { background: color-mix(in srgb, var(--uix-color-primary) 18%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--uix-color-primary) 50%, transparent); }

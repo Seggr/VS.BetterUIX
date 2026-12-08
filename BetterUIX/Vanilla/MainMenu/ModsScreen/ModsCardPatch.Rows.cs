@@ -80,6 +80,7 @@ internal static partial class ModsCardPatch
             return;
         }
         double s = ModsPaint.Scale;
+        paint.Tips.Clear();
         UixModRowParts parts = UixModRowLayout.Compute(b.OuterWidth / s, b.OuterHeight / s, b.fixedPaddingX);
         ModCellEntry entry = cell.cell;
         ModContainer? mod = entry?.Mod;
@@ -127,9 +128,13 @@ internal static partial class ModsCardPatch
         double badgesW = badgeWidths.Sum(x => x + gap);
         CairoFont titleFont = ModsPaint.Font(theme, theme.Typography.Sizes.Base, theme.Typography.HeadingWeight, card.Normal.TextColor);
         string name = info?.Name ?? entry?.Title ?? "";
-        string shownName = ModsPaint.Elide(name, titleFont, Math.Max(textW / 3, textW - badgesW));
+        string shownName = ModsPaint.Elide(name, titleFont, Math.Max(textW / 3, textW - badgesW), out bool nameCut);
         double titleY = parts.TitleCentreY * s;
         ModsPaint.Line(ctx, titleFont, shownName, textX, titleY);
+        if (nameCut)
+        {
+            paint.Tips.AddLine(titleFont, shownName, textX, titleY, name);
+        }
         double bx = textX + ModsPaint.Width(titleFont, shownName) + gap;
         double bh = UixModRowLayout.BadgeHeight * s;
         for (int i = 0; i < badges.Count; i++)
@@ -151,7 +156,12 @@ internal static partial class ModsCardPatch
             : UixModCardLayout.MiddleLine(info!.Authors, info.Description);
         UixColor subColor = failed ? UixModsScreenStyles.ToneText(theme, UixModsTone.Danger) : note.TextColor;
         CairoFont subFont = ModsPaint.Font(theme, theme.Typography.Sizes.Xs, theme.Typography.BodyWeight, subColor);
-        ModsPaint.Line(ctx, subFont, ModsPaint.Elide(sub, subFont, textW), textX, parts.SubCentreY * s);
+        string shownSub = ModsPaint.Elide(sub, subFont, textW, out bool subCut);
+        ModsPaint.Line(ctx, subFont, shownSub, textX, parts.SubCentreY * s);
+        if (subCut)
+        {
+            paint.Tips.AddLine(subFont, shownSub, textX, parts.SubCentreY * s, sub);
+        }
 
         // The overflow "more" button: three dots (its hover fill is drawn per frame under the texture).
         if (menu.Count > 0)
@@ -180,7 +190,7 @@ internal static partial class ModsCardPatch
             UixVisual vv = UixStyleRegistry.Resolve(UixModsScreenStyles.CardVersionClass, theme).Normal;
             CairoFont vf = ModsPaint.Font(theme, theme.Typography.Sizes.Xs, theme.Typography.BodyWeight, picker ? vv.TextColor : note.TextColor);
             double room = (UixModRowLayout.VersionWidth - 2 * UixModRowLayout.VersionPadX - (picker ? UixModRowLayout.VersionChevronColumn : 0)) * s;
-            string shown = ModsPaint.Elide(label, vf, room);
+            string shown = ModsPaint.Elide(label, vf, room, out bool versionCut);
             trigger = UixModRowLayout.VersionTrigger(parts.Version, ModsPaint.Width(vf, shown) / s, picker);
             double tx = trigger.X * s;
             double ty = trigger.Y * s;
@@ -188,12 +198,21 @@ internal static partial class ModsCardPatch
             {
                 ModsPaint.Fill(ctx, vv, tx, ty, trigger.Width * s, trigger.Height * s);
                 ModsPaint.Line(ctx, vf, shown, tx + UixModRowLayout.VersionPadX * s, ty + trigger.Height * s / 2);
+                if (versionCut)
+                {
+                    paint.Tips.AddLine(vf, shown, tx + UixModRowLayout.VersionPadX * s, ty + trigger.Height * s / 2, label);
+                }
                 double chevronX = (trigger.Right - UixModRowLayout.VersionPadX - UixModRowLayout.VersionChevronColumn / 2 + 2) * s;
                 ModsPaint.Chevron(ctx, chevronX, ty + trigger.Height * s / 2, 8 * s, note.TextColor);
             }
             else
             {
-                ModsPaint.Line(ctx, vf, shown, (trigger.Right - UixModRowLayout.VersionPadX) * s - ModsPaint.Width(vf, shown), ty + trigger.Height * s / 2);
+                double vx = (trigger.Right - UixModRowLayout.VersionPadX) * s - ModsPaint.Width(vf, shown);
+                ModsPaint.Line(ctx, vf, shown, vx, ty + trigger.Height * s / 2);
+                if (versionCut)
+                {
+                    paint.Tips.AddLine(vf, shown, vx, ty + trigger.Height * s / 2, label);
+                }
             }
         }
 

@@ -160,7 +160,7 @@ public abstract class UixTextFieldBase : UixElement
     public static float HelperBlockHeight(UixTheme? theme = null)
     {
         theme ??= CurrentTheme;
-        float line = (float)UixLabel.LineHeight(UixTextSize.Xs, null, theme);
+        float line = (float)UixLabel.LineHeight(UixTextSize.Sm, null, theme);
         return UixInputLayout.HelperBlockHeight(UixFormMetrics.HelperGap(theme), line);
     }
 
@@ -267,7 +267,8 @@ public abstract class UixTextFieldBase : UixElement
     {
         UixTheme theme = CurrentTheme;
         string text = !string.IsNullOrEmpty(error) ? error : helper ?? "";
-        helperText.Generate(text, UixFonts.Create(theme.Typography, theme.Typography.Sizes.Xs, theme.Typography.BodyWeight));
+        // Essential text (helper / error) at sm, the essential floor (TY-03, D5; was xs).
+        helperText.Generate(text, UixFonts.Create(theme.Typography, theme.Typography.Sizes.Sm, theme.Typography.BodyWeight));
     }
 
     protected override void SyncInteraction()

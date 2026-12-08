@@ -296,6 +296,23 @@ public class InventoryPlaygroundJsSyncTests
         AssertConstBlock("SLOT_TAG", typeof(UixSlotTagLayout), typeof(float));
     }
 
+    /// <summary>The slot tag icon is on the icon scale (xs 12, TY-09) on both sides.</summary>
+    [Fact]
+    public void SlotTag_IconSize_IsIconScaleXs()
+    {
+        Assert.Equal(12f, UixSlotTagLayout.IconSize);
+        Assert.Equal(UixIconScale.Xs, UixSlotTagLayout.IconSize);
+        Assert.Equal("12", EntryMap("SLOT_TAG", NumberPattern)["iconSize"]);
+    }
+
+    /// <summary>The slot tag text is 12 on both sides (was 10).</summary>
+    [Fact]
+    public void SlotTag_FontSize_Is12()
+    {
+        Assert.Equal(12f, UixSlotTagLayout.FontSize);
+        Assert.Equal("12", EntryMap("SLOT_TAG", NumberPattern)["fontSize"]);
+    }
+
     [Fact]
     public void ChoiceGrid_MatchesUixChoiceGridFloatConsts()
     {

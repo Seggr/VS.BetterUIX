@@ -23,7 +23,7 @@
 .uix-wd-tabs > * { position: absolute; box-sizing: border-box; margin: 0; }
 .uix-wd-tabs .uix-mainmenu-tab { gap: 8px; }
 /* worlds.tab.count (UixWorldsStyles.TabCount): raised surface at TabCountFillAlpha 80 %. */
-.uix-wd-tabs .uix-tab__count { font-size: 11px; background: color-mix(in srgb, var(--uix-color-surface-raised) 80%, transparent); }
+.uix-wd-tabs .uix-tab__count { font-size: var(--uix-text-xs); background: color-mix(in srgb, var(--uix-color-surface-raised) 80%, transparent); }
 
 .uix-wd-pane > *, .uix-wd-footer > * { position: absolute; box-sizing: border-box; margin: 0; }
 .uix-wd-search > .uix-input-group,
@@ -92,8 +92,8 @@
   overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto;
   font-family: var(--uix-font-heading); font-weight: var(--uix-weight-heading); font-size: var(--uix-text-base); color: var(--uix-color-text);
 }
-.uix-wd-row__name > .uix-badge { flex: none; height: 18px; padding: 0 6px; font-size: 11px; }
-.uix-wd-row__name > .uix-badge .uix-icon { width: 11px; height: 11px; }
+.uix-wd-row__name > .uix-badge { flex: none; height: 18px; padding: 0 6px; font-size: var(--uix-text-xs); }
+.uix-wd-row__name > .uix-badge .uix-icon { width: 12px; height: 12px; } /* WorldsBadge.GlyphSize = UixIconScale.Xs (TY-09) */
 .uix-wd-row__detail {
   display: flex; gap: 14px; min-width: 0; overflow: hidden; white-space: nowrap;
   color: var(--uix-color-text-muted); font-size: var(--uix-text-sm);

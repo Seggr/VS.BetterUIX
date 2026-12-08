@@ -90,8 +90,17 @@ public class UixHotkeyInput : UixElement
     /// <summary>Non-null marks an error (danger border; wins over a conflict).</summary>
     public string? ErrorText { get; set; }
 
-    /// <summary>Prompt shown while capturing before any key is down.</summary>
-    public string CapturePrompt { get; set; } = "Press a key...";
+    private string? capturePrompt;
+
+    /// <summary>
+    /// Prompt shown while capturing before any key is down: the value set, else the lang key's text (re-read whenever the texts are
+    /// synced, so it follows Lang loading and language switches; LO-01).
+    /// </summary>
+    public string CapturePrompt
+    {
+        get => capturePrompt ?? UixStrings.Text(UixStrings.HotkeyPromptKey, UixStrings.HotkeyPromptDefault);
+        set => capturePrompt = value;
+    }
 
     /// <summary>Text shown for an unbound field.</summary>
     public string UnboundText { get; set; } = "?";
@@ -322,7 +331,7 @@ public class UixHotkeyInput : UixElement
             return;
         }
         shownKey = key;
-        CairoFont font = UixFonts.Create(theme.Typography, theme.Typography.Sizes.Xs, theme.Typography.ButtonWeight);
+        CairoFont font = UixFonts.Create(theme.Typography, theme.Typography.Sizes.Sm, theme.Typography.ButtonWeight); // key caps: essential, sm (TY-03)
         while (caps.Count > parts.Count)
         {
             caps[^1].Dispose();

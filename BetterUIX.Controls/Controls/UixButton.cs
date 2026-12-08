@@ -80,9 +80,12 @@ public class UixButton : UixElement
         }
     }
 
-    /// <summary>Icon edge in unscaled pixels for a button size (playground: 0.95 x the font size).</summary>
+    /// <summary>
+    /// Icon edge in unscaled pixels for a button size: 0.95 x the font size snapped to the §10.3 icon scale
+    /// (<see cref="UixIconScale.Snap"/>; Sm 14, Md 16, Lg 20 with the default tokens, App. A D19).
+    /// </summary>
     public static float IconSize(UixButtonSize size, UixTheme theme)
-        => UixPixel.RoundHalfUp(UixButtonStyles.Metrics(size, theme).FontSize * 0.95f);
+        => UixIconScale.Snap(UixButtonStyles.Metrics(size, theme).FontSize * 0.95f);
 
     /// <summary>Unscaled auto width of a button with this label, icon and size. Main thread (Cairo).</summary>
     public static double MeasureWidth(string? text, UixIcon? icon, UixButtonSize size = UixButtonSize.Md, UixTheme? theme = null)

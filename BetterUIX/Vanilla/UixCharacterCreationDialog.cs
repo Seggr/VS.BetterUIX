@@ -572,7 +572,7 @@ internal static class UixCharacterCreationDialog
     {
         AddParts(composer, capi, g.Parts, o, content, theme, badges: true, controls);
         composer.AddRichtext(costText, CairoFont.WhiteSmallText(), o.Bounds(g.CostLine), o.Key(CostLineKey));
-        composer.AddUixLabel(note, o.Bounds(g.CostNote), UixTextSize.Xs, null, UixLabelTone.Muted, key: o.Key(CostNoteKey));
+        composer.AddUixLabel(note, o.Bounds(g.CostNote), UixTextSize.Sm, null, UixLabelTone.Muted, key: o.Key(CostNoteKey)); // sm (TY-03)
         ElementBounds preview = o.Bounds(g.Preview);
         composer.AddUixPanel(preview, key: o.Key(PreviewKey));
         composer.AddUixSwitch(Lang.Get("Show dressed"), content.ShowDressed, content.OnShowDressed, o.Bounds(g.ShowDressed), key: o.Key(ShowDressedKey));
@@ -689,7 +689,7 @@ internal static class UixCharacterCreationDialog
 
     /// <summary>Unscaled height of the wrapped barber note in the part column.</summary>
     public static float NoteHeight(string note, UixTheme theme)
-        => (float)Math.Ceiling(UixLabel.Measure(note, UixTextSize.Xs, null, UixCharacterCreationLayout.ColumnWidth, theme).Height);
+        => (float)Math.Ceiling(UixLabel.Measure(note, UixTextSize.Sm, null, UixCharacterCreationLayout.ColumnWidth, theme).Height);
 
     /// <summary>A variant colour (vanilla ARGB int, <c>ColorUtil.ToRGBADoubles</c>) as an opaque swatch.</summary>
     private static UixColor SwatchColor(int argb)
