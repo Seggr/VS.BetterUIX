@@ -294,6 +294,16 @@ internal sealed class VanillaUiHost : IDisposable
             // Run 2 item d1: themed vertical tabs of the Transform / Block Hitbox editors (composer "transformeditor" only).
             host.TryPatch(DevToolTabsPatch.Name, DevToolTabsPatch.Apply);
         }
+        if (config.RestyleTextButtons)
+        {
+            // TODO-0127. Coexists with the Mods screen's shared postfix on GuiElementTextButton.ComposeElements (own patch methods, owned
+            // entries); buttons the Mods screen marks keep its look.
+            host.TryPatchMany(LegacyTextButtonPatch.Name, LegacyTextButtonPatch.Apply);
+        }
+        if (config.RestyleSliders)
+        {
+            host.TryPatchMany(LegacySliderPatch.Name, LegacySliderPatch.Apply);
+        }
 
         // Per-HUD replacements (batch 2 HUD).
         if (config.ReplaceIngameError)
@@ -389,6 +399,8 @@ internal sealed class VanillaUiHost : IDisposable
         LegacySwitchPatch.Reset();
         LegacyStatbarPatch.Reset();
         BossBarLabelPatch.Reset();
+        LegacyTextButtonPatch.Reset();
+        LegacySliderPatch.Reset();
         IngameErrorPatch.Reset();
         IngameDiscoveryPatch.Reset();
         TutorialHudPatch.Reset();

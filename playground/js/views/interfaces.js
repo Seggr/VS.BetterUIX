@@ -543,6 +543,12 @@ const LEGACY_INSET_WIDTH = 180;
 const LEGACY_BAR_GAP = 4;
 const LEGACY_SWITCH_GAP = 12;
 const LEGACY_SWITCHES = [[false, true, '1 (starts off)'], [true, true, '2 (starts on)'], [false, false, '3 (disabled off)'], [true, false, '4 (disabled on)']];
+// RestyleTextButtons / RestyleSliders (TODO-0127): vanilla GuiElementTextButton (AddButton 140 x 40, AddSmallButton 110 x 30) in the
+// button.secondary look, vanilla GuiElementSlider (height 20) drawn like the G13 slider. Same samples as the showcase.
+const LEGACY_BUTTON = { gap: 12, width: 140, height: 40, smallWidth: 110, smallHeight: 30 };
+const LEGACY_BUTTONS = [['AddButton', false, false, true], ['Small', true, false, true], ['Active', true, true, true], ['Disabled', true, false, false]];
+const LEGACY_SLIDER = { width: 200, height: 20, gap: 24 };
+const LEGACY_SLIDERS = [[40, null, true, 'plain'], [60, 80, true, 'alarm 80'], [30, null, false, 'disabled']];
 
 /** The Transform Editor's first four tabs (vanilla lang keys transform-guiTransform ... transform-groundTransform; English). */
 const DEV_TOOL_TAB_NAMES = ['Gui Transform', 'Third Person Hand', 'Third Person Offhand', 'Ground Transform'];
@@ -576,6 +582,28 @@ function legacySwitch(on, enabled, name) {
     <button type="button" class="uix-iface-switch" role="switch" aria-checked="${on}" aria-label="Vanilla switch ${name}" data-legacy-switch="${name}"${enabled ? '' : ' disabled'} style="${px(g.track)};--_u:${g.unit}"></button></div>`;
 }
 
+/** The vanilla text buttons (normal, small, SetActive(true), disabled): vanilla's bounds, the button.secondary look. */
+function legacyButtons() {
+  const B = LEGACY_BUTTON;
+  let x = 0;
+  const html = LEGACY_BUTTONS.map(([label, small, active, enabled]) => {
+    const w = small ? B.smallWidth : B.width;
+    const h = small ? B.smallHeight : B.height;
+    const r = { x, y: (B.height - h) / 2, w, h };
+    x += w + B.gap;
+    return btn(label, { variant: 'secondary', size: small ? 'sm' : 'md', disabled: !enabled, cls: active ? 'is-active' : '', attrs: `style="${px(r)}" data-report="Vanilla button ${label}"` });
+  }).join('');
+  return `<div class="uix-iface-legacy-host" style="width:${x - B.gap}px;height:${B.height}px">${html}</div>`;
+}
+
+/** The vanilla sliders (plain, alarm above 80, disabled): vanilla's 20 px bounds, the G13 slider look. */
+function legacySliders() {
+  const S = LEGACY_SLIDER;
+  const html = LEGACY_SLIDERS.map(([value, alarm, enabled, name], i) => vSlider({ x: i * (S.width + S.gap), y: 0, w: S.width, h: S.height }, value, 0, 100,
+    { name: `Vanilla slider ${name}`, unit: '%', disabled: !enabled, alarm })).join('');
+  return `<div class="uix-iface-legacy-host" style="width:${LEGACY_SLIDERS.length * (S.width + S.gap) - S.gap}px;height:${S.height}px">${html}</div>`;
+}
+
 function legacyElements(theme) {
   const card = (cls, w, h) => `<div class="uix-iface-legacy-host" style="width:${w}px;height:${h}px"><div class="uix-iface-legacy-bg ${cls}" style="left:${SHADE_PADDING}px;top:${SHADE_PADDING}px;width:${w - 2 * SHADE_PADDING}px;height:${h - 2 * SHADE_PADDING}px"></div></div>`;
   const insetBox = (w, brightness) => `<div class="uix-iface-legacy-inset" style="width:${w}px;height:${LEGACY_HEIGHT}px;background:${I.legacyInsetFill(theme, brightness)}"></div>`;
@@ -584,7 +612,7 @@ function legacyElements(theme) {
   const pitch = VANILLA_SLOT.size + VANILLA_SLOT.padding;
   const slots = LEGACY_SLOT_COLORS.map((hex, i) => `<div class="uix-iface-legacy-slot" style="left:${i * pitch}px;width:${VANILLA_SLOT.size}px;height:${VANILLA_SLOT.size}px;background:${I.vanillaSlotTint(theme, hex)}" title="${hex ?? 'plain slot'}"></div>`).join('');
   const grid = `<div class="uix-iface-legacy-host" style="width:${LEGACY_SLOT_COLORS.length * pitch - VANILLA_SLOT.padding}px;height:${VANILLA_SLOT.size}px">${slots}</div>`;
-  return `<div class="uix-iface-row">${item('AddShadedDialogBG', card('uix-iface-legacy-bg--shaded', 200, LEGACY_HEIGHT))}${item('AddDialogBG (no shade)', card('', 200, LEGACY_HEIGHT))}${item('AddInset 0.85 + scrollbar', withBar(LEGACY_INSET_WIDTH, 0.85, VANILLA_SCROLLBAR_WIDTH, false, 3, 'vertical'))}${item('AddInset 0.5 + compact bar', withBar(LEGACY_INSET_WIDTH, 0.5, COMPACT_SCROLLBAR_WIDTH, true, 2, 'compact'))}${item('AddSwitch (4 states)', switches)}${item('AddItemSlotGrid, hex tints', grid)}${item('AddVerticalTabs (dev tool dialogs)', devToolTabs())}</div>`;
+  return `<div class="uix-iface-row">${item('AddShadedDialogBG', card('uix-iface-legacy-bg--shaded', 200, LEGACY_HEIGHT))}${item('AddDialogBG (no shade)', card('', 200, LEGACY_HEIGHT))}${item('AddInset 0.85 + scrollbar', withBar(LEGACY_INSET_WIDTH, 0.85, VANILLA_SCROLLBAR_WIDTH, false, 3, 'vertical'))}${item('AddInset 0.5 + compact bar', withBar(LEGACY_INSET_WIDTH, 0.5, COMPACT_SCROLLBAR_WIDTH, true, 2, 'compact'))}${item('AddSwitch (4 states)', switches)}${item('AddButton / AddSmallButton (4 states)', legacyButtons())}${item('AddSlider (plain, alarm, disabled)', legacySliders())}${item('AddItemSlotGrid, hex tints', grid)}${item('AddVerticalTabs (dev tool dialogs)', devToolTabs())}</div>`;
 }
 
 // ---------- HUD (batch 2) ----------
@@ -2425,7 +2453,7 @@ export default {
       + section('World map (UixWorldMapSizing / UixMapSidebarLayout)', 'Layer sidebar inside the map: click rows to toggle, the header to collapse; Prospecting shows the ore filter.',
         `<div class="uix-iface-row">${worldMap(fonts, theme)}</div>`)
       + section('Hotbar (UixHotbarStyles / UixHotbarLayout)', `Themed panel, offhand, skill-item gap, 10 slots, slot ${HOTBAR_ACTIVE + 1} active (backpack slots omitted); ${SLOT_GRID.pitch}px pitch.`, hotbar())
-      + section('Restyled vanilla elements (global restyle, tier B)', `In game these are REAL vanilla elements (AddShadedDialogBG / AddDialogBG, AddInset, AddVerticalScrollbar, AddCompactVerticalScrollbar, AddSwitch, AddItemSlotGrid) drawn by the RestyleX switches of betteruix-vanilla.json in every unconverted vanilla or mod window; a switch set to false shows vanilla's look. Shaded BG: stroke 5, alpha 0.75. Scrollbars: drag or hover the thumb (it widens; compact ${I.LEGACY_SCROLLBAR.compactThumbWidth} → ${I.LEGACY_SCROLLBAR.compactThumbHoverWidth}px). Switches: off, on, disabled off, disabled on (click to toggle), in vanilla's ${VANILLA_SWITCH.size}px square. Slots: plain, mining bag, sturdy mining bag, quiver and gear colours mixed ${SLOT_STYLE.backgroundTintAmount * 100}% into the themed well.`,
+      + section('Restyled vanilla elements (global restyle, tier B)', `In game these are REAL vanilla elements (AddShadedDialogBG / AddDialogBG, AddInset, AddVerticalScrollbar, AddCompactVerticalScrollbar, AddSwitch, AddButton / AddSmallButton, AddSlider, AddItemSlotGrid) drawn by the RestyleX switches of betteruix-vanilla.json in every unconverted vanilla or mod window; a switch set to false shows vanilla's look. Shaded BG: stroke 5, alpha 0.75. Scrollbars: drag or hover the thumb (it widens; compact ${I.LEGACY_SCROLLBAR.compactThumbWidth} → ${I.LEGACY_SCROLLBAR.compactThumbHoverWidth}px). Switches: off, on, disabled off, disabled on (click to toggle), in vanilla's ${VANILLA_SWITCH.size}px square. Text buttons (RestyleTextButtons): AddButton, AddSmallButton, SetActive(true) and disabled in the button.secondary look over vanilla's bounds, font and text placement; text-only buttons (EnumButtonStyle.None) stay vanilla. Sliders (RestyleSliders): the G13 look (slider.track, slider.fill, slider, slider.value, slider.alarm) over vanilla's mouse range. Slots: plain, mining bag, sturdy mining bag, quiver and gear colours mixed ${SLOT_STYLE.backgroundTintAmount * 100}% into the themed well.`,
         legacyElements(theme))
       + section('HUD (batch 2: global restyle + HUD replacements)', `In game these are REAL vanilla HUD elements drawn through RestyleStatbars / RestyleGameOverlays / RestyleKeyHints / RestyleItemTooltips (UixStatbar is the themed bar for converted windows), and the in-game error / discovery HUDs replaced by ReplaceIngameError / ReplaceIngameDiscovery. Bars keep vanilla bounds: ticks every line interval (max ${I.HUD_STATBAR.maxTicks}), the health bar flashes every ${HUD_REARM_MS / 1000} s with a previous-value ghost, oxygen shows a future value, satiety fills right to left (with the stacked nutrition strip flush under it: ShowNutritionBar, one nutrition.* class per food category), the blue bar keeps a mod's own colour (hover for the value). Key chips keep vanilla's exact advance; help lines get a pill. The error toast hides after ${I.INGAME_ERROR.visibleMs / 1000} s (vanilla) and fades over the last ${I.INGAME_ERROR.fadeMs} ms; the discovery text box is re-centred (fixed x ${I.discoveryCenteredX()}).`,
         hudElements(theme))

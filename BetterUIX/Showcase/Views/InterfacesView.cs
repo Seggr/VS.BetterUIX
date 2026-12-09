@@ -194,7 +194,7 @@ public sealed partial class InterfacesView : IShowcaseView
         // Restyled vanilla elements (tier B global restyle).
         y = t.Header(composer, "Restyled vanilla elements (global restyle, tier B)", 0, y, width);
         y = t.Hint(composer, "REAL vanilla elements drawn through the RestyleX switches of betteruix-vanilla.json; a switch set to false shows vanilla's look.", 0, y, width);
-        y = t.Hint(composer, "Shaded BG: stroke 5, alpha 0.75. Scrollbars: drag or hover the thumb (it widens). Switches: off, on, disabled, disabled on (click to toggle). Slots: plain, mining bag, sturdy mining bag, quiver and gear colours, tinted 45 % into the themed well.", 0, y, width)
+        y = t.Hint(composer, "Shaded BG: stroke 5, alpha 0.75. Scrollbars: drag or hover the thumb (it widens). Switches: off, on, disabled, disabled on (click to toggle). Buttons (button.secondary): AddButton, AddSmallButton, SetActive(true), disabled; vanilla's text and bounds. Sliders: plain with % unit, alarm above 80, disabled. Slots: plain, mining bag, sturdy mining bag, quiver and gear colours, tinted 45 % into the themed well.", 0, y, width)
             + ShowcaseText.HeaderGap;
         row = new Flow(composer, t, width, y);
         ComposeLegacyElements(composer, context, row);
@@ -437,6 +437,14 @@ public sealed partial class InterfacesView : IShowcaseView
     private const double LegacyInsetWidth = 180;
     private const double LegacyBarGap = 4;
     private const double LegacySwitchGap = 12;
+    private const double LegacyButtonGap = 12;
+    private const double LegacyButtonWidth = 140;
+    private const double LegacyButtonHeight = 40;
+    private const double LegacySmallButtonWidth = 110;
+    private const double LegacySmallButtonHeight = 30;
+    private const double LegacySliderWidth = 200;
+    private const double LegacySliderHeight = 20;
+    private const double LegacySliderGap = 24;
 
     /// <summary>Width of the dev tool tabs demo (vanilla's editors use 300; the tabs are right-aligned in it).</summary>
     private const double DevToolTabsWidth = 220;
@@ -497,6 +505,55 @@ public sealed partial class InterfacesView : IShowcaseView
             GuiElementSwitch sw = composer.GetSwitch(key);
             sw.SetValue(on);
             sw.Enabled = enabled;
+        }
+
+        // Text buttons (RestyleTextButtons): AddButton, AddSmallButton, SetActive(true) and disabled small buttons, all vanilla
+        // GuiElementTextButton (vanilla's fonts, text placement and bounds; only the body and the text colour are the button.secondary look).
+        (string Label, bool Small, bool Active, bool Enabled)[] buttons =
+        {
+            ("AddButton", false, false, true), ("Small", true, false, true), ("Active", true, true, true), ("Disabled", true, false, false),
+        };
+        double buttonsWidth = LegacyButtonWidth + (buttons.Length - 1) * (LegacySmallButtonWidth + LegacyButtonGap);
+        (x, y) = row.Place("AddButton / AddSmallButton (4 states)", buttonsWidth, LegacyButtonHeight);
+        double bx = x;
+        for (int i = 0; i < buttons.Length; i++)
+        {
+            (string label, bool small, bool active, bool enabled) = buttons[i];
+            string key = "legacy-button-" + i;
+            string report = "Vanilla button " + label;
+            ActionConsumable onClick = () => { context.ReportClick(report); return true; };
+            if (small)
+            {
+                composer.AddSmallButton(label, onClick, ElementBounds.Fixed(bx, y + (LegacyButtonHeight - LegacySmallButtonHeight) / 2,
+                    LegacySmallButtonWidth, LegacySmallButtonHeight), EnumButtonStyle.Normal, key);
+                bx += LegacySmallButtonWidth + LegacyButtonGap;
+            }
+            else
+            {
+                composer.AddButton(label, onClick, ElementBounds.Fixed(bx, y, LegacyButtonWidth, LegacyButtonHeight), EnumButtonStyle.Normal, key);
+                bx += LegacyButtonWidth + LegacyButtonGap;
+            }
+            GuiElementTextButton button = composer.GetButton(key);
+            button.SetActive(active);
+            button.Enabled = enabled;
+        }
+
+        // Sliders (RestyleSliders): plain (unit %), alarm above 80, disabled; vanilla GuiElementSlider (height 20).
+        (int Value, int? Alarm, bool Enabled, string Name)[] sliders = { (40, null, true, "plain"), (60, 80, true, "alarm 80"), (30, null, false, "disabled") };
+        (x, y) = row.Place("AddSlider (plain, alarm, disabled)", sliders.Length * (LegacySliderWidth + LegacySliderGap) - LegacySliderGap, LegacySliderHeight);
+        for (int i = 0; i < sliders.Length; i++)
+        {
+            (int value, int? alarm, bool enabled, string name) = sliders[i];
+            string key = "legacy-slider-" + i;
+            composer.AddSlider(v => { context.ReportClick($"Vanilla slider {name}: {v}%"); return true; },
+                ElementBounds.Fixed(x + i * (LegacySliderWidth + LegacySliderGap), y, LegacySliderWidth, LegacySliderHeight), key);
+            GuiElementSlider slider = composer.GetSlider(key);
+            slider.SetValues(value, 0, 100, 1, "%");
+            if (alarm is { } a)
+            {
+                slider.SetAlarmValue(a);
+            }
+            slider.Enabled = enabled;
         }
 
         // Vanilla slot grid with hex-tinted slots (empty, display only). Vanilla only renders the slots that lie inside the grid's

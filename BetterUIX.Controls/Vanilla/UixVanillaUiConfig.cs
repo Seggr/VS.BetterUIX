@@ -344,6 +344,18 @@ public sealed record UixVanillaUiConfig
     /// </summary>
     public bool RestyleDevToolDialogs { get; init; } = true;
 
+    /// <summary>
+    /// Global restyle (tier B, TODO-0127): vanilla text buttons (<c>AddButton</c> / <c>AddSmallButton</c>, every style except the
+    /// text-only <c>None</c>) are drawn in the <c>button.secondary</c> look with vanilla's text, bounds and hit area.
+    /// </summary>
+    public bool RestyleTextButtons { get; init; } = true;
+
+    /// <summary>
+    /// Global restyle (tier B, TODO-0127): vanilla sliders (<c>AddSlider</c>) are drawn like <c>UixSliderControl</c> (slider.track,
+    /// slider.fill, slider thumb, slider.value bubble, slider.alarm wash); values, input and hit area stay vanilla's.
+    /// </summary>
+    public bool RestyleSliders { get; init; } = true;
+
     /// <summary>The in-game error HUD (vanilla <c>HudIngameError</c>): a themed danger toast in vanilla's lane.</summary>
     public bool ReplaceIngameError { get; init; } = true;
 
@@ -427,6 +439,8 @@ public sealed record UixVanillaUiConfig
             && RestyleTutorialHud == other.RestyleTutorialHud
             && RestyleBossBarLabel == other.RestyleBossBarLabel
             && RestyleDevToolDialogs == other.RestyleDevToolDialogs
+            && RestyleTextButtons == other.RestyleTextButtons
+            && RestyleSliders == other.RestyleSliders
             && ReplaceIngameError == other.ReplaceIngameError
             && ReplaceIngameDiscovery == other.ReplaceIngameDiscovery
             && AllowModToasts == other.AllowModToasts
@@ -489,6 +503,8 @@ public sealed record UixVanillaUiConfig
         hash.Add(RestyleTutorialHud);
         hash.Add(RestyleBossBarLabel);
         hash.Add(RestyleDevToolDialogs);
+        hash.Add(RestyleTextButtons);
+        hash.Add(RestyleSliders);
         hash.Add(ReplaceIngameError);
         hash.Add(ReplaceIngameDiscovery);
         hash.Add(AllowModToasts);
@@ -615,6 +631,8 @@ public static class UixVanillaUiConfigJson
     public const string RestyleTutorialHudKey = nameof(UixVanillaUiConfig.RestyleTutorialHud);
     public const string RestyleBossBarLabelKey = nameof(UixVanillaUiConfig.RestyleBossBarLabel);
     public const string RestyleDevToolDialogsKey = nameof(UixVanillaUiConfig.RestyleDevToolDialogs);
+    public const string RestyleTextButtonsKey = nameof(UixVanillaUiConfig.RestyleTextButtons);
+    public const string RestyleSlidersKey = nameof(UixVanillaUiConfig.RestyleSliders);
     public const string ReplaceIngameErrorKey = nameof(UixVanillaUiConfig.ReplaceIngameError);
     public const string ReplaceIngameDiscoveryKey = nameof(UixVanillaUiConfig.ReplaceIngameDiscovery);
     public const string AllowModToastsKey = nameof(UixVanillaUiConfig.AllowModToasts);
@@ -649,6 +667,7 @@ public static class UixVanillaUiConfigJson
         RestyleTutorialHudKey,
         RestyleBossBarLabelKey,
         RestyleDevToolDialogsKey,
+        RestyleTextButtonsKey, RestyleSlidersKey,
     };
 
     /// <summary>
@@ -894,6 +913,8 @@ public static class UixVanillaUiConfigJson
                 RestyleTutorialHud = ReadRestyle(RestyleTutorialHudKey, defaults.RestyleTutorialHud),
                 RestyleBossBarLabel = ReadRestyle(RestyleBossBarLabelKey, defaults.RestyleBossBarLabel),
                 RestyleDevToolDialogs = ReadRestyle(RestyleDevToolDialogsKey, defaults.RestyleDevToolDialogs),
+                RestyleTextButtons = ReadRestyle(RestyleTextButtonsKey, defaults.RestyleTextButtons),
+                RestyleSliders = ReadRestyle(RestyleSlidersKey, defaults.RestyleSliders),
                 ReplaceIngameError = ReadHud(ReplaceIngameErrorKey, defaults.ReplaceIngameError),
                 ReplaceIngameDiscovery = ReadHud(ReplaceIngameDiscoveryKey, defaults.ReplaceIngameDiscovery),
                 AllowModToasts = ReadModApi(AllowModToastsKey, defaults.AllowModToasts),
@@ -984,6 +1005,8 @@ public static class UixVanillaUiConfigJson
             [RestyleTutorialHudKey] = config.RestyleTutorialHud,
             [RestyleBossBarLabelKey] = config.RestyleBossBarLabel,
             [RestyleDevToolDialogsKey] = config.RestyleDevToolDialogs,
+            [RestyleTextButtonsKey] = config.RestyleTextButtons,
+            [RestyleSlidersKey] = config.RestyleSliders,
             [ReplaceIngameErrorKey] = config.ReplaceIngameError,
             [ReplaceIngameDiscoveryKey] = config.ReplaceIngameDiscovery,
             [AllowModToastsKey] = config.AllowModToasts,
