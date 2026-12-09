@@ -76,7 +76,7 @@ public static class UixSystemDialogLayout
     public const float SwitchSize = 25f;
 
     /// <summary>Gap between the switch and its label.</summary>
-    public const float SwitchLabelGap = 10f;
+    public const float SwitchLabelGap = UixGapRoles.SwitchLabel; // 8 (D18, was 10)
 
     /// <summary>Log viewer text box (vanilla 900 x 300).</summary>
     public const float LogTextWidth = 900f;
@@ -88,13 +88,13 @@ public static class UixSystemDialogLayout
     public const float HeadingGap = 6f;
 
     /// <summary>Gap between stacked sections (text, switch row).</summary>
-    public const float SectionGap = 10f;
+    public const float SectionGap = UixGapRoles.CompactSection;
 
     /// <summary>Gap above a footer button row.</summary>
-    public const float FooterGap = 16f;
+    public const float FooterGap = UixGapRoles.StandardFooter; // compact role is 10 (D18): open point, kept at 16
 
     /// <summary>Gap between two footer buttons.</summary>
-    public const float ButtonGap = 8f;
+    public const float ButtonGap = UixGapRoles.ButtonRow;
 
     /// <summary>Minimum footer button width.</summary>
     public const float MinButtonWidth = 100f;
@@ -103,7 +103,7 @@ public static class UixSystemDialogLayout
     public const float TextInsetX = 4f;
 
     /// <summary>Well scrollbar gap.</summary>
-    public const float ScrollbarGap = 4f;
+    public const float ScrollbarGap = UixGapRoles.ScrollbarGutter;
 
     /// <summary>Well scrollbar width.</summary>
     public const float ScrollbarWidth = UixScrollbarStyles.FullLane; // named full lane (D24)

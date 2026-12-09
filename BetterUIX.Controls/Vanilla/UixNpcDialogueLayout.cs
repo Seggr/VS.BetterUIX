@@ -59,7 +59,7 @@ public static class UixNpcDialogueLayout
     public const float TranscriptWidth = 600f;
 
     /// <summary>Gap between the transcript well and its scrollbar.</summary>
-    public const float ScrollbarGap = 4f;
+    public const float ScrollbarGap = UixGapRoles.ScrollbarGutter;
 
     /// <summary>Transcript scrollbar width.</summary>
     public const float ScrollbarWidth = UixScrollbarStyles.FullLane; // named full lane (D24)

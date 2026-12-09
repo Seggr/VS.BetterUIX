@@ -104,7 +104,7 @@ public static class UixTraderLayout
     public const float ListWidth = 760f;
 
     /// <summary>Gap between a list well and its scrollbar.</summary>
-    public const float ScrollbarGap = 4f;
+    public const float ScrollbarGap = UixGapRoles.ScrollbarGutter;
 
     /// <summary>Scrollbar width.</summary>
     public const float ScrollbarWidth = UixScrollbarStyles.FullLane; // named full lane (D24)
@@ -119,7 +119,7 @@ public static class UixTraderLayout
     public const float ColumnGap = 20f;
 
     /// <summary>Gap between sections (heading after a well, total after the cart).</summary>
-    public const float SectionGap = 10f;
+    public const float SectionGap = UixGapRoles.CompactSection;
 
     /// <summary>Gap between a heading and the well under it.</summary>
     public const float LabelGap = 4f;
@@ -128,7 +128,7 @@ public static class UixTraderLayout
     public const float LineGap = 4f;
 
     /// <summary>Gap above the button row.</summary>
-    public const float FooterGap = 10f;
+    public const float FooterGap = UixGapRoles.CompactFooter;
 
     /// <summary>Gap between the search row and the auction list.</summary>
     public const float SearchGap = 8f;
@@ -152,7 +152,7 @@ public static class UixTraderLayout
     public const float SearchFilterGap = 12f;
 
     /// <summary>Gap between two buttons in a row.</summary>
-    public const float ButtonGap = 8f;
+    public const float ButtonGap = UixGapRoles.ButtonRow;
 
     /// <summary>Content width of the purchase / create auction dialogs (vanilla 300).</summary>
     public const float SmallContentWidth = 300f;
@@ -164,7 +164,7 @@ public static class UixTraderLayout
     public const float SwitchSize = 25f;
 
     /// <summary>Gap between the switch and its label.</summary>
-    public const float SwitchLabelGap = 10f;
+    public const float SwitchLabelGap = UixGapRoles.SwitchLabel; // 8 (D18, was 10)
 
     /// <summary>Width of the auction price input (vanilla 100).</summary>
     public const float PriceWidth = 150f;

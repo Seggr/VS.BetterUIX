@@ -165,7 +165,7 @@ public static class UixCharacterCreationLayout
     public const float LastSelectionWidth = 140f;
 
     /// <summary>Gap between buttons in a row.</summary>
-    public const float ButtonGap = 8f;
+    public const float ButtonGap = UixGapRoles.ButtonRow;
 
     /// <summary>Confirm Skin / Confirm Class button width.</summary>
     public const float ConfirmWidth = 140f;

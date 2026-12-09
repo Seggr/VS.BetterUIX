@@ -163,6 +163,12 @@ public class InterfacesPlaygroundJsSyncTests
     }
 
     [Fact]
+    public void GapRoles_MatchesUixGapRoles()
+    {
+        AssertConstBlock("GAP_ROLES", typeof(UixGapRoles), 15);
+    }
+
+    [Fact]
     public void TitleBar_MatchesModalPaddingAndVanillaTitleBarHeight()
     {
         Dictionary<string, string> js = Entries("TITLE_BAR", NumberPattern).ToDictionary(e => e.Key, e => e.Value, StringComparer.Ordinal);
@@ -772,7 +778,7 @@ public class InterfacesPlaygroundJsSyncTests
         // Every exported object-literal block is one of the synced blocks above (a new block needs a sync test).
         string[] synced =
         {
-            "DIALOG_SHELL", "TITLE_BAR", "TITLE_BAR_SWITCH", "FORM_SWITCH", "SCROLLBAR", "RESIZE_GRIP", "SLOT_GRID_DIALOG",
+            "DIALOG_SHELL", "GAP_ROLES", "TITLE_BAR", "TITLE_BAR_SWITCH", "FORM_SWITCH", "SCROLLBAR", "RESIZE_GRIP", "SLOT_GRID_DIALOG",
             "MACHINE_DIALOG", "SELECTOR_DIALOG", "WAYPOINT_DIALOG", "MAP_SIZING", "MAP_FRAME", "MAP_SIDEBAR",
             "LEGACY_SCROLLBAR", "LEGACY_STYLES", "INVENTORY_DIALOG", "CHARACTER_DIALOG", "CHARACTER_STATS_DRAWER", "DEATH_SCREEN",
             "HUD_PANEL", "HUD_STATBAR", "HUD_STATBAR_STYLE", "ITEM_TOOLTIP", "KEY_HINT", "INGAME_ERROR", "INGAME_DISCOVERY",
