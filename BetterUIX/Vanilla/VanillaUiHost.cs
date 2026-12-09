@@ -274,6 +274,11 @@ internal sealed class VanillaUiHost : IDisposable
             host.focusOverlayHeld = true;
             host.applied.Add(FocusOverlayPatch.Name);
         }
+        if (config.RestyleBlockInfoHud)
+        {
+            // The block / entity info HUD text (the panel is RestyleGameOverlays).
+            host.TryPatch(BlockInfoHudPatch.Name, BlockInfoHudPatch.Apply);
+        }
 
         // Per-HUD replacements (batch 2 HUD).
         if (config.ReplaceIngameError)

@@ -38,6 +38,7 @@
 //   KEY_HINT          <- UixKeyHintLayout                (batch 2: key chips + interaction help pills)
 //   INGAME_ERROR      <- UixIngameErrorLayout            (batch 2: in-game error toast)
 //   INGAME_DISCOVERY  <- UixIngameDiscoveryLayout        (batch 2: discovery banner)
+//   BLOCK_INFO_HUD    <- UixBlockInfoHudStyles           (run 2 h1: block info HUD text sizes; vanilla's, kept by the restyle)
 //   SETTINGS_WINDOW   <- UixSettingsWindowLayout         (in-game settings window: columns, rows, control column)
 //   HOTKEY_INPUT      <- UixHotkeyInput                  (key-combination capture field: padding and key caps)
 //   CHARACTER_CREATION <- UixCharacterCreationLayout     (batch 6b: character creation window + compact barber)
@@ -272,6 +273,11 @@ export const INGAME_DISCOVERY = {
   warningMix: 0.7,
   ruleAlpha: 0.6,
   strokeAlpha: 0.8,
+};
+
+export const BLOCK_INFO_HUD = {
+  vanillaTitleSize: 20,
+  vanillaDetailSize: 14,
 };
 
 export const RESIZE_GRIP = {

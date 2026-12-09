@@ -91,7 +91,11 @@ function interactionHelp() {
 
 function blockInfo() {
   // CenterTop + DialogToScreenPadding; title (smallish) + rich text detail (detail font), max 500 wide, overlay padding.
-  const box = overlay({ x: S.w / 2, y: K.SCREEN_PADDING }, `<p class="mk-info__title">Native copper ore</p><p class="mk-info__detail">Requires tool tier 2 (Copper) to break</p>`,
+  // RestyleBlockInfoHud keeps vanilla's sizes (I.BLOCK_INFO_HUD): title medium face (label), detail body face (label.muted).
+  const b = I.BLOCK_INFO_HUD;
+  const box = overlay({ x: S.w / 2, y: K.SCREEN_PADDING },
+    `<p class="mk-info__title" data-uix-style="label" style="font-size:${b.vanillaTitleSize}px">Native copper ore</p>`
+    + `<p class="mk-info__detail" data-uix-style="label.muted" style="font-size:${b.vanillaDetailSize}px">Requires tool tier 2 (Copper) to break</p>`,
     { flow: true, cls: 'mk-info' });
   return hud({ body: box, view: rect(340, 0, 600, 120), caption: 'top centre' });
 }
@@ -196,7 +200,7 @@ export default [
   {
     id: 'hud-blockinfo', title: 'Block / entity info', vanilla: 'HudElementBlockAndEntityInfo', assembly: 'Lib', priority: 'P1', difficulty: 'M',
     controls: ['UixLabel'], gaps: ['overlay', 'richtext'],
-    note: 'Rebuilt when the target changes: title + GetPlacedBlockInfo / GetInfoText rich text, auto width up to 500. <em>Built (RestyleGameOverlays):</em> the overlay is baked in the static compose, so it has no drop shadow in game.',
+    note: 'Rebuilt when the target changes: title + GetPlacedBlockInfo / GetInfoText rich text, auto width up to 500. <em>Built (RestyleGameOverlays):</em> the overlay is baked in the static compose, so it has no drop shadow in game. <em>Built (RestyleBlockInfoHud):</em> the text keeps vanilla content, sizes (20 / 14) and auto layout; title in the theme medium face (label), detail in the body face (label.muted), VTML trait / flavour colours mapped to the theme, links and icons vanilla.',
     render: blockInfo,
   },
   {
