@@ -499,8 +499,11 @@ public static class UixMainMenuScreenLayout
     /// <summary>Top of the centre zone (and the highest a button goes on a tiny window).</summary>
     public const float Top = 24f;
 
-    /// <summary>Width of vanilla's greeting box (450 px text plus the dialog padding each side).</summary>
+    /// <summary>Width of vanilla's greeting box (450 px text plus <see cref="GreetingPadding"/> each side).</summary>
     public const float GreetingWidth = 490f;
+
+    /// <summary>Padding around the greeting text inside its box (vanilla's dialog padding: (490 - 450) / 2).</summary>
+    public const float GreetingPadding = 20f;
 
     /// <summary>Height of vanilla's greeting box (170 px text plus the dialog padding each side).</summary>
     public const float GreetingHeight = 210f;

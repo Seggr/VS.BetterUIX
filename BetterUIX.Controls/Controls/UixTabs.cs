@@ -414,9 +414,9 @@ public class UixTabs : UixElement
         // CSS outline offsets: underline 2px (default), pill 0, vertical -2px (inset).
         float inset = Variant switch
         {
-            UixTabsVariant.Pill => 2f,
-            UixTabsVariant.Vertical => 4f,
-            _ => 0f,
+            UixTabsVariant.Pill => UixFocusRing.ShrinkFor(0f),
+            UixTabsVariant.Vertical => UixFocusRing.ShrinkFor(UixFocusRing.InsideOutlineOffset),
+            _ => UixFocusRing.ShrinkFor(UixFocusRing.Offset),
         };
         UixRect t = TabRect(focusIndex, theme);
         float d = inset * GuiScale;
@@ -875,8 +875,9 @@ public class UixSegmented : UixElement
         // Outline offset 0 around the selected segment.
         UixTheme theme = CurrentTheme;
         UixRect seg = SegmentRect(selected, theme);
-        float d = 2f * GuiScale;
-        return (new UixRect(seg.X + d, seg.Y + d, seg.Width - 2f * d, seg.Height - 2f * d), Math.Max(0f, theme.Radii.Md - 2f));
+        float inset = UixFocusRing.ShrinkFor(0f);
+        float d = inset * GuiScale;
+        return (new UixRect(seg.X + d, seg.Y + d, seg.Width - 2f * d, seg.Height - 2f * d), Math.Max(0f, theme.Radii.Md - inset));
     }
 
     protected override void RenderElement(float deltaTime, UixVisual visual, UixRuntime runtime)

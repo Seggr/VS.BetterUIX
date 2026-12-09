@@ -452,15 +452,14 @@ internal sealed class StatsDrawerFollower : GuiElement
         UixRect at = UixFixedBounds.FromScreen(placement.Drawer, scale); // edges on whole device px (§9.4, PX-08)
         float x = at.X;
         float y = at.Y;
-        if (Math.Abs(d.fixedX - x) < 0.01 && Math.Abs(d.fixedY - y) < 0.01 && d.Alignment == EnumDialogArea.None)
+        if (Math.Abs(d.fixedX - x) < 0.01 && Math.Abs(d.fixedY - y) < 0.01 && d.Alignment == EnumDialogArea.None
+            && d.absMarginX == 0 && d.absMarginY == 0)
         {
             return;
         }
-        d.Alignment = EnumDialogArea.None;
-        d.fixedOffsetX = 0;
-        d.fixedOffsetY = 0;
-        d.fixedX = x;
-        d.fixedY = y;
+        // PlaceFixed, not `Alignment = None`: None does not reset absMarginX/Y left by an earlier alignment (§7.6, DES-0012 c27).
+        // The drawer composer is ElementBounds.Fixed (no padding), so keeping its fixed size changes nothing else.
+        UixBoundsPlacement.PlaceFixed(d, x, y, d.fixedWidth, d.fixedHeight);
         d.CalcWorldBounds();
     }
 }

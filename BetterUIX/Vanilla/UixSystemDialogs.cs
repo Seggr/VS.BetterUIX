@@ -74,6 +74,9 @@ internal static class UixSystemDialogs
     public const string RemindKey = "betteruix-remind";
     public const string IgnoreKey = "betteruix-ignore";
     public const string ApplyKey = "betteruix-apply";
+
+    /// <summary>Starting height of the probe bounds <see cref="MeasureRich"/> measures with (any positive value: BeforeCalcBounds sets the real one).</summary>
+    private const double MeasureProbeHeight = 100;
     public const string MessageKey = "betteruix-message";
     public const string SignalKey = "betteruix-signal";
 
@@ -378,7 +381,7 @@ internal static class UixSystemDialogs
     /// <summary>Unscaled height of rich text components wrapped at <paramref name="width"/> (vanilla's own measuring: BeforeCalcBounds).</summary>
     public static float MeasureRich(ICoreClientAPI capi, RichTextComponentBase[] components, float width)
     {
-        ElementBounds bounds = ElementBounds.Fixed(0, 0, width, 100);
+        ElementBounds bounds = ElementBounds.Fixed(0, 0, width, MeasureProbeHeight);
         bounds.ParentBounds = ElementBounds.Empty;
         var probe = new GuiElementRichtext(capi, components, bounds);
         probe.BeforeCalcBounds();

@@ -233,9 +233,6 @@ internal sealed class SlotGridResizer
 /// </summary>
 internal sealed class UixResizeGrip : GuiElement
 {
-    private const float DotSize = 2f;
-    private const float DotStep = 4f;
-
     private readonly SlotGridResizer resizer;
     private readonly GuiComposer composer;
     private readonly AnimatedValue<float> hover = AnimatedValue.Float(0f);
@@ -325,18 +322,19 @@ internal sealed class UixResizeGrip : GuiElement
     }
 
     /// <summary>
-    /// The grip's triangle of 3 + 2 + 1 dots ending at (<paramref name="right"/>, <paramref name="bottom"/>) (render px).
+    /// The grip's triangle of 3 + 2 + 1 dots (<see cref="UixResizeGripLayout"/>) ending at (<paramref name="right"/>, <paramref name="bottom"/>) (render px).
     /// Also used by the showcase's window previews.
     /// </summary>
     internal static void DrawDots(UixRuntime runtime, float right, float bottom, float s, UixColor color, float z)
     {
-        float dot = UixPixel.Line(DotSize, s);
+        float dot = UixPixel.Line(UixResizeGripLayout.DotSize, s);
+        float step = UixResizeGripLayout.DotStep * s;
         // A triangle of 3 + 2 + 1 dots in the corner.
-        for (int a = 0; a < 3; a++)
+        for (int a = 0; a < UixResizeGripLayout.DotRows; a++)
         {
-            for (int b = 0; a + b < 3; b++)
+            for (int b = 0; a + b < UixResizeGripLayout.DotRows; b++)
             {
-                var r = new UixRect(UixPixel.RoundHalfUp(right - dot - a * DotStep * s), UixPixel.RoundHalfUp(bottom - dot - b * DotStep * s), dot, dot);
+                var r = new UixRect(UixPixel.RoundHalfUp(right - dot - a * step), UixPixel.RoundHalfUp(bottom - dot - b * step), dot, dot);
                 runtime.Shapes.Draw(UixShapeStyle.Solid(r, color, dot * 0.5f), z);
             }
         }

@@ -1199,3 +1199,64 @@ public class UixWorldsTooltipLayoutTests
         Assert.Equal(15, UixWorldsTooltipLayout.MaxListedMods);
     }
 }
+
+/// <summary>
+/// Worlds window modal card geometry (<see cref="UixWorldsModalLayout"/>, SP-03): card width clamped to the window minus
+/// <see cref="UixWorldsModalLayout.WindowMargin"/>, card centred in the scrim below the title bar on whole units and never above
+/// <see cref="UixWorldsModalLayout.CardMinTop"/>, right-aligned footer buttons packed from the card's right padding.
+/// </summary>
+public class UixWorldsModalLayoutTests
+{
+    [Fact]
+    public void SpacingConsts()
+    {
+        Assert.Equal(12f, UixWorldsModalLayout.WindowMargin);
+        Assert.Equal(8f, UixWorldsModalLayout.CardMinTop);
+        Assert.Equal(8f, UixWorldsModalLayout.ButtonGap);
+        Assert.Equal(20f, UixWorldsModalLayout.ErrorHeight);
+        Assert.Equal(4f, UixWorldsModalLayout.FooterGap);
+    }
+
+    [Theory]
+    [InlineData(460f, 900f, 460f)]
+    [InlineData(460f, 400f, 376f)]
+    public void CardWidth_ClampsToWindowMinusMargins(float preferred, float windowWidth, float expected)
+    {
+        Assert.Equal(expected, UixWorldsModalLayout.CardWidth(preferred, windowWidth));
+    }
+
+    [Fact]
+    public void Card_CentredInScrimBelowTitleBar()
+    {
+        UixWorldsModalCard c = UixWorldsModalLayout.Card(609f, 460f, 400f, 150f, 36f);
+        Assert.Equal(new UixRect(0f, 26f, 609f, 434f), c.Scrim);
+        Assert.Equal(new UixRect(105f, 140f, 400f, 206f), c.Card);
+    }
+
+    [Fact]
+    public void Card_TallerThanScrim_ClampsToCardMinTop()
+    {
+        UixWorldsModalCard c = UixWorldsModalLayout.Card(609f, 200f, 400f, 150f, 36f);
+        Assert.Equal(34f, c.Card.Y);
+        Assert.Equal(206f, c.Card.Height);
+    }
+
+    [Fact]
+    public void RightButtonXs_PackedFromRightPadding()
+    {
+        var card = new UixRect(105f, 140f, 400f, 206f);
+        Assert.Equal(new[] { 337f, 425f }, UixWorldsModalLayout.RightButtonXs(card, new[] { 80f, 60f }));
+    }
+
+    [Fact]
+    public void RightButtonXs_Empty_ReturnsEmpty()
+    {
+        Assert.Empty(UixWorldsModalLayout.RightButtonXs(new UixRect(105f, 140f, 400f, 206f), Array.Empty<float>()));
+    }
+
+    [Fact]
+    public void RightButtonXs_NullWidths_Throws()
+    {
+        Assert.Throws<ArgumentNullException>(() => UixWorldsModalLayout.RightButtonXs(new UixRect(105f, 140f, 400f, 206f), null!));
+    }
+}

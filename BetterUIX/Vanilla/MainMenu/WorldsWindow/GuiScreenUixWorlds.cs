@@ -310,7 +310,7 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
         float scale = MainMenuUi.GuiScale;
         int screenW = ScreenManager.GamePlatform.WindowSize.Width;
         int screenH = ScreenManager.GamePlatform.WindowSize.Height;
-        float sidebar = MainMenuLeftPatch.SidebarWidth > 0f ? MainMenuLeftPatch.SidebarWidth : 303f * scale;
+        float sidebar = MainMenuLeftPatch.SidebarWidth > 0f ? MainMenuLeftPatch.SidebarWidth : (float)UixModsScreenLayout.MenuColumn * scale;
         float barH = MainMenuLeftPatch.IsLive ? Math.Min(screenH, UixMainMenuScreenLayout.BarHeight * scale) : 0f;
         windowRect = UixWorldsWindowLayout.WindowRect(screenW, screenH, scale, sidebar, barH);
         composedScale = scale;
@@ -422,7 +422,7 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
             string retry = T("worlds-retry", "Retry");
             float bw = (float)UixButton.MeasureWidth(retry, UixIcon.Refresh, UixButtonSize.Sm, theme);
             c.AddUixButton(retry, () => { StartFetch(); RequestCompose(); return true; },
-                ElementBounds.Fixed(pane.List.X + row.Right - 10f - bw, pane.List.Y + row.Y + (row.Height - bh) / 2f, bw, bh),
+                ElementBounds.Fixed(pane.List.X + row.Right - UixWorldsListLayout.RowPaddingX - bw, pane.List.Y + row.Y + (row.Height - bh) / 2f, bw, bh),
                 UixButtonVariant.Outline, UixButtonSize.Sm, icon: UixIcon.Refresh, key: "retry");
         }
 
@@ -453,7 +453,7 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
         shell.CountText = CountText(kind);
         if (kind == ListKind.Public)
         {
-            shell.ExtraLabelRect = new UixRect(pane.Extra.X, pane.Extra.Y, 60f, pane.Extra.Height);
+            shell.ExtraLabelRect = new UixRect(pane.Extra.X, pane.Extra.Y, UixWorldsPublicLayout.FilterLabelWidth, pane.Extra.Height);
             shell.ExtraLabelText = T("worlds-show", "Show");
         }
         seenVersion = MainMenuUi.Version;
@@ -493,13 +493,13 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
             (L("Whitelisted"), ClientSettings.ShowWhitelistedServers, v => ClientSettings.ShowWhitelistedServers = v),
             (L("Modded"), ClientSettings.ShowModdedServers, v => ClientSettings.ShowModdedServers = v),
         };
-        float x = extra.X + 60f;
+        float x = extra.X + UixWorldsPublicLayout.FilterLabelWidth;
         float chipH = Math.Min(extra.Height, (float)UixChip.Measure("Ag", false, false, UixChipSize.Md, theme).Height);
         // TY-06: never drop a chip silently; when the row is too narrow the widest chips share the room (whole units) and the chip
         // ellipsizes its label with the full text in a tooltip.
         float[] natural = chips.Select(chip => (float)UixChip.Measure(chip.Label, true, false, UixChipSize.Md, theme).Width).ToArray();
         float minWidth = (float)UixChip.Measure(UixTextFit.Ellipsis, true, false, UixChipSize.Md, theme).Width;
-        float[] widths = UixChipLayout.ShareWidths(natural, extra.Right - x, 8f, minWidth);
+        float[] widths = UixChipLayout.ShareWidths(natural, extra.Right - x, UixWorldsWindowLayout.ToolbarGap, minWidth);
         for (int i = 0; i < chips.Length; i++)
         {
             (string label, bool on, Action<bool> set) = chips[i];
@@ -509,7 +509,7 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
             Action<bool> setter = set;
             c.AddUixChip(label, ElementBounds.Fixed(x, extra.Y + (extra.Height - chipH) / 2f, cw, chipH), UixIcon.Check, UixChipSize.Md,
                 selectable: true, selected: on, onToggled: v => { setter(v); RefreshList(); }, enabled: pubState == PublicState.Ready, key: "filter-" + i);
-            x += cw + 8f;
+            x += cw + UixWorldsWindowLayout.ToolbarGap;
         }
     }
 
@@ -536,14 +536,14 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
         WorldsEmptyLayout layout = WorldsListElement.EmptyLayout(empty, listRect.Width, listRect.Height, theme);
         float bh = UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height;
         float[] widths = actions.Select(a => (float)UixButton.MeasureWidth(a.Text, a.Icon, UixButtonSize.Md, theme)).ToArray();
-        float total = widths.Sum() + Math.Max(0, widths.Length - 1) * 8f;
+        float total = widths.Sum() + Math.Max(0, widths.Length - 1) * UixWorldsListLayout.EmptyButtonGap;
         float x = listRect.X + (listRect.Width - total) / 2f;
         for (int i = 0; i < actions.Count; i++)
         {
             Action run = actions[i].Run;
             c.AddUixButton(actions[i].Text, () => { run(); return true; }, ElementBounds.Fixed(x, listRect.Y + layout.ActionsTop, widths[i], bh),
                 actions[i].Variant, icon: actions[i].Icon, key: "empty-" + i);
-            x += widths[i] + 8f;
+            x += widths[i] + UixWorldsListLayout.EmptyButtonGap;
         }
     }
 
@@ -1327,7 +1327,7 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
         float h = windowRect.Height;
         float pad = UixWorldsModalLayout.Padding;
         bool form = m.Kind is ModalKind.Add or ModalKind.Edit or ModalKind.Direct;
-        float cardW = Math.Min(form ? UixWorldsModalLayout.FormWidth : UixWorldsModalLayout.ConfirmWidth, w - 24f);
+        float cardW = UixWorldsModalLayout.CardWidth(form ? UixWorldsModalLayout.FormWidth : UixWorldsModalLayout.ConfirmWidth, w);
         float inner = cardW - 2f * pad;
         float fieldH = UixWorldsModalLayout.FieldHeight;
         float gap = UixWorldsModalLayout.RowGap;
@@ -1358,19 +1358,19 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
                 y += fieldH + gap;
             }
             blocks.Add(new WorldsModalText(L("multiplayer-address"), new UixRect(pad, y, UixWorldsModalLayout.LabelWidth, fieldH)));
-            float hostW = m.Kind == ModalKind.Edit ? fieldW - UixWorldsModalLayout.CopyButtonSize - 8f : fieldW;
+            float hostW = m.Kind == ModalKind.Edit ? fieldW - UixWorldsModalLayout.CopyButtonSize - UixWorldsModalLayout.ButtonGap : fieldW;
             fields.Add(("m-host", new UixRect(fieldX, y, hostW, fieldH), m.Host, "play.example.org:42420", v => m.Host = v, false));
             if (m.Kind == ModalKind.Edit)
             {
-                iconButtons.Add((new UixRect(fieldX + hostW + 8f, y, UixWorldsModalLayout.CopyButtonSize, fieldH), UixIcon.Copy,
+                iconButtons.Add((new UixRect(fieldX + hostW + UixWorldsModalLayout.ButtonGap, y, UixWorldsModalLayout.CopyButtonSize, fieldH), UixIcon.Copy,
                     L("Copies the server address to your clipboard"), () => ScreenManager.Platform.XPlatInterface.SetClipboardText(m.Host),
                     UixButtonVariant.Outline));
             }
             y += fieldH + gap;
             blocks.Add(new WorldsModalText(L("multiplayer-serverpassword"), new UixRect(pad, y, UixWorldsModalLayout.LabelWidth, fieldH)));
-            float pwW = fieldW - UixWorldsModalLayout.CopyButtonSize - 8f;
+            float pwW = fieldW - UixWorldsModalLayout.CopyButtonSize - UixWorldsModalLayout.ButtonGap;
             fields.Add(("m-pw", new UixRect(fieldX, y, pwW, fieldH), m.Password, T("worlds-password-placeholder", "(if any)"), v => m.Password = v, !m.ShowPassword));
-            iconButtons.Add((new UixRect(fieldX + pwW + 8f, y, UixWorldsModalLayout.CopyButtonSize, fieldH), UixIcon.Eye,
+            iconButtons.Add((new UixRect(fieldX + pwW + UixWorldsModalLayout.ButtonGap, y, UixWorldsModalLayout.CopyButtonSize, fieldH), UixIcon.Eye,
                 m.ShowPassword ? T("worlds-hidepassword", "Hide password") : T("worlds-showpassword", "Show password"),
                 () => { m.ShowPassword = !m.ShowPassword; modalPending = true; }, UixButtonVariant.Ghost));
             y += fieldH + gap;
@@ -1383,9 +1383,9 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
             }
             if (!string.IsNullOrEmpty(m.Error))
             {
-                blocks.Add(new WorldsModalText(m.Error, new UixRect(pad, y, inner, 20f), Danger: true));
+                blocks.Add(new WorldsModalText(m.Error, new UixRect(pad, y, inner, UixWorldsModalLayout.ErrorHeight), Danger: true));
             }
-            y += 20f + gap;
+            y += UixWorldsModalLayout.ErrorHeight + gap;
         }
         else
         {
@@ -1416,7 +1416,7 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
             }
             float th = WorldsModalElement.MeasureHeight(text, inner, theme);
             blocks.Add(new WorldsModalText(text, new UixRect(pad, y, inner, 0f)));
-            y += th + gap + 4f;
+            y += th + gap + UixWorldsModalLayout.FooterGap;
         }
 
         // Buttons: cancel / back on the left, the rest right-aligned (primary last).
@@ -1458,10 +1458,7 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
         }
         float bh = UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height;
         float buttonsY = y;
-        float cardH = y + bh + pad;
-        float titleBarH = UixDialogShellLayout.TitleBarHeight;
-        var scrim = new UixRect(0f, titleBarH, w, Math.Max(0f, h - titleBarH));
-        var card = new UixRect(UixPixel.RoundHalfUp((w - cardW) / 2f), UixPixel.RoundHalfUp(Math.Max(scrim.Y + 8f, scrim.Y + (scrim.Height - cardH) / 2f)), cardW, cardH);
+        (UixRect scrim, UixRect card) = UixWorldsModalLayout.Card(w, h, cardW, buttonsY, bh);
 
         GuiComposer c = ScreenManager.GuiComposers.Create(ModalComposerName, ElementBounds.Fixed(windowRect.X, windowRect.Y, w, h));
         c.AddInteractiveElement(new WorldsModalElement(Api, ElementBounds.Fixed(0, 0, w, h), scrim, card, title, glyph, blocks), "modal");
@@ -1485,16 +1482,14 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
             c.AddUixButton(leftButton.Text, () => { run(); return true; }, ElementBounds.Fixed(card.X + pad, card.Y + buttonsY, lw, bh), leftButton.Variant,
                 key: "m-left");
         }
-        float x = card.Right - pad;
-        for (int i = rightButtons.Count - 1; i >= 0; i--)
+        float[] rightWidths = rightButtons.Select(b => (float)UixButton.MeasureWidth(b.Text, b.Icon, UixButtonSize.Md, theme)).ToArray();
+        float[] rightXs = UixWorldsModalLayout.RightButtonXs(card, rightWidths);
+        for (int i = rightButtons.Count - 1; i >= 0; i--) // primary first (add order = Tab order, unchanged)
         {
             (string text, UixIcon? icon, UixButtonVariant variant, Action run) = rightButtons[i];
-            float bw = (float)UixButton.MeasureWidth(text, icon, UixButtonSize.Md, theme);
-            x -= bw;
             Action action = run;
-            c.AddUixButton(text, () => { action(); return true; }, ElementBounds.Fixed(x, card.Y + buttonsY, bw, bh), variant, icon: icon,
-                key: i == rightButtons.Count - 1 ? "m-primary" : "m-right-" + i);
-            x -= 8f;
+            c.AddUixButton(text, () => { action(); return true; }, ElementBounds.Fixed(rightXs[i], card.Y + buttonsY, rightWidths[i], bh), variant,
+                icon: icon, key: i == rightButtons.Count - 1 ? "m-primary" : "m-right-" + i);
         }
         c.Compose(focusFirstElement: form);
         foreach ((string key, _, _, _, _, bool password) in fields)
@@ -1945,7 +1940,7 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
     private bool SizeChanged()
     {
         float scale = MainMenuUi.GuiScale;
-        float sidebar = MainMenuLeftPatch.SidebarWidth > 0f ? MainMenuLeftPatch.SidebarWidth : 303f * scale;
+        float sidebar = MainMenuLeftPatch.SidebarWidth > 0f ? MainMenuLeftPatch.SidebarWidth : (float)UixModsScreenLayout.MenuColumn * scale;
         return scale != composedScale || ScreenManager.GamePlatform.WindowSize.Width != composedWidth
             || ScreenManager.GamePlatform.WindowSize.Height != composedHeight || Math.Abs(sidebar - composedSidebar) > 0.5f;
     }

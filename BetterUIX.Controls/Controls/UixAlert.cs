@@ -29,6 +29,12 @@ public static class UixAlertLayout
 
     public const float CloseOffsetRight = 8f;
 
+    /// <summary>
+    /// The icon sits this far below the top padding (CSS <c>.uix-alert &gt; .uix-icon { margin-top: 3px }</c>). Odd: a known deviation
+    /// from the grid rule (STYLE-GUIDE 7.1); the toast's matching nudge is <see cref="UixToastMetrics.IconOffsetY"/> (2).
+    /// </summary>
+    public const float IconOffsetY = 3f;
+
     /// <summary>x of the text column from the alert's left edge.</summary>
     public static float TextLeft => PaddingX + UixFeedbackStyles.AlertIconSize + ColumnGap;
 
@@ -253,8 +259,8 @@ public class UixAlert : UixElement
         float x = rect.X + UixAlertLayout.TextLeft * scale;
         float y = rect.Y + UixAlertLayout.PaddingY * scale;
         float iconSize = UixFeedbackStyles.AlertIconSize * scale;
-        // Icon: first column, margin-top 3px.
-        iconTexture.RenderCentered(rect.X + UixAlertLayout.PaddingX * scale + iconSize * 0.5f, y + 3f * scale + iconSize * 0.5f,
+        // Icon: first column, margin-top IconOffsetY.
+        iconTexture.RenderCentered(rect.X + UixAlertLayout.PaddingX * scale + iconSize * 0.5f, y + UixAlertLayout.IconOffsetY * scale + iconSize * 0.5f,
             UixFeedbackStyles.ToneIconColor(c, tone).MultiplyAlpha(visual.Opacity), ZDepth);
         // CL-04: title = the alert class's text colour, body = label.muted (style documents apply).
         titleText.Render(x, y, visual.TextColor.MultiplyAlpha(visual.Opacity), ZDepth);

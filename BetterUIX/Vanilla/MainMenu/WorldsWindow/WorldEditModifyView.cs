@@ -115,7 +115,7 @@ internal sealed class WorldEditModifyView : WorldEditView
         int columns = UixWorldEditLayout.FactsColumns(factsW - 2f * UixWorldEditLayout.FactsPadding);
         WorldEditFact[] facts = Facts();
         float factsH = WorldEditFactsElement.Height(facts.Length, columns);
-        float controlW = Math.Min(UixWorldEditLayout.ControlWidth(w), UixWorldEditButtonWidths.RowActionWidth + 30f);
+        float controlW = Math.Min(UixWorldEditLayout.ControlWidth(w), UixWorldEditButtonWidths.RowActionWidth + UixWorldEditLayout.RowActionColumnExtra);
         float textW = Math.Max(0f, w - controlW - UixWorldEditLayout.LabelGap - 2f * pad);
         float buttonH = UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height;
         (string Label, string Desc, string Button, UixIcon Icon, Action Run)[] actions =
@@ -132,10 +132,10 @@ internal sealed class WorldEditModifyView : WorldEditView
         items.Insert(0, UixWorldEditRowItem.Section());
         UixWorldEditRows maintenance = UixWorldEditLayout.Rows(items, w, textW, controlW);
 
-        float contentH = (alertH > 0f ? alertH + 8f : 0f)
-            + UixWorldEditLayout.SectionHeaderHeight + 2f + 2f * (UixWorldEditLayout.FieldHeight + 2f * UixWorldEditLayout.FormRowPaddingY)
+        float contentH = (alertH > 0f ? alertH + UixWorldEditLayout.NoticeGap : 0f)
+            + UixWorldEditLayout.SectionHeaderHeight + UixWorldEditLayout.RowGap + 2f * (UixWorldEditLayout.FieldHeight + 2f * UixWorldEditLayout.FormRowPaddingY)
             + UixWorldEditLayout.HintHeight
-            + UixWorldEditLayout.SectionGap + UixWorldEditLayout.SectionHeaderHeight + 2f + factsH
+            + UixWorldEditLayout.SectionGap + UixWorldEditLayout.SectionHeaderHeight + UixWorldEditLayout.RowGap + factsH
             + UixWorldEditLayout.SectionGap + maintenance.Height;
         c.BeginUixScroll(B(content), Math.Max(1f, contentH), "we-scroll");
 
@@ -143,12 +143,12 @@ internal sealed class WorldEditModifyView : WorldEditView
         {
             c.AddUixAlert(ElementBounds.Fixed(0, y, w, alertH), noticeError ? UixFeedbackTone.Danger : UixFeedbackTone.Success, notice, noticeBody,
                 dismissible: true, onDismissed: () => { notice = null; RequestCompose(); }, key: "we-notice");
-            y += alertH + 8f;
+            y += alertH + UixWorldEditLayout.NoticeGap;
         }
 
         // World: name and file name.
         AddSection(c, T("worlds-edit-section-world", "World"), new UixRect(0f, y, w, UixWorldEditLayout.SectionHeaderHeight));
-        y += UixWorldEditLayout.SectionHeaderHeight + 2f;
+        y += UixWorldEditLayout.SectionHeaderHeight + UixWorldEditLayout.RowGap;
         y = AddFormRow(c, theme, L("World name"), NameKey, name, null, y, w, v =>
         {
             name = v ?? "";
@@ -175,7 +175,7 @@ internal sealed class WorldEditModifyView : WorldEditView
         // Details: the read-only facts.
         y += UixWorldEditLayout.SectionGap;
         AddSection(c, T("worlds-edit-section-details", "Details"), new UixRect(0f, y, w, UixWorldEditLayout.SectionHeaderHeight));
-        y += UixWorldEditLayout.SectionHeaderHeight + 2f;
+        y += UixWorldEditLayout.SectionHeaderHeight + UixWorldEditLayout.RowGap;
         c.AddInteractiveElement(new WorldEditFactsElement(Api, ElementBounds.Fixed(0, y, factsW, factsH), facts, columns), "we-facts");
         for (int i = 0; i < facts.Length; i++)
         {
@@ -219,16 +219,17 @@ internal sealed class WorldEditModifyView : WorldEditView
         string title = L("singleplayer-corrupt", origFile);
         string body = T("worlds-edit-corrupt-body", "The save could not be read, so it cannot be renamed or customized. Delete it, or try Repair from the Worlds list.");
         float iconSize = UixWorldsListLayout.EmptyIconSize;
-        float textW = Math.Min(content.Width - 40f, 420f);
-        float y = content.Y + Math.Max(10f, content.Height / 2f - 70f);
+        float textW = Math.Min(content.Width - 2f * UixWorldEditLayout.CorruptSideMargin, UixWorldEditLayout.CorruptTextMaxWidth);
+        float y = content.Y + Math.Max(UixWorldEditLayout.CorruptMinTop, content.Height / 2f - UixWorldEditLayout.CorruptLift);
         float x = content.X + (content.Width - textW) / 2f;
         var icon = new WorldsPanelElement(Api, ElementBounds.Fixed(content.X + (content.Width - iconSize) / 2f, y, iconSize, iconSize), UixWorldsStyles.EmptyClass);
         c.AddInteractiveElement(icon, "we-corrupt-icon");
-        c.AddUixIcon(UixIcon.AlertTriangle, ElementBounds.Fixed(content.X + (content.Width - 22f) / 2f, y + (iconSize - 22f) / 2f, 22f, 22f), 22f,
+        float glyph = UixWorldEditLayout.CorruptGlyphSize;
+        c.AddUixIcon(UixIcon.AlertTriangle, ElementBounds.Fixed(content.X + (content.Width - glyph) / 2f, y + (iconSize - glyph) / 2f, glyph, glyph), glyph,
             key: "we-corrupt-glyph");
-        y += iconSize + 12f;
+        y += iconSize + UixWorldEditLayout.CorruptIconGap;
         c.AddUixLabel(title, ElementBounds.Fixed(x, y, textW, 0), UixTextSize.Base, theme.Typography.HeadingWeight, key: "we-corrupt-title");
-        y += (float)UixLabel.Measure(title, UixTextSize.Base, theme.Typography.HeadingWeight, textW, theme).Height + 6f;
+        y += (float)UixLabel.Measure(title, UixTextSize.Base, theme.Typography.HeadingWeight, textW, theme).Height + UixWorldEditLayout.CorruptTitleGap;
         c.AddUixLabel(body, ElementBounds.Fixed(x, y, textW, 0), UixTextSize.Sm, tone: UixLabelTone.Muted, key: "we-corrupt-body");
     }
 

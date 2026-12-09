@@ -776,10 +776,11 @@ function showTip(id, card) {
   const th = tip.offsetHeight;
   const W0 = Number(win.dataset.w);
   const H0 = Number(win.dataset.h);
-  let x = (cr.right - wr.left) / k + 8;
-  if (x + tw > W0 - 4) x = (cr.left - wr.left) / k - tw - 8;
-  x = Math.max(4, Math.min(W0 - tw - 4, x));
-  const y = Math.max(30, Math.min(H0 - th - 4, (cr.top - wr.top) / k));
+  const { tipGap, tipEdgeMargin } = L;
+  let x = (cr.right - wr.left) / k + tipGap;
+  if (x + tw > W0 - tipEdgeMargin) x = (cr.left - wr.left) / k - tw - tipGap;
+  x = Math.max(tipEdgeMargin, Math.min(W0 - tw - tipEdgeMargin, x));
+  const y = Math.max(30, Math.min(H0 - th - tipEdgeMargin, (cr.top - wr.top) / k));
   tip.style.left = `${x}px`;
   tip.style.top = `${y}px`;
 }

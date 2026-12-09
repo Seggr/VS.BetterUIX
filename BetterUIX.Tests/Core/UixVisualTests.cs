@@ -184,6 +184,15 @@ public class UixVisualTests
         Assert.True(UixFocusRing.Build(new UixRect(0f, 0f, 10f, 10f), 0f, Theme, 1f, 0f).IsInvisible);
     }
 
+    [Theory]
+    [InlineData(UixFocusRing.InsideOutlineOffset, 4f)]
+    [InlineData(0f, 2f)]
+    [InlineData(UixFocusRing.Offset, 0f)]
+    public void FocusRing_ShrinkFor_MatchesCssOutlineOffset(float outlineOffset, float expected)
+    {
+        Assert.Equal(expected, UixFocusRing.ShrinkFor(outlineOffset));
+    }
+
     [Fact]
     public void FocusRing_Build_NullThemeThrows()
     {

@@ -275,7 +275,7 @@ public class UixAccordion : UixElement
         // Inset ring (outline-offset -2px) around the focused header.
         float[] tops = UixAccordionLogic.ItemTops(headerHeights, contentHeights, Progress, Separator, Border);
         UixRect h = HeaderRect(focusIndex, tops);
-        float d = 4f * GuiScale;
+        float d = UixFocusRing.ShrinkFor(UixFocusRing.InsideOutlineOffset) * GuiScale;
         return (new UixRect(h.X + d, h.Y + d, h.Width - 2f * d, h.Height - 2f * d), 0f);
     }
 

@@ -96,7 +96,7 @@ public static class UixPauseMenuLayout
     public const float StatusButtonsGap = 14f;
 
     /// <summary>Height of a button (ornate Md).</summary>
-    public const float ButtonHeight = 44f;
+    public const float ButtonHeight = BetterUIX.Controls.Controls.UixOrnateButtonStyles.MdHeight;
 
     /// <summary>Gap between two buttons of one group.</summary>
     public const float ButtonGap = 10f;

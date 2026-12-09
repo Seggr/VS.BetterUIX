@@ -286,8 +286,8 @@ function publicRow(e, r, selected) {
 
 function emptyHtml(iconName, title, text, actions, hint = '') {
   const L = W.WORLDS_LIST;
-  return `<div class="uix-wd-empty" data-uix-style="worlds.empty"><span class="uix-wd-empty__icon" style="width:${L.emptyIconSize}px;height:${L.emptyIconSize}px">${ico(iconName, 24)}</span>`
-    + `<b>${title}</b><p>${text}</p><span class="uix-wd-empty__actions">${actions}</span>${hint ? `<span class="uix-wd-empty__hint">${hint}</span>` : ''}</div>`;
+  return `<div class="uix-wd-empty" data-uix-style="worlds.empty" style="padding:${L.emptySideMargin}px;gap:${L.emptyStackGap}px"><span class="uix-wd-empty__icon" style="width:${L.emptyIconSize}px;height:${L.emptyIconSize}px">${ico(iconName, 24)}</span>`
+    + `<b>${title}</b><p style="max-width:${L.emptyMaxBodyWidth}px">${text}</p><span class="uix-wd-empty__actions" style="gap:${L.emptyButtonGap}px">${actions}</span>${hint ? `<span class="uix-wd-empty__hint">${hint}</span>` : ''}</div>`;
 }
 
 const clearSearchBtn = () => ibtn('Clear search', 'x', { variant: 'ghost', attrs: 'data-wd-act="clear-search"' });
@@ -445,7 +445,7 @@ function footerInner(st, footer) {
 
 function modalShell(title, width, body, buttons, iconHtml = '') {
   const M = W.WORLDS_MODAL;
-  return `<div class="uix-wd-modal" role="dialog" aria-modal="true" aria-label="${esc(title)}" data-uix-style="card.raised" style="width:${width}px;padding:${M.padding}px;gap:${M.rowGap}px">`
+  return `<div class="uix-wd-modal" role="dialog" aria-modal="true" aria-label="${esc(title)}" data-uix-style="card.raised" style="width:${width}px;max-width:calc(100% - ${2 * M.windowMargin}px);padding:${M.padding}px;gap:${M.rowGap}px">`
     + `<b class="uix-wd-modal__title">${iconHtml}${esc(title)}</b>${body}<div class="uix-wd-modal__buttons">${buttons}</div></div>`;
 }
 

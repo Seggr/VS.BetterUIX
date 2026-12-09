@@ -276,7 +276,7 @@ internal static class MainMenuHomePatch
         UixVisual visual = UixStyleRegistry.Resolve(UixMainMenuStyles.GreetingClass, theme).Normal;
         CairoFont font = MainMenuUi.Font(15f, MainMenuUi.Theme.Typography.BodyWeight).WithLineHeightMultiplier(1.1); // theme face (TY-04)
         font.Color = visual.TextColor.ToDoubles();
-        double pad = (UixMainMenuScreenLayout.GreetingWidth - 450.0) / 2.0;
+        double pad = UixMainMenuScreenLayout.GreetingPadding;
         bool shown = rect.Width > 0f && !dismissed;
         ElementBounds bounds = rect.Width > 0f
             ? UixFixedBounds.OfScreen(rect, scale) // §9.4 rounded conversion (PX-08)

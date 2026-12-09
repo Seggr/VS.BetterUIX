@@ -331,10 +331,11 @@ public sealed class UixMenuPanel : IDisposable
             }
             if (i == ActiveIndex && ringStrength > 0.001f)
             {
-                float d = 2f * UixFocusRing.Offset * unit;
+                float ringInset = UixFocusRing.ShrinkFor(UixFocusRing.InsideOutlineOffset);
+                float d = ringInset * unit;
                 var inner = new UixRect(row.X + d, row.Y + d, row.Width - 2f * d, row.Height - 2f * d);
                 // The panel may be scale-animating (open .96 -> 1): the ring snaps only at rest (R7).
-                runtime.Shapes.Draw(UixFocusRing.Build(inner, Math.Max(0f, theme.Radii.Sm - 2f * UixFocusRing.Offset), c.FocusRing, unit,
+                runtime.Shapes.Draw(UixFocusRing.Build(inner, Math.Max(0f, theme.Radii.Sm - ringInset), c.FocusRing, unit,
                     ringStrength * opacity, animScale), z);
             }
 

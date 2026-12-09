@@ -69,6 +69,9 @@ public static class UixMachineDialogLayout
     /// <summary>Slot pitch (vanilla slot size 48 + padding 3).</summary>
     public const float Pitch = 51f;
 
+    /// <summary>Vanilla slot size without its padding (<see cref="Pitch"/> - 3): the row the progress arrow and temperatures centre on.</summary>
+    public const float SlotSize = 48f;
+
     /// <summary>Inset (well) padding around a slot grid (<see cref="UixDialogShellLayout.InsetPadding"/>; vanilla 6).</summary>
     public const float InsetPadding = UixDialogShellLayout.InsetPadding;
 
@@ -110,6 +113,45 @@ public static class UixMachineDialogLayout
 
     /// <summary>Firepit: columns of the cooking slot grid (vanilla 4).</summary>
     public const int FirepitCookingColumns = 4;
+
+    /// <summary>Barrel: the Seal button sits this far below the input slot.</summary>
+    public const float SealGap = 8f;
+
+    /// <summary>Barrel: Seal button size.</summary>
+    public const float SealWidth = 84f;
+
+    public const float SealHeight = 28f;
+
+    /// <summary>Barrel: x of the liquid meter in the content (vanilla 100) and its width (vanilla 40).</summary>
+    public const float BarrelMeterX = 100f;
+
+    public const float BarrelMeterWidth = 40f;
+
+    /// <summary>Barrel: x of the contents panel in the content and its width.</summary>
+    public const float BarrelPanelX = 160f;
+
+    public const float BarrelPanelWidth = 160f;
+
+    /// <summary>Barrel: height of the meter and the contents panel (vanilla 200).</summary>
+    public const float BarrelContentHeight = 200f;
+
+    /// <summary>Barrel: inset of the contents text inside its panel.</summary>
+    public const float BarrelTextInset = 8f;
+
+    /// <summary>Firepit: the ore temperature sits this far below the progress arrow.</summary>
+    public const float TemperatureGap = 2f;
+
+    /// <summary>Firepit: height of the ore / fuel temperature texts.</summary>
+    public const float TemperatureHeight = 20f;
+
+    /// <summary>Firepit: width of the fuel temperature text.</summary>
+    public const float FuelTemperatureWidth = 90f;
+
+    /// <summary>Firepit: the flame sits this far below the top of the ore slot (between the ore slot, ending at +48, and the fuel slot at +110).</summary>
+    public const float FlameTop = 52f;
+
+    /// <summary>Firepit: flame height (its width is <see cref="SlotSize"/>).</summary>
+    public const float FlameHeight = 52f;
 
     /// <summary>Progress arrow: maximum track (pill) height.</summary>
     public const float ArrowTrackHeight = 8f;
@@ -176,11 +218,11 @@ public static class UixMachineDialogLayout
     public static UixBarrelLayout Barrel()
     {
         UixRect input = Slot(0, ContentTop);
-        var seal = new UixRect(Padding, input.Bottom + 8f, 84f, 28f);
-        var meter = new UixRect(Padding + 100f, Padding + ContentTop, 40f, 200f);
-        var panel = new UixRect(Padding + 160f, Padding + ContentTop, 160f, 200f);
-        const float textInset = 8f;
-        var text = new UixRect(panel.X + textInset, panel.Y + textInset, panel.Width - 2 * textInset, panel.Height - 2 * textInset);
+        var seal = new UixRect(Padding, input.Bottom + SealGap, SealWidth, SealHeight);
+        var meter = new UixRect(Padding + BarrelMeterX, Padding + ContentTop, BarrelMeterWidth, BarrelContentHeight);
+        var panel = new UixRect(Padding + BarrelPanelX, Padding + ContentTop, BarrelPanelWidth, BarrelContentHeight);
+        var text = new UixRect(panel.X + BarrelTextInset, panel.Y + BarrelTextInset, panel.Width - 2 * BarrelTextInset,
+            panel.Height - 2 * BarrelTextInset);
         float contentWidth = panel.Right - Padding;
         float contentHeight = Math.Max(meter.Bottom, panel.Bottom) - Padding;
         return new UixBarrelLayout(contentWidth + 2 * Padding, contentHeight + 2 * Padding, input, seal, meter, panel, text);
@@ -206,10 +248,11 @@ public static class UixMachineDialogLayout
         UixRect output = Slot(OutputSlotX, rowsTop);
         UixRect fuel = Slot(0, rowsTop + FirepitFuelOffset);
         UixRect progress = ProgressBetween(rowsTop);
-        var oreTemp = new UixRect(progress.X, progress.Bottom + 2f, progress.Width, 20f);
-        var fuelTemp = new UixRect(Padding + ProgressLeft, fuel.Y + UixPixel.CenterUnscaled(Pitch - 3f, 20f), 90f, 20f);
+        var oreTemp = new UixRect(progress.X, progress.Bottom + TemperatureGap, progress.Width, TemperatureHeight);
+        var fuelTemp = new UixRect(Padding + ProgressLeft, fuel.Y + UixPixel.CenterUnscaled(SlotSize, TemperatureHeight), FuelTemperatureWidth,
+            TemperatureHeight);
         // Between the ore slot (ends at +48) and the fuel slot (+110).
-        var flame = new UixRect(Padding, ore.Y + 52f, 48f, 52f);
+        var flame = new UixRect(Padding, ore.Y + FlameTop, SlotSize, FlameHeight);
         var outputText = new UixRect(Padding, Padding + ContentTop, FirepitContentWidth, FirepitOutputTextHeight);
         float symbolsLeft = Math.Min(flame.X, progress.X);
         float symbolsTop = Math.Min(flame.Y, progress.Y);
@@ -302,7 +345,7 @@ public static class UixMachineDialogLayout
     /// <summary>The progress arrow between the left slot and the output slot of the row starting at content y.</summary>
     private static UixRect ProgressBetween(float rowTop)
     {
-        return new UixRect(Padding + ProgressLeft, Padding + rowTop + UixPixel.CenterUnscaled(Pitch - 3f, ProgressHeight), ProgressRight - ProgressLeft,
+        return new UixRect(Padding + ProgressLeft, Padding + rowTop + UixPixel.CenterUnscaled(SlotSize, ProgressHeight), ProgressRight - ProgressLeft,
             ProgressHeight);
     }
 

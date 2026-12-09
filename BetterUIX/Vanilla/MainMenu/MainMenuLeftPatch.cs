@@ -357,7 +357,9 @@ internal static class MainMenuLeftPatch
         float sidebarWidth = CurrentSidebarWidth(left);
         CairoFont loginFont = MainMenuUi.Font(LoginFontSize, MainMenuUi.Theme.Typography.BodyWeight); // theme face (TY-04)
         loginFont.Color = UixStyleRegistry.Resolve(UixMainMenuStyles.FooterClass, MainMenuHost.Theme).Normal.TextColor.ToDoubles();
-        // Vanilla's new-version banner keeps its place at the top (it slides in over the logo when an update exists).
+        // Vanilla's new-version banner keeps its place at the top (it slides in over the logo when an update exists). Vanilla-locked
+        // literals (unscaled, STYLE-GUIDE 7.1): logo width - 11, height 60, padding 5, as GuiCompositeMainMenuLeft composes its
+        // GuiElementNewVersionText.
         ElementBounds newVersionBounds = ElementBounds.Fixed(0.0, 0.0,
             ElementStdBounds.mainMenuUnscaledLogoSize + 2 * ElementStdBounds.mainMenuUnscaledLogoHorPadding - 11, 60.0).WithFixedPadding(5.0);
         // One line in the bar: vanilla's line break between "Logged in as" and the links becomes a separator.

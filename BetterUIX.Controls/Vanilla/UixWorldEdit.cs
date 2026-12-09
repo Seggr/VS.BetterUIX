@@ -117,6 +117,87 @@ public static class UixWorldEditLayout
 
     public const float PlaystyleLabelGap = 3f;
 
+    /// <summary>Lock glyph of a locked row / the header context (edge length), centred this far right of where its lead starts.</summary>
+    public const float LockGlyphSize = 12f;
+
+    public const float LockGlyphCenterX = 6f;
+
+    /// <summary>Lead a locked row's label (and the header context's reserved width) keeps for the lock glyph.</summary>
+    public const float LockLead = 18f;
+
+    /// <summary>Step the header's context lock is drawn left of the context text (2 less than the reserved <see cref="LockLead"/>).</summary>
+    public const float ContextLockLead = 16f;
+
+    /// <summary>A locked row's lock glyph centres on a line at least this tall (an empty or short label).</summary>
+    public const float LockMinLineHeight = 14f;
+
+    /// <summary>Text element: gap between the text and its aside, and the margin the aside keeps from the right end.</summary>
+    public const float AsideGap = 10f;
+
+    public const float AsideEndMargin = 2f;
+
+    /// <summary>Text element: a bottom-aligned text sits this far above the rect's bottom.</summary>
+    public const float TextBottomInset = 4f;
+
+    /// <summary>Facts well: gap between the columns.</summary>
+    public const float FactsColumnGap = 20f;
+
+    /// <summary>Facts well: room kept between a fact's label and its value (the label fits <see cref="FactsLabelWidth"/> minus this).</summary>
+    public const float FactsLabelGap = 8f;
+
+    /// <summary>Facts well: gap between a value and its copy button.</summary>
+    public const float FactsCopyGap = 6f;
+
+    /// <summary>Facts well: a value's leading glyph (edge length) and the column it takes.</summary>
+    public const float FactsGlyphSize = 14f;
+
+    public const float FactsGlyphWidth = 20f;
+
+    /// <summary>Playstyle card: gap between the icon well and the text, the text's minimum width, the glyph size in the icon well.</summary>
+    public const float CardTextGap = 12f;
+
+    public const float CardMinTextWidth = 10f;
+
+    public const float CardGlyphSize = 18f;
+
+    /// <summary>Playstyle card: gap between the title line and the description (CSS <c>.uix-we-card__text { gap: 4px }</c>).</summary>
+    public const float CardTitleGap = 4f;
+
+    /// <summary>Playstyle card: the description is clipped this far above the card's bottom edge.</summary>
+    public const float CardDescriptionBottomInset = 6f;
+
+    /// <summary>Modify World: gap below the notice alert (backup / rename result).</summary>
+    public const float NoticeGap = 8f;
+
+    /// <summary>Modify World: the maintenance rows' control column is at most the row action button width plus this.</summary>
+    public const float RowActionColumnExtra = 30f;
+
+    /// <summary>Modify World of a corrupt save: the centred icon / title / body stack.</summary>
+    public const float CorruptTextMaxWidth = 420f;
+
+    public const float CorruptSideMargin = 20f;
+
+    public const float CorruptMinTop = 10f;
+
+    /// <summary>The stack starts this far above the content's vertical centre.</summary>
+    public const float CorruptLift = 70f;
+
+    public const float CorruptGlyphSize = 22f;
+
+    public const float CorruptIconGap = 12f;
+
+    public const float CorruptTitleGap = 6f;
+
+    /// <summary>Form rows: a field never gets narrower than this; gap between a field and its icon button (random name).</summary>
+    public const float FieldMinWidth = 60f;
+
+    public const float FieldButtonGap = 8f;
+
+    /// <summary>Create New World: the playstyle hover text sits this far right (else left) of the card, this far inside the screen edges.</summary>
+    public const float TipGap = 8f;
+
+    public const float TipEdgeMargin = 4f;
+
     /// <summary>The shell of a <paramref name="w"/> x <paramref name="h"/> window: the Worlds shell with the tab strip slot as the header row.</summary>
     public static UixWorldEditShell Shell(float w, float h)
     {

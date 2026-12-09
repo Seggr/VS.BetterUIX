@@ -177,6 +177,17 @@ public class UixOrnateButtonStylesTests
         Assert.Equal(minWidth, m.MinWidth);
     }
 
+    [Fact]
+    public void Metrics_HeightsUseNamedConsts()
+    {
+        Assert.Equal(33f, UixOrnateButtonStyles.SmHeight);
+        Assert.Equal(44f, UixOrnateButtonStyles.MdHeight);
+        Assert.Equal(55f, UixOrnateButtonStyles.LgHeight);
+        Assert.Equal(UixOrnateButtonStyles.SmHeight, UixOrnateButtonStyles.Metrics(UixButtonSize.Sm).Height);
+        Assert.Equal(UixOrnateButtonStyles.MdHeight, UixOrnateButtonStyles.Metrics(UixButtonSize.Md).Height);
+        Assert.Equal(UixOrnateButtonStyles.LgHeight, UixOrnateButtonStyles.Metrics(UixButtonSize.Lg).Height);
+    }
+
     [Theory]
     [MemberData(nameof(AllSizes))]
     public void Metrics_CutsAndLineInsetFitInsideHeight(UixButtonSize size)

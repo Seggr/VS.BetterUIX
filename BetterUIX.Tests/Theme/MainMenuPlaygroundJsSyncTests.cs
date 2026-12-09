@@ -161,16 +161,16 @@ public class MainMenuPlaygroundJsSyncTests
     public void WorldsWindow_MatchesUixWorldsWindowLayout() => AssertConstBlock(WorldsJs, "WORLDS_WINDOW", typeof(UixWorldsWindowLayout), 17);
 
     [Fact]
-    public void WorldsList_MatchesUixWorldsListLayout() => AssertConstBlock(WorldsJs, "WORLDS_LIST", typeof(UixWorldsListLayout), 13);
+    public void WorldsList_MatchesUixWorldsListLayout() => AssertConstBlock(WorldsJs, "WORLDS_LIST", typeof(UixWorldsListLayout), 21);
 
     [Fact]
     public void WorldsButtons_MatchesUixWorldsButtonWidths() => AssertConstBlock(WorldsJs, "WORLDS_BUTTONS", typeof(UixWorldsButtonWidths), 8);
 
     [Fact]
-    public void WorldsPublic_MatchesUixWorldsPublicLayout() => AssertConstBlock(WorldsJs, "WORLDS_PUBLIC", typeof(UixWorldsPublicLayout), 9);
+    public void WorldsPublic_MatchesUixWorldsPublicLayout() => AssertConstBlock(WorldsJs, "WORLDS_PUBLIC", typeof(UixWorldsPublicLayout), 10);
 
     [Fact]
-    public void WorldsModal_MatchesUixWorldsModalLayout() => AssertConstBlock(WorldsJs, "WORLDS_MODAL", typeof(UixWorldsModalLayout), 7);
+    public void WorldsModal_MatchesUixWorldsModalLayout() => AssertConstBlock(WorldsJs, "WORLDS_MODAL", typeof(UixWorldsModalLayout), 12);
 
     [Fact]
     public void WorldsTooltip_MatchesUixWorldsTooltipLayout() => AssertConstBlock(WorldsJs, "WORLDS_TOOLTIP", typeof(UixWorldsTooltipLayout), 4);
@@ -394,7 +394,7 @@ public class MainMenuPlaygroundJsSyncTests
     private const string WorldEditJs = "mainmenu-worldedit-consts.js";
 
     [Fact]
-    public void WorldEditLayout_MatchesUixWorldEditLayout() => AssertConstBlock(WorldEditJs, "WORLDEDIT_LAYOUT", typeof(UixWorldEditLayout), 40);
+    public void WorldEditLayout_MatchesUixWorldEditLayout() => AssertConstBlock(WorldEditJs, "WORLDEDIT_LAYOUT", typeof(UixWorldEditLayout), 71);
 
     [Fact]
     public void WorldEditButtons_MatchesUixWorldEditButtonWidths()
@@ -598,11 +598,11 @@ public class MainMenuPlaygroundJsSyncTests
     private const string LoadingJs = "mainmenu-loading-consts.js";
 
     [Fact]
-    public void LoadingScreen_MatchesUixLoadingScreenLayout() => AssertConstBlock(LoadingJs, "LOADING_SCREEN", typeof(UixLoadingScreenLayout), 23);
+    public void LoadingScreen_MatchesUixLoadingScreenLayout() => AssertConstBlock(LoadingJs, "LOADING_SCREEN", typeof(UixLoadingScreenLayout), 25);
 
     [Fact]
     public void LoadingDisconnected_MatchesUixDisconnectedLayout()
-        => AssertConstBlock(LoadingJs, "LOADING_DISCONNECTED", typeof(UixDisconnectedLayout), 9);
+        => AssertConstBlock(LoadingJs, "LOADING_DISCONNECTED", typeof(UixDisconnectedLayout), 10);
 
     [Fact]
     public void LoadingStyle_MatchesUixLoadingScreenStyles() => AssertConstBlock(LoadingJs, "LOADING_STYLE", typeof(UixLoadingScreenStyles), 4);

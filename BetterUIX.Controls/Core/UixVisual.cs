@@ -111,6 +111,19 @@ public static class UixFocusRing
     public const float Offset = 2f;
 
     /// <summary>
+    /// CSS <c>outline-offset</c> of the rings drawn inside an item (-2px: the ring's outer edge on the item's edge), used with
+    /// <see cref="ShrinkFor"/> by elements that draw their own ring with <see cref="Build(UixRect, float, UixTheme, float, float)"/>.
+    /// </summary>
+    public const float InsideOutlineOffset = -2f;
+
+    /// <summary>
+    /// How far (unscaled, per side) to shrink an item rect before <see cref="Build(UixRect, float, UixTheme, float, float)"/> so the
+    /// ring sits where CSS <c>outline-offset: <paramref name="outlineOffset"/>px</c> puts it (<see cref="Build(UixRect, float, UixTheme, float, float)"/>
+    /// itself draws at <see cref="Offset"/>): 0 for the default offset, 2 for 0, 4 for <see cref="InsideOutlineOffset"/>.
+    /// </summary>
+    public static float ShrinkFor(float outlineOffset) => Offset - outlineOffset;
+
+    /// <summary>
     /// Builds the ring draw call around <paramref name="shapeRect"/> (render pixels, already translated).
     /// <paramref name="strength"/> 0..1 fades the ring in and out.
     /// </summary>

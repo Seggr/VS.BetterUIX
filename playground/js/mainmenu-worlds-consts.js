@@ -53,6 +53,15 @@ export const WORLDS_LIST = {
   rowButtonGap: 4,
   badgeGap: 6,
   emptyIconSize: 44,
+  /** Empty state (worlds.empty): text block width (max, min), side margin, min top, stack gap, actions / hint gaps, button gap. */
+  emptyMaxBodyWidth: 380,
+  emptyMinBodyWidth: 40,
+  emptySideMargin: 20,
+  emptyMinTop: 8,
+  emptyStackGap: 8,
+  emptyActionsTopGap: 6,
+  emptyHintGap: 12,
+  emptyButtonGap: 8,
   /** Two presses on the same row within this many ms are a double-click (the game counts them itself). */
   doubleClickMs: 400,
 };
@@ -77,6 +86,8 @@ export const WORLDS_PUBLIC = {
   detailMaxWidth: 320,
   detailRatio: 0.42,
   detailGap: 10,
+  /** Width of the "Show" label in front of the filter chips. */
+  filterLabelWidth: 60,
   /** Vanilla GuiScreenPublicServerView: more than modListThreshold mods -> the first maxListedMods ids, then "and N more". */
   maxListedMods: 21,
   modListThreshold: 25,
@@ -92,6 +103,13 @@ export const WORLDS_MODAL = {
   rowGap: 12,
   padding: 20,
   copyButtonSize: 34,
+  /** The card keeps windowMargin from the window's sides; a card taller than the scrim starts cardMinTop below its top. */
+  windowMargin: 12,
+  cardMinTop: 8,
+  /** Footer buttons and a field's inline icon button; the form's reserved error line; extra space above a confirmation's buttons. */
+  buttonGap: 8,
+  errorHeight: 20,
+  footerGap: 4,
 };
 
 /** Hover text of a world row: vanilla's AddHoverText (320 wide, WhiteDetailText) + BetterMods' appended block. */

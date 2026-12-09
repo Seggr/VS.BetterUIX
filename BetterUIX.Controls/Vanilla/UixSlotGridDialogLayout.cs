@@ -342,3 +342,18 @@ public static class UixSlotGridDialogLayout
 
     private static float Finite(float value) => float.IsFinite(value) ? value : 0f;
 }
+
+/// <summary>
+/// The dots of the resize grip (<c>UixResizeGrip</c> in the mod, playground <c>RESIZE_GRIP</c>): a triangle of
+/// <see cref="DotRows"/> + ... + 1 dots, <see cref="DotSize"/> square on a <see cref="DotStep"/> pitch, ending at the bottom-right
+/// corner of <see cref="UixSlotGridDialogLayout.GripRect"/>. Unscaled.
+/// </summary>
+public static class UixResizeGripLayout
+{
+    public const float DotSize = 2f;
+
+    public const float DotStep = 4f;
+
+    /// <summary>Dots along the triangle's right and bottom edges (3 + 2 + 1 dots).</summary>
+    public const int DotRows = 3;
+}

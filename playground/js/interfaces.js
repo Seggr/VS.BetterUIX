@@ -9,7 +9,7 @@
 //   TITLE_BAR_SWITCH  <- UixTitleBarMovableLayout        (all float consts + the string const Ellipsis)
 //   FORM_SWITCH       <- UixFormMetrics                  (SwitchWidth, SwitchHeight, SwitchThumbSize, SwitchThumbInset, SwitchTravel) [subset]
 //   SCROLLBAR         <- UixScrollView                   (ThumbWidth, ThumbHoverWidth) [subset]
-//   RESIZE_GRIP       <- BetterUIX.Vanilla.UixResizeGrip (private consts DotSize, DotStep)
+//   RESIZE_GRIP       <- UixResizeGripLayout
 //   SLOT_GRID_DIALOG  <- UixSlotGridDialogLayout
 //   MACHINE_DIALOG    <- UixMachineDialogLayout
 //   SELECTOR_DIALOG   <- UixSelectorDialogLayout
@@ -178,6 +178,7 @@ export const MAIN_MENU_SCREEN = {
   top: 24,
   greetingWidth: 490,
   greetingHeight: 210,
+  greetingPadding: 20,
   greetingBarGap: 24,
   creditsWidth: 400,
   creditsNarrowWidth: 240,
@@ -250,6 +251,7 @@ export const INGAME_DISCOVERY = {
 export const RESIZE_GRIP = {
   dotSize: 2,
   dotStep: 4,
+  dotRows: 3,
 };
 
 export const SLOT_GRID_DIALOG = {
@@ -270,6 +272,7 @@ export const MACHINE_DIALOG = {
   padding: 10,
   contentTop: 22,
   pitch: 51,
+  slotSize: 48,
   insetPadding: 4,
   creatureColumns: 4,
   creatureMargin: 10,
@@ -284,6 +287,20 @@ export const MACHINE_DIALOG = {
   firepitCookingGap: 10,
   firepitFuelOffset: 110,
   firepitCookingColumns: 4,
+  sealGap: 8,
+  sealWidth: 84,
+  sealHeight: 28,
+  barrelMeterX: 100,
+  barrelMeterWidth: 40,
+  barrelPanelX: 160,
+  barrelPanelWidth: 160,
+  barrelContentHeight: 200,
+  barrelTextInset: 8,
+  temperatureGap: 2,
+  temperatureHeight: 20,
+  fuelTemperatureWidth: 90,
+  flameTop: 52,
+  flameHeight: 52,
   arrowTrackHeight: 8,
   arrowHeadSize: 16,
   arrowHeadGap: 2,
@@ -476,6 +493,8 @@ export const SETTINGS_WINDOW = {
   descriptionGap: 2,
   valueLabelWidth: 92,
   fieldWidth: 220,
+  headerTextOffsetY: 4,
+  noResultsTop: 8,
 };
 
 export const HOTKEY_INPUT = {
@@ -485,6 +504,8 @@ export const HOTKEY_INPUT = {
   capPaddingX: 6,
   capHeight: 20,
   capEdge: 2,
+  capClearanceY: 6,
+  stateDotSize: 6,
 };
 
 export const MAP_SIDEBAR = {
@@ -718,7 +739,7 @@ const M = MACHINE_DIALOG;
 const slotAt = (x, y) => rect(M.padding + x, M.padding + y, M.pitch, M.pitch);
 
 function progressBetween(rowTop) {
-  return rect(M.padding + M.progressLeft, M.padding + rowTop + centerUnscaled(M.pitch - 3, M.progressHeight), M.progressRight - M.progressLeft,
+  return rect(M.padding + M.progressLeft, M.padding + rowTop + centerUnscaled(M.slotSize, M.progressHeight), M.progressRight - M.progressLeft,
     M.progressHeight);
 }
 
@@ -734,10 +755,10 @@ export function quernLayout() {
 
 export function barrelLayout() {
   const input = slotAt(0, M.contentTop);
-  const seal = rect(M.padding, bottom(input) + 8, 84, 28);
-  const meter = rect(M.padding + 100, M.padding + M.contentTop, 40, 200);
-  const panel = rect(M.padding + 160, M.padding + M.contentTop, 160, 200);
-  const ti = 8;
+  const seal = rect(M.padding, bottom(input) + M.sealGap, M.sealWidth, M.sealHeight);
+  const meter = rect(M.padding + M.barrelMeterX, M.padding + M.contentTop, M.barrelMeterWidth, M.barrelContentHeight);
+  const panel = rect(M.padding + M.barrelPanelX, M.padding + M.contentTop, M.barrelPanelWidth, M.barrelContentHeight);
+  const ti = M.barrelTextInset;
   const contentWidth = right(panel) - M.padding;
   const contentHeight = Math.max(bottom(meter), bottom(panel)) - M.padding;
   return {
@@ -759,7 +780,7 @@ export function firepitLayout(cookingSlotCount, haveCookingContainer) {
   const ore = slotAt(0, rowsTop);
   const fuel = slotAt(0, rowsTop + M.firepitFuelOffset);
   const progress = progressBetween(rowsTop);
-  const flame = rect(M.padding, ore.y + 52, 48, 52);
+  const flame = rect(M.padding, ore.y + M.flameTop, M.slotSize, M.flameHeight);
   return {
     width: M.firepitContentWidth + 2 * M.padding,
     height: bottom(fuel) - M.padding + 2 * M.padding,
@@ -771,8 +792,8 @@ export function firepitLayout(cookingSlotCount, haveCookingContainer) {
     fuelSlot: fuel,
     outputSlot: slotAt(M.outputSlotX, rowsTop),
     outputText: rect(M.padding, M.padding + M.contentTop, M.firepitContentWidth, M.firepitOutputTextHeight),
-    oreTemperature: rect(progress.x, bottom(progress) + 2, progress.w, 20),
-    fuelTemperature: rect(M.padding + M.progressLeft, fuel.y + centerUnscaled(M.pitch - 3, 20), 90, 20),
+    oreTemperature: rect(progress.x, bottom(progress) + M.temperatureGap, progress.w, M.temperatureHeight),
+    fuelTemperature: rect(M.padding + M.progressLeft, fuel.y + centerUnscaled(M.slotSize, M.temperatureHeight), M.fuelTemperatureWidth, M.temperatureHeight),
     flame,
     progress,
   };

@@ -120,7 +120,7 @@ internal abstract class WorldEditView
         float scale = MainMenuUi.GuiScale;
         int screenW = Manager.GamePlatform.WindowSize.Width;
         int screenH = Manager.GamePlatform.WindowSize.Height;
-        float sidebar = MainMenuLeftPatch.SidebarWidth > 0f ? MainMenuLeftPatch.SidebarWidth : 303f * scale;
+        float sidebar = MainMenuLeftPatch.SidebarWidth > 0f ? MainMenuLeftPatch.SidebarWidth : (float)UixModsScreenLayout.MenuColumn * scale;
         float barH = MainMenuLeftPatch.IsLive ? Math.Min(screenH, UixMainMenuScreenLayout.BarHeight * scale) : 0f;
         UixRect window = UixWorldsWindowLayout.WindowRect(screenW, screenH, scale, sidebar, barH);
         WindowRect = window;
@@ -356,7 +356,7 @@ internal abstract class WorldEditView
         float h = WindowRect.Height;
         float pad = UixWorldsModalLayout.Padding;
         float gap = UixWorldsModalLayout.RowGap;
-        float cardW = Math.Min(m.Wide ? UixWorldsModalLayout.FormWidth : UixWorldsModalLayout.ConfirmWidth, w - 24f);
+        float cardW = UixWorldsModalLayout.CardWidth(m.Wide ? UixWorldsModalLayout.FormWidth : UixWorldsModalLayout.ConfirmWidth, w);
         float inner = cardW - 2f * pad;
         float y = WorldsModalElement.BodyTop(theme);
         var blocks = new List<WorldsModalText>();
@@ -369,12 +369,9 @@ internal abstract class WorldEditView
             blocks.Add(new WorldsModalText(m.Note, new UixRect(pad, y, inner, 0f), Muted: true, Small: true));
             y += nh + gap;
         }
-        y += 4f;
+        y += UixWorldsModalLayout.FooterGap;
         float bh = UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height;
-        float cardH = y + bh + pad;
-        float titleBarH = UixDialogShellLayout.TitleBarHeight;
-        var scrim = new UixRect(0f, titleBarH, w, Math.Max(0f, h - titleBarH));
-        var card = new UixRect(UixPixel.RoundHalfUp((w - cardW) / 2f), UixPixel.RoundHalfUp(Math.Max(scrim.Y + 8f, scrim.Y + (scrim.Height - cardH) / 2f)), cardW, cardH);
+        (UixRect scrim, UixRect card) = UixWorldsModalLayout.Card(w, h, cardW, y, bh);
 
         GuiComposer c = ScreenManager.GuiComposers.Create(ComposerName + "-modal", ElementBounds.Fixed(WindowRect.X, WindowRect.Y, w, h));
         c.AddInteractiveElement(new WorldsModalElement(Api, ElementBounds.Fixed(0, 0, w, h), scrim, card, m.Title, m.Glyph, blocks), "modal");
@@ -385,16 +382,14 @@ internal abstract class WorldEditView
             c.AddUixButton(left.Text, () => { Defer(run); return true; }, ElementBounds.Fixed(card.X + pad, card.Y + y, lw, bh), left.Variant,
                 icon: left.Icon, key: "m-left");
         }
-        float x = card.Right - pad;
-        for (int i = m.Right.Count - 1; i >= 0; i--)
+        float[] rightWidths = m.Right.Select(b => (float)UixButton.MeasureWidth(b.Text, b.Icon, UixButtonSize.Md, theme)).ToArray();
+        float[] rightXs = UixWorldsModalLayout.RightButtonXs(card, rightWidths);
+        for (int i = m.Right.Count - 1; i >= 0; i--) // primary first (add order = Tab order, unchanged)
         {
             WorldEditModalButton b = m.Right[i];
-            float bw = (float)UixButton.MeasureWidth(b.Text, b.Icon, UixButtonSize.Md, theme);
-            x -= bw;
             Action run = b.Run;
-            c.AddUixButton(b.Text, () => { Defer(run); return true; }, ElementBounds.Fixed(x, card.Y + y, bw, bh), b.Variant, icon: b.Icon,
-                key: i == m.Right.Count - 1 ? "m-primary" : "m-right-" + i);
-            x -= 8f;
+            c.AddUixButton(b.Text, () => { Defer(run); return true; }, ElementBounds.Fixed(rightXs[i], card.Y + y, rightWidths[i], bh), b.Variant,
+                icon: b.Icon, key: i == m.Right.Count - 1 ? "m-primary" : "m-right-" + i);
         }
         c.Compose(focusFirstElement: false);
         modalComposer = c;
@@ -569,7 +564,7 @@ internal abstract class WorldEditView
     private bool SizeChanged()
     {
         float scale = MainMenuUi.GuiScale;
-        float sidebar = MainMenuLeftPatch.SidebarWidth > 0f ? MainMenuLeftPatch.SidebarWidth : 303f * scale;
+        float sidebar = MainMenuLeftPatch.SidebarWidth > 0f ? MainMenuLeftPatch.SidebarWidth : (float)UixModsScreenLayout.MenuColumn * scale;
         return scale != composedScale || Manager.GamePlatform.WindowSize.Width != composedWidth
             || Manager.GamePlatform.WindowSize.Height != composedHeight || Math.Abs(sidebar - composedSidebar) > 0.5f;
     }

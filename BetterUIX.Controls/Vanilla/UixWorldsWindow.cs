@@ -218,6 +218,29 @@ public static class UixWorldsListLayout
     public const float BadgeGap = 6f;
     public const float EmptyIconSize = 44f;
 
+    /// <summary>Empty state (worlds.empty): the text block is at most this wide ...</summary>
+    public const float EmptyMaxBodyWidth = 380f;
+
+    /// <summary>... and at least this wide, keeping <see cref="EmptySideMargin"/> clear on each side of the well when it can.</summary>
+    public const float EmptyMinBodyWidth = 40f;
+
+    public const float EmptySideMargin = 20f;
+
+    /// <summary>Empty state: the centred stack never starts higher than this below the well top.</summary>
+    public const float EmptyMinTop = 8f;
+
+    /// <summary>Empty state: gap between the icon and the title, and between the title and the body text.</summary>
+    public const float EmptyStackGap = 8f;
+
+    /// <summary>Empty state: gap between the body text and the action buttons.</summary>
+    public const float EmptyActionsTopGap = 6f;
+
+    /// <summary>Empty state: gap between the action buttons and the hint line.</summary>
+    public const float EmptyHintGap = 12f;
+
+    /// <summary>Empty state: gap between two action buttons (button-to-button role, STYLE-GUIDE 7.3).</summary>
+    public const float EmptyButtonGap = 8f;
+
     /// <summary>Two presses on the same row within this many milliseconds are a double-click (play / join).</summary>
     public const float DoubleClickMs = 400f;
 
@@ -403,6 +426,9 @@ public static class UixWorldsPublicLayout
     public const float DetailRatio = 0.42f;
     public const float DetailGap = 10f;
 
+    /// <summary>Width of the "Show" label in front of the filter chips (the chips start this far right of the filter row).</summary>
+    public const float FilterLabelWidth = 60f;
+
     /// <summary>Vanilla GuiScreenPublicServerView: with more than <see cref="ModListThreshold"/> mods only the first this many ids are listed.</summary>
     public const int MaxListedMods = 21;
 
@@ -412,7 +438,16 @@ public static class UixWorldsPublicLayout
     public const int LoadingRows = 6;
 }
 
-/// <summary>The modal layer (scrim + dialog card; playground <c>WORLDS_MODAL</c>): server form, direct connect, confirmations.</summary>
+/// <summary>Where a Worlds / world edit modal card goes (<see cref="UixWorldsModalLayout.Card"/>), window-relative and unscaled.</summary>
+/// <param name="Scrim">The scrim: the window below its title bar.</param>
+/// <param name="Card">The dialog card.</param>
+public readonly record struct UixWorldsModalCard(UixRect Scrim, UixRect Card);
+
+/// <summary>
+/// The modal layer (scrim + dialog card; playground <c>WORLDS_MODAL</c>): server form, direct connect, confirmations of the Worlds window
+/// and the world edit screens' confirmations. One card layout for both (<see cref="CardWidth"/>, <see cref="Card"/>,
+/// <see cref="RightButtonXs"/>).
+/// </summary>
 public static class UixWorldsModalLayout
 {
     public const float FormWidth = 460f;
@@ -422,6 +457,60 @@ public static class UixWorldsModalLayout
     public const float RowGap = 12f;
     public const float Padding = 20f;
     public const float CopyButtonSize = 34f;
+
+    /// <summary>The card keeps this far from the window's left and right edges (narrow windows shrink it).</summary>
+    public const float WindowMargin = 12f;
+
+    /// <summary>A card taller than the scrim starts this far below the scrim's top instead of centring.</summary>
+    public const float CardMinTop = 8f;
+
+    /// <summary>Gap between footer buttons, and between a field and its inline icon button (copy / show password).</summary>
+    public const float ButtonGap = 8f;
+
+    /// <summary>Height kept for the server form's error line (reserved while empty, so the buttons do not jump).</summary>
+    public const float ErrorHeight = 20f;
+
+    /// <summary>Extra space between a confirmation's text and the footer buttons, on top of <see cref="RowGap"/>.</summary>
+    public const float FooterGap = 4f;
+
+    /// <summary>The card width for a <paramref name="preferredWidth"/> card (<see cref="FormWidth"/> / <see cref="ConfirmWidth"/>) in a
+    /// window <paramref name="windowWidth"/> wide: at most the window minus <see cref="WindowMargin"/> on each side.</summary>
+    public static float CardWidth(float preferredWidth, float windowWidth) => Math.Min(preferredWidth, windowWidth - 2f * WindowMargin);
+
+    /// <summary>
+    /// The scrim (the window below the <see cref="UixDialogShellLayout.TitleBarHeight"/> title bar) and the card of
+    /// <paramref name="cardWidth"/> whose content ends at <paramref name="contentBottom"/> (card-relative, where the footer buttons
+    /// start): card height = content + <paramref name="buttonHeight"/> + <see cref="Padding"/>; centred in the scrim on whole units,
+    /// never above <see cref="CardMinTop"/> below its top.
+    /// </summary>
+    public static UixWorldsModalCard Card(float windowWidth, float windowHeight, float cardWidth, float contentBottom, float buttonHeight)
+    {
+        float titleBarH = UixDialogShellLayout.TitleBarHeight;
+        float cardH = contentBottom + buttonHeight + Padding;
+        var scrim = new UixRect(0f, titleBarH, windowWidth, Math.Max(0f, windowHeight - titleBarH));
+        var card = new UixRect(UixPixel.RoundHalfUp((windowWidth - cardWidth) / 2f),
+            UixPixel.RoundHalfUp(Math.Max(scrim.Y + CardMinTop, scrim.Y + (scrim.Height - cardH) / 2f)), cardWidth, cardH);
+        return new UixWorldsModalCard(scrim, card);
+    }
+
+    /// <summary>
+    /// The left x of each right-aligned footer button of <paramref name="card"/> (<paramref name="widths"/> in order, the primary
+    /// last and rightmost): packed leftwards from <see cref="Padding"/> inside the card's right edge, <see cref="ButtonGap"/> apart.
+    /// The cancel / back button sits at the card's left padding.
+    /// </summary>
+    public static float[] RightButtonXs(UixRect card, IReadOnlyList<float> widths)
+    {
+        ArgumentNullException.ThrowIfNull(widths);
+        var xs = new float[widths.Count];
+        float x = card.Right - Padding;
+        for (int i = widths.Count - 1; i >= 0; i--)
+        {
+            x -= widths[i];
+            xs[i] = x;
+            x -= ButtonGap;
+        }
+        return xs;
+    }
 }
 
 /// <summary>The singleplayer hover text (vanilla <c>AddHoverText</c> 320 wide + BetterMods' block; playground <c>WORLDS_TOOLTIP</c>).</summary>

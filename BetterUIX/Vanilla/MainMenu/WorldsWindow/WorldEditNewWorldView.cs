@@ -180,7 +180,8 @@ internal sealed class WorldEditNewWorldView : WorldEditView
         float y = content.Y;
 
         // World Name + random name (vanilla's dice).
-        float nameW = Math.Max(60f, Math.Min(UixWorldEditLayout.FieldMaxWidth, content.Right - pad - fieldX - icon - 8f));
+        float nameW = Math.Max(UixWorldEditLayout.FieldMinWidth,
+            Math.Min(UixWorldEditLayout.FieldMaxWidth, content.Right - pad - fieldX - icon - UixWorldEditLayout.FieldButtonGap));
         AddLabel(c, theme, L("singleplayer-newworldname"), content.X + pad, y + UixWorldEditLayout.FormRowPaddingY, "nw-name-label");
         UixTextInput name = WorldEditModifyView.AddVanillaKeyedInput(c, ElementBounds.Fixed(fieldX, y + UixWorldEditLayout.FormRowPaddingY, nameW, UixWorldEditLayout.FieldHeight),
             NameKey, worldName, null, v =>
@@ -191,13 +192,13 @@ internal sealed class WorldEditNewWorldView : WorldEditView
                     UpdateHeader(h);
                 }
             });
-        c.AddUixButton("", () => { Defer(Dice); return true; }, ElementBounds.Fixed(fieldX + nameW + 8f, y + UixWorldEditLayout.FormRowPaddingY, icon, icon),
+        c.AddUixButton("", () => { Defer(Dice); return true; }, ElementBounds.Fixed(fieldX + nameW + UixWorldEditLayout.FieldButtonGap, y + UixWorldEditLayout.FormRowPaddingY, icon, icon),
             UixButtonVariant.Outline, icon: UixIcon.Refresh, key: "nw-dice");
         c.AddUixTooltipForLast(T("worlds-edit-dice", "Random name"));
         y += UixWorldEditLayout.FieldHeight + 2f * UixWorldEditLayout.FormRowPaddingY;
 
         // World Seed (decision 1): vanilla's wcu.Seed, the same value Customize shows.
-        float seedW = Math.Max(60f, Math.Min(UixWorldEditLayout.FieldMaxWidth, content.Right - pad - fieldX));
+        float seedW = Math.Max(UixWorldEditLayout.FieldMinWidth, Math.Min(UixWorldEditLayout.FieldMaxWidth, content.Right - pad - fieldX));
         AddLabel(c, theme, T("worlds-edit-seed", "World Seed (optional)"), content.X + pad, y + UixWorldEditLayout.FormRowPaddingY, "nw-seed-label");
         c.AddUixTextInput(ElementBounds.Fixed(fieldX, y + UixWorldEditLayout.FormRowPaddingY, seedW, UixWorldEditLayout.FieldHeight), Wcu?.Seed ?? "",
             T("worlds-edit-seed-hint", "Leave empty for a random seed"), v =>
@@ -408,13 +409,15 @@ internal sealed class WorldEditNewWorldView : WorldEditView
         float screenW = Manager.GamePlatform.WindowSize.Width / scale;
         float screenH = Manager.GamePlatform.WindowSize.Height / scale;
         // Right of the card, else left of it; clamped onto the screen (the playground's showTip).
-        float x = card.Right / scale + 8f;
-        if (x + boxW > screenW - 4f)
+        float gap = UixWorldEditLayout.TipGap;
+        float edge = UixWorldEditLayout.TipEdgeMargin;
+        float x = card.Right / scale + gap;
+        if (x + boxW > screenW - edge)
         {
-            x = card.X / scale - boxW - 8f;
+            x = card.X / scale - boxW - gap;
         }
-        x = Math.Max(4f, Math.Min(screenW - boxW - 4f, x));
-        float y = Math.Max(4f, Math.Min(screenH - boxH - 4f, card.Y / scale));
+        x = Math.Max(edge, Math.Min(screenW - boxW - edge, x));
+        float y = Math.Max(edge, Math.Min(screenH - boxH - edge, card.Y / scale));
 
         var outer = ElementBounds.Fixed(x, y, boxW, boxH);
         GuiComposer c = ScreenManager.GuiComposers.Create(TipComposerName, outer);

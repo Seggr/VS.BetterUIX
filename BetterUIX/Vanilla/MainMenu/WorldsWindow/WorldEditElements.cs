@@ -115,7 +115,8 @@ internal sealed class WorldEditHeaderElement : UixElement
             title.Generate(WorldsFonts.Fit(TitleText, titleFont, t.Width), titleFont);
             badge?.Generate(theme);
             UixRect ctx = Screen(shell.Context);
-            float reserved = (badge?.Width(scale) ?? 0f) + (badge is null ? 0f : 6f * scale) + (ContextLock ? 18f * scale : 0f);
+            float reserved = (badge?.Width(scale) ?? 0f) + (badge is null ? 0f : UixWorldsListLayout.BadgeGap * scale)
+                + (ContextLock ? UixWorldEditLayout.LockLead * scale : 0f);
             CairoFont body = WorldsFonts.Body(theme);
             if (contextText.Length > 0)
             {
@@ -150,12 +151,12 @@ internal sealed class WorldEditHeaderElement : UixElement
         }
         if (ContextLock)
         {
-            x -= 16f * scale;
-            glyphs.Draw(WorldsGlyphs.Lock, 12f, x + 6f * scale, cr.CenterY, muted, ZDepth);
+            x -= UixWorldEditLayout.ContextLockLead * scale;
+            glyphs.Draw(WorldsGlyphs.Lock, UixWorldEditLayout.LockGlyphSize, x + UixWorldEditLayout.LockGlyphCenterX * scale, cr.CenterY, muted, ZDepth);
         }
         if (badge is not null)
         {
-            x -= badge.Width(scale) + 6f * scale;
+            x -= badge.Width(scale) + UixWorldsListLayout.BadgeGap * scale;
             badge.Draw(runtime, glyphs, x, cr.CenterY, opacity, ZDepth);
         }
     }
@@ -226,7 +227,8 @@ internal sealed class WorldEditTextElement : UixElement
             if (asideText.Length > 0)
             {
                 CairoFont small = WorldsFonts.Small(theme);
-                aside.Generate(WorldsFonts.Fit(asideText, small, Math.Max(0f, r.Width - text.Width - 12f * scale)), small);
+                aside.Generate(WorldsFonts.Fit(asideText, small,
+                    Math.Max(0f, r.Width - text.Width - (UixWorldEditLayout.AsideGap + UixWorldEditLayout.AsideEndMargin) * scale)), small);
             }
             else
             {
@@ -236,12 +238,12 @@ internal sealed class WorldEditTextElement : UixElement
         float opacity = visual.Opacity;
         if (!text.IsEmpty)
         {
-            float y = AlignBottom ? r.Bottom - text.Height - 4f * scale : UixPixel.RoundHalfUp(r.CenterY - text.Height * 0.5f);
+            float y = AlignBottom ? r.Bottom - text.Height - UixWorldEditLayout.TextBottomInset * scale : UixPixel.RoundHalfUp(r.CenterY - text.Height * 0.5f);
             text.Render(r.X, UixPixel.RoundHalfUp(y), visual.TextColor.MultiplyAlpha(opacity), ZDepth);
             if (!aside.IsEmpty)
             {
-                float ay = AlignBottom ? r.Bottom - aside.Height - 4f * scale : UixPixel.RoundHalfUp(r.CenterY - aside.Height * 0.5f);
-                aside.Render(r.X + text.Width + 10f * scale, UixPixel.RoundHalfUp(ay), theme.Colors.TextMuted.MultiplyAlpha(opacity), ZDepth);
+                float ay = AlignBottom ? r.Bottom - aside.Height - UixWorldEditLayout.TextBottomInset * scale : UixPixel.RoundHalfUp(r.CenterY - aside.Height * 0.5f);
+                aside.Render(r.X + text.Width + UixWorldEditLayout.AsideGap * scale, UixPixel.RoundHalfUp(ay), theme.Colors.TextMuted.MultiplyAlpha(opacity), ZDepth);
             }
         }
     }
@@ -304,12 +306,12 @@ internal sealed class WorldEditRowElement : UixElement
         float scale = GuiScale;
         UixRect r = LayoutRect;
         var t = new UixRect(r.X + textRect.X * scale, r.Y + textRect.Y * scale, textRect.Width * scale, textRect.Height * scale);
-        float lead = locked ? 18f * scale : 0f;
+        float lead = locked ? UixWorldEditLayout.LockLead * scale : 0f;
         if (dirty)
         {
             dirty = false;
             modBadge?.Generate(theme);
-            float badgeW = modBadge is null ? 0f : modBadge.Width(scale) + 6f * scale;
+            float badgeW = modBadge is null ? 0f : modBadge.Width(scale) + UixWorldsListLayout.BadgeGap * scale;
             CairoFont lf = WorldEditFonts.Label(theme);
             label.Generate(WorldsFonts.Fit(labelText, lf, Math.Max(0f, t.Width - lead - badgeW)), lf);
             if (!string.IsNullOrEmpty(descriptionText))
@@ -323,14 +325,15 @@ internal sealed class WorldEditRowElement : UixElement
         float y = t.Y;
         if (locked)
         {
-            glyphs.Draw(WorldsGlyphs.Lock, 12f, t.X + 6f * scale, y + Math.Max(label.Height, 14f * scale) * 0.5f, labelColor, ZDepth);
+            glyphs.Draw(WorldsGlyphs.Lock, UixWorldEditLayout.LockGlyphSize, t.X + UixWorldEditLayout.LockGlyphCenterX * scale,
+                y + Math.Max(label.Height, UixWorldEditLayout.LockMinLineHeight * scale) * 0.5f, labelColor, ZDepth);
         }
         if (!label.IsEmpty)
         {
             label.Render(t.X + lead, y, labelColor, ZDepth);
             if (modBadge is not null)
             {
-                modBadge.Draw(runtime, glyphs, t.X + lead + label.Width + 6f * scale, y + label.Height * 0.5f, opacity, ZDepth);
+                modBadge.Draw(runtime, glyphs, t.X + lead + label.Width + UixWorldsListLayout.BadgeGap * scale, y + label.Height * 0.5f, opacity, ZDepth);
             }
             y += label.Height + DescriptionGap * scale;
         }
@@ -392,7 +395,7 @@ internal sealed class WorldEditFactsElement : UixElement
     {
         int cols = Math.Max(1, columns);
         float pad = UixWorldEditLayout.FactsPadding;
-        float gap = 20f;
+        float gap = UixWorldEditLayout.FactsColumnGap;
         float cw = (width - 2f * pad - (cols - 1) * gap) / cols;
         int col = index % cols;
         int row = index / cols;
@@ -430,11 +433,12 @@ internal sealed class WorldEditFactsElement : UixElement
             WorldEditFact f = facts[i];
             UixRect cell = Cell(i, columns, width);
             var l = new UixTextTexture(api);
-            l.Generate(WorldsFonts.Fit(f.Label, body, (UixWorldEditLayout.FactsLabelWidth - 8f) * scale), body);
+            l.Generate(WorldsFonts.Fit(f.Label, body, (UixWorldEditLayout.FactsLabelWidth - UixWorldEditLayout.FactsLabelGap) * scale), body);
             WorldsBadge? badge = string.IsNullOrEmpty(f.Badge) ? null : new WorldsBadge(api, f.Badge, UixBadgeVariant.Secondary, null);
             badge?.Generate(theme);
-            float valueW = (cell.Width - UixWorldEditLayout.FactsLabelWidth - (f.HasCopy ? CopyButtonSize + 6f : 0f) - (f.Glyph is null ? 0f : 20f)) * scale
-                - (badge is null ? 0f : badge.Width(scale) + 6f * scale);
+            float valueW = (cell.Width - UixWorldEditLayout.FactsLabelWidth - (f.HasCopy ? CopyButtonSize + UixWorldEditLayout.FactsCopyGap : 0f)
+                    - (f.Glyph is null ? 0f : UixWorldEditLayout.FactsGlyphWidth)) * scale
+                - (badge is null ? 0f : badge.Width(scale) + UixWorldsListLayout.BadgeGap * scale);
             var v = new UixTextTexture(api);
             v.Generate(WorldsFonts.Fit(f.Value, body, Math.Max(0f, valueW)), body);
             textures.Add((l, v, badge));
@@ -465,11 +469,12 @@ internal sealed class WorldEditFactsElement : UixElement
             x += UixWorldEditLayout.FactsLabelWidth * scale;
             if (facts[i].Glyph is { } g)
             {
-                glyphs.Draw(g, 14f, x + 7f * scale, cy, theme.Colors.TextMuted.MultiplyAlpha(opacity), ZDepth);
-                x += 20f * scale;
+                glyphs.Draw(g, UixWorldEditLayout.FactsGlyphSize, x + UixWorldEditLayout.FactsGlyphSize * 0.5f * scale, cy,
+                    theme.Colors.TextMuted.MultiplyAlpha(opacity), ZDepth);
+                x += UixWorldEditLayout.FactsGlyphWidth * scale;
             }
             v.Render(x, UixPixel.RoundHalfUp(cy - v.Height * 0.5f), value, ZDepth);
-            x += v.Width + 6f * scale;
+            x += v.Width + UixWorldsListLayout.BadgeGap * scale;
             b?.Draw(runtime, glyphs, x, cy, opacity, ZDepth);
         }
     }
@@ -501,8 +506,6 @@ internal sealed record WorldEditCard(string Title, string Description, string? T
 /// </summary>
 internal sealed class WorldEditCardsElement : UixElement
 {
-    private const float TitleGap = 4f;
-
     private readonly WorldsGlyphCache glyphs;
     private IReadOnlyList<WorldEditCard> cards;
     private readonly List<(UixTextTexture Title, UixTextTexture Desc, WorldsBadge? Tag, WorldsBadge? Custom)> textures = new();
@@ -639,13 +642,15 @@ internal sealed class WorldEditCardsElement : UixElement
         {
             WorldEditCard card = cards[i];
             UixRect r = i < grid.Cards.Length ? grid.Cards[i] : default;
-            float textW = Math.Max(10f, r.Width - 2f * UixWorldEditLayout.CardPadding - UixWorldEditLayout.CardIconSize - 12f) * scale;
+            float textW = Math.Max(UixWorldEditLayout.CardMinTextWidth,
+                r.Width - 2f * UixWorldEditLayout.CardPadding - UixWorldEditLayout.CardIconSize - UixWorldEditLayout.CardTextGap) * scale;
             WorldsBadge? tag = string.IsNullOrEmpty(card.Tag) ? null
                 : new WorldsBadge(api, card.Tag, card.TagWarning ? UixBadgeVariant.Warning : UixBadgeVariant.Secondary, null);
             tag?.Generate(theme);
             WorldsBadge? custom = card.Selected && card.Customized ? new WorldsBadge(api, customizedLabel, UixBadgeVariant.Secondary, null) : null;
             custom?.Generate(theme);
-            float badges = (tag is null ? 0f : tag.Width(scale) + 6f * scale) + (custom is null ? 0f : custom.Width(scale) + 6f * scale);
+            float badgeGap = UixWorldsListLayout.BadgeGap * scale;
+            float badges = (tag is null ? 0f : tag.Width(scale) + badgeGap) + (custom is null ? 0f : custom.Width(scale) + badgeGap);
             var title = new UixTextTexture(api);
             title.Generate(WorldsFonts.Fit(card.Title, name, Math.Max(0f, textW - badges)), name);
             var desc = new UixTextTexture(api);
@@ -688,9 +693,9 @@ internal sealed class WorldEditCardsElement : UixElement
             float content = Math.Clamp(v.Opacity, 0f, 1f) * visual.Opacity;
             var icon = new UixRect(rect.X + pad, rect.Y + pad, iconSize, iconSize);
             runtime.Shapes.Draw(iconWell.ToShapeStyle(icon, theme, scale) with { Opacity = iconWell.Opacity * content }, ZDepth);
-            glyphs.Draw(card.Glyph, 18f, icon.CenterX, icon.CenterY, v.TextColor.MultiplyAlpha(content), ZDepth);
+            glyphs.Draw(card.Glyph, UixWorldEditLayout.CardGlyphSize, icon.CenterX, icon.CenterY, v.TextColor.MultiplyAlpha(content), ZDepth);
             (UixTextTexture title, UixTextTexture desc, WorldsBadge? tag, WorldsBadge? custom) = textures[i];
-            float tx = icon.Right + 12f * scale;
+            float tx = icon.Right + UixWorldEditLayout.CardTextGap * scale;
             float ty = rect.Y + pad;
             float lineH = Math.Max(title.Height, WorldsBadge.Height * scale);
             if (!title.IsEmpty)
@@ -700,7 +705,7 @@ internal sealed class WorldEditCardsElement : UixElement
             float cy = ty + lineH * 0.5f;
             if (custom is not null)
             {
-                custom.Draw(runtime, glyphs, tx + title.Width + 6f * scale, cy, content, ZDepth);
+                custom.Draw(runtime, glyphs, tx + title.Width + UixWorldsListLayout.BadgeGap * scale, cy, content, ZDepth);
             }
             if (tag is not null)
             {
@@ -708,7 +713,9 @@ internal sealed class WorldEditCardsElement : UixElement
             }
             if (!desc.IsEmpty)
             {
-                var clip = new UixRect(tx, ty + lineH + TitleGap * scale, Math.Max(0f, rect.Right - pad - tx), Math.Max(0f, rect.Bottom - pad * 0.6f - ty - lineH - TitleGap * scale));
+                float titleGap = UixWorldEditLayout.CardTitleGap * scale;
+                var clip = new UixRect(tx, ty + lineH + titleGap, Math.Max(0f, rect.Right - pad - tx),
+                    Math.Max(0f, rect.Bottom - UixWorldEditLayout.CardDescriptionBottomInset * scale - ty - lineH - titleGap));
                 UixScissor.Push(api, clip);
                 try
                 {

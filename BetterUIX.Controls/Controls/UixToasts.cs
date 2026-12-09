@@ -85,6 +85,9 @@ public static class UixToastMetrics
     public const float StackGap = 8f;
     public const float ScreenMargin = 20f;
 
+    /// <summary>The icon sits this far below the top padding (CSS <c>.uix-toast &gt; .uix-icon { margin-top: 2px }</c>).</summary>
+    public const float IconOffsetY = 2f;
+
     /// <summary>x of the text column.</summary>
     public static float TextLeft => PaddingLeft + UixFeedbackStyles.ToastIconSize + ColumnGap;
 
@@ -291,7 +294,7 @@ internal sealed class UixToastHost : GuiDialog
             float x = rect.X + UixToastMetrics.TextLeft * scale;
             float y = rect.Y + UixToastMetrics.PaddingY * scale;
             float iconSize = UixFeedbackStyles.ToastIconSize * scale;
-            v.Icon.RenderCentered(rect.X + UixToastMetrics.PaddingLeft * scale + iconSize * 0.5f, y + 2f * scale + iconSize * 0.5f,
+            v.Icon.RenderCentered(rect.X + UixToastMetrics.PaddingLeft * scale + iconSize * 0.5f, y + UixToastMetrics.IconOffsetY * scale + iconSize * 0.5f,
                 UixFeedbackStyles.ToneIconColor(c, e.Tone).MultiplyAlpha(opacity), z);
             v.Title.Render(x, y, c.Text.MultiplyAlpha(opacity), z);
             if (!v.Body.IsEmpty)
