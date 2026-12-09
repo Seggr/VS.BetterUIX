@@ -61,7 +61,14 @@ internal static class MainMenuWorldsFeature
         bypass = false;
         harmony.Patch(load, prefix: new HarmonyMethod(typeof(MainMenuWorldsFeature), nameof(LoadPrefix)));
         var patched = new List<MethodBase> { load };
-        // The window's sub-screens (Modify World, Customize Playstyle, Create New World; decision 12): same key, own failure isolation.
+        // The window's sub-screens (Modify World, Customize Playstyle, Create New World; decision 12): own key (ReplaceMainMenuWorldEdit,
+        // audit CF-01, read by MainMenuHost.Activate before the features apply), own failure isolation. Off: vanilla's full-page screens.
+        if (!MainMenuUi.Config.ReplaceMainMenuWorldEdit)
+        {
+            logger.Notification("[BetterUIX] {0} is off ({1} is false); Modify World / Customize / Create New World stay vanilla.",
+                MainMenuWorldEditFeature.Name, UixVanillaUiConfigJson.ReplaceMainMenuWorldEditKey);
+            return patched;
+        }
         try
         {
             patched.AddRange(MainMenuWorldEditFeature.Apply(harmony, logger));

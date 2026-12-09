@@ -9,7 +9,7 @@ namespace BetterUIX.Controls.Vanilla;
 
 // Main menu round 2, decision 12 (FEAT-0061 follow-up): the Worlds window's sub-screens - vanilla's Modify World
 // (GuiScreenSingleplayerModify), Customize Playstyle (GuiScreenWorldCustomize) and Create New World (GuiScreenSingleplayerNewWorld)
-// drawn inside the Worlds window shell (config key UixVanillaUiConfig.ReplaceMainMenuWorlds). Pure, unit-testable geometry and the
+// drawn inside the Worlds window shell (config key UixVanillaUiConfig.ReplaceMainMenuWorldEdit). Pure, unit-testable geometry and the
 // vanilla rules the mod's world edit views need. The playground mirrors every const class below in a flat block of
 // playground/js/mainmenu-worldedit-consts.js (WORLDEDIT_LAYOUT, WORLDEDIT_BUTTONS, WORLD_HEIGHT; WORLDEDIT_STYLE mirrors
 // UixWorldEditStyles) and ports the methods (worldEditShellLayout, customizeLayout, ...). All sizes are unscaled GUI units.

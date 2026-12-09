@@ -6,7 +6,7 @@ namespace BetterUIX.Controls.Vanilla;
 
 /// <summary>
 /// Style classes of the Worlds window's sub-screens (Modify World, Customize Playstyle, Create New World; main menu round 2,
-/// decision 12, <see cref="UixVanillaUiConfig.ReplaceMainMenuWorlds"/>): <c>worldedit.header</c> (the header row in the tab strip
+/// decision 12, <see cref="UixVanillaUiConfig.ReplaceMainMenuWorldEdit"/>): <c>worldedit.header</c> (the header row in the tab strip
 /// slot: title text colour, hairline), <c>worldedit.section</c> (section header text), <c>worldedit.row</c> /
 /// <c>worldedit.row.disabled</c> / <c>worldedit.row.mod</c> (settings-style form rows: hover fill, the label colour; dimmed for rows
 /// locked in an existing world, the warning colour for rows a non-core mod added), <c>worldedit.facts</c> (Modify World's read-only

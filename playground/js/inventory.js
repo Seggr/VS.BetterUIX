@@ -173,6 +173,7 @@ export const VANILLA_UI_SWITCHES = {
   restylePauseMenu: true,
   customizePlaystyleAsDialog: true,
   showMovieCredits: true,
+  replaceMainMenuWorldEdit: true,
 };
 
 export const SLOT_STATES = Object.keys(SLOT_STATE_BORDER);

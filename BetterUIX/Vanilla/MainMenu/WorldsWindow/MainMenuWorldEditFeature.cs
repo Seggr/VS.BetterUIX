@@ -12,8 +12,8 @@ namespace BetterUIX.Vanilla.MainMenu.WorldsWindow;
 
 /// <summary>
 /// Main menu round 2, decision 12: Modify World, Customize Playstyle and Create New World inside the Worlds window shell. Part of the
-/// Worlds window feature (same config key <c>ReplaceMainMenuWorlds</c>, applied by <see cref="MainMenuWorldsFeature.Apply"/>, reset with
-/// it); its own failure keeps just these three screens vanilla.
+/// Worlds window feature (applied by <see cref="MainMenuWorldsFeature.Apply"/>, reset with it) behind its own config key
+/// <c>ReplaceMainMenuWorldEdit</c> (audit CF-01; needs <c>ReplaceMainMenuWorlds</c>); its own failure keeps just these three screens vanilla.
 /// <para>
 /// The vanilla screen OBJECTS stay (cached New World included): their data, handlers and BetterMods' patches run unchanged. Patches
 /// (Harmony id betteruix.vanilla):
@@ -190,8 +190,8 @@ internal static class MainMenuWorldEditFeature
     }
 
     private static bool Active(GuiScreen screen)
-        => applied && !disabled && screen.IsOpened && MainMenuUi.IsGateOpen && MainMenuUi.IsApplied(MainMenuWorldsFeature.Name)
-            && MainMenuUi.TryGetRuntime(MainMenuUi.Api(screen.ScreenManager), out _);
+        => applied && !disabled && screen.IsOpened && MainMenuUi.IsGateOpen && MainMenuUi.Config.ReplaceMainMenuWorldEdit
+            && MainMenuUi.IsApplied(MainMenuWorldsFeature.Name) && MainMenuUi.TryGetRuntime(MainMenuUi.Api(screen.ScreenManager), out _);
 
     private static TView Ensure<TView>(GuiScreen screen, System.Func<TView> create)
         where TView : WorldEditView
