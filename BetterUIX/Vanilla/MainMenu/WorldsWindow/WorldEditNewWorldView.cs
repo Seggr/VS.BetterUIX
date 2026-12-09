@@ -34,8 +34,8 @@ internal sealed class WorldEditNewWorldView : WorldEditView
     private const string SeedKey = "nw-seed";
     private const string TipComposerName = "betteruix-worldedit-tip";
     private const float TipZ = 300f;
-    private const float TipPaddingX = 10f;
-    private const float TipPaddingY = 8f;
+    private const float TipPaddingX = UixWorldsTooltipLayout.PaddingX; // shared with the Worlds window (PG-02)
+    private const float TipPaddingY = UixWorldsTooltipLayout.PaddingY;
 
     private readonly GuiScreenSingleplayerNewWorld newWorld;
     private string[] hoverTexts = Array.Empty<string>();

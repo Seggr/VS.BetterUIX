@@ -83,6 +83,7 @@ export const HOTBAR_LAYOUT = {
   popupGap: 74,
   popupPaddingX: 10,
   popupPaddingY: 4,
+  popupMaxWidth: 400,
   tooltipOffsetX: 10,
   tooltipOffsetY: 15,
   tooltipPaddingX: 8,

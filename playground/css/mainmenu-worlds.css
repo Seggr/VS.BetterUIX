@@ -21,7 +21,7 @@
 .uix-worlds:focus-visible { box-shadow: var(--uix-elevation-4), 0 0 0 2px var(--uix-color-focus-ring); }
 .uix-wd-tabs { box-shadow: inset 0 -1px 0 var(--wd-hairline, var(--uix-color-border)); }
 .uix-wd-tabs > * { position: absolute; box-sizing: border-box; margin: 0; }
-.uix-wd-tabs .uix-mainmenu-tab { gap: 8px; }
+.uix-wd-tabs .uix-mainmenu-tab { gap: var(--wd-tab-gap); } /* WORLDS_WINDOW.tabInnerGap */
 /* worlds.tab.count (UixWorldsStyles.TabCount): raised surface at TabCountFillAlpha 80 %. */
 .uix-wd-tabs .uix-tab__count { font-size: var(--uix-text-xs); background: color-mix(in srgb, var(--uix-color-surface-raised) 80%, transparent); }
 
@@ -86,19 +86,21 @@
 .uix-wd-row.is-selected .uix-wd-row__icon { color: var(--uix-color-primary); }
 .uix-wd-row.is-error .uix-wd-row__icon { color: var(--uix-color-danger); }
 
-.uix-wd-row__text { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; }
+.uix-wd-row__text { display: flex; flex-direction: column; justify-content: center; gap: var(--wd-line-gap); min-width: 0; } /* WORLDS_LIST.lineGap */
 .uix-wd-row__name { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
 .uix-wd-row__name > b {
   overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto;
   font-family: var(--uix-font-heading); font-weight: var(--uix-weight-heading); font-size: var(--uix-text-base); color: var(--uix-color-text);
 }
-.uix-wd-row__name > .uix-badge { flex: none; height: 18px; padding: 0 6px; font-size: var(--uix-text-xs); }
-.uix-wd-row__name > .uix-badge .uix-icon { width: 12px; height: 12px; } /* WorldsBadge.GlyphSize = UixIconScale.Xs (TY-09) */
+/* WORLDS_BADGE (C# WorldsBadge = UixWorldsBadgeLayout): height, side padding, glyph (xs, TY-09) and glyph gap. */
+.uix-wd-row__name > .uix-badge { flex: none; height: var(--wd-badge-h); padding: 0 var(--wd-badge-pad); gap: var(--wd-badge-glyph-gap); font-size: var(--uix-text-xs); }
+.uix-wd-row__name > .uix-badge .uix-icon { width: var(--wd-badge-glyph); height: var(--wd-badge-glyph); }
+/* WORLDS_LIST detailGap / detailGlyphGap. */
 .uix-wd-row__detail {
-  display: flex; gap: 14px; min-width: 0; overflow: hidden; white-space: nowrap;
+  display: flex; gap: var(--wd-detail-gap); min-width: 0; overflow: hidden; white-space: nowrap;
   color: var(--uix-color-text-muted); font-size: var(--uix-text-sm);
 }
-.uix-wd-row__detail > span { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.uix-wd-row__detail > span { display: inline-flex; align-items: center; gap: var(--wd-detail-glyph-gap); min-width: 0; }
 .uix-wd-row__detail > span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .uix-wd-row__detail .uix-icon { flex: none; opacity: 0.8; }
 .uix-wd-row__detail .uix-wd-muted { font-style: italic; opacity: 0.75; }
@@ -119,7 +121,7 @@
   gap: 8px; text-align: center; color: var(--uix-color-text-muted); font-size: var(--uix-text-sm);
 }
 .uix-wd-empty > b { color: var(--uix-color-text); font-family: var(--uix-font-heading); font-weight: var(--uix-weight-heading); font-size: var(--uix-text-lg); }
-.uix-wd-empty > p { margin: 0 0 6px; max-width: 380px; line-height: 1.4; }
+.uix-wd-empty > p { margin: 0 0 6px; max-width: var(--wd-empty-body-w); line-height: 1.4; } /* WORLDS_LIST.emptyMaxBodyWidth */
 .uix-wd-empty__icon {
   display: grid; place-items: center; border-radius: 50%; color: var(--uix-color-text-muted);
   background: color-mix(in srgb, var(--uix-color-surface-raised) var(--wd-icon-fill), transparent);
@@ -130,8 +132,9 @@
 /* Public browser: skeleton rows while loading; detail panel (panel) */
 .uix-wd-loading { position: absolute; inset: 0; display: flex; flex-direction: column; }
 .uix-wd-loading .uix-skeleton { display: block; flex: none; border-radius: var(--uix-radius-sm); }
+/* WORLDS_PUBLIC detailPanelPadding (every side) / detailPanelGap / detailPanelLabelGap (C# WorldsDetailElement, PG-02). */
 .uix-wd-detail {
-  display: flex; flex-direction: column; gap: var(--uix-space-3); padding: var(--uix-space-3) var(--uix-space-4); overflow: auto; scrollbar-width: thin;
+  display: flex; flex-direction: column; gap: var(--wd-pd-gap); padding: var(--wd-pd-pad); overflow: auto; scrollbar-width: thin;
   border-radius: var(--uix-radius-md); border: 1px solid color-mix(in srgb, var(--uix-color-border) var(--wd-list-border), transparent);
   background: color-mix(in srgb, var(--uix-color-surface) 80%, transparent);
 }
@@ -141,12 +144,12 @@
 .uix-wd-detail__list dt { color: var(--uix-color-text-muted); }
 .uix-wd-detail__list dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .uix-wd-detail__mods { color: var(--uix-color-text-muted); font-size: var(--uix-text-xs); line-height: 1.4; }
-.uix-wd-detail__pw { display: flex; flex-direction: column; gap: 4px; color: var(--uix-color-text-muted); }
+.uix-wd-detail__pw { display: flex; flex-direction: column; gap: var(--wd-pd-label-gap); color: var(--uix-color-text-muted); }
 .uix-wd-detail__pw .uix-input { width: 100%; box-sizing: border-box; }
 
 /* worlds.tooltip: vanilla's hover text panel (320 wide) with the dimmed VTML labels (opacity 0.6) */
 .uix-wd-tip {
-  z-index: 30; width: var(--wd-tip-w); padding: 8px 10px; pointer-events: none;
+  z-index: 30; width: var(--wd-tip-w); padding: var(--wd-tip-pad-y) var(--wd-tip-pad-x); pointer-events: none; /* WORLDS_TOOLTIP.paddingY / X */
   border-radius: var(--uix-radius-sm); border: 1px solid var(--uix-color-border);
   background: color-mix(in srgb, var(--uix-color-surface-raised) var(--wd-tip-fill), transparent);
   box-shadow: var(--uix-elevation-3); color: var(--uix-color-text);

@@ -263,7 +263,7 @@ public class InventoryPlaygroundJsSyncTests
     [Fact]
     public void HotbarLayout_MatchesUixHotbarLayoutConsts()
     {
-        Assert.Equal(23, NumericConsts(typeof(UixHotbarLayout), typeof(int), typeof(float), typeof(double)).Count);
+        Assert.Equal(24, NumericConsts(typeof(UixHotbarLayout), typeof(int), typeof(float), typeof(double)).Count);
         AssertConstBlock("HOTBAR_LAYOUT", typeof(UixHotbarLayout), typeof(int), typeof(float), typeof(double));
     }
 
@@ -351,6 +351,35 @@ public class InventoryPlaygroundJsSyncTests
                 $"VANILLA_UI_SWITCHES.{key} = {raw} but UixVanillaUiConfig.Default.{Pascal(key)} = {expected.ToString().ToLowerInvariant()}.");
         }
     }
+
+    // ---------- Scalars and the unsynced-block guard (PG-04) ----------
+
+    /// <summary>SLOT_TINTED_CLASS (a string scalar) = <see cref="UixSlotStyles.TintedClass"/>.</summary>
+    [Fact]
+    public void SlotTintedClass_MatchesUixSlotStylesTintedClass()
+    {
+        Match m = Regex.Match(ReadInventoryJs(), @"(?m)^export\s+const\s+SLOT_TINTED_CLASS\s*=\s*'(?<v>[^']*)'\s*;");
+        Assert.True(m.Success, $"{InventoryJsRelativePath}: could not find \"export const SLOT_TINTED_CLASS = '...';\".");
+        Assert.Equal(UixSlotStyles.TintedClass, m.Groups["v"].Value);
+        Assert.Equal("slot.tinted", m.Groups["v"].Value);
+    }
+
+    /// <summary>SLOT_STATES is derived (Object.keys(SLOT_STATE_BORDER), whose keys are pinned to UixSlotState above), not a literal.</summary>
+    [Fact]
+    public void SlotStates_IsDerivedFromSlotStateBorder()
+        => Assert.Matches(@"(?m)^export\s+const\s+SLOT_STATES\s*=\s*Object\.keys\(\s*SLOT_STATE_BORDER\s*\)\s*;", ReadInventoryJs());
+
+    [Fact]
+    public void InventoryJs_HasNoUnsyncedConstBlocks()
+        => MainMenuPlaygroundJsSyncTests.AssertNoUnsyncedBlocks("inventory.js",
+            new[]
+            {
+                "SLOT_GRID", "SLOT_STYLE", "SLOT_STATE_BORDER", "SLOT_STATE_BORDER_WIDTH", "SLOT_STATE_FILL", "HOTBAR_LAYOUT", "HOTBAR_PANEL",
+                "CHOICE_GRID", "WAYPOINT_CELLS", "SLOT_TAG", "VANILLA_UI_SWITCHES", "SLOT_TINTED_CLASS",
+            },
+            // Intentionally unsynced: SLOT_STATES is derived from SLOT_STATE_BORDER's keys (no literal; pinned by
+            // SlotStates_IsDerivedFromSlotStateBorder and SlotStateBorder_MatchesResolveBorderColour).
+            new[] { "SLOT_STATES" });
 
     // ---------- Wiring (CSS / theme.js take the values from inventory.js) ----------
 

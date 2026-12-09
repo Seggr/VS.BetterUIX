@@ -534,6 +534,24 @@ public static class UixMainMenuScreenLayout
     public const float GreetingCloseInset = 6f;
 
     /// <summary>
+    /// Font size of the bar texts (account text, quote, version; unscaled): vanilla's detail size (<c>GuiStyle.DetailFontSize</c>, 14),
+    /// kept for the menu bar (§6 exception; PG-01: the playground drew 13).
+    /// </summary>
+    public const float BarFontSize = 14f;
+
+    /// <summary>Line height multiplier of the bar's account text (vanilla's login VTML <c>lineHeight="1.15"</c>; PG-01).</summary>
+    public const float BarAccountLineHeight = 1.15f;
+
+    /// <summary>Font size of vanilla's greeting text (unscaled; PG-01: the playground drew 14).</summary>
+    public const float GreetingFontSize = 15f;
+
+    /// <summary>Line height multiplier of the greeting text (PG-01).</summary>
+    public const float GreetingLineHeight = 1.1f;
+
+    /// <summary>Padding of the greeting text inside the box, every side (unscaled): <see cref="GreetingWidth"/> = 450 text + 2 x 20.</summary>
+    public const float GreetingPadding = 20f;
+
+    /// <summary>
     /// The screen for a window <paramref name="windowWidth"/> x <paramref name="windowHeight"/>, vanilla's sidebar
     /// <paramref name="sidebarWidth"/> wide (screen pixels), <paramref name="buttonCount"/> buttons <paramref name="buttonHeight"/>
     /// high (unscaled) and a logo of aspect <paramref name="logoAspect"/> (width / height; 0 = no logo).

@@ -18,6 +18,8 @@
 // The pure functions mirror the C# ones named in their comments; the list logic (filter / sort / count / master / header status /
 // fitCardButtons) mirrors BetterMods' ModListView / ModUpdateUi (in game BetterUIX reads BetterMods' results, it does not recompute).
 
+import { DIALOG_SHELL } from './interfaces.js';
+
 export const MODS_WINDOW = {
   detailWidth: 292,
   detailGap: 10,
@@ -230,7 +232,7 @@ export function modsWindowRect(screenW, screenH, barHeight) {
  * profile tabs, 0..n banners, toolbar (filter, sort, count, master checkbox over the cards' switch column), body (the card list,
  * full width: no detail pane since 2026-12-05), footer (Export / Import left, Apply Profile centred, Reload / Open Mods Folder right).
  */
-export function modsWindowLayout(w, h, { padding = 10, contentTop = 32, banners = 0 } = {}) {
+export function modsWindowLayout(w, h, { padding = DIALOG_SHELL.padding, contentTop = DIALOG_SHELL.contentTop, banners = 0 } = {}) {
   const M = MODS_WINDOW;
   const K = MODS_MOCK;
   const x = padding;

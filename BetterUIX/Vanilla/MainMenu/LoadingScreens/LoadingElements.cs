@@ -346,11 +346,11 @@ internal enum LoadingTextMode
 /// </summary>
 internal sealed class LoadingText : GuiElementDynamicText
 {
-    /// <summary>Horizontal inset of the log lines inside the content box (room for the error fill; unscaled, not mirrored).</summary>
-    private const float LogPadX = 6f;
+    /// <summary>Horizontal inset of the log lines inside the content box (room for the error fill; unscaled; <c>LOADING_SCREEN.logPaddingX</c>).</summary>
+    private const float LogPadX = UixLoadingScreenLayout.LogPaddingX;
 
-    /// <summary>Size of the error icon above an error message (unscaled).</summary>
-    private const float MessageIconSize = UixIconScale.Xxl; // icon scale (TY-09; was 26)
+    /// <summary>Size of the error icon above an error message (unscaled; <c>LOADING_SCREEN.messageIconSize</c>).</summary>
+    private const float MessageIconSize = UixLoadingScreenLayout.MessageIconSize; // icon scale (TY-09; was 26)
 
     private readonly LoadingTextMode mode;
     private readonly System.Func<string, bool>? isError;
@@ -703,8 +703,8 @@ internal sealed class LoadingScrollbar : GuiElementScrollbar
 /// </summary>
 internal sealed class LoadingGhostButton : GuiElementTextButton
 {
-    /// <summary>Label font size (unscaled; the playground's sm ghost button).</summary>
-    private const float LabelFontSize = 14f;
+    /// <summary>Label font size (unscaled; the playground's sm ghost button, <c>LOADING_SCREEN.linkFontSize</c>).</summary>
+    private const float LabelFontSize = UixLoadingScreenLayout.LinkFontSize;
 
     private static readonly AccessTools.FieldRef<GuiElementTextButton, bool>? MouseDownRef = BoolField("currentlyMouseDownOnElement");
 

@@ -41,8 +41,8 @@ internal sealed class UixHotbarHud : IDisposable
     private const float PopupZ = 60f;
     private const float TooltipZ = 300f;
 
-    /// <summary>Unscaled maximum width of the item-name popup text (vanilla: 400).</summary>
-    private const float PopupMaxWidth = 400f;
+    /// <summary>Unscaled maximum width of the item-name popup text (vanilla: 400; playground <c>HOTBAR_LAYOUT.popupMaxWidth</c>).</summary>
+    private const float PopupMaxWidth = UixHotbarLayout.PopupMaxWidth;
 
     private static readonly FieldInfo? ScissorField = AccessTools.Field(typeof(GuiElementItemSlotGridBase), "scissorBounds");
     private static readonly FieldInfo? DistributeField = AccessTools.Field(typeof(GuiElementItemSlotGridBase),

@@ -257,7 +257,7 @@ function menuColumn(active) {
   const sc = lastTheme ? I.mainMenuScreenColors(lastTheme) : { barFill: '#222', barBorder: '#444', barText: '#ccc' };
   const buttons = MENU_BUTTONS.map(([label, key], i) => `<div class="uix-mainmenu__btn" style="${px(lay.buttons[i])};--mm-s:1">`
     + ornateBtn(label, { palette: 'adventure', size: 'md', cls: key === active ? 'is-active' : '', attrs: `data-uix-style="button.ornate.adventure" data-bmp-ctx="Main menu: ${label}"` }) + '</div>').join('');
-  return buttons + `<div class="uix-mainmenu__bar" data-uix-style="mainmenu.bar" style="${px(lay.bar)};font-size:13px;padding:0 12px;gap:12px;background:${sc.barFill};border-top:1px solid ${sc.barBorder};color:${sc.barText}">`
+  return buttons + `<div class="uix-mainmenu__bar" data-uix-style="mainmenu.bar" style="${px(lay.bar)};${I.mainMenuBarStyle(1, sc)}">`
     + '<span class="uix-mainmenu__account">Logged in as <b>Tobias</b></span><span class="uix-mainmenu__quote"></span><span class="uix-mainmenu__version">v1.22.7</span></div>';
 }
 

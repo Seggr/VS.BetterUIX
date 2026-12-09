@@ -35,8 +35,8 @@ internal sealed record WorldsTab(WorldsGlyph Glyph, string Label, string Count);
 /// </summary>
 internal sealed class WorldsShellElement : UixElement
 {
-    private const float TabGlyphSize = 16f;
-    private const float TabInnerGap = 8f;
+    private const float TabGlyphSize = UixWorldsWindowLayout.TabGlyphSize;
+    private const float TabInnerGap = UixWorldsWindowLayout.TabInnerGap;
 
     private readonly WorldsGlyphCache glyphs;
     private readonly UixTextTexture title;
@@ -305,9 +305,9 @@ internal sealed record WorldsDetailModel(string Name, bool NeedsPassword, string
 /// </summary>
 internal sealed class WorldsDetailElement : UixElement
 {
-    public const float Padding = 12f;
-    public const float Gap = 10f;
-    public const float LabelGap = 4f;
+    public const float Padding = UixWorldsPublicLayout.DetailPanelPadding;
+    public const float Gap = UixWorldsPublicLayout.DetailPanelGap;
+    public const float LabelGap = UixWorldsPublicLayout.DetailPanelLabelGap;
 
     private readonly WorldsGlyphCache glyphs;
     private readonly List<(UixTextTexture Label, UixTextTexture Value, WorldsDetailLine Line)> lines = new();

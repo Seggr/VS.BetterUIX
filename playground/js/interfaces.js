@@ -185,6 +185,11 @@ export const MAIN_MENU_SCREEN = {
   creditsMinHeight: 96,
   greetingCloseSize: 20,
   greetingCloseInset: 6,
+  barFontSize: 14,
+  barAccountLineHeight: 1.15,
+  greetingFontSize: 15,
+  greetingLineHeight: 1.1,
+  greetingPadding: 20,
 };
 
 export const CREDITS_ROLL = {
@@ -3122,6 +3127,17 @@ export function mainMenuScreenColors(theme) {
     barBorder: C.toHex(C.multiplyAlpha(tok(theme, 'border'), S.barBorderAlpha)),
     barText: C.toHex(tok(theme, 'text-muted')),
   };
+}
+
+/**
+ * Inline style of the edge-to-edge bottom bar (mainmenu.bar) at GUI scale s, shared by the home mock and every menu section
+ * (PG-01: the sections drew 13 px text and a max(1, s) / 1 px top line): C# MainMenuBarElement (text BarFontSize, content inset
+ * and least gap BarPadding, top line max(1, roundHalfUp(1 x s)) = line(1, s)). sc = mainMenuScreenColors(theme). No rect.
+ */
+export function mainMenuBarStyle(s, sc) {
+  const M = MAIN_MENU_SCREEN;
+  return `font-size:${M.barFontSize * s}px;padding:0 ${M.barPadding * s}px;gap:${M.barPadding * s}px;`
+    + `background:${sc.barFill};border-top:${line(1, s)}px solid ${sc.barBorder};color:${sc.barText}`;
 }
 
 /**

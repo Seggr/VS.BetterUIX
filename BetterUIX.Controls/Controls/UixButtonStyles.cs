@@ -28,6 +28,29 @@ public static class UixButtonStyles
 {
     public static string ClassName(UixButtonVariant variant) => "button." + variant.ToString().ToLowerInvariant();
 
+    // Spacing steps of the size ramp (playground BUTTON_METRICS; controls.css .uix-btn--{size} --_h / --_px = space-base x step; PG-03).
+
+    /// <summary>Height of a small button, in spacing steps (7 = 28 at the default base).</summary>
+    public const float SmHeightStep = 7f;
+
+    /// <summary>Horizontal padding of a small button, in spacing steps.</summary>
+    public const float SmPaddingStep = 3f;
+
+    /// <summary>Height of a medium button, in spacing steps (9 = 36 at the default base).</summary>
+    public const float MdHeightStep = 9f;
+
+    /// <summary>Horizontal padding of a medium button, in spacing steps.</summary>
+    public const float MdPaddingStep = 4f;
+
+    /// <summary>Height of a large button, in spacing steps (11 = 44 at the default base).</summary>
+    public const float LgHeightStep = 11f;
+
+    /// <summary>Horizontal padding of a large button, in spacing steps.</summary>
+    public const float LgPaddingStep = 6f;
+
+    /// <summary>Icon edge = this x the size's font size, snapped to the §10.3 icon scale (<see cref="UixButton.IconSize"/>).</summary>
+    public const float IconFontRatio = 0.95f;
+
     /// <summary>Height / horizontal padding / font size / radius per size (Tailwind h-8/h-9/h-11 scale).</summary>
     public static UixButtonMetrics Metrics(UixButtonSize size, UixTheme theme)
     {
@@ -36,9 +59,9 @@ public static class UixButtonStyles
         UixFontSizes f = theme.Typography.Sizes;
         return size switch
         {
-            UixButtonSize.Sm => new UixButtonMetrics(s.Get(7), s.Get(3), f.Sm, theme.Radii.Md),
-            UixButtonSize.Md => new UixButtonMetrics(s.Get(9), s.Get(4), f.Base, theme.Radii.Md),
-            UixButtonSize.Lg => new UixButtonMetrics(s.Get(11), s.Get(6), f.Lg, theme.Radii.Lg),
+            UixButtonSize.Sm => new UixButtonMetrics(s.Get(SmHeightStep), s.Get(SmPaddingStep), f.Sm, theme.Radii.Md),
+            UixButtonSize.Md => new UixButtonMetrics(s.Get(MdHeightStep), s.Get(MdPaddingStep), f.Base, theme.Radii.Md),
+            UixButtonSize.Lg => new UixButtonMetrics(s.Get(LgHeightStep), s.Get(LgPaddingStep), f.Lg, theme.Radii.Lg),
             _ => throw new ArgumentOutOfRangeException(nameof(size), size, null),
         };
     }

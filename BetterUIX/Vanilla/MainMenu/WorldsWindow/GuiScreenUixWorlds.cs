@@ -50,8 +50,8 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
     private const string ModalComposerName = "betteruix-worlds-modal";
     private const string TipComposerName = "betteruix-worlds-tip";
     private const string GuideUrl = "https://www.vintagestory.at/multiplayer";
-    private const float TipPaddingX = 10f;
-    private const float TipPaddingY = 8f;
+    private const float TipPaddingX = UixWorldsTooltipLayout.PaddingX;
+    private const float TipPaddingY = UixWorldsTooltipLayout.PaddingY;
 
     /// <summary>
     /// Ortho depth of the hover text box. Its rich text must render ABOVE it: the menu draws with depth test LEQUAL (larger z in

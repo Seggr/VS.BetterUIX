@@ -28,10 +28,10 @@ internal static class LoadingScreenBuilder
     /// <summary>Key of the (non-drawing) window watcher element.</summary>
     private const string WatcherKey = "betteruix-loading-watcher";
 
-    /// <summary>Gap between the error icon and the disconnected title, and the icon's size (unscaled; not mirrored).</summary>
-    private const float TitleIconSize = 20f;
+    /// <summary>The disconnected title's error icon size and its gap (unscaled; playground <c>LOADING_DISCONNECTED</c>, PG-02).</summary>
+    private const float TitleIconSize = UixDisconnectedLayout.TitleIconSize;
 
-    private const float TitleIconGap = 8f;
+    private const float TitleIconGap = UixDisconnectedLayout.TitleIconGap;
 
     private static readonly Regex TraceColor = new("color\\s*=\\s*\"#bbb\"", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 

@@ -4395,7 +4395,7 @@ body[data-motion="off"] .uix-tooltip {
 .uix-mainmenu__quote { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: center; font-style: italic; }
 .uix-mainmenu__version { flex: none; }
 /* Vanilla's greeting box, translucent (mainmenu.greeting; fill / border / text inline from the theme). */
-.uix-mainmenu__greeting { line-height: 1.3; border-radius: var(--uix-radius-md); }
+.uix-mainmenu__greeting { border-radius: var(--uix-radius-md); } /* font size, line height, padding inline (MAIN_MENU_SCREEN greeting*) */
 /* The greeting close button (mainmenu.greeting.close = the shared close recipe, CO-01): a muted "x" drawn with two strokes; hover
  * raised fill + text "x"; ::after pads the hit of the 20 square to 24 (ST-03, D27). */
 .uix-mainmenu__greeting-close {

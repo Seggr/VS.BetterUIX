@@ -75,6 +75,20 @@ public static class UixBetterModsEditorLayout
     public const double ControlMinWidth = 110;
     public const double ControlMaxWidth = 320;
     public const double ListPadding = 10;
+
+    // ConfigEditor.FillRows column rules (PG-04: the playground's editorColumns repeated them as literals).
+
+    /// <summary>Least x of the control column.</summary>
+    public const double ControlMinX = 60;
+
+    /// <summary>Space between the control and the Reset button when any row can reset.</summary>
+    public const double ResetGap = 8;
+
+    /// <summary>Least width of the label column.</summary>
+    public const double LabelMinWidth = 40;
+
+    /// <summary>Space between the label column and the control.</summary>
+    public const double LabelGap = 10;
 }
 
 /// <summary><c>BM_BROWSER</c>: the geometry of BetterMods' mod DB browser (<c>GuiScreenModDbBrowser</c>, <c>ModDbBrowserLayout</c>, <c>GuiElementModRow</c>), unscaled.</summary>
@@ -109,6 +123,9 @@ public static class UixBetterModsBrowserLayout
     public const double SidebarWidth = 303;
     public const double SidebarGap = 15;
     public const double WindowMargin = 15;
+
+    /// <summary>Space after each facet unit in the wrapping top bar (ModDbBrowserLayout.AddTopBar; PG-04, was a playground literal).</summary>
+    public const double FacetGap = 14;
 }
 
 /// <summary><c>BM_TEXT</c>: BetterMods strings BetterUIX matches on (verbatim from BetterMods 1.2.x, incl. its composer names).</summary>

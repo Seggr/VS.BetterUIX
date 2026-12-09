@@ -428,6 +428,19 @@ public class InterfacesPlaygroundJsSyncTests
         AssertConstBlock("NUTRITION_BAR_STYLE", typeof(UixNutritionBarStyles), 7);
     }
 
+    /// <summary>NUTRITION_CATEGORIES (a string array) = the <see cref="UixNutritionCategory"/> names lower-cased, in enum order.</summary>
+    [Fact]
+    public void NutritionCategories_MatchUixNutritionCategoryInOrder()
+    {
+        Match m = Regex.Match(ReadInterfacesJs(), @"(?m)^export\s+const\s+NUTRITION_CATEGORIES\s*=\s*\[(?<body>[^\]]*)\]\s*;");
+        Assert.True(m.Success, $"{InterfacesJsRelativePath}: could not find 'export const NUTRITION_CATEGORIES = [ ... ];'.");
+        string[] entries = m.Groups["body"].Value.Split(',').Select(e => e.Trim()).Where(e => e.Length > 0).ToArray();
+        Assert.All(entries, e => Assert.Matches(@"^'[a-z]+'$", e));
+        string[] expected = Enum.GetNames<UixNutritionCategory>().Select(n => n.ToLowerInvariant()).ToArray();
+        Assert.Equal(5, expected.Length);
+        Assert.Equal(expected, entries.Select(Unquote).ToArray());
+    }
+
     [Fact]
     public void MainMenu_MatchesUixMainMenuLayout()
     {
@@ -437,7 +450,51 @@ public class InterfacesPlaygroundJsSyncTests
     [Fact]
     public void MainMenuScreen_MatchesUixMainMenuScreenLayout()
     {
-        AssertConstBlock("MAIN_MENU_SCREEN", typeof(UixMainMenuScreenLayout), 17);
+        AssertConstBlock("MAIN_MENU_SCREEN", typeof(UixMainMenuScreenLayout), 22);
+    }
+
+    /// <summary>The bar text keeps vanilla's detail size (§6 exception, PG-01): BarFontSize 14 == GuiStyle.DetailFontSize.</summary>
+    [Fact]
+    public void MainMenuScreen_BarFontSize_IsVanillaDetailFontSize()
+    {
+        Assert.Equal(14f, UixMainMenuScreenLayout.BarFontSize);
+        Assert.Equal((double)UixMainMenuScreenLayout.BarFontSize, (double)GuiStyle.DetailFontSize);
+        Assert.Equal("14", Entries("MAIN_MENU_SCREEN", NumberPattern).Single(e => e.Key == "barFontSize").Value);
+    }
+
+    /// <summary>The greeting padding is the box's spare width split evenly (GreetingWidth = 450 text + 2 x GreetingPadding).</summary>
+    [Fact]
+    public void MainMenuScreen_GreetingPadding_IsHalfTheSpareGreetingWidth()
+    {
+        Assert.Equal(20f, UixMainMenuScreenLayout.GreetingPadding);
+        Assert.Equal(UixMainMenuScreenLayout.GreetingWidth, 450f + 2f * UixMainMenuScreenLayout.GreetingPadding);
+    }
+
+    /// <summary>
+    /// mainMenuBarStyle (PG-01) draws the bar like C# MainMenuBarElement: text MAIN_MENU_SCREEN.barFontSize x s and a line(1, s) top
+    /// border; every playground uix-mainmenu__bar uses it and none carries the old 13 px text.
+    /// </summary>
+    [Fact]
+    public void MainMenuBarStyle_JsPort_UsesBarFontSizeAndLine_EveryBarUsesIt()
+    {
+        string body = JsFunctionBody("mainMenuBarStyle");
+        AssertJsContains("mainMenuBarStyle", body, "const M = MAIN_MENU_SCREEN;", "font-size:${M.barFontSize * s}px;", "border-top:${line(1, s)}px solid");
+        Assert.DoesNotMatch(@"\b13\s*\*\s*s\b|font-size:\s*13px", body);
+        Assert.Matches(@"(?m)^import\s*\{[^}]*\bline\b[^}]*\}\s*from\s*'\./pixel\.js'", ReadInterfacesJs());
+
+        string viewsDir = Path.Combine(FindRepoRoot(), "playground", "js", "views");
+        int bars = 0;
+        foreach (string file in Directory.EnumerateFiles(viewsDir, "*.js"))
+        {
+            foreach (string lineText in File.ReadAllLines(file).Where(l => l.Contains("class=\"uix-mainmenu__bar\"", StringComparison.Ordinal)))
+            {
+                bars++;
+                string where = $"playground/js/views/{Path.GetFileName(file)}: {lineText.Trim()}";
+                Assert.True(lineText.Contains("mainMenuBarStyle(", StringComparison.Ordinal), $"{where} does not use mainMenuBarStyle.");
+                Assert.DoesNotMatch(@"\b13\s*\*\s*s\b|font-size:\s*13px", lineText);
+            }
+        }
+        Assert.True(bars >= 5, $"Only {bars} uix-mainmenu__bar elements found in playground/js/views; the scan is blind.");
     }
 
     /// <summary>
@@ -781,9 +838,10 @@ public class InterfacesPlaygroundJsSyncTests
             "CREATIVE_INVENTORY", "CREATIVE_TOOLS", "JSON_DIALOG", "SPAWNER", "VANILLA_CONTROLS",
             "CHARACTER_ENVIRONMENT", "NUTRITION_BAR", "NUTRITION_BAR_STYLE", "MAIN_MENU", "MAIN_MENU_SCREEN", "CREDITS_ROLL",
             "MAIN_MENU_STYLE", "CLOSE_BUTTON",
+            "NUTRITION_CATEGORIES", // array, synced by NutritionCategories_MatchUixNutritionCategoryInOrder
         };
-        string[] blocks = Regex.Matches(ReadInterfacesJs(), @"(?m)^export\s+const\s+(?<name>[A-Z][A-Z0-9_]*)\s*=\s*\{")
-            .Select(m => m.Groups["name"].Value).ToArray();
+        // PG-04: every exported UPPER_CASE constant (objects, arrays, scalars), not only '= {' blocks.
+        string[] blocks = MainMenuPlaygroundJsSyncTests.ExportedBlockNames(ReadInterfacesJs());
         string[] unsynced = blocks.Except(synced).ToArray();
         string[] missing = synced.Except(blocks).ToArray();
         Assert.True(unsynced.Length == 0 && missing.Length == 0,

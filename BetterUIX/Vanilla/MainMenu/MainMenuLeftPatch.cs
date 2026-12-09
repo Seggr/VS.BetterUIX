@@ -435,11 +435,11 @@ internal static class MainMenuLeftPatch
         IsLive = true;
     }
 
-    /// <summary>Unscaled font size of the account text in the bar.</summary>
-    private const float LoginFontSize = 14f;
+    /// <summary>Unscaled font size of the account text in the bar (playground <c>MAIN_MENU_SCREEN.barFontSize</c>, PG-01).</summary>
+    private const float LoginFontSize = UixMainMenuScreenLayout.BarFontSize;
 
-    /// <summary>Line height multiplier of vanilla's login VTML (<c>lineHeight="1.15"</c>).</summary>
-    private const float LoginLineHeight = 1.15f;
+    /// <summary>Line height multiplier of vanilla's login VTML (<c>lineHeight="1.15"</c>; <c>MAIN_MENU_SCREEN.barAccountLineHeight</c>).</summary>
+    private const float LoginLineHeight = UixMainMenuScreenLayout.BarAccountLineHeight;
 
     private const string Separator = "&nbsp;&nbsp;\u00B7&nbsp;&nbsp;";
 
