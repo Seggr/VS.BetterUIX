@@ -178,6 +178,7 @@ export const VANILLA_UI_SWITCHES = {
   replaceMainMenuWorldEdit: true,
   quickReturnHome: true,
   showHomeLayerBehindScreens: true,
+  replaceMainMenuConfirm: true,
   replaceMainMenuMessage: true,
   replaceMainMenuModDownloads: true,
   replaceMainMenuLoginUpdate: true,

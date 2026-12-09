@@ -47,9 +47,9 @@ internal static class VanillaUiConfig
                 + "creative tool dialogs={23}, Escape to popups={24}, JSON dialogs={25}, nutrition bar={26}, environment in character window={27}, "
                 + "main menu={28}, main menu worlds={29}, main menu settings={30}, BetterMods screen restyle={31}, "
                 + "loading screens restyle={32}, pause menu restyle={33}, customize playstyle as dialog={34}, movie credits={35}, "
-                + "main menu world edit={36}, quick return home={37}, home layer behind screens={38}, main menu message={39}, "
-                + "mod downloads={40}, login and update screens={41}, server dashboard={42}, developer log restyle={43}; "
-                + "hotbar-incompatible mods: [{44}]",
+                + "main menu world edit={36}, quick return home={37}, home layer behind screens={38}, main menu confirm={39}, "
+                + "main menu message={40}, mod downloads={41}, login and update screens={42}, server dashboard={43}, "
+                + "developer log restyle={44}; hotbar-incompatible mods: [{45}]",
                 c.ReplaceContainerDialog, c.ReplaceHotbar, c.ReplaceWaypointDialogs, c.ReplaceWorldMapFrame, c.ReplaceTitleBarMovableMenu,
                 c.ReplaceMachineDialogs, c.ReplaceSelectorDialogs, c.ReplaceInventoryDialog, c.ReplaceCharacterDialog, c.ReplaceDeathScreen,
                 c.ReplaceCharacterStatsPanel, c.ReplaceSettingsWindow, c.ReplaceTextInputDialogs, c.ReplaceBookDialogs, c.ReplaceJournalDialog,
@@ -58,8 +58,8 @@ internal static class VanillaUiConfig
                 c.RouteEscapeToPopups, c.ReplaceJsonDialogs, c.ShowNutritionBar, c.MergeEnvironmentPanel, c.ReplaceMainMenu,
                 c.ReplaceMainMenuWorlds, c.ReplaceMainMenuSettings, c.RestyleBetterModsScreen, c.RestyleLoadingScreens,
                 c.RestylePauseMenu, c.CustomizePlaystyleAsDialog, c.ShowMovieCredits, c.ReplaceMainMenuWorldEdit, c.QuickReturnHome,
-                c.ShowHomeLayerBehindScreens, c.ReplaceMainMenuMessage, c.ReplaceMainMenuModDownloads, c.ReplaceMainMenuLoginUpdate,
-                c.ReplaceMainMenuServerDashboard, c.RestyleMainMenuDevLog, string.Join(", ", c.HotbarIncompatibleMods));
+                c.ShowHomeLayerBehindScreens, c.ReplaceMainMenuConfirm, c.ReplaceMainMenuMessage, c.ReplaceMainMenuModDownloads,
+                c.ReplaceMainMenuLoginUpdate, c.ReplaceMainMenuServerDashboard, c.RestyleMainMenuDevLog, string.Join(", ", c.HotbarIncompatibleMods));
             logger.Notification("[BetterUIX] Vanilla UI global restyle: scrollbars={0}, slot tints={1}, insets={2}, switches={3}, "
                 + "dialog backgrounds={4}, game overlays={5}, stat bars={6}, item tooltips={7}, key hints={8}, "
                 + "hide vanilla focus overlay={9}, block info HUD={10}, tutorial HUD={11}, boss bar label={12}, dev tool dialogs={13}, "

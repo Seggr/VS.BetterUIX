@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using BetterUIX.Controls.Theme;
 using BetterUIX.Controls.Vanilla;
+using BetterUIX.Vanilla.MainMenu.ConfirmScreen;
 using BetterUIX.Vanilla.MainMenu.LoadingScreens;
 using BetterUIX.Vanilla.MainMenu.LoginScreens;
 using BetterUIX.Vanilla.MainMenu.ModsScreen;
@@ -74,6 +75,9 @@ internal static class MainMenuHost
         // Draws only while the sidebar patch below is live (MainMenuLeftPatch.IsLive); its own failure isolation.
         new(MainMenuHomeLayerFeature.Name, UixVanillaUiConfigJson.ShowHomeLayerBehindScreensKey, c => c.ShowHomeLayerBehindScreens,
             MainMenuHomeLayerFeature.Apply, MainMenuHomeLayerFeature.Reset),
+        // Run 2 item m1: vanilla's confirmation screen as a themed modal card (falls back to the vanilla instance it wraps).
+        new(MainMenuConfirmFeature.Name, UixVanillaUiConfigJson.ReplaceMainMenuConfirmKey, c => c.ReplaceMainMenuConfirm,
+            MainMenuConfirmFeature.Apply, MainMenuConfirmFeature.Reset),
         // Vanilla's message screen (GuiScreenMessage) as a themed card on top of the home layer.
         new(MainMenuMessageFeature.Name, UixVanillaUiConfigJson.ReplaceMainMenuMessageKey, c => c.ReplaceMainMenuMessage,
             MainMenuMessageFeature.Apply, MainMenuMessageFeature.Reset),

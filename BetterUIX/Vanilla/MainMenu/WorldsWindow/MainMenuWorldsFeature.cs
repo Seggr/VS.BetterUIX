@@ -36,6 +36,8 @@ internal static class MainMenuWorldsFeature
         "Vintagestory.Client.GuiScreenSingleplayerNewWorld",
         "Vintagestory.Client.GuiScreenWorldCustomize",
         "Vintagestory.Client.GuiScreenConfirmAction",
+        // The themed confirmation (MainMenuConfirmFeature) shows in place of GuiScreenConfirmAction.
+        typeof(ConfirmScreen.GuiScreenUixConfirm).FullName!,
     };
 
     private static AccessTools.FieldRef<ScreenManager, GuiScreen>? currentScreen;
