@@ -389,8 +389,8 @@ public class UixColorPicker : UixElement
             float radius = theme.Radii.Sm * scale * grow;
             if (i == pressedSwatch)
             {
-                // aria-pressed: a 2px text-coloured outline 1px outside.
-                float o = UixPixel.RoundHalfUp(1f * scale) + UixPixel.Line(2f, scale);
+                // aria-pressed: a text-coloured outline (SwatchPressedWidth) SwatchPressedGap outside.
+                float o = UixPixel.RoundHalfUp(UixDataMetrics.SwatchPressedGap * scale) + UixPixel.Line(UixDataMetrics.SwatchPressedWidth, scale);
                 runtime.Shapes.Draw(new UixShapeStyle
                 {
                     Rect = UixPixel.Snap(scaled, grow).Inflate(o),
@@ -398,7 +398,7 @@ public class UixColorPicker : UixElement
                     FillFrom = UixColor.Transparent,
                     FillTo = UixColor.Transparent,
                     BorderColor = theme.Colors.Text,
-                    BorderWidth = UixPixel.Line(2f, scale),
+                    BorderWidth = UixPixel.Line(UixDataMetrics.SwatchPressedWidth, scale),
                     Opacity = opacity,
                 }, ZDepth);
             }
@@ -450,7 +450,7 @@ public class UixColorPicker : UixElement
         UixTheme theme = runtime.Theme;
         float scale = GuiScale;
         float size = UixDataMetrics.PickerHandleSize * scale;
-        float hair = UixPixel.Line(1f, scale);
+        float hair = UixPixel.Line(UixDataMetrics.PickerHandleRing, scale);
         var inner = new UixRect(cx - size * 0.5f, cy - size * 0.5f, size, size);
         UixRect ring = UixPixel.Snap(inner).Inflate(hair);
         runtime.Shapes.Draw(new UixShapeStyle

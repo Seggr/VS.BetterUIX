@@ -167,7 +167,7 @@ internal static class LoadingScreenBuilder
             titleRect = new UixRect(titleRect.X + 2f * shift, titleRect.Y, Math.Max(0f, titleRect.Width - 2f * shift), titleRect.Height);
         }
         // The reason sits inside the clip: relative to the clip box (origin 0, 0), scrolled by a negative fixedY.
-        var reasonBounds = new UixRect(0f, 0f, reasonArea.Width, Math.Max(reasonArea.Height, reasonHeight * s + 1f));
+        var reasonBounds = new UixRect(0f, 0f, reasonArea.Width, Math.Max(reasonArea.Height, reasonHeight * s + UixDisconnectedLayout.ReasonSlackPx));
         GuiElementRichtext? reasonText = null;
         var scrollbarRect = new UixRect(r.Scrollbar.X, reasonArea.Y, r.Scrollbar.Width, reasonArea.Height);
         var scrollbar = new LoadingScrollbar(api, value =>

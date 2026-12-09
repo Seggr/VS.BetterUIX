@@ -56,6 +56,12 @@ public class UixHotkeyInput : UixElement
     /// <summary>Key cap bottom edge (the key-cap look, unscaled).</summary>
     public const float CapEdge = 2f;
 
+    /// <summary>Vertical room a key cap leaves free in a field lower than <see cref="CapHeight"/> (unscaled, both sides together).</summary>
+    public const float CapClearanceY = 6f;
+
+    /// <summary>Diameter of the conflict / error state dot at the field's right edge (unscaled).</summary>
+    public const float StateDotSize = 6f;
+
     private readonly UixHotkeyCaptureLogic logic = new();
     private readonly List<UixTextTexture> caps = new();
     private readonly UixTextTexture prompt;
@@ -417,7 +423,7 @@ public class UixHotkeyInput : UixElement
         }
         else
         {
-            float capH = Math.Min(CapHeight * scale, rect.Height - 6f * scale);
+            float capH = Math.Min(CapHeight * scale, rect.Height - CapClearanceY * scale);
             float right = rect.Right - PaddingX * scale;
             float start = x;
             // TY-06: caps that do not fit are never dropped silently: the ones that fit, then a muted ellipsis, and the whole
@@ -459,7 +465,7 @@ public class UixHotkeyInput : UixElement
         // State dot at the right edge (conflict / error).
         if (!capturing && InputState is UixHotkeyInputState.Conflict or UixHotkeyInputState.Error)
         {
-            float d = 6f * scale;
+            float d = StateDotSize * scale;
             UixColor dot = InputState == UixHotkeyInputState.Error ? c.Danger : c.Warning;
             runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(rect.Right - PaddingX * scale - d, cy - d * 0.5f, d, d), dot, d * 0.5f)
                 with { Opacity = visual.Opacity }, ZDepth);

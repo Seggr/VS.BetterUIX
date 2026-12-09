@@ -71,6 +71,45 @@ export const WORLDEDIT_LAYOUT = {
    */
   playstyleLabelHeight: 30,
   playstyleLabelGap: 3,
+  /** Lock glyph (size, centre from its lead), the lead a locked row keeps, the header context's lock step, the lock line's min height. */
+  lockGlyphSize: 12,
+  lockGlyphCenterX: 6,
+  lockLead: 18,
+  contextLockLead: 16,
+  lockMinLineHeight: 14,
+  /** Text element: text-to-aside gap, aside end margin, bottom-aligned text inset. */
+  asideGap: 10,
+  asideEndMargin: 2,
+  textBottomInset: 4,
+  /** Facts well: column gap, label-to-value room, value-to-copy gap, leading glyph size and column. */
+  factsColumnGap: 20,
+  factsLabelGap: 8,
+  factsCopyGap: 6,
+  factsGlyphSize: 14,
+  factsGlyphWidth: 20,
+  /** Playstyle card: icon-to-text gap, min text width, glyph size, title-to-description gap, description bottom inset. */
+  cardTextGap: 12,
+  cardMinTextWidth: 10,
+  cardGlyphSize: 18,
+  cardTitleGap: 4,
+  cardDescriptionBottomInset: 6,
+  /** Modify World: gap below the notice; the maintenance control column's extra width over the row action button. */
+  noticeGap: 8,
+  rowActionColumnExtra: 30,
+  /** Modify World of a corrupt save: the centred icon / title / body stack. */
+  corruptTextMaxWidth: 420,
+  corruptSideMargin: 20,
+  corruptMinTop: 10,
+  corruptLift: 70,
+  corruptGlyphSize: 22,
+  corruptIconGap: 12,
+  corruptTitleGap: 6,
+  /** Form rows: min field width; field-to-icon-button gap. */
+  fieldMinWidth: 60,
+  fieldButtonGap: 8,
+  /** Create New World: the playstyle hover text's gap to the card and its clearance from the screen edges. */
+  tipGap: 8,
+  tipEdgeMargin: 4,
 };
 
 /** Footer button widths. Left = utilities (collapse to icon buttons when they do not fit); right = secondary + primary. */

@@ -38,6 +38,18 @@ public static class UixOrnateButtonStyles
     /// <summary>Active darkens the panel like CSS <c>filter: brightness(0.82)</c>.</summary>
     public const float ActiveBrightness = 0.82f;
 
+    /// <summary>Bar height of the Sm ornate button (<see cref="Metrics"/>; approved art, STYLE-GUIDE 7.1 allow-list).</summary>
+    public const float SmHeight = 33f;
+
+    /// <summary>
+    /// Bar height of the Md ornate button (<see cref="Metrics"/>): the shared main-menu / loading / pause button height (STYLE-GUIDE 9.4:
+    /// reference the metric, never the literal).
+    /// </summary>
+    public const float MdHeight = 44f;
+
+    /// <summary>Bar height of the Lg ornate button (<see cref="Metrics"/>; approved art, STYLE-GUIDE 7.1 allow-list).</summary>
+    public const float LgHeight = 55f;
+
     public static string ClassName(UixOrnatePalette palette)
     {
         ArgumentNullException.ThrowIfNull(palette);
@@ -53,9 +65,9 @@ public static class UixOrnateButtonStyles
     /// </summary>
     public static UixOrnateButtonMetrics Metrics(UixButtonSize size) => size switch
     {
-        UixButtonSize.Sm => new UixOrnateButtonMetrics(33, 180, 24, 13, 2f, 7f, 3.25f, 1f, 8f),
-        UixButtonSize.Md => new UixOrnateButtonMetrics(44, 240, 30, 17, 2.25f, 10f, 4.25f, 1.25f, 10f),
-        UixButtonSize.Lg => new UixOrnateButtonMetrics(55, 300, 36, 21, 2.75f, 12f, 5.25f, 1.5f, 12f),
+        UixButtonSize.Sm => new UixOrnateButtonMetrics(SmHeight, 180, 24, 13, 2f, 7f, 3.25f, 1f, 8f),
+        UixButtonSize.Md => new UixOrnateButtonMetrics(MdHeight, 240, 30, 17, 2.25f, 10f, 4.25f, 1.25f, 10f),
+        UixButtonSize.Lg => new UixOrnateButtonMetrics(LgHeight, 300, 36, 21, 2.75f, 12f, 5.25f, 1.5f, 12f),
         _ => throw new ArgumentOutOfRangeException(nameof(size), size, null),
     };
 

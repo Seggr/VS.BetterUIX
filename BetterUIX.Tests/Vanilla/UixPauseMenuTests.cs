@@ -51,6 +51,12 @@ public class UixPauseMenuLayoutTests
     }
 
     [Fact]
+    public void ButtonHeight_IsOrnateMdHeight()
+    {
+        Assert.Equal(BetterUIX.Controls.Controls.UixOrnateButtonStyles.MdHeight, UixPauseMenuLayout.ButtonHeight);
+    }
+
+    [Fact]
     public void Rects_HaveNoLogo() => Assert.Null(typeof(UixPauseMenuRects).GetProperty("Logo"));
 
     // ---------- GroupBreaks ----------

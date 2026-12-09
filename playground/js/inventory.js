@@ -101,6 +101,7 @@ export const HOTBAR_PANEL = {
 export const CHOICE_GRID = {
   glyphInset: 3,
   ringOffset: 2,
+  ringWidth: 2,
   swatchHoverGrow: 0.08,
 };
 

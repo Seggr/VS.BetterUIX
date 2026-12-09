@@ -159,7 +159,7 @@ internal static class UixSettingsPanel
         var shown = new List<UixSettingRow>();
         if (entries.Count == 0 && searching)
         {
-            composer.AddUixLabel(string.Format(state.NoResultsText, state.Query.Trim()), ElementBounds.Fixed(baseX, baseY + 8, rowsWidth, 0),
+            composer.AddUixLabel(string.Format(state.NoResultsText, state.Query.Trim()), ElementBounds.Fixed(baseX, baseY + UixSettingsWindowLayout.NoResultsTop, rowsWidth, 0),
                 UixTextSize.Sm, tone: UixLabelTone.Muted);
         }
         for (int i = 0; i < entries.Count; i++)
@@ -172,7 +172,7 @@ internal static class UixSettingsPanel
             (string? header, UixSettingRow? row) = entries[i];
             if (header is not null)
             {
-                composer.AddUixLabel(header, ElementBounds.Fixed(baseX + geo.Text.X, baseY + geo.Text.Y + 4, geo.Text.Width, 0), UixTextSize.Sm,
+                composer.AddUixLabel(header, ElementBounds.Fixed(baseX + geo.Text.X, baseY + geo.Text.Y + UixSettingsWindowLayout.HeaderTextOffsetY, geo.Text.Width, 0), UixTextSize.Sm,
                     theme.Typography.HeadingWeight, UixLabelTone.Muted);
                 continue;
             }

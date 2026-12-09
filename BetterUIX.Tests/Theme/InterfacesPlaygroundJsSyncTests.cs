@@ -294,41 +294,11 @@ public class InterfacesPlaygroundJsSyncTests
         Assert.Contains(".uix-iface-hud-bar", ReadRepoFile("playground", "css", "controls.css"));
     }
 
-    /// <summary>
-    /// <c>const float Name = value;</c> declarations of <paramref name="className"/> in a mod source file. The mod
-    /// assembly (game-only references) is not loaded by the tests, so its consts are read from the C# source.
-    /// </summary>
-    private static Dictionary<string, string> SourceConsts(string relativePath, string className)
-    {
-        string source = ReadRepoFile(relativePath.Split('/'));
-        Match cls = Regex.Match(source, @"(?m)^[^\n]*\bclass\s+" + Regex.Escape(className) + @"\b[^\n]*\n\{(?<body>.*?)\n\}", RegexOptions.Singleline);
-        Assert.True(cls.Success, $"{relativePath}: could not find 'class {className}' (needed for the RESIZE_GRIP sync).");
-        var result = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (Match m in Regex.Matches(cls.Groups["body"].Value, @"\bconst\s+(?<type>\w+)\s+(?<name>\w+)\s*=\s*(?<value>[^;]+);"))
-        {
-            string value = m.Groups["value"].Value.Trim();
-            Match literal = Regex.Match(value, @"^(?<n>" + NumberPattern + @")[fFdD]?$");
-            Assert.True(literal.Success,
-                $"{relativePath}: {className}.{m.Groups["name"].Value} = '{value}' is not a plain numeric literal; the sync test cannot read it.");
-            result.Add(m.Groups["name"].Value, literal.Groups["n"].Value);
-        }
-        return result;
-    }
-
+    /// <summary>RESIZE_GRIP mirrors <see cref="UixResizeGripLayout"/> (the dots of the mod's <c>UixResizeGrip</c>).</summary>
     [Fact]
-    public void ResizeGrip_MatchesUixResizeGripSourceConsts()
+    public void ResizeGrip_MatchesUixResizeGripLayout()
     {
-        const string path = "BetterUIX/Vanilla/SlotGridWindow.cs";
-        Dictionary<string, string> cs = SourceConsts(path, "UixResizeGrip");
-        Assert.True(cs.Count == 2, $"{path}: UixResizeGrip has {cs.Count} consts [{string.Join(", ", cs.Keys)}], the sync table lists 2 (DotSize, DotStep).");
-        List<KeyValuePair<string, string>> js = Entries("RESIZE_GRIP", NumberPattern);
-        AssertSameKeys("RESIZE_GRIP", cs.Keys, js.Select(e => e.Key), "the consts of BetterUIX.Vanilla.UixResizeGrip");
-        foreach ((string key, string raw) in js)
-        {
-            string expected = cs[Pascal(key)];
-            Assert.True(float.Parse(raw, CultureInfo.InvariantCulture) == float.Parse(expected, CultureInfo.InvariantCulture),
-                $"{InterfacesJsRelativePath}: RESIZE_GRIP.{key} = {raw} but UixResizeGrip.{Pascal(key)} = {expected} ({path}).");
-        }
+        AssertConstBlock("RESIZE_GRIP", typeof(UixResizeGripLayout), 3);
     }
 
     // ---------- Replacement dialogs ----------
@@ -342,7 +312,7 @@ public class InterfacesPlaygroundJsSyncTests
     [Fact]
     public void MachineDialog_MatchesUixMachineDialogLayout()
     {
-        AssertConstBlock("MACHINE_DIALOG", typeof(UixMachineDialogLayout), 25);
+        AssertConstBlock("MACHINE_DIALOG", typeof(UixMachineDialogLayout), 40);
     }
 
     [Fact]
@@ -443,7 +413,7 @@ public class InterfacesPlaygroundJsSyncTests
     [Fact]
     public void MainMenuScreen_MatchesUixMainMenuScreenLayout()
     {
-        AssertConstBlock("MAIN_MENU_SCREEN", typeof(UixMainMenuScreenLayout), 17);
+        AssertConstBlock("MAIN_MENU_SCREEN", typeof(UixMainMenuScreenLayout), 18);
     }
 
     /// <summary>
@@ -572,10 +542,10 @@ public class InterfacesPlaygroundJsSyncTests
         Match between = Regex.Match(ReadInterfacesJs(), @"(?ms)^function\s+progressBetween\s*\(rowTop\)\s*\{(?<body>.*?)^\}");
         Assert.True(between.Success, $"{InterfacesJsRelativePath}: function progressBetween(rowTop) not found.");
         AssertJsContains("progressBetween", Regex.Replace(between.Groups["body"].Value, @"\s+", " ").Trim(),
-            "rect(M.padding + M.progressLeft, M.padding + rowTop + centerUnscaled(M.pitch - 3, M.progressHeight), M.progressRight - M.progressLeft, M.progressHeight)");
+            "rect(M.padding + M.progressLeft, M.padding + rowTop + centerUnscaled(M.slotSize, M.progressHeight), M.progressRight - M.progressLeft, M.progressHeight)");
 
         AssertJsContains("firepitLayout", JsFunctionBody("firepitLayout"),
-            "fuelTemperature: rect(M.padding + M.progressLeft, fuel.y + centerUnscaled(M.pitch - 3, 20), 90, 20),");
+            "fuelTemperature: rect(M.padding + M.progressLeft, fuel.y + centerUnscaled(M.slotSize, M.temperatureHeight), M.fuelTemperatureWidth, M.temperatureHeight),");
 
         AssertJsContains("progressArrow", JsFunctionBody("progressArrow"),
             "const head = Math.min(Math.min(h, M.arrowHeadSize), w);",
@@ -671,13 +641,13 @@ public class InterfacesPlaygroundJsSyncTests
     [Fact]
     public void SettingsWindow_MatchesUixSettingsWindowLayout()
     {
-        AssertConstBlock("SETTINGS_WINDOW", typeof(UixSettingsWindowLayout), 20);
+        AssertConstBlock("SETTINGS_WINDOW", typeof(UixSettingsWindowLayout), 22);
     }
 
     [Fact]
     public void HotkeyInput_MatchesUixHotkeyInput()
     {
-        AssertConstBlock("HOTKEY_INPUT", typeof(UixHotkeyInput), 6);
+        AssertConstBlock("HOTKEY_INPUT", typeof(UixHotkeyInput), 8);
     }
 
     [Fact]

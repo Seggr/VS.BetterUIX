@@ -207,12 +207,12 @@ function flameGaugeHtml(r, period) {
 const inset = (r) => `<div class="uix-iface-inset" style="${px(r)}"></div>`;
 
 function grip(g) {
-  const { dotSize, dotStep } = I.RESIZE_GRIP;
+  const { dotSize, dotStep, dotRows } = I.RESIZE_GRIP;
   const r = g.grip.x + g.grip.w;
   const b = g.grip.y + g.grip.h;
   const dots = [];
-  for (let a = 0; a < 3; a++) {
-    for (let c = 0; a + c < 3; c++) dots.push(`<i class="uix-iface-grip" data-uix-style="window.grip" style="left:${r - dotSize - a * dotStep}px;top:${b - dotSize - c * dotStep}px;width:${dotSize}px;height:${dotSize}px"></i>`);
+  for (let a = 0; a < dotRows; a++) {
+    for (let c = 0; a + c < dotRows; c++) dots.push(`<i class="uix-iface-grip" data-uix-style="window.grip" style="left:${r - dotSize - a * dotStep}px;top:${b - dotSize - c * dotStep}px;width:${dotSize}px;height:${dotSize}px"></i>`);
   }
   return dots.join('');
 }
@@ -1753,7 +1753,7 @@ function mainMenuMock(theme) {
         + `<span class="uix-hit" aria-hidden="true" style="inset:${-Math.max(0, (I.CLOSE_BUTTON.minHit * s - lay.greetingClose.w) / 2)}px"></span></button>`
       : '';
     const greeting = lay.greeting.w > 0 && !mmGreetingDismissed
-      ? `<div class="uix-mainmenu__greeting" data-uix-style="mainmenu.greeting" style="${px(lay.greeting)};font-size:${14 * s}px;padding:${20 * s}px;`
+      ? `<div class="uix-mainmenu__greeting" data-uix-style="mainmenu.greeting" style="${px(lay.greeting)};font-size:${14 * s}px;padding:${I.MAIN_MENU_SCREEN.greetingPadding * s}px;`
         + `background:${screenColors.greetingFill};border:${pxLine(1, s)}px solid ${screenColors.greetingBorder};color:${screenColors.greetingText}">`
         + `<b>Welcome, fellow player!</b><br>Vanilla greeting box (game lang entry mainmenu-greeting, translucent over the logo): forum, Discord and issue tracker links.${close}</div>`
       : '';

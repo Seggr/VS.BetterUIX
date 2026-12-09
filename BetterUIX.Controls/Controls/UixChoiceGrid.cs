@@ -32,6 +32,9 @@ public class UixChoiceGrid : UixElement
     /// <summary>Unscaled gap between a swatch and its selection ring.</summary>
     public const float RingOffset = 2f;
 
+    /// <summary>Unscaled width of a swatch's selection ring.</summary>
+    public const float RingWidth = 2f;
+
     /// <summary>Swatch growth at full hover.</summary>
     public const float SwatchHoverGrow = 0.08f;
 
@@ -352,7 +355,7 @@ public class UixChoiceGrid : UixElement
     {
         if (chosen > 0.001f)
         {
-            float d = UixPixel.RoundHalfUp(RingOffset * scale) + UixPixel.Line(2f, scale);
+            float d = UixPixel.RoundHalfUp(RingOffset * scale) + UixPixel.Line(RingWidth, scale);
             var ring = UixPixel.Snap(r).Inflate(d);
             runtime.Shapes.Draw(new UixShapeStyle
             {
@@ -361,7 +364,7 @@ public class UixChoiceGrid : UixElement
                 FillFrom = UixColor.Transparent,
                 FillTo = UixColor.Transparent,
                 BorderColor = c.Text.MultiplyAlpha(chosen),
-                BorderWidth = UixPixel.Line(2f, scale),
+                BorderWidth = UixPixel.Line(RingWidth, scale),
                 Opacity = opacity,
             }, ZDepth);
         }

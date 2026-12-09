@@ -607,6 +607,12 @@ public static class UixSettingsWindowLayout
     /// <summary>Select / hotkey field width (right-aligned in the control column).</summary>
     public const float FieldWidth = 220f;
 
+    /// <summary>A section header's label sits this far below its text rect's top (the header line's text baseline nudge).</summary>
+    public const float HeaderTextOffsetY = 4f;
+
+    /// <summary>The "no settings match" note sits this far below the top of the rows area.</summary>
+    public const float NoResultsTop = 8f;
+
     /// <summary>The window size for a screen of <paramref name="screenWidth"/> x <paramref name="screenHeight"/> (unscaled).</summary>
     public static (float Width, float Height) Size(float screenWidth, float screenHeight)
     {

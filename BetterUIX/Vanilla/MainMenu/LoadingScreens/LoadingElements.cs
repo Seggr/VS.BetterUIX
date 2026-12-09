@@ -510,7 +510,8 @@ internal sealed class LoadingText : GuiElementDynamicText
             int count = Math.Max(1, parts.Length);
             if (line.Tone == UixLoadingLogTone.Error)
             {
-                LoadingDraw.FillRounded(ctx, 0.0, y + 1.0, w, count * lineHeight - 2.0, errorRadius, errorFill);
+                double inset = UixLoadingScreenLayout.ErrorLineInset;
+                LoadingDraw.FillRounded(ctx, 0.0, y + inset, w, count * lineHeight - 2.0 * inset, errorRadius, errorFill);
             }
             for (int i = 0; i < parts.Length; i++)
             {
@@ -537,7 +538,7 @@ internal sealed class LoadingText : GuiElementDynamicText
         TextLine[] lines = current.Length == 0 ? Array.Empty<TextLine>() : textUtil.Lineize(ctx, current, w, Font.LineHeightMultiplier);
         float scale = LoadingDraw.Scale;
         double icon = IsError ? MessageIconSize * scale : 0.0;
-        double gap = IsError ? 0.6 * Font.UnscaledFontsize * scale : 0.0;
+        double gap = IsError ? UixLoadingScreenLayout.MessageIconGapEm * Font.UnscaledFontsize * scale : 0.0;
         double total = lines.Length * lineHeight + icon + gap;
         double y = Math.Max(0.0, (h - total) / 2.0);
         if (IsError)

@@ -120,7 +120,7 @@ internal abstract class WorldEditView
         float scale = MainMenuUi.GuiScale;
         int screenW = Manager.GamePlatform.WindowSize.Width;
         int screenH = Manager.GamePlatform.WindowSize.Height;
-        float sidebar = MainMenuLeftPatch.SidebarWidth > 0f ? MainMenuLeftPatch.SidebarWidth : 303f * scale;
+        float sidebar = MainMenuLeftPatch.SidebarWidth > 0f ? MainMenuLeftPatch.SidebarWidth : (float)UixModsScreenLayout.MenuColumn * scale;
         float barH = MainMenuLeftPatch.IsLive ? Math.Min(screenH, UixMainMenuScreenLayout.BarHeight * scale) : 0f;
         UixRect window = UixWorldsWindowLayout.WindowRect(screenW, screenH, scale, sidebar, barH);
         WindowRect = window;
@@ -372,7 +372,7 @@ internal abstract class WorldEditView
             blocks.Add(new WorldsModalText(m.Note, new UixRect(pad, y, inner, 0f), Muted: true, Small: true));
             y += nh + gap;
         }
-        y += 4f;
+        y += UixWorldsModalLayout.FooterGap;
         float bh = UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height;
         float leftW = m.Left is { } l0 ? (float)UixButton.MeasureWidth(l0.Text, l0.Icon, UixButtonSize.Md, theme) : 0f;
         var rightWidths = new float[m.Right.Count];
@@ -576,7 +576,7 @@ internal abstract class WorldEditView
     private bool SizeChanged()
     {
         float scale = MainMenuUi.GuiScale;
-        float sidebar = MainMenuLeftPatch.SidebarWidth > 0f ? MainMenuLeftPatch.SidebarWidth : 303f * scale;
+        float sidebar = MainMenuLeftPatch.SidebarWidth > 0f ? MainMenuLeftPatch.SidebarWidth : (float)UixModsScreenLayout.MenuColumn * scale;
         return scale != composedScale || Manager.GamePlatform.WindowSize.Width != composedWidth
             || Manager.GamePlatform.WindowSize.Height != composedHeight || Math.Abs(sidebar - composedSidebar) > 0.5f;
     }

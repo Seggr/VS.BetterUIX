@@ -103,7 +103,7 @@ public static class UixLoadingScreenLayout
     public const float ButtonWidth = 240f;
 
     /// <summary>Height of the ornate button.</summary>
-    public const float ButtonHeight = 44f;
+    public const float ButtonHeight = BetterUIX.Controls.Controls.UixOrnateButtonStyles.MdHeight;
 
     /// <summary>Space between the ornate button and the logs link.</summary>
     public const float LinkGap = 4f;
@@ -116,6 +116,15 @@ public static class UixLoadingScreenLayout
 
     /// <summary>Least space between the stack's last part and the bar.</summary>
     public const float ButtonsBarGap = 16f;
+
+    /// <summary>
+    /// An error log line's tint is inset this many device pixels from the top and bottom of its line box, so stacked error lines keep a
+    /// hairline apart (playground <c>.uix-ld-line.is-error { margin: 1px ... }</c>).
+    /// </summary>
+    public const float ErrorLineInset = 1f;
+
+    /// <summary>Gap between the error icon and an error message, in ems of the message font (playground <c>.uix-ld-message { gap: 0.6em }</c>).</summary>
+    public const float MessageIconGapEm = 0.6f;
 
     /// <summary>The stack with the parts each kind shows by default (Log: status + logs link; all kinds: the ornate button).</summary>
     public static UixLoadingScreenRects Compute(float windowWidth, float windowHeight, float guiScale, UixLoadingScreenKind kind)
@@ -234,6 +243,9 @@ public static class UixDisconnectedLayout
 
     /// <summary>Vanilla's reason box height (<c>MaxHeight = 450</c>); used to measure the reason.</summary>
     public const float ReasonMaxHeight = 450f;
+
+    /// <summary>The reason's text box is this many device pixels taller than its measured height (rounding headroom inside the clip).</summary>
+    public const float ReasonSlackPx = 1f;
 
     /// <summary>
     /// The preferred panel height (unscaled) for a reason <paramref name="reasonHeight"/> high (unscaled): padding, title row, gap and

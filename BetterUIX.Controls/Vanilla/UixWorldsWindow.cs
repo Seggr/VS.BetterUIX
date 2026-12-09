@@ -219,6 +219,29 @@ public static class UixWorldsListLayout
     public const float BadgeGap = 6f;
     public const float EmptyIconSize = 44f;
 
+    /// <summary>Empty state (worlds.empty): the text block is at most this wide ...</summary>
+    public const float EmptyMaxBodyWidth = 380f;
+
+    /// <summary>... and at least this wide, keeping <see cref="EmptySideMargin"/> clear on each side of the well when it can.</summary>
+    public const float EmptyMinBodyWidth = 40f;
+
+    public const float EmptySideMargin = 20f;
+
+    /// <summary>Empty state: the centred stack never starts higher than this below the well top.</summary>
+    public const float EmptyMinTop = 8f;
+
+    /// <summary>Empty state: gap between the icon and the title, and between the title and the body text.</summary>
+    public const float EmptyStackGap = 8f;
+
+    /// <summary>Empty state: gap between the body text and the action buttons.</summary>
+    public const float EmptyActionsTopGap = 6f;
+
+    /// <summary>Empty state: gap between the action buttons and the hint line.</summary>
+    public const float EmptyHintGap = 12f;
+
+    /// <summary>Empty state: gap between two action buttons (button-to-button role, STYLE-GUIDE 7.3).</summary>
+    public const float EmptyButtonGap = UixGapRoles.ButtonRow;
+
     /// <summary>Two presses on the same row within this many milliseconds are a double-click (play / join).</summary>
     public const float DoubleClickMs = 400f;
 
@@ -404,6 +427,12 @@ public static class UixWorldsPublicLayout
     public const float DetailRatio = 0.42f;
     public const float DetailGap = 10f;
 
+    /// <summary>
+    /// The narrowest slot of the "Show" label in front of the filter chips (label plus gap: the chips start at least this far right of the
+    /// filter row; a wider translated label widens the slot, TODO-0265).
+    /// </summary>
+    public const float FilterLabelWidth = 60f;
+
     /// <summary>Vanilla GuiScreenPublicServerView: with more than <see cref="ModListThreshold"/> mods only the first this many ids are listed.</summary>
     public const int MaxListedMods = 21;
 
@@ -424,6 +453,7 @@ public sealed record UixWorldsModalFooter(UixRect Left, UixRect[] Right, float H
 /// The modal layer (scrim + dialog card; playground <c>WORLDS_MODAL</c>): server form, direct connect, confirmations. Widths are the
 /// modal presets (App. A D17, audit SP-05): forms and wide questions M (<see cref="UixModalLayout.DefaultWidth"/>), confirmations S
 /// (<see cref="UixModalLayout.SmallWidth"/>); the card is clamped on both axes to the scrim minus <see cref="UixModalLayout.ScreenMargin"/>.
+/// One card layout for the Worlds window's modals and the world edit screens' confirmations (<see cref="Card"/>, <see cref="Footer"/>).
 /// </summary>
 public static class UixWorldsModalLayout
 {
@@ -434,6 +464,18 @@ public static class UixWorldsModalLayout
     public const float RowGap = 12f;
     public const float Padding = 20f;
     public const float CopyButtonSize = 34f;
+
+    /// <summary>Gap between a field and its inline icon button (copy / show password): the button-row role (<see cref="UixGapRoles.ButtonRow"/>).</summary>
+    public const float ButtonGap = UixGapRoles.ButtonRow;
+
+    /// <summary>Height kept for the server form's error line (reserved while empty, so the buttons do not jump).</summary>
+    public const float ErrorHeight = 20f;
+
+    /// <summary>
+    /// Extra space between a confirmation's text and the footer, on top of <see cref="RowGap"/> (not the gap between footer buttons, which
+    /// is <see cref="UixModalLayout.FooterGap"/>).
+    /// </summary>
+    public const float FooterGap = 4f;
 
     /// <summary>
     /// The card rect in <paramref name="area"/>'s coordinates (the scrim): width <paramref name="preferredWidth"/> and height

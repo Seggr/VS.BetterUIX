@@ -167,6 +167,13 @@ public class UixLoadingScreenLayoutTests
         Assert.Equal(UixDisconnectedLayout.Width, r.Panel.Width);
     }
 
+    [Fact]
+    public void ButtonHeight_IsOrnateMdHeight()
+    {
+        Assert.Equal(44f, UixLoadingScreenLayout.ButtonHeight);
+        Assert.Equal(BetterUIX.Controls.Controls.UixOrnateButtonStyles.MdHeight, UixLoadingScreenLayout.ButtonHeight);
+    }
+
     [Theory]
     [InlineData(UixLoadingScreenKind.Log, true, true)]
     [InlineData(UixLoadingScreenKind.Message, false, false)]

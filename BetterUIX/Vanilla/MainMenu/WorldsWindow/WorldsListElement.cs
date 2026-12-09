@@ -62,7 +62,6 @@ internal sealed class WorldsListElement : UixElement
     private const float DetailGlyphSize = 12f;
     private const float DetailGlyphGap = 4f;
     private const float LineGap = 4f;
-    private const float EmptyMaxBodyWidth = 380f;
 
     private readonly WorldsGlyphCache glyphs;
     private readonly Dictionary<int, RowTextures> textures = new();
@@ -179,19 +178,22 @@ internal sealed class WorldsListElement : UixElement
     public static WorldsEmptyLayout EmptyLayout(WorldsEmptyState state, float listW, float listH, UixTheme theme)
     {
         float scale = GuiScale;
-        float bodyW = Math.Max(40f, Math.Min(EmptyMaxBodyWidth, listW - 40f));
+        float bodyW = Math.Max(UixWorldsListLayout.EmptyMinBodyWidth,
+            Math.Min(UixWorldsListLayout.EmptyMaxBodyWidth, listW - 2f * UixWorldsListLayout.EmptySideMargin));
         float titleH = UixTextTexture.Measure(state.Title, WorldsFonts.Title(theme), (int)(bodyW * scale)).Height / scale;
         float bodyH = string.IsNullOrEmpty(state.Body) ? 0f : UixTextTexture.Measure(state.Body, WorldsFonts.Body(theme), (int)(bodyW * scale)).Height / scale;
         float hintH = string.IsNullOrEmpty(state.Hint) ? 0f : UixTextTexture.Measure(state.Hint, WorldsFonts.Small(theme), (int)(bodyW * scale)).Height / scale;
         float buttonH = UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height;
         float icon = UixWorldsListLayout.EmptyIconSize;
-        float total = icon + 8f + titleH + 8f + bodyH + (state.ActionCount > 0 ? 6f + buttonH : 0f) + (hintH > 0f ? 12f + hintH : 0f);
-        float top = Math.Max(8f, (listH - total) / 2f);
+        float stackGap = UixWorldsListLayout.EmptyStackGap;
+        float total = icon + stackGap + titleH + stackGap + bodyH + (state.ActionCount > 0 ? UixWorldsListLayout.EmptyActionsTopGap + buttonH : 0f)
+            + (hintH > 0f ? UixWorldsListLayout.EmptyHintGap + hintH : 0f);
+        float top = Math.Max(UixWorldsListLayout.EmptyMinTop, (listH - total) / 2f);
         var iconRect = new UixRect((listW - icon) / 2f, top, icon, icon);
-        float titleTop = iconRect.Bottom + 8f;
-        float bodyTop = titleTop + titleH + 8f;
-        float actionsTop = bodyTop + bodyH + 6f;
-        float hintTop = actionsTop + (state.ActionCount > 0 ? buttonH + 12f : 0f);
+        float titleTop = iconRect.Bottom + stackGap;
+        float bodyTop = titleTop + titleH + stackGap;
+        float actionsTop = bodyTop + bodyH + UixWorldsListLayout.EmptyActionsTopGap;
+        float hintTop = actionsTop + (state.ActionCount > 0 ? buttonH + UixWorldsListLayout.EmptyHintGap : 0f);
         return new WorldsEmptyLayout(iconRect, titleTop, bodyTop, actionsTop, hintTop, bodyW);
     }
 

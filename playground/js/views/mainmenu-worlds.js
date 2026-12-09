@@ -286,8 +286,8 @@ function publicRow(e, r, selected) {
 
 function emptyHtml(iconName, title, text, actions, hint = '') {
   const L = W.WORLDS_LIST;
-  return `<div class="uix-wd-empty" data-uix-style="worlds.empty"><span class="uix-wd-empty__icon" style="width:${L.emptyIconSize}px;height:${L.emptyIconSize}px">${ico(iconName, 24)}</span>`
-    + `<b>${title}</b><p>${text}</p><span class="uix-wd-empty__actions">${actions}</span>${hint ? `<span class="uix-wd-empty__hint">${hint}</span>` : ''}</div>`;
+  return `<div class="uix-wd-empty" data-uix-style="worlds.empty" style="padding:${L.emptySideMargin}px;gap:${L.emptyStackGap}px"><span class="uix-wd-empty__icon" style="width:${L.emptyIconSize}px;height:${L.emptyIconSize}px">${ico(iconName, 24)}</span>`
+    + `<b>${title}</b><p style="max-width:${L.emptyMaxBodyWidth}px">${text}</p><span class="uix-wd-empty__actions" style="gap:${L.emptyButtonGap}px">${actions}</span>${hint ? `<span class="uix-wd-empty__hint">${hint}</span>` : ''}</div>`;
 }
 
 const clearSearchBtn = () => ibtn('Clear search', 'x', { variant: 'ghost', attrs: 'data-wd-act="clear-search"' });

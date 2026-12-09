@@ -37,6 +37,9 @@ public static class UixDataMetrics
     public const float PickerBarHeight = 14f;
     public const float PickerHandleSize = 16f;
     public const float PickerHandleBorder = 2f;
+
+    /// <summary>Dark ring just outside a picker handle's white border.</summary>
+    public const float PickerHandleRing = 1f;
     public const float PickerPreviewSize = 36f;
 
     /// <summary>Gap between the preview and the hex input (spacing step 2 at the default base).</summary>
@@ -45,6 +48,11 @@ public static class UixDataMetrics
     public const float SwatchSize = 22f;
     public const float SwatchGap = 6f;
     public const float SwatchHoverScale = 1.12f;
+
+    /// <summary>The pressed swatch (aria-pressed): a text-coloured outline <see cref="SwatchPressedWidth"/> wide, this far outside the swatch.</summary>
+    public const float SwatchPressedGap = 1f;
+
+    public const float SwatchPressedWidth = 2f;
 
     /// <summary>Checkerboard cell behind translucent colours (CSS 10px pattern = 5px cells).</summary>
     public const float CheckerCell = 5f;
