@@ -24,12 +24,14 @@ public enum UixLabelTone
 /// <summary>
 /// Themed text drawn in the interactive pass, so it can sit on top of Uix cards (static text elements are
 /// baked underneath every Uix element). Field labels, hints and captions. Wraps at the bounds' fixed width
-/// when <see cref="Wrap"/> is set; leave the fixed width / height at 0 to size from the text.
+/// when <see cref="Wrap"/> is set; leave the fixed width / height at 0 to size from the text. A single-line label (no wrap) wider than
+/// its fixed width ellipsizes and shows the full text on hover (STYLE-GUIDE §6 text fit, TY-06).
 /// Disabling a label fades it like a disabled field label (50%).
 /// </summary>
 public class UixLabel : UixElement
 {
     private readonly UixTextTexture texture;
+    private readonly UixTextTips textTips;
     private string text;
     private UixLabelTone tone;
     private bool composed;
@@ -50,6 +52,7 @@ public class UixLabel : UixElement
         Weight = weight;
         Wrap = wrap;
         texture = new UixTextTexture(capi);
+        textTips = new UixTextTips(capi);
     }
 
     public UixTextSize TextSize { get; }
@@ -140,24 +143,45 @@ public class UixLabel : UixElement
 
     private void Generate()
     {
-        int wrap = Wrap && Bounds.fixedWidth > 0 ? Math.Max(1, (int)Math.Floor(GuiElement.scaled(Bounds.fixedWidth))) : 0;
-        texture.Generate(text, Font(CurrentTheme, TextSize, Weight), wrap);
+        CairoFont font = Font(CurrentTheme, TextSize, Weight);
+        if (Wrap || !(Bounds.fixedWidth > 0))
+        {
+            int wrap = Wrap && Bounds.fixedWidth > 0 ? Math.Max(1, (int)Math.Floor(GuiElement.scaled(Bounds.fixedWidth))) : 0;
+            texture.Generate(text, font, wrap);
+            return;
+        }
+        // Single line in a fixed width: ellipsis + tooltip (UixTextFit.Label). + 0.5 device px: content-sized labels round their width
+        // up (BeforeCalcBounds), so float noise never cuts a label that fits.
+        float room = (float)GuiElement.scaled(Bounds.fixedWidth) + 0.5f;
+        texture.Generate(UixTextFit.Truncate(text, room, s => UixTextTexture.Measure(s, font).Width), font);
     }
 
     protected override void RenderElement(float deltaTime, UixVisual visual, UixRuntime runtime)
     {
-        if (texture.IsEmpty)
-        {
-            return;
-        }
-        // CL-04: the tone is the class (label / label.muted / label.danger), so exported text colours apply.
+        textTips.Clear();
         UixRect rect = LayoutRect;
-        texture.Render(rect.X, rect.Y, visual.TextColor.MultiplyAlpha(visual.Opacity), ZDepth);
+        if (!texture.IsEmpty)
+        {
+            // CL-04: the tone is the class (label / label.muted / label.danger), so exported text colours apply.
+            texture.Render(rect.X, rect.Y, visual.TextColor.MultiplyAlpha(visual.Opacity), ZDepth);
+            // TY-06: an ellipsized single-line label shows its full text on hover (hit rect = the drawn text).
+            if (!Wrap)
+            {
+                textTips.AddCut(texture, rect.X, rect.Y, text);
+            }
+        }
+        if (!Wrap)
+        {
+            int mx = api.Input.MouseX;
+            int my = api.Input.MouseY;
+            textTips.Render(runtime, mx, my, IsPointerOver(mx, my), UixSafeApi.IsLeftMouseDown(api), deltaTime);
+        }
     }
 
     public override void Dispose()
     {
         base.Dispose();
         texture.Dispose();
+        textTips.Dispose();
     }
 }

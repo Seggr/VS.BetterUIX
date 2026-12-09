@@ -165,6 +165,11 @@ internal static class WorldsTabsPatch
 
     public static void Reset()
     {
+        foreach (KeyValuePair<GuiScreen, Strip> entry in Strips)
+        {
+            entry.Value.Tips?.Dispose();
+            entry.Value.Tips = null;
+        }
         Strips.Clear();
         disabled = false;
         carryFocus = -1;
@@ -220,12 +225,29 @@ internal static class WorldsTabsPatch
             {
                 composer.Render(__0);
                 composer.PostRender(__0);
+                RenderTips(strip, __0);
             }
         }
         catch (Exception ex)
         {
             Fail(ex);
         }
+    }
+
+    /// <summary>
+    /// TY-06: an ellipsized tab label shows its full text on hover (the strip's one tooltip; hit rect = the drawn label, recorded by
+    /// <see cref="Strip.DrawTabs"/> relative to the strip's top-left).
+    /// </summary>
+    private static void RenderTips(Strip strip, float deltaTime)
+    {
+        if (strip.Tips is not { } tips || strip.Api is not { } api || strip.Draw is not { } draw || !MainMenuUi.TryGetRuntime(api, out UixRuntime? runtime))
+        {
+            return;
+        }
+        int mx = api.Input.MouseX;
+        int my = api.Input.MouseY;
+        bool inside = mx >= strip.Area.X && mx < strip.Area.Right && my >= strip.Area.Y && my < strip.Area.Bottom;
+        tips.Render(runtime, mx, my, inside, UixSafeApi.IsLeftMouseDown(api), deltaTime, (float)draw.Bounds.renderX, (float)draw.Bounds.renderY);
     }
 
     private static bool MouseDownPrefix(GuiScreen __instance, MouseEvent __0)
@@ -411,6 +433,9 @@ internal static class WorldsTabsPatch
         UixRect area = UixMainMenuLayout.WorldTabStrip(tabs, scale);
 
         strip.Api = screen.ScreenManager.api;
+        // A rebuilt strip (resize, GUI scale, theme) lets its tooltip go; the next hover makes it again at the new scale.
+        strip.Tips?.Release();
+        strip.Tips ??= new UixTextTips(strip.Api);
         strip.Owner = dialog;
         strip.Theme = MainMenuHost.Theme;
         strip.Tabs = tabs;
@@ -456,6 +481,9 @@ internal static class WorldsTabsPatch
         public int Active;
         public int Hover = -1;
 
+        /// <summary>The ellipsized tab labels (strip-relative rects, full texts) and the strip's one tooltip (TY-06).</summary>
+        public UixTextTips? Tips;
+
         /// <summary>The tab with the keyboard focus (ST-02), -1 when the strip is not focused.</summary>
         public int Focus = -1;
 
@@ -469,6 +497,7 @@ internal static class WorldsTabsPatch
             float scale = MainMenuUi.GuiScale;
             UixVisual panel = UixStyleRegistry.Resolve(UixMainMenuStyles.WorldTabsClass, theme).Normal;
             UixCairo.FillVisual(ctx, panel, 0, 0, Area.Width, Area.Height, scale);
+            Tips?.Clear();
             if (Tabs.Length > 0)
             {
                 // The underline tab strips' base line, in the panel's border colour, under the tabs.
@@ -514,11 +543,23 @@ internal static class WorldsTabsPatch
                 CairoFont font = MainMenuUi.Font(UixMainMenuLayout.WorldTabFontSize, MainMenuUi.Theme.Typography.BodyWeight); // theme face (TY-04)
                 font.Color = visual.TextColor.MultiplyAlpha(opacity).ToDoubles();
                 font.SetupContext(ctx);
-                TextExtents extents = font.GetTextExtents(Labels[i]);
+                // TY-06: the label ellipsizes in the fixed-width tab (side padding space-3) and shows its full text on hover.
+                float room = tab.Width - 2f * theme.Spacing.Get(3) * scale;
+                UixFittedText fit = UixTextFit.Label(Labels[i], room, UixMainMenuLayout.WorldTabFontSize, s => (float)font.GetTextExtents(s).Width);
+                if (fit.Text.Length == 0)
+                {
+                    Tips?.Add(tab, fit.Tooltip);
+                    continue;
+                }
+                TextExtents extents = font.GetTextExtents(fit.Text);
                 FontExtents fontExtents = font.GetFontExtents();
                 double tx = tab.X + (tab.Width - extents.Width) / 2.0 - extents.XBearing;
                 double ty = tab.Y + (tab.Height - fontExtents.Height) / 2.0;
-                Api?.Gui.Text.DrawTextLine(ctx, font, Labels[i], tx, ty);
+                Api?.Gui.Text.DrawTextLine(ctx, font, fit.Text, tx, ty);
+                if (fit.Tooltip is not null)
+                {
+                    Tips?.Add((float)(tx + extents.XBearing), (float)ty, (float)extents.Width, (float)fontExtents.Height, fit.Tooltip);
+                }
             }
         }
     }

@@ -47,6 +47,7 @@ internal sealed class WorldsShellElement : UixElement
     private readonly UixIconTexture closeIcon;
     private readonly WorldsTab[] tabs;
     private readonly AnimatedValue<float> closeHover = AnimatedValue.Float(0f);
+    private readonly UixTextTips textTips;
     private string countText = "";
     private bool composed;
 
@@ -70,6 +71,7 @@ internal sealed class WorldsShellElement : UixElement
         count = new UixTextTexture(capi);
         extraLabel = new UixTextTexture(capi);
         closeIcon = new UixIconTexture(capi);
+        textTips = new UixTextTips(capi);
         tabLabels = new UixTextTexture[this.tabs.Length];
         tabCounts = new UixTextTexture[this.tabs.Length];
         for (int i = 0; i < this.tabs.Length; i++)
@@ -126,10 +128,14 @@ internal sealed class WorldsShellElement : UixElement
         closeIcon.Generate(UixIcon.Close, UixCloseButtonStyles.IconSize);
         CairoFont tabFont = WorldsFonts.Tab(theme);
         CairoFont small = UixFonts.Create(theme.Typography, theme.Typography.Sizes.Xs, theme.Typography.ButtonWeight); // xs (TY-02; was 11)
+        float scale = GuiScale;
         for (int i = 0; i < tabs.Length; i++)
         {
-            tabLabels[i].Generate(tabs[i].Label, tabFont);
             tabCounts[i].Generate(tabs[i].Count, small);
+            // TY-06: the label ellipsizes in the fixed-width tab (side padding space-3, glyph, count pill) with its full text on hover.
+            float countW = tabCounts[i].IsEmpty ? 0f : tabCounts[i].Width + 8f * scale + TabInnerGap * scale;
+            float room = (UixMainMenuLayout.WorldTabWidth - 2f * theme.Spacing.Get(3) - TabGlyphSize - TabInnerGap) * scale - countW;
+            tabLabels[i].Generate(WorldsFonts.Fit(tabs[i].Label, tabFont, room), tabFont);
         }
         composed = true;
     }
@@ -184,6 +190,7 @@ internal sealed class WorldsShellElement : UixElement
         {
             return;
         }
+        textTips.Clear();
 
         // Title bar: title, hairline, close.
         UixRect bar = Screen(Shell.TitleBar);
@@ -237,6 +244,7 @@ internal sealed class WorldsShellElement : UixElement
             glyphs.Draw(tabs[i].Glyph, TabGlyphSize, x + TabGlyphSize * scale * 0.5f, tab.CenterY, text, ZDepth);
             x += (TabGlyphSize + TabInnerGap) * scale;
             tabLabels[i].Render(x, UixPixel.RoundHalfUp(tab.CenterY - tabLabels[i].Height * 0.5f), text, ZDepth);
+            textTips.AddCut(tabLabels[i], x, UixPixel.RoundHalfUp(tab.CenterY - tabLabels[i].Height * 0.5f), tabs[i].Label);
             x += tabLabels[i].Width + TabInnerGap * scale;
             if (countW > 0f)
             {
@@ -261,16 +269,21 @@ internal sealed class WorldsShellElement : UixElement
             }
             UixRect r = Screen(CountRect);
             count.Render(r.X, UixPixel.RoundHalfUp(r.CenterY - count.Height * 0.5f), c.TextMuted.MultiplyAlpha(opacity), ZDepth);
+            textTips.AddCut(count, r.X, UixPixel.RoundHalfUp(r.CenterY - count.Height * 0.5f), countText);
         }
         if (ExtraLabelRect.Width > 0f && ExtraLabelText.Length > 0)
         {
             if (extraLabel.IsEmpty)
             {
-                extraLabel.Generate(ExtraLabelText, WorldsFonts.Body(theme));
+                // TY-06: the "Show" label is sized to its text by the screen (at least 60); a cap ellipsizes it with a tooltip.
+                CairoFont font = WorldsFonts.Body(theme);
+                extraLabel.Generate(WorldsFonts.Fit(ExtraLabelText, font, ExtraLabelRect.Width * scale), font);
             }
             UixRect r = Screen(ExtraLabelRect);
             extraLabel.Render(r.X, UixPixel.RoundHalfUp(r.CenterY - extraLabel.Height * 0.5f), c.TextMuted.MultiplyAlpha(opacity), ZDepth);
+            textTips.AddCut(extraLabel, r.X, UixPixel.RoundHalfUp(r.CenterY - extraLabel.Height * 0.5f), ExtraLabelText);
         }
+        textTips.Render(runtime, mx, my, IsPointerOver(mx, my), UixSafeApi.IsLeftMouseDown(api), deltaTime);
     }
 
     public override void Dispose()
@@ -281,6 +294,7 @@ internal sealed class WorldsShellElement : UixElement
         count.Dispose();
         extraLabel.Dispose();
         closeIcon.Dispose();
+        textTips.Dispose();
         foreach (UixTextTexture t in tabLabels)
         {
             t.Dispose();
@@ -314,6 +328,7 @@ internal sealed class WorldsDetailElement : UixElement
     private readonly UixTextTexture name;
     private readonly UixTextTexture passwordLabel;
     private readonly UixTextTexture hint;
+    private readonly UixTextTips textTips;
     private WorldsDetailModel? model;
     private string hintText = "";
     private bool dirty = true;
@@ -332,6 +347,7 @@ internal sealed class WorldsDetailElement : UixElement
         name = new UixTextTexture(capi);
         passwordLabel = new UixTextTexture(capi);
         hint = new UixTextTexture(capi);
+        textTips = new UixTextTips(capi);
     }
 
     public void SetModel(WorldsDetailModel? value, string emptyHint)
@@ -405,6 +421,7 @@ internal sealed class WorldsDetailElement : UixElement
         float scale = GuiScale;
         UixRect rect = LayoutRect;
         float opacity = visual.Opacity;
+        textTips.Clear();
         if (model is null)
         {
             glyphs.Draw(WorldsGlyphs.Globe, 28f, rect.CenterX, rect.CenterY - 24f * scale, c.TextMuted.MultiplyAlpha(opacity), ZDepth);
@@ -412,6 +429,7 @@ internal sealed class WorldsDetailElement : UixElement
             {
                 hint.Render(UixPixel.RoundHalfUp(rect.CenterX - hint.Width * 0.5f), rect.CenterY, c.TextMuted.MultiplyAlpha(opacity), ZDepth);
             }
+            RenderTextTips(runtime, deltaTime);
             return;
         }
         UixScissor.Push(api, rect.Inflate(-1f));
@@ -420,6 +438,8 @@ internal sealed class WorldsDetailElement : UixElement
             float x = rect.X + Padding * scale;
             float y = rect.Y + Padding * scale;
             name.Render(x, y, c.Text.MultiplyAlpha(opacity), ZDepth);
+            // TY-06: an ellipsized server name shows its full text on hover (hit rect = the drawn name).
+            textTips.AddCut(name, x, y, model.Name);
             if (model.NeedsPassword)
             {
                 float top = rect.Y + Padding * scale + name.Height + Gap * scale;
@@ -446,6 +466,14 @@ internal sealed class WorldsDetailElement : UixElement
         {
             UixScissor.Pop(api);
         }
+        RenderTextTips(runtime, deltaTime);
+    }
+
+    private void RenderTextTips(UixRuntime runtime, float deltaTime)
+    {
+        int mx = api.Input.MouseX;
+        int my = api.Input.MouseY;
+        textTips.Render(runtime, mx, my, IsPointerOver(mx, my), UixSafeApi.IsLeftMouseDown(api), deltaTime);
     }
 
     public override void Dispose()
@@ -455,6 +483,7 @@ internal sealed class WorldsDetailElement : UixElement
         name.Dispose();
         passwordLabel.Dispose();
         hint.Dispose();
+        textTips.Dispose();
         foreach ((UixTextTexture l, UixTextTexture v, _) in lines)
         {
             l.Dispose();

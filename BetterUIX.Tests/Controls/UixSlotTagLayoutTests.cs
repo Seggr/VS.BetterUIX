@@ -81,6 +81,38 @@ public class UixSlotTagLayoutTests
         Assert.Equal(208f, g.CenterY);
     }
 
+    /// <summary>TextRoom = slot - 2 insets - 2 paddings - (icon + gap), never negative; invalid scale = 1.</summary>
+    [Theory]
+    [InlineData(48f, true, 1f, 25f)]
+    [InlineData(48f, false, 1f, 38f)]
+    [InlineData(48f, true, 2f, 2f)]
+    [InlineData(96f, true, 2f, 50f)]
+    [InlineData(10f, true, 1f, 0f)]
+    [InlineData(float.NaN, true, 1f, 0f)]
+    [InlineData(48f, true, 0f, 25f)]
+    public void TextRoom_ExactNumbers(float slotWidth, bool withIcon, float scale, float expected)
+    {
+        Assert.Equal(expected, UixSlotTagLayout.TextRoom(slotWidth, withIcon, scale), 3);
+    }
+
+    /// <summary>A text fitted to TextRoom fills the pill exactly: Compute never has to clamp it.</summary>
+    [Theory]
+    [InlineData(48f, true, 1f)]
+    [InlineData(48f, false, 1f)]
+    [InlineData(48f, true, 1.25f)]
+    [InlineData(96f, true, 2f)]
+    [InlineData(40f, true, 1f)]
+    [InlineData(24f, true, 1f)]
+    [InlineData(10f, true, 1f)]
+    [InlineData(10f, false, 1f)]
+    [InlineData(4f, false, 1f)]
+    public void TextRoom_FillsTagToSlotMinusInsets(float slotWidth, bool withIcon, float scale)
+    {
+        UixRect slot = new(0, 0, slotWidth, slotWidth);
+        UixSlotTagGeometry g = UixSlotTagLayout.Compute(slot, UixSlotTagLayout.TextRoom(slotWidth, withIcon, scale), withIcon, scale);
+        Assert.Equal(slotWidth - 2f * UixSlotTagLayout.InsetX * scale, g.Tag.Width, 3);
+    }
+
     /// <summary>The tag text is 12 (TY-01 floor; was 10) and, centred on CenterY, fits inside the 14 px tag at any scale.</summary>
     [Theory]
     [InlineData(1f)]

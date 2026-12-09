@@ -53,6 +53,12 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
     private const float TipPaddingX = 10f;
     private const float TipPaddingY = 8f;
 
+    /// <summary>The narrowest slot of the public filter row's "Show" label (its former fixed width; label plus gap, unscaled).</summary>
+    private const float ShowSlotMin = 60f;
+
+    /// <summary>Space between the "Show" label and the first filter chip.</summary>
+    private const float ShowSlotGap = 8f;
+
     /// <summary>
     /// Ortho depth of the hover text box. Its rich text must render ABOVE it: the menu draws with depth test LEQUAL (larger z in
     /// front), and GuiElementRichtext's default zPos 50 put the text behind the z-300 box (the empty dark rectangle, 2026-12-05).
@@ -393,6 +399,8 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
             OnPrimary = row => { Select(row); Primary(); },
             OnEdit = Edit,
             OnHover = OnListHover,
+            // The worlds list has its own row hover text (full title, file, size; OnListHover): no second tooltip for a cut name.
+            TextTips = kind != ListKind.Worlds,
         };
         c.AddInteractiveElement(list, "list");
         (IReadOnlyList<WorldsRowModel> rows, WorldsEmptyState? empty, int selectedRow) = BuildRows(kind);
@@ -453,8 +461,8 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
         shell.CountText = CountText(kind);
         if (kind == ListKind.Public)
         {
-            shell.ExtraLabelRect = new UixRect(pane.Extra.X, pane.Extra.Y, 60f, pane.Extra.Height);
-            shell.ExtraLabelText = T("worlds-show", "Show");
+            shell.ExtraLabelRect = new UixRect(pane.Extra.X, pane.Extra.Y, ShowSlot(pane.Extra, theme) - ShowSlotGap, pane.Extra.Height);
+            shell.ExtraLabelText = ShowText;
         }
         seenVersion = MainMenuUi.Version;
         composePending = false;
@@ -484,6 +492,22 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
         })
         : (new[] { "0", "1" }, new[] { T("worlds-sort-savedorder", "Saved order"), T("worlds-sort-name", "Name") });
 
+    private string ShowText => T("worlds-show", "Show");
+
+    /// <summary>
+    /// TY-06: the public filter row's "Show" slot (label + gap, unscaled) follows the label's text instead of a fixed 60: at least
+    /// <see cref="ShowSlotMin"/> (the English look is unchanged), at most a quarter of the row; a label still wider ellipsizes with its
+    /// full text on hover (<see cref="WorldsShellElement"/>). The filter chips start after it.
+    /// </summary>
+    private static float ShowSlot(UixRect extra, UixTheme theme, string text)
+    {
+        float textW = UixTextTexture.Measure(text, WorldsFonts.Body(theme)).Width / UixPixel.SafeScale(MainMenuUi.GuiScale);
+        float max = Math.Max(ShowSlotMin, extra.Width * 0.25f);
+        return Math.Clamp(MathF.Ceiling(textW) + ShowSlotGap, ShowSlotMin, max);
+    }
+
+    private float ShowSlot(UixRect extra, UixTheme theme) => ShowSlot(extra, theme, ShowText);
+
     private void AddFilterChips(GuiComposer c, UixRect extra, UixTheme theme)
     {
         (string Label, bool On, Action<bool> Set)[] chips =
@@ -493,7 +517,7 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
             (L("Whitelisted"), ClientSettings.ShowWhitelistedServers, v => ClientSettings.ShowWhitelistedServers = v),
             (L("Modded"), ClientSettings.ShowModdedServers, v => ClientSettings.ShowModdedServers = v),
         };
-        float x = extra.X + 60f;
+        float x = extra.X + ShowSlot(extra, theme);
         float chipH = Math.Min(extra.Height, (float)UixChip.Measure("Ag", false, false, UixChipSize.Md, theme).Height);
         // TY-06: never drop a chip silently; when the row is too narrow the widest chips share the room (whole units) and the chip
         // ellipsizes its label with the full text in a tooltip.

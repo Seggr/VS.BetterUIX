@@ -22,6 +22,8 @@ public class UixSelect : UixPopupElement
 {
     private readonly UixTextTexture valueText;
     private readonly UixFlipIcon chevron;
+    private readonly UixTextTips textTips;
+    private string valueFull = "";
     private UixSelectOption[] options;
     private int selectedIndex;
     private string? placeholder;
@@ -50,6 +52,7 @@ public class UixSelect : UixPopupElement
         OnChanged = onChanged;
         valueText = new UixTextTexture(capi);
         chevron = new UixFlipIcon(capi);
+        textTips = new UixTextTips(capi);
         Panel.SetItems(this.options.Select(o => o.ToMenuItem()).ToArray());
         SyncChecks();
         Enabled = enabled;
@@ -150,6 +153,7 @@ public class UixSelect : UixPopupElement
         CairoFont font = ValueFont(theme);
         float available = (float)Bounds.OuterWidth - (2f * m.PaddingX + ChevronSpace(theme)) * GuiScale;
         string text = selectedIndex >= 0 ? options[selectedIndex].Label : PlaceholderText;
+        valueFull = text ?? "";
         valueText.Generate(UixTextFit.Truncate(text, available, s => UixTextTexture.Measure(s, font).Width), font);
     }
 
@@ -185,7 +189,15 @@ public class UixSelect : UixPopupElement
         float scale = GuiScale;
         UixRect rect = LayoutRect;
         UixColor color = selectedIndex >= 0 ? visual.TextColor : theme.Colors.TextMuted;
-        valueText.Render(rect.X + m.PaddingX * scale, rect.CenterY - valueText.Height * 0.5f, color.MultiplyAlpha(visual.Opacity), ZDepth);
+        float vx = rect.X + m.PaddingX * scale;
+        float vy = rect.CenterY - valueText.Height * 0.5f;
+        valueText.Render(vx, vy, color.MultiplyAlpha(visual.Opacity), ZDepth);
+        // TY-06: an ellipsized value shows its full text on hover (hit rect = the drawn text; not while the list is open).
+        textTips.Clear();
+        textTips.AddCut(valueText, vx, vy, valueFull);
+        int mx = api.Input.MouseX;
+        int my = api.Input.MouseY;
+        textTips.Render(runtime, mx, my, !IsPopupOpen && IsPointerOver(mx, my), UixSafeApi.IsLeftMouseDown(api), deltaTime);
         float cx = rect.Right - (m.PaddingX + UixMenuMetrics.IconSize * 0.5f) * scale;
         chevron.Render(cx, rect.CenterY, IsPopupOpen, theme.Colors.TextMuted.MultiplyAlpha(visual.Opacity), ZDepth, deltaTime, theme.Motion);
     }
@@ -195,6 +207,7 @@ public class UixSelect : UixPopupElement
         base.Dispose();
         valueText.Dispose();
         chevron.Dispose();
+        textTips.Dispose();
     }
 }
 

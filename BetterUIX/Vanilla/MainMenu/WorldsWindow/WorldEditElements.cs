@@ -46,6 +46,7 @@ internal sealed class WorldEditHeaderElement : UixElement
     private readonly UixTextTexture title;
     private readonly UixTextTexture context;
     private readonly UixWorldEditShell shell;
+    private readonly UixTextTips textTips;
     private WorldsBadge? badge;
     private string contextText = "";
     private bool dirty = true;
@@ -58,6 +59,7 @@ internal sealed class WorldEditHeaderElement : UixElement
         glyphs = new WorldsGlyphCache(capi);
         title = new UixTextTexture(capi);
         context = new UixTextTexture(capi);
+        textTips = new UixTextTips(capi);
         this.shell = shell;
         TitleText = titleText ?? "";
     }
@@ -136,9 +138,12 @@ internal sealed class WorldEditHeaderElement : UixElement
                 with { Opacity = opacity }, ZDepth);
         }
         UixRect tr = Screen(shell.Title);
+        // TY-06: an ellipsized title / context shows its full text on hover (hit rect = the drawn text).
+        textTips.Clear();
         if (!title.IsEmpty)
         {
             title.Render(tr.X, UixPixel.RoundHalfUp(tr.CenterY - title.Height * 0.5f), visual.TextColor.MultiplyAlpha(opacity), ZDepth);
+            textTips.AddCut(title, tr.X, UixPixel.RoundHalfUp(tr.CenterY - title.Height * 0.5f), TitleText);
         }
         UixRect cr = Screen(shell.Context);
         float x = cr.Right;
@@ -147,7 +152,11 @@ internal sealed class WorldEditHeaderElement : UixElement
         {
             x -= context.Width;
             context.Render(x, UixPixel.RoundHalfUp(cr.CenterY - context.Height * 0.5f), muted, ZDepth);
+            textTips.AddCut(context, x, UixPixel.RoundHalfUp(cr.CenterY - context.Height * 0.5f), contextText);
         }
+        int mx = api.Input.MouseX;
+        int my = api.Input.MouseY;
+        textTips.Render(runtime, mx, my, IsPointerOver(mx, my), UixSafeApi.IsLeftMouseDown(api), deltaTime);
         if (ContextLock)
         {
             x -= 16f * scale;
@@ -167,6 +176,7 @@ internal sealed class WorldEditHeaderElement : UixElement
         title.Dispose();
         context.Dispose();
         badge?.Dispose();
+        textTips.Dispose();
     }
 }
 
@@ -175,6 +185,7 @@ internal sealed class WorldEditTextElement : UixElement
 {
     private readonly UixTextTexture text;
     private readonly UixTextTexture aside;
+    private readonly UixTextTips textTips;
     private readonly Func<UixTheme, CairoFont> font;
     private string value;
     private string asideText;
@@ -185,6 +196,7 @@ internal sealed class WorldEditTextElement : UixElement
     {
         this.text = new UixTextTexture(capi);
         this.aside = new UixTextTexture(capi);
+        textTips = new UixTextTips(capi);
         this.font = font;
         value = text ?? "";
         asideText = aside ?? "";
@@ -234,16 +246,23 @@ internal sealed class WorldEditTextElement : UixElement
             }
         }
         float opacity = visual.Opacity;
+        textTips.Clear();
         if (!text.IsEmpty)
         {
             float y = AlignBottom ? r.Bottom - text.Height - 4f * scale : UixPixel.RoundHalfUp(r.CenterY - text.Height * 0.5f);
             text.Render(r.X, UixPixel.RoundHalfUp(y), visual.TextColor.MultiplyAlpha(opacity), ZDepth);
+            // TY-06: an ellipsized text / aside shows its full text on hover (hit rect = the drawn text).
+            textTips.AddCut(text, r.X, UixPixel.RoundHalfUp(y), value);
             if (!aside.IsEmpty)
             {
                 float ay = AlignBottom ? r.Bottom - aside.Height - 4f * scale : UixPixel.RoundHalfUp(r.CenterY - aside.Height * 0.5f);
                 aside.Render(r.X + text.Width + 10f * scale, UixPixel.RoundHalfUp(ay), theme.Colors.TextMuted.MultiplyAlpha(opacity), ZDepth);
+                textTips.AddCut(aside, r.X + text.Width + 10f * scale, UixPixel.RoundHalfUp(ay), asideText);
             }
         }
+        int mx = api.Input.MouseX;
+        int my = api.Input.MouseY;
+        textTips.Render(runtime, mx, my, IsPointerOver(mx, my), UixSafeApi.IsLeftMouseDown(api), deltaTime);
     }
 
     public override void Dispose()
@@ -251,13 +270,16 @@ internal sealed class WorldEditTextElement : UixElement
         base.Dispose();
         text.Dispose();
         aside.Dispose();
+        textTips.Dispose();
     }
 }
 
 /// <summary>
 /// One settings row (<c>worldedit.row</c> / <c>.disabled</c> / <c>.mod</c>): the hover fill over the whole row, the label (style text
 /// colour; a lock glyph before it on locked rows, the adding mod's name as a badge after it) and the short description (muted,
-/// wrapped) in the text rect. The control is a real Uix element the view adds on top. Never takes presses.
+/// wrapped) in the text rect. The control is a real Uix element the view adds on top. Never takes presses. The row's one tooltip
+/// (TY-06): with <see cref="Help"/> the whole text rect shows the help text (prefixed by the full label when the label is ellipsized);
+/// without, an ellipsized label shows its full text over the drawn label.
 /// </summary>
 internal sealed class WorldEditRowElement : UixElement
 {
@@ -266,6 +288,7 @@ internal sealed class WorldEditRowElement : UixElement
     private readonly WorldsGlyphCache glyphs;
     private readonly UixTextTexture label;
     private readonly UixTextTexture description;
+    private readonly UixTextTips textTips;
     private readonly WorldsBadge? modBadge;
     private readonly UixRect textRect;
     private readonly string labelText;
@@ -285,12 +308,16 @@ internal sealed class WorldEditRowElement : UixElement
         glyphs = new WorldsGlyphCache(capi);
         this.label = new UixTextTexture(capi);
         this.description = new UixTextTexture(capi);
+        textTips = new UixTextTips(capi);
         this.textRect = textRect;
         labelText = label ?? "";
         descriptionText = description;
         this.locked = locked;
         modBadge = string.IsNullOrEmpty(modName) ? null : new WorldsBadge(capi, modName, UixBadgeVariant.Outline, null);
     }
+
+    /// <summary>The setting's help text, shown on hover over the row's text rect (null for none).</summary>
+    public string? Help { get; init; }
 
     public override void ComposeElements(Context ctxStatic, ImageSurface surfaceStatic)
     {
@@ -303,6 +330,7 @@ internal sealed class WorldEditRowElement : UixElement
         UixTheme theme = runtime.Theme;
         float scale = GuiScale;
         UixRect r = LayoutRect;
+        textTips.Clear();
         var t = new UixRect(r.X + textRect.X * scale, r.Y + textRect.Y * scale, textRect.Width * scale, textRect.Height * scale);
         float lead = locked ? 18f * scale : 0f;
         if (dirty)
@@ -325,9 +353,18 @@ internal sealed class WorldEditRowElement : UixElement
         {
             glyphs.Draw(WorldsGlyphs.Lock, 12f, t.X + 6f * scale, y + Math.Max(label.Height, 14f * scale) * 0.5f, labelColor, ZDepth);
         }
+        string? cutLabel = UixTextFit.TooltipFor(labelText, label.Text);
+        if (!string.IsNullOrEmpty(Help))
+        {
+            textTips.Add(t, cutLabel is null ? Help : cutLabel + "\n" + Help);
+        }
         if (!label.IsEmpty)
         {
             label.Render(t.X + lead, y, labelColor, ZDepth);
+            if (string.IsNullOrEmpty(Help))
+            {
+                textTips.AddCut(label, t.X + lead, y, labelText);
+            }
             if (modBadge is not null)
             {
                 modBadge.Draw(runtime, glyphs, t.X + lead + label.Width + 6f * scale, y + label.Height * 0.5f, opacity, ZDepth);
@@ -340,6 +377,9 @@ internal sealed class WorldEditRowElement : UixElement
             float dim = locked ? UixWorldEditStyles.DisabledTextAlpha : 1f;
             description.Render(t.X, y, theme.Colors.TextMuted.MultiplyAlpha(opacity * dim), ZDepth);
         }
+        int mx = api.Input.MouseX;
+        int my = api.Input.MouseY;
+        textTips.Render(runtime, mx, my, IsPointerOver(mx, my), UixSafeApi.IsLeftMouseDown(api), deltaTime);
     }
 
     public override void Dispose()
@@ -349,6 +389,7 @@ internal sealed class WorldEditRowElement : UixElement
         label.Dispose();
         description.Dispose();
         modBadge?.Dispose();
+        textTips.Dispose();
     }
 }
 
@@ -367,6 +408,7 @@ internal sealed class WorldEditFactsElement : UixElement
     private readonly WorldsGlyphCache glyphs;
     private readonly IReadOnlyList<WorldEditFact> facts;
     private readonly List<(UixTextTexture Label, UixTextTexture Value, WorldsBadge? Badge)> textures = new();
+    private readonly UixTextTips textTips;
     private readonly int columns;
     private bool dirty = true;
 
@@ -376,6 +418,7 @@ internal sealed class WorldEditFactsElement : UixElement
         : base(capi, bounds, UixWorldEditStyles.FactsClass)
     {
         glyphs = new WorldsGlyphCache(capi);
+        textTips = new UixTextTips(capi);
         this.facts = facts;
         this.columns = Math.Max(1, columns);
     }
@@ -455,6 +498,8 @@ internal sealed class WorldEditFactsElement : UixElement
         UixRect r = LayoutRect;
         UixColor label = visual.TextColor.MultiplyAlpha(opacity);
         UixColor value = theme.Colors.Text.MultiplyAlpha(opacity);
+        // TY-06: an ellipsized fact label / value shows its full text on hover (hit rect = the drawn text).
+        textTips.Clear();
         for (int i = 0; i < textures.Count && i < facts.Count; i++)
         {
             UixRect cell = Cell(i, columns, width);
@@ -462,6 +507,7 @@ internal sealed class WorldEditFactsElement : UixElement
             float x = r.X + cell.X * scale;
             (UixTextTexture l, UixTextTexture v, WorldsBadge? b) = textures[i];
             l.Render(x, UixPixel.RoundHalfUp(cy - l.Height * 0.5f), label, ZDepth);
+            textTips.AddCut(l, x, UixPixel.RoundHalfUp(cy - l.Height * 0.5f), facts[i].Label);
             x += UixWorldEditLayout.FactsLabelWidth * scale;
             if (facts[i].Glyph is { } g)
             {
@@ -469,9 +515,13 @@ internal sealed class WorldEditFactsElement : UixElement
                 x += 20f * scale;
             }
             v.Render(x, UixPixel.RoundHalfUp(cy - v.Height * 0.5f), value, ZDepth);
+            textTips.AddCut(v, x, UixPixel.RoundHalfUp(cy - v.Height * 0.5f), facts[i].Value);
             x += v.Width + 6f * scale;
             b?.Draw(runtime, glyphs, x, cy, opacity, ZDepth);
         }
+        int mx = api.Input.MouseX;
+        int my = api.Input.MouseY;
+        textTips.Render(runtime, mx, my, IsPointerOver(mx, my), UixSafeApi.IsLeftMouseDown(api), deltaTime);
     }
 
     public override void Dispose()
@@ -485,6 +535,7 @@ internal sealed class WorldEditFactsElement : UixElement
             b?.Dispose();
         }
         textures.Clear();
+        textTips.Dispose();
     }
 }
 
@@ -742,20 +793,6 @@ internal sealed class WorldEditCardsElement : UixElement
     }
 }
 
-/// <summary>An invisible hover target over a settings row's text (its <see cref="UixTooltip"/> shows the full help text).</summary>
-internal sealed class WorldEditTipTarget : UixElement
-{
-    public WorldEditTipTarget(ICoreClientAPI capi, ElementBounds bounds)
-        : base(capi, bounds, UixWorldEditStyles.RowClass)
-    {
-    }
-
-    protected override bool TracksHover => true;
-
-    protected override void RenderElement(float deltaTime, UixVisual visual, UixRuntime runtime)
-    {
-    }
-}
 
 /// <summary>
 /// The frame of a world edit view shown as a dialog (Customize Playstyle, <see cref="UixVanillaUiConfig.CustomizePlaystyleAsDialog"/>):

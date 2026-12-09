@@ -59,6 +59,11 @@ public class UixHotkeyInput : UixElement
     private readonly UixHotkeyCaptureLogic logic = new();
     private readonly List<UixTextTexture> caps = new();
     private readonly UixTextTexture prompt;
+    private readonly UixTextTexture ellipsis;
+    private readonly List<float> capWidths = new();
+    private readonly UixTextTips textTips;
+    private string capsFull = "";
+    private string promptFull = "";
     private readonly AnimatedValue<float> capture = AnimatedValue.Float(0f);
     private string? value;
     private string shownKey = "\0";
@@ -70,6 +75,8 @@ public class UixHotkeyInput : UixElement
         this.value = value;
         OnCaptured = onCaptured;
         prompt = new UixTextTexture(capi);
+        ellipsis = new UixTextTexture(capi);
+        textTips = new UixTextTips(capi);
         Enabled = enabled;
     }
 
@@ -350,7 +357,13 @@ public class UixHotkeyInput : UixElement
             }
             caps[i].Generate(parts[i], font);
         }
-        prompt.Generate(promptText, UixFonts.Create(theme.Typography, theme.Typography.Sizes.Sm, theme.Typography.BodyWeight));
+        capsFull = string.Join(" + ", parts);
+        ellipsis.Generate(UixTextFit.Ellipsis, font);
+        // TY-06: a prompt wider than the field ellipsizes with its full text on hover.
+        CairoFont promptFont = UixFonts.Create(theme.Typography, theme.Typography.Sizes.Sm, theme.Typography.BodyWeight);
+        promptFull = promptText ?? "";
+        float room = (float)Bounds.OuterWidth - 2f * PaddingX * GuiScale;
+        prompt.Generate(UixTextFit.Truncate(promptFull, room, s => UixTextTexture.Measure(s, promptFont).Width), promptFont);
     }
 
     protected override void RenderElement(float deltaTime, UixVisual visual, UixRuntime runtime)
@@ -395,22 +408,31 @@ public class UixHotkeyInput : UixElement
 
         float x = rect.X + PaddingX * scale;
         float cy = rect.CenterY;
+        textTips.Clear();
         if (caps.Count == 0)
         {
             UixColor tone = capturing ? c.TextMuted : UixFormStyles.Placeholder(c);
             prompt.Render(x, cy - prompt.Height * 0.5f, tone.MultiplyAlpha(visual.Opacity), ZDepth);
+            textTips.AddCut(prompt, x, cy - prompt.Height * 0.5f, promptFull);
         }
         else
         {
             float capH = Math.Min(CapHeight * scale, rect.Height - 6f * scale);
             float right = rect.Right - PaddingX * scale;
+            float start = x;
+            // TY-06: caps that do not fit are never dropped silently: the ones that fit, then a muted ellipsis, and the whole
+            // combination on hover (hit rect = the drawn caps and ellipsis).
+            capWidths.Clear();
             foreach (UixTextTexture cap in caps)
             {
-                float w = cap.Width + 2f * CapPaddingX * scale;
-                if (x + w > right)
-                {
-                    break;
-                }
+                capWidths.Add(cap.Width + 2f * CapPaddingX * scale);
+            }
+            float ellipsisW = ellipsis.Width;
+            int fit = UixChipLayout.FitCount(capWidths, right - x, CapGap * scale, _ => ellipsisW);
+            for (int i = 0; i < fit; i++)
+            {
+                UixTextTexture cap = caps[i];
+                float w = capWidths[i];
                 var capRect = new UixRect(x, cy - capH * 0.5f, w, capH);
                 float edge = CapEdge * scale;
                 runtime.Shapes.Draw(UixShapeStyle.Solid(capRect, c.Border, theme.Radii.Sm * scale) with { Opacity = visual.Opacity }, ZDepth);
@@ -420,7 +442,19 @@ public class UixHotkeyInput : UixElement
                 cap.Render(capRect.X + CapPaddingX * scale, face.CenterY - cap.Height * 0.5f, c.Text.MultiplyAlpha(visual.Opacity), ZDepth);
                 x += w + CapGap * scale;
             }
+            if (fit < caps.Count)
+            {
+                if (!ellipsis.IsEmpty && x + ellipsisW <= right)
+                {
+                    ellipsis.Render(x, cy - ellipsis.Height * 0.5f, c.TextMuted.MultiplyAlpha(visual.Opacity), ZDepth);
+                    x += ellipsisW;
+                }
+                textTips.Add(start, cy - capH * 0.5f, Math.Max(0f, x - start), capH, capsFull);
+            }
         }
+        int mx = api.Input.MouseX;
+        int my = api.Input.MouseY;
+        textTips.Render(runtime, mx, my, IsPointerOver(mx, my), UixSafeApi.IsLeftMouseDown(api), deltaTime);
 
         // State dot at the right edge (conflict / error).
         if (!capturing && InputState is UixHotkeyInputState.Conflict or UixHotkeyInputState.Error)
@@ -442,6 +476,8 @@ public class UixHotkeyInput : UixElement
         }
         caps.Clear();
         prompt.Dispose();
+        ellipsis.Dispose();
+        textTips.Dispose();
     }
 }
 

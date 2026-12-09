@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Reflection.Emit;
+using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Theme;
@@ -201,8 +202,10 @@ internal struct MainMenuCreditsClock
 /// The plain credits list (<see cref="UixVanillaUiConfig.ShowMovieCredits"/> off; drawn by <see cref="MainMenuHomePatch"/> before
 /// vanilla's home screen, screen pixels): the visible lines scroll up (<see cref="MainMenuCreditsClock"/>: still while motion is off)
 /// and fade at both edges per <see cref="UixCreditsRoll"/>, centred in the column. Each line is a vanilla text texture in
-/// its <c>mainmenu.credits.*</c> colour, made when it scrolls into view and freed when it leaves (about 20 live); a GUI scale or
-/// theme change frees them all. Any exception logs once and stops the credits for the session.
+/// its <c>mainmenu.credits.*</c> colour, made when it scrolls into view and freed when it leaves (about 20 live); a GUI scale, theme or
+/// column width change frees them all. A line wider than the column is fitted as a display label (TY-06, D6: shrinks by at most 15 %,
+/// never below <c>sm</c>, then ends in the ellipsis; no tooltip on the scrolling roll) instead of overflowing the column. Any exception
+/// logs once and stops the credits for the session.
 /// </summary>
 internal sealed class MainMenuCreditsRenderer : IDisposable
 {
@@ -216,6 +219,7 @@ internal sealed class MainMenuCreditsRenderer : IDisposable
     private readonly Vec4f tint = new(1f, 1f, 1f, 1f);
     private float[] tops = Array.Empty<float>();
     private float topsScale;
+    private float texturesWidth;
     private MainMenuCreditsClock clock;
     private UixTheme? theme;
 
@@ -260,6 +264,12 @@ internal sealed class MainMenuCreditsRenderer : IDisposable
             tops = UixCreditsRoll.LineTops(lines, scale);
             topsScale = scale;
         }
+        if (viewport.Width != texturesWidth)
+        {
+            // The lines are fitted to the column width: a new width re-fits them.
+            DisposeTextures();
+            texturesWidth = viewport.Width;
+        }
         if (tops.Length == 0)
         {
             return;
@@ -302,7 +312,8 @@ internal sealed class MainMenuCreditsRenderer : IDisposable
             }
             if (!textures.TryGetValue(i, out LoadedTexture? texture))
             {
-                texture = api.Gui.TextTexture.GenTextTexture(line.Text, Font(visual, heading));
+                UixFittedText fit = Fit(line.Text, heading, width);
+                texture = api.Gui.TextTexture.GenTextTexture(fit.Text, Font(visual, heading, fit.FontSize));
                 textures[i] = texture;
             }
             // Premultiplied texture: fade all four channels.
@@ -313,12 +324,26 @@ internal sealed class MainMenuCreditsRenderer : IDisposable
         }
     }
 
-    private static CairoFont Font(in UixVisual visual, bool heading)
+    private static float FontSize(bool heading) => heading ? UixCreditsRoll.HeadingFontSize : UixCreditsRoll.NameFontSize;
+
+    private static UixFontWeight Weight(bool heading)
+    {
+        UixTypography typography = MainMenuUi.Theme.Typography;
+        return heading ? typography.HeadingWeight : typography.BodyWeight;
+    }
+
+    /// <summary>A line fitted to the column (<see cref="UixTextFit.DisplayLabel"/>, render px): shrink <= 15 % (floor sm), then the ellipsis.</summary>
+    private static UixFittedText Fit(string text, bool heading, float width)
+    {
+        UixFontWeight weight = Weight(heading);
+        return UixTextFit.DisplayLabel(text, width, FontSize(heading), MainMenuUi.Theme.Typography.Sizes.Sm,
+            (s, size) => UixTextTexture.Measure(s, MainMenuUi.Font(size, weight)).Width);
+    }
+
+    private static CairoFont Font(in UixVisual visual, bool heading, float size)
     {
         // TY-04: the theme face (UixFonts), heading weight for headings.
-        UixTypography typography = MainMenuUi.Theme.Typography;
-        CairoFont font = MainMenuUi.Font(heading ? UixCreditsRoll.HeadingFontSize : UixCreditsRoll.NameFontSize,
-            heading ? typography.HeadingWeight : typography.BodyWeight);
+        CairoFont font = MainMenuUi.Font(size, Weight(heading));
         font.Color = visual.TextColor.ToDoubles();
         return font;
     }

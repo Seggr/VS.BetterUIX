@@ -42,6 +42,11 @@ internal sealed class MainMenuOrnateButton : GuiElementTextButton, IUixFocusRing
     private LoadedTexture? focusRing;
     private int margin;
     private bool focusVisible;
+    private string shownLabel = "";
+    private float labelSize;
+    private string? labelTooltip;
+    private UixRect labelRect;
+    private UixTextTips? textTips;
 
     public MainMenuOrnateButton(ICoreClientAPI capi, string text, ActionConsumable onClick, ElementBounds bounds)
         : base(capi, text, LabelFont(UixOrnateButtonStyles.Metrics(UixMainMenuStyles.ButtonSize).FontSize),
@@ -96,12 +101,44 @@ internal sealed class MainMenuOrnateButton : GuiElementTextButton, IUixFocusRing
             grow = Math.Max(grow, body.ShadowBlur + Math.Abs(body.ShadowOffsetY) + Math.Abs(body.Rect.Y) + 2f);
         }
         margin = (int)Math.Ceiling(grow);
+        FitLabel(width, metrics, scale);
 
         normal = Bake(styles.Normal, ornament, theme, scale, width, height, metrics);
         hover = Bake(styles.Hover, ornament, theme, scale, width, height, metrics);
         pressed = Bake(styles.Active, ornament, theme, scale, width, height, metrics);
         disabled = Bake(styles.Disabled, ornament, theme, scale, width, height, metrics);
         focusRing = BakeFocusRing(styles.Normal, theme, scale, width, height, metrics);
+    }
+
+    /// <summary>
+    /// The label fitted to the button (TY-06, D6: a display label): shrinks by at most 15 % (never below the essential <c>sm</c>), then
+    /// ends in the ellipsis with the full label in a tooltip (<see cref="RenderInteractiveElements"/>). Measured as drawn: small-caps
+    /// runs at the full and the small size (device px), inside the ornate padding.
+    /// </summary>
+    private void FitLabel(int width, UixOrnateButtonMetrics metrics, float scale)
+    {
+        using var surface = new ImageSurface(Format.Argb32, 1, 1);
+        using var ctx = new Context(surface);
+        float room = width - 2f * metrics.PaddingX * scale;
+        UixFittedText fit = UixTextFit.DisplayLabel(label, room, metrics.FontSize, MainMenuUi.Theme.Typography.Sizes.Sm,
+            (text, size) => (float)RunsWidth(ctx, text, size));
+        shownLabel = fit.Text;
+        labelSize = fit.FontSize;
+        labelTooltip = fit.Tooltip;
+        labelRect = default;
+    }
+
+    private static double RunsWidth(Context ctx, string text, float size)
+    {
+        CairoFont full = LabelFont(size);
+        CairoFont small = LabelFont(size * UixOrnateButtonStyles.SmallCapsScale);
+        double total = 0;
+        foreach ((string run, bool isSmall) in UixOrnateButtonStyles.SmallCapsRuns(text))
+        {
+            (isSmall ? small : full).SetupContext(ctx);
+            total += ctx.TextExtents(run).XAdvance;
+        }
+        return total;
     }
 
     /// <summary>
@@ -135,23 +172,27 @@ internal sealed class MainMenuOrnateButton : GuiElementTextButton, IUixFocusRing
             {
                 UixCairo.FillShape(ctx, layer);
             }
-            DrawLabel(ctx, body.Rect, visual, ornament, metrics);
+            // The first bake after FitLabel (Normal) records the label rect; the other states draw the same label.
+            DrawLabel(ctx, body.Rect, visual, ornament, labelRect.Width <= 0f);
         }
         var texture = new LoadedTexture(capi);
         generateTexture(surface, ref texture);
         return texture;
     }
 
-    /// <summary>The small-caps label, its capitals optically centred, with the palette's emboss (highlight above, shadow below).</summary>
-    private void DrawLabel(Context ctx, UixRect body, UixVisual visual, UixOrnament ornament, UixOrnateButtonMetrics metrics)
+    /// <summary>
+    /// The small-caps label (fitted, <see cref="FitLabel"/>), its capitals optically centred, with the palette's emboss (highlight above,
+    /// shadow below). <paramref name="record"/>: keep the drawn label's rect (button-relative) as the tooltip's hit rect.
+    /// </summary>
+    private void DrawLabel(Context ctx, UixRect body, UixVisual visual, UixOrnament ornament, bool record)
     {
-        IReadOnlyList<(string Text, bool Small)> runs = UixOrnateButtonStyles.SmallCapsRuns(label);
+        IReadOnlyList<(string Text, bool Small)> runs = UixOrnateButtonStyles.SmallCapsRuns(shownLabel);
         if (runs.Count == 0)
         {
             return;
         }
-        CairoFont full = LabelFont(metrics.FontSize);
-        CairoFont small = LabelFont(metrics.FontSize * UixOrnateButtonStyles.SmallCapsScale);
+        CairoFont full = LabelFont(labelSize);
+        CairoFont small = LabelFont(labelSize * UixOrnateButtonStyles.SmallCapsScale);
         double total = 0;
         var advances = new double[runs.Count];
         for (int i = 0; i < runs.Count; i++)
@@ -164,6 +205,11 @@ internal sealed class MainMenuOrnateButton : GuiElementTextButton, IUixFocusRing
         double capHeight = -ctx.TextExtents("H").YBearing;
         double x = UixPixel.RoundHalfUp((float)(body.X + (body.Width - total) / 2.0));
         double baseline = UixPixel.RoundHalfUp((float)(body.Y + (body.Height + capHeight) / 2.0));
+        if (record)
+        {
+            FontExtents extents = ctx.FontExtents;
+            labelRect = new UixRect((float)(x - margin), (float)(baseline - extents.Ascent - margin), (float)total, (float)(extents.Ascent + extents.Descent));
+        }
         float opacity = Math.Clamp(visual.Opacity, 0f, 1f);
         UixOrnatePalette palette = UixMainMenuStyles.ButtonPalette;
         DrawRuns(ctx, runs, advances, full, small, x, baseline - ornament.EmbossHighlightOffset, palette.InkHighlight.MultiplyAlpha(opacity));
@@ -206,6 +252,31 @@ internal sealed class MainMenuOrnateButton : GuiElementTextButton, IUixFocusRing
             // ST-02: focus-visible (keyboard focus only), over whichever state texture is shown.
             api.Render.Render2DTexturePremultipliedAlpha(focusRing.TextureId, x, y, focusRing.Width, focusRing.Height);
         }
+        RenderLabelTip(x + margin, y + margin, deltaTime);
+    }
+
+    /// <summary>TY-06: an ellipsized label shows the full label on hover (hit rect = the drawn label; the button's one tooltip).</summary>
+    private void RenderLabelTip(double originX, double originY, float deltaTime)
+    {
+        if (labelTooltip is null && textTips is null)
+        {
+            return;
+        }
+        if (!MainMenuUi.TryGetRuntime(api, out UixRuntime? runtime))
+        {
+            return;
+        }
+        textTips ??= new UixTextTips(capi);
+        textTips.Clear();
+        if (labelTooltip is not null)
+        {
+            // A label cut to nothing has no drawn rect: the whole button names it.
+            UixRect rect = labelRect.Width > 0f ? labelRect : new UixRect(0f, 0f, (float)Bounds.OuterWidth, (float)Bounds.OuterHeight);
+            textTips.Add(rect, labelTooltip);
+        }
+        int mx = api.Input.MouseX;
+        int my = api.Input.MouseY;
+        textTips.Render(runtime, mx, my, Bounds.PointInside(mx, my), UixSafeApi.IsLeftMouseDown(api), deltaTime, (float)originX, (float)originY);
     }
 
     /// <summary>The baked ring replaces vanilla's focus overlay (<see cref="IUixFocusRingOwner"/>) once the textures exist.</summary>
@@ -263,6 +334,8 @@ internal sealed class MainMenuOrnateButton : GuiElementTextButton, IUixFocusRing
     {
         base.Dispose();
         DisposeTextures();
+        textTips?.Dispose();
+        textTips = null;
     }
 }
 

@@ -21,6 +21,7 @@ public class UixButton : UixElement
 {
     private readonly UixTextTexture label;
     private readonly UixIconTexture iconTexture;
+    private readonly UixTextTips textTips;
     private UixIcon? icon;
     private string text;
     private UixButtonVariant variant;
@@ -43,6 +44,7 @@ public class UixButton : UixElement
         OnClick = onClick;
         label = new UixTextTexture(capi);
         iconTexture = new UixIconTexture(capi);
+        textTips = new UixTextTips(capi);
         // Must be decided before the composer assigns tab indices (AddInteractiveElement reads Focusable).
         Enabled = enabled;
     }
@@ -158,11 +160,25 @@ public class UixButton : UixElement
         composed = true;
     }
 
+    /// <summary>
+    /// Bakes the label. A button given a fixed width narrower than its content ellipsizes the label and shows the full text in a
+    /// tooltip on hover (STYLE-GUIDE §6 text fit, <see cref="UixTextFit.Label"/>, TY-06); "" when not even the ellipsis fits.
+    /// </summary>
     private void GenerateLabel()
     {
         // Not disposed: see UixFonts.Create.
         UixTheme theme = CurrentTheme;
-        label.Generate(text, CreateFont(theme));
+        CairoFont font = CreateFont(theme);
+        UixButtonMetrics metrics = UixButtonStyles.Metrics(size, theme);
+        string shown = text;
+        if (Bounds.fixedWidth > 0 && text.Length > 0)
+        {
+            double room = Bounds.fixedWidth - 2f * metrics.PaddingX - (icon.HasValue ? IconSize(size, theme) + theme.Spacing.Get(2) : 0f);
+            // + 0.5 device px: auto-sized buttons round their width up (MeasureWidth), so float noise never cuts a label that fits.
+            shown = UixTextFit.Label(text, (float)Math.Max(0, room) * GuiScale + 0.5f, metrics.FontSize,
+                s => (float)font.GetTextExtents(s).Width).Text;
+        }
+        label.Generate(shown, font);
         if (icon.HasValue)
         {
             iconTexture.Generate(icon.Value, IconSize(size, theme));
@@ -176,15 +192,23 @@ public class UixButton : UixElement
     {
         DrawShape(runtime, visual);
 
-        UixRect rect = visual.Translate(LayoutRect, GuiScale);
+        UixRect rest = LayoutRect;
+        UixRect rect = visual.Translate(rest, GuiScale);
         UixColor color = visual.TextColor.MultiplyAlpha(visual.Opacity);
         bool hasIcon = icon.HasValue && !iconTexture.IsEmpty;
+        textTips.Clear();
         if (label.IsEmpty)
         {
             if (hasIcon)
             {
                 iconTexture.RenderCentered(rect.CenterX, rect.CenterY, color, ZDepth);
             }
+            if (composed)
+            {
+                // A label cut to nothing (not even the ellipsis fits): the button still names itself on hover.
+                textTips.Add(rest, text);
+            }
+            RenderTextTips(runtime, deltaTime);
             return;
         }
         float iconPart = hasIcon ? iconTexture.Size + runtime.Theme.Spacing.Get(2) * GuiScale : 0f;
@@ -195,6 +219,16 @@ public class UixButton : UixElement
             iconTexture.RenderCentered(x + iconTexture.Size * 0.5f, rect.CenterY, color, ZDepth);
         }
         label.Render(x + iconPart, y, color, ZDepth);
+        // TY-06: an ellipsized label shows its full text on hover; the hit rect is the drawn label at rest (a press offset never moves it).
+        textTips.AddCut(label, x + iconPart - (rect.X - rest.X), y - (rect.Y - rest.Y), text);
+        RenderTextTips(runtime, deltaTime);
+    }
+
+    private void RenderTextTips(UixRuntime runtime, float deltaTime)
+    {
+        int mx = api.Input.MouseX;
+        int my = api.Input.MouseY;
+        textTips.Render(runtime, mx, my, IsPointerOver(mx, my), UixSafeApi.IsLeftMouseDown(api), deltaTime);
     }
 
     protected override void OnActivated()
@@ -215,5 +249,6 @@ public class UixButton : UixElement
         base.Dispose();
         label.Dispose();
         iconTexture.Dispose();
+        textTips.Dispose();
     }
 }

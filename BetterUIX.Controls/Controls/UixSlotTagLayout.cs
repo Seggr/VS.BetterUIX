@@ -59,4 +59,17 @@ public static class UixSlotTagLayout
         float iconCenterX = withIcon ? Math.Min(x + pad + text + gap + icon / 2f, x + width - pad - icon / 2f) : 0f;
         return new UixSlotTagGeometry(new UixRect(x, y, width, height), x + pad, iconCenterX, centerY);
     }
+
+    /// <summary>
+    /// The widest text (render pixels) a tag over a slot <paramref name="slotWidth"/> wide can show without running under its trailing
+    /// icon or out of the pill: the slot minus both insets, both paddings and, with the icon, the icon and its gap (never negative). The
+    /// tag text is fitted to it with the ellipsis (STYLE-GUIDE §6 text fit, TY-06); <see cref="Compute"/> then never clamps the pill.
+    /// </summary>
+    public static float TextRoom(float slotWidth, bool withIcon, float scale)
+    {
+        float s = UixPixel.SafeScale(scale);
+        float slot = float.IsFinite(slotWidth) && slotWidth > 0f ? slotWidth : 0f;
+        float room = slot - 2f * InsetX * s - 2f * PaddingX * s - (withIcon ? (IconSize + IconGap) * s : 0f);
+        return Math.Max(0f, room);
+    }
 }

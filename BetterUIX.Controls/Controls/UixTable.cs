@@ -41,6 +41,7 @@ public class UixTable : UixElement
     private readonly UixIconTexture unsortedIcon;
     private readonly UixIconTexture ascendingIcon;
     private readonly UixIconTexture descendingIcon;
+    private readonly UixTextTips textTips;
     private float[] widths = Array.Empty<float>();
     private float[] lefts = Array.Empty<float>();
     private int[] order;
@@ -73,6 +74,7 @@ public class UixTable : UixElement
         unsortedIcon = new UixIconTexture(capi);
         ascendingIcon = new UixIconTexture(capi);
         descendingIcon = new UixIconTexture(capi);
+        textTips = new UixTextTips(capi);
         order = UixTableSort.Order(this.rows, -1, UixSortDirection.None);
     }
 
@@ -187,6 +189,7 @@ public class UixTable : UixElement
         composed = true;
     }
 
+    /// <summary>A header / text cell cut to its room with the ellipsis; the full text shows on hover (TY-06, see RenderElement).</summary>
     private static string Fit(string text, CairoFont font, float maxWidth)
         => UixTextFit.Truncate(text, Math.Max(0f, maxWidth), s => UixTextTexture.Measure(s, font).Width / GuiScale);
 
@@ -377,7 +380,10 @@ public class UixTable : UixElement
         float padX = UixDataMetrics.CellPaddingX(theme) * scale;
         float line = UixPixel.Line(1f, scale);
 
-        (int hoverHeader, int hoverRow) = Enabled && Interaction.IsHovered ? HitTest(api.Input.MouseX, api.Input.MouseY) : (-1, -1);
+        int mx = api.Input.MouseX;
+        int my = api.Input.MouseY;
+        textTips.Clear();
+        (int hoverHeader, int hoverRow) = Enabled && Interaction.IsHovered ? HitTest(mx, my) : (-1, -1);
 
         // Rows (drawn before the header strip so nothing overlaps it).
         UixStateStyles rowStyles = UixStyleRegistry.Resolve(UixDataStyles.TableRowClass, theme);
@@ -423,10 +429,11 @@ public class UixTable : UixElement
                     with { Opacity = opacity }, ZDepth);
             }
 
-            float cy = top + rowH * 0.5f + UixPixel.RoundHalfUp(rowStyles.Active.OffsetY * p * scale);
+            float restCy = top + rowH * 0.5f;
+            float cy = restCy + UixPixel.RoundHalfUp(rowStyles.Active.OffsetY * p * scale);
             for (int i = 0; i < columns.Length; i++)
             {
-                RenderCell(runtime, rows[r][i], r, i, x0 + lefts[i] * scale, widths[i] * scale, cy, padX, opacity);
+                RenderCell(runtime, rows[r][i], r, i, x0 + lefts[i] * scale, widths[i] * scale, cy, restCy, padX, opacity);
             }
         }
 
@@ -454,6 +461,7 @@ public class UixTable : UixElement
             float x = columns[i].Align == UixTableAlign.End ? cell.Right - padX - content : cell.X + padX;
             float cy = cell.CenterY;
             headers[i].Render(x, cy - headers[i].Height * 0.5f, UixDataStyles.HeaderText(c, e).MultiplyAlpha(opacity), ZDepth);
+            textTips.AddCut(headers[i], x, cy - headers[i].Height * 0.5f, columns[i].Header);
             if (columns[i].Sortable)
             {
                 UixIconTexture icon = !sorted ? unsortedIcon : sortDirection == UixSortDirection.Ascending ? ascendingIcon : descendingIcon;
@@ -463,9 +471,12 @@ public class UixTable : UixElement
         }
 
         DrawShape(runtime, frame);
+        // TY-06: an ellipsized header / cell shows its full text on hover (hit rect = the drawn text at the row's rest position).
+        textTips.Render(runtime, mx, my, IsPointerOver(mx, my), UixSafeApi.IsLeftMouseDown(api), deltaTime);
     }
 
-    private void RenderCell(UixRuntime runtime, UixTableCell cell, int row, int column, float left, float width, float cy, float padX, float opacity)
+    private void RenderCell(UixRuntime runtime, UixTableCell cell, int row, int column, float left, float width, float cy, float restCy, float padX,
+        float opacity)
     {
         UixTheme theme = runtime.Theme;
         float scale = GuiScale;
@@ -498,6 +509,7 @@ public class UixTable : UixElement
                 UixTextTexture text = cellTexts[row][column];
                 float x = end ? left + width - padX - text.Width : left + padX;
                 text.Render(x, cy - text.Height * 0.5f, theme.Colors.Text.MultiplyAlpha(opacity), ZDepth);
+                textTips.AddCut(text, x, restCy - text.Height * 0.5f, cell.Text);
                 break;
             }
         }
@@ -517,5 +529,6 @@ public class UixTable : UixElement
         unsortedIcon.Dispose();
         ascendingIcon.Dispose();
         descendingIcon.Dispose();
+        textTips.Dispose();
     }
 }
