@@ -296,6 +296,18 @@ public class InterfacesPlaygroundJsSyncTests
     }
 
     [Fact]
+    public void TutorialHud_MatchesUixTutorialHudLayout()
+    {
+        AssertConstBlock("TUTORIAL_HUD", typeof(UixTutorialHudLayout), 7);
+    }
+
+    [Fact]
+    public void TutorialHudStyle_MatchesUixTutorialHudStyles()
+    {
+        AssertConstBlock("TUTORIAL_HUD_STYLE", typeof(UixTutorialHudStyles), 1);
+    }
+
+    [Fact]
     public void ControlsCss_HasHudRules()
     {
         Assert.Contains(".uix-iface-hud-bar", ReadRepoFile("playground", "css", "controls.css"));
@@ -854,7 +866,7 @@ public class InterfacesPlaygroundJsSyncTests
             "CHARACTER_CREATION", "VTML_COLORS", "NPC_DIALOGUE", "SYSTEM_DIALOGS", "TRADER", "CHAT",
             "CREATIVE_INVENTORY", "CREATIVE_TOOLS", "JSON_DIALOG", "SPAWNER", "VANILLA_CONTROLS",
             "CHARACTER_ENVIRONMENT", "NUTRITION_BAR", "NUTRITION_BAR_STYLE", "MAIN_MENU", "MAIN_MENU_SCREEN", "CREDITS_ROLL",
-            "MAIN_MENU_STYLE", "CLOSE_BUTTON",
+            "MAIN_MENU_STYLE", "CLOSE_BUTTON", "TUTORIAL_HUD", "TUTORIAL_HUD_STYLE",
             "NUTRITION_CATEGORIES", // array, synced by NutritionCategories_MatchUixNutritionCategoryInOrder
         };
         // PG-04: every exported UPPER_CASE constant (objects, arrays, scalars), not only '= {' blocks.

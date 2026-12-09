@@ -279,6 +279,11 @@ internal sealed class VanillaUiHost : IDisposable
             // The block / entity info HUD text (the panel is RestyleGameOverlays).
             host.TryPatch(BlockInfoHudPatch.Name, BlockInfoHudPatch.Apply);
         }
+        if (config.RestyleTutorialHud)
+        {
+            // Tutorial HUD (survival HudTutorial): replacing prefix on loadHud (10 px inset, themed step text; TODO-0139).
+            host.TryPatch(TutorialHudPatch.Name, TutorialHudPatch.Apply);
+        }
 
         // Per-HUD replacements (batch 2 HUD).
         if (config.ReplaceIngameError)
@@ -375,6 +380,7 @@ internal sealed class VanillaUiHost : IDisposable
         LegacyStatbarPatch.Reset();
         IngameErrorPatch.Reset();
         IngameDiscoveryPatch.Reset();
+        TutorialHudPatch.Reset();
         LegacyRestyle.Reset();
         if (ReferenceEquals(Current, this))
         {

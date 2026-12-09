@@ -92,13 +92,62 @@ public class UixVanillaUiConfigHudKeysTests
         Assert.Equal(nameof(UixVanillaUiConfig.ReplaceIngameDiscovery), UixVanillaUiConfigJson.ReplaceIngameDiscoveryKey);
     }
 
-    [Fact]
-    public void RestyleKeys_ElevenEntries_NewKeysAppendedAfterDialogBackgrounds()
+    /// <summary>
+    /// The fixed order in which later branches append their keys to <see cref="UixVanillaUiConfigJson.RestyleKeys"/> after
+    /// HideVanillaFocusOverlay (WINDOWS-ITEMS.md). Order assertions are relative to this table, never "last key" or exact
+    /// counts, so each merge only has to add its own key here.
+    /// </summary>
+    internal static readonly string[] AppendedRestyleOrder =
+    {
+        "RestyleBlockInfoHud", "RestyleTutorialHud", "RestyleBossBarLabel", "RestyleDevToolDialogs", "RestyleTextButtons",
+        "RestyleSliders", "RestyleDropDowns", "RestyleToggleButtons", "RestyleTextInputs",
+    };
+
+    private static int IndexOf(IReadOnlyList<string> keys, string key)
+    {
+        for (int i = 0; i < keys.Count; i++)
+        {
+            if (keys[i] == key)
+            {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /// <summary>
+    /// Asserts <paramref name="key"/> sits directly after its predecessor in <see cref="AppendedRestyleOrder"/> (the nearest
+    /// earlier table entry present in <see cref="UixVanillaUiConfigJson.RestyleKeys"/>; HideVanillaFocusOverlay when none is).
+    /// </summary>
+    internal static void AssertRestyleKeyFollowsPredecessor(string key)
     {
         IReadOnlyList<string> keys = UixVanillaUiConfigJson.RestyleKeys;
-        Assert.Equal(11, keys.Count);
+        int table = Array.IndexOf(AppendedRestyleOrder, key);
+        Assert.True(table >= 0, $"{key} is not in the append-order table");
+        string previous = "HideVanillaFocusOverlay";
+        for (int i = table - 1; i >= 0; i--)
+        {
+            if (IndexOf(keys, AppendedRestyleOrder[i]) >= 0)
+            {
+                previous = AppendedRestyleOrder[i];
+                break;
+            }
+        }
+        int at = IndexOf(keys, key);
+        Assert.True(at >= 0, $"{key} missing from RestyleKeys");
+        Assert.True(IndexOf(keys, previous) >= 0, $"{previous} missing from RestyleKeys");
+        Assert.Equal(IndexOf(keys, previous) + 1, at);
+    }
+
+    [Fact]
+    public void RestyleKeys_NewKeysAppendedAfterDialogBackgrounds_TailFollowsAppendOrder()
+    {
+        IReadOnlyList<string> keys = UixVanillaUiConfigJson.RestyleKeys;
         Assert.Equal("RestyleDialogBackgrounds", keys[4]);
-        Assert.Equal(NewRestyleNames.Append("HideVanillaFocusOverlay").Append("RestyleBlockInfoHud"), keys.Skip(5));
+        Assert.Equal(NewRestyleNames.Append("HideVanillaFocusOverlay"), keys.Skip(5).Take(5));
+        string[] tail = keys.Skip(10).ToArray();
+        Assert.True(tail.Length <= AppendedRestyleOrder.Length, $"Unexpected restyle keys: {string.Join(", ", tail)}");
+        Assert.Equal(AppendedRestyleOrder.Take(tail.Length), tail);
     }
 
     [Fact]

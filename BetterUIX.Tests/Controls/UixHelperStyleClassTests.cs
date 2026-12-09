@@ -47,7 +47,7 @@ public sealed class UixHelperStyleClassTests : IDisposable
     {
         "worlds.tab.count", "worlds.modal.error", "mods.card.dim", "bettermods.dropdown.highlight", "bettermods.input.focus",
         "bettermods.highlight", "gauge.flame", "gauge.fuel", "gauge.liquid", "gauge.liquid.rim", "gauge.liquid.level", "gauge.liquid.empty", "window.grip",
-        "system.signal", "system.signal.lit", "drawer.toggle",
+        "system.signal", "system.signal.lit", "drawer.toggle", "tutorial.step", "tutorial.step.done", "tutorial.check",
     };
 
     // ---------- names / registration ----------

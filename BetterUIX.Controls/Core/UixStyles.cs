@@ -369,5 +369,6 @@ public static class UixStyleRegistry
         UixLoadingScreenStyles.RegisterBuiltIns();
         UixPauseMenuStyles.RegisterBuiltIns();
         UixWindowPartStyles.RegisterBuiltIns();
+        UixTutorialHudStyles.RegisterBuiltIns();
     }
 }

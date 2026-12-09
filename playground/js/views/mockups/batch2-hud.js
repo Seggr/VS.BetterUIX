@@ -151,13 +151,15 @@ function bossBars() {
 // ---------- HudTutorial ----------
 
 function tutorial() {
-  // RightMiddle at (0, -225); rich text 300 x 200 + padding 10; completed steps smaller and faded with a check.
-  const w = 320;
-  const h = 220;
-  const r = anchor('RightMiddle', w, h, -K.SCREEN_PADDING, -225);
-  const done = `<p class="mk-tut__done">${K.icon('check', { size: 14 })} Find 3 ${itemChip('flint')} knappable stones found loosely on the ground. Collect them using ${mouse('right')} or ${mouse('left')}</p>`;
-  const current = `<p class="mk-tut__now">Nice! Now find 3 ${itemChip('stick')} sticks, found on the ground in forests or when breaking leaves with branches inside.</p>`;
-  const body = overlay(r, K.richText(rect(10, 10, 300, 200), done + current), { cls: 'mk-tut' });
+  // UixTutorialHudLayout: RightMiddle, rightInset off the right edge, offsetY up; rich text textWidth x textHeight + padding 10.
+  // Vanilla order (GetTutorialSteps reversed): the current step first; a finished step (smaller, tutorial.step.done, check) after it.
+  const T = I.TUTORIAL_HUD;
+  const pad = 10;
+  const r = anchor('RightMiddle', T.textWidth + 2 * pad, T.textHeight + 2 * pad, -T.rightInset, T.offsetY);
+  const fs = (complete) => `font-size:${I.tutorialStepFontSize(complete)}px`;
+  const current = `<p class="mk-tut__now" data-uix-style="tutorial.step" style="${fs(false)}">Nice! Now find 3 ${itemChip('stick')} sticks, found on the ground in forests or when breaking leaves with branches inside.</p>`;
+  const done = `<p class="mk-tut__done" data-uix-style="tutorial.step.done" style="${fs(true)}"><span class="mk-tut__check" data-uix-style="tutorial.check">${K.icon('check', { size: 14 })}</span> Find 3 ${itemChip('flint')} knappable stones found loosely on the ground. Collect them using ${mouse('right')} or ${mouse('left')}</p>`;
+  const body = overlay(r, K.richText(rect(pad, pad, T.textWidth, T.textHeight), current + done), { cls: 'mk-tut' });
   return hud({ body, view: rect(900, 0, 380, 280), caption: 'right, above middle' });
 }
 
@@ -237,7 +239,7 @@ export default [
   {
     id: 'hud-tutorial', title: 'Tutorial', vanilla: 'HudTutorial', assembly: 'Surv', priority: 'P2', difficulty: 'S',
     controls: [], gaps: ['overlay', 'richtext', 'hotkey'],
-    note: 'ModSystemTutorial page text (tutorial-firststeps-*): finished steps smaller and faded with a check, the current step full size. Kept 10 px off the right edge (vanilla sits flush). <em>Built:</em> only the overlay panel is restyled (RestyleGameOverlays); the 10 px inset and the step styling need a loadHud patch and stay vanilla for now.',
+    note: 'ModSystemTutorial page text (tutorial-firststeps-*): finished steps smaller (15 vs 18 px, vanilla) and faded with a check, the current step full size. Kept 10 px off the right edge (vanilla sits flush). <em>Built (RestyleTutorialHud, TODO-0139):</em> a replacing loadHud prefix keeps the vanilla composer, overlay (RestyleGameOverlays) and rich text, moves the box 10 px in and builds the steps from the theme body face in tutorial.step / tutorial.step.done with a tutorial.check checkmark (vanilla: VTML green); the step texts (VTML, items, hotkeys, links) stay vanilla. In game the HUD normally shows only the current step (vanilla drops finished steps there); the handbook tutorial page lists them all and is not restyled.',
     render: tutorial,
   },
   {
