@@ -112,11 +112,11 @@ public class UixSystemDialogLayoutTests
         AssertRect(new UixRect(10, 32, 500, 80), g.Text);
         AssertRect(new UixRect(10, 122, 25, 25), g.Switch);
         AssertRect(new UixRect(43, 124, 467, 20), g.SwitchLabel); // R9: 122 + floor((25 - 20) / 2)
-        AssertRect(new UixRect(10, 163, 140, 36), g.Remind);
-        AssertRect(new UixRect(262, 163, 110, 36), g.Ignore);
-        AssertRect(new UixRect(380, 163, 130, 36), g.Apply);
+        AssertRect(new UixRect(10, 157, 140, 36), g.Remind);
+        AssertRect(new UixRect(262, 157, 110, 36), g.Ignore);
+        AssertRect(new UixRect(380, 157, 130, 36), g.Apply);
         Assert.Equal(520f, g.Width);
-        Assert.Equal(209f, g.Height);
+        Assert.Equal(203f, g.Height);
     }
 
     [Fact]
@@ -125,9 +125,9 @@ public class UixSystemDialogLayoutTests
         UixConfirmRemappingGeometry g = UixSystemDialogLayout.ConfirmRemapping(80f, 40f, 36f, 140f, 110f, 130f);
         Assert.Equal(129f, g.Switch.Y, 3); // R9: 122 + floor((40 - 25) / 2)
         Assert.Equal(122f, g.SwitchLabel.Y, 3);
-        Assert.Equal(178f, g.Remind.Y);
-        Assert.Equal(178f, g.Ignore.Y);
-        Assert.Equal(178f, g.Apply.Y);
+        Assert.Equal(172f, g.Remind.Y);
+        Assert.Equal(172f, g.Ignore.Y);
+        Assert.Equal(172f, g.Apply.Y);
         // Floor centring (R9, UixPixel.CenterUnscaled): the odd leftover unit goes below the switch, so its centre sits 0.5 above
         // the label's.
         Assert.Equal(g.SwitchLabel.CenterY - 0.5f, g.Switch.CenterY, 3);
@@ -164,9 +164,9 @@ public class UixSystemDialogLayoutTests
         AssertRect(new UixRect(10, 58, 908, 300), g.Well);
         AssertRect(new UixRect(18, 62, 892, 292), g.Text);
         AssertRect(new UixRect(922, 58, 14, 300), g.Scrollbar);
-        AssertRect(new UixRect(836, 374, 100, 36), g.Close);
+        AssertRect(new UixRect(836, 368, 100, 36), g.Close);
         Assert.Equal(946f, g.Width);
-        Assert.Equal(420f, g.Height);
+        Assert.Equal(414f, g.Height);
         Assert.True(g.Well.Contains(g.Text));
         AssertInside(g.Width, g.Height, Top, new[] { g.Heading, g.Well, g.Text, g.Scrollbar, g.Close });
         AssertNoOverlaps(g.Heading, g.Well, g.Scrollbar, g.Close);
@@ -180,8 +180,8 @@ public class UixSystemDialogLayoutTests
         Assert.Equal(662f, g.Well.Width);
         Assert.Equal(662f, g.Heading.Width);
         AssertRect(new UixRect(676, 58, 14, 300), g.Scrollbar);
-        AssertRect(new UixRect(590, 374, 100, 36), g.Close);
-        Assert.Equal(420f, g.Height);
+        AssertRect(new UixRect(590, 368, 100, 36), g.Close);
+        Assert.Equal(414f, g.Height);
         Assert.True(g.Well.Contains(g.Text));
         AssertInside(g.Width, g.Height, Top, new[] { g.Heading, g.Well, g.Text, g.Scrollbar, g.Close });
         AssertNoOverlaps(g.Heading, g.Well, g.Scrollbar, g.Close);

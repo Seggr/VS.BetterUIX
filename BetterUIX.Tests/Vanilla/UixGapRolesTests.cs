@@ -80,10 +80,10 @@ public class UixGapRolesTests
     public void FooterGaps_AliasTheirFooterRole()
     {
         Assert.Equal(UixGapRoles.CompactFooter, UixTraderLayout.FooterGap);
-        // Compact-shell windows still on the standard footer (D18 open point, kept at 16).
-        Assert.Equal(UixGapRoles.StandardFooter, UixCreativeToolDialogLayout.FooterGap);
-        Assert.Equal(UixGapRoles.StandardFooter, UixSpawnerLayout.FooterGap);
-        Assert.Equal(UixGapRoles.StandardFooter, UixSystemDialogLayout.FooterGap);
+        // Compact dialogs use the compact footer (D18; user decision 2026-12-08); the death screen keeps the standard one.
+        Assert.Equal(UixGapRoles.CompactFooter, UixCreativeToolDialogLayout.FooterGap);
+        Assert.Equal(UixGapRoles.CompactFooter, UixSpawnerLayout.FooterGap);
+        Assert.Equal(UixGapRoles.CompactFooter, UixSystemDialogLayout.FooterGap);
         Assert.Equal(UixGapRoles.StandardFooter, UixDeathScreenLayout.ButtonsGap);
     }
 

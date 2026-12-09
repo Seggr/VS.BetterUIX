@@ -32,17 +32,17 @@ public class UixSpawnerLayoutTests
         Assert.Equal(140f, UixSpawnerLayout.CountInputWidth);
         Assert.Equal(25f, UixSpawnerLayout.SwitchSize);
         Assert.Equal(8f, UixSpawnerLayout.SwitchLabelGap); // UixGapRoles.SwitchLabel (D18, was 10)
-        Assert.Equal(16f, UixSpawnerLayout.FooterGap);
+        Assert.Equal(10f, UixSpawnerLayout.FooterGap);
         Assert.Equal(3, UixSpawnerLayout.AreaCells);
         Assert.Equal(2, UixSpawnerLayout.ClimateCells);
     }
 
     [Fact]
-    public void Compute_Size_TwoColumns_840x578()
+    public void Compute_Size_TwoColumns_840x572()
     {
         UixSpawnerGeometry g = Default();
         Assert.Equal(840f, g.Width, 4);
-        Assert.Equal(578f, g.Height, 4);
+        Assert.Equal(572f, g.Height, 4);
     }
 
     [Fact]
@@ -113,8 +113,8 @@ public class UixSpawnerLayoutTests
     public void Compute_Footer_ExactNumbers()
     {
         UixSpawnerGeometry g = Default();
-        AssertRect(new UixRect(10, 532, 100, 36), g.Close);
-        AssertRect(new UixRect(730, 532, 100, 36), g.Save);
+        AssertRect(new UixRect(10, 526, 100, 36), g.Close);
+        AssertRect(new UixRect(730, 526, 100, 36), g.Save);
     }
 
     [Fact]
@@ -148,8 +148,8 @@ public class UixSpawnerLayoutTests
         AssertRect(new UixRect(430, 202, 140, 36), g.SpawnCount);
         AssertRect(new UixRect(430, 248, 25, 25), g.PrimerSwitch);
         // The left column is taller, so the footer does not move.
-        AssertRect(new UixRect(10, 532, 100, 36), g.Close);
-        Assert.Equal(578f, g.Height, 4);
+        AssertRect(new UixRect(10, 526, 100, 36), g.Close);
+        Assert.Equal(572f, g.Height, 4);
     }
 
     [Fact]
@@ -163,10 +163,10 @@ public class UixSpawnerLayoutTests
         AssertRect(new UixRect(16, 62, 119, 0), g.AreaInputs[3]);
         AssertRect(new UixRect(16, 128, 188, 0), g.ClimateInputs[2]);
         AssertRect(new UixRect(430, 80, 25, 25), g.PrimerSwitch);
-        AssertRect(new UixRect(10, 172, 0, 0), g.Close);
-        AssertRect(new UixRect(830, 172, 0, 0), g.Save);
+        AssertRect(new UixRect(10, 166, 0, 0), g.Close);
+        AssertRect(new UixRect(830, 166, 0, 0), g.Save);
         Assert.Equal(840f, g.Width);
-        Assert.Equal(182f, g.Height);
+        Assert.Equal(176f, g.Height);
     }
 
     [Fact]

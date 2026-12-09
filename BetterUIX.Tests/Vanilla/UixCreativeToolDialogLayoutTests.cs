@@ -32,7 +32,7 @@ public class UixCreativeToolDialogLayoutTests
     {
         UixCommandEditorGeometry g = UixCreativeToolDialogLayout.CommandEditor(false, 20, 36, EditorInsets, 100, 170, 100, 100);
         Assert.Equal(720f, g.Width);
-        Assert.Equal(366f, g.Height);
+        Assert.Equal(360f, g.Height);
         AssertRect(new UixRect(10, 32, 700, 20), g.Heading);
         AssertRect(new UixRect(10, 58, 682, 200), g.Field);
         AssertRect(new UixRect(16, 66, 664, 184), g.Editor);
@@ -45,8 +45,8 @@ public class UixCreativeToolDialogLayoutTests
         AssertRect(new UixRect(10, 273, 25, 25), g.Switch); // R9: 268 + floor((36 - 25) / 2)
         AssertRect(new UixRect(43, 276, 100, 20), g.SwitchLabel);
         AssertRect(new UixRect(540, 268, 170, 36), g.Copy);
-        AssertRect(new UixRect(10, 320, 100, 36), g.Cancel);
-        AssertRect(new UixRect(610, 320, 100, 36), g.Save);
+        AssertRect(new UixRect(10, 314, 100, 36), g.Cancel);
+        AssertRect(new UixRect(610, 314, 100, 36), g.Save);
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public class UixCreativeToolDialogLayoutTests
     {
         UixCommandEditorGeometry g = UixCreativeToolDialogLayout.CommandEditor(true, 20, 36, EditorInsets, 100, 170, 100, 100);
         Assert.Equal(620f, g.Width);
-        Assert.Equal(312f, g.Height);
+        Assert.Equal(306f, g.Height);
         AssertRect(new UixRect(10, 32, 600, 20), g.Heading);
         AssertRect(new UixRect(10, 58, 582, 80), g.Field);
         AssertRect(new UixRect(16, 66, 564, 64), g.Editor);
@@ -67,8 +67,8 @@ public class UixCreativeToolDialogLayoutTests
         AssertRect(new UixRect(43, 222, 100, 20), g.SwitchLabel);
         AssertRect(new UixRect(149, 224, 16, 16), g.Info);
         AssertRect(new UixRect(440, 214, 170, 36), g.Copy);
-        AssertRect(new UixRect(10, 266, 100, 36), g.Cancel);
-        AssertRect(new UixRect(510, 266, 100, 36), g.Save);
+        AssertRect(new UixRect(10, 260, 100, 36), g.Cancel);
+        AssertRect(new UixRect(510, 260, 100, 36), g.Save);
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public class UixCreativeToolDialogLayoutTests
         Assert.Equal(833f, g.Heading.Width);
         Assert.Equal(833f, g.Status.Width);
         AssertRect(new UixRect(673, 214, 170, 36), g.Copy);
-        AssertRect(new UixRect(743, 266, 100, 36), g.Save);
+        AssertRect(new UixRect(743, 260, 100, 36), g.Save);
     }
 
     [Theory]
@@ -109,13 +109,13 @@ public class UixCreativeToolDialogLayoutTests
     {
         UixTickerGeometry g = UixCreativeToolDialogLayout.Ticker(20, 36, 70, 45, 100, 100);
         Assert.Equal(420f, g.Width);
-        Assert.Equal(130f, g.Height);
+        Assert.Equal(124f, g.Height);
         AssertRect(new UixRect(10, 40, 70, 20), g.Label);
         AssertRect(new UixRect(92, 32, 130, 36), g.Input);
         AssertRect(new UixRect(332, 37, 25, 25), g.Switch); // R9: 32 + floor(5.5); 365 - 8 - 25
         AssertRect(new UixRect(365, 40, 45, 20), g.SwitchLabel);
-        AssertRect(new UixRect(10, 84, 100, 36), g.Cancel);
-        AssertRect(new UixRect(310, 84, 100, 36), g.Save);
+        AssertRect(new UixRect(10, 78, 100, 36), g.Cancel);
+        AssertRect(new UixRect(310, 78, 100, 36), g.Save);
     }
 
     // ---------- Loot randomizer ----------
@@ -125,7 +125,7 @@ public class UixCreativeToolDialogLayoutTests
     {
         UixLootRandomizerGeometry g = UixCreativeToolDialogLayout.LootRandomizer(36, 100, 100);
         Assert.Equal(535f, g.Width);
-        Assert.Equal(192f, g.Height);
+        Assert.Equal(186f, g.Height);
         AssertRect(new UixRect(10, 32, 515, 56), g.Well);
         AssertRect(new UixRect(14, 36, 507, 48), g.Grid);
         Assert.Equal(10, g.Chances.Length);
@@ -134,10 +134,10 @@ public class UixCreativeToolDialogLayoutTests
             AssertRect(new UixRect(14 + 51 * i, 94, 48, 36), g.Chances[i]);
         }
         AssertRect(new UixRect(473, 94, 48, 36), g.Chances[9]);
-        AssertRect(new UixRect(10, 146, 100, 36), g.Close);
+        AssertRect(new UixRect(10, 140, 100, 36), g.Close);
         // (515 - 160) / 2 = 177.5 -> MathF.Round (to even) = 178, same as the playground's Math.round.
-        AssertRect(new UixRect(188, 146, 160, 36), g.Total);
-        AssertRect(new UixRect(425, 146, 100, 36), g.Save);
+        AssertRect(new UixRect(188, 140, 160, 36), g.Total);
+        AssertRect(new UixRect(425, 140, 100, 36), g.Save);
     }
 
     // ---------- Stack randomizer ----------
@@ -147,11 +147,11 @@ public class UixCreativeToolDialogLayoutTests
     {
         UixStackRandomizerGeometry g = UixCreativeToolDialogLayout.StackRandomizer(20, 36, 190, 100, 100);
         Assert.Equal(360f, g.Width);
-        Assert.Equal(130f, g.Height);
+        Assert.Equal(124f, g.Height);
         AssertRect(new UixRect(10, 40, 190, 20), g.Label);
         AssertRect(new UixRect(212, 32, 110, 36), g.Input);
-        AssertRect(new UixRect(10, 84, 100, 36), g.Close);
-        AssertRect(new UixRect(250, 84, 100, 36), g.Save);
+        AssertRect(new UixRect(10, 78, 100, 36), g.Close);
+        AssertRect(new UixRect(250, 78, 100, 36), g.Save);
     }
 
     // ---------- Tiled dungeon ----------
@@ -161,14 +161,14 @@ public class UixCreativeToolDialogLayoutTests
     {
         UixTiledDungeonGeometry g = UixCreativeToolDialogLayout.TiledDungeon(20, 36, 40, 100, 100);
         Assert.Equal(520f, g.Width);
-        Assert.Equal(226f, g.Height);
+        Assert.Equal(220f, g.Height);
         AssertRect(new UixRect(10, 40, 100, 20), g.NameLabel);
         AssertRect(new UixRect(110, 32, 350, 36), g.Name);
         AssertRect(new UixRect(10, 86, 100, 20), g.TargetLabel);
         AssertRect(new UixRect(110, 78, 350, 36), g.Target);
         AssertRect(new UixRect(10, 124, 500, 40), g.Help);
-        AssertRect(new UixRect(10, 180, 100, 36), g.Close);
-        AssertRect(new UixRect(410, 180, 100, 36), g.Save);
+        AssertRect(new UixRect(10, 174, 100, 36), g.Close);
+        AssertRect(new UixRect(410, 174, 100, 36), g.Save);
     }
 
     // ---------- Macro editor ----------
@@ -178,7 +178,7 @@ public class UixCreativeToolDialogLayoutTests
     {
         UixMacroEditorGeometry g = UixCreativeToolDialogLayout.MacroEditor(20, 36, 20, EditorInsets, 100, 100);
         Assert.Equal(433f, g.Width);
-        Assert.Equal(429f, g.Height);
+        Assert.Equal(423f, g.Height);
         AssertRect(new UixRect(10, 32, 413, 107), g.GridWell);
         AssertRect(new UixRect(14, 36, 405, 99), g.Grid);
         AssertRect(new UixRect(10, 149, 201, 20), g.NameLabel);
@@ -190,8 +190,8 @@ public class UixCreativeToolDialogLayoutTests
         AssertRect(new UixRect(10, 247, 395, 120), g.Field);
         AssertRect(new UixRect(16, 255, 377, 104), g.Editor);
         AssertRect(new UixRect(409, 247, 14, 120), g.Scrollbar);
-        AssertRect(new UixRect(10, 383, 100, 36), g.Delete);
-        AssertRect(new UixRect(323, 383, 100, 36), g.Save);
+        AssertRect(new UixRect(10, 377, 100, 36), g.Delete);
+        AssertRect(new UixRect(323, 377, 100, 36), g.Save);
     }
 
     [Fact]
@@ -243,11 +243,11 @@ public class UixCreativeToolDialogLayoutTests
     {
         UixConfirmAcceptFileGeometry g = UixCreativeToolDialogLayout.ConfirmAcceptFile(40, 36, 120, 160, 100);
         Assert.Equal(520f, g.Width);
-        Assert.Equal(134f, g.Height);
+        Assert.Equal(128f, g.Height);
         AssertRect(new UixRect(10, 32, 500, 40), g.Text);
-        AssertRect(new UixRect(10, 88, 120, 36), g.Ignore);
-        AssertRect(new UixRect(242, 88, 160, 36), g.AcceptNext);
-        AssertRect(new UixRect(410, 88, 100, 36), g.Accept);
+        AssertRect(new UixRect(10, 82, 120, 36), g.Ignore);
+        AssertRect(new UixRect(242, 82, 160, 36), g.AcceptNext);
+        AssertRect(new UixRect(410, 82, 100, 36), g.Accept);
     }
 
     [Fact]
@@ -257,9 +257,9 @@ public class UixCreativeToolDialogLayoutTests
         UixConfirmAcceptFileGeometry g = UixCreativeToolDialogLayout.ConfirmAcceptFile(40, 36, 300, 300, 300);
         Assert.Equal(936f, g.Width);
         Assert.Equal(916f, g.Text.Width);
-        AssertRect(new UixRect(10, 88, 300, 36), g.Ignore);
-        AssertRect(new UixRect(318, 88, 300, 36), g.AcceptNext);
-        AssertRect(new UixRect(626, 88, 300, 36), g.Accept);
+        AssertRect(new UixRect(10, 82, 300, 36), g.Ignore);
+        AssertRect(new UixRect(318, 82, 300, 36), g.AcceptNext);
+        AssertRect(new UixRect(626, 82, 300, 36), g.Accept);
     }
 
     // ---------- Helpers ----------
