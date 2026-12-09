@@ -274,6 +274,11 @@ internal sealed class VanillaUiHost : IDisposable
             host.focusOverlayHeld = true;
             host.applied.Add(FocusOverlayPatch.Name);
         }
+        if (config.RestyleBossBarLabel)
+        {
+            // The boss health bar name label (HudBosshealthBars, Survival): themed label font, re-applied after a theme change (TODO-0140).
+            host.TryPatchMany(BossBarLabelPatch.Name, BossBarLabelPatch.Apply);
+        }
 
         // Per-HUD replacements (batch 2 HUD).
         if (config.ReplaceIngameError)
@@ -368,6 +373,7 @@ internal sealed class VanillaUiHost : IDisposable
         LegacyScrollbarPatch.Reset();
         LegacySwitchPatch.Reset();
         LegacyStatbarPatch.Reset();
+        BossBarLabelPatch.Reset();
         IngameErrorPatch.Reset();
         IngameDiscoveryPatch.Reset();
         LegacyRestyle.Reset();

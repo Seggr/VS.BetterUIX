@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
+using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Vanilla;
 using BetterUIX.Vanilla;
 using Cairo;
@@ -33,6 +34,11 @@ public sealed partial class InterfacesView
     private const double HudTooltipReserve = 200;
     private const double NutritionReserve = 8;
 
+    /// <summary>Vanilla HudBosshealthBars geometry: the name box (200 x 20 at 0, 0) and the bar (0, 18, width x 14).</summary>
+    private const double BossLabelHeight = 20;
+    private const double BossBarTop = 18;
+    private const double BossBarHeight = 14;
+
     /// <summary>Sample nutrition levels for the showcase strip (out of a maxsaturation of 1500; same as the playground).</summary>
     private static readonly UixNutritionLevels ShowcaseNutrition = new(900f, 420f, 1250f, 260f, 0f, 1500f);
 
@@ -44,6 +50,7 @@ public sealed partial class InterfacesView
         ICoreClientAPI capi = context.Capi;
         y = t.Header(composer, "HUD (batch 2: global restyle + HUD replacements)", 0, y, width);
         y = t.Hint(composer, "REAL vanilla HUD elements drawn through RestyleStatbars / RestyleGameOverlays / RestyleKeyHints / RestyleItemTooltips; UixStatbar is the themed bar for converted windows. Health flashes every 4 s after a hit (previous-value ghost), oxygen shows a future value, satiety fills right to left, the blue bar keeps a mod's own colour. Hover a bar for its value.", 0, y, width);
+        y = t.Hint(composer, "The boss bar shows HudBosshealthBars' name label in the RestyleBossBarLabel font (style class bossbar.label: theme medium face, outline) above a real boss stat bar.", 0, y, width);
         y = t.Hint(composer, "The two buttons raise the real in-game error (ReplaceIngameError: danger toast, hides after 5 s) and discovery banner (ReplaceIngameDiscovery) HUDs at their in-game place.", 0, y, width)
             + ShowcaseText.HeaderGap;
         var row = new Flow(composer, t, width, y);
@@ -71,6 +78,16 @@ public sealed partial class InterfacesView
         (x, by) = row.Place("UixStatbar (converted)", HudBarWidth, HudBarHeight);
         composer.AddUixStatbar(ElementBounds.Fixed(x, by, HudBarWidth, HudBarHeight), GuiStyle.FoodBarColor, key: "hud-uix");
         bars.Add(("hud-uix", 600f, 1500f, 100f));
+
+        // Boss bar: vanilla HudBosshealthBars' real elements and geometry (name static text above a HealthBarColor stat bar, line
+        // interval 1), the name in the RestyleBossBarLabel font (bossbar.label) and the bar through RestyleStatbars.
+        (x, by) = row.Place("Boss bar label (RestyleBossBarLabel)", HudBarWidth, BossBarTop + BossBarHeight);
+        string bossName = L("game:erel-boss-name-present", "Erel");
+        CairoFont bossFont = BossBarLabelPatch.CreateFont(context.Theme, UixPixel.SafeScale(RuntimeEnv.GUIScale));
+        composer.AddInteractiveElement(new ShowcaseStaticHost(capi, ElementBounds.Fixed(x, by, HudBarWidth, BossLabelHeight), 0,
+            b => new GuiElementStaticText(capi, bossName, EnumTextOrientation.Left, b, bossFont)));
+        composer.AddStatbar(ElementBounds.Fixed(x, by + BossBarTop, HudBarWidth, BossBarHeight), GuiStyle.HealthBarColor, "hud-boss");
+        bars.Add(("hud-boss", 186f, 300f, 1f));
 
         // Game overlays (static: hosted so they scroll with the view).
         (x, by) = row.Place("AddGameOverlay (coordinates)", HudOverlayWidth, HudOverlayHeight);

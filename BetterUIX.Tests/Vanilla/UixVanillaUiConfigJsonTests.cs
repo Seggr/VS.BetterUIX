@@ -915,7 +915,7 @@ public class UixVanillaUiConfigJsonTests
     private static readonly string[] RestyleNames =
         {
             "RestyleScrollbars", "RestyleSlotTints", "RestyleInsets", "RestyleSwitches", "RestyleDialogBackgrounds", "RestyleGameOverlays",
-            "RestyleStatbars", "RestyleItemTooltips", "RestyleKeyHints", "HideVanillaFocusOverlay",
+            "RestyleStatbars", "RestyleItemTooltips", "RestyleKeyHints", "HideVanillaFocusOverlay", "RestyleBossBarLabel",
         };
 
     private static readonly UixVanillaUiConfig RestyleOff = new()
@@ -930,6 +930,7 @@ public class UixVanillaUiConfigJsonTests
         RestyleItemTooltips = false,
         RestyleKeyHints = false,
         HideVanillaFocusOverlay = false,
+        RestyleBossBarLabel = false,
     };
 
     /// <summary>
@@ -969,6 +970,7 @@ public class UixVanillaUiConfigJsonTests
         "RestyleItemTooltips" => c with { RestyleItemTooltips = value },
         "RestyleKeyHints" => c with { RestyleKeyHints = value },
         "HideVanillaFocusOverlay" => c with { HideVanillaFocusOverlay = value },
+        "RestyleBossBarLabel" => c with { RestyleBossBarLabel = value },
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, null),
     };
 
@@ -1447,14 +1449,15 @@ public class UixVanillaUiConfigJsonTests
     // ---------- HideVanillaFocusOverlay (wave 5 review) ----------
 
     [Fact]
-    public void HideVanillaFocusOverlay_DefaultTrue_KeyIsLastRestyleKey()
+    public void HideVanillaFocusOverlay_DefaultTrue_KeyBetweenKeyHintsAndBossBarLabel()
     {
         Assert.True(UixVanillaUiConfig.Default.HideVanillaFocusOverlay);
         Assert.True(new UixVanillaUiConfig().HideVanillaFocusOverlay);
         Assert.Equal(nameof(UixVanillaUiConfig.HideVanillaFocusOverlay), UixVanillaUiConfigJson.HideVanillaFocusOverlayKey);
         IReadOnlyList<string> keys = UixVanillaUiConfigJson.RestyleKeys;
-        Assert.Equal("RestyleKeyHints", keys[keys.Count - 2]);
-        Assert.Equal("HideVanillaFocusOverlay", keys[keys.Count - 1]);
+        Assert.Equal("RestyleKeyHints", keys[keys.Count - 3]);
+        Assert.Equal("HideVanillaFocusOverlay", keys[keys.Count - 2]);
+        Assert.Equal("RestyleBossBarLabel", keys[keys.Count - 1]);
     }
 
     [Theory]
@@ -1493,5 +1496,75 @@ public class UixVanillaUiConfigJsonTests
         Assert.True(r.Config.HideVanillaFocusOverlay);
         Assert.True(r.MissingRestyleKeys);
         Assert.False(r.NeedsRewrite);
+    }
+
+    // ---------- RestyleBossBarLabel (TODO-0140) ----------
+
+    [Fact]
+    public void RestyleBossBarLabel_DefaultTrue_KeyIsLastRestyleKey()
+    {
+        Assert.True(UixVanillaUiConfig.Default.RestyleBossBarLabel);
+        Assert.True(new UixVanillaUiConfig().RestyleBossBarLabel);
+        Assert.Equal(nameof(UixVanillaUiConfig.RestyleBossBarLabel), UixVanillaUiConfigJson.RestyleBossBarLabelKey);
+        Assert.Equal("RestyleBossBarLabel", UixVanillaUiConfigJson.RestyleBossBarLabelKey);
+        IReadOnlyList<string> keys = UixVanillaUiConfigJson.RestyleKeys;
+        Assert.Equal("RestyleBossBarLabel", keys[keys.Count - 1]);
+        Assert.Equal(1, keys.Count(k => k == "RestyleBossBarLabel"));
+    }
+
+    [Fact]
+    public void RestyleBossBarLabel_NotInReplaceOrHudKeys()
+    {
+        Assert.DoesNotContain("RestyleBossBarLabel", UixVanillaUiConfigJson.Keys, StringComparer.OrdinalIgnoreCase);
+        Assert.DoesNotContain("RestyleBossBarLabel", UixVanillaUiConfigJson.HudKeys, StringComparer.OrdinalIgnoreCase);
+        Assert.True(UixVanillaUiConfigJson.IsKnownKey("restylebossbarlabel"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RestyleBossBarLabel_SerializeParse_RoundTrips(bool value)
+    {
+        UixVanillaUiConfig config = UixVanillaUiConfig.Default with { RestyleBossBarLabel = value };
+        string text = UixVanillaUiConfigJson.Serialize(config);
+        Assert.Contains($"\"RestyleBossBarLabel\": {(value ? "true" : "false")}", text);
+        Assert.True(text.IndexOf("\"HideVanillaFocusOverlay\"", StringComparison.Ordinal)
+            < text.IndexOf("\"RestyleBossBarLabel\"", StringComparison.Ordinal), text);
+        Assert.True(text.IndexOf("\"RestyleBossBarLabel\"", StringComparison.Ordinal)
+            < text.IndexOf("\"ReplaceIngameError\"", StringComparison.Ordinal), text);
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(text);
+        Assert.Equal(value, r.Config.RestyleBossBarLabel);
+        Assert.Equal(config, r.Config);
+        Assert.False(r.NeedsRewrite);
+        Assert.False(r.MissingRestyleKeys);
+        Assert.False(r.MissingHudKeys);
+        Assert.Empty(r.Warnings);
+    }
+
+    [Fact]
+    public void RestyleBossBarLabel_InEqualityAndHash()
+    {
+        UixVanillaUiConfig off = UixVanillaUiConfig.Default with { RestyleBossBarLabel = false };
+        Assert.NotEqual(UixVanillaUiConfig.Default, off);
+        Assert.NotEqual(UixVanillaUiConfig.Default.GetHashCode(), off.GetHashCode());
+        UixVanillaUiConfig offAgain = new UixVanillaUiConfig { RestyleBossBarLabel = false };
+        Assert.Equal(off, offAgain);
+        Assert.Equal(off.GetHashCode(), offAgain.GetHashCode());
+        Assert.NotEqual(off, UixVanillaUiConfig.Default with { HideVanillaFocusOverlay = false });
+    }
+
+    [Fact]
+    public void RestyleBossBarLabel_MissingKey_DefaultsTrue_SetsMissingRestyleKeysOnly()
+    {
+        string text = UixVanillaUiConfigJson.Serialize(UixVanillaUiConfig.Default with { RestyleBossBarLabel = false });
+        string json = System.Text.RegularExpressions.Regex.Replace(text, @"\s*""RestyleBossBarLabel"": false,?", "");
+        Assert.DoesNotContain("RestyleBossBarLabel", json);
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
+        Assert.True(r.Config.RestyleBossBarLabel);
+        Assert.Equal(UixVanillaUiConfig.Default, r.Config);
+        Assert.True(r.MissingRestyleKeys);
+        Assert.False(r.NeedsRewrite);
+        Assert.False(r.MissingHudKeys);
+        Assert.Empty(r.Warnings);
     }
 }

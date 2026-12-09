@@ -3977,6 +3977,15 @@ body.is-picking .uix-iface-grip { pointer-events: auto; }
   line-height: 20px;
 }
 
+/* RestyleBossBarLabel (bossbar.label): theme medium face at the Sm size; the outline (-webkit-text-stroke, set inline from
+ * bossBarLabelPaint) is painted under the fill like Cairo's stroke-then-fill. Vanilla's 200 wide box wraps long names. */
+.uix-iface-hud-boss__name {
+  font-family: var(--uix-font-family-medium);
+  font-size: var(--uix-text-sm);
+  line-height: 18px;
+  paint-order: stroke fill;
+}
+
 /* ---------------------------------------------------------------------------------------------
  * Pressed states (audit ST-01, STYLE-GUIDE 10.1: Active differs from Hover; UixItemStates.Pressed = the hover wash darkened 20 %,
  * OffsetY +1, elevation 0). Classes: tabs.item, tabs.segment, nav.item(.selected), accordion.header, list.row, table.row, chip,
