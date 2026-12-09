@@ -666,6 +666,14 @@ Menu screens (home, Worlds, world edit, settings, mods, mod downloads, loading, 
   ornate Md 44 (reference the metric, never the literal).
 - Tested with maximize, restore, drag-resize and a live GUI-scale change.
 
+**Home screen title (user request 2026-12-09).** The home screen's logo slot (`UixMainMenuScreen.Logo`, drawn by
+`MainMenuLogoRenderer` at `HomeZ` 30 behind everything) shows the user's "Vintage Story" wordmark
+`BetterUIX/assets/betteruix/textures/gui/mainmenu/title.png` (`MainMenuLogo.RelativePath`; playground copy
+`playground/assets/mainmenu-title.png`) instead of the tree logo `logo.png`. Same transparent 2322 x 1187 canvas, so the
+title sits where the tree logo's title did and the layout is unchanged: the whole canvas, contain-fitted to the whole window
+and centred (user decision 2026-12-06, §5.4 "never crop"; no GUI-scale factor, the window size alone sizes it). The home
+layer behind other screens draws the same image.
+
 **Menu continuity (user decision 2026-12-08).** A menu screen opens over the home screen instead of replacing it:
 - **Home layer behind screens** (`ShowHomeLayerBehindScreens`, `MainMenuHomeLayerFeature`, pure rules `UixMainMenuHome`): the
   full-window logo and the credits roll keep drawing behind Worlds, Settings, Mods and every other screen that shows the menu,
@@ -1192,7 +1200,7 @@ Hover fill), `picker.cell`, `drawer.toggle`.
 - Main menu (`BetterUIX/Vanilla/MainMenu/`): `MainMenuApiFixes` (white-vertex quad, mouse state), `MainMenuUixRuntime`,
   `MainMenuUi.Font` (theme fonts for mod-drawn menu text, §6),
   `MainMenuScreen`, `MainMenuLeftPatch`, `MainMenuHomeLayer` (`MainMenuHomeLayerFeature`), `MainMenuHomeReturn` (pure side
-  `Vanilla/UixMainMenuHome.cs`), `MainMenuLogo`, `MainMenuCredits` (+ `MainMenuMovieCreditsRenderer` /
+  `Vanilla/UixMainMenuHome.cs`), `MainMenuLogo` (home title image `assets/betteruix/textures/gui/mainmenu/title.png`, §9.4), `MainMenuCredits` (+ `MainMenuMovieCreditsRenderer` /
   `MainMenuCreditsRenderer`; pure side `Vanilla/UixMainMenuCredits.cs`: `UixCreditsData`, `UixCreditsMovieLayout`), `WorldsWindow/*`, `SettingsScreen/*`, `ModsScreen/*`,
   `LoadingScreens/*` (incl. `DevLogScreenFeature`; pure side `Vanilla/UixDevLogScreen.cs`: `UixDevLogLayout`), `ModDownloads/*`
   (`MainMenuModDownloadsFeature`, `ModDownloadsBuilder`, `ModDownloadsState`; pure side `Vanilla/UixModDownloads.cs`:

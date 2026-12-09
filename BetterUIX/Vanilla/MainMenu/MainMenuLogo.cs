@@ -11,7 +11,9 @@ using Vintagestory.Client;
 namespace BetterUIX.Vanilla.MainMenu;
 
 /// <summary>
-/// The BetterUIX title logo (<c>assets/betteruix/textures/gui/mainmenu/logo.png</c> next to the mod dll: the game unpacks a zip mod
+/// The BetterUIX title image of the home screen and the home layer: <c>assets/betteruix/textures/gui/mainmenu/title.png</c>, the
+/// user's "Vintage Story" wordmark on the same transparent 2322 x 1187 canvas as the earlier tree logo <c>logo.png</c>, so the title
+/// lands where it was (user request 2026-12-09). Read next to the mod dll (the game unpacks a zip mod
 /// fully, and mod assets are not in the asset manager before the first world), decoded the way vanilla loads its logo
 /// (<c>Platform.CreateBitmapFromPng</c> -> Cairo <c>ImageSurface</c>) once and kept for the process. The decoder yields straight
 /// alpha and the game's <c>ImageSurface.Image</c> extension copies it unchanged (checked in cairo-sharp / VintagestoryAPI 1.22.7),
@@ -22,9 +24,10 @@ namespace BetterUIX.Vanilla.MainMenu;
 /// </summary>
 internal static class MainMenuLogo
 {
-    public const string RelativePath = "assets/betteruix/textures/gui/mainmenu/logo.png";
+    public const string RelativePath = "assets/betteruix/textures/gui/mainmenu/title.png";
 
-    /// <summary>Aspect (width / height) of the shipped logo, used while the file is missing so the layout does not jump.</summary>
+    /// <summary>Aspect (width / height) of the shipped title image (2322 x 1187 canvas), used while the file is missing so the
+    /// layout does not jump.</summary>
     public const float FallbackAspect = 2322f / 1187f;
 
     private static readonly object Gate = new();
