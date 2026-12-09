@@ -288,6 +288,13 @@ public class InterfacesPlaygroundJsSyncTests
         AssertConstBlock("INGAME_DISCOVERY", typeof(UixIngameDiscoveryLayout), 8);
     }
 
+    /// <summary>BLOCK_INFO_HUD mirrors <see cref="UixBlockInfoHudStyles"/> (vanilla's title / detail sizes kept by RestyleBlockInfoHud).</summary>
+    [Fact]
+    public void BlockInfoHud_MatchesUixBlockInfoHudStyles()
+    {
+        AssertConstBlock("BLOCK_INFO_HUD", typeof(UixBlockInfoHudStyles), 2);
+    }
+
     [Fact]
     public void ControlsCss_HasHudRules()
     {
@@ -843,7 +850,7 @@ public class InterfacesPlaygroundJsSyncTests
             "MACHINE_DIALOG", "SELECTOR_DIALOG", "WAYPOINT_DIALOG", "MAP_SIZING", "MAP_FRAME", "MAP_SIDEBAR",
             "LEGACY_SCROLLBAR", "LEGACY_STYLES", "INVENTORY_DIALOG", "CHARACTER_DIALOG", "CHARACTER_STATS_DRAWER", "DEATH_SCREEN",
             "HUD_PANEL", "HUD_STATBAR", "HUD_STATBAR_STYLE", "ITEM_TOOLTIP", "KEY_HINT", "INGAME_ERROR", "INGAME_DISCOVERY",
-            "SETTINGS_WINDOW", "HOTKEY_INPUT", "TEXT_DIALOG", "HANDBOOK", "FLAT_LIST", "FLAT_LIST_STYLE",
+            "BLOCK_INFO_HUD", "SETTINGS_WINDOW", "HOTKEY_INPUT", "TEXT_DIALOG", "HANDBOOK", "FLAT_LIST", "FLAT_LIST_STYLE",
             "CHARACTER_CREATION", "VTML_COLORS", "NPC_DIALOGUE", "SYSTEM_DIALOGS", "TRADER", "CHAT",
             "CREATIVE_INVENTORY", "CREATIVE_TOOLS", "JSON_DIALOG", "SPAWNER", "VANILLA_CONTROLS",
             "CHARACTER_ENVIRONMENT", "NUTRITION_BAR", "NUTRITION_BAR_STYLE", "MAIN_MENU", "MAIN_MENU_SCREEN", "CREDITS_ROLL",

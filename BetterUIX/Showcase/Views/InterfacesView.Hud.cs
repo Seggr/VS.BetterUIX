@@ -32,6 +32,8 @@ public sealed partial class InterfacesView
     private const double HudHelpHeight = 36;
     private const double HudTooltipReserve = 200;
     private const double NutritionReserve = 8;
+    private const double HudBlockInfoWidth = 280;
+    private const double HudBlockInfoHeight = 84;
 
     /// <summary>Sample nutrition levels for the showcase strip (out of a maxsaturation of 1500; same as the playground).</summary>
     private static readonly UixNutritionLevels ShowcaseNutrition = new(900f, 420f, 1250f, 260f, 0f, 1500f);
@@ -79,6 +81,10 @@ public sealed partial class InterfacesView
         (x, by) = row.Place("AddGameOverlay light (chat, tutorial)", HudLightWidth, HudLightHeight);
         composer.AddInteractiveElement(new ShowcaseStaticHost(capi, ElementBounds.Fixed(x, by, HudLightWidth, HudLightHeight), 0,
             b => new GuiElementGameOverlay(capi, b, GuiStyle.DialogLightBgColor)));
+        // Block / entity info HUD text (RestyleBlockInfoHud): vanilla's layout with the fonts the HUD patch hands vanilla.
+        (x, by) = row.Place("Block info HUD text (RestyleBlockInfoHud; Ctrl+B in game)", HudBlockInfoWidth, HudBlockInfoHeight);
+        composer.AddInteractiveElement(new ShowcaseStaticHost(capi, ElementBounds.Fixed(x, by, HudBlockInfoWidth, HudBlockInfoHeight), 0,
+            b => BlockInfoPreview(capi, b)));
 
         // Key hints: the real static HotkeyComponent.DrawHotkey and DrawWorldInteractionUtil.drawHelp.
         (x, by) = row.Place("HotkeyComponent.DrawHotkey", HudHelpWidth, HudHelpHeight);
@@ -148,6 +154,30 @@ public sealed partial class InterfacesView
         {
             x = HotkeyComponent.DrawHotkey(capi, key, x, y, ctx, font, lineHeight, textHeight, plus, 3.0, 4.0, font.Color);
         }
+    }
+
+    /// <summary>
+    /// The block info HUD as vanilla composes it (<c>HudElementBlockAndEntityInfo.ComposeBlockInfoHud</c>: game overlay padded 5, title
+    /// 24 high, detail 10 below) with the fonts <see cref="BlockInfoHudPatch"/> gives vanilla (themed while RestyleBlockInfoHud is on).
+    /// The in-game detail is rich text (VTML, links, icons); the static preview draws it as plain text in the same base font.
+    /// </summary>
+    private static GuiElement BlockInfoPreview(ICoreClientAPI capi, ElementBounds bounds)
+    {
+        const double pad = 5;
+        var overlay = new GuiElementGameOverlay(capi, bounds, GuiStyle.DialogDefaultBgColor);
+        ElementBounds titleBounds = ElementBounds.Fixed(pad, pad, HudBlockInfoWidth - 2 * pad, 24);
+        ElementBounds detailBounds = titleBounds.BelowCopy(0, 10).WithFixedHeight(HudBlockInfoHeight - 2 * pad - 34);
+        bounds.WithChildren(titleBounds, detailBounds);
+        var title = new GuiElementStaticText(capi, L("block-rock-granite", "Granite"), EnumTextOrientation.Left, titleBounds,
+            BlockInfoHudPatch.CreateTitleFont());
+        var detail = new GuiElementStaticText(capi, "Requires tool tier 2 (Copper) to break\nTemperature: 20°C", EnumTextOrientation.Left,
+            detailBounds, BlockInfoHudPatch.CreateDetailFont());
+        return new GuiElementCustomDraw(capi, bounds, (ctx, surface, _) =>
+        {
+            overlay.ComposeElements(ctx, surface);
+            title.ComposeElements(ctx, surface);
+            detail.ComposeElements(ctx, surface);
+        });
     }
 
     /// <summary>Calls the real (internal) DrawWorldInteractionUtil.drawHelp for one line; logs and draws nothing when unavailable.</summary>
