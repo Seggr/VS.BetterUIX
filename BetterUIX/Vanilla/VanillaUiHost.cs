@@ -274,6 +274,16 @@ internal sealed class VanillaUiHost : IDisposable
             host.focusOverlayHeld = true;
             host.applied.Add(FocusOverlayPatch.Name);
         }
+        if (config.RestyleTextButtons)
+        {
+            // TODO-0127. Coexists with the Mods screen's shared postfix on GuiElementTextButton.ComposeElements (own patch methods, owned
+            // entries); buttons the Mods screen marks keep its look.
+            host.TryPatchMany(LegacyTextButtonPatch.Name, LegacyTextButtonPatch.Apply);
+        }
+        if (config.RestyleSliders)
+        {
+            host.TryPatchMany(LegacySliderPatch.Name, LegacySliderPatch.Apply);
+        }
 
         // Per-HUD replacements (batch 2 HUD).
         if (config.ReplaceIngameError)
@@ -368,6 +378,8 @@ internal sealed class VanillaUiHost : IDisposable
         LegacyScrollbarPatch.Reset();
         LegacySwitchPatch.Reset();
         LegacyStatbarPatch.Reset();
+        LegacyTextButtonPatch.Reset();
+        LegacySliderPatch.Reset();
         IngameErrorPatch.Reset();
         IngameDiscoveryPatch.Reset();
         LegacyRestyle.Reset();

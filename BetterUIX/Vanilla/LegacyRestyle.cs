@@ -21,7 +21,7 @@ namespace BetterUIX.Vanilla;
 /// are baked at compose time). Patches: <see cref="LegacyScrollbarPatch"/>, <see cref="LegacySlotTintPatch"/>,
 /// <see cref="LegacyInsetPatch"/>, <see cref="LegacyDialogBackgroundPatch"/>, <see cref="LegacySwitchPatch"/>,
 /// <see cref="LegacyGameOverlayPatch"/>, <see cref="LegacyStatbarPatch"/>, <see cref="LegacyItemTooltipPatch"/>,
-/// <see cref="LegacyKeyHintPatch"/>, <see cref="LegacyInteractionHelpPatch"/>.
+/// <see cref="LegacyKeyHintPatch"/>, <see cref="LegacyInteractionHelpPatch"/>, <see cref="LegacyTextButtonPatch"/>, <see cref="LegacySliderPatch"/>.
 /// </summary>
 internal static class LegacyRestyle
 {

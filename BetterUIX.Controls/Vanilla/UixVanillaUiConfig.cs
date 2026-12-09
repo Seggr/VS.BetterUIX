@@ -314,6 +314,18 @@ public sealed record UixVanillaUiConfig
     /// </summary>
     public bool HideVanillaFocusOverlay { get; init; } = true;
 
+    /// <summary>
+    /// Global restyle (tier B, TODO-0127): vanilla text buttons (<c>AddButton</c> / <c>AddSmallButton</c>, every style except the
+    /// text-only <c>None</c>) are drawn in the <c>button.secondary</c> look with vanilla's text, bounds and hit area.
+    /// </summary>
+    public bool RestyleTextButtons { get; init; } = true;
+
+    /// <summary>
+    /// Global restyle (tier B, TODO-0127): vanilla sliders (<c>AddSlider</c>) are drawn like <c>UixSliderControl</c> (slider.track,
+    /// slider.fill, slider thumb, slider.value bubble, slider.alarm wash); values, input and hit area stay vanilla's.
+    /// </summary>
+    public bool RestyleSliders { get; init; } = true;
+
     /// <summary>The in-game error HUD (vanilla <c>HudIngameError</c>): a themed danger toast in vanilla's lane.</summary>
     public bool ReplaceIngameError { get; init; } = true;
 
@@ -393,6 +405,8 @@ public sealed record UixVanillaUiConfig
             && RestyleItemTooltips == other.RestyleItemTooltips
             && RestyleKeyHints == other.RestyleKeyHints
             && HideVanillaFocusOverlay == other.HideVanillaFocusOverlay
+            && RestyleTextButtons == other.RestyleTextButtons
+            && RestyleSliders == other.RestyleSliders
             && ReplaceIngameError == other.ReplaceIngameError
             && ReplaceIngameDiscovery == other.ReplaceIngameDiscovery
             && AllowModToasts == other.AllowModToasts
@@ -451,6 +465,8 @@ public sealed record UixVanillaUiConfig
         hash.Add(RestyleItemTooltips);
         hash.Add(RestyleKeyHints);
         hash.Add(HideVanillaFocusOverlay);
+        hash.Add(RestyleTextButtons);
+        hash.Add(RestyleSliders);
         hash.Add(ReplaceIngameError);
         hash.Add(ReplaceIngameDiscovery);
         hash.Add(AllowModToasts);
@@ -573,6 +589,8 @@ public static class UixVanillaUiConfigJson
     public const string RestyleItemTooltipsKey = nameof(UixVanillaUiConfig.RestyleItemTooltips);
     public const string RestyleKeyHintsKey = nameof(UixVanillaUiConfig.RestyleKeyHints);
     public const string HideVanillaFocusOverlayKey = nameof(UixVanillaUiConfig.HideVanillaFocusOverlay);
+    public const string RestyleTextButtonsKey = nameof(UixVanillaUiConfig.RestyleTextButtons);
+    public const string RestyleSlidersKey = nameof(UixVanillaUiConfig.RestyleSliders);
     public const string ReplaceIngameErrorKey = nameof(UixVanillaUiConfig.ReplaceIngameError);
     public const string ReplaceIngameDiscoveryKey = nameof(UixVanillaUiConfig.ReplaceIngameDiscovery);
     public const string AllowModToastsKey = nameof(UixVanillaUiConfig.AllowModToasts);
@@ -603,6 +621,7 @@ public static class UixVanillaUiConfigJson
     {
         RestyleScrollbarsKey, RestyleSlotTintsKey, RestyleInsetsKey, RestyleSwitchesKey, RestyleDialogBackgroundsKey,
         RestyleGameOverlaysKey, RestyleStatbarsKey, RestyleItemTooltipsKey, RestyleKeyHintsKey, HideVanillaFocusOverlayKey,
+        RestyleTextButtonsKey, RestyleSlidersKey,
     };
 
     /// <summary>
@@ -844,6 +863,8 @@ public static class UixVanillaUiConfigJson
                 RestyleItemTooltips = ReadRestyle(RestyleItemTooltipsKey, defaults.RestyleItemTooltips),
                 RestyleKeyHints = ReadRestyle(RestyleKeyHintsKey, defaults.RestyleKeyHints),
                 HideVanillaFocusOverlay = ReadRestyle(HideVanillaFocusOverlayKey, defaults.HideVanillaFocusOverlay),
+                RestyleTextButtons = ReadRestyle(RestyleTextButtonsKey, defaults.RestyleTextButtons),
+                RestyleSliders = ReadRestyle(RestyleSlidersKey, defaults.RestyleSliders),
                 ReplaceIngameError = ReadHud(ReplaceIngameErrorKey, defaults.ReplaceIngameError),
                 ReplaceIngameDiscovery = ReadHud(ReplaceIngameDiscoveryKey, defaults.ReplaceIngameDiscovery),
                 AllowModToasts = ReadModApi(AllowModToastsKey, defaults.AllowModToasts),
@@ -930,6 +951,8 @@ public static class UixVanillaUiConfigJson
             [RestyleItemTooltipsKey] = config.RestyleItemTooltips,
             [RestyleKeyHintsKey] = config.RestyleKeyHints,
             [HideVanillaFocusOverlayKey] = config.HideVanillaFocusOverlay,
+            [RestyleTextButtonsKey] = config.RestyleTextButtons,
+            [RestyleSlidersKey] = config.RestyleSliders,
             [ReplaceIngameErrorKey] = config.ReplaceIngameError,
             [ReplaceIngameDiscoveryKey] = config.ReplaceIngameDiscovery,
             [AllowModToastsKey] = config.AllowModToasts,

@@ -93,12 +93,13 @@ public class UixVanillaUiConfigHudKeysTests
     }
 
     [Fact]
-    public void RestyleKeys_TenEntries_NewKeysAppendedAfterDialogBackgrounds()
+    public void RestyleKeys_TwelveEntries_NewKeysAppendedAfterDialogBackgrounds()
     {
         IReadOnlyList<string> keys = UixVanillaUiConfigJson.RestyleKeys;
-        Assert.Equal(10, keys.Count);
+        Assert.Equal(12, keys.Count);
         Assert.Equal("RestyleDialogBackgrounds", keys[4]);
-        Assert.Equal(NewRestyleNames.Append("HideVanillaFocusOverlay"), keys.Skip(5));
+        // HideVanillaFocusOverlay (wave 5), then RestyleTextButtons and RestyleSliders (TODO-0127) follow the HUD restyle keys.
+        Assert.Equal(NewRestyleNames.Append("HideVanillaFocusOverlay").Append("RestyleTextButtons").Append("RestyleSliders"), keys.Skip(5));
     }
 
     [Fact]
