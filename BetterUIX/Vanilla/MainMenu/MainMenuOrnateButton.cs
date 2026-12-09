@@ -192,7 +192,7 @@ internal sealed class MainMenuOrnateButton : GuiElementTextButton, IUixFocusRing
             return;
         }
         bool down = ActiveRef?.Invoke(this) == true || MouseDownRef?.Invoke(this) == true;
-        bool over = Enabled && Bounds.PointInside(api.Input.MouseX, api.Input.MouseY);
+        bool over = Enabled && IsPositionInside(api.Input.MouseX, api.Input.MouseY);
         LoadedTexture? texture = !Enabled ? disabled : down ? pressed : over ? hover : normal;
         if (texture is null)
         {
@@ -206,6 +206,38 @@ internal sealed class MainMenuOrnateButton : GuiElementTextButton, IUixFocusRing
             // ST-02: focus-visible (keyboard focus only), over whichever state texture is shown.
             api.Render.Render2DTexturePremultipliedAlpha(focusRing.TextureId, x, y, focusRing.Width, focusRing.Height);
         }
+    }
+
+    /// <summary>
+    /// ST-03 / PX-10: the hit is the snapped rect the state texture is drawn on (<see cref="UixHitTarget.Snapped"/> at
+    /// <c>Bounds.renderX</c> / <c>renderY</c>, half-open), not vanilla's fractional, right / bottom-inclusive <c>Bounds.PointInside</c>,
+    /// and it follows a render offset like the draw. Hover, mouse-down (vanilla's <c>OnMouseDown</c>), mouse-up
+    /// (<see cref="OnMouseUpOnElement"/>) and the main menu's click routing (<see cref="MainMenuLeftPatch"/>) all use it. The pressed
+    /// look's offset is baked inside the texture, so it never moves the hit rect.
+    /// </summary>
+    private UixRect HitRect => UixHitTarget.Snapped(Bounds.renderX, Bounds.renderY, Bounds.OuterWidth, Bounds.OuterHeight);
+
+    public override bool IsPositionInside(int posX, int posY)
+        => UixHitTarget.Contains(HitRect, posX, posY) && (InsideClipBounds is null || InsideClipBounds.PointInside(posX, posY));
+
+    /// <summary>
+    /// Vanilla's release test, on <see cref="IsPositionInside"/> instead of <c>Bounds.PointInside</c> (ST-03), so a press and its release
+    /// agree at the edge. Without the private field (another game build) vanilla's handler runs.
+    /// </summary>
+    public override void OnMouseUpOnElement(ICoreClientAPI api, MouseEvent args)
+    {
+        if (MouseDownRef is null)
+        {
+            base.OnMouseUpOnElement(api, args);
+            return;
+        }
+        ref bool mouseDown = ref MouseDownRef(this);
+        if (Enabled && mouseDown && IsPositionInside(args.X, args.Y)
+            && (args.Button == EnumMouseButton.Left || args.Button == EnumMouseButton.Right))
+        {
+            args.Handled = onClick();
+        }
+        mouseDown = false;
     }
 
     /// <summary>The baked ring replaces vanilla's focus overlay (<see cref="IUixFocusRingOwner"/>) once the textures exist.</summary>

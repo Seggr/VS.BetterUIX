@@ -619,6 +619,56 @@ public class UixModRowLayoutTests
         Assert.Equal(Column.Right, r.Right, 3);
     }
 
+    // ---------- VersionHit (ST-03 / D27: grown to 24, kept within half a ColumnGap of the column) ----------
+
+    private static readonly UixRect HitColumn = new(100f, 13f, 64f, 22f);
+
+    [Fact]
+    public void VersionHit_WideTrigger_GrowsVerticallyTo24()
+    {
+        Assert.Equal(new UixRect(108f, 12f, 56f, 24f), UixModRowLayout.VersionHit(new UixRect(108f, 13f, 56f, 22f), HitColumn));
+    }
+
+    [Fact]
+    public void VersionHit_NarrowTrigger_SlidesInwardInsteadOfCrossingHalfGap()
+    {
+        Assert.Equal(new UixRect(145f, 12f, 24f, 24f), UixModRowLayout.VersionHit(new UixRect(152f, 13f, 12f, 22f), HitColumn));
+    }
+
+    [Fact]
+    public void VersionHit_EmptyTrigger_Unchanged()
+    {
+        Assert.Equal(default(UixRect), UixModRowLayout.VersionHit(default, HitColumn));
+        var zeroWide = new UixRect(164f, 13f, 0f, 22f);
+        Assert.Equal(zeroWide, UixModRowLayout.VersionHit(zeroWide, HitColumn));
+    }
+
+    [Fact]
+    public void VersionHit_LargeTrigger_Unchanged()
+    {
+        var big = new UixRect(100f, 10f, 64f, 30f);
+        Assert.Equal(big, UixModRowLayout.VersionHit(big, new UixRect(100f, 10f, 64f, 30f)));
+    }
+
+    [Theory]
+    [InlineData(-5d, false)]
+    [InlineData(0d, true)]
+    [InlineData(4d, false)]
+    [InlineData(12.5d, false)]
+    [InlineData(20d, true)]
+    [InlineData(30d, true)]
+    [InlineData(30d, false)]
+    [InlineData(100d, true)]
+    public void VersionHit_ContainsTriggerAndStaysWithinHalfGap(double text, bool picker)
+    {
+        UixRect trigger = UixModRowLayout.VersionTrigger(HitColumn, text, picker);
+        UixRect hit = UixModRowLayout.VersionHit(trigger, HitColumn);
+        Assert.True(hit.Contains(trigger), $"hit {hit} does not contain trigger {trigger}");
+        Assert.True(hit.X >= 95f - 1e-3f && hit.Right <= 169f + 1e-3f, $"hit {hit} leaves x [95, 169]");
+        Assert.True(hit.Height >= 24f - 1e-3f, $"hit {hit} shorter than 24");
+        Assert.True(hit.Width >= 24f - 1e-3f, $"hit {hit} narrower than 24");
+    }
+
     [Theory]
     [InlineData(20d, 32d)]
     [InlineData(20.1d, 33d)]
