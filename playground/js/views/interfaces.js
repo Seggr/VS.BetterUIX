@@ -1724,8 +1724,8 @@ const MM_FIT_WIDTH = 1180;
 const MM_SIDEBAR = 303;
 /** Vanilla's "click the logo to go home" zone (GuiCompositeMainMenuLeft.OnMouseDown): x < 260, 50 px < y < 230 (unscaled). */
 const MM_HOME_ZONE = { w: 260, top: 50, bottom: 230 };
-/** The shipped logo (assets/betteruix/textures/gui/mainmenu/logo.png: the user's full 2322 x 1187 canvas, transparent, never cropped) and its aspect; drawn with object-fit: contain (uniform scale, centred). */
-const MM_LOGO_SRC = 'assets/mainmenu-logo.png';
+/** The shipped title image (assets/betteruix/textures/gui/mainmenu/title.png = C# MainMenuLogo.RelativePath: the user's "Vintage Story" wordmark on the full 2322 x 1187 canvas, transparent, never cropped; replaced the tree logo.png 2026-12-09) and its aspect; drawn with object-fit: contain (uniform scale, centred). */
+const MM_LOGO_SRC = 'assets/mainmenu-title.png';
 const MM_LOGO_ASPECT = 2322 / 1187;
 /** Ornate Md bar height (UixOrnateButtonStyles.Metrics(Md).Height). */
 const MM_BUTTON_H = 44;
@@ -1833,7 +1833,7 @@ function mainMenuMock(theme) {
   let logo = '';
   if (home) {
     logo = lay.logo.w > 0
-      ? `<img class="uix-mainmenu__logo" data-mm-logo data-scale="${s}" src="${MM_LOGO_SRC}" alt="Vintage Story" title="logo.png (transparent), fitted to the whole window behind everything" style="${px(lay.logo)}">`
+      ? `<img class="uix-mainmenu__logo" data-mm-logo data-scale="${s}" src="${MM_LOGO_SRC}" alt="Vintage Story" title="title.png (transparent), fitted to the whole window behind everything" style="${px(lay.logo)}">`
       : '';
     // The close button sits in the box's top-right corner (lay.greetingClose, relative to the box here).
     const close = lay.greetingClose.w > 0
@@ -1865,7 +1865,7 @@ function mainMenuMock(theme) {
     // then the mainmenu.home.scrim overlay over the whole window, then the screen's own window on top (draw only in game). No greeting
     // box, no quote.
     const layerLogo = lay.logo.w > 0
-      ? `<img class="uix-mainmenu__logo" data-mm-logo data-scale="${s}" src="${MM_LOGO_SRC}" alt="" title="logo.png behind the screen (home layer, dimmed)" style="${px(lay.logo)}">`
+      ? `<img class="uix-mainmenu__logo" data-mm-logo data-scale="${s}" src="${MM_LOGO_SRC}" alt="" title="title.png behind the screen (home layer, dimmed)" style="${px(lay.logo)}">`
       : '';
     const scrim = `<div class="uix-mainmenu__homescrim" data-uix-style="mainmenu.home.scrim" title="mainmenu.home.scrim: dims the home layer behind this screen" `
       + `style="left:0;top:0;width:${size.w}px;height:${size.h}px;background:${screenColors.homeScrim}"></div>`;

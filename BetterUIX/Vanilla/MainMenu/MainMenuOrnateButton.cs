@@ -372,7 +372,7 @@ internal sealed class MainMenuOrnateButton : GuiElementTextButton, IUixFocusRing
 }
 
 /// <summary>
-/// The BetterUIX logo on the main menu's home screen (drawn by <see cref="MainMenuHomePatch"/> full-window at <see cref="HomeZ"/>,
+/// The BetterUIX title image (<see cref="MainMenuLogo"/>, <c>title.png</c>) on the main menu's home screen and the home layer (drawn by <see cref="MainMenuHomePatch"/> full-window at <see cref="HomeZ"/>,
 /// before everything else of the screen, so the buttons, credits, greeting box and bar lie over it; it is a plain draw, not an
 /// element, so it never takes a click; the loading screens show no logo): a texture baked at the displayed size
 /// (<see cref="MainMenuLogo.CreateTexture"/>, uniform scale, centred, premultiplied) and re-baked when that size changes. It is static (user decision 2026-12-05: no bob, sway or other motion; it
