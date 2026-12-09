@@ -701,6 +701,22 @@ internal sealed class MainMenuBarElement : GuiElement
     /// <summary>Left edge of the version text (screen pixels) at the last draw: the quote stays left of it.</summary>
     public static float VersionLeft { get; private set; } = float.MaxValue;
 
+    /// <summary>
+    /// A press on the bar. <see cref="GuiElement"/>'s default marks every press inside the element handled, and
+    /// <c>GuiComposer.OnMouseDown</c> stops handing a press to later elements once one handled it; the bar is added to the sidebar
+    /// composer BEFORE vanilla's <c>logintext</c> rich text (it must draw under it), so the default swallowed every press on the
+    /// Account Settings / Logout links: their <c>LinkTextComponent</c> never saw the press and ignored the release (both links did
+    /// nothing). A press on the account text is therefore left unhandled so it reaches the rich text (like vanilla, whose links lie
+    /// on no bar); any other press on the bar stays swallowed as before (the bar is a surface over the screens below it).
+    /// </summary>
+    public override void OnMouseDownOnElement(ICoreClientAPI capi, MouseEvent args)
+    {
+        if (!MainMenuLeftPatch.IsOverAccountText(args.X, args.Y))
+        {
+            args.Handled = true;
+        }
+    }
+
     public override void ComposeElements(Context ctxStatic, ImageSurface surfaceStatic)
     {
         Bounds.CalcWorldBounds();

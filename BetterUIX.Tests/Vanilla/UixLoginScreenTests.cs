@@ -9,21 +9,24 @@ using Xunit;
 namespace BetterUIX.Tests.Vanilla;
 
 /// <summary>
-/// Main menu account screens (run 2 item m4): <see cref="UixLoginScreenLayout"/> lays out vanilla's login form (GuiScreenLogin, e-mail /
-/// password or TOTP mode) and the update download (GuiScreenGetUpdate) as a modal card with the Worlds modal footer.
+/// Main menu account screens (run 2 item m4, login fixes): <see cref="UixLoginScreenLayout"/> lays out vanilla's login form
+/// (GuiScreenLogin, e-mail / password or TOTP mode) and the update download (GuiScreenGetUpdate) as a card with the home screen's
+/// ornate buttons: Login across the inner width, then Forgot (left half) and Quit (right half) one <see cref="UixLoginScreenLayout.ButtonGap"/>
+/// below (TOTP: Quit across the row), the status box below the buttons. Also the card's place in the window
+/// (<see cref="UixLoginScreenLayout.LoginCardPosition"/>) and the background cover fit (<see cref="UixLoginScreenLayout.CoverRect"/>).
 /// </summary>
 public class UixLoginScreenLayoutTests
 {
     private const float Eps = 1e-3f;
 
-    // Typical measured inputs: prompt line 24, label line 18, "Forgot Password?" 120 x 28, footer buttons 36 high, Quit 80, Login 90.
+    // Typical measured inputs: prompt line 24, label line 18, ornate buttons 36 high (Md is 44, tested separately).
     private const float TitleH = 24f;
     private const float LabelH = 18f;
-    private const float ForgotW = 120f;
-    private const float ForgotH = 28f;
     private const float ButtonH = 36f;
-    private const float QuitW = 80f;
-    private const float LoginW = 90f;
+
+    // The login background image size used for the cover-fit cases.
+    private const float ImageW = 2322f;
+    private const float ImageH = 1187f;
 
     private static void Near(float expected, float actual, string what = "") =>
         Assert.True(Math.Abs(expected - actual) <= Eps, $"{what}: expected {expected}, got {actual}");
@@ -36,32 +39,34 @@ public class UixLoginScreenLayoutTests
             $"{what}: expected {expected}, got {actual}");
     }
 
-    private static UixLoginScreenRects Login(bool totp, float cardWidth = UixLoginScreenLayout.CardWidth)
-        => UixLoginScreenLayout.Login(totp, TitleH, LabelH, ForgotW, ForgotH, ButtonH, QuitW, LoginW, cardWidth);
-
     // ---------- Constants ----------
 
     [Fact]
     public void Constants_Values()
     {
-        Assert.Equal(160f, UixLoginScreenLayout.Top);
         Assert.Equal(480f, UixLoginScreenLayout.CardWidth);
         Assert.Equal(20f, UixLoginScreenLayout.Padding);
         Assert.Equal(12f, UixLoginScreenLayout.RowGap);
         Assert.Equal(4f, UixLoginScreenLayout.LabelGap);
         Assert.Equal(34f, UixLoginScreenLayout.FieldHeight);
         Assert.Equal(160f, UixLoginScreenLayout.TotpFieldWidth);
-        Assert.Equal(44f, UixLoginScreenLayout.StatusHeight);
+        Assert.Equal(10f, UixLoginScreenLayout.ButtonGap);
+        Assert.Equal(100f, UixLoginScreenLayout.StatusMaxHeight);
         Assert.Equal(66f, UixLoginScreenLayout.UpdateStatusHeight);
+        Assert.Equal(64f, UixLoginScreenLayout.LeftInset);
+        Assert.Equal(40f, UixLoginScreenLayout.DownShift);
+        Assert.Equal(16f, UixLoginScreenLayout.EdgeMargin);
     }
 
     [Fact]
-    public void Constants_ShareTheModalMetrics()
+    public void Constants_ShareTheModalAndHomeMetrics()
     {
         Assert.Equal(UixModalLayout.DefaultWidth, UixLoginScreenLayout.CardWidth);
         Assert.Equal(UixWorldsModalLayout.Padding, UixLoginScreenLayout.Padding);
         Assert.Equal(UixWorldsModalLayout.RowGap, UixLoginScreenLayout.RowGap);
         Assert.Equal(UixWorldsModalLayout.FieldHeight, UixLoginScreenLayout.FieldHeight);
+        Assert.Equal(UixMainMenuScreenLayout.ButtonGap, UixLoginScreenLayout.ButtonGap);
+        Assert.Equal(UixModalLayout.ScreenMargin, UixLoginScreenLayout.EdgeMargin);
     }
 
     // ---------- Login, e-mail / password mode ----------
@@ -69,72 +74,51 @@ public class UixLoginScreenLayoutTests
     [Fact]
     public void Login_EmailMode_DefaultCard_Rects()
     {
-        UixLoginScreenRects r = Login(totp: false);
+        UixLoginScreenRects r = UixLoginScreenLayout.Login(false, TitleH, LabelH, ButtonH);
         Near(480f, r.Width, "Width");
         NearRect(new UixRect(20f, 20f, 440f, 24f), r.Title, "Title");
         NearRect(new UixRect(20f, 56f, 440f, 18f), r.EmailLabel, "EmailLabel");
         NearRect(new UixRect(20f, 78f, 440f, 34f), r.Email, "Email");
         NearRect(new UixRect(20f, 124f, 440f, 18f), r.PasswordLabel, "PasswordLabel");
         NearRect(new UixRect(20f, 146f, 440f, 34f), r.Password, "Password");
-        // Right-aligned under the password field, LabelGap below it: 20 + 440 - 120 = 340.
-        NearRect(new UixRect(340f, 184f, 120f, 28f), r.Forgot, "Forgot");
-        NearRect(new UixRect(20f, 224f, 440f, 44f), r.Status, "Status");
+        NearRect(new UixRect(20f, 192f, 440f, 36f), r.Login, "Login");
+        // Half = (440 - 10) / 2 = 215; Quit at 20 + 440 - 215 = 245.
+        NearRect(new UixRect(20f, 238f, 215f, 36f), r.Forgot, "Forgot");
+        NearRect(new UixRect(245f, 238f, 215f, 36f), r.Quit, "Quit");
+        NearRect(new UixRect(20f, 286f, 440f, 100f), r.Status, "Status");
         Assert.Equal(default, r.TotpLabel);
         Assert.Equal(default, r.Totp);
-        Near(280f, r.FooterTop, "FooterTop");
-        Near(336f, r.Height, "Height");
+        Near(294f, r.Height, "Height");
     }
 
     [Fact]
-    public void Login_EmailMode_DefaultCard_Footer_QuitLeft_LoginRight_OneRow()
+    public void Login_EmailMode_MdButtons_Rects()
     {
-        UixWorldsModalFooter f = Login(totp: false).Footer;
-        Assert.False(f.Stacked);
-        Assert.Single(f.Right);
-        NearRect(new UixRect(370f, 0f, 90f, 36f), f.Right[0], "Login");
-        NearRect(new UixRect(20f, 0f, 80f, 36f), f.Left, "Quit");
-        Near(36f, f.Height, "Footer.Height");
+        UixLoginScreenRects r = UixLoginScreenLayout.Login(false, TitleH, LabelH, 44f);
+        NearRect(new UixRect(20f, 146f, 440f, 34f), r.Password, "Password");
+        NearRect(new UixRect(20f, 192f, 440f, 44f), r.Login, "Login");
+        NearRect(new UixRect(20f, 246f, 215f, 44f), r.Forgot, "Forgot");
+        NearRect(new UixRect(245f, 246f, 215f, 44f), r.Quit, "Quit");
+        NearRect(new UixRect(20f, 302f, 440f, 100f), r.Status, "Status");
+        Near(310f, r.Height, "Height");
     }
 
     [Fact]
-    public void Login_EmailMode_RowsStackTopDown_WithoutOverlap()
+    public void Login_EmailMode_RowsStackTopDown_ButtonsShareARow()
     {
-        UixLoginScreenRects r = Login(totp: false);
+        UixLoginScreenRects r = UixLoginScreenLayout.Login(false, TitleH, LabelH, ButtonH);
         Near(r.Title.Bottom + UixLoginScreenLayout.RowGap, r.EmailLabel.Y, "EmailLabel.Y");
         Near(r.EmailLabel.Bottom + UixLoginScreenLayout.LabelGap, r.Email.Y, "Email.Y");
         Near(r.Email.Bottom + UixLoginScreenLayout.RowGap, r.PasswordLabel.Y, "PasswordLabel.Y");
         Near(r.PasswordLabel.Bottom + UixLoginScreenLayout.LabelGap, r.Password.Y, "Password.Y");
-        Near(r.Password.Bottom + UixLoginScreenLayout.LabelGap, r.Forgot.Y, "Forgot.Y");
-        Near(r.Forgot.Bottom + UixLoginScreenLayout.RowGap, r.Status.Y, "Status.Y");
-        Near(r.Status.Bottom + UixLoginScreenLayout.RowGap, r.FooterTop, "FooterTop");
-        Near(r.Password.Right, r.Forgot.Right, "Forgot right-aligned with the field");
-    }
-
-    [Fact]
-    public void Login_EmailMode_NarrowCard_StacksFooter_ClampsForgot()
-    {
-        // inner 160: Quit 80 + gap 8 + Login 90 = 178 > 160 -> stacked, primary (Login) on top, Quit last.
-        UixLoginScreenRects r = Login(totp: false, cardWidth: 200f);
-        Near(200f, r.Width, "Width");
-        NearRect(new UixRect(20f, 20f, 160f, 24f), r.Title, "Title");
-        NearRect(new UixRect(20f, 78f, 160f, 34f), r.Email, "Email");
-        NearRect(new UixRect(20f, 146f, 160f, 34f), r.Password, "Password");
-        NearRect(new UixRect(60f, 184f, 120f, 28f), r.Forgot, "Forgot");
-        NearRect(new UixRect(20f, 224f, 160f, 44f), r.Status, "Status");
-        Near(280f, r.FooterTop, "FooterTop");
-        Assert.True(r.Footer.Stacked);
-        NearRect(new UixRect(20f, 0f, 160f, 36f), r.Footer.Right[0], "Login");
-        NearRect(new UixRect(20f, 44f, 160f, 36f), r.Footer.Left, "Quit");
-        Near(80f, r.Footer.Height, "Footer.Height");
-        Near(380f, r.Height, "Height");
-    }
-
-    [Fact]
-    public void Login_EmailMode_ForgotWiderThanInner_ClampedToInnerWidth()
-    {
-        // inner 100 (card 140): Forgot 120 -> 100 wide at the left padding.
-        UixLoginScreenRects r = Login(totp: false, cardWidth: 140f);
-        NearRect(new UixRect(20f, 184f, 100f, 28f), r.Forgot, "Forgot");
+        Near(r.Password.Bottom + UixLoginScreenLayout.RowGap, r.Login.Y, "Login.Y");
+        Near(r.Login.Bottom + UixLoginScreenLayout.ButtonGap, r.Forgot.Y, "Forgot.Y");
+        Near(r.Forgot.Y, r.Quit.Y, "Quit.Y");
+        Near(r.Forgot.Right + UixLoginScreenLayout.ButtonGap, r.Quit.X, "Quit.X");
+        Near(r.Login.Right, r.Quit.Right, "Quit right edge");
+        Near(r.Quit.Bottom + UixLoginScreenLayout.RowGap, r.Status.Y, "Status.Y");
+        // The status box hangs below the card height: the card grows over it only while it has text.
+        Near(r.Quit.Bottom + UixLoginScreenLayout.Padding, r.Height, "Height");
     }
 
     // ---------- Login, TOTP mode ----------
@@ -142,73 +126,20 @@ public class UixLoginScreenLayoutTests
     [Fact]
     public void Login_TotpMode_DefaultCard_Rects()
     {
-        UixLoginScreenRects r = Login(totp: true);
+        UixLoginScreenRects r = UixLoginScreenLayout.Login(true, TitleH, LabelH, ButtonH);
         Near(480f, r.Width, "Width");
         NearRect(new UixRect(20f, 20f, 440f, 24f), r.Title, "Title");
         NearRect(new UixRect(20f, 56f, 440f, 18f), r.TotpLabel, "TotpLabel");
         NearRect(new UixRect(20f, 78f, 160f, 34f), r.Totp, "Totp");
-        NearRect(new UixRect(20f, 124f, 440f, 44f), r.Status, "Status");
+        NearRect(new UixRect(20f, 124f, 440f, 36f), r.Login, "Login");
+        NearRect(new UixRect(20f, 170f, 440f, 36f), r.Quit, "Quit");
+        NearRect(new UixRect(20f, 218f, 440f, 100f), r.Status, "Status");
         Assert.Equal(default, r.EmailLabel);
         Assert.Equal(default, r.Email);
         Assert.Equal(default, r.PasswordLabel);
         Assert.Equal(default, r.Password);
         Assert.Equal(default, r.Forgot);
-        Near(180f, r.FooterTop, "FooterTop");
-        Assert.False(r.Footer.Stacked);
-        NearRect(new UixRect(370f, 0f, 90f, 36f), r.Footer.Right[0], "Login");
-        NearRect(new UixRect(20f, 0f, 80f, 36f), r.Footer.Left, "Quit");
-        Near(236f, r.Height, "Height");
-    }
-
-    [Fact]
-    public void Login_TotpMode_NarrowCard_TotpFieldClampedToInner()
-    {
-        // inner 110 (card 150) < TotpFieldWidth 160; footer 178 > 110 -> stacked (80 high).
-        UixLoginScreenRects r = Login(totp: true, cardWidth: 150f);
-        NearRect(new UixRect(20f, 78f, 110f, 34f), r.Totp, "Totp");
-        Near(180f, r.FooterTop, "FooterTop");
-        Assert.True(r.Footer.Stacked);
-        Near(280f, r.Height, "Height");
-    }
-
-    // ---------- Update ----------
-
-    [Fact]
-    public void Update_DefaultCard_Rects_CancelRightNoLeft()
-    {
-        UixUpdateScreenRects r = UixLoginScreenLayout.Update(24f, 36f, 90f);
-        Near(480f, r.Width, "Width");
-        NearRect(new UixRect(20f, 20f, 440f, 24f), r.Title, "Title");
-        NearRect(new UixRect(20f, 56f, 440f, 66f), r.Status, "Status");
-        Near(134f, r.FooterTop, "FooterTop");
-        Assert.False(r.Footer.Stacked);
-        Assert.Single(r.Footer.Right);
-        NearRect(new UixRect(370f, 0f, 90f, 36f), r.Footer.Right[0], "Cancel");
-        NearRect(new UixRect(20f, 0f, 0f, 0f), r.Footer.Left, "Left (none)");
-        Near(36f, r.Footer.Height, "Footer.Height");
-        Near(190f, r.Height, "Height");
-    }
-
-    // ---------- Height invariant ----------
-
-    public static IEnumerable<object[]> CardWidths() => new[]
-    {
-        new object[] { 480f }, new object[] { 300f }, new object[] { 200f }, new object[] { 150f }, new object[] { 40f }, new object[] { 0f },
-    };
-
-    [Theory]
-    [MemberData(nameof(CardWidths))]
-    public void Height_IsFooterTopPlusFooterPlusPadding(float cardWidth)
-    {
-        foreach (bool totp in new[] { false, true })
-        {
-            UixLoginScreenRects r = Login(totp, cardWidth);
-            Near(r.FooterTop + r.Footer.Height + UixLoginScreenLayout.Padding, r.Height, $"login totp={totp} card={cardWidth}");
-            Near(r.Status.Bottom + UixLoginScreenLayout.RowGap, r.FooterTop, $"login totp={totp} card={cardWidth} FooterTop");
-        }
-        UixUpdateScreenRects u = UixLoginScreenLayout.Update(TitleH, ButtonH, 90f, cardWidth);
-        Near(u.FooterTop + u.Footer.Height + UixLoginScreenLayout.Padding, u.Height, $"update card={cardWidth}");
-        Near(u.Status.Bottom + UixLoginScreenLayout.RowGap, u.FooterTop, $"update card={cardWidth} FooterTop");
+        Near(226f, r.Height, "Height");
     }
 
     // ---------- Non-finite / negative inputs count as 0 ----------
@@ -218,37 +149,20 @@ public class UixLoginScreenLayoutTests
     [InlineData(-5f)]
     [InlineData(float.PositiveInfinity)]
     [InlineData(float.NegativeInfinity)]
-    public void Login_BadHeightsAndWidths_CountAsZero(float bad)
+    public void Login_BadHeights_CountAsZero(float bad)
     {
-        UixLoginScreenRects r = UixLoginScreenLayout.Login(false, bad, bad, bad, bad, bad, bad, bad);
+        UixLoginScreenRects r = UixLoginScreenLayout.Login(false, bad, bad, bad);
         Near(480f, r.Width, "Width");
         NearRect(new UixRect(20f, 20f, 440f, 0f), r.Title, "Title");
         NearRect(new UixRect(20f, 32f, 440f, 0f), r.EmailLabel, "EmailLabel");
         NearRect(new UixRect(20f, 36f, 440f, 34f), r.Email, "Email");
         NearRect(new UixRect(20f, 82f, 440f, 0f), r.PasswordLabel, "PasswordLabel");
         NearRect(new UixRect(20f, 86f, 440f, 34f), r.Password, "Password");
-        NearRect(new UixRect(460f, 124f, 0f, 0f), r.Forgot, "Forgot");
-        NearRect(new UixRect(20f, 136f, 440f, 44f), r.Status, "Status");
-        Near(192f, r.FooterTop, "FooterTop");
-        Assert.False(r.Footer.Stacked);
-        NearRect(new UixRect(460f, 0f, 0f, 0f), r.Footer.Right[0], "Login");
-        NearRect(new UixRect(20f, 0f, 0f, 0f), r.Footer.Left, "Quit");
-        Near(0f, r.Footer.Height, "Footer.Height");
-        Near(212f, r.Height, "Height");
-    }
-
-    [Theory]
-    [InlineData(float.NaN)]
-    [InlineData(-1f)]
-    public void Login_Totp_BadHeights_CountAsZero(float bad)
-    {
-        UixLoginScreenRects r = UixLoginScreenLayout.Login(true, bad, bad, ForgotW, ForgotH, ButtonH, QuitW, LoginW);
-        NearRect(new UixRect(20f, 20f, 440f, 0f), r.Title, "Title");
-        NearRect(new UixRect(20f, 32f, 440f, 0f), r.TotpLabel, "TotpLabel");
-        NearRect(new UixRect(20f, 36f, 160f, 34f), r.Totp, "Totp");
-        NearRect(new UixRect(20f, 82f, 440f, 44f), r.Status, "Status");
-        Near(138f, r.FooterTop, "FooterTop");
-        Near(194f, r.Height, "Height");
+        NearRect(new UixRect(20f, 132f, 440f, 0f), r.Login, "Login");
+        NearRect(new UixRect(20f, 142f, 215f, 0f), r.Forgot, "Forgot");
+        NearRect(new UixRect(245f, 142f, 215f, 0f), r.Quit, "Quit");
+        NearRect(new UixRect(20f, 154f, 440f, 100f), r.Status, "Status");
+        Near(162f, r.Height, "Height");
     }
 
     [Theory]
@@ -257,47 +171,133 @@ public class UixLoginScreenLayoutTests
     [InlineData(float.NegativeInfinity)]
     public void Login_BadCardWidth_CountsAsZero(float bad)
     {
-        // Width 0, inner 0: every row 0 wide; the footer cannot fit and stacks (Login 36, gap 8, Quit 36).
-        UixLoginScreenRects r = Login(totp: false, cardWidth: bad);
+        // Width 0, inner 0: every row 0 wide, the half buttons max(0, (0 - 10) / 2) = 0 wide at the left padding.
+        UixLoginScreenRects r = UixLoginScreenLayout.Login(false, TitleH, LabelH, ButtonH, bad);
         Near(0f, r.Width, "Width");
         NearRect(new UixRect(20f, 20f, 0f, 24f), r.Title, "Title");
-        NearRect(new UixRect(20f, 78f, 0f, 34f), r.Email, "Email");
-        NearRect(new UixRect(20f, 184f, 0f, 28f), r.Forgot, "Forgot");
-        NearRect(new UixRect(20f, 224f, 0f, 44f), r.Status, "Status");
-        Assert.True(r.Footer.Stacked);
-        NearRect(new UixRect(20f, 0f, 0f, 36f), r.Footer.Right[0], "Login");
-        NearRect(new UixRect(20f, 44f, 0f, 36f), r.Footer.Left, "Quit");
-        Near(380f, r.Height, "Height");
+        NearRect(new UixRect(20f, 192f, 0f, 36f), r.Login, "Login");
+        NearRect(new UixRect(20f, 238f, 0f, 36f), r.Forgot, "Forgot");
+        NearRect(new UixRect(20f, 238f, 0f, 36f), r.Quit, "Quit");
+        Near(294f, r.Height, "Height");
+    }
+
+    // ---------- Update ----------
+
+    [Fact]
+    public void Update_DefaultCard_Rects_CancelRightHalf()
+    {
+        UixUpdateScreenRects r = UixLoginScreenLayout.Update(24f, 36f);
+        Near(480f, r.Width, "Width");
+        NearRect(new UixRect(20f, 20f, 440f, 24f), r.Title, "Title");
+        NearRect(new UixRect(20f, 56f, 440f, 66f), r.Status, "Status");
+        NearRect(new UixRect(245f, 134f, 215f, 36f), r.Cancel, "Cancel");
+        Near(190f, r.Height, "Height");
     }
 
     [Theory]
     [InlineData(float.NaN)]
     [InlineData(-3f)]
     [InlineData(float.PositiveInfinity)]
-    public void Update_BadInputs_CountAsZero(float bad)
+    public void Update_BadHeights_CountAsZero(float bad)
     {
-        UixUpdateScreenRects r = UixLoginScreenLayout.Update(bad, bad, bad);
+        UixUpdateScreenRects r = UixLoginScreenLayout.Update(bad, bad);
+        Near(480f, r.Width, "Width");
         NearRect(new UixRect(20f, 20f, 440f, 0f), r.Title, "Title");
         NearRect(new UixRect(20f, 32f, 440f, 66f), r.Status, "Status");
-        Near(110f, r.FooterTop, "FooterTop");
-        NearRect(new UixRect(460f, 0f, 0f, 0f), r.Footer.Right[0], "Cancel");
-        Near(0f, r.Footer.Height, "Footer.Height");
+        NearRect(new UixRect(245f, 110f, 215f, 0f), r.Cancel, "Cancel");
         Near(130f, r.Height, "Height");
     }
 
     [Fact]
     public void Update_BadCardWidth_CountsAsZero()
     {
-        UixUpdateScreenRects r = UixLoginScreenLayout.Update(TitleH, ButtonH, 90f, float.NaN);
+        UixUpdateScreenRects r = UixLoginScreenLayout.Update(24f, 36f, float.NaN);
         Near(0f, r.Width, "Width");
         NearRect(new UixRect(20f, 20f, 0f, 24f), r.Title, "Title");
         NearRect(new UixRect(20f, 56f, 0f, 66f), r.Status, "Status");
-        // Cancel 90 > inner 0 -> stacked: one full-width (0) row.
-        Assert.True(r.Footer.Stacked);
-        NearRect(new UixRect(20f, 0f, 0f, 36f), r.Footer.Right[0], "Cancel");
-        Near(36f, r.Footer.Height, "Footer.Height");
+        NearRect(new UixRect(20f, 134f, 0f, 36f), r.Cancel, "Cancel");
         Near(190f, r.Height, "Height");
     }
+
+    // ---------- Status line growth ----------
+
+    [Theory]
+    [InlineData(0f, 0f)]
+    [InlineData(20f, 32f)]
+    [InlineData(150f, 112f)]
+    [InlineData(float.NaN, 0f)]
+    [InlineData(-5f, 0f)]
+    public void StatusExtraHeight_RowGapPlusClampedText_ZeroWhenEmpty(float textHeight, float expected)
+        => Near(expected, UixLoginScreenLayout.StatusExtraHeight(textHeight), $"StatusExtraHeight({textHeight})");
+
+    [Fact]
+    public void HeightWithStatus_AddsTheStatusExtra()
+    {
+        UixLoginScreenRects r = UixLoginScreenLayout.Login(false, TitleH, LabelH, ButtonH);
+        Near(326f, UixLoginScreenLayout.HeightWithStatus(r, 20f), "HeightWithStatus");
+        Near(294f, UixLoginScreenLayout.HeightWithStatus(r, 0f), "HeightWithStatus (no text)");
+        // At most the status box: the grown card ends Padding below the status box.
+        Near(r.Status.Bottom + UixLoginScreenLayout.Padding, UixLoginScreenLayout.HeightWithStatus(r, 1000f), "HeightWithStatus (max)");
+    }
+
+    [Fact]
+    public void HeightWithStatus_NullRects_Throws()
+        => Assert.Throws<ArgumentNullException>(() => UixLoginScreenLayout.HeightWithStatus(null!, 20f));
+
+    // ---------- Login card position ----------
+
+    [Theory]
+    [InlineData(1920f, 1080f, 64f, 425f)]
+    [InlineData(1280f, 720f, 64f, 245f)]
+    public void LoginCardPosition_WideWindow_LeftInset_BelowCentre(float windowW, float windowH, float x, float y)
+    {
+        (float X, float Y) p = UixLoginScreenLayout.LoginCardPosition(windowW, windowH, 480f, 310f);
+        Near(x, p.X, "X");
+        Near(y, p.Y, "Y");
+    }
+
+    [Fact]
+    public void LoginCardPosition_NarrowWindow_Centred()
+    {
+        // 560 < 480 + 2 * 64: centred, (560 - 480) / 2 = 40.
+        Near(40f, UixLoginScreenLayout.LoginCardPosition(560f, 720f, 480f, 310f).X, "X");
+    }
+
+    [Fact]
+    public void LoginCardPosition_ShortWindow_KeepsEdgeMarginAtTheTop()
+    {
+        // (330 - 310) / 2 + 40 = 50 -> bottom clamp 330 - 310 - 16 = 4 -> top clamp min(16, 20) = 16.
+        Near(16f, UixLoginScreenLayout.LoginCardPosition(1920f, 330f, 480f, 310f).Y, "Y");
+    }
+
+    [Fact]
+    public void LoginCardPosition_WindowShorterThanCard_ShowsTheTop()
+        => Near(0f, UixLoginScreenLayout.LoginCardPosition(1920f, 300f, 480f, 310f).Y, "Y");
+
+    // ---------- Background cover fit ----------
+
+    [Theory]
+    [InlineData(1920f, 1080f, -96.3437f, 0f, 2112.6874f, 1080f)]
+    [InlineData(2560f, 1080f, 0f, -114.3325f, 2560f, 1308.6649f)]
+    [InlineData(1280f, 720f, -64.2291f, 0f, 1408.4583f, 720f)]
+    public void CoverRect_CoversTheArea_Centred_AspectKept(float areaW, float areaH, float x, float y, float w, float h)
+    {
+        UixRect r = UixLoginScreenLayout.CoverRect(areaW, areaH, ImageW, ImageH);
+        NearRect(new UixRect(x, y, w, h), r, $"CoverRect({areaW}x{areaH})");
+        Assert.True(Math.Abs(r.Width / r.Height - ImageW / ImageH) <= 1e-4f, "aspect ratio kept");
+        Assert.True(r.Width >= areaW - Eps && r.Height >= areaH - Eps, "covers the area");
+    }
+
+    [Theory]
+    [InlineData(0f, 1080f, 2322f, 1187f)]
+    [InlineData(1920f, 0f, 2322f, 1187f)]
+    [InlineData(1920f, 1080f, 0f, 1187f)]
+    [InlineData(1920f, 1080f, 2322f, 0f)]
+    [InlineData(float.NaN, 1080f, 2322f, 1187f)]
+    [InlineData(1920f, float.NaN, 2322f, 1187f)]
+    [InlineData(1920f, 1080f, float.NaN, float.NaN)]
+    public void CoverRect_ZeroOrBadSize_Empty(float areaW, float areaH, float imageW, float imageH)
+        => Assert.Equal(default, UixLoginScreenLayout.CoverRect(areaW, areaH, imageW, imageH));
 }
 
 /// <summary>

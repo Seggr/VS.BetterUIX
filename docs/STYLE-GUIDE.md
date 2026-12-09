@@ -701,9 +701,21 @@ Menu screens (home, Worlds, world edit, settings, mods, mod downloads, loading, 
   exceptions (vanilla composer restored; crash containment below). No new style classes.
 - **Account screens** (`ReplaceMainMenuLoginUpdate`, `LoginScreensFeature`, pure layout `UixLoginScreenLayout`): GuiScreenLogin /
   GuiScreenGetUpdate recomposed under their own composer codes with Uix controls whose types vanilla can cast (`UixTextEditor`
-  fields under `email` / `password` / `totpcode`, `UixTextButton` `login`, rich-text / dynamic-text `status`); `card.raised` over
-  `mainmenu.home.scrim` (these screens hide the sidebar, so no home layer); aligned card bounds, so no rebuild key; crash
-  containment by finalizers that act only on our composer and on exceptions through BetterUIX code (below).
+  fields under `email` / `password` / `totpcode`, `MainMenuOrnateButton` `login`, rich-text / dynamic-text `status`). Look (user
+  decisions 2026-12-09): the login background image (`assets/betteruix/textures/gui/mainmenu/login-background.png`,
+  `LoginBackgroundImage`) cover-fitted to the whole window (`UixLoginScreenLayout.CoverRect`: uniform scale, centred, overflow
+  cropped; a sanctioned exception to §5.4's contain rule for this full-window background), baked at the window size and drawn in
+  front of vanilla's animated background (no scrim; `mainmenu.home.scrim` only as the fallback when the image is missing);
+  `card.raised` card; the buttons are the home screen's ornate menu buttons (`button.ornate.adventure`, Md 44, gap 10 =
+  `UixMainMenuScreenLayout.ButtonGap`): Login across the card, then Forgot Password? (left half) and Quit (right half); the update
+  screen's Cancel on the right half. The login card sits `LeftInset` 64 from the left and `DownShift` 40 below the window's vertical
+  centre (under the image's title band), kept `EdgeMargin` 16 inside the window and centred when the window is narrower than the
+  card plus both insets (`LoginCardPosition`, applied by `LoginCardBounds` on every bounds recalculation, so no rebuild key); the
+  update card stays centred (aligned bounds). The status line sits BELOW the buttons and the card grows over it only while it has
+  text (`StatusExtraHeight`: row gap + the text, at most 100), so no field or button ever moves. Password fields: the value is
+  vanilla's (only drawn masked); the themed caret measures vanilla's mask characters (`UixTextEditor.VanillaMaskChar`), and Uix
+  editors defer vanilla's focus overlay to their field's ring (`IUixFocusRingOwner`). Crash containment by finalizers that act only
+  on our composer and on exceptions through BetterUIX code (below).
 - **Server dashboard** (`ReplaceMainMenuServerDashboard`, `MainMenuServerDashboardFeature`, pure side
   `UixServerDashboardStyles`): keeps vanilla's alignment-based `dialogBase` layout (no rebuild key: DES-0012 c22's
   alternative); its frame, text buttons and close X are repainted on every vanilla compose and recompose. Escape goes home
@@ -1129,7 +1141,7 @@ Hover fill), `picker.cell`, `drawer.toggle`.
 | `js/views/mainmenu-{worlds,worldedit,settings,mods,bettermods,loading,confirm}.js`, `views/ingame-pause.js` | Menu / pause sections, mounted from `views/interfaces.js` |
 | `js/mainmenu-*-consts.js`, `js/ingame-pause-consts.js` | Synced const mirrors (`MainMenuPlaygroundJsSyncTests`); `mainmenu-mods-consts.js` `MODS_MANAGER` / `MODS_ROW` / `STATUS_BAR` mirror `UixModManagerLayout` / `UixModRowLayout` / `UixStatusBarStyles` (approved mockup `mm-c`); `WORLDS_BADGE` <- `UixWorldsBadgeLayout` (the compact badge of worlds rows and world edit rows / facts / cards); every menu bar style comes from `interfaces.js` `mainMenuBarStyle` (`MAIN_MENU_SCREEN.barFontSize`, `line(1, s)`); `mainmenu-loading-consts.js` `LOADING_DEVLOG` <- `UixDevLogLayout` (developer log screen); `mainmenu-message-consts.js` `MAIN_MENU_MESSAGE` <- `UixMainMenuMessageLayout` (message screen card); `mainmenu-moddownloads-consts.js` `MOD_DOWNLOADS` <- `UixModDownloadsLayout` (no view; main-menu screen, D16) |
 | `js/mainmenu-confirm-consts.js` | `MAIN_MENU_CONFIRM`, `MAIN_MENU_CONFIRM_DESTRUCTIVE`, `MODAL_LAYOUT`, `OPEN_URL_SUBCODE` <- `UixMainMenuConfirm` / `UixModalLayout`; demo `views/mainmenu-confirm.js` |
-| `js/mainmenu-login-consts.js` | `LOGIN_SCREEN` <- `UixLoginScreenLayout` (login / update card: top 160 = vanilla's form top, M width 480, label-above-field rows, reserved status lines; no demo, D16) |
+| `js/mainmenu-login-consts.js` | `LOGIN_SCREEN` <- `UixLoginScreenLayout` (login / update card: M width 480, label-above-field rows, ornate button gap 10, status below the buttons up to 100, login card left inset 64 / down shift 40 / edge margin 16; no demo, D16) |
 | `js/mainmenu-credits-consts.js`, `js/views/mainmenu-credits.js`, `css/mainmenu-credits.css` | FEAT-0057 movie credits (approved; C# `Vanilla/UixMainMenuCredits.cs`): `CREDITS_MOVIE` <- `UixCreditsMovieLayout` (column width 400 = `MAIN_MENU_SCREEN.creditsWidth`; narrow fallback 240 = `MAIN_MENU_SCREEN.creditsNarrowWidth` when the wide column would reach the button column, `mainMenuScreen` `creditsMode` / C# `UixMainMenuCreditsMode`, rows stacked role over names with `stackedRoleGap`; gaps, `fadeBandRows` 9, `fadeEdgeAlpha` 0.1), `CREDITS_MOVIE_SIZE` <- `UixCreditsMovieSize`, `CREDITS_MOVIE_WEIGHT` <- `UixCreditsMovieWeight`, `CREDITS_MOVIE_STYLE` <- `UixCreditsMovieStyle`; reads the shipped data file `BetterUIX/assets/betteruix/config/mainmenu-credits.json` (C# `UixCreditsData`); mounted by the main-menu home mock in `views/interfaces.js` |
 | `playground/fantasy-buttons.html` | Standalone source mock-up of the ornate button art (`UixOrnatePalette`, `button.ornate.*`); playground-only by design, uses web font Cinzel which is not shipped; `ornate-palettes.json` + `OrnatePlaygroundJsSyncTests` carry the synced values |
 | `js/interfaces.js`, `inventory.js`, `ornate.js` | Synced const mirrors (windows + legacy restyle, slots, ornate); `interfaces.js` `GAP_ROLES` <- `UixGapRoles` (§7.3), `BLOCK_INFO_HUD` <- `UixBlockInfoHudStyles`, `TUTORIAL_HUD` / `TUTORIAL_HUD_STYLE` <- `UixTutorialHudLayout` / `UixTutorialHudStyles` (Interfaces > HUD), `BOSS_BAR_LABEL` / `BOSS_BAR_LABEL_CLASS` <- `UixBossBarLabelStyles`, `DEV_TOOL_TABS` <- `UixDevToolTabsLayout` (Interfaces view: Restyled vanilla elements, 'AddVerticalTabs (dev tool dialogs)') |
@@ -1186,8 +1198,9 @@ Hover fill), `picker.cell`, `drawer.toggle`.
   (`MainMenuModDownloadsFeature`, `ModDownloadsBuilder`, `ModDownloadsState`; pure side `Vanilla/UixModDownloads.cs`:
   `UixModDownloadsLayout`, `UixModDownloadStatus`), `ServerDashboard/*` (pure side `Vanilla/UixServerDashboard.cs`:
   `UixServerDashboardStyles`), `ConfirmScreen/*` (`MainMenuConfirmFeature`, `GuiScreenUixConfirm`; pure side
-  `Vanilla/UixMainMenuConfirm.cs`), `LoginScreens/*` (`LoginScreensFeature`; pure side `Vanilla/UixLoginScreen.cs`:
-  `UixLoginScreenLayout`), `MainMenuMessageFeature` (pure side `Vanilla/UixMainMenuMessage.cs`: `UixMainMenuMessageLayout`),
+  `Vanilla/UixMainMenuConfirm.cs`), `LoginScreens/*` (`LoginScreensFeature`, `LoginScreenBuilder`, `LoginElements`:
+  `MenuCardBackdrop`, `LoginBackgroundImage` (asset `assets/betteruix/textures/gui/mainmenu/login-background.png`),
+  `LoginCardBounds`, `LoginStatusText`; pure side `Vanilla/UixLoginScreen.cs`: `UixLoginScreenLayout`), `MainMenuMessageFeature` (pure side `Vanilla/UixMainMenuMessage.cs`: `UixMainMenuMessageLayout`),
   `MainMenuScreenGuard` (shared crash containment, §9.4; pure filter `Vanilla/UixMainMenuScreenGuard.cs`); pause `PauseMenuPatch`.
 - Showcase: `BetterUIX/Showcase/UixShowcaseDialog.cs`, views `BetterUIX/Showcase/Views/`.
 - Modder API (`BetterUIX.Controls/Api/`, namespace `BetterUIX.Api`): `BetterUixApi`, `BetterUixEvents`,

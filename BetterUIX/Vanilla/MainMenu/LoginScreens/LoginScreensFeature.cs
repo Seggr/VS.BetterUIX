@@ -15,7 +15,7 @@ namespace BetterUIX.Vanilla.MainMenu.LoginScreens;
 /// <summary>
 /// The account screens in the BetterUIX look (<see cref="UixVanillaUiConfig.ReplaceMainMenuLoginUpdate"/>, applied by
 /// <see cref="MainMenuHost"/> through the main-menu gate): vanilla's login form (<c>GuiScreenLogin</c>) and the game update download
-/// (<c>GuiScreenGetUpdate</c>) recomposed as a themed card over the menu background (<see cref="LoginScreenBuilder"/>,
+/// (<c>GuiScreenGetUpdate</c>) recomposed as a themed card over the login background image (<see cref="LoginScreenBuilder"/>,
 /// <see cref="UixLoginScreenLayout"/>). Vanilla's screens, composer codes, element keys and types, input handlers, key handling
 /// (Enter logs in), render loop and every line of credential handling stay vanilla's: <c>OnLogin</c> still reads the fields with
 /// <c>GetTextInput(key).GetText()</c> and calls the session manager; nothing here reads, copies or stores a credential.

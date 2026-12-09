@@ -11,14 +11,16 @@ using Vintagestory.Client;
 namespace BetterUIX.Vanilla.MainMenu.LoginScreens;
 
 /// <summary>
-/// Composes the account screens (<see cref="UixLoginScreenLayout"/>) under vanilla's composer codes, full window: the backdrop and card
-/// (<see cref="MenuCardBackdrop"/>), then the card's content in a horizontally centred card box (aligned bounds, so vanilla's recompose
-/// after a window resize or a GUI-scale change re-centres it; nothing is rebuilt, so typed text survives). Every element vanilla reads
-/// back keeps its key and a castable type:
+/// Composes the account screens (<see cref="UixLoginScreenLayout"/>) under vanilla's composer codes, full window: the backdrop (login
+/// background image, <see cref="MenuCardBackdrop"/>) and card, then the card's content. The login card is placed left and a little
+/// below the vertical centre (<see cref="LoginCardBounds"/>), the update card centred (aligned bounds); both are recalculated by
+/// vanilla's recompose after a window resize or a GUI-scale change, so nothing is rebuilt and typed text survives. The buttons are the
+/// home screen's ornate menu buttons (<see cref="MainMenuOrnateButton"/>). Every element vanilla reads back keeps its key and a castable
+/// type:
 /// <list type="bullet">
 /// <item>Login (<c>mainmenu-login</c>): <c>email</c>, <c>password</c>, <c>totpcode</c> are the editors of <see cref="UixTextInput"/>
 /// fields (<see cref="UixTextEditor"/> : GuiElementTextInput; vanilla's GetTextInput / GetText / HideCharacters / SetValue work on them
-/// unchanged), <c>login</c> is a <see cref="UixTextButton"/> (GuiElementTextButton: vanilla toggles its Enabled), <c>status</c> a
+/// unchanged), <c>login</c> is a <see cref="MainMenuOrnateButton"/> (GuiElementTextButton: vanilla toggles its Enabled), <c>status</c> a
 /// <see cref="LoginStatusText"/> (GuiElementRichtext: vanilla calls SetNewText). Forgot Password? and Quit were keyless in vanilla.</item>
 /// <item>Update (<c>mainmenu-confirmaction</c>, vanilla's dialogBase code): <c>status</c> stays a GuiElementDynamicText (vanilla calls
 /// SetNewText from its download callbacks), in the theme face; Cancel was keyless.</item>
@@ -55,25 +57,20 @@ internal static class LoginScreenBuilder
         float inner = Math.Max(0f, cardWidth - 2f * UixLoginScreenLayout.Padding);
 
         string title = Lang.Get("Please enter your game account credentials");
-        string forgotText = Lang.Get("Forgot Password?");
-        string loginText = Lang.Get("Login");
-        string quitText = Lang.Get("Quit");
         UixFontWeight heading = theme.Typography.HeadingWeight;
         float titleHeight = (float)UixLabel.Measure(title, UixTextSize.Lg, heading, inner, theme).Height;
         float labelHeight = (float)UixLabel.LineHeight(UixTextSize.Base, null, theme);
-        float buttonHeight = UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height;
-        UixLoginScreenRects r = UixLoginScreenLayout.Login(totp, titleHeight, labelHeight,
-            (float)UixButton.MeasureWidth(forgotText, null, UixButtonSize.Sm, theme), UixButtonStyles.Metrics(UixButtonSize.Sm, theme).Height,
-            buttonHeight, (float)UixButton.MeasureWidth(quitText, null, UixButtonSize.Md, theme),
-            (float)UixButton.MeasureWidth(loginText, null, UixButtonSize.Md, theme), cardWidth);
+        UixLoginScreenRects r = UixLoginScreenLayout.Login(totp, titleHeight, labelHeight, MainMenuLeftPatch.ButtonHeight, cardWidth);
 
-        // Vanilla's form box is centred horizontally at y 160 (under vanilla's title logo); ours is the card at the same place.
-        ElementBounds card = ElementBounds.Fixed(EnumDialogArea.CenterFixed, 0, UixLoginScreenLayout.Top, r.Width, r.Height);
+        // Left of the background's tree, a little below the window's vertical centre (under the image's title band); placed again on
+        // every bounds recalculation (resize, GUI scale), see LoginCardBounds.
+        var card = new LoginCardBounds(r.Width, r.Height);
         GuiComposer composer = ScreenManager.GuiComposers.Create(LoginCode, ElementBounds.Fill)
             .BeginChildElements(card);
         var watcher = new MenuScreenWatcher(api);
         composer.AddInteractiveElement(watcher, KeyPrefix + "watcher");
-        composer.AddInteractiveElement(new MenuCardBackdrop(api, ElementBounds.Fixed(0, 0, r.Width, r.Height)), KeyPrefix + "card");
+        var backdrop = new MenuCardBackdrop(api, ElementBounds.Fixed(0, 0, r.Width, r.Height));
+        composer.AddInteractiveElement(backdrop, KeyPrefix + "card");
         composer.AddInteractiveElement(new UixLabel(api, title, Fixed(r.Title), UixTextSize.Lg, heading), KeyPrefix + "title");
         if (!totp)
         {
@@ -81,8 +78,6 @@ internal static class LoginScreenBuilder
             AddField(composer, api, r.Email, EmailKey);
             AddLabel(composer, api, Lang.Get("Password"), r.PasswordLabel, "password-label");
             AddField(composer, api, r.Password, PasswordKey);
-            composer.AddInteractiveElement(new UixTextButton(api, forgotText, handlers.ForgotPassword, Fixed(r.Forgot), UixButtonVariant.Ghost,
-                UixButtonSize.Sm), KeyPrefix + "forgot");
         }
         else
         {
@@ -90,18 +85,22 @@ internal static class LoginScreenBuilder
             AddField(composer, api, r.Totp, TotpKey);
         }
 
-        // Vanilla adds Login before Quit (tab order); the footer places Quit left, Login right.
-        UixRect login = r.Footer.Right[0];
-        UixRect quit = r.Footer.Left;
-        composer.AddInteractiveElement(new UixTextButton(api, loginText, handlers.Login,
-            ElementBounds.Fixed(login.X, r.FooterTop + login.Y, login.Width, login.Height), UixButtonVariant.Primary, UixButtonSize.Md), LoginKey);
-        composer.AddInteractiveElement(new UixTextButton(api, quitText, handlers.Quit,
-            ElementBounds.Fixed(quit.X, r.FooterTop + quit.Y, quit.Width, quit.Height), UixButtonVariant.Outline, UixButtonSize.Md), KeyPrefix + "quit");
+        // The home screen's ornate menu buttons (MainMenuOrnateButton: button.ornate.adventure, Md). Added in reading order (Login on
+        // its own row, then Forgot Password? and Quit), so Tab follows the card top-down; vanilla's handlers; Login keyed for vanilla.
+        composer.AddInteractiveElement(new MainMenuOrnateButton(api, Lang.Get("Login"), handlers.Login, Fixed(r.Login)), LoginKey);
+        if (!totp)
+        {
+            composer.AddInteractiveElement(new MainMenuOrnateButton(api, Lang.Get("Forgot Password?"), handlers.ForgotPassword, Fixed(r.Forgot)),
+                KeyPrefix + "forgot");
+        }
+        composer.AddInteractiveElement(new MainMenuOrnateButton(api, Lang.Get("Quit"), handlers.Quit, Fixed(r.Quit)), KeyPrefix + "quit");
 
-        // Vanilla: AddRichtext(string.Empty, CairoFont.WhiteSmallishText(), ..., "status"); its later SetNewText calls are restyled.
+        // Vanilla: AddRichtext(string.Empty, CairoFont.WhiteSmallishText(), ..., "status"); its later SetNewText calls are restyled. The
+        // line sits below the buttons; the card grows over it only while it shows text, so nothing above it moves.
         CairoFont statusFont = LoginStatusText.Font(theme, UixFormStyles.LabelMutedClass);
-        composer.AddInteractiveElement(new LoginStatusText(api, VtmlUtil.Richtextify(api, string.Empty, statusFont, null), Fixed(r.Status),
-            IsConnectingText), StatusKey);
+        var status = new LoginStatusText(api, VtmlUtil.Richtextify(api, string.Empty, statusFont, null), Fixed(r.Status), IsConnectingText);
+        composer.AddInteractiveElement(status, StatusKey);
+        backdrop.ExtraHeight = () => UixLoginScreenLayout.StatusExtraHeight(status.ContentHeight);
         composer.EndChildElements();
         composer.Compose();
         watcher.Composer = composer;
@@ -110,7 +109,7 @@ internal static class LoginScreenBuilder
 
     /// <summary>
     /// The update download composer (vanilla's Compose(): "Download in progress", the status text, Cancel). Vanilla composes with
-    /// <c>dialogBase</c> right of the hidden sidebar; ours is the card centred in the window.
+    /// <c>dialogBase</c> right of the hidden sidebar; ours is the card centred in the window over the login background.
     /// </summary>
     public static GuiComposer BuildUpdate(ScreenManager manager, UixTheme theme, ActionConsumable cancel)
     {
@@ -121,14 +120,12 @@ internal static class LoginScreenBuilder
         string cancelText = Lang.Get("Cancel");
         UixFontWeight heading = theme.Typography.HeadingWeight;
         UixUpdateScreenRects r = UixLoginScreenLayout.Update((float)UixLabel.Measure(title, UixTextSize.Lg, heading, inner, theme).Height,
-            UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height, (float)UixButton.MeasureWidth(cancelText, null, UixButtonSize.Md, theme),
-            cardWidth);
+            MainMenuLeftPatch.ButtonHeight, cardWidth);
 
         // Vanilla's literal (not a lang key) for the first status line, kept as is.
         CairoFont statusFont = MainMenuUi.Font(theme.Typography.Sizes.Get(UixTextSize.Base), theme.Typography.BodyWeight,
             UixFormStyles.MutedTextColor(theme));
         ElementBounds card = ElementBounds.Fixed(EnumDialogArea.CenterMiddle, 0, 0, r.Width, r.Height);
-        UixRect button = r.Footer.Right[0];
         GuiComposer composer = ScreenManager.GuiComposers.Create(UpdateCode, ElementBounds.Fill)
             .BeginChildElements(card);
         var watcher = new MenuScreenWatcher(api);
@@ -136,9 +133,8 @@ internal static class LoginScreenBuilder
         composer.AddInteractiveElement(new MenuCardBackdrop(api, ElementBounds.Fixed(0, 0, r.Width, r.Height)), KeyPrefix + "card");
         composer.AddInteractiveElement(new UixLabel(api, title, Fixed(r.Title), UixTextSize.Lg, heading), KeyPrefix + "title");
         composer.AddDynamicText("Downloading releases meta information...", statusFont, Fixed(r.Status), StatusKey);
-        composer.AddInteractiveElement(new UixTextButton(api, cancelText, cancel,
-            ElementBounds.Fixed(button.X, r.FooterTop + button.Y, button.Width, button.Height), UixButtonVariant.Outline, UixButtonSize.Md),
-            KeyPrefix + "cancel");
+        // The home screen's ornate menu button, like the login card's.
+        composer.AddInteractiveElement(new MainMenuOrnateButton(api, cancelText, cancel, Fixed(r.Cancel)), KeyPrefix + "cancel");
         composer.EndChildElements();
         composer.Compose();
         watcher.Composer = composer;

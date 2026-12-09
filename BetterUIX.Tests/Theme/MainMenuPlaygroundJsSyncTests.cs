@@ -834,7 +834,7 @@ public class MainMenuPlaygroundJsSyncTests
     private const string LoginJs = "mainmenu-login-consts.js";
 
     [Fact]
-    public void LoginScreen_MatchesUixLoginScreenLayout() => AssertConstBlock(LoginJs, "LOGIN_SCREEN", typeof(UixLoginScreenLayout), 9);
+    public void LoginScreen_MatchesUixLoginScreenLayout() => AssertConstBlock(LoginJs, "LOGIN_SCREEN", typeof(UixLoginScreenLayout), 12);
 
     [Fact]
     public void LoginJs_HasNoUnsyncedConstBlocks() => AssertNoUnsyncedBlocks(LoginJs, new[] { "LOGIN_SCREEN" }, Array.Empty<string>());

@@ -102,6 +102,15 @@ internal static class MainMenuLeftPatch
             ? (float)(text.Bounds.renderX + text.MaxLineWidth)
             : 0f;
 
+    /// <summary>
+    /// True when (<paramref name="x"/>, <paramref name="y"/>) (screen pixels) lies on the live account text (vanilla's
+    /// <c>logintext</c> rich text with the Account Settings / Logout links: inside its box and left of its longest line's end); the
+    /// bar lets such a press through to it (<see cref="MainMenuBarElement.OnMouseDownOnElement"/>).
+    /// </summary>
+    public static bool IsOverAccountText(int x, int y)
+        => loginTextRef is not null && loginTextRef.TryGetTarget(out GuiElementRichtext? text) && text.IsPositionInside(x, y)
+            && x <= text.Bounds.absX + text.MaxLineWidth;
+
     public static IReadOnlyList<MethodBase>? Apply(Harmony harmony, ILogger logger)
     {
         Type left = typeof(GuiCompositeMainMenuLeft);

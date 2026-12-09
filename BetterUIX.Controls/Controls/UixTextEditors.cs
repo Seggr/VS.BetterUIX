@@ -67,9 +67,24 @@ public sealed class UixCaret
 /// editing, selection, clipboard and keyboard handling, with every vanilla decoration removed (no emboss
 /// baked into the static texture, no focus highlight, no vanilla caret). The owning Uix field draws the
 /// chrome, placeholder and focus ring; this class draws a themed caret.
+/// <para>
+/// Password fields (vanilla's <c>HideCharacters()</c>, e.g. the main menu login): vanilla keeps the typed text unchanged in its
+/// lines (<c>GetText()</c> returns exactly what was typed) and only DRAWS one <see cref="VanillaMaskChar"/> per character, measuring
+/// its own caret on the same masked string. The themed caret does the same (<see cref="DrawCaret"/>); it used to measure the real
+/// characters, so it sat a few pixels right of the drawn mask (seen as a trailing space).
+/// </para>
 /// </summary>
-public class UixTextEditor : GuiElementTextInput
+public class UixTextEditor : GuiElementTextInput, IUixFocusRingOwner
 {
+    /// <summary>
+    /// The character vanilla draws (and measures the caret on) for each hidden character: <c>GuiElementEditableTextBase.RecomposeText</c>
+    /// and <c>SetCaretPos</c> build the masked line with <c>Insert(0, "\a", length)</c> (1.22.7 decompile).
+    /// </summary>
+    public const char VanillaMaskChar = '\a';
+
+    /// <summary>Reads vanilla's internal <c>hideCharacters</c> flag (null when the field is missing: the caret measures the text).</summary>
+    private static readonly Func<GuiElementEditableTextBase, bool>? HidesCharacters = CompileHideFlagReader();
+
     private readonly UixCaret caret = new();
     private bool composedOnce;
 
@@ -97,6 +112,40 @@ public class UixTextEditor : GuiElementTextInput
 
     /// <summary>True once the composer has composed this editor (bounds are parented and valid).</summary>
     public bool IsComposed => composedOnce;
+
+    /// <summary>The field chrome that draws this editor's focus ring (set by <see cref="UixTextFieldBase"/>).</summary>
+    public IUixFocusRingOwner? FocusRingOwner { get; set; }
+
+    /// <summary>
+    /// The composer's keyboard focus is on this editor, but the owning field draws the ring around the whole field: vanilla's focus
+    /// overlay (a white rectangle at the editor's inset bounds after Tab) is hidden while the owner draws its ring, else it showed as a
+    /// second, inner box inside the ring.
+    /// </summary>
+    public bool DrawsOwnFocusRing => FocusRingOwner?.DrawsOwnFocusRing == true;
+
+    /// <summary>True while vanilla draws this editor's text masked (<c>HideCharacters()</c>).</summary>
+    public bool IsHidingCharacters => HidesCharacters?.Invoke(this) == true;
+
+    private static Func<GuiElementEditableTextBase, bool>? CompileHideFlagReader()
+    {
+        try
+        {
+            System.Reflection.FieldInfo? field = typeof(GuiElementEditableTextBase).GetField("hideCharacters",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+            if (field is null || field.FieldType != typeof(bool))
+            {
+                return null;
+            }
+            // A compiled getter: no boxing per frame (the caret is drawn every frame while focused).
+            var target = System.Linq.Expressions.Expression.Parameter(typeof(GuiElementEditableTextBase), "editor");
+            return System.Linq.Expressions.Expression.Lambda<Func<GuiElementEditableTextBase, bool>>(
+                System.Linq.Expressions.Expression.Field(target, field), target).Compile();
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
 
     /// <summary>Sets enabled without recomposing (safe before the composer composed the editor).</summary>
     internal void SetEnabledState(bool value)
@@ -228,10 +277,12 @@ public class UixTextEditor : GuiElementTextInput
 
     private void DrawCaret()
     {
-        // Same geometry as the vanilla caret (GuiElementEditableTextBase.SetCaretPos / RenderInteractiveElements).
+        // Same geometry as the vanilla caret (GuiElementEditableTextBase.SetCaretPos / RenderInteractiveElements), including its
+        // masked measure for a password field: the caret follows the drawn mask characters, never the hidden text.
         string line = lines.Count > 0 ? lines[0] : "";
         int pos = Math.Clamp(CaretPosInLine, 0, line.Length);
-        double caretX = Font.GetTextExtents(line.Substring(0, pos)).XAdvance;
+        string measured = IsHidingCharacters ? new string(VanillaMaskChar, pos) : line.Substring(0, pos);
+        double caretX = Font.GetTextExtents(measured).XAdvance;
         double leftOffset = Math.Max(0.0, caretX - Bounds.InnerWidth);
         if (caretX - leftOffset >= Bounds.InnerWidth + 1)
         {
@@ -266,7 +317,7 @@ public class UixTextEditor : GuiElementTextInput
 /// Multi-line editor used inside <see cref="UixTextArea"/>: vanilla <see cref="GuiElementTextArea"/> with
 /// fixed height (no auto-grow), no emboss, no focus highlight and a themed caret.
 /// </summary>
-public class UixTextAreaEditor : GuiElementTextArea
+public class UixTextAreaEditor : GuiElementTextArea, IUixFocusRingOwner
 {
     private readonly UixCaret caret = new();
     private readonly double enabledAlpha;
@@ -280,6 +331,12 @@ public class UixTextAreaEditor : GuiElementTextArea
         enabledAlpha = font.Color[3];
         OnCaretPositionChanged = (_, _) => caret.Restart();
     }
+
+    /// <summary>The field chrome that draws this editor's focus ring (set by <see cref="UixTextFieldBase"/>).</summary>
+    public IUixFocusRingOwner? FocusRingOwner { get; set; }
+
+    /// <summary>Vanilla's focus overlay is hidden while the owning field draws its ring (see <see cref="UixTextEditor.DrawsOwnFocusRing"/>).</summary>
+    public bool DrawsOwnFocusRing => FocusRingOwner?.DrawsOwnFocusRing == true;
 
     public Action? FocusLostHandler { get; set; }
 

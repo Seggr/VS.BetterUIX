@@ -195,6 +195,17 @@ public abstract class UixTextFieldBase : UixElement
     protected void AttachEditor()
     {
         Editor.OnTextChanged = HandleEditorTextChanged;
+        // The chrome draws the focus ring around the whole field; the editor (the composer's focused element) defers to it, so
+        // vanilla's focus overlay does not add a second box at the editor's inset bounds.
+        switch (Editor)
+        {
+            case UixTextEditor single:
+                single.FocusRingOwner = this;
+                break;
+            case UixTextAreaEditor area:
+                area.FocusRingOwner = this;
+                break;
+        }
     }
 
     private void HandleEditorTextChanged(string text)
