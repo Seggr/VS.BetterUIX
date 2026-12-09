@@ -443,6 +443,8 @@ public class UixMenuList : UixElement
         }
         bool active = hasFocus || panel.IsSelectable(hover);
         panel.ActiveIndex = active ? focusRow : NoRow;
+        // ST-01: the pressed row shows its pressed look while the pointer that pressed it is still over it.
+        panel.PressedIndex = UixItemStates.PressTarget(pressedRow, pressedRow, hover) > 0f ? pressedRow : NoRow;
         float ring = hasFocus && Interaction.IsFocusVisible ? 1f : 0f;
         panel.Render(runtime, rect, 1f, UixSelectionStyles.ResolvedStaticMenu(runtime.Theme), visual.Opacity, ZDepth, deltaTime, ring);
     }

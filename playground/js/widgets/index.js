@@ -63,6 +63,9 @@ export const STYLE_TAG_RULES = [
   ['.uix-accordion__trigger', () => 'accordion.header'],
   ['.uix-list__item', () => 'list.row'],
   ['.uix-table tbody tr', () => 'table.row'],
+  // ST-01 remainder (TODO-0272): menu / popup list rows and picker cells.
+  ['.uix-menu__item', (el) => (el.classList.contains('uix-menu__item--danger') ? 'menu.item.danger' : 'menu.item')],
+  ['.uix-iconpick__item, .uix-choicegrid__cell--glyph', () => 'picker.cell'],
 ];
 
 export function tagStyleClasses(root) {

@@ -238,7 +238,7 @@ public class UixMainMenuStylesTests
     }
 
     [Fact]
-    public void WorldTab_HoverRaisedHalf_PressedStronger_DisabledHalfOpacity()
+    public void WorldTab_HoverRaisedHalf_PressedDarkenedDown_DisabledHalfOpacity()
     {
         UixStateStyles s = UixMainMenuStyles.WorldTab(Theme);
         Assert.Equal(C.SurfaceRaised.MultiplyAlpha(0.5f), s.Hover.FillFrom);
@@ -247,9 +247,15 @@ public class UixMainMenuStylesTests
         Assert.Equal(s.Normal.Radius, s.Hover.Radius);
         Assert.Equal(0f, s.Hover.BorderWidth);
 
-        Assert.Equal(C.SurfaceRaised.MultiplyAlpha(0.75f), s.Active.FillFrom);
-        Assert.Equal(C.SurfaceRaised.MultiplyAlpha(0.75f), s.Active.FillTo);
+        // Audit ST-01: pressed is the tabs.item recipe (hover fill darkened 20 %, alpha kept, label 1 px down, flat).
+        UixColor pressed = UixItemStates.PressedWash(C.SurfaceRaised.MultiplyAlpha(0.5f));
+        Assert.Equal(pressed, s.Active.FillFrom);
+        Assert.Equal(pressed, s.Active.FillTo);
+        Assert.Equal(C.SurfaceRaised.A * 0.5f, s.Active.FillFrom.A, 5);
         Assert.Equal(C.Text, s.Active.TextColor);
+        Assert.Equal(1f, s.Active.OffsetY);
+        Assert.Equal(0f, s.Active.Elevation);
+        Assert.Equal(UixItemStates.Pressed(s.Hover), s.Active);
 
         Assert.Equal(s.Normal with { Opacity = 0.5f }, s.Disabled);
         Assert.NotEqual(s.Normal, s.Hover);

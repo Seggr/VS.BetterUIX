@@ -353,6 +353,10 @@ public class UixList : UixElement
         float radius = theme.Radii.Sm * scale;
         UixVisual avatarVisual = UixDataStyles.Avatar(theme);
         UixStateStyles rowStyles = UixStyleRegistry.Resolve(UixDataStyles.ListRowClass, theme);
+        // CO-04 (STYLE-GUIDE 4.4): disabled, the muted text (subtitle, meta) fades only to label.muted's Disabled opacity (.6), not
+        // the row's / list's .5 (2.6:1); the title (text) keeps the row fade.
+        float mutedDisabled = UixStyleRegistry.Resolve(UixFormStyles.LabelMutedClass, theme).Disabled.Opacity;
+        float listMuted = Enabled ? opacity : UixFormStyles.DisabledMutedFade(opacity, ResolveStyles(theme).Disabled.Opacity, mutedDisabled);
         for (int i = 0; i < items.Length; i++)
         {
             UixListItem item = items[i];
@@ -372,6 +376,7 @@ public class UixList : UixElement
             float p = Math.Clamp(press[i].Value, 0f, 1f);
             UixRect row = RowRect(i, theme).Offset(0f, UixPixel.RoundHalfUp(pressedLook.OffsetY * p * scale));
             float rowOpacity = opacity * (item.Enabled ? 1f : rowStyles.Disabled.Opacity);
+            float mutedOpacity = item.Enabled ? listMuted : listMuted * mutedDisabled;
             if (h > 0.001f || s > 0.001f || p > 0.001f)
             {
                 UixColor fill = UixColor.Lerp(UixColor.Lerp(look.FillFrom, UixDataStyles.ItemSelected(c), s), pressedLook.FillFrom, p);
@@ -407,7 +412,7 @@ public class UixList : UixElement
             float blockHeight = titles[i].Height + subtitles[i].Height;
             float top = cy - blockHeight * 0.5f;
             titles[i].Render(x, top, c.Text.MultiplyAlpha(rowOpacity), ZDepth);
-            subtitles[i].Render(x, top + titles[i].Height, c.TextMuted.MultiplyAlpha(rowOpacity), ZDepth);
+            subtitles[i].Render(x, top + titles[i].Height, c.TextMuted.MultiplyAlpha(mutedOpacity), ZDepth);
             // TY-06: an ellipsized title / subtitle shows its full text on hover; the hit rect is the drawn text at the row's rest
             // position (the press offset never moves it).
             float restTop = top - (row.Y - RowRect(i, theme).Y);
@@ -421,7 +426,7 @@ public class UixList : UixElement
             }
             else if (!metas[i].IsEmpty)
             {
-                metas[i].Render(right - metas[i].Width, cy - metas[i].Height * 0.5f, c.TextMuted.MultiplyAlpha(rowOpacity), ZDepth);
+                metas[i].Render(right - metas[i].Width, cy - metas[i].Height * 0.5f, c.TextMuted.MultiplyAlpha(mutedOpacity), ZDepth);
             }
         }
         textTips.Render(runtime, mx, my, IsPointerOver(mx, my), UixSafeApi.IsLeftMouseDown(api), deltaTime);

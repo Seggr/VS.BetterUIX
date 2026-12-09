@@ -468,7 +468,8 @@ internal sealed class StatsDrawerFollower : GuiElement
 /// The small tab that opens / closes the stats drawer: sticks out of the outer edge of its host (the character window when
 /// collapsed, the drawer when expanded) on the drawer's side (<see cref="UixDrawerSide"/>, right by default), outer corners
 /// rounded, themed surface with a hairline border, a chevron pointing where the drawer will go (collapsed) or back toward the
-/// window (expanded); brightens on hover. Clicking it runs the toggle action. The bounds given are the right-edge position,
+/// window (expanded); brightens on hover, darkens with the chevron 1 px down while pressed (style class <c>drawer.toggle</c>,
+/// audit ST-01). Clicking it runs the toggle action. The bounds given are the right-edge position,
 /// host-relative (<see cref="UixCharacterStatsDrawerLayout.ToggleRect"/>); on <see cref="UixDrawerSide.Left"/> the tab sits
 /// just outside the host's left edge (x = -width).
 /// </summary>
@@ -478,6 +479,7 @@ internal sealed class UixDrawerToggle : UixElement
     private readonly Action onToggle;
     private readonly UixIconTexture icon;
     private readonly AnimatedValue<float> hover = AnimatedValue.Float(0f);
+    private readonly AnimatedValue<float> press = AnimatedValue.Float(0f);
     private readonly double rightX;
     private UixDrawerSide side;
 
@@ -557,24 +559,29 @@ internal sealed class UixDrawerToggle : UixElement
     protected override void RenderElement(float deltaTime, UixVisual visual, UixRuntime runtime)
     {
         UixTheme theme = runtime.Theme;
-        UixColorTokens c = theme.Colors;
         float s = GuiScale;
         UixRect r = LayoutRect;
-        hover.AnimateTo(Enabled && IsPointerOver(api.Input.MouseX, api.Input.MouseY) ? 1f : 0f, theme.Motion.Seconds(UixDuration.Fast),
-            UixEasing.Resolve(theme.Motion.EasingStandard));
+        System.Func<float, float> standard = UixEasing.Resolve(theme.Motion.EasingStandard);
+        hover.AnimateTo(Enabled && IsPointerOver(api.Input.MouseX, api.Input.MouseY) ? 1f : 0f, theme.Motion.Seconds(UixDuration.Fast), standard);
         hover.Update(deltaTime);
-        float radius = theme.Radii.Md * s;
+        // ST-01: drawer.toggle pressed (pointer or Space held, the element's Active state): the fill darkens 20 % in place, the
+        // chevron moves 1 px down; the tab stays on its host's edge and the element's own class (nav) has no offset, so the hit
+        // rect (with its outward slop) never moves.
+        press.AnimateTo(Enabled && Interaction.State == UixInteractionState.Active ? 1f : 0f, theme.Motion.Seconds(UixDuration.Fast), standard);
+        press.Update(deltaTime);
+        UixVisual look = UixItemStates.Blend(UixStyleRegistry.Resolve(UixWindowPartStyles.DrawerToggleClass, theme), hover.Value, press.Value);
+        float radius = look.Radius * s;
         runtime.Shapes.Draw(new UixShapeStyle
         {
             Rect = UixPixel.Snap(r),
             Radii = side == UixDrawerSide.Left ? new UixCornerRadii(radius, 0f, 0f, radius) : new UixCornerRadii(0f, radius, radius, 0f),
-            FillFrom = UixColor.Lerp(c.Surface, c.SurfaceRaised, hover.Value),
-            FillTo = UixColor.Lerp(c.Surface, c.SurfaceRaised, hover.Value),
-            BorderColor = c.Border,
-            BorderWidth = UixPixel.Line(1f, s),
-            Opacity = visual.Opacity,
+            FillFrom = look.FillFrom,
+            FillTo = look.FillTo,
+            BorderColor = look.BorderColor,
+            BorderWidth = UixPixel.Line(look.BorderWidth, s),
+            Opacity = visual.Opacity * look.Opacity,
         }, ZDepth);
-        icon.RenderCentered(r.CenterX, r.CenterY, UixColor.Lerp(c.TextMuted, c.Text, hover.Value).MultiplyAlpha(visual.Opacity), ZDepth);
+        icon.RenderCentered(r.CenterX, r.CenterY + look.OffsetPx(s), look.TextColor.MultiplyAlpha(visual.Opacity * look.Opacity), ZDepth);
     }
 
     public override void Dispose()

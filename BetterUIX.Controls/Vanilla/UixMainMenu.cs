@@ -834,7 +834,8 @@ public static class UixMainMenuStyles
 
     /// <summary>
     /// Inactive Worlds tab, the underline tab look (UixTabs): no fill, muted text; hover the raised surface at
-    /// <see cref="TabHoverFillAlpha"/> (sm top corners) and the text colour; pressed a little stronger.
+    /// <see cref="TabHoverFillAlpha"/> (sm top corners) and the text colour; pressed (audit ST-01, the <c>tabs.item</c> recipe) that fill
+    /// darkened 20 % with the label 1 px down (<see cref="UixItemStates.Pressed"/>; the fill stays in place).
     /// </summary>
     public static UixStateStyles WorldTab(UixTheme theme)
     {
@@ -842,8 +843,7 @@ public static class UixMainMenuStyles
         UixColorTokens c = theme.Colors;
         UixVisual normal = new UixVisual { Radius = theme.Radii.Sm, TextColor = c.TextMuted }.WithFill(UixColor.Transparent);
         UixVisual hover = normal.WithFill(c.SurfaceRaised.MultiplyAlpha(TabHoverFillAlpha)) with { TextColor = c.Text };
-        UixVisual active = hover.WithFill(c.SurfaceRaised.MultiplyAlpha(Math.Min(1f, TabHoverFillAlpha * 1.5f)));
-        return new UixStateStyles(normal, hover, active, normal with { Opacity = 0.5f });
+        return new UixStateStyles(normal, hover, UixItemStates.Pressed(hover), normal with { Opacity = 0.5f });
     }
 
     /// <summary>

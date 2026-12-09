@@ -131,7 +131,8 @@ public static class UixDataStyles
 
     /// <summary>
     /// <c>list.row</c>: no wash at rest, hover <see cref="ItemHover"/>, pressed that wash darkened 20 % with the row 1 px down
-    /// (<see cref="UixItemStates.Pressed"/>); radius sm; disabled rows fade to 50 % (title text, STYLE-GUIDE 4.4 OK). The selected
+    /// (<see cref="UixItemStates.Pressed"/>); radius sm; disabled rows fade to 50 % (title text, STYLE-GUIDE 4.4 OK; the muted subtitle
+    /// and meta fade only to <c>label.muted</c>'s Disabled opacity, .6, audit CO-04). The selected
     /// row's primary wash and accent stay on top (<see cref="ItemSelected"/>).
     /// </summary>
     public static UixStateStyles ListRow(UixTheme theme)
@@ -203,6 +204,52 @@ public static class UixDataStyles
     {
         ArgumentNullException.ThrowIfNull(c);
         return sorted ? c.Primary : Fade(HeaderText(c, headerEmphasis), 0.35f);
+    }
+
+    /// <summary>Style class of an icon picker cell and a choice grid glyph cell (<see cref="PickerCell"/>), audit ST-01.</summary>
+    public const string PickerCellClass = "picker.cell";
+
+    /// <summary>
+    /// <c>picker.cell</c>, a cell of <c>UixIconPicker</c> and a glyph cell of <c>UixChoiceGrid</c> (the look both always drew, now a
+    /// class): no wash and a muted glyph at rest; hover the raised surface and the text colour; pressed that wash darkened 20 % with the
+    /// glyph 1 px down (<see cref="UixItemStates.Pressed"/>; the wash stays in place, the hit cell never moves); disabled 50 % (the
+    /// control fades as a whole). Fill, text colour and offset only: the radius stays the control's (md picker, sm grid), and the
+    /// selected tint and border (<see cref="IconItemFill"/>, <see cref="IconItemBorder"/>) blend over the rest look, the press over both.
+    /// </summary>
+    public static UixStateStyles PickerCell(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        UixColorTokens c = theme.Colors;
+        UixVisual normal = new UixVisual { Radius = theme.Radii.Md, TextColor = c.TextMuted }.WithFill(c.SurfaceRaised.WithAlpha(0f));
+        UixVisual hovered = normal.WithFill(c.SurfaceRaised) with { TextColor = c.Text };
+        return new UixStateStyles(normal, hovered, UixItemStates.Pressed(hovered), normal with { Opacity = UixSelectionStyles.DisabledOpacity });
+    }
+
+    /// <summary>
+    /// A <c>picker.cell</c>'s wash for hover <paramref name="hover"/>, selection <paramref name="selected"/> and press
+    /// <paramref name="pressed"/> (0..1): the class's Normal -> Hover wash, toward the selected primary tint (primary at 20 %), then
+    /// toward the class's pressed wash. At rest and unpressed it equals <see cref="IconItemFill"/> with the default class. Pure.
+    /// </summary>
+    public static UixColor PickerCellFill(UixStateStyles cell, UixColorTokens c, float hover, float selected, float pressed)
+    {
+        ArgumentNullException.ThrowIfNull(cell);
+        ArgumentNullException.ThrowIfNull(c);
+        UixColor rest = UixItemStates.Blend(cell, hover, 0f).FillFrom;
+        UixColor chosen = UixColor.Lerp(rest, Fade(c.Primary, 0.2f), Math.Clamp(selected, 0f, 1f));
+        return UixColor.Lerp(chosen, cell.Active.FillFrom, Math.Clamp(pressed, 0f, 1f));
+    }
+
+    /// <summary>
+    /// A <c>picker.cell</c>'s glyph colour: Normal -> Hover text by the larger of <paramref name="hover"/> and
+    /// <paramref name="selected"/>, then toward the Active text by <paramref name="pressed"/>. Equals <see cref="IconItemColor"/> with
+    /// the default class when unpressed. Pure.
+    /// </summary>
+    public static UixColor PickerCellText(UixStateStyles cell, float hover, float selected, float pressed)
+    {
+        ArgumentNullException.ThrowIfNull(cell);
+        float emphasis = Math.Clamp(Math.Max(hover, selected), 0f, 1f);
+        UixColor rest = UixColor.Lerp(cell.Normal.TextColor, cell.Hover.TextColor, emphasis);
+        return UixColor.Lerp(rest, cell.Active.TextColor, Math.Clamp(pressed, 0f, 1f));
     }
 
     /// <summary>Icon picker item fill: raised surface when hovered, primary at 20% when selected.</summary>

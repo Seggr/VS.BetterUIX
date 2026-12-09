@@ -1404,9 +1404,18 @@
   outline-color: var(--uix-color-focus-ring);
 }
 
+/* Disabled row (menu.item Disabled .5); CO-04: the muted shortcut / hint fades only to .6 (label.muted Disabled,
+ * UixFormStyles.DisabledMutedOpacity), so the fade goes on the parts, not the row. */
 .uix-menu__item[aria-disabled="true"] {
-  opacity: 0.5;
   cursor: not-allowed;
+}
+
+.uix-menu__item[aria-disabled="true"] > * {
+  opacity: 0.5;
+}
+
+.uix-menu__item[aria-disabled="true"] > .uix-menu__shortcut {
+  opacity: 0.6;
 }
 
 .uix-menu__item[aria-selected="true"] > .uix-menu__check,
@@ -2471,8 +2480,17 @@ button.uix-chip:hover {
   box-shadow: inset 3px 0 0 var(--uix-color-primary);
 }
 
-.uix-list__item[aria-disabled="true"] {
+/* Disabled row (list.row Disabled .5: avatar, title, badge); CO-04: the muted subtitle and meta fade only to .6 (label.muted
+ * Disabled, UixFormStyles.DisabledMutedOpacity), so the fade goes on the parts, not the row. */
+.uix-list__item[aria-disabled="true"] :is(.uix-list__avatar, .uix-list__title, .uix-badge) {
   opacity: 0.5;
+}
+
+.uix-list__item[aria-disabled="true"] :is(.uix-list__sub, .uix-list__meta) {
+  opacity: 0.6;
+}
+
+.uix-list__item[aria-disabled="true"] {
   cursor: not-allowed;
 }
 
@@ -4035,6 +4053,100 @@ button.uix-chip[aria-pressed="true"]:active:not(:disabled) {
 
 .uix-input:active:not(:disabled, :focus) {
   background: color-mix(in srgb, color-mix(in srgb, var(--uix-color-background) 80%, black) 60%, transparent);
+}
+
+/* ST-01 remainder (TODO-0272): the wash darkens in place, only the content moves 1 px (the hit area never moves).
+ * menu.item(.danger): popup list / menu rows (UixMenuPanel). */
+.uix-menu__item:active:not([aria-disabled="true"]) {
+  background: color-mix(in srgb, var(--uix-color-surface-raised) 80%, black);
+  transition-duration: var(--uix-motion-fast);
+}
+
+.uix-menu__item--danger:active:not([aria-disabled="true"]) {
+  background: color-mix(in srgb, color-mix(in srgb, var(--uix-color-danger) 80%, black) 18%, transparent);
+}
+
+.uix-menu__item:active:not([aria-disabled="true"]) > * {
+  translate: 0 1px;
+}
+
+/* picker.cell: icon picker cells and choice grid glyph cells (pressed over selected, like C#). */
+.uix-iconpick__item:active,
+.uix-choicegrid__cell--glyph:active {
+  background: color-mix(in srgb, var(--uix-color-surface-raised) 80%, black);
+  color: var(--uix-color-text);
+}
+
+.uix-iconpick__item:active > *,
+.uix-choicegrid__cell--glyph:active > * {
+  translate: 0 1px;
+}
+
+/* Choice grid swatch: the press drops the hover grow and moves 1 px down (C# keeps the selection ring in place; the CSS outline
+ * belongs to the cell, so it moves with it here: playground deviation). */
+.uix-choicegrid__cell--swatch:active {
+  scale: 1;
+  translate: 0 1px;
+}
+
+/* drawer.toggle (UixDrawerToggle): the tab stays on its host's edge, the chevron moves. */
+.uix-iface-drawer-toggle:active {
+  background: color-mix(in srgb, var(--uix-color-surface-raised) 80%, black);
+  color: var(--uix-color-text);
+}
+
+.uix-iface-drawer-toggle:active > * {
+  translate: 0 1px;
+}
+
+/* mainmenu.worldtab (WorldsTabsPatch, switches on release): the tabs.item recipe, TabHoverFillAlpha .5 darkened 20 %; the label is a
+ * text node, so a 2 px top padding moves the centred label 1 px. */
+.uix-mainmenu-tabs > .uix-mainmenu-tab:not([aria-selected="true"]):active {
+  background: color-mix(in srgb, color-mix(in srgb, var(--uix-color-surface-raised) 80%, black) 50%, transparent);
+  color: var(--mm-tab-active);
+  padding-top: 2px;
+}
+
+/* Library slider (.uix-slider__thumb.is-dragging, scale 1.08) is the slider's press; the castable vanilla slider (UixSliderControl)
+ * now grows its thumb the same way while held. */
+.uix-iface-vslider.is-dragging .uix-iface-vslider__thumb {
+  scale: 1.08;
+}
+
+/* CO-04 (STYLE-GUIDE 4.4): disabled segmented control (UixSegmented): track and thumb fade to .5 (nav), the labels (muted text)
+ * only to .6 (tabs.segment Disabled). */
+.uix-segmented[aria-disabled="true"] {
+  background: color-mix(in srgb, var(--uix-color-background) 35%, transparent);
+  border-color: color-mix(in srgb, var(--uix-color-border) 35%, transparent);
+  cursor: not-allowed;
+}
+
+.uix-segmented[aria-disabled="true"] > .uix-segmented__thumb {
+  opacity: 0.5;
+}
+
+.uix-segmented[aria-disabled="true"] > button {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* CO-04: disabled chip (chip Disabled .5); a removable chip's muted remove mark fades only to .6 (label.muted Disabled), so its
+ * body, border and label fade by colour instead of element opacity. */
+.uix-chip:is(:disabled, [aria-disabled="true"]) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.uix-chip[aria-disabled="true"]:has(> .uix-chip__remove) {
+  opacity: 1;
+  background: color-mix(in srgb, var(--uix-color-surface-raised) 50%, transparent);
+  border-color: color-mix(in srgb, var(--uix-color-border) 50%, transparent);
+  color: color-mix(in srgb, var(--uix-color-text) 50%, transparent);
+}
+
+.uix-chip[aria-disabled="true"] > .uix-chip__remove {
+  color: color-mix(in srgb, var(--uix-color-text-muted) 60%, transparent);
+  pointer-events: none;
 }
 
 /* ---------------------------------------------------------------------------------------------

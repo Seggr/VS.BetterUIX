@@ -43,6 +43,7 @@ export default {
         <span class="uix-field__label">Removable chips</span>
         <div class="pg-row" style="gap:6px">
           ${['Tyron', 'Saraty', 'Elvas', 'Radfast'].map((c) => `<span class="uix-chip" data-uix-style="chip">${icon('user')}${c}<button type="button" class="uix-chip__remove" aria-label="Remove ${c}">${icon('x', { size: 12, stroke: 2.5 })}</button></span>`).join('')}
+          <span class="uix-chip" data-uix-style="chip" aria-disabled="true">${icon('user')}Locked<button type="button" class="uix-chip__remove" aria-label="Remove Locked" disabled>${icon('x', { size: 12, stroke: 2.5 })}</button></span>
         </div>
       </div>
     </div>`;

@@ -607,7 +607,13 @@ public class UixChip : UixElement
         {
             runtime.Shapes.Draw(UixShapeStyle.Solid(r, UixSelectionStyles.ChipRemoveHover(c).MultiplyAlpha(h), r.Width * 0.5f) with { Opacity = visual.Opacity }, ZDepth);
         }
-        removeIcon.RenderCentered(r.CenterX, r.CenterY, UixColor.Lerp(c.TextMuted, c.Text, h).MultiplyAlpha(visual.Opacity), ZDepth);
+        // CO-04 (STYLE-GUIDE 4.4): disabled, the chip fades to .5 (its text label passes) but the muted remove mark only to
+        // label.muted's Disabled opacity (.6), rescaled from the chip's fade so it animates with it.
+        float removeOpacity = Enabled
+            ? visual.Opacity
+            : UixFormStyles.DisabledMutedFade(visual.Opacity, ResolveStyles(theme).Disabled.Opacity,
+                UixStyleRegistry.Resolve(UixFormStyles.LabelMutedClass, theme).Disabled.Opacity);
+        removeIcon.RenderCentered(r.CenterX, r.CenterY, UixColor.Lerp(c.TextMuted, c.Text, h).MultiplyAlpha(removeOpacity), ZDepth);
     }
 
     public override void Dispose()
