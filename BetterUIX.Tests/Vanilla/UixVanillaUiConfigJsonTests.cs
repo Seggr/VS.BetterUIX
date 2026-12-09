@@ -49,6 +49,7 @@ public class UixVanillaUiConfigJsonTests
         ReplaceMainMenuWorldEdit = false,
         QuickReturnHome = false,
         ShowHomeLayerBehindScreens = false,
+        ReplaceMainMenuMessage = false,
     };
 
     private const string AllFalseJson = """
@@ -91,7 +92,8 @@ public class UixVanillaUiConfigJsonTests
           "ShowMovieCredits": false,
           "ReplaceMainMenuWorldEdit": false,
           "QuickReturnHome": false,
-          "ShowHomeLayerBehindScreens": false
+          "ShowHomeLayerBehindScreens": false,
+          "ReplaceMainMenuMessage": false
         }
         """;
 
@@ -255,7 +257,7 @@ public class UixVanillaUiConfigJsonTests
                 "ReplaceJsonDialogs", "ShowNutritionBar", "MergeEnvironmentPanel", "ReplaceMainMenu", "ReplaceMainMenuWorlds",
                 "ReplaceMainMenuSettings", "RestyleBetterModsScreen", "RestyleLoadingScreens", "RestylePauseMenu",
                 "CustomizePlaystyleAsDialog", "ShowMovieCredits", "ReplaceMainMenuWorldEdit", "QuickReturnHome",
-                "ShowHomeLayerBehindScreens" },
+                "ShowHomeLayerBehindScreens", "ReplaceMainMenuMessage" },
             UixVanillaUiConfigJson.Keys);
         Assert.Equal("ReplaceContainerDialog", UixVanillaUiConfigJson.ReplaceContainerDialogKey);
         Assert.Equal("ReplaceHotbar", UixVanillaUiConfigJson.ReplaceHotbarKey);
@@ -398,6 +400,7 @@ public class UixVanillaUiConfigJsonTests
               "ReplaceMainMenuWorldEdit": false, // world edit screens (audit CF-01)
               "QuickReturnHome": false, // main menu continuity
               "ShowHomeLayerBehindScreens": false,
+              "ReplaceMainMenuMessage": false, // main menu message screen
             }
             """;
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
@@ -449,7 +452,8 @@ public class UixVanillaUiConfigJsonTests
               "SHOWmovieCREDITS": false,
               "replaceMAINMENUworldEDIT": false,
               "quickRETURNhome": false,
-              "SHOWHOMElayerBEHINDscreens": false
+              "SHOWHOMElayerBEHINDscreens": false,
+              "replaceMAINMENUmessage": false
             }
             """;
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
@@ -559,13 +563,14 @@ public class UixVanillaUiConfigJsonTests
               "ShowMovieCredits": "film",
               "ReplaceMainMenuWorldEdit": "edit",
               "QuickReturnHome": "quick",
-              "ShowHomeLayerBehindScreens": "behind"
+              "ShowHomeLayerBehindScreens": "behind",
+              "ReplaceMainMenuMessage": "note"
             }
             """;
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
         Assert.Equal(UixVanillaUiConfig.Default, r.Config);
         Assert.False(r.NeedsRewrite);
-        Assert.Equal(39, r.Warnings.Count);
+        Assert.Equal(40, r.Warnings.Count);
         foreach (string key in UixVanillaUiConfigJson.Keys)
         {
             Assert.Contains(r.Warnings, w => w.Contains(key));
@@ -1249,7 +1254,7 @@ public class UixVanillaUiConfigJsonTests
             "ReplaceJsonDialogs", "ShowNutritionBar", "MergeEnvironmentPanel", "ReplaceMainMenu",
             "ReplaceMainMenuWorlds", "ReplaceMainMenuSettings", "RestyleBetterModsScreen", "RestyleLoadingScreens",
             "RestylePauseMenu", "CustomizePlaystyleAsDialog", "ShowMovieCredits", "ReplaceMainMenuWorldEdit",
-            "QuickReturnHome", "ShowHomeLayerBehindScreens",
+            "QuickReturnHome", "ShowHomeLayerBehindScreens", "ReplaceMainMenuMessage",
         };
 
     public static IEnumerable<object[]> CoreWindowKeyNames() => CoreWindowNames.Select(k => new object[] { k });
@@ -1288,6 +1293,7 @@ public class UixVanillaUiConfigJsonTests
         "ReplaceMainMenuWorldEdit" => c with { ReplaceMainMenuWorldEdit = value },
         "QuickReturnHome" => c with { QuickReturnHome = value },
         "ShowHomeLayerBehindScreens" => c with { ShowHomeLayerBehindScreens = value },
+        "ReplaceMainMenuMessage" => c with { ReplaceMainMenuMessage = value },
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, null),
     };
 
@@ -1364,7 +1370,7 @@ public class UixVanillaUiConfigJsonTests
                 MergeEnvironmentPanel = true, ReplaceMainMenu = true, ReplaceMainMenuWorlds = true, ReplaceMainMenuSettings = true,
                 RestyleBetterModsScreen = true, RestyleLoadingScreens = true, RestylePauseMenu = true,
                 CustomizePlaystyleAsDialog = true, ShowMovieCredits = true, ReplaceMainMenuWorldEdit = true, QuickReturnHome = true,
-                ShowHomeLayerBehindScreens = true },
+                ShowHomeLayerBehindScreens = true, ReplaceMainMenuMessage = true },
             r.Config);
         Assert.True(r.NeedsRewrite);
         Assert.Empty(r.Warnings);

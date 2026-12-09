@@ -72,6 +72,9 @@ internal static class MainMenuHost
         // Draws only while the sidebar patch below is live (MainMenuLeftPatch.IsLive); its own failure isolation.
         new(MainMenuHomeLayerFeature.Name, UixVanillaUiConfigJson.ShowHomeLayerBehindScreensKey, c => c.ShowHomeLayerBehindScreens,
             MainMenuHomeLayerFeature.Apply, MainMenuHomeLayerFeature.Reset),
+        // Vanilla's message screen (GuiScreenMessage) as a themed card on top of the home layer.
+        new(MainMenuMessageFeature.Name, UixVanillaUiConfigJson.ReplaceMainMenuMessageKey, c => c.ReplaceMainMenuMessage,
+            MainMenuMessageFeature.Apply, MainMenuMessageFeature.Reset),
     };
 
     private static Harmony? harmony;

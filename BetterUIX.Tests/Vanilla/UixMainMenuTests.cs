@@ -1854,9 +1854,10 @@ public class UixVanillaUiConfigMainMenuKeyTests
         Assert.True(UixVanillaUiConfig.Default.ReplaceMainMenu);
         Assert.Equal("ReplaceMainMenu", UixVanillaUiConfigJson.ReplaceMainMenuKey);
         // Main menu round 2 appended its three switches after ReplaceMainMenu, then RestyleLoadingScreens, RestylePauseMenu
-        // CustomizePlaystyleAsDialog, ShowMovieCredits, ReplaceMainMenuWorldEdit, QuickReturnHome and ShowHomeLayerBehindScreens.
-        Assert.Equal("ReplaceMainMenu", UixVanillaUiConfigJson.Keys[^11]);
-        Assert.Equal("MergeEnvironmentPanel", UixVanillaUiConfigJson.Keys[^12]);
+        // CustomizePlaystyleAsDialog, ShowMovieCredits, ReplaceMainMenuWorldEdit, QuickReturnHome, ShowHomeLayerBehindScreens and
+        // ReplaceMainMenuMessage.
+        Assert.Equal("ReplaceMainMenu", UixVanillaUiConfigJson.Keys[^12]);
+        Assert.Equal("MergeEnvironmentPanel", UixVanillaUiConfigJson.Keys[^13]);
         Assert.DoesNotContain("ReplaceMainMenu", UixVanillaUiConfigJson.RestyleKeys);
     }
 

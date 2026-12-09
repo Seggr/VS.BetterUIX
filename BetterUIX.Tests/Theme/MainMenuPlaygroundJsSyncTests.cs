@@ -790,6 +790,28 @@ public class MainMenuPlaygroundJsSyncTests
         Assert.Equal("BetterUIX/" + UixCreditsData.RelativePath, m.Groups["p"].Value);
         Assert.True(File.Exists(Path.Combine(FindRepoRoot(), m.Groups["p"].Value.Replace('/', Path.DirectorySeparatorChar))));
     }
+
+    // ---------- Message screen (GuiScreenMessage, ReplaceMainMenuMessage) ----------
+
+    private const string MessageJs = "mainmenu-message-consts.js";
+
+    [Fact]
+    public void MainMenuMessage_MatchesUixMainMenuMessageLayout()
+        => AssertConstBlock(MessageJs, "MAIN_MENU_MESSAGE", typeof(UixMainMenuMessageLayout), 2);
+
+    [Fact]
+    public void MessageJs_HasNoUnsyncedConstBlocks()
+        => AssertNoUnsyncedBlocks(MessageJs, new[] { "MAIN_MENU_MESSAGE" }, Array.Empty<string>());
+
+    /// <summary>MAIN_MENU_MESSAGE.width == MODAL_LAYOUT.defaultWidth (controls-consts.js) == 480 == the C# modal preset M.</summary>
+    [Fact]
+    public void MainMenuMessageWidth_IsTheModalDefaultWidth()
+    {
+        string width = Entries(MessageJs, "MAIN_MENU_MESSAGE", NumberPattern).Single(e => e.Key == "width").Value;
+        string modal = Entries("controls-consts.js", "MODAL_LAYOUT", NumberPattern).Single(e => e.Key == "defaultWidth").Value;
+        Assert.Equal("480", width);
+        Assert.Equal(width, modal);
+    }
 }
 
 /// <summary>The shared mod lang file after main menu round 2: valid JSON, unique keys, the round 2 blocks in order, sentinel last.</summary>

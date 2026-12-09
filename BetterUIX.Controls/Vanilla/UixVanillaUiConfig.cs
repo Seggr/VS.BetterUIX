@@ -239,6 +239,14 @@ public sealed record UixVanillaUiConfig
     public bool ShowHomeLayerBehindScreens { get; init; } = true;
 
     /// <summary>
+    /// Main menu: vanilla's message screen (<c>GuiScreenMessage</c>: a title, a text and a Back button, e.g. "Unable to save changes"
+    /// when Modify World cannot open the save) shows as a themed card (the modal surface: title bar with close, muted body, Back) on top
+    /// of the home layer, centred in the area right of the menu buttons. Back, the close button and Escape all run vanilla's own Back
+    /// handler. Part of <see cref="ReplaceMainMenu"/> (no effect without it). False: vanilla's message screen.
+    /// </summary>
+    public bool ReplaceMainMenuMessage { get; init; } = true;
+
+    /// <summary>
     /// Main menu round 2: BetterMods' Mods screen (cards, detail pane, profiles, notices) restyled with BetterUIX elements. Needs the
     /// main-menu gate. False: the Mods screen as BetterMods draws it.
     /// </summary>
@@ -380,6 +388,7 @@ public sealed record UixVanillaUiConfig
             && ShowMovieCredits == other.ShowMovieCredits
             && QuickReturnHome == other.QuickReturnHome
             && ShowHomeLayerBehindScreens == other.ShowHomeLayerBehindScreens
+            && ReplaceMainMenuMessage == other.ReplaceMainMenuMessage
             && RestyleBetterModsScreen == other.RestyleBetterModsScreen
             && RestyleLoadingScreens == other.RestyleLoadingScreens
             && RestylePauseMenu == other.RestylePauseMenu
@@ -438,6 +447,7 @@ public sealed record UixVanillaUiConfig
         hash.Add(ShowMovieCredits);
         hash.Add(QuickReturnHome);
         hash.Add(ShowHomeLayerBehindScreens);
+        hash.Add(ReplaceMainMenuMessage);
         hash.Add(RestyleBetterModsScreen);
         hash.Add(RestyleLoadingScreens);
         hash.Add(RestylePauseMenu);
@@ -563,6 +573,7 @@ public static class UixVanillaUiConfigJson
     public const string ReplaceMainMenuWorldEditKey = nameof(UixVanillaUiConfig.ReplaceMainMenuWorldEdit);
     public const string QuickReturnHomeKey = nameof(UixVanillaUiConfig.QuickReturnHome);
     public const string ShowHomeLayerBehindScreensKey = nameof(UixVanillaUiConfig.ShowHomeLayerBehindScreens);
+    public const string ReplaceMainMenuMessageKey = nameof(UixVanillaUiConfig.ReplaceMainMenuMessage);
     public const string RestyleScrollbarsKey = nameof(UixVanillaUiConfig.RestyleScrollbars);
     public const string RestyleSlotTintsKey = nameof(UixVanillaUiConfig.RestyleSlotTints);
     public const string RestyleInsetsKey = nameof(UixVanillaUiConfig.RestyleInsets);
@@ -591,7 +602,7 @@ public static class UixVanillaUiConfigJson
         ReplaceJsonDialogsKey, ShowNutritionBarKey, MergeEnvironmentPanelKey, ReplaceMainMenuKey, ReplaceMainMenuWorldsKey,
         ReplaceMainMenuSettingsKey, RestyleBetterModsScreenKey, RestyleLoadingScreensKey, RestylePauseMenuKey,
         CustomizePlaystyleAsDialogKey, ShowMovieCreditsKey, ReplaceMainMenuWorldEditKey, QuickReturnHomeKey,
-        ShowHomeLayerBehindScreensKey,
+        ShowHomeLayerBehindScreensKey, ReplaceMainMenuMessageKey,
     };
 
     /// <summary>
@@ -834,6 +845,7 @@ public static class UixVanillaUiConfigJson
                 ReplaceMainMenuWorldEdit = Read(ReplaceMainMenuWorldEditKey, defaults.ReplaceMainMenuWorldEdit),
                 QuickReturnHome = Read(QuickReturnHomeKey, defaults.QuickReturnHome),
                 ShowHomeLayerBehindScreens = Read(ShowHomeLayerBehindScreensKey, defaults.ShowHomeLayerBehindScreens),
+                ReplaceMainMenuMessage = Read(ReplaceMainMenuMessageKey, defaults.ReplaceMainMenuMessage),
                 RestyleScrollbars = ReadRestyle(RestyleScrollbarsKey, defaults.RestyleScrollbars),
                 RestyleSlotTints = ReadRestyle(RestyleSlotTintsKey, defaults.RestyleSlotTints),
                 RestyleInsets = ReadRestyle(RestyleInsetsKey, defaults.RestyleInsets),
@@ -920,6 +932,7 @@ public static class UixVanillaUiConfigJson
             [ReplaceMainMenuWorldEditKey] = config.ReplaceMainMenuWorldEdit,
             [QuickReturnHomeKey] = config.QuickReturnHome,
             [ShowHomeLayerBehindScreensKey] = config.ShowHomeLayerBehindScreens,
+            [ReplaceMainMenuMessageKey] = config.ReplaceMainMenuMessage,
             [RestyleScrollbarsKey] = config.RestyleScrollbars,
             [RestyleSlotTintsKey] = config.RestyleSlotTints,
             [RestyleInsetsKey] = config.RestyleInsets,
