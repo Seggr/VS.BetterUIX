@@ -110,11 +110,14 @@ export const DATA_METRICS = {
   pickerBarHeight: 14,
   pickerHandleSize: 16,
   pickerHandleBorder: 2,
+  pickerHandleRing: 1,
   pickerPreviewSize: 36,
   pickerRowGap: 8,
   swatchSize: 22,
   swatchGap: 6,
   swatchHoverScale: 1.12,
+  swatchPressedGap: 1,
+  swatchPressedWidth: 2,
   checkerCell: 5,
   iconCellMin: 44,
   iconSize: 20,
@@ -149,6 +152,7 @@ export const ALERT_LAYOUT = {
   closeSize: 28,
   closeOffsetTop: 4,
   closeOffsetRight: 8,
+  iconOffsetY: 3,
 };
 
 export const TOAST_METRICS = {
@@ -161,10 +165,13 @@ export const TOAST_METRICS = {
   closeOffset: 4,
   stackGap: 8,
   screenMargin: 20,
+  iconOffsetY: 2,
 };
 
 export const MODAL_LAYOUT = {
+  smallWidth: 360,
   defaultWidth: 480,
+  largeWidth: 640,
   titlePaddingY: 12,
   titlePaddingLeft: 20,
   titlePaddingRight: 12,

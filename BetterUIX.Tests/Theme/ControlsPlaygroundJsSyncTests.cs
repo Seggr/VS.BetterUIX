@@ -42,7 +42,7 @@ public class ControlsPlaygroundJsSyncTests
     public void FeedbackMetrics_MatchesUixFeedbackStyles() => M.AssertConstBlock(ControlsJs, "FEEDBACK_METRICS", typeof(UixFeedbackStyles), 25);
 
     [Fact]
-    public void DataMetrics_MatchesUixDataMetrics() => M.AssertConstBlock(ControlsJs, "DATA_METRICS", typeof(UixDataMetrics), 27);
+    public void DataMetrics_MatchesUixDataMetrics() => M.AssertConstBlock(ControlsJs, "DATA_METRICS", typeof(UixDataMetrics), 30);
 
     /// <summary>The 5 switch consts of <see cref="UixFormMetrics"/>; their JS mirror is interfaces.js FORM_SWITCH.</summary>
     private static readonly string[] SwitchConsts = { "SwitchWidth", "SwitchHeight", "SwitchThumbSize", "SwitchThumbInset", "SwitchTravel" };
@@ -70,13 +70,13 @@ public class ControlsPlaygroundJsSyncTests
     }
 
     [Fact]
-    public void AlertLayout_MatchesUixAlertLayout() => M.AssertConstBlock(ControlsJs, "ALERT_LAYOUT", typeof(UixAlertLayout), 8);
+    public void AlertLayout_MatchesUixAlertLayout() => M.AssertConstBlock(ControlsJs, "ALERT_LAYOUT", typeof(UixAlertLayout), 9);
 
     [Fact]
-    public void ToastMetrics_MatchesUixToastMetrics() => M.AssertConstBlock(ControlsJs, "TOAST_METRICS", typeof(UixToastMetrics), 9);
+    public void ToastMetrics_MatchesUixToastMetrics() => M.AssertConstBlock(ControlsJs, "TOAST_METRICS", typeof(UixToastMetrics), 10);
 
     [Fact]
-    public void ModalLayout_MatchesUixModalLayout() => M.AssertConstBlock(ControlsJs, "MODAL_LAYOUT", typeof(UixModalLayout), 10);
+    public void ModalLayout_MatchesUixModalLayout() => M.AssertConstBlock(ControlsJs, "MODAL_LAYOUT", typeof(UixModalLayout), 12);
 
     /// <summary>TOOLTIP_PRESENTER = the 4 public consts of <see cref="UixTooltipPresenter"/> (zDepth 350, paddingX 8, paddingY 4, keyGap 8; PG-02).</summary>
     [Fact]
