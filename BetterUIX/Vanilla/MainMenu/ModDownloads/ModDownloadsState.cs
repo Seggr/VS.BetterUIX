@@ -23,8 +23,11 @@ internal enum ModDownloadsStage
 /// </summary>
 internal sealed class ModDownloadsState
 {
-    private readonly List<(string Key, GuiElementDynamicText Element, string Seen)> retiredTexts = new();
-    private readonly List<(string Key, GuiElementTextButton Element, bool Seen)> retiredButtons = new();
+    private readonly List<(string Key, GuiElementDynamicText Element, string Seen, int Build)> retiredTexts = new();
+    private readonly List<(string Key, GuiElementTextButton Element, bool Seen, int Build)> retiredButtons = new();
+
+    /// <summary>Builds of the current stage so far (the retired elements' age, <see cref="UixModDownloadsForwarding"/>).</summary>
+    private int build;
 
     public ModDownloadsState(GuiScreen screen, string title, string text, ActionConsumable confirm, ActionConsumable cancel,
         ActionConsumable @continue, ActionConsumable ignoreRetractions, Action<LinkTextComponent> link)
@@ -67,6 +70,18 @@ internal sealed class ModDownloadsState
     /// <summary>Our composer (the screen shows it while it is its ElementComposer).</summary>
     public GuiComposer? Composer { get; set; }
 
+    /// <summary>A composer being built (registered under its code by Create, not yet composed); null outside a build.</summary>
+    public GuiComposer? Building { get; set; }
+
+    /// <summary>
+    /// Vanilla's composer of the current stage (the one our first build of the stage replaced; disposed by that build's Create),
+    /// kept to put vanilla's screen back (<c>MainMenuModDownloadsFeature.ShowVanilla</c>).
+    /// </summary>
+    public GuiComposer? Vanilla { get; set; }
+
+    /// <summary>Vanilla's own <c>StatusEl</c> of each install entry (entry handle, element), re-pointed when vanilla's screen comes back.</summary>
+    public List<(object Handle, GuiElementDynamicText? Status)> VanillaStatus { get; set; } = new();
+
     /// <summary>Window, GUI scale, sidebar and bar the composer was built for.</summary>
     public (int Width, int Height, float Scale, float Sidebar, float Bar) Window { get; set; }
 
@@ -105,6 +120,8 @@ internal sealed class ModDownloadsState
         Stage = stage;
         retiredTexts.Clear();
         retiredButtons.Clear();
+        build = 0;
+        VanillaStatus = new List<(object, GuiElementDynamicText?)>();
         Rows = new List<ModDownloadsRow>();
         Body = null;
         BodyFont = null;
@@ -117,12 +134,26 @@ internal sealed class ModDownloadsState
         WarningShown = "";
     }
 
+    /// <summary>A new build of the current stage starts (elements retired from now on belong to it).</summary>
+    public void BeginBuild() => build++;
+
+    /// <summary>
+    /// Drops the elements retired by builds older than <see cref="UixModDownloadsForwarding.RetiredGenerations"/> (same-stage rebuilds:
+    /// theme, window, retraction note), so the forwarding lists stay bounded.
+    /// </summary>
+    public void PruneRetired()
+    {
+        int current = build;
+        retiredTexts.RemoveAll(r => !UixModDownloadsForwarding.Keep(r.Build, current));
+        retiredButtons.RemoveAll(r => !UixModDownloadsForwarding.Keep(r.Build, current));
+    }
+
     /// <summary>A replaced composer's text element under <paramref name="key"/>: later writes to it are forwarded to the current one.</summary>
     public void RetireText(string key, GuiElementDynamicText? element)
     {
         if (element is not null && !(Composer?.GetElement(key) is { } current && ReferenceEquals(current, element)))
         {
-            retiredTexts.Add((key, element, element.GetText() ?? ""));
+            retiredTexts.Add((key, element, element.GetText() ?? "", build));
         }
     }
 
@@ -131,7 +162,7 @@ internal sealed class ModDownloadsState
     {
         if (element is not null && !(Composer?.GetElement(key) is { } current && ReferenceEquals(current, element)))
         {
-            retiredButtons.Add((key, element, element.Enabled));
+            retiredButtons.Add((key, element, element.Enabled, build));
         }
     }
 
@@ -148,21 +179,21 @@ internal sealed class ModDownloadsState
         }
         for (int i = 0; i < retiredTexts.Count; i++)
         {
-            (string key, GuiElementDynamicText element, string seen) = retiredTexts[i];
+            (string key, GuiElementDynamicText element, string seen, int retiredAt) = retiredTexts[i];
             string now = element.GetText() ?? "";
             if (now != seen)
             {
-                retiredTexts[i] = (key, element, now);
+                retiredTexts[i] = (key, element, now, retiredAt);
                 (composer.GetElement(key) as GuiElementDynamicText)?.SetNewText(now);
             }
         }
         for (int i = 0; i < retiredButtons.Count; i++)
         {
-            (string key, GuiElementTextButton element, bool seen) = retiredButtons[i];
+            (string key, GuiElementTextButton element, bool seen, int retiredAt) = retiredButtons[i];
             bool now = element.Enabled;
             if (now != seen)
             {
-                retiredButtons[i] = (key, element, now);
+                retiredButtons[i] = (key, element, now, retiredAt);
                 if (composer.GetElement(key) is GuiElementTextButton current)
                 {
                     current.Enabled = now;

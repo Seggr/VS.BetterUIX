@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using BetterUIX.Controls.Core;
@@ -28,9 +27,11 @@ namespace BetterUIX.Vanilla.MainMenu.LoginScreens;
 /// <item>PREFIX on the private <c>GuiScreenGetUpdate.Compose()</c> (run once from its constructor): same pattern.</item>
 /// <item>FINALIZERS on <c>GuiScreenLogin.RenderToDefaultFramebuffer</c> and on <c>GuiScreen</c>'s <c>RenderToDefaultFramebuffer</c>,
 /// <c>OnKeyDown</c> / <c>OnKeyPress</c> / <c>OnKeyUp</c>, <c>OnMouseDown</c> / <c>OnMouseUp</c> / <c>OnMouseMove</c> /
-/// <c>OnMouseWheel</c> (crash containment, DES-0012 lesson c18.3): only when the screen shows OUR composer and the exception passed
-/// through BetterUIX code is it swallowed: logged once, the feature switched off for the activation and vanilla's own compose run
-/// again (vanilla's form, e-mail prefilled from the settings like vanilla's). Every other exception is returned unchanged.</item>
+/// <c>OnMouseWheel</c> (crash containment, DES-0012 lesson c18.3; <see cref="MainMenuScreenGuard.Contain"/>): only when the screen shows
+/// OUR composer and the exception passed through BetterUIX code (the mod or BetterUIX.Controls, not this class's own frames) is it
+/// swallowed: logged once, the feature switched off for the activation and vanilla's own compose run again (vanilla's form, e-mail
+/// prefilled from the settings like vanilla's). Every other exception is returned unchanged, including what vanilla's own button
+/// handlers throw when our buttons call them (<see cref="MainMenuScreenGuard.VanillaHandler(ActionConsumable)"/>).</item>
 /// </list>
 /// The login screen is cached by the game (<c>LoadAndCacheScreen</c>): a login screen created before the main-menu patches were in
 /// place (the start-up login runs before mods load) keeps vanilla's look for the process; it is never recomposed afterwards, because
@@ -40,8 +41,6 @@ namespace BetterUIX.Vanilla.MainMenu.LoginScreens;
 internal static class LoginScreensFeature
 {
     public const string Name = "main menu login and update screens";
-
-    private static readonly Assembly OwnAssembly = typeof(LoginScreensFeature).Assembly;
 
     private static ConditionalWeakTable<GuiScreen, GuiComposer> restyled = new();
     private static Type? loginType, updateType;
@@ -68,19 +67,15 @@ internal static class LoginScreensFeature
         onCancel = updateType is null ? null : AccessTools.DeclaredMethod(updateType, "OnCancel", Type.EmptyTypes);
         requireTotp = loginType is null ? null : AccessTools.DeclaredField(loginType, "requireTOTPCode");
 
-        Type screen = typeof(GuiScreen);
-        var guarded = new List<MethodInfo?>
+        var guarded = new List<MethodInfo?> { loginRender, MainMenuScreenGuard.ScreenRenderMethod() };
+        if (MainMenuScreenGuard.ScreenInputMethods() is { } input)
         {
-            loginRender,
-            AccessTools.DeclaredMethod(screen, nameof(GuiScreen.RenderToDefaultFramebuffer), new[] { typeof(float) }),
-            AccessTools.DeclaredMethod(screen, nameof(GuiScreen.OnKeyDown), new[] { typeof(KeyEvent) }),
-            AccessTools.DeclaredMethod(screen, nameof(GuiScreen.OnKeyPress), new[] { typeof(KeyEvent) }),
-            AccessTools.DeclaredMethod(screen, nameof(GuiScreen.OnKeyUp), new[] { typeof(KeyEvent) }),
-            AccessTools.DeclaredMethod(screen, nameof(GuiScreen.OnMouseDown), new[] { typeof(MouseEvent) }),
-            AccessTools.DeclaredMethod(screen, nameof(GuiScreen.OnMouseUp), new[] { typeof(MouseEvent) }),
-            AccessTools.DeclaredMethod(screen, nameof(GuiScreen.OnMouseMove), new[] { typeof(MouseEvent) }),
-            AccessTools.DeclaredMethod(screen, nameof(GuiScreen.OnMouseWheel), new[] { typeof(MouseWheelEventArgs) }),
-        };
+            guarded.AddRange(input);
+        }
+        else
+        {
+            guarded.Add(null);
+        }
 
         string? missing = loginType is null ? "GuiScreenLogin"
             : updateType is null ? "GuiScreenGetUpdate"
@@ -176,8 +171,12 @@ internal static class LoginScreensFeature
         MainMenuHost.Logger.Warning("[BetterUIX] {0}: {1} failed; drawing it like vanilla: {2}", Name, what, ex);
     }
 
+    /// <summary>
+    /// Vanilla's button handler bound to the screen, as our buttons call it: what it throws stays vanilla's
+    /// (<see cref="MainMenuScreenGuard.VanillaHandler(ActionConsumable)"/>; the call itself is unchanged).
+    /// </summary>
     private static ActionConsumable Handler(GuiScreen screen, MethodInfo method)
-        => (ActionConsumable)Delegate.CreateDelegate(typeof(ActionConsumable), screen, method);
+        => MainMenuScreenGuard.VanillaHandler((ActionConsumable)Delegate.CreateDelegate(typeof(ActionConsumable), screen, method));
 
     private static bool LoginComposePrefix(GuiScreen __instance)
     {
@@ -249,40 +248,23 @@ internal static class LoginScreensFeature
         }
         try
         {
-            if (__instance is null || !restyled.TryGetValue(__instance, out GuiComposer? ours)
-                || !ReferenceEquals(__instance.ElementComposer, ours) || !PassedThroughBetterUix(__exception))
+            if (__instance is null || !restyled.TryGetValue(__instance, out GuiComposer? ours) || !ReferenceEquals(__instance.ElementComposer, ours))
             {
                 return __exception;
             }
+        }
+        catch (Exception)
+        {
+            return __exception;
+        }
+        // BetterUIX code (the mod or BetterUIX.Controls) other than this class's own frames; vanilla's handlers stay vanilla's.
+        return MainMenuScreenGuard.Contain(Name, __exception, () =>
+        {
             Fail("drawing or handling input on the " + (__instance.GetType() == loginType ? "login" : "update") + " screen", __exception);
             restyled.Remove(__instance);
             MethodInfo? vanilla = __instance.GetType() == loginType ? loginCompose : updateCompose;
             // Our prefix sees Failed and lets vanilla's compose run (it replaces and disposes our composer).
             vanilla?.Invoke(__instance, null);
-            return null;
-        }
-        catch (Exception again)
-        {
-            MainMenuHost.Logger.Error("[BetterUIX] {0}: putting vanilla's screen back failed too: {1}", Name, again);
-            return __exception;
-        }
-    }
-
-    private static bool PassedThroughBetterUix(Exception ex)
-    {
-        StackFrame[]? frames = new StackTrace(ex, false).GetFrames();
-        if (frames is null)
-        {
-            return false;
-        }
-        foreach (StackFrame frame in frames)
-        {
-            MethodBase? method = frame.GetMethod();
-            if (method?.DeclaringType?.Assembly == OwnAssembly && method.DeclaringType != typeof(LoginScreensFeature))
-            {
-                return true;
-            }
-        }
-        return false;
+        }, ignore: typeof(LoginScreensFeature));
     }
 }

@@ -22,11 +22,16 @@ namespace BetterUIX.Vanilla;
 /// a <c>tutorial.check</c> checkmark and their links not clickable, the others in <c>tutorial.step</c>. Each step's own text
 /// (<see cref="TutorialStepBase.GetText"/>: VTML, item stacks, hotkeys, links) is untouched; only the base font it is built from is
 /// themed. The overlay panel itself stays the tier B game overlay restyle. Exact type only (mods' subclasses keep vanilla); a
-/// theme change reloads the open HUD (fonts are baked into the rich text); any failure logs once and leaves vanilla's loadHud.
+/// theme change or a style registry change (<see cref="UixStyleRegistry.Generation"/>, e.g. a reloaded style document: compared once per
+/// frame by an invisible element of the HUD's composer) reloads the open HUD (fonts and colours are baked into the rich text); any
+/// failure logs once and leaves vanilla's loadHud.
 /// </summary>
 internal static class TutorialHudPatch
 {
     public const string Name = "tutorial HUD restyle";
+
+    /// <summary>Composer key of the invisible <see cref="StyleWatcher"/>.</summary>
+    private const string WatcherKey = "betteruix-tutorial-watcher";
 
     private static readonly ConditionalWeakTable<HudTutorial, StrongBox<string>> PageCodes = new();
     private static AccessTools.FieldRef<ModSystemTutorial, ITutorial>? currentTutorialRef;
@@ -75,6 +80,7 @@ internal static class TutorialHudPatch
             __instance.SingleComposer = capi.Gui.CreateCompo(UixTutorialHudLayout.ComposerKey, dialogBounds)
                 .AddGameOverlay(bgBounds, GuiStyle.DialogLightBgColor)
                 .AddRichtext(text, textBounds, UixTutorialHudLayout.RichTextKey)
+                .AddInteractiveElement(new StyleWatcher(capi), WatcherKey)
                 .Compose();
             PageCodes.AddOrUpdate(__instance, new StrongBox<string>(__0));
             EnsureThemeSubscription(runtime);
@@ -171,7 +177,10 @@ internal static class TutorialHudPatch
     }
 
     /// <summary>Queued to the next main-thread tick, after the theme host wrote the new theme into GuiStyle (the overlay reads it).</summary>
-    private static void OnThemeChanged(UixTheme theme)
+    private static void OnThemeChanged(UixTheme theme) => QueueReload();
+
+    /// <summary>Reloads every open restyled HUD on the next main-thread tick (never inside a render); once until it ran.</summary>
+    private static void QueueReload()
     {
         if (reloadQueued || VanillaUiHost.Current is not { } host)
         {
@@ -188,9 +197,10 @@ internal static class TutorialHudPatch
         {
             return;
         }
-        foreach (HudTutorial hud in host.Api.OpenedGuis.OfType<HudTutorial>().ToArray())
+        foreach (GuiDialog dialog in UixSafeApi.OpenedGuis(host.Api))
         {
-            if (hud.GetType() != typeof(HudTutorial) || !PageCodes.TryGetValue(hud, out StrongBox<string>? page) || page.Value is null)
+            if (dialog is not HudTutorial hud || hud.GetType() != typeof(HudTutorial) || !PageCodes.TryGetValue(hud, out StrongBox<string>? page)
+                || page.Value is null)
             {
                 continue;
             }
@@ -201,6 +211,34 @@ internal static class TutorialHudPatch
             catch (Exception ex)
             {
                 host.Logger.Warning("[BetterUIX] Reloading the tutorial HUD after a theme change failed: {0}", ex.Message);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Draws nothing and takes no input (zero size, not focusable): once per frame compares the style registry generation with the one
+    /// the HUD text was built at and queues a reload when it changed (a cheap int compare; the reload builds a new composer with a new
+    /// watcher, so it fires once per change).
+    /// </summary>
+    private sealed class StyleWatcher : GuiElement
+    {
+        private readonly int generation;
+
+        public StyleWatcher(ICoreClientAPI capi)
+            : base(capi, ElementBounds.Fixed(0, 0, 0, 0))
+        {
+            generation = UixStyleRegistry.Generation;
+        }
+
+        public override bool Focusable => false;
+
+        public override bool IsPositionInside(int posX, int posY) => false;
+
+        public override void RenderInteractiveElements(float deltaTime)
+        {
+            if (UixStyleRegistry.Generation != generation)
+            {
+                QueueReload();
             }
         }
     }

@@ -264,3 +264,22 @@ public static class UixModDownloadStatus
         return "^" + body + "$";
     }
 }
+
+/// <summary>
+/// How long the restyled mod download screen keeps forwarding writes that land in a replaced composer's elements (a worker thread or a
+/// queued main-thread task that captured an element before a rebuild): the elements retired by the last <see cref="RetiredGenerations"/>
+/// builds of the same stage stay forwarded, older ones are dropped, so theme / window rebuilds do not grow the lists without bound. A
+/// captured element is written within a frame or two of the capture, and a screen rebuilds at most once per frame (plus vanilla's own
+/// re-layout), so three generations cover every write in flight.
+/// </summary>
+public static class UixModDownloadsForwarding
+{
+    /// <summary>Builds whose retired elements stay forwarded (the current one included).</summary>
+    public const int RetiredGenerations = 3;
+
+    /// <summary>
+    /// Whether an element retired by build <paramref name="retiredAt"/> is still forwarded after build <paramref name="current"/>
+    /// (build numbers count up from 0 per screen).
+    /// </summary>
+    public static bool Keep(int retiredAt, int current) => current - retiredAt < RetiredGenerations;
+}

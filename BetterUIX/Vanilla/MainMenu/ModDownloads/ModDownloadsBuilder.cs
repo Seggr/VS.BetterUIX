@@ -115,6 +115,7 @@ internal static class ModDownloadsBuilder
 
         GuiComposer c = ScreenManager.GuiComposers.Create(MainMenuModDownloadsFeature.DisclaimerCode,
             ElementBounds.Fixed(card.X, card.Y, card.Width, card.Height));
+        state.Building = c;
         AddShell(c, api, card, titleBarH, state.Title, state.Cancel);
         var errorSink = new ModDownloadsTextSink(api, error);
         c.AddInteractiveElement(errorSink, ErrorKey);
@@ -131,6 +132,7 @@ internal static class ModDownloadsBuilder
         AddButton(c, api, confirmText, state.Confirm, footer.Right[0], buttonsY, UixButtonVariant.Primary, ConfirmKey, confirmEnabled);
         c.Compose();
 
+        state.Building = null;
         state.Composer = c;
         state.Body = c.GetRichtext("centertext");
         state.BodyFont = bodyFont;
@@ -190,6 +192,7 @@ internal static class ModDownloadsBuilder
 
         GuiComposer c = ScreenManager.GuiComposers.Create(MainMenuModDownloadsFeature.InstallCode,
             ElementBounds.Fixed(card.X, card.Y, card.Width, card.Height));
+        state.Building = c;
         AddShell(c, api, card, titleBarH, null, state.Cancel);
         float titleLine = TitleLine(theme);
         float titleX = UixModalLayout.TitlePaddingLeft + UixModalLayout.IconSize + UixModalLayout.TitleGap;
@@ -231,7 +234,7 @@ internal static class ModDownloadsBuilder
             }
             string status = entry.Status?.GetText() ?? "";
             var sink = new ModDownloadsTextSink(api, status);
-            c.AddInteractiveElement(sink, "betteruix-md-row-" + i + "-sink");
+            c.AddInteractiveElement(sink, SinkKey(i));
             var statusLabel = new UixLabel(api, UixModDownloadStatus.StripVtml(status), Fixed(r.Status, top), UixTextSize.Sm, null, UixLabelTone.Muted,
                 wrap: false);
             c.AddInteractiveElement(statusLabel, "betteruix-md-row-" + i + "-status");
@@ -260,6 +263,7 @@ internal static class ModDownloadsBuilder
         AddButton(c, api, joinText, state.Continue, footer.Right[next], buttonsY, UixButtonVariant.Primary, JoinKey, joinEnabled);
         c.Compose();
 
+        state.Building = null;
         state.Composer = c;
         state.TitleSink = titleSink;
         state.TitleLabel = titleLabel;
@@ -270,6 +274,43 @@ internal static class ModDownloadsBuilder
         state.RetireText(WarningKey, previousWarning);
         state.RetireButton(JoinKey, previousJoin);
         state.RetireButton(IgnoreKey, previousIgnore);
+        // Each row's previous status element (vanilla's StatusEl, or our previous sink): a write that still lands there (a reference
+        // taken before the swap) is forwarded to the row's new sink.
+        for (int i = 0; i < entries.Count; i++)
+        {
+            state.RetireText(SinkKey(i), entries[i].Status);
+        }
+    }
+
+    /// <summary>The composer key of mod row <paramref name="index"/>'s status sink.</summary>
+    private static string SinkKey(int index) => "betteruix-md-row-" + index + "-sink";
+
+    /// <summary>
+    /// Carries what vanilla reads back from our composer (texts vanilla's tasks wrote, the buttons' Enabled) into vanilla's own composer
+    /// <paramref name="to"/> before it is shown again, and blanks vanilla's request text when a ModDB error replaced it (as vanilla does).
+    /// </summary>
+    public static void CarryOver(GuiComposer from, GuiComposer to)
+    {
+        foreach (string key in new[] { ErrorKey, TitleKey, WarningKey })
+        {
+            if (from.GetElement(key) is GuiElementDynamicText source && to.GetElement(key) is GuiElementDynamicText target
+                && (source.GetText() ?? "") != (target.GetText() ?? ""))
+            {
+                target.SetNewText(source.GetText() ?? "");
+            }
+        }
+        foreach (string key in new[] { ConfirmKey, JoinKey, IgnoreKey })
+        {
+            if (from.GetElement(key) is GuiElementTextButton source && to.GetElement(key) is GuiElementTextButton target)
+            {
+                target.Enabled = source.Enabled;
+            }
+        }
+        if (to.GetElement(ErrorKey) is GuiElementDynamicText error && !string.IsNullOrEmpty(error.GetText())
+            && to.GetElement("centertext") is GuiElementRichtext body)
+        {
+            body.SetNewText("", CairoFont.WhiteSmallText());
+        }
     }
 
     /// <summary>The card surface, the title bar (download icon, divider; <paramref name="title"/> or none) and the close button.</summary>

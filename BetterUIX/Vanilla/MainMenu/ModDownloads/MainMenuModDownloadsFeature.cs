@@ -33,11 +33,17 @@ namespace BetterUIX.Vanilla.MainMenu.ModDownloads;
 /// (<see cref="CancelHandler"/>: an install link goes home through <see cref="MainMenuUi.GoHome"/>, a server's or world's mods keep
 /// vanilla's <c>goBackToMainMenu</c>: home rebuilt, then Multiplayer for a server); window, GUI scale, sidebar or theme changes
 /// rebuild the card; the sinks are synced into the visible labels and bars every frame.</item>
+/// <item>FINALIZERS on <c>GuiScreen</c>'s input methods (<see cref="MainMenuScreenGuard.Contain"/>): an exception while one of our
+/// composers shows that passed through BetterUIX code is contained like a render failure; vanilla's own handlers, which our buttons call
+/// through <see cref="MainMenuScreenGuard.VanillaHandler(ActionConsumable)"/>, keep vanilla's behaviour.</item>
 /// </list>
-/// Elements a worker thread captured from a replaced composer (vanilla's join button reference, a text set while we swapped composers)
-/// are forwarded to the current ones each frame (<see cref="ModDownloadsState.Forward"/>). Without the menu runtime the screen stays
-/// vanilla's. Any exception logs once (<see cref="MainMenuScreenGuard"/>) and the feature is off for the activation (vanilla's composer
-/// is put back when the failure happened while replacing it). <c>GuiScreenOnlineMods</c> is not touched: 1.22.7 never opens it.
+/// Elements a worker thread captured from a replaced composer (vanilla's join button reference, a text set while we swapped composers,
+/// a row's previous <c>StatusEl</c>) are forwarded to the current ones each frame (<see cref="ModDownloadsState.Forward"/>), for the last
+/// <see cref="UixModDownloadsForwarding.RetiredGenerations"/> builds of the stage. Without the menu runtime the screen stays vanilla's.
+/// Any exception logs once (<see cref="MainMenuScreenGuard"/>), the feature is off for the activation and vanilla's composer of the
+/// stage is put back (<see cref="ShowVanilla"/>: composed again, what vanilla wrote carried over, <c>StatusEl</c> re-pointed at vanilla's
+/// elements); <see cref="Reset"/> does the same for a screen still showing ours. <c>GuiScreenOnlineMods</c> is not touched: 1.22.7
+/// never opens it.
 /// </summary>
 internal static class MainMenuModDownloadsFeature
 {
@@ -82,6 +88,7 @@ internal static class MainMenuModDownloadsFeature
         MethodInfo? menuParts = AccessTools.DeclaredMethod(typeof(ScreenManager), "RenderMainMenuParts",
             new[] { typeof(float), typeof(ElementBounds), typeof(bool), typeof(bool) });
         FieldInfo? menuComposer = AccessTools.Field(typeof(ScreenManager), "mainMenuComposer");
+        MethodInfo[]? input = MainMenuScreenGuard.ScreenInputMethods();
 
         string? missing = ctor is null ? "GuiScreenDownloadMods(..., string title, string text, ScreenManager, GuiScreen)"
             : layout is null || layout.ReturnType != typeof(bool) ? "GuiScreenDownloadMods.layoutMainScreen"
@@ -98,6 +105,7 @@ internal static class MainMenuModDownloadsFeature
             : onLink is null || onLink.ReturnType != typeof(void) ? "GuiScreenDownloadMods.didClickLink"
             : menuParts is null ? "ScreenManager.RenderMainMenuParts(float, ElementBounds, bool, bool)"
             : menuComposer?.FieldType != typeof(GuiComposer) ? "ScreenManager.mainMenuComposer"
+            : input is null ? "GuiScreen's input methods"
             : null;
         if (missing is not null)
         {
@@ -116,6 +124,11 @@ internal static class MainMenuModDownloadsFeature
             patched.Add(layout!);
             harmony.Patch(render, prefix: new HarmonyMethod(typeof(MainMenuModDownloadsFeature), nameof(RenderPrefix)));
             patched.Add(render!);
+            foreach (MethodInfo method in input!)
+            {
+                harmony.Patch(method, finalizer: new HarmonyMethod(typeof(MainMenuModDownloadsFeature), nameof(GuardFinalizer)));
+                patched.Add(method);
+            }
         }
         catch
         {
@@ -126,9 +139,21 @@ internal static class MainMenuModDownloadsFeature
         return patched;
     }
 
-    /// <summary>Patches removed (or re-applied): forget every screen, the failure and the resolved members.</summary>
+    /// <summary>
+    /// Patches removed (or re-applied): a screen still showing our composer gets vanilla's back (<see cref="ShowVanilla"/>: composer,
+    /// carried-over texts and buttons, <c>StatusEl</c> on vanilla's elements); then every screen, the failure and the resolved members
+    /// are forgotten.
+    /// </summary>
     public static void Reset()
     {
+        foreach (KeyValuePair<GuiScreen, ModDownloadsState> pair in restyled)
+        {
+            GuiComposer? ours = pair.Value.Composer;
+            if (ours is not null && ours.Composed && ReferenceEquals(pair.Key.ElementComposer, ours))
+            {
+                ShowVanillaSafely(pair.Key, pair.Value);
+            }
+        }
         restyled = new ConditionalWeakTable<GuiScreen, ModDownloadsState>();
         Failed = false;
         renderMenuParts = null;
@@ -147,8 +172,11 @@ internal static class MainMenuModDownloadsFeature
     private static bool IsButtonHandler(MethodInfo? method)
         => method is not null && method.GetParameters().Length == 0 && method.ReturnType == typeof(bool);
 
+    /// <summary>
+    /// Vanilla's handler bound to the screen; what it throws stays vanilla's (<see cref="MainMenuScreenGuard.VanillaHandler(ActionConsumable)"/>).
+    /// </summary>
     private static ActionConsumable Handler(GuiScreen screen, MethodInfo method)
-        => (ActionConsumable)Delegate.CreateDelegate(typeof(ActionConsumable), screen, method);
+        => MainMenuScreenGuard.VanillaHandler((ActionConsumable)Delegate.CreateDelegate(typeof(ActionConsumable), screen, method));
 
     /// <summary>
     /// Cancel, the close button and Escape: an install link (no source server) goes home through <see cref="MainMenuUi.GoHome"/> (quick
@@ -187,7 +215,8 @@ internal static class MainMenuModDownloadsFeature
         {
             var state = new ModDownloadsState(__instance, __4 ?? "", __5 ?? "",
                 Handler(__instance, onConfirm!), CancelHandler(__instance), Handler(__instance, onContinue!), Handler(__instance, onIgnore!),
-                (Action<LinkTextComponent>)Delegate.CreateDelegate(typeof(Action<LinkTextComponent>), __instance, onLink!));
+                MainMenuScreenGuard.VanillaHandler(
+                    (Action<LinkTextComponent>)Delegate.CreateDelegate(typeof(Action<LinkTextComponent>), __instance, onLink!)));
             Restyle(__instance, state, ModDownloadsStage.Disclaimer);
         }
         catch (Exception ex)
@@ -219,12 +248,15 @@ internal static class MainMenuModDownloadsFeature
 
     /// <summary>
     /// Builds our composer for <paramref name="stage"/> over the screen's current one (vanilla's, or ours on a rebuild; the same-code
-    /// Create disposes it) and installs it. On failure the previous composer is composed again and put back, and the screen shows
-    /// vanilla's layout again (no sidebar) for the rest of the activation.
+    /// Create disposes it) and installs it. Vanilla's composer it replaces first (and vanilla's <c>StatusEl</c> elements) is kept on the
+    /// state. On failure vanilla's composer of the stage is put back (<see cref="ShowVanilla"/>, also after a failed rebuild of ours) and
+    /// the screen shows vanilla's layout (no sidebar) for the rest of the activation.
     /// </summary>
     private static void Restyle(GuiScreen screen, ModDownloadsState state, ModDownloadsStage stage)
     {
         GuiComposer? previous = screen.ElementComposer;
+        // Vanilla's composer: the constructor's, layoutMainScreen's (first time or after "Install Anyways"); else ours being rebuilt.
+        bool fromVanilla = previous is not null && !ReferenceEquals(previous, state.Composer);
         try
         {
             if (stage != state.Stage)
@@ -232,6 +264,12 @@ internal static class MainMenuModDownloadsFeature
                 state.BeginStage(stage);
             }
             IReadOnlyList<ModDownloadsEntry> entries = stage == ModDownloadsStage.Install ? ReadEntries(screen) : Array.Empty<ModDownloadsEntry>();
+            if (fromVanilla)
+            {
+                state.Vanilla = previous;
+                state.VanillaStatus = entries.Select(e => (e.Handle, e.Status)).ToList();
+            }
+            state.BeginBuild();
             ModDownloadsBuilder.Build(screen, state, previous, entries);
             screen.ElementComposer = state.Composer!;
             screen.ShowMainMenu = true;
@@ -240,6 +278,7 @@ internal static class MainMenuModDownloadsFeature
             {
                 statusField!.SetValue(row.Entry.Handle, row.Sink);
             }
+            state.PruneRetired();
             // A worker thread may have written into the replaced composer while we built (forwarded from now on, every frame).
             state.Forward();
             restyled.AddOrUpdate(screen, state);
@@ -248,20 +287,87 @@ internal static class MainMenuModDownloadsFeature
         {
             Fail("composing the " + (stage == ModDownloadsStage.Install ? InstallCode : DisclaimerCode) + " screen", ex);
             restyled.Remove(screen);
-            screen.ShowMainMenu = false;
-            try
+            ShowVanillaSafely(screen, state);
+        }
+    }
+
+    /// <summary>
+    /// Puts vanilla's composer of the current stage back: composed again when a build's Create disposed it (valid in 1.22.7:
+    /// <c>GuiComposer.Dispose</c> keeps the element tree and <c>Compose</c> rebuilds the textures; vanilla's <c>recomposeallguis</c>
+    /// hotkey does the same for disposed registered composers), what vanilla wrote into ours carried over
+    /// (<see cref="ModDownloadsBuilder.CarryOver"/>), registered under its code; each install entry's <c>StatusEl</c> pointed at vanilla's
+    /// element again with the text its row shows; ours and a half-built composer disposed. No sidebar (vanilla's render hides it).
+    /// </summary>
+    private static void ShowVanilla(GuiScreen screen, ModDownloadsState state)
+    {
+        GuiComposer? ours = state.Composer;
+        GuiComposer? building = state.Building;
+        GuiComposer? vanilla = state.Vanilla;
+        state.Composer = null;
+        state.Building = null;
+        screen.ShowMainMenu = false;
+        if (vanilla is not null)
+        {
+            if (!vanilla.Composed)
             {
-                if (previous is not null)
-                {
-                    previous.Compose();
-                    screen.ElementComposer = previous;
-                }
+                vanilla.Compose();
             }
-            catch (Exception again)
+            if (ours is not null)
             {
-                MainMenuHost.Logger.Error("[BetterUIX] {0}: composing the previous mod download screen again failed too: {1}", Name, again.Message);
+                ModDownloadsBuilder.CarryOver(ours, vanilla);
+            }
+            screen.ElementComposer = vanilla;
+            ScreenManager.GuiComposers.Composers[vanilla.DialogName] = vanilla;
+        }
+        foreach ((object handle, GuiElementDynamicText? element) in state.VanillaStatus)
+        {
+            string text = (statusField?.GetValue(handle) as GuiElementDynamicText)?.GetText() ?? "";
+            statusField?.SetValue(handle, element);
+            if (element is not null && (element.GetText() ?? "") != text)
+            {
+                element.SetNewText(text);
             }
         }
+        if (ours is not null && !ReferenceEquals(ours, vanilla) && ours.Composed)
+        {
+            ours.Dispose();
+        }
+        if (building is not null && !ReferenceEquals(building, ours) && !ReferenceEquals(building, vanilla))
+        {
+            building.Dispose();
+        }
+    }
+
+    /// <summary><see cref="ShowVanilla"/>, logging a failure (the screen then keeps whatever composer it has). Never throws.</summary>
+    private static void ShowVanillaSafely(GuiScreen screen, ModDownloadsState state)
+    {
+        try
+        {
+            ShowVanilla(screen, state);
+        }
+        catch (Exception ex)
+        {
+            MainMenuHost.Logger.Error("[BetterUIX] {0}: putting vanilla's mod download screen back failed: {1}", Name, ex);
+        }
+    }
+
+    /// <summary>
+    /// Input crash containment while one of our composers shows (<see cref="MainMenuScreenGuard.Contain"/>): an exception that passed
+    /// through BetterUIX code switches the feature off and puts vanilla's composer back; anything else passes through unchanged.
+    /// </summary>
+    private static Exception? GuardFinalizer(GuiScreen __instance, Exception? __exception)
+    {
+        if (__exception is null || Failed || __instance is null || !restyled.TryGetValue(__instance, out ModDownloadsState? state)
+            || state.Composer is null || !ReferenceEquals(__instance.ElementComposer, state.Composer))
+        {
+            return __exception;
+        }
+        return MainMenuScreenGuard.Contain(Name, __exception, () =>
+        {
+            Fail("handling input on the mod download screen", __exception);
+            restyled.Remove(__instance);
+            ShowVanilla(__instance, state);
+        });
     }
 
     /// <summary>Vanilla's per-mod install states (entry handle, id, version, ModDB info, current status element).</summary>
@@ -336,10 +442,13 @@ internal static class MainMenuModDownloadsFeature
             composer.PostRender(__0);
             return false;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!MainMenuScreenGuard.IsVanillaException(ex))
         {
+            // Vanilla renders this frame with its own composer again; a vanilla handler's own exception (Escape's Cancel route)
+            // propagates like in vanilla.
             Fail("rendering the mod download screen", ex);
-            __instance.ShowMainMenu = false;
+            restyled.Remove(__instance);
+            ShowVanillaSafely(__instance, state);
             return true;
         }
     }

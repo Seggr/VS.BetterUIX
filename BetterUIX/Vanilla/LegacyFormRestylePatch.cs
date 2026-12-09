@@ -121,12 +121,18 @@ internal static class LegacyFormRestyle
 
 /// <summary>
 /// Global restyle (tier B) of vanilla dropdowns (<see cref="GuiElementDropDown"/>, single and multi select): the <see cref="UixDropDown"/> look.
-/// A constructor POSTFIX swaps the plain vanilla list for a <see cref="UixListMenu"/> wired to vanilla's own selection callback
-/// (<see cref="UixListMenu.TryInstall"/>: rows <c>dropdown.menu</c> / <c>dropdown.option</c>, check boxes for multi select; selection, hover row,
-/// keyboard, type-ahead, scrolling and hit tests stay vanilla's); the <c>ComposeElements</c> PREFIX sends vanilla's embossed well to a scratch
-/// target (vanilla still builds its value text and textures); the <c>RenderInteractiveElements</c> PREFIX draws the <c>dropdown</c> field (state,
-/// focus ring), vanilla's value text and a chevron, then the list. Escape routing stays vanilla's (only <see cref="UixDropDown"/> registers with
-/// <c>UixPopups</c>). Gated on <see cref="UixVanillaUiConfig.RestyleDropDowns"/>, a running runtime and an element that still draws like vanilla.
+/// A constructor POSTFIX only remembers that the dropdown may get the themed list; the plain vanilla list is swapped for a
+/// <see cref="UixListMenu"/> wired to vanilla's own selection callback (<see cref="UixListMenu.TryInstall"/>: rows <c>dropdown.menu</c> /
+/// <c>dropdown.option</c>, check boxes for multi select; selection, hover row, keyboard, type-ahead, scrolling and hit tests stay vanilla's)
+/// at its first themed render, when BetterMods' mark is known (BetterMods marks its elements after its own first compose), carrying over the
+/// list's current values, names, selection, hover row, scale and height. The <c>ComposeElements</c> PREFIX sends vanilla's embossed well to a
+/// scratch target (vanilla still builds its value text and textures); the <c>RenderInteractiveElements</c> PREFIX draws the <c>dropdown</c>
+/// field (state, focus ring), vanilla's value text and a chevron, then the list. Escape routing stays vanilla's (only <see cref="UixDropDown"/>
+/// registers with <c>UixPopups</c>). Gated on <see cref="UixVanillaUiConfig.RestyleDropDowns"/>, a running runtime, an element that still
+/// draws like vanilla and one the Mods screen does not paint (compose AND render check its mark). A failure mid-session (the patch is off
+/// from then on) requests a recompose of the open dialogs holding a themed dropdown (<see cref="LegacyRestyle.RecomposeHolding"/>), so
+/// vanilla bakes its well again; until that tick the field draws vanilla's value text without a well. A list already swapped stays the
+/// themed list.
 /// </summary>
 internal static class LegacyDropDownPatch
 {
@@ -149,6 +155,12 @@ internal static class LegacyDropDownPatch
     {
         /// <summary>The last compose sent vanilla's well to scratch (the themed field must be drawn).</summary>
         public bool Composed { get; set; }
+
+        /// <summary>Built in game while the restyle was on: the themed list is swapped in at the first themed render.</summary>
+        public bool ListPending { get; set; }
+
+        /// <summary>The constructor's multi select flag (vanilla keeps it private).</summary>
+        public bool MultiSelect { get; set; }
 
         public AnimatedValue<UixVisual>? Field;
     }
@@ -194,9 +206,11 @@ internal static class LegacyDropDownPatch
                 ? runtime
                 : null;
 
-    /// <summary>The themed list for a vanilla dropdown built in game (constructor arguments by position).</summary>
-    public static void ConstructorPostfix(GuiElementDropDown __instance, ICoreClientAPI __0, string[] __1, string[] __2, int __3, CairoFont __6,
-        bool __7)
+    /// <summary>
+    /// A vanilla dropdown built in game while the restyle is on gets the themed list later (<see cref="SwapList"/> at its first themed
+    /// render): BetterMods marks its dropdowns only after their first compose, so the swap waits until the mark is known.
+    /// </summary>
+    public static void ConstructorPostfix(GuiElementDropDown __instance, bool __7)
     {
         if (Active(__instance) is null)
         {
@@ -204,12 +218,42 @@ internal static class LegacyDropDownPatch
         }
         try
         {
-            UixListMenu.TryInstall(__instance, __0, __1, __2, __3, __6, __7);
+            if (!States.TryGetValue(__instance, out State? s))
+            {
+                s = new State();
+                States.Add(__instance, s);
+            }
+            s.ListPending = true;
+            s.MultiSelect = __7;
         }
         catch (Exception ex)
         {
             LegacyRestyle.Fail(Name, ex);
         }
+    }
+
+    /// <summary>
+    /// Swaps the dropdown's plain vanilla list for the themed list, carrying over what the list holds now (values, names, selection, hover
+    /// row, scale, height; the font is the list's), and composes it (vanilla composed the old one in the dropdown's compose).
+    /// </summary>
+    private static void SwapList(GuiElementDropDown dropDown, ICoreClientAPI capi, bool multiSelect)
+    {
+        if (dropDown.listMenu is not { } old || old.GetType() != typeof(GuiElementListMenu))
+        {
+            return;
+        }
+        int[]? selected = old.SelectedIndices is { } indices ? (int[])indices.Clone() : null;
+        double scale = old.Scale;
+        int maxHeight = old.MaxHeight;
+        if (!UixListMenu.TryInstall(dropDown, capi, old.Values, old.Names, old.SelectedIndex, old.Font, multiSelect))
+        {
+            return;
+        }
+        GuiElementListMenu list = dropDown.listMenu;
+        list.SelectedIndices = selected!;
+        list.Scale = scale;
+        list.MaxHeight = maxHeight;
+        list.ComposeDynamicElements();
     }
 
     public static void ComposePrefix(GuiElementDropDown __instance, ref Context __0, out object? __state)
@@ -241,13 +285,18 @@ internal static class LegacyDropDownPatch
     public static bool RenderPrefix(GuiElementDropDown __instance, float __0, LoadedTexture ___currentValueTexture)
     {
         if (!States.TryGetValue(__instance, out State? s) || !s.Composed || Active(__instance) is not { } runtime
-            || VanillaUiHost.Current is not { } host)
+            || LegacyFormRestyle.OnModsScreen(__instance) || VanillaUiHost.Current is not { } host)
         {
             return true;
         }
         try
         {
             ICoreClientAPI capi = host.Api;
+            if (s.ListPending)
+            {
+                s.ListPending = false;
+                SwapList(__instance, capi, s.MultiSelect);
+            }
             UixTheme theme = runtime.Theme;
             float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
             ElementBounds b = __instance.Bounds;
@@ -277,11 +326,18 @@ internal static class LegacyDropDownPatch
         }
         catch (Exception ex)
         {
-            LegacyRestyle.Fail(Name, ex);
+            Failed(ex);
             return true;
         }
         __instance.listMenu?.RenderInteractiveElements(__0);
         return false;
+    }
+
+    /// <summary>The patch is off from now on; dialogs holding a dropdown drawn themed recompose so vanilla bakes its well again.</summary>
+    private static void Failed(Exception ex)
+    {
+        LegacyRestyle.Fail(Name, ex);
+        LegacyRestyle.RecomposeHolding(static e => e is GuiElementDropDown d && States.TryGetValue(d, out State? s) && s.Composed);
     }
 
     /// <summary>Like <see cref="UixDropDown.DrawsOwnFocusRing"/>: the field ring while closed, the themed list's hovered row while open.</summary>
@@ -392,7 +448,11 @@ internal static class LegacyToggleButtonPatch
             ElementBounds b = __instance.Bounds;
             UixRect rect = LegacyFormRestyle.RenderRect(b);
             UixRect iconRect = UixVanillaControlLayout.ToggleIconRect(rect, (float)(scale * __instance.Scale));
-            State s = States.GetValue(__instance, _ => new State(capi));
+            if (!States.TryGetValue(__instance, out State? s))
+            {
+                s = new State(capi);
+                States.Add(__instance, s);
+            }
             EnsureTextures(s, __instance, theme, scale, iconRect);
 
             bool enabled = __instance.Enabled;
@@ -486,9 +546,15 @@ internal static class LegacyToggleButtonPatch
 /// <c>RenderInteractiveElements</c> PREFIX draws the field, then lets vanilla draw its text, selection and placeholder with its focus hidden
 /// (no white highlight, no vanilla caret; a focused field's placeholder stays hidden like vanilla's), and the FINALIZER restores the
 /// element and draws the themed caret. Reentrant for the number input (its render calls the text input's). Text editing, selection,
-/// clipboard, wheel / key stepping and every hit area stay vanilla's. <see cref="GuiElementChatInput"/> is not covered (the vanilla chat
-/// is converted by <c>ReplaceChatDialog</c>). Gated on <see cref="UixVanillaUiConfig.RestyleTextInputs"/>, a running runtime and an element
-/// that still draws like vanilla.
+/// clipboard, wheel / key stepping and every hit area stay vanilla's. <see cref="GuiElementChatInput"/> is not covered (chat is out of
+/// scope; the vanilla chat is converted by <c>ReplaceChatDialog</c>): in 1.22.7 it derives from <see cref="GuiElementEditableTextBase"/>, not
+/// from <see cref="GuiElementTextInput"/>, and declares its own draw methods, so none of the patched methods runs for it and
+/// <see cref="LegacyRestyle.DrawsLikeVanilla"/> rejects it. Only the types that declare a draw method get it patched; a type inheriting one
+/// from another covered type is served by that type's patch. Gated on <see cref="UixVanillaUiConfig.RestyleTextInputs"/>, a running runtime,
+/// an element that still draws like vanilla and one the Mods screen does not paint (compose AND render check its mark). A failure
+/// mid-session (the patch is off from then on) requests a recompose of the open dialogs holding a themed field
+/// (<see cref="LegacyRestyle.RecomposeHolding"/>), so vanilla bakes its well again; until that tick the field draws vanilla's text without
+/// a well.
 /// </summary>
 internal static class LegacyTextInputPatch
 {
@@ -572,26 +638,44 @@ internal static class LegacyTextInputPatch
             setCursor = null;
         }
 
-        var originals = new List<(MethodInfo Compose, MethodInfo Render)>();
+        // Per type, only what it declares: an inherited draw method is patched on the covered type that declares it (DrawsLikeVanilla
+        // accepts a method declared by any covered type); one inherited from elsewhere makes DrawsLikeVanilla reject the type at run time.
+        var composes = new List<MethodInfo>();
+        var renders = new List<MethodInfo>();
         foreach (Type type in VanillaTypes)
         {
             MethodInfo? compose = AccessTools.DeclaredMethod(type, nameof(GuiElementTextInput.ComposeTextElements), ComposeArgs);
             MethodInfo? render = AccessTools.DeclaredMethod(type, nameof(GuiElementTextInput.RenderInteractiveElements), new[] { typeof(float) });
+            if (compose is not null)
+            {
+                composes.Add(compose);
+            }
+            if (render is not null)
+            {
+                renders.Add(render);
+            }
             if (compose is null || render is null)
             {
-                logger.Warning("[BetterUIX] {0}: {1} draw methods were not found; keeping vanilla text inputs.", Name, type.Name);
-                return null;
+                logger.Notification("[BetterUIX] {0}: {1} does not declare {2}; it is restyled only if it inherits it from a covered type.", Name,
+                    type.Name, compose is null ? "ComposeTextElements" : "RenderInteractiveElements");
             }
-            originals.Add((compose, render));
+        }
+        if (composes.Count == 0 || renders.Count == 0)
+        {
+            logger.Warning("[BetterUIX] {0}: no text input draw methods were found; keeping vanilla text inputs.", Name);
+            return null;
         }
         var patched = new List<MethodBase>();
         try
         {
-            foreach ((MethodInfo compose, MethodInfo render) in originals)
+            foreach (MethodInfo compose in composes)
             {
                 harmony.Patch(compose, prefix: new HarmonyMethod(typeof(LegacyTextInputPatch), nameof(ComposePrefix)),
                     postfix: new HarmonyMethod(typeof(LegacyTextInputPatch), nameof(ComposePostfix)));
                 patched.Add(compose);
+            }
+            foreach (MethodInfo render in renders)
+            {
                 harmony.Patch(render, prefix: new HarmonyMethod(typeof(LegacyTextInputPatch), nameof(RenderPrefix)),
                     finalizer: new HarmonyMethod(typeof(LegacyTextInputPatch), nameof(RenderFinalizer)));
                 patched.Add(render);
@@ -648,8 +732,9 @@ internal static class LegacyTextInputPatch
                 s.Depth++;
                 return;
             }
-            if (s is null || !s.Composed || Active(__instance) is not { } runtime || VanillaUiHost.Current is not { } host
-                || hasFocusRef is null || enabledRef is null || placeholderRef is null || __instance is not GuiElementControl control)
+            if (s is null || !s.Composed || Active(__instance) is not { } runtime || LegacyFormRestyle.OnModsScreen(__instance)
+                || VanillaUiHost.Current is not { } host || hasFocusRef is null || enabledRef is null || placeholderRef is null
+                || __instance is not GuiElementControl control)
             {
                 return;
             }
@@ -697,7 +782,7 @@ internal static class LegacyTextInputPatch
         }
         catch (Exception ex)
         {
-            LegacyRestyle.Fail(Name, ex);
+            Failed(ex);
         }
     }
 
@@ -741,8 +826,15 @@ internal static class LegacyTextInputPatch
         }
         catch (Exception ex)
         {
-            LegacyRestyle.Fail(Name, ex);
+            Failed(ex);
         }
+    }
+
+    /// <summary>The patch is off from now on; dialogs holding a field drawn themed recompose so vanilla bakes its well again.</summary>
+    private static void Failed(Exception ex)
+    {
+        LegacyRestyle.Fail(Name, ex);
+        LegacyRestyle.RecomposeHolding(static e => States.TryGetValue(e, out State? s) && s.Composed);
     }
 
     /// <summary>The themed caret at vanilla's caret position (<c>GuiElementEditableTextBase.RenderInteractiveElements</c>), blinking like UixCaret.</summary>
@@ -783,7 +875,7 @@ internal static class LegacyTextInputPatch
         int hovered = enabled
             ? UixLegacyFormRestyle.StepperHalfAt(mouseX, mouseY, b.absX, b.absY, b.OuterWidth, b.OuterHeight, GuiElement.scaled(UixNumberEditor.StepperWidth))
             : 0;
-        bool pressed = capi.Input.MouseButton.Left;
+        bool pressed = UixSafeApi.IsLeftMouseDown(capi);
         UixLegacyStepperGeometry g = UixLegacyFormRestyle.Steppers(rect, field.BorderWidth * scale, (float)GuiElement.scaled(UixNumberEditor.StepperWidth));
         UixInteractionState upState = StepState(1, hovered, pressed, enabled);
         UixInteractionState downState = StepState(-1, hovered, pressed, enabled);

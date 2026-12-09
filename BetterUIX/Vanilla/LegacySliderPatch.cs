@@ -7,6 +7,7 @@ using System.Runtime.CompilerServices;
 using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Vanilla;
+using BetterUIX.Vanilla.MainMenu.ModsScreen;
 using Cairo;
 using HarmonyLib;
 using Vintagestory.API.Client;
@@ -80,9 +81,14 @@ internal static class LegacySliderPatch
         return patched;
     }
 
+    /// <summary>
+    /// The runtime when this slider is drawn themed; null for sliders BetterMods' Mods screen paints itself (marked by
+    /// <see cref="ModsScreenState"/>: its look takes precedence, like <see cref="LegacyTextButtonPatch"/>), subclasses with their own drawing,
+    /// the switch off or the patch failed.
+    /// </summary>
     private static UixRuntime? Active(GuiElementSlider slider)
     {
-        if (LegacyRestyle.Runtime(Name, c => c.RestyleSliders) is not { } runtime)
+        if (ModsScreenState.IsMarked(slider) || LegacyRestyle.Runtime(Name, c => c.RestyleSliders) is not { } runtime)
         {
             return null;
         }
@@ -93,6 +99,8 @@ internal static class LegacySliderPatch
     /// <summary>
     /// Vanilla's compose runs on (it sets handleWidth / padding and builds its textures) but into the scratch surface, so no embossed well is
     /// baked. Only a slider composed here is drawn themed (one composed before the restyle applied keeps its baked well and vanilla's look).
+    /// A slider that is not drawn themed (marked by the Mods screen after its first compose, switch off, failed) forgets its state here, so
+    /// the render prefix leaves it to vanilla's drawing with the well vanilla bakes in this compose.
     /// </summary>
     public static void ComposePrefix(GuiElementSlider __instance, ref Context __0, ref ImageSurface __1)
     {

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using BetterUIX.Controls.Core;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -575,5 +576,219 @@ public sealed class UixSafeApiTests : IDisposable
     {
         Assert.False(UixSafeApi.IsKnownUnsupported(null!, nameof(IRenderAPI.GlScale)));
         Assert.False(UixSafeApi.IsKnownUnsupported(typeof(FakeRender), null!));
+    }
+
+    // ---- OpenedGuis --------------------------------------------------------------------------------------------------------------
+
+    /// <summary>A fake <see cref="ICoreClientAPI"/>: <c>OpenedGuis</c> returns <see cref="Guis"/> or throws <see cref="Throw"/>; counts reads.</summary>
+    public class FakeGuisApi : DispatchProxy
+    {
+        public IEnumerable<object>? Guis;
+        public Exception? Throw;
+        public int OpenedGuisReads;
+
+        public static (ICoreClientAPI Api, FakeGuisApi Fake) Create()
+        {
+            ICoreClientAPI api = Create<ICoreClientAPI, FakeGuisApi>();
+            return (api, (FakeGuisApi)(object)api);
+        }
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            if (targetMethod?.Name == "get_OpenedGuis")
+            {
+                OpenedGuisReads++;
+                if (Throw is not null)
+                {
+                    throw Throw;
+                }
+                return Guis;
+            }
+            Type? type = targetMethod?.ReturnType;
+            return type is null || type == typeof(void) || !type.IsValueType ? null : Activator.CreateInstance(type);
+        }
+    }
+
+    /// <summary>A second fake client API type, to prove the per-type bookkeeping.</summary>
+    public class OtherFakeGuisApi : FakeGuisApi
+    {
+        public static new (ICoreClientAPI Api, OtherFakeGuisApi Fake) Create()
+        {
+            ICoreClientAPI api = Create<ICoreClientAPI, OtherFakeGuisApi>();
+            return (api, (OtherFakeGuisApi)(object)api);
+        }
+    }
+
+    private sealed class TestDialog : GuiDialog
+    {
+        public TestDialog() : base(null!)
+        {
+        }
+
+        public override string? ToggleKeyCombinationCode => null;
+    }
+
+    private sealed class TestHud : HudElement
+    {
+        public TestHud() : base(null!)
+        {
+        }
+    }
+
+    /// <summary>A dialog instance without running GuiDialog's constructor (it needs a live client API).</summary>
+    private static T NewGui<T>() where T : GuiDialog => (T)RuntimeHelpers.GetUninitializedObject(typeof(T));
+
+    private const string OpenedGuisMember = nameof(ICoreClientAPI.OpenedGuis);
+
+    [Fact]
+    public void OpenedGuis_NullApi_IsEmpty() => Assert.Empty(UixSafeApi.OpenedGuis(null));
+
+    [Fact]
+    public void OpenedGuis_NullList_IsEmpty_AndNotMarked()
+    {
+        (ICoreClientAPI api, FakeGuisApi fake) = FakeGuisApi.Create();
+        fake.Guis = null;
+
+        Assert.Empty(UixSafeApi.OpenedGuis(api));
+        Assert.False(UixSafeApi.IsKnownUnsupported(api.GetType(), OpenedGuisMember));
+        Assert.Empty(UixSafeApi.OpenedGuis(api));
+        Assert.Equal(2, fake.OpenedGuisReads);
+    }
+
+    [Fact]
+    public void OpenedGuis_ReturnsOnlyGuiDialogs_InOrder()
+    {
+        (ICoreClientAPI api, FakeGuisApi fake) = FakeGuisApi.Create();
+        TestDialog first = NewGui<TestDialog>();
+        TestHud hud = NewGui<TestHud>();
+        TestDialog last = NewGui<TestDialog>();
+        fake.Guis = new List<object> { "not a dialog", first, 42, hud, new object(), last };
+
+        IReadOnlyList<GuiDialog> dialogs = UixSafeApi.OpenedGuis(api);
+
+        Assert.Equal(3, dialogs.Count);
+        Assert.Same(first, dialogs[0]);
+        Assert.Same(hud, dialogs[1]);
+        Assert.Same(last, dialogs[2]);
+        Assert.False(UixSafeApi.IsKnownUnsupported(api.GetType(), OpenedGuisMember));
+    }
+
+    [Fact]
+    public void OpenedGuis_EmptyList_IsEmpty()
+    {
+        (ICoreClientAPI api, FakeGuisApi fake) = FakeGuisApi.Create();
+        fake.Guis = new List<object>();
+        Assert.Empty(UixSafeApi.OpenedGuis(api));
+    }
+
+    [Fact]
+    public void OpenedGuis_IsASnapshot()
+    {
+        (ICoreClientAPI api, FakeGuisApi fake) = FakeGuisApi.Create();
+        TestDialog dialog = NewGui<TestDialog>();
+        var source = new List<object> { dialog };
+        fake.Guis = source;
+
+        IReadOnlyList<GuiDialog> dialogs = UixSafeApi.OpenedGuis(api);
+        source.Add(NewGui<TestDialog>());
+        source.Remove(dialog);
+
+        Assert.Same(dialog, Assert.Single(dialogs));
+    }
+
+    [Fact]
+    public void OpenedGuis_WorkingApi_IsReadEveryCall()
+    {
+        (ICoreClientAPI api, FakeGuisApi fake) = FakeGuisApi.Create();
+        fake.Guis = new List<object>();
+        UixSafeApi.OpenedGuis(api);
+        TestDialog dialog = NewGui<TestDialog>();
+        fake.Guis = new List<object> { dialog };
+
+        Assert.Same(dialog, Assert.Single(UixSafeApi.OpenedGuis(api)));
+        Assert.Equal(2, fake.OpenedGuisReads);
+    }
+
+    [Theory]
+    [MemberData(nameof(UnsupportedExceptions))]
+    public void OpenedGuis_Throwing_IsEmpty_MarksTheType_AndIsNeverReadAgain(Exception thrown)
+    {
+        (ICoreClientAPI api, FakeGuisApi fake) = FakeGuisApi.Create();
+        fake.Throw = thrown;
+
+        Assert.Empty(UixSafeApi.OpenedGuis(api));
+        Assert.True(UixSafeApi.IsKnownUnsupported(api.GetType(), OpenedGuisMember));
+        Assert.Equal(1, fake.OpenedGuisReads);
+
+        // No retry, even once the member would work.
+        fake.Throw = null;
+        fake.Guis = new List<object> { NewGui<TestDialog>() };
+        Assert.Empty(UixSafeApi.OpenedGuis(api));
+        Assert.Equal(1, fake.OpenedGuisReads);
+    }
+
+    [Fact]
+    public void OpenedGuis_Unsupported_AppliesToEveryInstanceOfThatType_ButNotToOtherTypes()
+    {
+        (ICoreClientAPI first, FakeGuisApi firstFake) = FakeGuisApi.Create();
+        (ICoreClientAPI second, FakeGuisApi secondFake) = FakeGuisApi.Create();
+        (ICoreClientAPI other, OtherFakeGuisApi otherFake) = OtherFakeGuisApi.Create();
+        Assert.Equal(first.GetType(), second.GetType());
+        Assert.NotEqual(first.GetType(), other.GetType());
+        firstFake.Throw = new NotImplementedException();
+        TestDialog dialog = NewGui<TestDialog>();
+        secondFake.Guis = new List<object> { dialog };
+        otherFake.Guis = new List<object> { dialog };
+
+        Assert.Empty(UixSafeApi.OpenedGuis(first));
+        Assert.Empty(UixSafeApi.OpenedGuis(second));
+        Assert.Equal(0, secondFake.OpenedGuisReads);
+
+        Assert.Same(dialog, Assert.Single(UixSafeApi.OpenedGuis(other)));
+        Assert.False(UixSafeApi.IsKnownUnsupported(other.GetType(), OpenedGuisMember));
+    }
+
+    [Fact]
+    public void OpenedGuis_OtherExceptionTypes_Propagate_AndAreNotMarked()
+    {
+        (ICoreClientAPI api, FakeGuisApi fake) = FakeGuisApi.Create();
+        fake.Throw = new InvalidOperationException("boom");
+
+        Assert.Throws<InvalidOperationException>(() => UixSafeApi.OpenedGuis(api));
+        Assert.False(UixSafeApi.IsKnownUnsupported(api.GetType(), OpenedGuisMember));
+
+        fake.Throw = null;
+        fake.Guis = new List<object>();
+        Assert.Empty(UixSafeApi.OpenedGuis(api));
+        Assert.Equal(2, fake.OpenedGuisReads);
+    }
+
+    [Fact]
+    public void OpenedGuis_Unsupported_MarksOnlyThatMember()
+    {
+        (ICoreClientAPI api, FakeGuisApi fake) = FakeGuisApi.Create();
+        fake.Throw = new NotImplementedException();
+        UixSafeApi.OpenedGuis(api);
+
+        Assert.True(UixSafeApi.IsKnownUnsupported(api.GetType(), OpenedGuisMember));
+        Assert.False(UixSafeApi.IsKnownUnsupported(api.GetType()));
+        Assert.False(UixSafeApi.IsKnownUnsupported(api.GetType(), nameof(IRenderAPI.GlScale)));
+    }
+
+    [Fact]
+    public void Reset_ForgetsUnsupportedOpenedGuis()
+    {
+        (ICoreClientAPI api, FakeGuisApi fake) = FakeGuisApi.Create();
+        fake.Throw = new NotImplementedException();
+        UixSafeApi.OpenedGuis(api);
+        Assert.True(UixSafeApi.IsKnownUnsupported(api.GetType(), OpenedGuisMember));
+
+        UixSafeApi.Reset();
+        Assert.False(UixSafeApi.IsKnownUnsupported(api.GetType(), OpenedGuisMember));
+        fake.Throw = null;
+        TestDialog dialog = NewGui<TestDialog>();
+        fake.Guis = new List<object> { dialog };
+        Assert.Same(dialog, Assert.Single(UixSafeApi.OpenedGuis(api)));
+        Assert.Equal(2, fake.OpenedGuisReads);
     }
 }

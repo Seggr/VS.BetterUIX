@@ -26,7 +26,8 @@ namespace BetterUIX.Vanilla;
 /// </summary>
 internal static class LegacyRestyle
 {
-    private static readonly ConcurrentDictionary<(Type Type, string Key), bool> VanillaDrawing = new();
+    /// <summary>Per element type and patch (its static vanilla-type and draw-method arrays, compared by reference).</summary>
+    private static readonly ConcurrentDictionary<(Type Type, Type[] VanillaTypes, (string Name, Type[] Parameters)[] Methods), bool> VanillaDrawing = new();
     private static readonly HashSet<string> LoggedFailures = new(StringComparer.Ordinal);
     private static readonly HashSet<string> FailedPatches = new(StringComparer.Ordinal);
 
@@ -61,23 +62,79 @@ internal static class LegacyRestyle
     /// <summary>
     /// Whether <paramref name="type"/> still draws with the vanilla methods <paramref name="methods"/> (each declared by one of
     /// <paramref name="vanillaTypes"/>). A subclass that overrides any of them (BetterUIX's own <see cref="UixScrollbar"/>, a
-    /// mod's custom element) keeps its own drawing. Cached per type.
+    /// mod's custom element) keeps its own drawing. Cached per type and per array pair, which are keyed by REFERENCE: pass the patch's
+    /// static readonly arrays (never arrays built per call). Allocation free once cached (called per element and frame).
     /// </summary>
-    public static bool DrawsLikeVanilla(Type type, Type[] vanillaTypes, params (string Name, Type[] Parameters)[] methods)
+    public static bool DrawsLikeVanilla(Type type, Type[] vanillaTypes, (string Name, Type[] Parameters)[] methods)
     {
-        string key = string.Join("|", methods.Select(m => m.Name));
-        return VanillaDrawing.GetOrAdd((type, key), _ =>
+        var key = (type, vanillaTypes, methods);
+        if (VanillaDrawing.TryGetValue(key, out bool vanilla))
         {
-            foreach ((string name, Type[] parameters) in methods)
+            return vanilla;
+        }
+        vanilla = Declares(type, vanillaTypes, methods);
+        VanillaDrawing.TryAdd(key, vanilla);
+        return vanilla;
+    }
+
+    private static bool Declares(Type type, Type[] vanillaTypes, (string Name, Type[] Parameters)[] methods)
+    {
+        foreach ((string name, Type[] parameters) in methods)
+        {
+            MethodInfo? method = type.GetMethod(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, parameters, null);
+            if (method is null || Array.IndexOf(vanillaTypes, method.DeclaringType) < 0)
             {
-                MethodInfo? method = type.GetMethod(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, parameters, null);
-                if (method is null || Array.IndexOf(vanillaTypes, method.DeclaringType) < 0)
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// After a render-time restyle (dropdowns, text fields) failed mid-session: its elements composed themed skipped vanilla's baked well,
+    /// so every open dialog composer holding one that <paramref name="drewThemed"/> is recomposed on the next main-thread tick (never
+    /// inside a render); the failed patch's compose prefix lets vanilla bake its well again. Top-level composer elements only (an element
+    /// nested in a container keeps no well until its dialog recomposes). Never throws.
+    /// </summary>
+    public static void RecomposeHolding(Func<GuiElement, bool> drewThemed)
+    {
+        try
+        {
+            if (VanillaUiHost.Current is not { } host)
+            {
+                return;
+            }
+            host.Api.Event.EnqueueMainThreadTask(() => RecomposeHoldingNow(drewThemed), "betteruix-legacy-restyle-fallback");
+        }
+        catch (Exception)
+        {
+            // The well stays missing until the dialog recomposes on its own.
+        }
+    }
+
+    private static void RecomposeHoldingNow(Func<GuiElement, bool> drewThemed)
+    {
+        if (VanillaUiHost.Current is not { } host || StaticElementsRef is null || InteractiveElementsRef is null)
+        {
+            return;
+        }
+        foreach (GuiDialog dialog in host.Api.OpenedGuis.OfType<GuiDialog>().ToArray())
+        {
+            foreach (GuiComposer composer in dialog.Composers.Values.ToArray())
+            {
+                try
                 {
-                    return false;
+                    if (composer is not null && InteractiveElementsRef(composer).Values.Any(drewThemed))
+                    {
+                        composer.ReCompose();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    host.Logger.Warning("[BetterUIX] Recomposing {0} after a restyle failure failed: {1}", composer?.DialogName ?? "?", ex.Message);
                 }
             }
-            return true;
-        });
+        }
     }
 
     /// <summary>

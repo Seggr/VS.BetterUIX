@@ -36,9 +36,10 @@ namespace BetterUIX.Vanilla.MainMenu;
 /// safe point before the composer renders (STYLE-GUIDE §9.4): keeps the menu runtime current and rebuilds the card when the window
 /// size, the GUI scale, the sidebar width or the theme / runtime version (<see cref="MainMenuUi.Version"/>) changed; shows vanilla's
 /// composer again while the runtime is unavailable.</item>
-/// <item>FINALIZER on the base <c>GuiScreen</c> render and input methods: an exception while the card shows (and the screen is still the
-/// current one) is logged once (<see cref="MainMenuScreenGuard"/>), switches the feature off for the activation and puts vanilla's
-/// composer back (home when even that fails); other screens' exceptions pass through unchanged.</item>
+/// <item>FINALIZER on the base <c>GuiScreen</c> render and input methods (<see cref="MainMenuScreenGuard.Contain"/>): an exception while
+/// the card shows (and the screen is still the current one) that passed through BetterUIX code is logged once, switches the feature off
+/// for the activation and puts vanilla's composer back (home when even that fails); vanilla's own <c>OnBack</c> (wrapped with
+/// <see cref="MainMenuScreenGuard.VanillaHandler(ActionConsumable)"/>) and other screens' exceptions pass through unchanged.</item>
 /// </list>
 /// Inlining: the constructor runs through <c>newobj</c> and the base methods through virtual calls (no stale inlined copy).
 /// </para>
@@ -70,21 +71,13 @@ internal static class MainMenuMessageFeature
         ConstructorInfo? ctor = AccessTools.DeclaredConstructor(message,
             new[] { typeof(string), typeof(string), typeof(Action), typeof(ScreenManager), typeof(GuiScreen) });
         MethodInfo? back = AccessTools.DeclaredMethod(message, "OnBack", Type.EmptyTypes);
-        MethodInfo? render = AccessTools.DeclaredMethod(typeof(GuiScreen), nameof(GuiScreen.RenderToDefaultFramebuffer), new[] { typeof(float) });
-        MethodInfo?[] input =
-        {
-            AccessTools.DeclaredMethod(typeof(GuiScreen), nameof(GuiScreen.OnMouseDown), new[] { typeof(MouseEvent) }),
-            AccessTools.DeclaredMethod(typeof(GuiScreen), nameof(GuiScreen.OnMouseUp), new[] { typeof(MouseEvent) }),
-            AccessTools.DeclaredMethod(typeof(GuiScreen), nameof(GuiScreen.OnMouseMove), new[] { typeof(MouseEvent) }),
-            AccessTools.DeclaredMethod(typeof(GuiScreen), nameof(GuiScreen.OnMouseWheel), new[] { typeof(MouseWheelEventArgs) }),
-            AccessTools.DeclaredMethod(typeof(GuiScreen), nameof(GuiScreen.OnKeyDown), new[] { typeof(KeyEvent) }),
-            AccessTools.DeclaredMethod(typeof(GuiScreen), nameof(GuiScreen.OnKeyPress), new[] { typeof(KeyEvent) }),
-        };
+        MethodInfo? render = MainMenuScreenGuard.ScreenRenderMethod();
+        MethodInfo[]? input = MainMenuScreenGuard.ScreenInputMethods();
         FieldInfo? left = AccessTools.Field(typeof(ScreenManager), "guiMainmenuLeft");
 
         string? missing = ctor is null ? "GuiScreenMessage(string, string, Action, ScreenManager, GuiScreen)"
             : back is null || back.ReturnType != typeof(bool) ? "GuiScreenMessage.OnBack()"
-            : render is null || Array.Exists(input, m => m is null) ? "GuiScreen's render / input methods"
+            : render is null || input is null ? "GuiScreen's render / input methods"
             : left?.FieldType != typeof(GuiCompositeMainMenuLeft) ? "ScreenManager.guiMainmenuLeft"
             : null;
         if (missing is not null)
@@ -93,7 +86,7 @@ internal static class MainMenuMessageFeature
             return null;
         }
         // The frame check and the crash containment sit on GuiScreen's own methods: the screen must not override them.
-        foreach (MethodInfo method in input.Prepend(render).OfType<MethodInfo>())
+        foreach (MethodInfo method in input!.Prepend(render!))
         {
             if (AccessTools.DeclaredMethod(message, method.Name, new[] { method.GetParameters()[0].ParameterType }) is not null)
             {
@@ -110,7 +103,7 @@ internal static class MainMenuMessageFeature
             Patch(harmony, done, ctor!, nameof(CtorPostfix), postfix: true);
             Patch(harmony, done, render!, nameof(RenderPrefix));
             Patch(harmony, done, render!, nameof(GuardFinalizer), finalizer: true);
-            foreach (MethodInfo method in input.OfType<MethodInfo>())
+            foreach (MethodInfo method in input!)
             {
                 Patch(harmony, done, method, nameof(GuardFinalizer), finalizer: true);
             }
@@ -174,7 +167,9 @@ internal static class MainMenuMessageFeature
         {
             try
             {
-                ShowVanilla(pair.Key, pair.Value);
+                // Only a card still showing is replaced; for a screen that left, our registration is dropped.
+                GuiComposer? ours = pair.Value.Composer;
+                ShowVanilla(pair.Key, pair.Value, live: ours is not null && ReferenceEquals(pair.Key.ElementComposer, ours) && ours.Composed);
             }
             catch (Exception ex)
             {
@@ -203,7 +198,9 @@ internal static class MainMenuMessageFeature
             {
                 return;
             }
-            var back = (ActionConsumable)Delegate.CreateDelegate(typeof(ActionConsumable), __instance, onBack!);
+            // Vanilla's OnBack: what it throws stays vanilla's (the finalizer lets it through).
+            ActionConsumable back = MainMenuScreenGuard.VanillaHandler(
+                (ActionConsumable)Delegate.CreateDelegate(typeof(ActionConsumable), __instance, onBack!));
             var state = new MessageState(__0 ?? "", __1 ?? "", back, vanilla);
             restyled.AddOrUpdate(__instance, state);
             Refresh(__instance, state);
@@ -240,7 +237,8 @@ internal static class MainMenuMessageFeature
     }
 
     /// <summary>
-    /// Contains an exception from the card (render or input) while it shows on the current screen; anything else passes through.
+    /// Contains an exception from the card (render or input) while it shows on the current screen and only when it passed through
+    /// BetterUIX code (<see cref="MainMenuScreenGuard.Contain"/>); anything else, vanilla's own <c>OnBack</c> included, passes through.
     /// </summary>
     private static Exception? GuardFinalizer(GuiScreen __instance, Exception? __exception)
     {
@@ -249,8 +247,8 @@ internal static class MainMenuMessageFeature
         {
             return __exception;
         }
-        Fail(__instance, state, "drawing or handling the message card", __exception);
-        return null;
+        return MainMenuScreenGuard.Contain(Name, __exception,
+            () => Fail(__instance, state, "drawing or handling the message card", __exception));
     }
 
     /// <summary>
@@ -265,7 +263,7 @@ internal static class MainMenuMessageFeature
         {
             if (state.Composer is not null)
             {
-                ShowVanilla(screen, state);
+                ShowVanilla(screen, state, live: true);
             }
             return;
         }
@@ -310,6 +308,8 @@ internal static class MainMenuMessageFeature
 
         var target = new WeakReference<GuiScreen>(screen);
         GuiComposer composer = ScreenManager.GuiComposers.Create(Code, ElementBounds.Fixed(0, 0, key.Width / s, key.Height / s));
+        // Registered under the code from here on: a throw below leaves it to ShowVanilla (disposed, vanilla's registered again).
+        state.Building = composer;
         // Back and the close button both "close": vanilla's Back handler (the caller's continuation, e.g. LoadScreen(Modify World)).
         UixModalParts parts = UixModalContent.Compose(composer, 0, 0, area.Width / s, options, _ => Back(target), interactive: true,
             keyPrefix: KeyPrefix);
@@ -321,6 +321,7 @@ internal static class MainMenuMessageFeature
         {
             composer.FocusElement(parts.Actions[0].TabIndex);
         }
+        state.Building = null;
         return composer;
     }
 
@@ -333,34 +334,54 @@ internal static class MainMenuMessageFeature
     }
 
     /// <summary>
-    /// Puts vanilla's composer back (composed again, registered under <see cref="Code"/>) and disposes the card; for a screen that already
-    /// left (its card disposed with it) only the registration is dropped.
+    /// Leaves the card. <paramref name="live"/> (the screen shows or is about to show: a failure, the runtime gone, patches removed while
+    /// the card shows): vanilla's composer is put back UNCONDITIONALLY, whatever the card's state, because every build's
+    /// <c>Create(Code)</c> disposed it (a first build that threw after Create leaves no card at all): it is composed again when disposed,
+    /// set as the screen's composer and registered under <see cref="Code"/>. Composing a disposed composer is valid in 1.22.7:
+    /// <c>GuiComposer.Dispose</c> disposes the elements' textures and clears <c>Composed</c> but keeps the element tree, and
+    /// <c>Compose</c> re-runs every element's compose and rebuilds the textures (vanilla's own <c>recomposeallguis</c> hotkey does exactly
+    /// that for the disposed composers of screens that left). Not live (the screen left; its card went with it): only our registration
+    /// is dropped. The card and a half-built card (<see cref="MessageState.Building"/>) are disposed.
     /// </summary>
-    private static void ShowVanilla(GuiScreen screen, MessageState state)
+    private static void ShowVanilla(GuiScreen screen, MessageState state, bool live)
     {
         GuiComposer? ours = state.Composer;
+        GuiComposer? building = state.Building;
         state.Composer = null;
+        state.Building = null;
         state.Key = default;
-        if (ours is null)
-        {
-            return;
-        }
         Dictionary<string, GuiComposer> composers = ScreenManager.GuiComposers.Composers;
-        // A card the screen already disposed (it left: LoadScreen disposed it) needs no vanilla composer: just unregister it.
-        if (ReferenceEquals(screen.ElementComposer, ours) && ours.Composed)
+        if (live)
         {
             GuiComposer vanilla = state.Vanilla;
-            vanilla.Compose();
+            if (!vanilla.Composed)
+            {
+                vanilla.Compose();
+            }
             screen.ElementComposer = vanilla;
             composers[Code] = vanilla;
         }
-        else if (composers.TryGetValue(Code, out GuiComposer? registered) && ReferenceEquals(registered, ours))
+        else if (composers.TryGetValue(Code, out GuiComposer? registered)
+            && (ReferenceEquals(registered, ours) || ReferenceEquals(registered, building)))
         {
             composers.Remove(Code);
         }
-        if (ours.Composed)
+        // A card still composed holds textures (one already disposed by Create or the screen leaving is not disposed twice); a half-built
+        // card was never composed nor disposed.
+        if (ours is not null && !ReferenceEquals(ours, state.Vanilla) && ours.Composed)
         {
             ours.Dispose();
+        }
+        if (building is not null && !ReferenceEquals(building, ours) && !ReferenceEquals(building, state.Vanilla))
+        {
+            try
+            {
+                building.Dispose();
+            }
+            catch (Exception ex)
+            {
+                MainMenuHost.Logger.Warning("[BetterUIX] {0}: disposing a half-built message card failed: {1}", Name, ex.Message);
+            }
         }
     }
 
@@ -371,7 +392,7 @@ internal static class MainMenuMessageFeature
         MainMenuScreenGuard.Report(Name, where, ex);
         try
         {
-            ShowVanilla(screen, state);
+            ShowVanilla(screen, state, live: true);
         }
         catch (Exception again)
         {
@@ -421,11 +442,17 @@ internal static class MainMenuMessageFeature
         /// <summary>Vanilla's <c>OnBack</c>, bound to the screen.</summary>
         public Action Back { get; }
 
-        /// <summary>Vanilla's composer (disposed while the card shows; composed again by <see cref="ShowVanilla"/>).</summary>
+        /// <summary>
+        /// Vanilla's composer, kept independently of <see cref="Composer"/> for the screen's life (disposed while the card shows; composed
+        /// again by <see cref="ShowVanilla"/>).
+        /// </summary>
         public GuiComposer Vanilla { get; }
 
         /// <summary>The card's composer while it shows, else null.</summary>
         public GuiComposer? Composer { get; set; }
+
+        /// <summary>A card being built (registered under <see cref="Code"/> by Create, not yet composed); null outside a build.</summary>
+        public GuiComposer? Building { get; set; }
 
         public MessageKey Key { get; set; }
     }

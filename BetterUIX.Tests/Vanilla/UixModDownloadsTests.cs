@@ -405,3 +405,55 @@ public class UixVanillaUiConfigModDownloadsKeyTests
         Assert.Equal(Array.IndexOf(keys, predecessor) + 1, at);
     }
 }
+
+/// <summary>
+/// <see cref="UixModDownloadsForwarding"/>: elements retired by the last <see cref="UixModDownloadsForwarding.RetiredGenerations"/>
+/// builds (the current one included) stay forwarded; older ones are dropped.
+/// </summary>
+public class UixModDownloadsForwardingTests
+{
+    [Fact]
+    public void RetiredGenerations_IsThree() => Assert.Equal(3, UixModDownloadsForwarding.RetiredGenerations);
+
+    [Theory]
+    [InlineData(5, 5, true)]
+    [InlineData(4, 5, true)]
+    [InlineData(3, 5, true)]
+    [InlineData(2, 5, false)]
+    [InlineData(0, 5, false)]
+    [InlineData(0, 0, true)]
+    [InlineData(0, 1, true)]
+    [InlineData(0, 2, true)]
+    [InlineData(0, 3, false)]
+    [InlineData(97, 100, false)]
+    [InlineData(98, 100, true)]
+    public void Keep(int retiredAt, int current, bool expected) =>
+        Assert.Equal(expected, UixModDownloadsForwarding.Keep(retiredAt, current));
+
+    [Fact]
+    public void Keep_Boundary_FollowsRetiredGenerations()
+    {
+        const int current = 10;
+        Assert.True(UixModDownloadsForwarding.Keep(current - UixModDownloadsForwarding.RetiredGenerations + 1, current));
+        Assert.False(UixModDownloadsForwarding.Keep(current - UixModDownloadsForwarding.RetiredGenerations, current));
+    }
+
+    [Fact]
+    public void Keep_SlidingWindow_NeverHoldsMoreThanRetiredGenerations()
+    {
+        for (int current = 0; current <= 12; current++)
+        {
+            int kept = 0;
+            for (int retiredAt = 0; retiredAt <= current; retiredAt++)
+            {
+                if (UixModDownloadsForwarding.Keep(retiredAt, current))
+                {
+                    kept++;
+                    // The kept builds are the newest ones: everything newer than a kept build is kept too.
+                    Assert.True(retiredAt == current || UixModDownloadsForwarding.Keep(retiredAt + 1, current));
+                }
+            }
+            Assert.Equal(Math.Min(current + 1, UixModDownloadsForwarding.RetiredGenerations), kept);
+        }
+    }
+}

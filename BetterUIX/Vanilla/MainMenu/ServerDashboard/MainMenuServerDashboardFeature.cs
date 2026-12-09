@@ -35,6 +35,9 @@ namespace BetterUIX.Vanilla.MainMenu.ServerDashboard;
 /// <item>Marked <c>GuiElementTextButton.ComposeElements</c> POSTFIX: vanilla's normal / hover / pressed / disabled textures re-baked in
 /// the <c>button.*</c> look (the disabled one opaque over the frame colour, so vanilla's draw order shows the class's Disabled state);
 /// bounds, input, sounds and Enabled stay vanilla's.</item>
+/// <item>FINALIZERS on <c>GuiScreen</c>'s render and input methods (crash containment, <see cref="MainMenuScreenGuard.Contain"/>): while a
+/// decorated composer shows, an exception that passed through BetterUIX code (the close X, its tooltip) switches the feature off, takes
+/// the close X out and recomposes the composer in vanilla's look; vanilla's own exceptions pass through unchanged.</item>
 /// </list>
 /// Not restyled (vanilla look kept): static and rich text, the yellow notice overlay, text inputs, the text area, dropdowns, switches,
 /// the copy icon buttons, hover texts and the (unreachable) log screen's inset / scrollbar. Any exception logs once
@@ -75,12 +78,15 @@ internal static class MainMenuServerDashboardFeature
             new[] { typeof(Context), typeof(ImageSurface) });
         MethodInfo? button = AccessTools.DeclaredMethod(typeof(GuiElementTextButton), nameof(GuiElement.ComposeElements),
             new[] { typeof(Context), typeof(ImageSurface) });
+        MethodInfo? render = MainMenuScreenGuard.ScreenRenderMethod();
+        MethodInfo[]? input = MainMenuScreenGuard.ScreenInputMethods();
 
         string? missing = screenBase is null || screenBase.ReturnType != typeof(GuiComposer) ? "GuiScreenServerDashboard.screenBase(bool)"
             : current?.FieldType != typeof(string) ? "GuiScreenServerDashboard.currentScreen"
             : compose is null ? "GuiComposer.Compose(bool)"
             : frame is null ? "GuiElementDialogBackground.ComposeElements"
             : button is null ? "GuiElementTextButton.ComposeElements"
+            : render is null || input is null ? "GuiScreen's render / input methods"
             : !ResolveFields(out string? field) ? field
             : null;
         if (missing is not null)
@@ -101,6 +107,12 @@ internal static class MainMenuServerDashboardFeature
             patched.Add(frame!);
             harmony.Patch(button, postfix: new HarmonyMethod(typeof(MainMenuServerDashboardFeature), nameof(ButtonPostfix)));
             patched.Add(button!);
+            // The dashboard renders and takes input through GuiScreen's own methods (it overrides neither in 1.22.7).
+            foreach (MethodInfo method in input!.Prepend(render!))
+            {
+                harmony.Patch(method, finalizer: new HarmonyMethod(typeof(MainMenuServerDashboardFeature), nameof(GuardFinalizer)));
+                patched.Add(method);
+            }
         }
         catch
         {
@@ -248,30 +260,66 @@ internal static class MainMenuServerDashboardFeature
         composer.AddUixTooltipForLast(MainMenuUi.Text("betteruix:controls-modal-close", "Close"));
     }
 
-    /// <summary>After a failure while decorating: takes a half-added close X out again. Never throws.</summary>
+    /// <summary>
+    /// After a failure: takes the close X (and its tooltip) out of the composer again, half-added or composed; a composed composer's
+    /// removed elements are disposed (their textures). Never throws.
+    /// </summary>
     private static void RemoveClose(GuiComposer composer)
     {
         try
         {
-            if (composer.Composed || staticElements is null || interactiveElements is null
-                || composer.GetElement(UixServerDashboardStyles.CloseKey) is not { } close)
+            if (staticElements is null || interactiveElements is null || composer.GetElement(UixServerDashboardStyles.CloseKey) is not { } close)
             {
                 return;
             }
             Dictionary<string, GuiElement> interactive = interactiveElements(composer);
             Dictionary<string, GuiElement> statics = staticElements(composer);
-            // The close and the tooltip that targets it (added right after it).
+            // The close and the tooltip that targets it (added right after it; vanilla's dashboard adds no tooltips of ours).
+            var removed = new List<GuiElement>();
             foreach (string key in interactive.Where(kv => ReferenceEquals(kv.Value, close) || kv.Value is UixTooltip).Select(kv => kv.Key).ToList())
             {
+                removed.Add(interactive[key]);
                 interactive.Remove(key);
                 statics.Remove(key);
             }
             close.Bounds.ParentBounds?.ChildBounds.Remove(close.Bounds);
+            if (composer.Composed)
+            {
+                foreach (GuiElement element in removed)
+                {
+                    element.Dispose();
+                }
+            }
         }
         catch (Exception ex)
         {
             MainMenuHost.Logger.Warning("[BetterUIX] {0}: removing the close button after the failure failed: {1}", Name, ex.Message);
         }
+    }
+
+    // ---------- crash containment ----------
+
+    /// <summary>
+    /// Render / input crash containment while a decorated dashboard composer shows (<see cref="MainMenuScreenGuard.Contain"/>): an
+    /// exception that passed through BetterUIX code (our close X, its tooltip, our compose patches) switches the feature off, takes the
+    /// close X out and recomposes the composer, so vanilla paints its frame and buttons again; anything else passes through unchanged.
+    /// </summary>
+    private static Exception? GuardFinalizer(GuiScreen __instance, Exception? __exception)
+    {
+        if (__exception is null || Failed || __instance is not GuiScreenServerDashboard || __instance.ElementComposer is not { } composer
+            || !builds.TryGetValue(composer, out _))
+        {
+            return __exception;
+        }
+        return MainMenuScreenGuard.Contain(Name, __exception, () =>
+        {
+            Fail("drawing or handling input on the dashboard", __exception);
+            RemoveClose(composer);
+            if (composer.Composed)
+            {
+                composer.ReCompose();
+            }
+        });
     }
 
     // ---------- frame ----------
