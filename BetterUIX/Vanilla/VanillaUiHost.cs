@@ -304,6 +304,18 @@ internal sealed class VanillaUiHost : IDisposable
         {
             host.TryPatchMany(LegacySliderPatch.Name, LegacySliderPatch.Apply);
         }
+        if (config.RestyleDropDowns)
+        {
+            host.TryPatchMany(LegacyDropDownPatch.Name, LegacyDropDownPatch.Apply);
+        }
+        if (config.RestyleToggleButtons)
+        {
+            host.TryPatchMany(LegacyToggleButtonPatch.Name, LegacyToggleButtonPatch.Apply);
+        }
+        if (config.RestyleTextInputs)
+        {
+            host.TryPatchMany(LegacyTextInputPatch.Name, LegacyTextInputPatch.Apply);
+        }
 
         // Per-HUD replacements (batch 2 HUD).
         if (config.ReplaceIngameError)
@@ -401,6 +413,10 @@ internal sealed class VanillaUiHost : IDisposable
         BossBarLabelPatch.Reset();
         LegacyTextButtonPatch.Reset();
         LegacySliderPatch.Reset();
+        LegacyDropDownPatch.Reset();
+        LegacyToggleButtonPatch.Reset();
+        LegacyTextInputPatch.Reset();
+        LegacyFormRestyle.Reset();
         IngameErrorPatch.Reset();
         IngameDiscoveryPatch.Reset();
         TutorialHudPatch.Reset();

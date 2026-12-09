@@ -566,6 +566,39 @@ function devToolTabs() {
   return `<div class="uix-iface-legacy-host" style="width:${DEV_TOOL_TABS_WIDTH}px;height:${height}px"><div class="uix-iface-legacy-bg uix-iface-devtool-tabs" role="tablist" data-uix-style="card" style="right:0;top:0;padding:${T.panelPadding}px;gap:${T.tabSpacing}px">${tabs}</div></div>`;
 }
 
+// TODO-0208 form elements (RestyleDropDowns / RestyleToggleButtons / RestyleTextInputs): same samples and sizes as the showcase's
+// InterfacesView.ComposeLegacyFormElements; the looks are the UixDropDown / UixToggleButton / UixNumberEditor ones (vDropDown, vToggle, numberEditor).
+const LEGACY_FIELD = { width: 160, height: 30, toggleWidth: 90, textAreaHeight: 60 };
+const LEGACY_DROP_OPTIONS = ['Granite', 'Andesite', 'Basalt', 'Peridotite'].map((n) => [n, n]);
+
+/** The restyled vanilla dropdowns, toggle / icon buttons and text fields (tier B, TODO-0208). */
+function legacyFormItems() {
+  const F = LEGACY_FIELD;
+  const gap = LEGACY_SWITCH_GAP;
+  const host = (w, h, inner) => `<div class="uix-iface-legacy-host" style="width:${w}px;height:${h}px">${inner}</div>`;
+  const field = (x, w, h) => ({ x, y: 0, w, h });
+  const drops = host(2 * F.width + gap, F.height,
+    vDropDown(field(0, F.width, F.height), LEGACY_DROP_OPTIONS, 'Andesite', { name: 'Vanilla dropdown' })
+    + vDropDown(field(F.width + gap, F.width, F.height), LEGACY_DROP_OPTIONS, ['Granite'], { name: 'Vanilla multi-select dropdown', multi: true }));
+  const tx = (i) => i * (F.toggleWidth + gap);
+  const toggles = host(3 * F.toggleWidth + F.height + 3 * gap, F.height,
+    vToggle(field(tx(0), F.toggleWidth, F.height), { label: 'Snap', name: 'Vanilla toggle button: Snap' })
+    + vToggle(field(tx(1), F.toggleWidth, F.height), { label: 'Apply', toggleable: false, name: 'Vanilla toggle button: Apply (momentary)' })
+    + vToggle(field(tx(2), F.height, F.height), { glyph: 'plus', toggleable: false, name: 'Vanilla icon button: plus' })
+    + vToggle(field(tx(2) + F.height + gap, F.toggleWidth, F.height), { label: 'Locked', pressed: true, name: 'Locked (disabled)' })
+      .replace('<button type="button"', '<button type="button" disabled'));
+  const input = (x, attrs) => `<input class="uix-input" data-uix-style="input" style="${px(field(x, F.width, F.height))};position:absolute" ${attrs}>`;
+  const fields = host(3 * F.width + 2 * gap, F.height,
+    input(0, 'aria-label="Vanilla text input" placeholder="Waypoint name"')
+    + numberEditor(field(F.width + gap, F.width, F.height), 42, 'Vanilla number input')
+    + input(2 * (F.width + gap), 'aria-label="Vanilla text input (disabled)" value="Read only" disabled'));
+  const areaWidth = 2 * F.width + gap;
+  const area = host(areaWidth, F.textAreaHeight, `<textarea class="uix-input uix-textarea" data-uix-style="input" aria-label="Vanilla text area"`
+    + ` style="${px(field(0, areaWidth, F.textAreaHeight))};position:absolute;min-height:0;resize:none">A vanilla text area: the field, focus ring and caret are themed.</textarea>`);
+  return item('AddDropDown, AddMultiSelectDropDown', drops) + item('AddToggleButton, AddIconButton', toggles)
+    + item('AddTextInput, AddNumberInput (+ disabled)', fields) + item('AddTextArea', area);
+}
+
 /** A restyled vanilla scrollbar (UixLegacyScrollbarLayout at hover 0 and 1; the CSS switches on :hover / dragging). */
 function legacyScrollbar(r, compact, visible, total, name) {
   const inner = { x: 0, y: 0, w: r.w, h: r.h };
@@ -612,7 +645,7 @@ function legacyElements(theme) {
   const pitch = VANILLA_SLOT.size + VANILLA_SLOT.padding;
   const slots = LEGACY_SLOT_COLORS.map((hex, i) => `<div class="uix-iface-legacy-slot" style="left:${i * pitch}px;width:${VANILLA_SLOT.size}px;height:${VANILLA_SLOT.size}px;background:${I.vanillaSlotTint(theme, hex)}" title="${hex ?? 'plain slot'}"></div>`).join('');
   const grid = `<div class="uix-iface-legacy-host" style="width:${LEGACY_SLOT_COLORS.length * pitch - VANILLA_SLOT.padding}px;height:${VANILLA_SLOT.size}px">${slots}</div>`;
-  return `<div class="uix-iface-row">${item('AddShadedDialogBG', card('uix-iface-legacy-bg--shaded', 200, LEGACY_HEIGHT))}${item('AddDialogBG (no shade)', card('', 200, LEGACY_HEIGHT))}${item('AddInset 0.85 + scrollbar', withBar(LEGACY_INSET_WIDTH, 0.85, VANILLA_SCROLLBAR_WIDTH, false, 3, 'vertical'))}${item('AddInset 0.5 + compact bar', withBar(LEGACY_INSET_WIDTH, 0.5, COMPACT_SCROLLBAR_WIDTH, true, 2, 'compact'))}${item('AddSwitch (4 states)', switches)}${item('AddButton / AddSmallButton (4 states)', legacyButtons())}${item('AddSlider (plain, alarm, disabled)', legacySliders())}${item('AddItemSlotGrid, hex tints', grid)}${item('AddVerticalTabs (dev tool dialogs)', devToolTabs())}</div>`;
+  return `<div class="uix-iface-row">${item('AddShadedDialogBG', card('uix-iface-legacy-bg--shaded', 200, LEGACY_HEIGHT))}${item('AddDialogBG (no shade)', card('', 200, LEGACY_HEIGHT))}${item('AddInset 0.85 + scrollbar', withBar(LEGACY_INSET_WIDTH, 0.85, VANILLA_SCROLLBAR_WIDTH, false, 3, 'vertical'))}${item('AddInset 0.5 + compact bar', withBar(LEGACY_INSET_WIDTH, 0.5, COMPACT_SCROLLBAR_WIDTH, true, 2, 'compact'))}${item('AddSwitch (4 states)', switches)}${item('AddButton / AddSmallButton (4 states)', legacyButtons())}${item('AddSlider (plain, alarm, disabled)', legacySliders())}${legacyFormItems()}${item('AddItemSlotGrid, hex tints', grid)}${item('AddVerticalTabs (dev tool dialogs)', devToolTabs())}</div>`;
 }
 
 // ---------- HUD (batch 2) ----------
@@ -2453,7 +2486,7 @@ export default {
       + section('World map (UixWorldMapSizing / UixMapSidebarLayout)', 'Layer sidebar inside the map: click rows to toggle, the header to collapse; Prospecting shows the ore filter.',
         `<div class="uix-iface-row">${worldMap(fonts, theme)}</div>`)
       + section('Hotbar (UixHotbarStyles / UixHotbarLayout)', `Themed panel, offhand, skill-item gap, 10 slots, slot ${HOTBAR_ACTIVE + 1} active (backpack slots omitted); ${SLOT_GRID.pitch}px pitch.`, hotbar())
-      + section('Restyled vanilla elements (global restyle, tier B)', `In game these are REAL vanilla elements (AddShadedDialogBG / AddDialogBG, AddInset, AddVerticalScrollbar, AddCompactVerticalScrollbar, AddSwitch, AddButton / AddSmallButton, AddSlider, AddItemSlotGrid) drawn by the RestyleX switches of betteruix-vanilla.json in every unconverted vanilla or mod window; a switch set to false shows vanilla's look. Shaded BG: stroke 5, alpha 0.75. Scrollbars: drag or hover the thumb (it widens; compact ${I.LEGACY_SCROLLBAR.compactThumbWidth} → ${I.LEGACY_SCROLLBAR.compactThumbHoverWidth}px). Switches: off, on, disabled off, disabled on (click to toggle), in vanilla's ${VANILLA_SWITCH.size}px square. Text buttons (RestyleTextButtons): AddButton, AddSmallButton, SetActive(true) and disabled in the button.secondary look over vanilla's bounds, font and text placement; text-only buttons (EnumButtonStyle.None) stay vanilla. Sliders (RestyleSliders): the G13 look (slider.track, slider.fill, slider, slider.value, slider.alarm) over vanilla's mouse range. Slots: plain, mining bag, sturdy mining bag, quiver and gear colours mixed ${SLOT_STYLE.backgroundTintAmount * 100}% into the themed well.`,
+      + section('Restyled vanilla elements (global restyle, tier B)', `In game these are REAL vanilla elements (AddShadedDialogBG / AddDialogBG, AddInset, AddVerticalScrollbar, AddCompactVerticalScrollbar, AddSwitch, AddButton / AddSmallButton, AddSlider, AddDropDown, AddToggleButton / AddIconButton, AddTextInput / AddNumberInput / AddTextArea, AddItemSlotGrid) drawn by the RestyleX switches of betteruix-vanilla.json in every unconverted vanilla or mod window; a switch set to false shows vanilla's look. Shaded BG: stroke 5, alpha 0.75. Scrollbars: drag or hover the thumb (it widens; compact ${I.LEGACY_SCROLLBAR.compactThumbWidth} → ${I.LEGACY_SCROLLBAR.compactThumbHoverWidth}px). Switches: off, on, disabled off, disabled on (click to toggle), in vanilla's ${VANILLA_SWITCH.size}px square. Text buttons (RestyleTextButtons): AddButton, AddSmallButton, SetActive(true) and disabled in the button.secondary look over vanilla's bounds, font and text placement; text-only buttons (EnumButtonStyle.None) stay vanilla. Sliders (RestyleSliders): the G13 look (slider.track, slider.fill, slider, slider.value, slider.alarm) over vanilla's mouse range. Dropdowns, toggle / icon buttons and text / number inputs take the UixDropDown, UixToggleButton and UixNumberEditor looks (dropdown, toggle, toggle.on, input, input.stepper; TODO-0208). Slots: plain, mining bag, sturdy mining bag, quiver and gear colours mixed ${SLOT_STYLE.backgroundTintAmount * 100}% into the themed well.`,
         legacyElements(theme))
       + section('HUD (batch 2: global restyle + HUD replacements)', `In game these are REAL vanilla HUD elements drawn through RestyleStatbars / RestyleGameOverlays / RestyleKeyHints / RestyleItemTooltips (UixStatbar is the themed bar for converted windows), and the in-game error / discovery HUDs replaced by ReplaceIngameError / ReplaceIngameDiscovery. Bars keep vanilla bounds: ticks every line interval (max ${I.HUD_STATBAR.maxTicks}), the health bar flashes every ${HUD_REARM_MS / 1000} s with a previous-value ghost, oxygen shows a future value, satiety fills right to left (with the stacked nutrition strip flush under it: ShowNutritionBar, one nutrition.* class per food category), the blue bar keeps a mod's own colour (hover for the value). Key chips keep vanilla's exact advance; help lines get a pill. The error toast hides after ${I.INGAME_ERROR.visibleMs / 1000} s (vanilla) and fades over the last ${I.INGAME_ERROR.fadeMs} ms; the discovery text box is re-centred (fixed x ${I.discoveryCenteredX()}).`,
         hudElements(theme))

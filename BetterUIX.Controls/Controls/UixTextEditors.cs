@@ -11,9 +11,10 @@ namespace BetterUIX.Controls.Controls;
 
 /// <summary>
 /// Shared caret drawing for the Uix editors: a thin text-coloured bar drawn with the SDF renderer,
-/// blinking 530 ms on / 530 ms off and restarting (visible) whenever the caret moves.
+/// blinking 530 ms on / 530 ms off and restarting (visible) whenever the caret moves. Public for the global text input restyle
+/// (tier B, <c>RestyleTextInputs</c>), which draws the same caret over vanilla text fields.
 /// </summary>
-internal sealed class UixCaret
+public sealed class UixCaret
 {
     private const float HalfPeriod = 0.53f;
 

@@ -269,6 +269,34 @@ public class UixListMenu : GuiElementListMenu
     /// <summary>Whether the list allows several selected rows.</summary>
     public bool IsMultiSelect => multiSelect;
 
+    private static readonly MethodInfo? DropDownDidSelect =
+        typeof(GuiElementDropDown).GetMethod("didSelect", BindingFlags.Instance | BindingFlags.NonPublic, null, new[] { typeof(string), typeof(bool) }, null);
+
+    /// <summary>
+    /// Replaces the plain vanilla list of a vanilla <paramref name="dropDown"/> with a themed list wired to the dropdown's own private selection
+    /// callback (what <see cref="UixDropDown"/> does in its constructor), for the global dropdown restyle (tier B, <c>RestyleDropDowns</c>).
+    /// Call right after the dropdown's constructor, with its arguments. Does nothing and returns false when the list is not exactly a
+    /// <see cref="GuiElementListMenu"/> (already themed, or a mod's own list) or vanilla's callback is missing.
+    /// </summary>
+    public static bool TryInstall(GuiElementDropDown dropDown, ICoreClientAPI capi, string[] values, string[] names, int selectedIndex, CairoFont font,
+        bool multiSelect)
+    {
+        ArgumentNullException.ThrowIfNull(dropDown);
+        ArgumentNullException.ThrowIfNull(capi);
+        GuiElementListMenu? vanilla = dropDown.listMenu;
+        if (DropDownDidSelect is null || vanilla is null || vanilla.GetType() != typeof(GuiElementListMenu))
+        {
+            return false;
+        }
+        var didSelect = (SelectionChangedDelegate)Delegate.CreateDelegate(typeof(SelectionChangedDelegate), dropDown, DropDownDidSelect);
+        dropDown.listMenu = new UixListMenu(capi, values, names, selectedIndex, didSelect, vanilla.Bounds, font, multiSelect)
+        {
+            HoveredIndex = vanilla.HoveredIndex,
+        };
+        vanilla.Dispose();
+        return true;
+    }
+
     /// <summary>Closes the open list (vanilla's own Close is internal).</summary>
     public void CloseMenu() => expanded = false;
 

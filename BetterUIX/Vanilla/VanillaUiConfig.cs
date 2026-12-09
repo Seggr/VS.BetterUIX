@@ -60,11 +60,13 @@ internal static class VanillaUiConfig
             logger.Notification("[BetterUIX] Vanilla UI global restyle: scrollbars={0}, slot tints={1}, insets={2}, switches={3}, "
                 + "dialog backgrounds={4}, game overlays={5}, stat bars={6}, item tooltips={7}, key hints={8}, "
                 + "hide vanilla focus overlay={9}, block info HUD={10}, tutorial HUD={11}, boss bar label={12}, dev tool dialogs={13}, "
-                + "text buttons={14}, sliders={15}; HUD: in-game error={16}, discovery={17}; modder API: mod toasts={18}",
+                + "text buttons={14}, sliders={15}, dropdowns={16}, toggle buttons={17}, text inputs={18}; HUD: in-game error={19}, "
+                + "discovery={20}; modder API: mod toasts={21}",
                 c.RestyleScrollbars, c.RestyleSlotTints, c.RestyleInsets, c.RestyleSwitches, c.RestyleDialogBackgrounds,
                 c.RestyleGameOverlays, c.RestyleStatbars, c.RestyleItemTooltips, c.RestyleKeyHints, c.HideVanillaFocusOverlay,
                 c.RestyleBlockInfoHud, c.RestyleTutorialHud, c.RestyleBossBarLabel, c.RestyleDevToolDialogs, c.RestyleTextButtons,
-                c.RestyleSliders, c.ReplaceIngameError, c.ReplaceIngameDiscovery, c.AllowModToasts);
+                c.RestyleSliders, c.RestyleDropDowns, c.RestyleToggleButtons, c.RestyleTextInputs, c.ReplaceIngameError,
+                c.ReplaceIngameDiscovery, c.AllowModToasts);
             return c;
         }
         catch (Exception ex)
