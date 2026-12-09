@@ -77,6 +77,9 @@ internal static class MainMenuHost
         // Vanilla's message screen (GuiScreenMessage) as a themed card on top of the home layer.
         new(MainMenuMessageFeature.Name, UixVanillaUiConfigJson.ReplaceMainMenuMessageKey, c => c.ReplaceMainMenuMessage,
             MainMenuMessageFeature.Apply, MainMenuMessageFeature.Reset),
+        // Run 2: vanilla's mod download screen (server mods, dependencies, install links) as themed cards over the home layer.
+        new(ModDownloads.MainMenuModDownloadsFeature.Name, UixVanillaUiConfigJson.ReplaceMainMenuModDownloadsKey,
+            c => c.ReplaceMainMenuModDownloads, ModDownloads.MainMenuModDownloadsFeature.Apply, ModDownloads.MainMenuModDownloadsFeature.Reset),
         new(LoginScreensFeature.Name, UixVanillaUiConfigJson.ReplaceMainMenuLoginUpdateKey, c => c.ReplaceMainMenuLoginUpdate,
             LoginScreensFeature.Apply, LoginScreensFeature.Reset),
         // The Vintagehosting server dashboard repainted in place (frame, text buttons, close X).

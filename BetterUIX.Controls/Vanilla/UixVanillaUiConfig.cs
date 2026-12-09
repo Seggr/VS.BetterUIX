@@ -247,6 +247,14 @@ public sealed record UixVanillaUiConfig
     public bool ReplaceMainMenuMessage { get; init; } = true;
 
     /// <summary>
+    /// Main menu run 2 (window inventory TODO-0309): vanilla's mod download screen (<c>GuiScreenDownloadMods</c>: the mods a server
+    /// needs, missing dependencies, a <c>vintagestorymodinstall://</c> link) as a themed card over the home layer: the disclaimer
+    /// card, then one row per mod with its status and a progress bar, and vanilla's buttons (every handler, download and join stays
+    /// vanilla's). Part of <see cref="ReplaceMainMenu"/> (no effect without it). False: vanilla's screen.
+    /// </summary>
+    public bool ReplaceMainMenuModDownloads { get; init; } = true;
+
+    /// <summary>
     /// Main menu account screens: vanilla's login form (GuiScreenLogin: e-mail, password, TOTP code, Forgot Password?, Login, Quit,
     /// status) and the game update download (GuiScreenGetUpdate) recomposed as a themed modal card over the menu background. Vanilla's
     /// composer codes, element keys, inputs, handlers and credential handling stay; only the look changes. A login screen the game
@@ -474,6 +482,7 @@ public sealed record UixVanillaUiConfig
             && QuickReturnHome == other.QuickReturnHome
             && ShowHomeLayerBehindScreens == other.ShowHomeLayerBehindScreens
             && ReplaceMainMenuMessage == other.ReplaceMainMenuMessage
+            && ReplaceMainMenuModDownloads == other.ReplaceMainMenuModDownloads
             && ReplaceMainMenuLoginUpdate == other.ReplaceMainMenuLoginUpdate
             && ReplaceMainMenuServerDashboard == other.ReplaceMainMenuServerDashboard
             && RestyleMainMenuDevLog == other.RestyleMainMenuDevLog
@@ -545,6 +554,7 @@ public sealed record UixVanillaUiConfig
         hash.Add(QuickReturnHome);
         hash.Add(ShowHomeLayerBehindScreens);
         hash.Add(ReplaceMainMenuMessage);
+        hash.Add(ReplaceMainMenuModDownloads);
         hash.Add(ReplaceMainMenuLoginUpdate);
         hash.Add(ReplaceMainMenuServerDashboard);
         hash.Add(RestyleMainMenuDevLog);
@@ -683,6 +693,7 @@ public static class UixVanillaUiConfigJson
     public const string QuickReturnHomeKey = nameof(UixVanillaUiConfig.QuickReturnHome);
     public const string ShowHomeLayerBehindScreensKey = nameof(UixVanillaUiConfig.ShowHomeLayerBehindScreens);
     public const string ReplaceMainMenuMessageKey = nameof(UixVanillaUiConfig.ReplaceMainMenuMessage);
+    public const string ReplaceMainMenuModDownloadsKey = nameof(UixVanillaUiConfig.ReplaceMainMenuModDownloads);
     public const string ReplaceMainMenuLoginUpdateKey = nameof(UixVanillaUiConfig.ReplaceMainMenuLoginUpdate);
     public const string ReplaceMainMenuServerDashboardKey = nameof(UixVanillaUiConfig.ReplaceMainMenuServerDashboard);
     public const string RestyleMainMenuDevLogKey = nameof(UixVanillaUiConfig.RestyleMainMenuDevLog);
@@ -723,8 +734,8 @@ public static class UixVanillaUiConfigJson
         ReplaceJsonDialogsKey, ShowNutritionBarKey, MergeEnvironmentPanelKey, ReplaceMainMenuKey, ReplaceMainMenuWorldsKey,
         ReplaceMainMenuSettingsKey, RestyleBetterModsScreenKey, RestyleLoadingScreensKey, RestylePauseMenuKey,
         CustomizePlaystyleAsDialogKey, ShowMovieCreditsKey, ReplaceMainMenuWorldEditKey, QuickReturnHomeKey,
-        ShowHomeLayerBehindScreensKey, ReplaceMainMenuMessageKey, ReplaceMainMenuLoginUpdateKey, ReplaceMainMenuServerDashboardKey,
-        RestyleMainMenuDevLogKey,
+        ShowHomeLayerBehindScreensKey, ReplaceMainMenuMessageKey, ReplaceMainMenuModDownloadsKey, ReplaceMainMenuLoginUpdateKey,
+        ReplaceMainMenuServerDashboardKey, RestyleMainMenuDevLogKey,
     };
 
     /// <summary>
@@ -974,6 +985,7 @@ public static class UixVanillaUiConfigJson
                 QuickReturnHome = Read(QuickReturnHomeKey, defaults.QuickReturnHome),
                 ShowHomeLayerBehindScreens = Read(ShowHomeLayerBehindScreensKey, defaults.ShowHomeLayerBehindScreens),
                 ReplaceMainMenuMessage = Read(ReplaceMainMenuMessageKey, defaults.ReplaceMainMenuMessage),
+                ReplaceMainMenuModDownloads = Read(ReplaceMainMenuModDownloadsKey, defaults.ReplaceMainMenuModDownloads),
                 ReplaceMainMenuLoginUpdate = Read(ReplaceMainMenuLoginUpdateKey, defaults.ReplaceMainMenuLoginUpdate),
                 ReplaceMainMenuServerDashboard = Read(ReplaceMainMenuServerDashboardKey, defaults.ReplaceMainMenuServerDashboard),
                 RestyleMainMenuDevLog = Read(RestyleMainMenuDevLogKey, defaults.RestyleMainMenuDevLog),
@@ -1073,6 +1085,7 @@ public static class UixVanillaUiConfigJson
             [QuickReturnHomeKey] = config.QuickReturnHome,
             [ShowHomeLayerBehindScreensKey] = config.ShowHomeLayerBehindScreens,
             [ReplaceMainMenuMessageKey] = config.ReplaceMainMenuMessage,
+            [ReplaceMainMenuModDownloadsKey] = config.ReplaceMainMenuModDownloads,
             [ReplaceMainMenuLoginUpdateKey] = config.ReplaceMainMenuLoginUpdate,
             [ReplaceMainMenuServerDashboardKey] = config.ReplaceMainMenuServerDashboard,
             [RestyleMainMenuDevLogKey] = config.RestyleMainMenuDevLog,
