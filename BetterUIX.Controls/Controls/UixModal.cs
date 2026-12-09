@@ -78,7 +78,15 @@ public sealed class UixModalOptions
 /// </summary>
 public static class UixModalLayout
 {
+    /// <summary>Width preset S (App. A D17): short confirmations and messages.</summary>
+    public const float SmallWidth = 360f;
+
+    /// <summary>Width preset M (App. A D17), the default: forms and longer questions.</summary>
     public const float DefaultWidth = 480f;
+
+    /// <summary>Width preset L (App. A D17): wide content (tables, previews).</summary>
+    public const float LargeWidth = 640f;
+
     public const float TitlePaddingY = 12f;
     public const float TitlePaddingLeft = 20f;
     public const float TitlePaddingRight = 12f;
@@ -88,7 +96,7 @@ public static class UixModalLayout
     public const float BodyPadding = 20f;
     public const float FooterGap = 8f;
 
-    /// <summary>The modal keeps this far from the screen's left and right edges (max-width: 100% - 32px).</summary>
+    /// <summary>The modal keeps this far from every screen edge (max-width / max-height: 100% - 32px, App. A D17).</summary>
     public const float ScreenMargin = 16f;
 
     /// <summary>Title bar height (divider included) for a title line of <paramref name="titleLine"/>.</summary>
@@ -98,6 +106,13 @@ public static class UixModalLayout
     /// <summary>The modal width for a request on a screen of <paramref name="screenWidth"/>.</summary>
     public static float Width(float requested, float screenWidth)
         => Math.Max(0f, Math.Min(requested, screenWidth - 2f * ScreenMargin));
+
+    /// <summary>
+    /// The modal height for content of <paramref name="requested"/> on a screen of <paramref name="screenHeight"/>: at most the screen
+    /// minus <see cref="ScreenMargin"/> top and bottom (App. A D17), never negative. The body scrolls or clips above the clamp.
+    /// </summary>
+    public static float ClampHeight(float requested, float screenHeight)
+        => Math.Max(0f, Math.Min(requested, screenHeight - 2f * ScreenMargin));
 
     /// <summary>Footer height: the buttons plus the bottom padding (0 without actions).</summary>
     public static float FooterHeight(float buttonHeight, bool hasActions) => hasActions ? buttonHeight + BodyPadding : 0f;

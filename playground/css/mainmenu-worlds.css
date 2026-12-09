@@ -166,14 +166,18 @@
   border-radius: 0 0 var(--uix-radius-lg) var(--uix-radius-lg);
 }
 .uix-wd-modal {
-  box-sizing: border-box; display: flex; flex-direction: column; max-width: calc(100% - 24px);
+  box-sizing: border-box; display: flex; flex-direction: column; max-width: calc(100% - 32px); max-height: calc(100% - 32px); overflow: auto;
   border-radius: var(--uix-radius-lg); border: 1px solid var(--uix-card-border);
   background: linear-gradient(180deg, var(--uix-card-from), var(--uix-card-to)) border-box; box-shadow: var(--uix-elevation-4);
 }
 .uix-wd-modal__title { display: flex; align-items: center; gap: 8px; font-family: var(--uix-font-heading); font-weight: var(--uix-weight-heading); font-size: var(--uix-text-lg); }
 .uix-wd-modal__text { margin: 0; line-height: var(--uix-line-height); }
-.uix-wd-modal__buttons { display: flex; gap: var(--uix-space-2); margin-top: var(--uix-space-2); }
+.uix-wd-modal__buttons { display: flex; flex: none; gap: var(--uix-space-2); margin-top: var(--uix-space-2); }
 .uix-wd-modal__spacer { flex: 1; }
+/* SP-05: a footer that does not fit one row stacks full width, primary on top, the left (cancel / back) button last (C# Footer). */
+.uix-wd-modal__buttons.is-stacked { flex-direction: column-reverse; }
+.uix-wd-modal__buttons.is-stacked > .uix-btn { width: 100%; justify-content: center; }
+.uix-wd-modal__buttons.is-stacked > .uix-wd-modal__spacer { display: none; }
 .uix-wd-form__row { display: grid; align-items: center; gap: var(--uix-space-3); }
 .uix-wd-form__host { display: flex; gap: var(--uix-space-2); min-width: 0; }
 .uix-wd-form__host .uix-input { flex: 1; min-width: 0; }

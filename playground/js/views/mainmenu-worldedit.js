@@ -793,6 +793,7 @@ function afterRender(id) {
   const st = instances.get(id);
   const win = document.querySelector(`[data-we="${id}"]`);
   if (!st || !win) return;
+  W.stackModalButtons(win.querySelector('.uix-we-modal__buttons'));
   if (st.scroll != null) {
     const sc = win.querySelector('[data-we-scroll]');
     const apply = () => {

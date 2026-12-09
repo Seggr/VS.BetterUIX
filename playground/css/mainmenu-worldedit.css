@@ -197,7 +197,7 @@
   border-radius: 0 0 var(--uix-radius-lg) var(--uix-radius-lg);
 }
 .uix-we-modal {
-  box-sizing: border-box; display: flex; flex-direction: column; max-width: calc(100% - 24px); max-height: calc(100% - 24px); overflow: auto;
+  box-sizing: border-box; display: flex; flex-direction: column; max-width: calc(100% - 32px); max-height: calc(100% - 32px); overflow: auto;
   border-radius: var(--uix-radius-lg); border: 1px solid var(--uix-card-border);
   background: linear-gradient(180deg, var(--uix-card-from), var(--uix-card-to)) border-box; box-shadow: var(--uix-elevation-4);
 }
@@ -206,8 +206,12 @@
 .uix-we-modal__note { margin: 0; color: var(--uix-color-text-muted); font-size: var(--uix-text-xs); line-height: 1.4; overflow-wrap: anywhere; }
 .uix-we-modal__row { display: grid; align-items: center; gap: var(--uix-space-3); }
 .uix-we-modal__row .uix-input { width: 100%; box-sizing: border-box; }
-.uix-we-modal__buttons { display: flex; gap: var(--uix-space-2); margin-top: var(--uix-space-2); }
+.uix-we-modal__buttons { display: flex; flex: none; gap: var(--uix-space-2); margin-top: var(--uix-space-2); }
 .uix-we-modal__spacer { flex: 1; }
+/* SP-05: a footer that does not fit one row stacks full width, primary on top, the left (cancel) button last (C# Footer). */
+.uix-we-modal__buttons.is-stacked { flex-direction: column-reverse; }
+.uix-we-modal__buttons.is-stacked > .uix-btn { width: 100%; justify-content: center; }
+.uix-we-modal__buttons.is-stacked > .uix-we-modal__spacer { display: none; }
 
 /* Create New World as built: fixed form rows + vanilla's label row; BetterMods' Save / Delete playstyle buttons on that row's right end
    (decision 8: where BetterMods puts them; in game they are BetterMods' own small vanilla buttons, so a neutral look here). */

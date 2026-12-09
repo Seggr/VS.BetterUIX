@@ -356,7 +356,10 @@ internal abstract class WorldEditView
         float h = WindowRect.Height;
         float pad = UixWorldsModalLayout.Padding;
         float gap = UixWorldsModalLayout.RowGap;
-        float cardW = Math.Min(m.Wide ? UixWorldsModalLayout.FormWidth : UixWorldsModalLayout.ConfirmWidth, w - 24f);
+        float titleBarH = UixDialogShellLayout.TitleBarHeight;
+        var scrim = new UixRect(0f, titleBarH, w, Math.Max(0f, h - titleBarH));
+        // D17 presets (SP-05): wide questions M, confirmations S; clamped to the scrim minus the modal margin on both axes.
+        float cardW = UixModalLayout.Width(m.Wide ? UixWorldsModalLayout.FormWidth : UixWorldsModalLayout.ConfirmWidth, scrim.Width);
         float inner = cardW - 2f * pad;
         float y = WorldsModalElement.BodyTop(theme);
         var blocks = new List<WorldsModalText>();
@@ -371,30 +374,34 @@ internal abstract class WorldEditView
         }
         y += 4f;
         float bh = UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height;
-        float cardH = y + bh + pad;
-        float titleBarH = UixDialogShellLayout.TitleBarHeight;
-        var scrim = new UixRect(0f, titleBarH, w, Math.Max(0f, h - titleBarH));
-        var card = new UixRect(UixPixel.RoundHalfUp((w - cardW) / 2f), UixPixel.RoundHalfUp(Math.Max(scrim.Y + 8f, scrim.Y + (scrim.Height - cardH) / 2f)), cardW, cardH);
+        float leftW = m.Left is { } l0 ? (float)UixButton.MeasureWidth(l0.Text, l0.Icon, UixButtonSize.Md, theme) : 0f;
+        var rightWidths = new float[m.Right.Count];
+        for (int i = 0; i < m.Right.Count; i++)
+        {
+            rightWidths[i] = (float)UixButton.MeasureWidth(m.Right[i].Text, m.Right[i].Icon, UixButtonSize.Md, theme);
+        }
+        // SP-05: the footer never overlaps (one row while it fits, else full-width rows); the card is clamped to the scrim and, when
+        // clamped, keeps its footer at the bottom and clips the body above it.
+        UixWorldsModalFooter footer = UixWorldsModalLayout.Footer(cardW, leftW, rightWidths, bh);
+        UixRect card = UixWorldsModalLayout.Card(cardW, y + footer.Height + pad, scrim);
+        float buttonsY = card.Height - pad - footer.Height;
 
         GuiComposer c = ScreenManager.GuiComposers.Create(ComposerName + "-modal", ElementBounds.Fixed(WindowRect.X, WindowRect.Y, w, h));
-        c.AddInteractiveElement(new WorldsModalElement(Api, ElementBounds.Fixed(0, 0, w, h), scrim, card, m.Title, m.Glyph, blocks), "modal");
+        c.AddInteractiveElement(new WorldsModalElement(Api, ElementBounds.Fixed(0, 0, w, h), scrim, card, m.Title, m.Glyph, blocks, buttonsY), "modal");
         if (m.Left is { } left)
         {
-            float lw = (float)UixButton.MeasureWidth(left.Text, left.Icon, UixButtonSize.Md, theme);
+            UixRect lr = footer.Left;
             Action run = left.Run;
-            c.AddUixButton(left.Text, () => { Defer(run); return true; }, ElementBounds.Fixed(card.X + pad, card.Y + y, lw, bh), left.Variant,
-                icon: left.Icon, key: "m-left");
+            c.AddUixButton(left.Text, () => { Defer(run); return true; }, ElementBounds.Fixed(card.X + lr.X, card.Y + buttonsY + lr.Y, lr.Width, lr.Height),
+                left.Variant, icon: left.Icon, key: "m-left");
         }
-        float x = card.Right - pad;
         for (int i = m.Right.Count - 1; i >= 0; i--)
         {
             WorldEditModalButton b = m.Right[i];
-            float bw = (float)UixButton.MeasureWidth(b.Text, b.Icon, UixButtonSize.Md, theme);
-            x -= bw;
+            UixRect br = footer.Right[i];
             Action run = b.Run;
-            c.AddUixButton(b.Text, () => { Defer(run); return true; }, ElementBounds.Fixed(x, card.Y + y, bw, bh), b.Variant, icon: b.Icon,
-                key: i == m.Right.Count - 1 ? "m-primary" : "m-right-" + i);
-            x -= 8f;
+            c.AddUixButton(b.Text, () => { Defer(run); return true; }, ElementBounds.Fixed(card.X + br.X, card.Y + buttonsY + br.Y, br.Width, br.Height),
+                b.Variant, icon: b.Icon, key: i == m.Right.Count - 1 ? "m-primary" : "m-right-" + i);
         }
         c.Compose(focusFirstElement: false);
         modalComposer = c;

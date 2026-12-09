@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Rendering;
 
 namespace BetterUIX.Controls.Vanilla;
@@ -412,16 +413,84 @@ public static class UixWorldsPublicLayout
     public const int LoadingRows = 6;
 }
 
-/// <summary>The modal layer (scrim + dialog card; playground <c>WORLDS_MODAL</c>): server form, direct connect, confirmations.</summary>
+/// <summary>
+/// The footer of a Worlds modal card: the left (cancel / back) button (zero width when there is none) and the right buttons (primary
+/// last), card-relative X and footer-relative Y, plus the footer's height. <paramref name="Stacked"/>: the buttons did not fit one row,
+/// so each takes a full-width row of its own (primary on top, the left button last).
+/// </summary>
+public sealed record UixWorldsModalFooter(UixRect Left, UixRect[] Right, float Height, bool Stacked);
+
+/// <summary>
+/// The modal layer (scrim + dialog card; playground <c>WORLDS_MODAL</c>): server form, direct connect, confirmations. Widths are the
+/// modal presets (App. A D17, audit SP-05): forms and wide questions M (<see cref="UixModalLayout.DefaultWidth"/>), confirmations S
+/// (<see cref="UixModalLayout.SmallWidth"/>); the card is clamped on both axes to the scrim minus <see cref="UixModalLayout.ScreenMargin"/>.
+/// </summary>
 public static class UixWorldsModalLayout
 {
-    public const float FormWidth = 460f;
-    public const float ConfirmWidth = 400f;
+    public const float FormWidth = UixModalLayout.DefaultWidth;
+    public const float ConfirmWidth = UixModalLayout.SmallWidth;
     public const float LabelWidth = 150f;
     public const float FieldHeight = 34f;
     public const float RowGap = 12f;
     public const float Padding = 20f;
     public const float CopyButtonSize = 34f;
+
+    /// <summary>
+    /// The card rect in <paramref name="area"/>'s coordinates (the scrim): width <paramref name="preferredWidth"/> and height
+    /// <paramref name="contentHeight"/>, each clamped to the area minus <see cref="UixModalLayout.ScreenMargin"/> per side
+    /// (<see cref="UixModalLayout.Width"/>, <see cref="UixModalLayout.ClampHeight"/>), centred (half-up rounded offsets). A card
+    /// shorter than its content pins its footer to the bottom and clips the body. Non-finite / negative inputs count as 0.
+    /// </summary>
+    public static UixRect Card(float preferredWidth, float contentHeight, UixRect area)
+    {
+        float aw = UixWorldsWindowLayout.Fin(area.Width);
+        float ah = UixWorldsWindowLayout.Fin(area.Height);
+        float w = UixModalLayout.Width(UixWorldsWindowLayout.Fin(preferredWidth), aw);
+        float h = UixModalLayout.ClampHeight(UixWorldsWindowLayout.Fin(contentHeight), ah);
+        return new UixRect(area.X + UixPixel.RoundHalfUp((aw - w) / 2f), area.Y + UixPixel.RoundHalfUp((ah - h) / 2f), w, h);
+    }
+
+    /// <summary>
+    /// The footer of a card <paramref name="cardWidth"/> wide: the left button (<paramref name="leftWidth"/>, 0 = none) at the left
+    /// padding and the right buttons right-aligned at the right padding, <see cref="UixModalLayout.FooterGap"/> apart, on one row of
+    /// <paramref name="buttonHeight"/> while they fit between the paddings (with at least one gap between the left button and the
+    /// right group). Otherwise every button gets a full-width row (right buttons from the primary down, then the left button), rows a
+    /// gap apart, so no button can overlap another. Non-finite / negative widths count as 0.
+    /// </summary>
+    public static UixWorldsModalFooter Footer(float cardWidth, float leftWidth, IReadOnlyList<float> rightWidths, float buttonHeight)
+    {
+        ArgumentNullException.ThrowIfNull(rightWidths);
+        float gap = UixModalLayout.FooterGap;
+        float bh = UixWorldsWindowLayout.Fin(buttonHeight);
+        float inner = Math.Max(0f, UixWorldsWindowLayout.Fin(cardWidth) - 2f * Padding);
+        float lw = UixWorldsWindowLayout.Fin(leftWidth);
+        bool hasLeft = lw > 0f;
+        int n = rightWidths.Count;
+        float rightSum = rightWidths.Sum(UixWorldsWindowLayout.Fin) + Math.Max(0, n - 1) * gap;
+        float need = rightSum + (hasLeft ? lw + (n > 0 ? gap : 0f) : 0f);
+        var right = new UixRect[n];
+        int rows = n + (hasLeft ? 1 : 0);
+        if (need <= inner)
+        {
+            float x = Padding + inner;
+            for (int i = n - 1; i >= 0; i--)
+            {
+                float w = UixWorldsWindowLayout.Fin(rightWidths[i]);
+                x -= w;
+                right[i] = new UixRect(x, 0f, w, bh);
+                x -= gap;
+            }
+            return new UixWorldsModalFooter(new UixRect(Padding, 0f, lw, hasLeft ? bh : 0f), right, rows > 0 ? bh : 0f, false);
+        }
+        float y = 0f;
+        for (int i = n - 1; i >= 0; i--)
+        {
+            right[i] = new UixRect(Padding, y, inner, bh);
+            y += bh + gap;
+        }
+        var left = new UixRect(Padding, y, hasLeft ? inner : 0f, hasLeft ? bh : 0f);
+        return new UixWorldsModalFooter(left, right, rows * bh + Math.Max(0, rows - 1) * gap, true);
+    }
 }
 
 /// <summary>The singleplayer hover text (vanilla <c>AddHoverText</c> 320 wide + BetterMods' block; playground <c>WORLDS_TOOLTIP</c>).</summary>

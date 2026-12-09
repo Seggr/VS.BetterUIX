@@ -83,10 +83,14 @@ export const WORLDS_PUBLIC = {
   loadingRows: 6,
 };
 
-/** Modal layer over the tabs and the pane (worlds.scrim + a dialog card): server form, confirmations, messages. */
+/**
+ * Modal layer over the tabs and the pane (worlds.scrim + a dialog card): server form, confirmations, messages. Widths are the modal
+ * presets (STYLE-GUIDE App. A D17, audit SP-05): forms / wide questions M 480, confirmations S 360; the card is clamped to the scrim
+ * minus 16 per side on both axes (CSS max-width / max-height), and a footer that does not fit one row stacks (is-stacked).
+ */
 export const WORLDS_MODAL = {
-  formWidth: 460,
-  confirmWidth: 400,
+  formWidth: 480,
+  confirmWidth: 360,
   labelWidth: 150,
   fieldHeight: 34,
   rowGap: 12,
@@ -243,6 +247,54 @@ export function worldsFooterLayout(footer, leftWidths, rightWidths) {
   x = footer.x + footer.w - sum(rightWidths);
   for (const w of rightWidths) { right.push(rect(x, footer.y, w, footer.h)); x += w + g; }
   return { compact, left, right };
+}
+
+/**
+ * Port of UixWorldsModalLayout.Footer (SP-05): the left button (leftWidth, 0 = none) at the left padding, the right buttons
+ * right-aligned, footer gap 8 apart, on one row while they fit the card's inner width (at least one gap between the left button and
+ * the right group); otherwise every button gets a full-width row (primary on top, the left button last). Card-relative x,
+ * footer-relative y.
+ */
+export function worldsModalFooterLayout(cardWidth, leftWidth, rightWidths, buttonHeight) {
+  const M = WORLDS_MODAL;
+  const gap = 8; // UixModalLayout.FooterGap
+  const fin = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
+  const bh = fin(buttonHeight);
+  const inner = Math.max(0, fin(cardWidth) - 2 * M.padding);
+  const lw = fin(leftWidth);
+  const hasLeft = lw > 0;
+  const n = rightWidths.length;
+  const need = rightWidths.reduce((a, w) => a + fin(w), 0) + Math.max(0, n - 1) * gap + (hasLeft ? lw + (n > 0 ? gap : 0) : 0);
+  const rows = n + (hasLeft ? 1 : 0);
+  const right = new Array(n);
+  if (need <= inner) {
+    let x = M.padding + inner;
+    for (let i = n - 1; i >= 0; i--) { const w = fin(rightWidths[i]); x -= w; right[i] = rect(x, 0, w, bh); x -= gap; }
+    return { left: rect(M.padding, 0, lw, hasLeft ? bh : 0), right, height: rows > 0 ? bh : 0, stacked: false };
+  }
+  let y = 0;
+  for (let i = n - 1; i >= 0; i--) { right[i] = rect(M.padding, y, inner, bh); y += bh + gap; }
+  return { left: rect(M.padding, y, hasLeft ? inner : 0, hasLeft ? bh : 0), right, height: rows * bh + Math.max(0, rows - 1) * gap, stacked: true };
+}
+
+/**
+ * Playground only: marks a rendered modal footer row (.uix-wd-modal__buttons / .uix-we-modal__buttons) is-stacked when its buttons
+ * do not fit one row by worldsModalFooterLayout's rule (buttons before the spacer = the left button). Measured in the row's own
+ * units, so the GUI-scale zoom cancels out.
+ */
+export function stackModalButtons(row) {
+  if (!row) return;
+  row.classList.remove('is-stacked');
+  const inner = row.clientWidth;
+  const z = inner > 0 ? row.getBoundingClientRect().width / inner : 0;
+  if (!(z > 0)) return;
+  const kids = [...row.children];
+  const spacer = kids.findIndex((k) => !k.classList.contains('uix-btn'));
+  const width = (el) => el.getBoundingClientRect().width / z;
+  const left = spacer > 0 ? kids.slice(0, spacer).filter((k) => k.classList.contains('uix-btn')) : [];
+  const right = kids.slice(spacer < 0 ? 0 : spacer + 1).filter((k) => k.classList.contains('uix-btn'));
+  const g = worldsModalFooterLayout(inner + 2 * WORLDS_MODAL.padding, left.length ? width(left[0]) : 0, right.map(width), 1);
+  row.classList.toggle('is-stacked', g.stacked);
 }
 
 /**

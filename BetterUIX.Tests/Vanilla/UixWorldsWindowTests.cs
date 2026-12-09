@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Vanilla;
 using Xunit;
@@ -584,6 +585,168 @@ public class UixWorldsWindowLayoutTests
     public void ScrollToRow_Scaled_ContentFits_AlwaysZero()
     {
         Near(0f, UixWorldsListLayout.ScrollToRow(2, 50f, 400f, 3, 1.375f));
+    }
+
+    // ---------- Modal (audit SP-05: D17 width presets, clamped card, non-overlapping footer) ----------
+
+    [Fact]
+    public void Modal_Widths_AreTheD17Presets()
+    {
+        Assert.Equal(UixModalLayout.DefaultWidth, UixWorldsModalLayout.FormWidth);
+        Assert.Equal(UixModalLayout.SmallWidth, UixWorldsModalLayout.ConfirmWidth);
+        Assert.Equal(480f, UixWorldsModalLayout.FormWidth);
+        Assert.Equal(360f, UixWorldsModalLayout.ConfirmWidth);
+    }
+
+    [Fact]
+    public void ModalCard_Fits_Centred()
+    {
+        // (600 - 480) / 2 = 60; 26 + (400 - 300) / 2 = 76.
+        NearRect(new UixRect(60f, 76f, 480f, 300f), UixWorldsModalLayout.Card(480f, 300f, new UixRect(0f, 26f, 600f, 400f)));
+    }
+
+    [Fact]
+    public void ModalCard_TooBig_ClampedToAreaMinusMarginOnBothAxes()
+    {
+        // w = 500 - 32 = 468, h = 300 - 32 = 268; offsets 16 / 26 + 16.
+        NearRect(new UixRect(16f, 42f, 468f, 268f), UixWorldsModalLayout.Card(480f, 500f, new UixRect(0f, 26f, 500f, 300f)));
+    }
+
+    [Fact]
+    public void ModalCard_OddRemainder_HalfUpOffsets()
+    {
+        // (601 - 360) / 2 = 120.5 -> 121; (401 - 200) / 2 = 100.5 -> 101, + 26 = 127.
+        NearRect(new UixRect(121f, 127f, 360f, 200f), UixWorldsModalLayout.Card(360f, 200f, new UixRect(0f, 26f, 601f, 401f)));
+    }
+
+    [Fact]
+    public void ModalCard_NonFinite_CountsAsZero()
+    {
+        NearRect(new UixRect(50f, 50f, 0f, 0f), UixWorldsModalLayout.Card(float.NaN, float.NaN, new UixRect(0f, 0f, 100f, 100f)));
+    }
+
+    [Fact]
+    public void ModalCard_AreaSmallerThanMargins_ZeroSizeNeverNegative()
+    {
+        NearRect(new UixRect(10f, 10f, 0f, 0f), UixWorldsModalLayout.Card(360f, 100f, new UixRect(0f, 0f, 20f, 20f)));
+    }
+
+    [Fact]
+    public void ModalFooter_OneRight_OneRow()
+    {
+        UixWorldsModalFooter f = UixWorldsModalLayout.Footer(360f, 80f, new[] { 170f }, 34f);
+        Assert.False(f.Stacked);
+        NearRect(new UixRect(20f, 0f, 80f, 34f), f.Left);
+        Assert.Single(f.Right);
+        NearRect(new UixRect(170f, 0f, 170f, 34f), f.Right[0]);
+        Near(34f, f.Height);
+    }
+
+    [Fact]
+    public void ModalFooter_TwoRight_RightAlignedGapApart()
+    {
+        // inner right edge 460: [390..460], gap 8, [292..382].
+        UixWorldsModalFooter f = UixWorldsModalLayout.Footer(480f, 80f, new[] { 90f, 70f }, 34f);
+        Assert.False(f.Stacked);
+        NearRect(new UixRect(292f, 0f, 90f, 34f), f.Right[0]);
+        NearRect(new UixRect(390f, 0f, 70f, 34f), f.Right[1]);
+        NearRect(new UixRect(20f, 0f, 80f, 34f), f.Left);
+        Near(34f, f.Height);
+    }
+
+    [Fact]
+    public void ModalFooter_ExactFit_StaysOneRow()
+    {
+        // 100 + 8 + 212 = 320 = 360 - 2 * 20.
+        UixWorldsModalFooter f = UixWorldsModalLayout.Footer(360f, 100f, new[] { 212f }, 34f);
+        Assert.False(f.Stacked);
+        NearRect(new UixRect(128f, 0f, 212f, 34f), f.Right[0]);
+        Near(34f, f.Height);
+    }
+
+    [Fact]
+    public void ModalFooter_OneUnitOver_Stacks_PrimaryOnTop_LeftLast()
+    {
+        UixWorldsModalFooter f = UixWorldsModalLayout.Footer(360f, 100f, new[] { 213f }, 34f);
+        Assert.True(f.Stacked);
+        NearRect(new UixRect(20f, 0f, 320f, 34f), f.Right[0]);
+        NearRect(new UixRect(20f, 42f, 320f, 34f), f.Left);
+        Near(76f, f.Height);
+    }
+
+    [Fact]
+    public void ModalFooter_ThreeButtons_Stacked_PrimaryFirstThenRestThenLeft()
+    {
+        // 100 + 8 + 90 + 8 + 80 = 286 > 260.
+        UixWorldsModalFooter f = UixWorldsModalLayout.Footer(300f, 80f, new[] { 100f, 90f }, 34f);
+        Assert.True(f.Stacked);
+        NearRect(new UixRect(20f, 0f, 260f, 34f), f.Right[1]);
+        NearRect(new UixRect(20f, 42f, 260f, 34f), f.Right[0]);
+        NearRect(new UixRect(20f, 84f, 260f, 34f), f.Left);
+        Near(118f, f.Height);
+    }
+
+    [Fact]
+    public void ModalFooter_NoLeft_RightOnly_LeftZero()
+    {
+        UixWorldsModalFooter f = UixWorldsModalLayout.Footer(360f, 0f, new[] { 60f }, 34f);
+        Assert.False(f.Stacked);
+        NearRect(new UixRect(280f, 0f, 60f, 34f), f.Right[0]);
+        NearRect(new UixRect(20f, 0f, 0f, 0f), f.Left);
+        Near(34f, f.Height);
+    }
+
+    [Fact]
+    public void ModalFooter_NoButtons_HeightZero()
+    {
+        UixWorldsModalFooter f = UixWorldsModalLayout.Footer(360f, 0f, Array.Empty<float>(), 34f);
+        Assert.Empty(f.Right);
+        Assert.False(f.Stacked);
+        Near(0f, f.Height);
+    }
+
+    [Fact]
+    public void ModalFooter_NonFiniteWidths_CountAsZero()
+    {
+        UixWorldsModalFooter f = UixWorldsModalLayout.Footer(360f, float.NaN, new[] { float.NaN }, 34f);
+        NearRect(new UixRect(340f, 0f, 0f, 34f), f.Right[0]);
+        Near(34f, f.Height);
+    }
+
+    [Fact]
+    public void ModalFooter_NullRightWidths_Throws()
+    {
+        Assert.Throws<ArgumentNullException>(() => UixWorldsModalLayout.Footer(360f, 80f, null!, 34f));
+    }
+
+    [Fact]
+    public void ModalFooter_Property_NeverOverlaps_StaysInsideInnerWidth()
+    {
+        float[] cards = { 120f, 200f, 300f, 360f, 480f, 640f };
+        float[] lefts = { 0f, 60f, 100f, 180f };
+        float[][] rights = { Array.Empty<float>(), new[] { 80f }, new[] { 213f }, new[] { 90f, 70f }, new[] { 150f, 120f, 100f } };
+        foreach (float cw in cards)
+        foreach (float lw in lefts)
+        foreach (float[] rw in rights)
+        {
+            UixWorldsModalFooter f = UixWorldsModalLayout.Footer(cw, lw, rw, 34f);
+            var rects = new List<UixRect>(f.Right);
+            if (f.Left.Width > 0f) rects.Add(f.Left);
+            string ctx = $"card {cw}, left {lw}, right [{string.Join(",", rw)}], stacked {f.Stacked}";
+            foreach (UixRect r in rects)
+            {
+                Assert.True(r.X >= 20f - Eps && r.X + r.Width <= cw - 20f + Eps, $"{ctx}: {r} outside the inner width");
+                Assert.True(r.Y >= -Eps && r.Y + r.Height <= f.Height + Eps, $"{ctx}: {r} outside the footer height {f.Height}");
+            }
+            for (int i = 0; i < rects.Count; i++)
+            for (int j = i + 1; j < rects.Count; j++)
+            {
+                UixRect a = rects[i], b = rects[j];
+                bool overlap = a.X < b.X + b.Width - Eps && b.X < a.X + a.Width - Eps
+                    && a.Y < b.Y + b.Height - Eps && b.Y < a.Y + a.Height - Eps;
+                Assert.False(overlap, $"{ctx}: {a} overlaps {b}");
+            }
+        }
     }
 }
 

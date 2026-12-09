@@ -2368,6 +2368,15 @@ button.uix-chip:hover {
   animation: uix-modal-in var(--uix-motion-slow) var(--uix-ease-emphasized) both;
 }
 
+/* Width presets (STYLE-GUIDE App. A D17; C# UixModalLayout.SmallWidth / DefaultWidth / LargeWidth): S 360, M 480 (default), L 640. */
+.uix-modal--sm {
+  width: 360px;
+}
+
+.uix-modal--lg {
+  width: 640px;
+}
+
 .uix-modal.is-leaving {
   animation: uix-modal-out var(--uix-motion-normal) var(--uix-ease-standard) both;
 }
