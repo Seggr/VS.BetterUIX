@@ -649,7 +649,7 @@ function demo(id, caption, init) {
 
 export function worldEditSection() {
   const { w, h } = windowSize(FLOW_SIZES[1]);
-  const note = 'Approved and built in C# (decision 12; WorldEdit*View, key ReplaceMainMenuWorlds): the screens reached from the Worlds window, in the Worlds window itself. '
+  const note = 'Approved and built in C# (decision 12; WorldEdit*View, key ReplaceMainMenuWorldEdit, needs ReplaceMainMenuWorlds):the screens reached from the Worlds window, in the Worlds window itself. '
     + 'Leaving Modify World or Customize with edits asks first (Discard changes?); BetterMods\' Save / Delete playstyle buttons sit where BetterMods puts them, on the "Select A Playstyle" row. '
     + 'In the welcome screen mock above, the Worlds window\'s pen and Create New World open these screens in place. '
     + 'Same window and size policy, title bar "Worlds" + close (= home); the Singleplayer | Multiplayer tab slot becomes a header row (back button = Escape, one level up; screen title; context) on the same hairline (worldedit.header). '

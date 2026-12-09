@@ -441,9 +441,10 @@ public class UixVanillaUiConfigCustomizeDialogKeyTests
     public void Keys_AppendedLast_AfterRestylePauseMenu_NotInOtherGroups()
     {
         IReadOnlyList<string> keys = UixVanillaUiConfigJson.Keys;
-        Assert.Equal("ShowMovieCredits", keys[^1]);
-        Assert.Equal("CustomizePlaystyleAsDialog", keys[^2]);
-        Assert.Equal("RestylePauseMenu", keys[^3]);
+        Assert.Equal("ReplaceMainMenuWorldEdit", keys[^1]);
+        Assert.Equal("ShowMovieCredits", keys[^2]);
+        Assert.Equal("CustomizePlaystyleAsDialog", keys[^3]);
+        Assert.Equal("RestylePauseMenu", keys[^4]);
         Assert.Single(keys, k => string.Equals(k, "CustomizePlaystyleAsDialog", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain("CustomizePlaystyleAsDialog", UixVanillaUiConfigJson.RestyleKeys);
         Assert.DoesNotContain("CustomizePlaystyleAsDialog", UixVanillaUiConfigJson.HudKeys);

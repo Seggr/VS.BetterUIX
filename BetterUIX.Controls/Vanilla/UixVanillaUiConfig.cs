@@ -192,6 +192,13 @@ public sealed record UixVanillaUiConfig
     public bool ReplaceMainMenuWorlds { get; init; } = true;
 
     /// <summary>
+    /// Main menu round 2, decision 12: Create New World, Modify World and Customize Playstyle drawn inside the BetterUIX Worlds window
+    /// shell (audit CF-01: its own key, was part of <see cref="ReplaceMainMenuWorlds"/>). Part of <see cref="ReplaceMainMenuWorlds"/> (no
+    /// effect without it). False: vanilla's full-page New World / Modify World / Customize screens, reached from the BetterUIX Worlds window.
+    /// </summary>
+    public bool ReplaceMainMenuWorldEdit { get; init; } = true;
+
+    /// <summary>
     /// Main menu round 2: the main menu's Settings screen uses the BetterUIX settings window layout (as in game, see
     /// <see cref="ReplaceSettingsWindow"/>). Needs the main-menu gate. False: vanilla's main-menu Settings screen.
     /// </summary>
@@ -200,7 +207,7 @@ public sealed record UixVanillaUiConfig
     /// <summary>
     /// Main menu round 2: Customize Playstyle (from Create New World and Modify World) opens as a modal dialog over the frozen parent
     /// window (scrim, card sized to its content and clamped to the Worlds window) instead of a full page inside the Worlds window.
-    /// Part of <see cref="ReplaceMainMenuWorlds"/> (no effect without it). False: the full-page Customize inside the Worlds window.
+    /// Part of <see cref="ReplaceMainMenuWorldEdit"/> (no effect without it). False: the full-page Customize inside the Worlds window.
     /// </summary>
     public bool CustomizePlaystyleAsDialog { get; init; } = true;
 
@@ -348,6 +355,7 @@ public sealed record UixVanillaUiConfig
             && MergeEnvironmentPanel == other.MergeEnvironmentPanel
             && ReplaceMainMenu == other.ReplaceMainMenu
             && ReplaceMainMenuWorlds == other.ReplaceMainMenuWorlds
+            && ReplaceMainMenuWorldEdit == other.ReplaceMainMenuWorldEdit
             && ReplaceMainMenuSettings == other.ReplaceMainMenuSettings
             && CustomizePlaystyleAsDialog == other.CustomizePlaystyleAsDialog
             && ShowMovieCredits == other.ShowMovieCredits
@@ -403,6 +411,7 @@ public sealed record UixVanillaUiConfig
         hash.Add(MergeEnvironmentPanel);
         hash.Add(ReplaceMainMenu);
         hash.Add(ReplaceMainMenuWorlds);
+        hash.Add(ReplaceMainMenuWorldEdit);
         hash.Add(ReplaceMainMenuSettings);
         hash.Add(CustomizePlaystyleAsDialog);
         hash.Add(ShowMovieCredits);
@@ -528,6 +537,7 @@ public static class UixVanillaUiConfigJson
     public const string RestylePauseMenuKey = nameof(UixVanillaUiConfig.RestylePauseMenu);
     public const string CustomizePlaystyleAsDialogKey = nameof(UixVanillaUiConfig.CustomizePlaystyleAsDialog);
     public const string ShowMovieCreditsKey = nameof(UixVanillaUiConfig.ShowMovieCredits);
+    public const string ReplaceMainMenuWorldEditKey = nameof(UixVanillaUiConfig.ReplaceMainMenuWorldEdit);
     public const string RestyleScrollbarsKey = nameof(UixVanillaUiConfig.RestyleScrollbars);
     public const string RestyleSlotTintsKey = nameof(UixVanillaUiConfig.RestyleSlotTints);
     public const string RestyleInsetsKey = nameof(UixVanillaUiConfig.RestyleInsets);
@@ -555,7 +565,7 @@ public static class UixVanillaUiConfigJson
         ReplaceTraderDialogsKey, ReplaceChatDialogKey, ReplaceCreativeInventoryKey, ReplaceCreativeToolDialogsKey, RouteEscapeToPopupsKey,
         ReplaceJsonDialogsKey, ShowNutritionBarKey, MergeEnvironmentPanelKey, ReplaceMainMenuKey, ReplaceMainMenuWorldsKey,
         ReplaceMainMenuSettingsKey, RestyleBetterModsScreenKey, RestyleLoadingScreensKey, RestylePauseMenuKey,
-        CustomizePlaystyleAsDialogKey, ShowMovieCreditsKey,
+        CustomizePlaystyleAsDialogKey, ShowMovieCreditsKey, ReplaceMainMenuWorldEditKey,
     };
 
     /// <summary>
@@ -795,6 +805,7 @@ public static class UixVanillaUiConfigJson
                 RestylePauseMenu = Read(RestylePauseMenuKey, defaults.RestylePauseMenu),
                 CustomizePlaystyleAsDialog = Read(CustomizePlaystyleAsDialogKey, defaults.CustomizePlaystyleAsDialog),
                 ShowMovieCredits = Read(ShowMovieCreditsKey, defaults.ShowMovieCredits),
+                ReplaceMainMenuWorldEdit = Read(ReplaceMainMenuWorldEditKey, defaults.ReplaceMainMenuWorldEdit),
                 RestyleScrollbars = ReadRestyle(RestyleScrollbarsKey, defaults.RestyleScrollbars),
                 RestyleSlotTints = ReadRestyle(RestyleSlotTintsKey, defaults.RestyleSlotTints),
                 RestyleInsets = ReadRestyle(RestyleInsetsKey, defaults.RestyleInsets),
@@ -878,6 +889,7 @@ public static class UixVanillaUiConfigJson
             [RestylePauseMenuKey] = config.RestylePauseMenu,
             [CustomizePlaystyleAsDialogKey] = config.CustomizePlaystyleAsDialog,
             [ShowMovieCreditsKey] = config.ShowMovieCredits,
+            [ReplaceMainMenuWorldEditKey] = config.ReplaceMainMenuWorldEdit,
             [RestyleScrollbarsKey] = config.RestyleScrollbars,
             [RestyleSlotTintsKey] = config.RestyleSlotTints,
             [RestyleInsetsKey] = config.RestyleInsets,
