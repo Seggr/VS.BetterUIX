@@ -271,8 +271,11 @@ Neutral disabled recipe for filled variants: fill `surface-raised`, label `text-
 (5.56:1 [C]), `UixButtonStyles.NeutralDisabled` (App. A D7; implemented in wave 5, audit CO-04): the Disabled state of
 `button.primary` and `button.danger`. Muted text at `DisabledMutedOpacity` .6: `button.ghost` (and `button.close`),
 `nav.item`, `tabs.item`, `tabs.segment`, `label.muted` (toggle descriptions follow it while the control fades to .5).
-New filled controls MUST use the neutral recipe, never an opacity-only disabled state. Still at .5 with muted text (known
-deviations, on touch): list row subtitles (`list.row` Disabled), chips.
+New filled controls MUST use the neutral recipe, never an opacity-only disabled state. Controls that fade as a whole keep
+their `text-muted` text at `label.muted`'s Disabled opacity (.6) via `UixFormStyles.DisabledMutedFade` (the element fade
+rescaled): `UixSegmented` labels (track and thumb .5), disabled list rows' subtitle and meta (title .5), menu rows'
+shortcut, the chip's remove mark (the chip label is `text`: 4.03:1 at .5). Ash & Blood: segmented 3.19, list subtitle
+3.20, chip remove 3.05 (audit CO-04, done).
 
 ## 5. Materials, atmosphere and images
 
@@ -355,7 +358,8 @@ floors (§4.2) hold at maximum tint. Anchor: hotbar stability gauge (`UixHotbarH
   ellipsis fits the result is "" (still flagged, the full text in the tooltip). ASCII `"..."` is not an ellipsis
   (`ModsPaint.Ellipsis` and the library strings use U+2026; the glyph is in Alegreya Sans, the game's Lora / Almendra / Montserrat
   and the system "sans-serif" fallbacks). The Mods screen records its cut texts in `ModsTextTips` (drawn text rect + full text) and
-  shows them on hover.
+  shows them on hover. Cut texts register their drawn rect and full text with `UixTextTips` each frame (`AddCut`); a screen
+  with several painters shares one `UixTextTipHost`. Never create a `UixTooltipPresenter` per text.
 - Measurement (one method): unscaled width = `ceil(UixTextTexture.Measure(...) / scale)` (pattern `UixLabel`, `UixAlert`,
   `UixToasts`); wrap width in device px = `floor(unscaledBox * scale - 2 * pad * scale)`; text textures carry 2 device
   px of width slack (`UixTextLayout.WidthSlackPx`). The `+1` variant in some tier C windows and `GetTextExtents`
@@ -381,7 +385,8 @@ floors (§4.2) hold at maximum tint. Anchor: hotbar stability gauge (`UixHotbarH
   `UixFormStyles.RadioDotInset` 3, `CountBadgePaddingX` 5; ornate heights Sm 33 / Lg 55 and ornate label sizes 13 / 21
   (approved art). This list is the allow-list for new code, **not** an inventory of existing code. Known odd-value
   deviations in existing code (migrate on touch): `UixTitleBarMovableLayout.HitSlop` 3, `UixSelectionStyles.TrackPadding`
-  3, `UixSlotTagLayout.PaddingX` 3, `UixFeedbackStyles.CountBadgeOffset` 7, `UixModsScreenLayout.ScreenMargin` 15, ornate
+  3, `UixSlotTagLayout.PaddingX` 3, `UixFeedbackStyles.CountBadgeOffset` 7, `UixModsScreenLayout.ScreenMargin` 15,
+  `UixAlertLayout.IconOffsetY` 3, ornate
   internals (`UixOrnateButtonStyles.Metrics` cut 7, inset 3.25 and the like beyond the approved heights/labels).
 - Vanilla-copied literals stay in unscaled units with a comment naming the vanilla source.
 
@@ -407,22 +412,28 @@ shell constants stay fixed (DES-0012).
 | Main-menu screens | gutter 24 | menu layouts (`UixMainMenuScreenLayout`, `UixWorldsWindowLayout`, loading, pause); deviations: `UixModsScreenLayout.ScreenMargin` 15, `UixSettingsModel.ScreenMargin` 20 |
 
 **Dialog outer padding standard:** compact shell 10 for converted vanilla windows (DES-0012); 20 for standalone modals and
-cards; 24 for full-screen menu screens. Pick by family, never mix within one window.
+cards; 24 for full-screen menu screens. Pick by family, never mix within one window. Constants:
+`UixGapRoles.CompactPadding` / `CardPadding` / `MenuGutter`. The death screen is a card (`UixDeathScreenLayout.Padding` =
+`CardPadding`; card 20 vs compact 10 is an open decision, App. A "Open decisions (2026-12-08)").
 
 ### 7.3 Gap roles (one shared set)
 
-The same role MUST use the same value. Today these are redeclared in many layouts (8-20 for one role); new code MUST
-reference the shared constant, and the shared set is to be extracted next to `UixDialogShellLayout` (App. A D18).
+The same role MUST use the same value. The shared set lives in `UixGapRoles` (`BetterUIX.Controls/Vanilla/UixGapRoles.cs`,
+next to `UixDialogShellLayout`; playground `GAP_ROLES` in `interfaces.js`); layouts reference it, and a per-layout constant
+may only be a named alias of its role (App. A D18).
 
-| Role | Compact shell | Standard / menu |
-|---|---|---|
-| Scrollbar gutter gap (content to bar) | 4 | 4 |
-| Button-to-button in a row | 8 | 8 |
-| Switch/checkbox to its label | 8 | 8 |
-| Section to section | 10 | 16 |
-| Column to column | 10 | 16 (menu 24) |
-| Content to footer | 10 | 16 |
-| Title bar to content | 6 (`ContentGap`) | 12 |
+| Role | Compact shell | Standard / menu | Constant |
+|---|---|---|---|
+| Scrollbar gutter gap (content to bar) | 4 | 4 | `ScrollbarGutter` |
+| Button-to-button in a row | 8 | 8 | `ButtonRow` |
+| Switch/checkbox to its label | 8 | 8 | `SwitchLabel` |
+| Section to section | 10 | 16 | `CompactSection` / `StandardSection` |
+| Column to column | 10 | 16 (menu 24) | `CompactColumn` / `StandardColumn` / `MenuColumn` |
+| Content to footer | 10 | 16 | `CompactFooter` / `StandardFooter` |
+| Title bar to content | 6 (`ContentGap`) | 12 | `CompactTitleContent` / `StandardTitleContent` |
+
+Open (App. A "Open decisions (2026-12-08)"): the creative tool, spawner and system dialogs keep a compact content-to-footer
+gap of 16 instead of `CompactFooter` 10 (10 moves their footers up 6 px).
 
 Known button-row deviations (`ButtonGap` and kin): Mods screen / mod manager 6 (`UixModsScreenLayout`,
 `UixModManagerLayout`), main menu and pause 10 (`UixMainMenu.cs`, `UixPauseMenu.cs`), BetterMods 14 / prompt 12
@@ -447,23 +458,35 @@ vertical tab 36, chip / badge 22, count badge 18, close button 28, table header 
   in 26 px title bars and the greeting, §10.7), 36 tall for a dialog's primary action (use Md or Lg; Sm is never the
   primary action).
 - `PointInside` ignores `renderOffset`: when a control draws offset, offset the hit rect too. Hit tests use the same
-  snapped rect as the draw (§8).
-- Fixed parts drawn below 24 (switch track 20 tall, checkbox 18, slider 20, chip 22, chip-remove 16/18, count badge 18)
+  snapped rect as the draw (§8). Cairo-baked controls hit-test the rect their texture is drawn on (`UixHitTarget.Snapped`
+  at the render position, `UixHitTarget.Contains` half-open), not vanilla's fractional, right/bottom-inclusive
+  `Bounds.PointInside`; hover, press and release use that one rect. A grid of small parts (colour swatches 22, gap 6)
+  reaches the minimum by splitting each gap between neighbours (half each, hit 28) and adds no slop past its host's edges.
+- Fixed parts drawn below 24 (switch track 20 tall, checkbox 18, slider 20, chip 22, chip-remove 16/18, count badge 18,
+  colour swatch 22, version picker trigger 22)
   are exempt from the 24 minimum **only** as drawn parts: their effective hit area MUST reach 24 by including the
   label (switch, checkbox and radio rows toggle on a label click), by hit slop, or by the row they sit in (slider: the
   full control row). Chip-remove reaches 24 x 24 through slop that never overlaps a neighbouring chip (on a selectable
   chip the remove hit wins over the chip body); a count badge is not interactive (App. A D27).
+- Open point (App. A "Open decisions (2026-12-08)"): the number-editor step halves are 17 x (H/2 - 1), vanilla-locked
+  (`UixNumberEditor`), below the 24 minimum.
 
 ### 7.5 Dialogs: sizing, clamping, shell
 
 | Kind | Width | Height | Clamp |
 |---|---|---|---|
-| Modal (`UixModalDialog`) | 360 / **480** (`DefaultWidth`) / 640 | Content-sized; body scrolls above the clamp | Width and height <= viewport - 2 x 16 (`ScreenMargin`); height clamp pending DES-0014 |
+| Modal (`UixModalDialog`, Worlds modals) | 360 `SmallWidth` / **480** `DefaultWidth` / 640 `LargeWidth` (`UixModalLayout`) | Content-sized; body scrolls above the clamp (`UixModalDialog`, pending DES-0014); Worlds modals keep the footer at the bottom and clip the body | Width and height <= viewport - 2 x 16 (`ScreenMargin`; `UixModalLayout.Width` / `ClampHeight`, `UixWorldsModalLayout.Card`) |
 | Toast | 340 (`UixFeedbackStyles.ToastWidth`) | Content | 20 from the screen edge, stack gap 8 |
 | Tier C window | Content-sized from its `*Layout` | Content-sized | Fully on screen; resizable windows snap to whole slots and remember size (`DialogSizeStore`, `UixDialogSizeMemory`) |
 | Menu screen | From window size (§9.4) | From window size | Gutter 24 |
 | Any window on ultrawide | Cap content width (SHOULD <= 1200 unscaled) | | Never stretch content across 32:9; key HUD stays inside the centred 16:9 column (width = 16/9 x height, App. A D26) |
 
+- Modal presets by kind: forms and wide questions M, confirmations and messages S, wide content L. Modal footer: one row
+  while it fits (left button, at least 8 gap, right group); otherwise every button gets a full-width row, primary on top
+  and cancel last (`UixWorldsModalLayout.Footer`).
+- Open (App. A "Open decisions (2026-12-08)"): the BetterMods Confirm popup keeps BetterMods' own width 560
+  (`UixBetterModsPopupLayout.ConfirmWidth`; the restyle only repaints). Whether repaint-only third-party popups are a D17
+  exception or get a relayout feature behind its own key is not decided yet.
 - Tier C shell: title bar 26 (`UixThemedDialogTitleBar` with inline Movable switch), content top 32, padding 10, inset 4
   (`UixDialogShellLayout`, via `UixMachineDialogs.BeginShell` or the window layout). Keep vanilla composer keys and
   element keys/types vanilla reads (DES-0012).
@@ -623,6 +646,11 @@ bytes, cache keys, numeric fields, percentages). Remaining:
 | Modal / toast | Width preset, content height | Clamp width/height (§7.5) | Theme, scale |
 | Main-menu screen | Window size | Columns collapse per its layout; never overlap | (width, height, GUI scale, theme) key |
 
+A window that bakes geometry from the frame size or GUI scale stores a `UixRebuildKey` (`BetterUIX.Controls.Core`;
+`UixRebuildKey.Of(width, height, rawScale)`, scale `SafeScale`-sanitised, `ScaleEpsilon` 0.0001) at compose time and
+rebuilds when `Matches` fails; identity checks (composer, theme) stay with the caller (death screen, SC-01; Worlds tab
+strip, SC-02).
+
 ### 9.4 Main-menu screens (sanctioned exception)
 
 Menu screens (home, Worlds, world edit, settings, mods, loading) and the pause menu compute **absolute screen-px layouts
@@ -664,7 +692,7 @@ browser viewport.
 |---|---|---|
 | Visual states | `UixStateStyles` Normal / Hover / Active / Disabled | Every class defines all four |
 | Focus | Resolves to Normal + shared ring (`UixFocusRing`: width 2, `focus-ring`, follows chamfers, fades `fast`) | Keyboard focus only; never clipped by the parent. **Outset** (offset 2 outside the edge) by default; **inset** (drawn inside the item) for list rows, nav items and tabs, where neighbours or the scroll clip would cut an outset ring. The inset variant is `UixFocusRing.Inset` (App. A D23; wave 5), used by the Worlds tab strip and the map layer sidebar; the library's list rows, nav items and tabs still draw the outset ring (clipping there is a known deviation until they move to `Inset`) |
-| Pressed | Active MUST differ from Hover on every interactive element (darken + `OffsetY` +1, elevation 0; `UixItemStates.Pressed`: the hover wash darkened 20 %) | Non-interactive cards may map Active = Normal. Hit area: buttons and hover-lift cards also hit on the offset rect (PX-10); the item-press looks (checkbox, radio, switch, chip) hit-test on the rest rect (`UixElement.HitFollowsOffset` false). Composite controls resolve per-item classes (`tabs.item`, `tabs.segment`, `nav.item*`, `accordion.header`, `list.row`, `table.row`) through `UixItemStates.Blend` (Normal -> Hover by the item's hover, -> Active by its press, `fast`); underline tabs, accordion headers and table rows keep the wash in place and move the content. Text fields darken without moving (the editor draws text and caret). Known gaps (audit ST-01, on touch): choice grid / icon picker cells, menu-panel rows, stats-drawer toggle, Worlds tabs (switch on mouse-down), slider thumb (its drag emphasis is the press) |
+| Pressed | Active MUST differ from Hover on every interactive element (darken + `OffsetY` +1, elevation 0; `UixItemStates.Pressed`: the hover wash darkened 20 %) | Non-interactive cards may map Active = Normal. Hit area: buttons and hover-lift cards also hit on the offset rect (PX-10); the item-press looks (checkbox, radio, switch, chip) hit-test on the rest rect (`UixElement.HitFollowsOffset` false). Composite controls resolve per-item classes (`tabs.item`, `tabs.segment`, `nav.item*`, `accordion.header`, `list.row`, `table.row`, `menu.item`, `menu.item.danger`, `picker.cell`, `drawer.toggle`, `mainmenu.worldtab`) through `UixItemStates.Blend` (Normal -> Hover by the item's hover, -> Active by its press, `fast`); underline tabs, accordion headers and table rows keep the wash in place and move the content. Text fields darken without moving (the editor draws text and caret). Menu rows, picker cells, the stats-drawer tab and the Worlds tabs keep the wash in place and move only the content; a pressed choice-grid swatch drops its hover grow and moves 1 px inside its ring. Worlds tabs currently switch on release over the pressed tab (on press only when a screen overrides `OnMouseUp`); this behaviour is **pending user approval** (App. A "Open decisions (2026-12-08)"). The slider's press is its drag emphasis (thumb x1.08 + halo; the castable vanilla slider too) |
 | Selected / checked / on / invalid | Separate classes (`chip.selected`, `checkbox.checked`, `toggle.on`, `input.invalid`) | Never a 5th state slot |
 | Transitions | Active `fast`, others `normal`, `easing-standard` (`UixElement`) | Via `AnimatedValue` / `Tween` / `UixEasing` |
 | Cairo-baked controls (main menu, no shader) | Bake one texture per state at compose | MUST also bake a focus-visible state (ring from `UixFocusRing` geometry). Done (wave 5, ST-02): `MainMenuOrnateButton` (5th texture: chamfered ring in the palette's frame-light, Space activates like Enter), greeting close (Tab stop, Enter / Space). Focus-visible = focus gained without a pointer press. Vanilla's own `GuiElement.RenderFocusOverlay` (translucent white rectangle at z 800 after Tab) is hidden for elements that draw their own ring (`IUixFocusRingOwner`: every UixElement, themed `UixDropDown` / `UixNumberEditor`, main-menu ornate buttons and greeting close, the map layer sidebar) by `FocusOverlayPatch`, config key `HideVanillaFocusOverlay`; plain vanilla elements keep it |
@@ -732,10 +760,18 @@ compact thumb centred in the lane; hit testing stays vanilla), App. A D24:
 | Compact lane | 10 | `UixChatLayout.ScrollbarWidth`, `UixVanillaControlLayout.ListScrollbarWidth` |
 
 Lane widths are hit lanes, not drawn widths, named `UixScrollbarStyles.FullLane` (14) / `CompactLane` (10) and referenced by
-every layout above; content-to-lane gap is the shared gutter gap 4. Other lane or gutter values are deviations: BetterMods
-gutters 40 / 26 (`UixBetterModsScreens`) mirror BetterMods' own layout constants (pinned by
-`UixBetterModsScreensTests.NumericPins`; BetterUIX repaints those screens without moving them, so the fix belongs to
-BetterMods). Every BetterUIX-drawn scrollbar resolves `scrollbar.track` / `scrollbar.thumb` (`UixScrollbar`, `UixScrollView`,
+every layout above; content-to-lane gap is the shared gutter gap 4. Other lane or gutter values are deviations, with one
+**pinned exception**: the BetterMods screens (Confirm and ProfileMismatch gutter 40, config editor gutter 26;
+`UixBetterModsPopupLayout` / `UixBetterModsEditorLayout.ScrollbarGutter`, pinned to BetterMods' own constants by
+`UixBetterModsLayoutPinTests.NumericPins`). These gutters are not BetterUIX geometry. BetterMods uses vanilla's stock
+`ElementStdBounds.VerticalScrollbar` lane (20 + 2x2 padding, 3 px from the content inset) and works out its content width
+from the gutter before composing: body text is measured at that width and editor rows are placed from it. BetterUIX
+repaints those screens without moving them. Narrowing the gutter would re-wrap measured text, unplace the editor rows and
+shrink the vanilla hit lane below the 14 full lane, and BetterMods' constants are compiled into its code, so they can't be
+safely patched. The restyle draws the full thumb centred in BetterMods' lane, like every other restyled vanilla scrollbar,
+so the content-to-thumb gap is already 12. Only the space beyond the thumb differs (16 / 8). A change has to come from
+BetterMods (its own lane width, gutter derived from it); BetterUIX then updates the pins and the `BM_POPUP` / `BM_EDITOR`
+mirrors (audit CL-10, TODO-0289). Every BetterUIX-drawn scrollbar resolves `scrollbar.track` / `scrollbar.thumb` (`UixScrollbar`, `UixScrollView`,
 `UixMenuPanel` compact thumb, the tier B restyle; audit CL-10, wave 3); the loading log gutter is 12 (was 16).
 
 ### 10.5 Tooltips
@@ -865,9 +901,9 @@ restyles that class. Mod classes `{modid}:{name}` via `BetterUixApi.RegisterStyl
 | `UixCardStyles` (`Controls/UixButtonStyles.cs`) | `card`, `card.raised` |
 | `UixFormStyles` (`Controls/UixFormStyles.cs`) | `input`, `input.invalid`, `checkbox`, `checkbox.checked`, `radio`, `radio.checked`, `switch`, `switch.checked`, `slider`, `label`, `label.muted` (secondary text: muted labels, alert / panel bodies, toggle descriptions), `label.danger` |
 | `UixNumberEditor` (`Controls/UixNumberEditor.cs`) | `input.stepper` |
-| `UixSelectionStyles` (`Controls/UixSelectionStyles.cs`) | `nav`, `popover` (popup lists, dropdown / context menus), `menu` (static list menu), `menu.context` (context-menu target area) |
+| `UixSelectionStyles` (`Controls/UixSelectionStyles.cs`) | `nav`, `popover` (popup lists, dropdown / context menus), `menu` (static list menu), `menu.context` (context-menu target area), `menu.item`, `menu.item.danger` (menu-panel rows: hover / pressed wash) |
 | `UixNavigationStyles` (`Controls/UixSelectionStyles.cs`) | `nav.item`, `nav.item.selected` (vertical tab / nav list items: vertical `UixTabs`, `UixNavList`, the Mods screen's profile list), `tabs.track`, `tabs.thumb` (pill tabs / segmented), `tabs.indicator` (underline / rail indicator: fill colour), `tabs.item` (underline tab: hover / pressed wash, text), `tabs.segment` (pill tab / segment: text, pressed wash), `accordion.header` (header hover / pressed wash and press offset) |
-| `UixDataStyles` (`Controls/UixDataStyles.cs`) | `list.row` (`UixList` row hover / pressed wash), `table.row` (`UixTable` body row hover / pressed wash) |
+| `UixDataStyles` (`Controls/UixDataStyles.cs`) | `list.row` (`UixList` row hover / pressed wash), `table.row` (`UixTable` body row hover / pressed wash), `picker.cell` (choice grid / icon picker cells: hover / pressed) |
 | `UixModalStyles` (`Controls/UixModal.cs`) | `modal.scrim` (fill colour; the modal panel is `card` at elevation 4) |
 | `UixStatusBarStyles` (`Controls/UixStatusBarStyles.cs`) | `statusbar` (window status bar strip: top rule = border colour / width, muted text; ghost buttons on it) |
 | `UixFeedbackStyles` (`Controls/UixFeedbackStyles.cs`) | `badge.{primary,secondary,outline,info,success,warning,danger,count}` (`badge.count` = the neutral count pill, CO-06), `alert.{info,success,warning,danger}`, `callout.{info,success,warning,danger}`, `chip`, `chip.selected`, `panel`, `tooltip`, `toast`, `progress.track`, `progress.bar.{info,success,warning,danger}`, `skeleton`, `skeleton.shimmer` (fill colour), `divider` (fill colour) |
@@ -886,7 +922,7 @@ restyles that class. Mod classes `{modid}:{name}` via `BetterUixApi.RegisterStyl
 | `UixBetterModsStyles` (`Vanilla/UixBetterModsStyles.cs`) | `bettermods.scrim`, `bettermods.body`, `bettermods.link`, `bettermods.header`, `bettermods.status`, `bettermods.popup`, `bettermods.browse.row`, `bettermods.browse.logo`, `bettermods.dropdown.highlight`, `bettermods.input.focus`, `bettermods.highlight` |
 | `UixLoadingScreenStyles` (`Vanilla/UixLoadingScreen.cs`) | `loading.panel`, `loading.panel.error`, `loading.status`, `loading.logline`, `loading.logline.meta`, `loading.logline.error`, `loading.message`, `loading.title`, `loading.reason` |
 | `UixPauseMenuStyles` (`Vanilla/UixPauseMenu.cs`) | `pause.scrim`, `pause.panel`, `pause.heading`, `pause.status`, `pause.status.ok`, `pause.status.warn`, `pause.body` |
-| `UixWindowPartStyles` (`Vanilla/UixWindowPartStyles.cs`) | `gauge.flame` (Normal low / Active full / Disabled out), `gauge.fuel`, `gauge.liquid` (well under the liquid: the `panel` look), `gauge.liquid.rim` (border-colour rim over the liquid), `gauge.liquid.level`, `gauge.liquid.empty`, `window.grip`, `system.signal`, `system.signal.lit` |
+| `UixWindowPartStyles` (`Vanilla/UixWindowPartStyles.cs`) | `gauge.flame` (Normal low / Active full / Disabled out), `gauge.fuel`, `gauge.liquid` (well under the liquid: the `panel` look), `gauge.liquid.rim` (border-colour rim over the liquid), `gauge.liquid.level`, `gauge.liquid.empty`, `window.grip`, `system.signal`, `system.signal.lit`, `drawer.toggle` (stats-drawer tab: hover / pressed) |
 
 Colour-only classes (`divider`, `skeleton.shimmer`, `tabs.indicator`, `modal.scrim`, `gauge.liquid.*`, `system.signal*`,
 `bettermods.dropdown.highlight`) draw their Normal fill colour with the class opacity folded in (`UixFeedbackStyles.FillOf`).
@@ -903,17 +939,19 @@ pause `switch.checked`; mod manager (`UixModManagerLayout`, mockup `mm-c`) `nav.
 (`Controls/UixHotbarLayout.cs`), `UixNavigationStyles` remainder (accordion frame, pagination), `UixFlatListStyles`
 (`Vanilla/UixFlatListLayout.cs`), `UixHudPanelStyles`, `UixStatbarStyles`, `UixItemTooltipStyles`, `UixKeyHintStyles` (all
 `Vanilla/UixHudRestyle.cs`), `UixLegacyStyles` (`Vanilla/UixLegacyRestyle.cs`). Also classless today: error toast and
-discovery banner (`UixHudRestyle`), the static crafting arrow / progress-arrow head (`UixMachineGaugeElements`, token lerps),
-stats-drawer toggle. The map-sidebar check boxes resolve `checkbox` / `checkbox.checked` (wave 5, ST-04).
+discovery banner (`UixHudRestyle`), the static crafting arrow / progress-arrow head (`UixMachineGaugeElements`, token lerps).
+The stats-drawer toggle resolves `drawer.toggle` (TODO-0272). The map-sidebar check boxes resolve `checkbox` / `checkbox.checked` (wave 5, ST-04).
 
 Library looks still drawn through helper methods, not registered classes (not overridable by style JSON; same TODO):
-`RaisedSurface` uses outside the registered popover / menu / tabs classes, menu-row highlight (`ItemHighlight`), spinner
+`RaisedSurface` uses outside the registered popover / menu / tabs classes, spinner
 (`UixProgress`), item-tooltip card (`UixItemTooltipStyles`, listed above), accordion frame,
 pagination stepper, slider range parts (`UixSlider`), hotkey caps / capture well (`UixHotkeyInput`). Proposed class names
-when converted: `menu.item`, `slider.range`, `accordion`, `stepper.*`, `hotkey.cap`. Converted in wave 3 (audit CL-01):
+when converted: `slider.range`, `accordion`, `stepper.*`, `hotkey.cap`. Converted in wave 3 (audit CL-01):
 `tooltip`, `toast`, `progress.*`, `skeleton*`, `divider`, `popover`, `menu`, `menu.context`, `tabs.*`, `modal.scrim`
 (the modal shell is `card`; multi-select chips resolve `chip`; scroll-view thumbs `scrollbar.*`). Converted in wave 5
 (audit ST-01): `tabs.item` (underline-tab hover fill), `tabs.segment`, `accordion.header`, `list.row`, `table.row`.
+Converted in the ST-01 follow-up (TODO-0272): `menu.item`, `menu.item.danger` (menu-row highlight; `ItemHighlight` is its
+Hover fill), `picker.cell`, `drawer.toggle`.
 
 ### 13.3 Config (`%APPDATA%/VintagestoryData/ModConfig/`)
 
@@ -933,7 +971,8 @@ when converted: `menu.item`, `slider.range`, `accordion`, `stepper.*`, `hotkey.c
   `ReplaceTextInputDialogs`, `ReplaceBookDialogs`, `ReplaceJournalDialog`, `ReplaceConfirmDialog`,
   `ReplaceHandbookDialog`, `ReplaceCharacterCreation`, `ReplaceNpcDialogue`, `ReplaceSystemDialogs`,
   `ReplaceTraderDialogs`, `ReplaceChatDialog`, `ReplaceCreativeInventory`, `ReplaceCreativeToolDialogs`,
-  `ReplaceJsonDialogs`, `ReplaceMainMenu`, `ReplaceMainMenuWorlds` (also gates world edit; no own key yet),
+  `ReplaceJsonDialogs`, `ReplaceMainMenu`, `ReplaceMainMenuWorlds`, `ReplaceMainMenuWorldEdit` (New / Modify / Customize world edit inside the Worlds window; needs
+  `ReplaceMainMenuWorlds`; off = vanilla's full-page screens),
   `ReplaceMainMenuSettings`, `ReplaceIngameError`, `ReplaceIngameDiscovery`.
 - **Restyle** (tier B / screens): `RestyleBetterModsScreen`, `RestyleLoadingScreens`, `RestylePauseMenu`,
   `RestyleScrollbars`, `RestyleSlotTints`, `RestyleInsets`, `RestyleSwitches`, `RestyleDialogBackgrounds`,
@@ -943,7 +982,7 @@ when converted: `menu.item`, `slider.range`, `accordion`, `stepper.*`, `hotkey.c
 - When keys apply: like every key, the file is read when a host starts: the in-game host at client session start (a change applies
   on the next world join) and the main-menu host when it activates (once per game run: a change applies after a game restart).
   There is no live re-read; `HideVanillaFocusOverlay` follows the same rule.
-- **Feature toggles**: `RouteEscapeToPopups`, `ShowNutritionBar`, `MergeEnvironmentPanel`, `CustomizePlaystyleAsDialog`,
+- **Feature toggles**: `RouteEscapeToPopups`, `ShowNutritionBar`, `MergeEnvironmentPanel`, `CustomizePlaystyleAsDialog` (needs `ReplaceMainMenuWorldEdit`),
   `ShowMovieCredits` (main-menu movie credits from `assets/betteruix/config/mainmenu-credits.json`, falling back to the game's
   credits in the same look; off = the plain list of the game's names; needs `ReplaceMainMenu`);
   modder API group (`ModApiKeys`): `AllowModToasts` (off = toasts from other mods via the API / event bus are
@@ -962,7 +1001,7 @@ when converted: `menu.item`, `slider.range`, `accordion`, `stepper.*`, `hotkey.c
 | Edge launcher | `playground/dev/edge-launch.mjs` | Shared CDP launcher (Node 20+ with `--experimental-websocket`, Node 22+ none) |
 | Credits drift check | `playground/dev/credits-check.mjs` (+ `vanilla-credits-1.22.7.tsv`, the game's credits screen) | `node playground/dev/credits-check.mjs`: every vanilla name is in `BetterUIX/assets/betteruix/config/mainmenu-credits.json` (or its `omitted` list, with a reason), none invented; re-export the TSV when the game's credits change |
 | Golden fixtures | `BetterUIX.Tests/Fixtures/StyleExport/` (`dark`, `ember-ash`, `rustbound`, `grave-moss`, `recreations/`, `manifest.json`) | `StyleExportGoldenTests`, `StyleExportRecreationTests`; no `ash-blood` set (TODO-0225) |
-| Sync tests | `BetterUIX.Tests/Theme/`: `PlaygroundSyncTests`, `InterfacesPlaygroundJsSyncTests`, `InventoryPlaygroundJsSyncTests`, `OrnatePlaygroundJsSyncTests`, `StyleExportPlaygroundJsSyncTests`, `MainMenuPlaygroundJsSyncTests` | Parse only flat `export const NAME = {...};` blocks. Only `MainMenuPlaygroundJsSyncTests` (menu / pause const files) and `InterfacesPlaygroundJsSyncTests` (`interfaces.js`) fail on unsynced exported blocks; the other files lack that guard (deviation: add it) |
+| Sync tests | `BetterUIX.Tests/Theme/`: `PlaygroundSyncTests`, `InterfacesPlaygroundJsSyncTests`, `InventoryPlaygroundJsSyncTests`, `OrnatePlaygroundJsSyncTests`, `StyleExportPlaygroundJsSyncTests`, `MainMenuPlaygroundJsSyncTests`, `ControlsPlaygroundJsSyncTests` (`controls-consts.js`), `IconsPlaygroundJsSyncTests`, `PixelPlaygroundJsSyncTests`, `StatesPlaygroundJsSyncTests` | Parse only flat `export const NAME = {...};` blocks. Unsynced-block guards (`MainMenuPlaygroundJsSyncTests.AssertNoUnsyncedBlocks` / `ExportedBlockNames`) cover every exported UPPER_CASE binding (objects, arrays, scalars, expressions); each must be synced or listed as playground-only with a reason. The guard runs for the menu / pause const files, `interfaces.js`, `inventory.js`, `ornate.js`, `style-export.js`; `controls-consts.js` is covered by `ControlsPlaygroundJsSyncTests`. Still without the guard (deviation: add it): `theme.js`, `presets.js`, `color.js`, `easing.js`, `icons.js` |
 | Tracking | scribe skill | Only way to touch `.claude/scribe/` |
 
 ### 13.5 Playground files
@@ -974,10 +1013,11 @@ when converted: `menu.item`, `slider.range`, `accordion`, `stepper.*`, `hotkey.c
 | `js/widgets/*.js` | Shared interactive widgets (data, forms, nav, overlay, select) |
 | `js/views/mockups.js` + `views/mockups/` | Window mock-ups per batch (`kit.js` helpers); not sync-tested |
 | `js/views/mainmenu-{worlds,worldedit,settings,mods,bettermods,loading}.js`, `views/ingame-pause.js` | Menu / pause sections, mounted from `views/interfaces.js` |
-| `js/mainmenu-*-consts.js`, `js/ingame-pause-consts.js` | Synced const mirrors (`MainMenuPlaygroundJsSyncTests`); `mainmenu-mods-consts.js` `MODS_MANAGER` / `MODS_ROW` / `STATUS_BAR` mirror `UixModManagerLayout` / `UixModRowLayout` / `UixStatusBarStyles` (approved mockup `mm-c`) |
+| `js/mainmenu-*-consts.js`, `js/ingame-pause-consts.js` | Synced const mirrors (`MainMenuPlaygroundJsSyncTests`); `mainmenu-mods-consts.js` `MODS_MANAGER` / `MODS_ROW` / `STATUS_BAR` mirror `UixModManagerLayout` / `UixModRowLayout` / `UixStatusBarStyles` (approved mockup `mm-c`); `WORLDS_BADGE` <- `UixWorldsBadgeLayout` (the compact badge of worlds rows and world edit rows / facts / cards); every menu bar style comes from `interfaces.js` `mainMenuBarStyle` (`MAIN_MENU_SCREEN.barFontSize`, `line(1, s)`) |
 | `js/mainmenu-credits-consts.js`, `js/views/mainmenu-credits.js`, `css/mainmenu-credits.css` | FEAT-0057 movie credits (approved; C# `Vanilla/UixMainMenuCredits.cs`): `CREDITS_MOVIE` <- `UixCreditsMovieLayout` (column width 400 = `MAIN_MENU_SCREEN.creditsWidth`; narrow fallback 240 = `MAIN_MENU_SCREEN.creditsNarrowWidth` when the wide column would reach the button column, `mainMenuScreen` `creditsMode` / C# `UixMainMenuCreditsMode`, rows stacked role over names with `stackedRoleGap`; gaps, `fadeBandRows` 9, `fadeEdgeAlpha` 0.1), `CREDITS_MOVIE_SIZE` <- `UixCreditsMovieSize`, `CREDITS_MOVIE_WEIGHT` <- `UixCreditsMovieWeight`, `CREDITS_MOVIE_STYLE` <- `UixCreditsMovieStyle`; reads the shipped data file `BetterUIX/assets/betteruix/config/mainmenu-credits.json` (C# `UixCreditsData`); mounted by the main-menu home mock in `views/interfaces.js` |
 | `playground/fantasy-buttons.html` | Standalone source mock-up of the ornate button art (`UixOrnatePalette`, `button.ornate.*`); playground-only by design, uses web font Cinzel which is not shipped; `ornate-palettes.json` + `OrnatePlaygroundJsSyncTests` carry the synced values |
-| `js/interfaces.js`, `inventory.js`, `ornate.js` | Synced const mirrors (windows + legacy restyle, slots, ornate) |
+| `js/interfaces.js`, `inventory.js`, `ornate.js` | Synced const mirrors (windows + legacy restyle, slots, ornate); `interfaces.js` `GAP_ROLES` <- `UixGapRoles` (§7.3) |
+| `js/controls-consts.js` | Synced mirrors of the core control metric classes (PG-03, `ControlsPlaygroundJsSyncTests`): `BUTTON_METRICS` <- `UixButtonStyles`, `MENU_METRICS` <- `UixMenuMetrics`, `NAVIGATION_METRICS` <- `UixNavigationStyles`, `FEEDBACK_METRICS` <- `UixFeedbackStyles`, `DATA_METRICS` <- `UixDataMetrics`, `FORM_METRICS` <- `UixFormMetrics` (switch values in `interfaces.js` `FORM_SWITCH`), `ALERT_LAYOUT`, `TOAST_METRICS`, `MODAL_LAYOUT`, `TOOLTIP_PRESENTER`; controls.css still writes the values as tokens / px |
 | `js/theme.js`, `presets.js`, `color.js`, `easing.js`, `icons.js`, `editor.js`, `section-nav.js` | Theme maths (float32 mirror), presets, colour, easing, icons (`ICON_SCALE` const block + `snapIconSize` / `iconStrokePx` / `iconViewBoxStroke`, port of `UixIconScale`), toolbar, section nav |
 | `js/pixel.js` | Port of `UixPixel` (§8.2): `PIXEL` const block + `roundHalfUp`, `snap`, `line`, `strokeInset`, `position`, `center`, `centerUnscaled`, `safeScale`, `isAtRest`, `stack` |
 | `css/base.css`, `controls.css`, `mockups.css`, `fonts.css`, `ingame-pause.css`, `mainmenu-*.css` | Styles |
@@ -998,16 +1038,23 @@ when converted: `menu.item`, `slider.range`, `accordion`, `stepper.*`, `hotkey.c
 - Core: `UixSafeApi`, `UixEscapeRouting`, `UixOverlays`, `UixPopups` (+ `UixScissor.PixelCover`), `UixTextTexture` /
   `UixTextLayout`, `UixIconTexture`, `UixIconScale` (§10.3 sizes + R3 strokes), `UixStrings` (library lang keys, §6),
   `UixFixedBounds` (layout rect -> `ElementBounds.Fixed`: `Of` whole units for tier C,
-  `OfScreen` / `FromScreen` for screen-px menus, §8.1 R9, §9.4).
-- Vanilla helpers (Controls): `UixDialogShellLayout`, `UixBoundsPlacement`, `UixComposeFallback`, `UixVtmlColors`,
-  `UixDialogSizeMemory`, `UixLegacyScrollbarLayout`, `UixNavItemLayout`, `UixScrollLogic`.
-- Text fit (Controls): `UixTextFit` / `UixFittedText` (§6 one policy), `UixChipLayout.ShareWidths` (chip rows).
+  `OfScreen` / `FromScreen` for screen-px menus, §8.1 R9, §9.4), `UixRebuildKey` (frame size + GUI scale rebuild key,
+  §9.3; SC-01 / SC-02), `UixHitTarget` (`Snapped` / `Contains`: hit = snapped draw rect, §7.4).
+- Vanilla helpers (Controls): `UixDialogShellLayout`, `UixGapRoles` (spacing roles, §7.2 / §7.3; playground `GAP_ROLES`),
+  `UixBoundsPlacement`, `UixComposeFallback`, `UixVtmlColors`,
+  `UixDialogSizeMemory`, `UixLegacyScrollbarLayout`, `UixNavItemLayout`, `UixScrollLogic`, `UixResizeGripLayout` (the grip
+  dots), `UixPatchOwnership` (which Harmony patch entries an apply step added, §16).
+- Modal card: `UixWorldsModalLayout.Card(preferredWidth, contentHeight, area)` / `Footer(...)`: the one modal card layout
+  of the Worlds window and the world edit screens (clamped by `UixModalLayout.Width` / `ClampHeight`, §7.5).
+  `UixFocusRing.ShrinkFor`: an inset focus ring at a CSS outline-offset.
+- Text fit (Controls): `UixTextFit` / `UixFittedText` (§6 one policy), `UixChipLayout.ShareWidths` (chip rows),
+  `UixTextTips` / `UixTextTipHost` (`BetterUIX.Controls/Controls/UixTextTips.cs`): cut-text tooltips.
 - States, motion, z (wave 5): `UixItemStates` (per-item hover / pressed of composite controls, §10.1), `UixFocusRing.Inset`
   (D23), `UixMotion.ContinuousEnabled` / `AdvanceContinuous` / `Gate` (§12), `UixZ` (§11 band constants, `Tag` / `Popup`),
   `IUixFocusRingOwner` + `FocusOverlayPatch` (vanilla focus overlay hidden for our rings, key `HideVanillaFocusOverlay`),
   `UixButtonStyles.NeutralDisabled` / `UixFormStyles.DisabledMutedOpacity` (§4.4).
 - Harmony (`BetterUIX/Vanilla/`): `VanillaUiHost` (`HarmonyId = "betteruix.vanilla"`, `TryPatch` / `TryPatchMany`);
-  `VanillaUiPatching` (early menu load); tier C kit `VanillaDialogPatchKit` (`IsExact`, `TrySetAside`);
+  `VanillaUiPatching` (early menu load; `TryPatch(..., owned)` / `Unpatch` / `RollBack`, §16); tier C kit `VanillaDialogPatchKit` (`IsExact`, `TrySetAside`);
   `UixThemedDialogTitleBar`, `TitleBarTitleTooltip`, `DialogSizeStore`.
 - Main menu (`BetterUIX/Vanilla/MainMenu/`): `MainMenuApiFixes` (white-vertex quad, mouse state), `MainMenuUixRuntime`,
   `MainMenuUi.Font` (theme fonts for mod-drawn menu text, §6),
@@ -1048,7 +1095,8 @@ BetterMods icon alpha. Features: FEAT-0064 state-driven tint.
    `RegisterBuiltIns` or the feature hook. Defaults derive from the theme. Reuse existing classes (§13.2).
 5. **Config key**: `Replace*` for a replacement, `Restyle*` for a restyle, other verbs (`Show*`, `Merge*`, `Route*`,
    `Allow*`, `*As*`) only for feature toggles that are neither; default true; added to `UixVanillaUiConfigJson` key lists
-   and parse/serialize. Every independently patched piece gets its own key (world edit currently lacks one).
+   and parse/serialize. Every independently patched piece gets its own key (world edit has `ReplaceMainMenuWorldEdit`
+   since 2026-12-08, audit CF-01).
 6. **C#**: pure logic (`*Layout`, colours, parsing) in `BetterUIX.Controls` (public, Harmony-free); glue in
    `BetterUIX/Vanilla/` (`*Patch.cs` via `VanillaUiHost.TryPatch[Many]`, tiers per DES-0012). Visuals via
    `UixStyleRegistry`; z per §11; pixels per §8.
@@ -1058,7 +1106,8 @@ BetterMods icon alpha. Features: FEAT-0064 state-driven tint.
    as DES-0012 TESTING RULES and root `CLAUDE.md` require. **Exception (App. A D16, approved 2026-12-06; DES-0012
    updated to match):** main-menu screens cannot render in the in-game showcase, so they need no showcase demo;
    instead they MUST have a playground section, sync rows and an in-game menu check. The pause menu is in-game and
-   needs a demo.
+   needs a demo (done: Interfaces view, `InterfacesView.PauseMenu.cs`, composed by `UixPauseMenuBuilder.ComposeHome` /
+   `ComposeConfirm` at a `PauseMenuOrigin`, like the handbook / trader origins).
 9. **Hand-over** (§17) lists new style class names, new config keys, new tokens, §13 updates and in-game checks still
    open; scribe records them and any decisions.
 
@@ -1111,6 +1160,10 @@ Design within these or fix the tool.
   its own config key, default true (§14.1 step 5).
 - Mod side: `*Patch.cs` Harmony patch, `Uix*Dialog(s).cs` replacement windows, `Legacy*Patch.cs` tier B restyles.
 - Harmony only in `BetterUIX`, id `betteruix.vanilla`; failures log and fall back, never `UnpatchAll`.
+- Hosts sharing the id `betteruix.vanilla` record the exact entries (original + patch method) each apply step added
+  (`VanillaUiPatching.TryPatch(..., owned)`) and remove only those (`VanillaUiPatching.Unpatch`); rollbacks of a partial
+  apply use `VanillaUiPatching.RollBack(harmony, patched, typeof(OwnPatchClass))`, never
+  `Unpatch(original, HarmonyPatchType.All, id)`. Two owners never share one patch method on one original.
 - No colour literals, z literals, font-size literals, spacing literals or ad-hoc rounding in new draw code (§3, §6-§8, §11).
 - One helper per concern: rounding/snapping (`UixPixel`), GUI scale (`SafeScale` / `MainMenuUi.GuiScale`), truncation (ellipsis +
   tooltip), divider colour (`UixFeedbackStyles.Divider`), bounds re-placement (`UixBoundsPlacement`).
@@ -1171,12 +1224,12 @@ alternative column is kept as the rejected option. Each: chosen rule / alternati
 | D9 | Main-menu screens may use absolute screen-px layouts with a (w, h, scale, theme) rebuild key | Force `EnumDialogArea` | Deliberate (c22); vanilla composes the menu once |
 | D10 | **Revised 2026-12-07 (user decision).** Scale source: one source everywhere, `RuntimeEnv.GUIScale` via `UixElement.GuiScale` (library) / `MainMenuUi.GuiScale` (menu), both through `UixPixel.SafeScale`; `ClientSettings.GUIScale` only as the stored setting (slider) | Split source: in-game `RuntimeEnv.GUIScale`, menu `ClientSettings.GUIScale` (previous D10) | VS 1.22.7 `ScreenManager.registerSettingsWatchers` sets `RuntimeEnv.GUIScale` synchronously from a `guiScale` watcher, so both agree; only a new settings file's first session auto-picks `ClientSettings.GUIScale` before the watcher exists, leaving `RuntimeEnv` at 1 like vanilla, where a split source would mismatch menu and library controls; stops ~15 copied ternaries and unguarded divisions |
 | D11 | One measure method `ceil(UixTextTexture.Measure / scale)` (no `+1`); designed containers keep >= 4 slack | `ceil + 1` (tier C idiom) or old ">= 4 slack" everywhere | Library controls already use it and the texture has 2 px slack; 4 px still needed where browser metrics drove the mock |
-| D12 | Config verbs beyond `Replace*` / `Restyle*` allowed for pure feature toggles; world edit gets its own key later | Rename existing keys | Renaming breaks user config files |
+| D12 | Config verbs beyond `Replace*` / `Restyle*` allowed for pure feature toggles; world edit gets its own key later (done 2026-12-08: `ReplaceMainMenuWorldEdit`, audit CF-01) | Rename existing keys | Renaming breaks user config files |
 | D13 | Scrollbars: two sets only (full 6/8 gutter 12, compact 4/6), min thumb 24 | One width everywhere | Popups and chat need compact; vanilla lane 10 is a hit lane |
 | D14 | Z bands table with named constants; HUD 59-99, screen tooltips 300, tooltips 350, top HUD 1000-2000 | Collapse HUD values into fewer bands | Documents current values first; consolidation can follow |
 | D15 | Continuous motion allowed only for spinner, shimmer, indeterminate progress, caret (static when `motion.enabled = false`); hotkey-capture pulse banned, capture shown statically | Allow the pulse as a functional "listening" cue | §5.2 bans pulsing; a static highlight carries the state |
 | D16 | **Approved exception (2026-12-06)**: showcase demo not required for main-menu screens (playground section + sync rows + in-game menu check instead). DES-0012 TESTING RULES updated to match, so there is no precedence conflict (§0) | Build a menu preview host | Menu screens cannot render in the in-game showcase |
-| D17 | Modal width presets 360 / 480 / 640, height clamp viewport - 32, ultrawide content cap 1200 | Free widths per caller | Only 480 exists today; presets make DES-0014 concrete |
+| D17 | Modal width presets 360 / 480 / 640, height clamp viewport - 32, ultrawide content cap 1200 | Free widths per caller | Presets `UixModalLayout.SmallWidth` / `DefaultWidth` / `LargeWidth` + `ClampHeight` (wave 6, SP-05); presets make DES-0014 concrete |
 | D18 | Shared gap-role set (§7.3) extracted as constants next to `UixDialogShellLayout`; compact section/column/footer = 10, standard 16, button row 8, switch-label 8 (was 10) | Keep per-layout constants | Same role varies 6-20 today. Values that change: switch-label 10 -> 8, and the button-row gaps 6 (`UixModsScreenLayout`, `UixModManagerLayout`), 10 (`UixMainMenu.cs`, `UixPauseMenu.cs`), 12 / 14 (`UixBetterModsScreens`), 20 (loading panel) -> 8, unless a named menu-stack role is added (§7.3) |
 | D19 | Icon size scale 12/14/16/18/20/24; Lg button icon to 20 (is 19) | Keep `round(font * .95)` | Off-scale 19 and banker's rounding |
 | D20 | Danger text never on `surface-raised` in Ash & Blood (2.74:1) | Darken surface-raised | Smallest change; palette evolution is TODO-0221/0223 |
@@ -1187,3 +1240,21 @@ alternative column is kept as the rejected option. Each: chosen rule / alternati
 | D25 | Ornate label sizes 17 / 21 allowed as approved-art metrics (not tokens); ornate Sm label 13 is a deviation for essential labels (use ornate Md+ or raise Sm to 15) | Force ornate labels onto tokens 15 / 17 / 20 | Labels are ~38 % of the approved 33 / 44 / 55 art; only Sm drops below the essential floor |
 | D26 | Numbers for previously vague rules: wear texture opacity <= 25 % frames / <= 8 % interiors / 0 under text; state tint <= 30 % mix toward `instability`, desaturation <= 40 %; key HUD inside the centred 16:9 column; window/modal titles `lg`, `xl` only for full-screen screen headings; close-button icon 14; neutral hover `surface-raised` 100 %, resting wells 55 % | Leave as judgement calls | Unmeasurable rules can't be reviewed; wear, tint and HUD values are approved limits for features not built yet, the rest match shipped code |
 | D27 | Fixed parts below 24 (switch 20, checkbox 18, slider 20, chip 22, chip-remove 16/18) are exempt only as drawn parts; their effective hit area reaches 24 via label, slop or row | Grow the drawn parts to 24 | Keeps approved proportions while meeting the hit minimum |
+
+### Open decisions (2026-12-08)
+
+Waiting on the user; not normative until decided. Current code behaviour is described in the cited section.
+
+1. **Compact footer gap** (audit SP-01, §7.3): the creative tool, spawner and system dialogs keep `FooterGap` 16
+   (aliased to `UixGapRoles.StandardFooter`); D18 says compact content-to-footer = 10 (`UixGapRoles.CompactFooter`),
+   which moves their footers up 6 px. Keep 16 as a named exception, or move to 10.
+2. **Death screen padding** (audit SP-01, §7.2): card family 20 (`UixDeathScreenLayout.Padding` = `UixGapRoles.CardPadding`,
+   current) or compact shell 10.
+3. **Number-editor step halves** (TODO-0290, audit ST-03, §7.4): 17 x (H/2 - 1), vanilla-locked. (a) accept as an exception
+   with keyboard / wheel stepping (recommended); (b) take over the step click for a 24 column; (c) side-by-side -/+ buttons
+   24 wide.
+4. **BetterMods popup width 560** (audit SP-05, §7.5): a D17 exception for repaint-only third-party popups (recommended,
+   consistent with the pinned BetterMods gutters, §10.4, TODO-0289), or a separate relayout feature behind its own key.
+5. **Worlds tabs switch on release** (TODO-0272, audit ST-01, §10.1): tab strips (Worlds tabs included) activate on
+   release over the pressed tab, not on press like vanilla's horizontal tabs; implemented, pending user approval before it
+   becomes a decision row.
