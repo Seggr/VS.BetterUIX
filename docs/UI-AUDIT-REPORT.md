@@ -2,7 +2,7 @@
 
 | Item | Value |
 |---|---|
-| Date | 2026-12-06 (revised the same day against the guide update: new D24-D27, §11 / §12 / §13.2 gaps closed; revised again after the user review, see "Review 2026-12-06") |
+| Date | 2026-12-06 (revised the same day against the guide update: new D24-D27, §11 / §12 / §13.2 gaps closed; revised again after the user review, see "Review 2026-12-06"; run 2 window work added 2026-12-09, see "Run 2 status (2026-12-09)") |
 | Standard | `docs/STYLE-GUIDE.md` (rewrite of 2026-12-06). Rule IDs below are that guide's: `§8.1 R3` = section 8.1, rule R3; `[Dn]` cites the Appendix A decision the rule rests on (all D1-D27 approved 2026-12-06) |
 | Scope | `BetterUIX.Controls` (Controls, Core, Theme, Rendering, Vanilla), `BetterUIX/Vanilla/**` (in-game windows, HUD, tier B restyles, main menu, pause, loading, Mods), `BetterUIX/Showcase`, `playground/**`, sync tests in `BetterUIX.Tests/Theme` |
 | Out of scope | Tests' own correctness, deploy, `.claude/scribe` content, gitignored files (`*.bak`) |
@@ -193,7 +193,7 @@ Also high-leverage: MO-01 (one `UixMotion` gate for continuous motion), LZ-01 (n
 | PG-04 | MED | §13.4 sync tests; §14.2 const blocks | **Status: fixed in wave 6 (2026-12-08): JS literals fixed (mods / BetterMods ports). Unsynced-block guards (`MainMenuPlaygroundJsSyncTests.AssertNoUnsyncedBlocks` / `ExportedBlockNames`) cover every exported UPPER_CASE binding (objects, arrays, scalars, expressions); each must be synced or listed as playground-only with a reason. `controls-consts.js` is covered by `ControlsPlaygroundJsSyncTests`. Still uncovered: `theme.js`, `presets.js`, `color.js`, `easing.js`, `icons.js`; no JS test runner for the function ports yet.** Guard gaps: no `AssertNoUnsyncedBlocks` for `inventory.js`, `ornate.js`, `style-export.js`; guard regex only `= {` (`MainMenuPlaygroundJsSyncTests.cs:145`), arrays/scalars skipped; JS function ports untested except `tooltipPlace` (`:195-233`); ports duplicate literals (`mainmenu-mods-consts.js:231`; `mainmenu-bettermods-consts.js:316-317,404`); no JS test runner; untested-but-matching mirrors (`ORNATE_ELEVATION` `ornate.js:28`, `NUTRITION_CATEGORIES` `interfaces.js:1023`, `SLOT_TINTED_CLASS` `inventory.js:182`) | `BetterUIX.Tests/Theme/*PlaygroundJsSyncTests.cs` | Extend guards (testcase) |
 | PG-05 | LOW | §14.2 pixel parity | **Status: fixed in wave 2 (2026-12-07): `I.at()` snaps edges to whole units, centring offsets `round(-50%, 1px)` / fixed-size `round(50% - h/2, 1px)`, BetterMods editor floor-centred, menu mock strokes via `line()`; open: `50%` anchors of variable-size boxes (STYLE-GUIDE §8.3).** `I.at()` doesn't round; sub-pixel `translate(-50%)` / `scale()` on text; unrounded strokes in menu mocks | `playground/js/interfaces.js:515`; `mainmenu-bettermods.js:337`; `mainmenu-bettermods.css:34,80`; `controls.css:1145,1179,3122,3459-3464,4180,4207`; `mainmenu-settings.css:34`; `mainmenu-mods.css:105`; `mainmenu-loading.css:55`; `views/interfaces.js:1670,1696,1698,1757,1761` | Round in `I.at()`; port `UixPixel` to JS |
 | PG-06 | LOW | §14.2 tokens in CSS; §3.3 | `999px` radii; ~319 raw px vs ~189 token uses; odd px; `SPACE_STEPS` 0.5/1.5/2.5 fractional for odd bases; inconsistent stylesheet loading; theme-less measuring font; stale comments | `controls.css:3456,4168,4173,4229`; `mainmenu-settings.css:43`; odd px `controls.css:385,1234,1518,1855,4029,4076,4137,4153,4180`, `mainmenu-bettermods.css:24,45,63,127,173`, `mainmenu-mods.css:86,88`, `mainmenu-worldedit.css:73,111,113,122`; `theme.js:413`; `index.html:11`; `dev/style-roundtrip.html:13-15`; `mainmenu-mods.js:171`; stale: `controls.css:7`, `README.md:74`, `forms.js:93`, `buttons.js:102`, `ingame-pause.css:2`, `mainmenu-loading.css:2`, `mainmenu-worldedit.js:2`, `mainmenu-bettermods-consts.js:5`, `mainmenu-worlds-consts.js:6,146,304,385` | Hygiene pass |
-| PG-07 | LOW | info | Playground-only (by design): mockups, boss bars/tutorial HUD, mm-a/mm-b, b7-activity, `fantasy-buttons.html`; JS-only `BROWSER_FACETS`/`BROWSER_SORTS`/`fitCardButtons` (`mainmenu-bettermods-consts.js:359-411`, `mainmenu-mods-consts.js:355`); `VIEWS` order test checks only Interfaces | — | Confirm intent |
+| PG-07 | LOW | info | **Status (run 2, 2026-12-09): Tutorial HUD is no longer playground-only: built as `RestyleTutorialHud` (TODO-0139), showcase demo in Interfaces > HUD. Boss bars: the name label is now built (`RestyleBossBarLabel`, TODO-0140, `bossbar.label`); the Interfaces view (showcase and playground) has a real-element demo. The batch2 mockup remains for layout.** Playground-only (by design): mockups, boss bars/tutorial HUD, mm-a/mm-b, b7-activity, `fantasy-buttons.html`; JS-only `BROWSER_FACETS`/`BROWSER_SORTS`/`fitCardButtons` (`mainmenu-bettermods-consts.js:359-411`, `mainmenu-mods-consts.js:355`); `VIEWS` order test checks only Interfaces | — | Confirm intent |
 
 ### Config keys / registry / docs
 
@@ -289,6 +289,10 @@ No HIGH or sampled MED finding failed to reproduce. Line drift corrected: error 
 | Main-menu settings | PX-08, SC-04, LZ-01 (confirm scrim) |
 | Mods / BetterMods / mod manager | CL-02, CL-03, PX-02, PX-03, PX-09, SC-03, SP-02, SP-05, ST-03, TY-06, TY-07, LZ-01, CL-07, CL-10, CO-06 (`badge.*` reuse) |
 | Loading (load / connect / disconnected) | PX-03, PX-08, SP-02, TY-04, TY-05, TY-09, PG-02, CL-10 |
+| Developer log (developer-mode load / exit, `RestyleMainMenuDevLog`) | new 2026-12-09, no findings yet |
+| Main-menu confirmation (`GuiScreenConfirmAction`, run 2 m1, `ReplaceMainMenuConfirm`) | none open (new; built to D8 / D17 / STYLE-GUIDE §9.4 rules) |
+| Mod downloads (`GuiScreenDownloadMods`, run 2, `ReplaceMainMenuModDownloads`) | none (converted 2026-12-09; `GuiScreenOnlineMods` is unreachable in 1.22.7, left vanilla) |
+| Server dashboard (Vintagehosting; paint-only restyle 2026-12-09, `ReplaceMainMenuServerDashboard`) | not audited; text, inputs, dropdowns, switches still vanilla |
 
 ### Controls library
 
@@ -333,6 +337,18 @@ remove only their own recorded patch entries (`UixPatchOwnership` + `VanillaUiPa
 `LegacyScrollbarPatch`, `LegacySwitchPatch`, `PauseMenuPatch`, `MainMenuLeftPatch`, `WorldsTabsPatch` scoped to their own
 patch class (`VanillaUiPatching.RollBack`). Also fixed: a `PauseMenuPatch` rollback used to strip
 `SettingsWindowPatch.EscapePrefix` on `GuiDialogEscapeMenu.OnEscapePressed`. In-game check pending (STYLE-GUIDE §16).
+
+## Run 2 status (2026-12-09)
+
+Window work after the audit waves (no finding IDs unless named); in-game checks are listed in "Items needing in-game
+verification". Main-menu screens of run 2 are also in "Per-screen index > Main menu, loading, Mods".
+
+| Item | Status |
+|---|---|
+| TODO-0127 tier B text buttons and sliders | Implemented: global tier B restyle of vanilla text buttons and sliders (`RestyleTextButtons`, `RestyleSliders`); in-game check pending |
+| TODO-0208 tier B dropdowns, toggles, inputs | Implemented (tier B): `RestyleDropDowns`, `RestyleToggleButtons`, `RestyleTextInputs` (`LegacyFormRestylePatch.cs`); not verified in game yet |
+| Window inventory, main menu (TODO-0309) | `GuiScreenLogin`, `GuiScreenGetUpdate`: converted (run 2 m4, key `ReplaceMainMenuLoginUpdate`); start-up login stays vanilla (composed before mods load and cached by the game). `GuiScreenMessage`: converted (run 2 m2, key `ReplaceMainMenuMessage`) |
+| Window inventory, dev tools (TODO-0310) | Done (run 2 d1): Transform Editor (`.tfedit`) and Block Hitbox Editor (`.bsedit`) vertical tabs themed in place (`RestyleDevToolDialogs`: window-card rail, `nav.item` / `nav.item.selected`, vanilla geometry and press activation); their other elements follow the global switches (t1 buttons / sliders, t2 inputs). Tick profiler: game overlay + dynamic text, already covered by `RestyleGameOverlays` and the GuiStyle bridge. Tabs stay outside the window (the move-inside decision applies to tier C conversions) |
 
 ## Suggested tracking items (recorded by the scribe 2026-12-06)
 
@@ -397,5 +413,9 @@ Matrix per §9.5; columns are GUI scales at 1920x1080 plus a live GUI-scale chan
 | ST-03 title-bar close (vanilla hit rect), swatch, checkbox/switch label hit, slider row hit, chip-remove slop [D27] | Hit area >= drawn, >= minimums (24 effective for D27 parts) | | x | x | | |
 | CO-04 disabled ghost / nav items / filled buttons (Tokens contrast badges) | >= 3:1 per §4.4 on all shipped presets | | x | | | |
 | MO-01 spinner, shimmer, indeterminate, hotkey capture with `motion.enabled = false` | All static | | x | | | |
+| m1 main-menu confirmation | Delete world (vanilla Modify with world edit off): trash, red confirm. Open link from the update prompt: nested link question returns to the first one. Escape / X cancel. Card centred and rebuilt on drag-resize and live scale. VTML body not black while fading in. Sidebar dimmed, no hover. | | x | x | | x |
+| Mod downloads screen (server missing mods, install link, retracted release, ModDB offline) | Cards centred right of the sidebar over the home layer; progress bars fill; Join / Continue enables after install; Escape / X / Cancel targets | | x | x | x | x |
+| Server dashboard restyle (needs a Vintagehosting account) | Card frame; button looks per state incl. disabled while a request runs; Danger on Delete / Force Stop; close X hit 24 and goes home; labels not cut | | x | x | x | x |
+| Developer log screen (developer mode on: load a world, leave it) | Card, title, well, scrollbar, buttons crisp; log follows to the bottom; Cancel works on load and is hidden on exit; Open Logs opens the folder; resize / scale rebuild | x | x | x | x | x |
 
 Also open (not checked by any audit): empty/loading/error states per list (§10.2), keyboard tab order per window (§10.2), tooltip delay/width/placement (§10.5), popup max heights (§10.6), footer button order (§7.5), R7 unsnapped-while-animating, R10 glow padding, R12 cull margin, caches invalidating on frame size (§9.2), contrast on `rustbound` / `grave-moss` (TODO-0057).

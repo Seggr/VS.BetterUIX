@@ -388,7 +388,7 @@ public sealed record UixVanillaUiConfig
     /// <summary>
     /// Restyle (tier B, scoped to the developer tool dialogs, run 2 item d1): the vertical tabs of the Transform Editor and the
     /// Block Hitbox Editor (composer <c>transformeditor</c>) become a themed side nav (<c>nav.item</c> / <c>nav.item.selected</c> on a
-    /// <c>devtools.tabs</c> panel attached to the window's left edge) at vanilla's geometry. Text buttons, sliders, dropdowns,
+    /// tab rail drawn in the <c>card</c> class at elevation 0, attached to the window's left edge) at vanilla's geometry. Text buttons, sliders, dropdowns,
     /// toggles and text inputs of those dialogs follow their own global switches; the tick profiler is covered by
     /// <see cref="RestyleGameOverlays"/> and the GuiStyle bridge.
     /// </summary>

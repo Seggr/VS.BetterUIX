@@ -653,10 +653,10 @@ strip, SC-02).
 
 ### 9.4 Main-menu screens (sanctioned exception)
 
-Menu screens (home, Worlds, world edit, settings, mods, loading) and the pause menu compute **absolute screen-px layouts
-from the window size** instead of `EnumDialogArea`. This is allowed only with all of:
+Menu screens (home, Worlds, world edit, settings, mods, mod downloads, loading, message) and the pause menu compute
+**absolute screen-px layouts from the window size** instead of `EnumDialogArea`. This is allowed only with all of:
 - A pure layout in `BetterUIX.Controls` (`UixMainMenuScreenLayout`, `UixWorldsWindowLayout`, `UixLoadingScreenLayout`,
-  `UixPauseMenuLayout`, ...) with a sync-tested playground mirror.
+  `UixModDownloadsLayout`, `UixDevLogLayout`, `UixPauseMenuLayout`, ...) with a sync-tested playground mirror.
 - A remembered key (width, height, GUI scale, theme) compared once per frame at a safe point outside the composer's own
   render/input dispatch; any change rebuilds from a fresh layout (DES-0012 c22; patterns `MainMenuLeftPatch`
   `EnsureCurrentLayout`, `GuiScreenUixWorlds.SizeChanged`, `PauseMenuPatch`). Alternative allowed by c22: bounds built
@@ -684,6 +684,43 @@ from the window size** instead of `EnumDialogArea`. This is allowed only with al
   and after a menu screen failed (`MainMenuUi.RebuildMenu`, `MainMenuScreenGuard.GoHomeSafely`). The switch releases the mouse
   like `StartMainMenu` and disposes a leaving screen that is neither cached nor disposed by `LoadScreen`
   (`UixMainMenuHome.MustDisposeLeaving`). `StartMainMenu` itself is never patched (it is also the login / post-game / init path).
+- **Main-menu confirmation** (`ReplaceMainMenuConfirm`, `MainMenuConfirmFeature` / `GuiScreenUixConfirm`, pure rules
+  `UixMainMenuConfirm`): vanilla's `GuiScreenConfirmAction` is shown as the library modal card (`UixModalContent`) over the menu.
+  A constructor postfix records the arguments and a `GuiScreen.OnScreenLoaded` prefix swaps in the wrapper, which falls back to
+  the wrapped vanilla instance on any failure. Order: home layer, sidebar, `modal.scrim` over the whole window (depth test off,
+  depth cleared), card. Width preset S (360) for a question of at most 100 plain characters with no word over 32, else M (480).
+  `button.danger` only for the destructive answer handlers (D8). Escape, the close button and Cancel answer no. The modal
+  registers with `UixOverlays` per frame only, so a confirm that is left without an answer leaks no modal count.
+- **Message screen** (`ReplaceMainMenuMessage`, `MainMenuMessageFeature`, pure layout `UixMainMenuMessageLayout`, playground
+  `mainmenu-message-consts.js`): vanilla's `GuiScreenMessage` (title, text, Back; e.g. Modify World "Unable to save changes")
+  keeps its screen object and handler; its composer (code `mainmenu-message`) is replaced in place by the modal surface
+  (`UixModalContent`: card, title bar with `button.close`, muted body that scrolls above the area, a Primary Back), width preset
+  M 480, centred in the Settings content area on top of the home layer. Back, the close button and Escape (route
+  `GuiScreenMessage` -> `OnBack`) run vanilla's `OnBack`. Rebuilt on width / height / GUI scale / sidebar width / theme version
+  from a `GuiScreen.RenderToDefaultFramebuffer` prefix; finalizers on GuiScreen's render and input methods contain its
+  exceptions (vanilla composer restored; crash containment below). No new style classes.
+- **Account screens** (`ReplaceMainMenuLoginUpdate`, `LoginScreensFeature`, pure layout `UixLoginScreenLayout`): GuiScreenLogin /
+  GuiScreenGetUpdate recomposed under their own composer codes with Uix controls whose types vanilla can cast (`UixTextEditor`
+  fields under `email` / `password` / `totpcode`, `UixTextButton` `login`, rich-text / dynamic-text `status`); `card.raised` over
+  `mainmenu.home.scrim` (these screens hide the sidebar, so no home layer); aligned card bounds, so no rebuild key; crash
+  containment by finalizers that act only on our composer and on exceptions through BetterUIX code (below).
+- **Server dashboard** (`ReplaceMainMenuServerDashboard`, `MainMenuServerDashboardFeature`, pure side
+  `UixServerDashboardStyles`): keeps vanilla's alignment-based `dialogBase` layout (no rebuild key: DES-0012 c22's
+  alternative); its frame, text buttons and close X are repainted on every vanilla compose and recompose.
+- **Developer log screen** (`RestyleMainMenuDevLog`, `DevLogScreenFeature`, pure layout `UixDevLogLayout`): developer mode's
+  load / exit dialog (`ComposeDeveloperLogDialog`) is repainted in place as a log viewer window consistent with the in-game log
+  viewer (compact shell metrics, 900 x 300 well shrinking to 300 x 100, scrollbar beside the well, footer Open Logs folder
+  `button.ghost` left / Cancel `button.primary` right; leaving a world hides Cancel), centred above the bar on
+  `loading.backdrop` (theme background, opaque; vanilla draws no menu background in developer mode). Cairo-baked like the
+  other loading screens (no runtime); shares their rebuild watcher and failure switch.
+- **Crash containment** (shared `MainMenuScreenGuard`, `BetterUIX/Vanilla/MainMenu/MainMenuScreenGuard.cs`; pure filter
+  `UixMainMenuScreenGuard`): vanilla's `ScreenManager` calls a screen's render / input methods straight from the game loop, so
+  a menu screen catches its exceptions, reports them once per feature (`Report`), switches its feature off and shows vanilla's
+  screen (`GoHomeSafely` as the last resort). The in-place screens (message, mod downloads, login / update, server dashboard)
+  share finalizers on `GuiScreen`'s own render and input methods (`ScreenRenderMethod` / `ScreenInputMethods` -> `Contain`):
+  they act only while the screen shows the feature's composer and swallow only exceptions whose stack passed through BetterUIX
+  code (`UixMainMenuScreenGuard.PassedThrough`); vanilla handlers our elements call are wrapped with
+  `MainMenuScreenGuard.VanillaHandler`, so what they throw stays vanilla's and propagates as in vanilla (§15).
 
 ### 9.5 Test matrix
 
@@ -714,7 +751,7 @@ browser viewport.
 | Pressed | Active MUST differ from Hover on every interactive element (darken + `OffsetY` +1, elevation 0; `UixItemStates.Pressed`: the hover wash darkened 20 %) | Non-interactive cards may map Active = Normal. Hit area: buttons and hover-lift cards also hit on the offset rect (PX-10); the item-press looks (checkbox, radio, switch, chip) hit-test on the rest rect (`UixElement.HitFollowsOffset` false). Composite controls resolve per-item classes (`tabs.item`, `tabs.segment`, `nav.item*`, `accordion.header`, `list.row`, `table.row`, `menu.item`, `menu.item.danger`, `picker.cell`, `drawer.toggle`, `mainmenu.worldtab`) through `UixItemStates.Blend` (Normal -> Hover by the item's hover, -> Active by its press, `fast`); underline tabs, accordion headers and table rows keep the wash in place and move the content. Text fields darken without moving (the editor draws text and caret). Menu rows, picker cells, the stats-drawer tab and the Worlds tabs keep the wash in place and move only the content; a pressed choice-grid swatch drops its hover grow and moves 1 px inside its ring. Worlds tabs switch on release over the pressed tab (on press only when a screen overrides `OnMouseUp`; App. A D28). The slider's press is its drag emphasis (thumb x1.08 + halo; the castable vanilla slider too) |
 | Selected / checked / on / invalid | Separate classes (`chip.selected`, `checkbox.checked`, `toggle.on`, `input.invalid`) | Never a 5th state slot |
 | Transitions | Active `fast`, others `normal`, `easing-standard` (`UixElement`) | Via `AnimatedValue` / `Tween` / `UixEasing` |
-| Cairo-baked controls (main menu, no shader) | Bake one texture per state at compose | MUST also bake a focus-visible state (ring from `UixFocusRing` geometry). Done (wave 5, ST-02): `MainMenuOrnateButton` (5th texture: chamfered ring in the palette's frame-light, Space activates like Enter), greeting close (Tab stop, Enter / Space). Focus-visible = focus gained without a pointer press. Vanilla's own `GuiElement.RenderFocusOverlay` (translucent white rectangle at z 800 after Tab) is hidden for elements that draw their own ring (`IUixFocusRingOwner`: every UixElement, themed `UixDropDown` / `UixNumberEditor`, main-menu ornate buttons and greeting close, the map layer sidebar) by `FocusOverlayPatch`, config key `HideVanillaFocusOverlay`; plain vanilla elements keep it |
+| Cairo-baked controls (main menu, no shader) | Bake one texture per state at compose | MUST also bake a focus-visible state (ring from `UixFocusRing` geometry). Done (wave 5, ST-02): `MainMenuOrnateButton` (5th texture: chamfered ring in the palette's frame-light, Space activates like Enter), greeting close (Tab stop, Enter / Space). Focus-visible = focus gained without a pointer press. Vanilla's own `GuiElement.RenderFocusOverlay` (translucent white rectangle at z 800 after Tab) is hidden for elements that draw their own ring (`IUixFocusRingOwner`: every UixElement, themed `UixDropDown` / `UixNumberEditor`, main-menu ornate buttons and greeting close, the map layer sidebar) by `FocusOverlayPatch`, config key `HideVanillaFocusOverlay`; plain vanilla elements keep it. Vanilla dropdowns and text fields drawn by the global restyle (`RestyleDropDowns`, `RestyleTextInputs`) also draw their own focus ring; `FocusOverlayPatch` hides vanilla's overlay for them while they do (`LegacyFormRestyle.DrawsOwnFocusRing`). Vanilla toggle buttons keep vanilla's overlay, like `UixToggleButton` |
 
 Recipes to reuse (`UixButtonStyles`): filled = 2-stop gradient lighten .08 / darken .06, elevation 1; hover shifts away
 from the label (`HoverDarkens`), elevation 2; active darkens, elevation 0, `OffsetY` +1; card hover lift `OffsetY` -2,
@@ -855,6 +892,7 @@ in new code. Add new bands here. Shared band constants live in `UixZ` (`Core/Uix
 | Scroll view | owner | 5 | `UixScrollView`; popups and tooltips (10, 11) render outside its clip |
 | HUD overlays | 59-99 | | discovery 59 (`UixZ.Discovery`), hotbar popup 60 (`UixHotbarHud.PopupZ`), toasts 60 (`UixToasts`), map sidebar 80 / 90 (`WorldMapSidebarPatch.PanelZ` / `ExtrasZ`), error toast 99 (`UixZ.ErrorToast`) |
 | Vanilla scrollbars (tier B) | 200 + `zOffset` | | kept vanilla (DES-0012) |
+| Vanilla text buttons / sliders (tier B) | 50 (`UixLegacyTextButtonStyle.Z`, `UixZ.Base`) | | kept vanilla's 50; slider value bubble in the popup band (`UixZ.Popup`, 300) |
 | Slot tags | owner + 200 (250 at the base 50) | | `UixZ.Tag(ownerZ)` = grid `ZDepth` + `UixZ.SlotTagOffset` (`UixSlotGridRenderer`): tags and vanilla's "unavailable" cross; `UixItemSlotGrid(Excl).ZDepth` (default `UixZ.Base`) |
 | Popup layer | owner + 250 | 10 | `UixZ.Popup(ownerZ)` = owner + `UixZ.PopupOffset`: `UixPopupElement` panels, `UixPopups.LayerDrawOrder`, the slider value bubble (`UixSliderControl`, 300 at the base depth) |
 | Screen tooltips (menu, hotbar) | 300 | | `UixZ.ScreenTooltip`; named locals `GuiScreenUixWorlds` / `WorldEditNewWorldView` `TipZ`, `UixHotbarHud.TooltipZ` |
@@ -918,7 +956,8 @@ entry points `.uixtheme`, Settings > Interface > Theme, showcase Tokens view.
 
 Naming: lowercase dot path `area.part[.state]`. Registration: `UixStyleRegistry.RegisterBuiltIns` (`Core/UixStyles.cs`)
 or a feature hook called from it (`UixWorldsStyles`, `UixMainMenuSettingsStyles`, `UixModsScreenStyles`,
-`UixBetterModsStyles`, `UixLoadingScreenStyles`, `UixPauseMenuStyles`; `UixWorldEditStyles` via `UixWorldsStyles`).
+`UixBetterModsStyles`, `UixLoadingScreenStyles`, `UixPauseMenuStyles`, `UixWindowPartStyles`, `UixTutorialHudStyles`,
+`UixBossBarLabelStyles`; `UixWorldEditStyles` via `UixWorldsStyles`).
 Overrides: `ModConfig/betteruix-styles/*.json` (`UixVisualJson`, `StyleConfig`); a document using a built-in name
 restyles that class. Mod classes `{modid}:{name}` via `BetterUixApi.RegisterStyle`, tracked per mod and re-applied after
 `ResetToBuiltIns`. Paths below are under `BetterUIX.Controls/`.
@@ -929,7 +968,7 @@ restyles that class. Mod classes `{modid}:{name}` via `BetterUixApi.RegisterStyl
 | `UixCloseButtonStyles` (`Controls/UixCloseButtonStyles.cs`) | `button.close` (the one close-button recipe, §10.7) |
 | `UixOrnateButtonStyles` (`Controls/UixOrnateButtonStyles.cs`) | `button.ornate.{adventure,quests,inventory,map,spells}` (one per `UixOrnatePalette.All`) |
 | `UixCardStyles` (`Controls/UixButtonStyles.cs`) | `card`, `card.raised` |
-| `UixFormStyles` (`Controls/UixFormStyles.cs`) | `input`, `input.invalid`, `checkbox`, `checkbox.checked`, `radio`, `radio.checked`, `switch`, `switch.checked`, `slider`, `label`, `label.muted` (secondary text: muted labels, alert / panel bodies, toggle descriptions), `label.danger` |
+| `UixFormStyles` (`Controls/UixFormStyles.cs`) | `input`, `input.invalid`, `checkbox`, `checkbox.checked`, `radio`, `radio.checked`, `switch`, `switch.checked`, `slider`, `label`, `label.muted` (secondary text: muted labels, alert / panel bodies, toggle descriptions; also the block info HUD title (`label`) and detail (`label.muted`) via `UixBlockInfoHudStyles`), `label.danger` |
 | `UixNumberEditor` (`Controls/UixNumberEditor.cs`) | `input.stepper` |
 | `UixSelectionStyles` (`Controls/UixSelectionStyles.cs`) | `nav`, `popover` (popup lists, dropdown / context menus), `menu` (static list menu), `menu.context` (context-menu target area), `menu.item`, `menu.item.danger` (menu-panel rows: hover / pressed wash) |
 | `UixNavigationStyles` (`Controls/UixSelectionStyles.cs`) | `nav.item`, `nav.item.selected` (vertical tab / nav list items: vertical `UixTabs`, `UixNavList`, the Mods screen's profile list), `tabs.track`, `tabs.thumb` (pill tabs / segmented), `tabs.indicator` (underline / rail indicator: fill colour), `tabs.item` (underline tab: hover / pressed wash, text), `tabs.segment` (pill tab / segment: text, pressed wash), `accordion.header` (header hover / pressed wash and press offset) |
@@ -950,9 +989,11 @@ restyles that class. Mod classes `{modid}:{name}` via `BetterUixApi.RegisterStyl
 | `UixMainMenuSettingsStyles` (`Vanilla/UixMainMenuSettingsStyles.cs`) | none yet (hook exists; menu settings reuse in-game settings classes; add `mmsettings.*` here) |
 | `UixModsScreenStyles` (`Vanilla/UixModsScreenStyles.cs`) | `mods.card`, `mods.card.selected`, `mods.card.off`, `mods.card.error`, `mods.card.icon`, `mods.card.version`, `mods.cardbutton`, `mods.cardbutton.warning`, `mods.cardbutton.disabled`, `mods.profiletab`, `mods.profiletab.viewed`, `mods.profiletab.applied`, `mods.detail`, `mods.empty`, `mods.version.remote`, `mods.updatestatus`, `mods.note` (mod manager layout notes / group label), `mods.card.dim` (veil over a switched-off card) |
 | `UixBetterModsStyles` (`Vanilla/UixBetterModsStyles.cs`) | `bettermods.scrim`, `bettermods.body`, `bettermods.link`, `bettermods.header`, `bettermods.status`, `bettermods.popup`, `bettermods.browse.row`, `bettermods.browse.logo`, `bettermods.dropdown.highlight`, `bettermods.input.focus`, `bettermods.highlight` |
-| `UixLoadingScreenStyles` (`Vanilla/UixLoadingScreen.cs`) | `loading.panel`, `loading.panel.error`, `loading.status`, `loading.logline`, `loading.logline.meta`, `loading.logline.error`, `loading.message`, `loading.title`, `loading.reason` |
+| `UixLoadingScreenStyles` (`Vanilla/UixLoadingScreen.cs`) | `loading.panel`, `loading.panel.error`, `loading.status`, `loading.logline`, `loading.logline.meta`, `loading.logline.error`, `loading.message`, `loading.title`, `loading.reason`, `loading.backdrop` (full-window backdrop of the developer log screen: theme background, opaque) |
 | `UixPauseMenuStyles` (`Vanilla/UixPauseMenu.cs`) | `pause.scrim`, `pause.panel`, `pause.heading`, `pause.status`, `pause.status.ok`, `pause.status.warn`, `pause.body` |
 | `UixWindowPartStyles` (`Vanilla/UixWindowPartStyles.cs`) | `gauge.flame` (Normal low / Active full / Disabled out), `gauge.fuel`, `gauge.liquid` (well under the liquid: the `panel` look), `gauge.liquid.rim` (border-colour rim over the liquid), `gauge.liquid.level`, `gauge.liquid.empty`, `window.grip`, `system.signal`, `system.signal.lit`, `drawer.toggle` (stats-drawer tab: hover / pressed) |
+| `UixTutorialHudStyles` (`Vanilla/UixTutorialHud.cs`) | `tutorial.step` (current step text), `tutorial.step.done` (finished step text, text x `DoneAlpha` 0.7), `tutorial.check` (checkmark before a finished step, success x 0.7); text classes: Normal TextColor with the class opacity folded in (`UixTutorialHudStyles.TextOf`) |
+| `UixBossBarLabelStyles` (`Vanilla/UixBossBarLabel.cs`) | `bossbar.label` (HudBosshealthBars name label, `RestyleBossBarLabel`: TextColor = glyphs, BorderColor / BorderWidth = outline under the fill, theme shadow x 0.7, 1.5 rounded per scale; font = theme medium face at the Sm size; playground `BOSS_BAR_LABEL`, demo `.uix-iface-hud-boss__name`) |
 
 Colour-only classes (`divider`, `skeleton.shimmer`, `tabs.indicator`, `modal.scrim`, `gauge.liquid.*`, `system.signal*`,
 `bettermods.dropdown.highlight`) draw their Normal fill colour with the class opacity folded in (`UixFeedbackStyles.FillOf`).
@@ -962,7 +1003,11 @@ menus, tabs) and keeps checked / selected state classes in step.
 Common reuse: menu/loading/pause buttons `button.ornate.adventure`; Worlds / world-edit windows `card`, their modals
 `card.raised`; BetterMods dialogs and windows `bettermods.popup`, their dropdowns `dropdown`; loading `scrollbar.*`, `button.ghost`, `mainmenu.bar`;
 pause `switch.checked`; mod manager (`UixModManagerLayout`, mockup `mm-c`) `nav.item*`, `statusbar`, `chip*`, `badge.*`,
-`button.*`, `checkbox*`.
+`button.*`, `checkbox*`; main-menu confirmation / message `modal.scrim` (confirm), `card`, `button.close`, `button.danger`
+(destructive answers only); login / update `card.raised` over `mainmenu.home.scrim`; server dashboard `card`, `button.*`,
+`button.close`; mod downloads existing classes only; restyled vanilla text buttons `button.secondary`, sliders `slider*`,
+dropdowns / toggles / inputs `dropdown*`, `toggle*`, `input` / `input.stepper`; dev tool tabs `card` rail (elevation 0) +
+`nav.item*`.
 
 **Not registered yet (hard-coded looks, TODO-0178)**, convert before restyling: `UixDataStyles` remainder
 (`Controls/UixDataStyles.cs`: well, avatar, selected row, config rows, table header, icon cells), `UixHotbarStyles`
@@ -1003,12 +1048,41 @@ Hover fill), `picker.cell`, `drawer.toggle`.
   `ReplaceTraderDialogs`, `ReplaceChatDialog`, `ReplaceCreativeInventory`, `ReplaceCreativeToolDialogs`,
   `ReplaceJsonDialogs`, `ReplaceMainMenu`, `ReplaceMainMenuWorlds`, `ReplaceMainMenuWorldEdit` (New / Modify / Customize world edit inside the Worlds window; needs
   `ReplaceMainMenuWorlds`; off = vanilla's full-page screens),
-  `ReplaceMainMenuSettings`, `ReplaceIngameError`, `ReplaceIngameDiscovery`.
-- **Restyle** (tier B / screens): `RestyleBetterModsScreen`, `RestyleLoadingScreens`, `RestylePauseMenu`,
+  `ReplaceMainMenuSettings`, `ReplaceMainMenuConfirm` (vanilla's main-menu confirmation as a themed modal card, §9.4; off =
+  vanilla's dialog; needs `ReplaceMainMenu`), `ReplaceMainMenuMessage` (vanilla's message screen as a themed card, §9.4; needs
+  `ReplaceMainMenu`; off = vanilla's page), `ReplaceMainMenuModDownloads` (vanilla's mod download screen `GuiScreenDownloadMods`:
+  the disclaimer and install-list cards over the home layer, built from existing classes, vanilla's handlers and download tasks
+  untouched; needs `ReplaceMainMenu`; off = vanilla's screen), `ReplaceMainMenuLoginUpdate` (login form and update download as a
+  themed card over the menu background; vanilla keys, handlers and credential handling kept; a login screen cached before the
+  menu patches stays vanilla; needs `ReplaceMainMenu`), `ReplaceMainMenuServerDashboard` (the Vintagehosting server dashboard,
+  vanilla `GuiScreenServerDashboard`, repainted in place: frame `card`, text buttons `button.*` per
+  `UixServerDashboardStyles.ButtonVariant`, close X `button.close` going home; vanilla's sub-screens, keys and probes unchanged;
+  needs `ReplaceMainMenu`), `ReplaceIngameError`, `ReplaceIngameDiscovery`.
+- **Restyle** (tier B / screens): `RestyleBetterModsScreen`, `RestyleLoadingScreens`, `RestyleMainMenuDevLog` (developer
+  mode's loading dialog as a themed log viewer, §9.4; needs the main-menu gate; independent of `RestyleLoadingScreens`; the key
+  lives in the main-menu `Keys` list), `RestylePauseMenu`,
   `RestyleScrollbars`, `RestyleSlotTints`, `RestyleInsets`, `RestyleSwitches`, `RestyleDialogBackgrounds`,
   `RestyleGameOverlays`, `RestyleStatbars`, `RestyleItemTooltips`, `RestyleKeyHints`, `HideVanillaFocusOverlay` (restyle
   group: hides vanilla's Tab focus overlay for `IUixFocusRingOwner` elements, §10.1; one reference-counted prefix shared by both
-  hosts, `FocusOverlayPatch.Acquire` / `Release`, removed by its own patch method only).
+  hosts, `FocusOverlayPatch.Acquire` / `Release`, removed by its own patch method only), `RestyleBlockInfoHud` (block / entity
+  info HUD text: theme faces at vanilla sizes, title `label` medium, detail `label.muted`, VTML colours mapped; the panel stays
+  `RestyleGameOverlays`), `RestyleTutorialHud` (tutorial HUD: 10 px off the right edge, step text from the `tutorial.*` classes;
+  replacing prefix on `HudTutorial.loadHud`, `TutorialHudPatch`), `RestyleBossBarLabel` (boss health bar name label: themed
+  font via `bossbar.label`; element, text and bounds stay vanilla; TODO-0140), `RestyleDevToolDialogs` (themed vertical tabs
+  of the Transform / Block Hitbox editors, composer `transformeditor`: window-card rail (`card`, elevation 0) + `nav.item` /
+  `nav.item.selected`, vanilla geometry; drawing only), `RestyleTextButtons` (vanilla `AddButton` / `AddSmallButton` in the
+  `button.secondary` look over vanilla's bounds, font and text placement; text-only `EnumButtonStyle.None` buttons stay
+  vanilla; Mods-screen-marked buttons keep the Mods look), `RestyleSliders` (vanilla `AddSlider` drawn like
+  `UixSliderControl`: `slider.track`, `slider.fill`, `slider`, `slider.value`, `slider.alarm`), `RestyleDropDowns`,
+  `RestyleToggleButtons`, `RestyleTextInputs` (TODO-0208: vanilla dropdowns incl. their list, toggle / icon buttons and text /
+  number / area inputs drawn with the `UixDropDown` / `UixListMenu`, `UixToggleButton` and `UixNumberEditor` looks; castable
+  BetterUIX subclasses are skipped via `LegacyRestyle.DrawsLikeVanilla`; BetterMods-marked elements keep the Mods screen paint).
+- File order: `Keys` (replacements and feature toggles; the main-menu tail runs `... ShowHomeLayerBehindScreens`,
+  `ReplaceMainMenuConfirm`, `ReplaceMainMenuMessage`, `ReplaceMainMenuModDownloads`, `ReplaceMainMenuLoginUpdate`,
+  `ReplaceMainMenuServerDashboard`, `RestyleMainMenuDevLog`), then `RestyleKeys` (`RestyleScrollbars` ...
+  `HideVanillaFocusOverlay`, `RestyleBlockInfoHud`, `RestyleTutorialHud`, `RestyleBossBarLabel`, `RestyleDevToolDialogs`,
+  `RestyleTextButtons`, `RestyleSliders`, `RestyleDropDowns`, `RestyleToggleButtons`, `RestyleTextInputs`), `HudKeys`,
+  `ModApiKeys` (`UixVanillaUiConfigJson`).
 - When keys apply: like every key, the file is read when a host starts: the in-game host at client session start (a change applies
   on the next world join) and the main-menu host when it activates (once per game run: a change applies after a game restart).
   There is no live re-read; `HideVanillaFocusOverlay` follows the same rule.
@@ -1045,11 +1119,13 @@ Hover fill), `picker.cell`, `drawer.toggle`.
 | `js/views/*.js` | One view = default export `{ id, title, icon, themeDependent, render }`; helpers `views/_html.js` |
 | `js/widgets/*.js` | Shared interactive widgets (data, forms, nav, overlay, select) |
 | `js/views/mockups.js` + `views/mockups/` | Window mock-ups per batch (`kit.js` helpers); not sync-tested |
-| `js/views/mainmenu-{worlds,worldedit,settings,mods,bettermods,loading}.js`, `views/ingame-pause.js` | Menu / pause sections, mounted from `views/interfaces.js` |
-| `js/mainmenu-*-consts.js`, `js/ingame-pause-consts.js` | Synced const mirrors (`MainMenuPlaygroundJsSyncTests`); `mainmenu-mods-consts.js` `MODS_MANAGER` / `MODS_ROW` / `STATUS_BAR` mirror `UixModManagerLayout` / `UixModRowLayout` / `UixStatusBarStyles` (approved mockup `mm-c`); `WORLDS_BADGE` <- `UixWorldsBadgeLayout` (the compact badge of worlds rows and world edit rows / facts / cards); every menu bar style comes from `interfaces.js` `mainMenuBarStyle` (`MAIN_MENU_SCREEN.barFontSize`, `line(1, s)`) |
+| `js/views/mainmenu-{worlds,worldedit,settings,mods,bettermods,loading,confirm}.js`, `views/ingame-pause.js` | Menu / pause sections, mounted from `views/interfaces.js` |
+| `js/mainmenu-*-consts.js`, `js/ingame-pause-consts.js` | Synced const mirrors (`MainMenuPlaygroundJsSyncTests`); `mainmenu-mods-consts.js` `MODS_MANAGER` / `MODS_ROW` / `STATUS_BAR` mirror `UixModManagerLayout` / `UixModRowLayout` / `UixStatusBarStyles` (approved mockup `mm-c`); `WORLDS_BADGE` <- `UixWorldsBadgeLayout` (the compact badge of worlds rows and world edit rows / facts / cards); every menu bar style comes from `interfaces.js` `mainMenuBarStyle` (`MAIN_MENU_SCREEN.barFontSize`, `line(1, s)`); `mainmenu-loading-consts.js` `LOADING_DEVLOG` <- `UixDevLogLayout` (developer log screen); `mainmenu-message-consts.js` `MAIN_MENU_MESSAGE` <- `UixMainMenuMessageLayout` (message screen card); `mainmenu-moddownloads-consts.js` `MOD_DOWNLOADS` <- `UixModDownloadsLayout` (no view; main-menu screen, D16) |
+| `js/mainmenu-confirm-consts.js` | `MAIN_MENU_CONFIRM`, `MAIN_MENU_CONFIRM_DESTRUCTIVE`, `MODAL_LAYOUT`, `OPEN_URL_SUBCODE` <- `UixMainMenuConfirm` / `UixModalLayout`; demo `views/mainmenu-confirm.js` |
+| `js/mainmenu-login-consts.js` | `LOGIN_SCREEN` <- `UixLoginScreenLayout` (login / update card: top 160 = vanilla's form top, M width 480, label-above-field rows, reserved status lines; no demo, D16) |
 | `js/mainmenu-credits-consts.js`, `js/views/mainmenu-credits.js`, `css/mainmenu-credits.css` | FEAT-0057 movie credits (approved; C# `Vanilla/UixMainMenuCredits.cs`): `CREDITS_MOVIE` <- `UixCreditsMovieLayout` (column width 400 = `MAIN_MENU_SCREEN.creditsWidth`; narrow fallback 240 = `MAIN_MENU_SCREEN.creditsNarrowWidth` when the wide column would reach the button column, `mainMenuScreen` `creditsMode` / C# `UixMainMenuCreditsMode`, rows stacked role over names with `stackedRoleGap`; gaps, `fadeBandRows` 9, `fadeEdgeAlpha` 0.1), `CREDITS_MOVIE_SIZE` <- `UixCreditsMovieSize`, `CREDITS_MOVIE_WEIGHT` <- `UixCreditsMovieWeight`, `CREDITS_MOVIE_STYLE` <- `UixCreditsMovieStyle`; reads the shipped data file `BetterUIX/assets/betteruix/config/mainmenu-credits.json` (C# `UixCreditsData`); mounted by the main-menu home mock in `views/interfaces.js` |
 | `playground/fantasy-buttons.html` | Standalone source mock-up of the ornate button art (`UixOrnatePalette`, `button.ornate.*`); playground-only by design, uses web font Cinzel which is not shipped; `ornate-palettes.json` + `OrnatePlaygroundJsSyncTests` carry the synced values |
-| `js/interfaces.js`, `inventory.js`, `ornate.js` | Synced const mirrors (windows + legacy restyle, slots, ornate); `interfaces.js` `GAP_ROLES` <- `UixGapRoles` (§7.3) |
+| `js/interfaces.js`, `inventory.js`, `ornate.js` | Synced const mirrors (windows + legacy restyle, slots, ornate); `interfaces.js` `GAP_ROLES` <- `UixGapRoles` (§7.3), `BLOCK_INFO_HUD` <- `UixBlockInfoHudStyles`, `TUTORIAL_HUD` / `TUTORIAL_HUD_STYLE` <- `UixTutorialHudLayout` / `UixTutorialHudStyles` (Interfaces > HUD), `BOSS_BAR_LABEL` / `BOSS_BAR_LABEL_CLASS` <- `UixBossBarLabelStyles`, `DEV_TOOL_TABS` <- `UixDevToolTabsLayout` (Interfaces view: Restyled vanilla elements, 'AddVerticalTabs (dev tool dialogs)') |
 | `js/controls-consts.js` | Synced mirrors of the core control metric classes (PG-03, `ControlsPlaygroundJsSyncTests`): `BUTTON_METRICS` <- `UixButtonStyles`, `MENU_METRICS` <- `UixMenuMetrics`, `NAVIGATION_METRICS` <- `UixNavigationStyles`, `FEEDBACK_METRICS` <- `UixFeedbackStyles`, `DATA_METRICS` <- `UixDataMetrics`, `FORM_METRICS` <- `UixFormMetrics` (switch values in `interfaces.js` `FORM_SWITCH`), `ALERT_LAYOUT`, `TOAST_METRICS`, `MODAL_LAYOUT`, `TOOLTIP_PRESENTER`; controls.css still writes the values as tokens / px |
 | `js/theme.js`, `presets.js`, `color.js`, `easing.js`, `icons.js`, `editor.js`, `section-nav.js` | Theme maths (float32 mirror), presets, colour, easing, icons (`ICON_SCALE` const block + `snapIconSize` / `iconStrokePx` / `iconViewBoxStroke`, port of `UixIconScale`), toolbar, section nav |
 | `js/pixel.js` | Port of `UixPixel` (§8.2): `PIXEL` const block + `roundHalfUp`, `snap`, `line`, `strokeInset`, `position`, `center`, `centerUnscaled`, `safeScale`, `isAtRest`, `stack` |
@@ -1076,7 +1152,10 @@ Hover fill), `picker.cell`, `drawer.toggle`.
 - Vanilla helpers (Controls): `UixDialogShellLayout`, `UixGapRoles` (spacing roles, §7.2 / §7.3; playground `GAP_ROLES`),
   `UixBoundsPlacement`, `UixComposeFallback`, `UixVtmlColors`,
   `UixDialogSizeMemory`, `UixLegacyScrollbarLayout`, `UixNavItemLayout`, `UixScrollLogic`, `UixResizeGripLayout` (the grip
-  dots), `UixPatchOwnership` (which Harmony patch entries an apply step added, §16).
+  dots), `UixPatchOwnership` (which Harmony patch entries an apply step added, §16), `UixTutorialHudLayout` /
+  `UixTutorialHudStyles` (playground `TUTORIAL_HUD` / `TUTORIAL_HUD_STYLE`), `UixLegacyTextButtonStyle` (the tier B text-button
+  look and z), `UixLegacyFormRestyle` (`BetterUIX.Controls/Vanilla`): state mappings and step-column geometry shared by the tier B
+  form restyle; `UixListMenu.TryInstall` themes the list of a plain vanilla dropdown.
 - Modal card: `UixWorldsModalLayout.Card(preferredWidth, contentHeight, area)` / `Footer(...)`: the one modal card layout
   of the Worlds window and the world edit screens (clamped by `UixModalLayout.Width` / `ClampHeight`, §7.5).
   `UixFocusRing.ShrinkFor`: an inset focus ring at a CSS outline-offset.
@@ -1088,13 +1167,21 @@ Hover fill), `picker.cell`, `drawer.toggle`.
   `UixButtonStyles.NeutralDisabled` / `UixFormStyles.DisabledMutedOpacity` (§4.4).
 - Harmony (`BetterUIX/Vanilla/`): `VanillaUiHost` (`HarmonyId = "betteruix.vanilla"`, `TryPatch` / `TryPatchMany`);
   `VanillaUiPatching` (early menu load; `TryPatch(..., owned)` / `Unpatch` / `RollBack`, §16); tier C kit `VanillaDialogPatchKit` (`IsExact`, `TrySetAside`);
-  `UixThemedDialogTitleBar`, `TitleBarTitleTooltip`, `DialogSizeStore`.
+  `UixThemedDialogTitleBar`, `TitleBarTitleTooltip`, `DialogSizeStore`; `TutorialHudPatch` (`AddStep` / `StepFont` reusable for
+  the handbook tutorial page); `DevToolTabsPatch` / `UixDevToolTabs` (`BetterUIX/Vanilla/DevToolTabsPatch.cs`, prefix on
+  `AddVerticalTabs`; pure side `UixDevToolTabsLayout` in `BetterUIX.Controls/Vanilla/UixDevToolDialogs.cs`).
 - Main menu (`BetterUIX/Vanilla/MainMenu/`): `MainMenuApiFixes` (white-vertex quad, mouse state), `MainMenuUixRuntime`,
   `MainMenuUi.Font` (theme fonts for mod-drawn menu text, §6),
   `MainMenuScreen`, `MainMenuLeftPatch`, `MainMenuHomeLayer` (`MainMenuHomeLayerFeature`), `MainMenuHomeReturn` (pure side
   `Vanilla/UixMainMenuHome.cs`), `MainMenuLogo`, `MainMenuCredits` (+ `MainMenuMovieCreditsRenderer` /
   `MainMenuCreditsRenderer`; pure side `Vanilla/UixMainMenuCredits.cs`: `UixCreditsData`, `UixCreditsMovieLayout`), `WorldsWindow/*`, `SettingsScreen/*`, `ModsScreen/*`,
-  `LoadingScreens/*`; pause `PauseMenuPatch`.
+  `LoadingScreens/*` (incl. `DevLogScreenFeature`; pure side `Vanilla/UixDevLogScreen.cs`: `UixDevLogLayout`), `ModDownloads/*`
+  (`MainMenuModDownloadsFeature`, `ModDownloadsBuilder`, `ModDownloadsState`; pure side `Vanilla/UixModDownloads.cs`:
+  `UixModDownloadsLayout`, `UixModDownloadStatus`), `ServerDashboard/*` (pure side `Vanilla/UixServerDashboard.cs`:
+  `UixServerDashboardStyles`), `ConfirmScreen/*` (`MainMenuConfirmFeature`, `GuiScreenUixConfirm`; pure side
+  `Vanilla/UixMainMenuConfirm.cs`), `LoginScreens/*` (`LoginScreensFeature`; pure side `Vanilla/UixLoginScreen.cs`:
+  `UixLoginScreenLayout`), `MainMenuMessageFeature` (pure side `Vanilla/UixMainMenuMessage.cs`: `UixMainMenuMessageLayout`),
+  `MainMenuScreenGuard` (shared crash containment, §9.4; pure filter `Vanilla/UixMainMenuScreenGuard.cs`); pause `PauseMenuPatch`.
 - Showcase: `BetterUIX/Showcase/UixShowcaseDialog.cs`, views `BetterUIX/Showcase/Views/`.
 - Modder API (`BetterUIX.Controls/Api/`, namespace `BetterUIX.Api`): `BetterUixApi`, `BetterUixEvents`,
   `UixApiValidation`, `UixApiRateLimiter`, `UixApiToastLedger`, `UixApiEventCodec`, `UixApiText`; started/stopped by
@@ -1174,8 +1261,12 @@ Design within these or fix the tool.
 | Area | Rule |
 |---|---|
 | Main-menu render path | Not the in-game path: different quad mesh, shaders and API. Tinted texture draws need `MainMenuApiFixes`' white-vertex quad. Everything drawn on the menu MUST be checked on the menu (c19) |
-| Main-menu API | Members of `MainMenuAPI` / `MainMenuInputAPI` etc. may throw or be null; every input/world/state read goes through `UixSafeApi`; audit reachable API members before running Uix code on the menu (c18) |
-| Menu robustness | Each menu screen contains its own exceptions (render, mouse, key): log once, fall back to the vanilla screen (c18.3) |
+| Main-menu API | Members of `MainMenuAPI` / `MainMenuInputAPI` etc. may throw or be null; every input/world/state read goes through `UixSafeApi`; audit reachable API members before running Uix code on the menu (c18). Members known to throw on the menu (`MouseButton`, `OpenedGuis`, ...) are read only through `UixSafeApi` (`IsMouseButtonDown`, `OpenedGuis`), never directly |
+| Menu robustness | Each menu screen contains its own exceptions (render, mouse, key): log once, fall back to the vanilla screen (c18.3); shared rules in `MainMenuScreenGuard` (§9.4) |
+| Same-code composer | `GuiComposers.Create` with vanilla's composer code disposes vanilla's composer. Every failure path therefore restores vanilla's composer unconditionally (re-`Compose()` it; `Compose()` after `Dispose` is valid in 1.22.7), never only when ours was installed |
+| Vanilla handlers called by our elements | Wrap them with `MainMenuScreenGuard.VanillaHandler`: what they throw is marked as vanilla's own, so crash guards (finalizers, `Contain`) rethrow it instead of swallowing it as ours |
+| BetterMods marks | BetterMods marks its elements after their first compose; a restyle that depends on the mark (`ModsScreenState.IsMarked`) decides at render time, never at compose time |
+| Repainted screens with worker threads | Repainting a vanilla screen whose worker threads write into its elements (`GuiScreenDownloadMods`): keep every key and castable type vanilla reads; point captured element fields (`StatusEl`) at our elements only after our composer is installed; forward writes that land on a replaced composer's elements (threads that captured them before the swap) to the current element of the same key, once per frame |
 | Menu "done" | Pure-logic tests cannot catch API availability or patch order. A main-menu feature is "not verified in game" until a launch through the BetterMods shortcut reached the screen without error; say so in the hand-over. Prefer a reflection test that fails when menu code references a main-menu API member known to be unimplemented (c18.4) |
 | Menu theme / styles | The menu MUST load the theme and the style registry through the same path as in game; before shipping, compare one known style-class value on the menu and in game (c18.7) |
 | Window-size layouts | Bounds computed from the window size remember (width, height, GUI scale, theme) and rebuild on change, or use alignment / percent bounds that vanilla's recompose recalculates; test maximize, restore, drag-resize and a GUI-scale change (c22, §9.4) |
@@ -1198,6 +1289,9 @@ Design within these or fix the tool.
   (`VanillaUiPatching.TryPatch(..., owned)`) and remove only those (`VanillaUiPatching.Unpatch`); rollbacks of a partial
   apply use `VanillaUiPatching.RollBack(harmony, patched, typeof(OwnPatchClass))`, never
   `Unpatch(original, HarmonyPatchType.All, id)`. Two owners never share one patch method on one original.
+- Tier B patches that share a vanilla method with another owner (`LegacyTextButtonPatch`, `LegacySliderPatch`; e.g. the
+  Mods screen's `GuiElementTextButton.ComposeElements` postfix) use their own patch method, record owned entries and roll back with `RollBack(typeof(OwnClass))`; precedence is
+  decided by state (marked elements are skipped), never by patch order.
 - No colour literals, z literals, font-size literals, spacing literals or ad-hoc rounding in new draw code (§3, §6-§8, §11).
 - One helper per concern: rounding/snapping (`UixPixel`), GUI scale (`SafeScale` / `MainMenuUi.GuiScale`), truncation (ellipsis +
   tooltip), divider colour (`UixFeedbackStyles.Divider`), bounds re-placement (`UixBoundsPlacement`).
