@@ -69,6 +69,7 @@ internal sealed class WorldsListElement : UixElement
     private readonly UixTextTexture emptyTitle;
     private readonly UixTextTexture emptyBody;
     private readonly UixTextTexture emptyHint;
+    private readonly UixTextTips textTips;
     private IReadOnlyList<WorldsRowModel> rows = Array.Empty<WorldsRowModel>();
     private WorldsEmptyState? empty;
     private float offset;
@@ -89,7 +90,14 @@ internal sealed class WorldsListElement : UixElement
         emptyTitle = new UixTextTexture(capi);
         emptyBody = new UixTextTexture(capi);
         emptyHint = new UixTextTexture(capi);
+        textTips = new UixTextTips(capi);
     }
+
+    /// <summary>
+    /// Whether an ellipsized row name / detail shows its full text on hover (TY-06; hit rect = the drawn text). Off where the screen
+    /// shows its own row hover text with the full name (the worlds list), so two tooltips never show at once.
+    /// </summary>
+    public bool TextTips { get; set; } = true;
 
     /// <summary>The selected row (visible index), -1 for none.</summary>
     public int Selected { get; set; } = -1;
@@ -362,11 +370,13 @@ internal sealed class WorldsListElement : UixElement
         int my = api.Input.MouseY;
         bool pointer = IsPointerOver(mx, my) && !draggingThumb;
         (int hoverRow, UixWorldsRowPart hoverPart) = pointer ? Hit(mx, my) : (-1, UixWorldsRowPart.Row);
+        textTips.Clear();
 
         if (rows.Count == 0)
         {
             DrawEmpty(runtime, rect, visual.Opacity);
             ReportHover(-1, UixWorldsRowPart.Row, mx, my);
+            textTips.Render(runtime, mx, my, false, UixSafeApi.IsLeftMouseDown(api), deltaTime);
             return;
         }
 
@@ -403,6 +413,9 @@ internal sealed class WorldsListElement : UixElement
                 with { Opacity = visual.Opacity }, ZDepth);
         }
         ReportHover(hoverRow, hoverPart, mx, my);
+        // Only over a row body (not its play / pen buttons), inside the list's clip.
+        bool tipPointer = TextTips && pointer && hoverPart == UixWorldsRowPart.Row && my >= rect.Y && my < rect.Bottom;
+        textTips.Render(runtime, mx, my, tipPointer, UixSafeApi.IsLeftMouseDown(api), deltaTime);
     }
 
     private void ReportHover(int row, UixWorldsRowPart part, int mx, int my)
@@ -468,6 +481,7 @@ internal sealed class WorldsListElement : UixElement
         float blockH = tex.Name.Height + (detailH > 0f ? LineGap * scale + detailH : 0f);
         float top = UixPixel.RoundHalfUp(screen.CenterY - blockH * 0.5f);
         tex.Name.Render(textX, top, c.Text.MultiplyAlpha(opacity), ZDepth);
+        textTips.AddCut(tex.Name, textX, top, model.Name);
         float bx = textX + tex.Name.Width + UixWorldsListLayout.BadgeGap * scale;
         float nameMid = top + tex.Name.Height * 0.5f;
         foreach (WorldsBadge badge in tex.Badges)
@@ -501,6 +515,7 @@ internal sealed class WorldsListElement : UixElement
                 break;
             }
             t.Render(dx, dy, color, ZDepth);
+            textTips.AddCut(t, dx, dy, spec.Text);
             dx += t.Width + DetailGap * scale;
         }
 
@@ -635,6 +650,7 @@ internal sealed class WorldsListElement : UixElement
         base.Dispose();
         ReleaseRows();
         glyphs.Dispose();
+        textTips.Dispose();
     }
 
     private sealed class RowTextures : IDisposable

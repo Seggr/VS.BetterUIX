@@ -73,66 +73,26 @@ internal sealed class ModsTextTips
 }
 
 /// <summary>
-/// The Mods screen's ONE text tooltip (review 2026-12-07): a single <see cref="UixTooltipPresenter"/> created lazily and reused for
-/// every cut text (its <see cref="UixTooltipPresenter.Text"/> is swapped, never a new presenter per text), owned by the painter that
-/// last had a hovered cut text. Only the owner advances it while nothing is hovered, so it hides (and its hover delay resets) before
-/// another painter shows it. Disposed with the screen: at every Mods screen decoration, when the mod manager layout's tip layer is
-/// disposed, and when the Mods screen patches reset.
+/// The Mods screen's ONE text tooltip (review 2026-12-07): the library's <see cref="UixTextTipHost"/> (one presenter, reused for every
+/// cut text, owned by the painter that last had a hovered cut text). Disposed with the screen: at every Mods screen decoration, when the
+/// mod manager layout's tip layer is disposed, and when the Mods screen patches reset.
 /// </summary>
 internal static class ModsTooltipHost
 {
-    private static UixTooltipPresenter? presenter;
-    private static object? owner;
-    private static UixRect anchor;
+    private static readonly UixTextTipHost Host = new();
 
     /// <summary>
     /// One frame of <paramref name="source"/>: with a <paramref name="text"/> it takes the tooltip and shows that text at
     /// <paramref name="rect"/>; without, the owner lets it hide (non-owners do nothing).
     /// </summary>
     public static void Drive(object source, ICoreClientAPI api, UixRuntime runtime, string? text, UixRect rect, float deltaTime)
-    {
-        if (text is not null)
-        {
-            if (presenter is null)
-            {
-                presenter = new UixTooltipPresenter(api, text);
-            }
-            else if (!string.Equals(presenter.Text, text, StringComparison.Ordinal))
-            {
-                presenter.Text = text;
-            }
-            owner = source;
-            anchor = rect;
-            presenter.Render(runtime, anchor, true, false, UixSafeApi.IsLeftMouseDown(api), deltaTime);
-            return;
-        }
-        if (presenter is null || !ReferenceEquals(owner, source))
-        {
-            return;
-        }
-        presenter.Render(runtime, anchor, false, false, UixSafeApi.IsLeftMouseDown(api), deltaTime);
-        if (!presenter.IsShowing)
-        {
-            owner = null;
-        }
-    }
+        => Host.Drive(source, api, runtime, text, rect, UixSafeApi.IsLeftMouseDown(api), deltaTime);
 
     /// <summary>Drops <paramref name="source"/>'s ownership; a still showing tooltip is reset (disposed, re-created on the next hover).</summary>
-    public static void Release(object source)
-    {
-        if (ReferenceEquals(owner, source))
-        {
-            Reset();
-        }
-    }
+    public static void Release(object source) => Host.Release(source);
 
     /// <summary>Disposes the presenter and clears the owner (screen rebuilt / left, patches reset).</summary>
-    public static void Reset()
-    {
-        presenter?.Dispose();
-        presenter = null;
-        owner = null;
-    }
+    public static void Reset() => Host.Reset();
 }
 
 /// <summary>

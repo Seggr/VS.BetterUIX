@@ -31,6 +31,7 @@ public class UixList : UixElement
     private readonly AnimatedValue<float>[] hover;
     private readonly AnimatedValue<float>[] press;
     private readonly AnimatedValue<float>[] selectedness;
+    private readonly UixTextTips textTips;
     private float[] tops = Array.Empty<float>();
     private float[] heights = Array.Empty<float>();
     private int focusIndex = -1;
@@ -63,6 +64,7 @@ public class UixList : UixElement
         hover = this.items.Select(_ => AnimatedValue.Float(0f)).ToArray();
         press = this.items.Select(_ => AnimatedValue.Float(0f)).ToArray();
         selectedness = this.items.Select((_, i) => AnimatedValue.Float(selected[i] ? 1f : 0f)).ToArray();
+        textTips = new UixTextTips(capi);
     }
 
     /// <summary>Multiple selection: rows toggle independently.</summary>
@@ -204,6 +206,7 @@ public class UixList : UixElement
         composed = true;
     }
 
+    /// <summary>A title / subtitle cut to its room with the ellipsis; the full text shows on hover (TY-06, see RenderElement).</summary>
     private static string Fit(string text, CairoFont font, float maxWidth)
         => UixTextFit.Truncate(text, maxWidth, s => UixTextTexture.Measure(s, font).Width / GuiScale);
 
@@ -339,7 +342,10 @@ public class UixList : UixElement
             return;
         }
 
-        int hovered = Enabled && Interaction.IsHovered ? RowAt(api.Input.MouseX, api.Input.MouseY) : -1;
+        int mx = api.Input.MouseX;
+        int my = api.Input.MouseY;
+        textTips.Clear();
+        int hovered = Enabled && Interaction.IsHovered ? RowAt(mx, my) : -1;
         float padX = UixDataMetrics.ItemPaddingX(theme) * scale;
         float gap = UixDataMetrics.ItemGap(theme) * scale;
         float avatar = UixDataMetrics.AvatarSize * scale;
@@ -402,6 +408,11 @@ public class UixList : UixElement
             float top = cy - blockHeight * 0.5f;
             titles[i].Render(x, top, c.Text.MultiplyAlpha(rowOpacity), ZDepth);
             subtitles[i].Render(x, top + titles[i].Height, c.TextMuted.MultiplyAlpha(rowOpacity), ZDepth);
+            // TY-06: an ellipsized title / subtitle shows its full text on hover; the hit rect is the drawn text at the row's rest
+            // position (the press offset never moves it).
+            float restTop = top - (row.Y - RowRect(i, theme).Y);
+            textTips.AddCut(titles[i], x, restTop, item.Title);
+            textTips.AddCut(subtitles[i], x, restTop + titles[i].Height, item.Subtitle);
 
             float right = row.Right - padX;
             if (!badges[i].IsEmpty)
@@ -413,6 +424,7 @@ public class UixList : UixElement
                 metas[i].Render(right - metas[i].Width, cy - metas[i].Height * 0.5f, c.TextMuted.MultiplyAlpha(rowOpacity), ZDepth);
             }
         }
+        textTips.Render(runtime, mx, my, IsPointerOver(mx, my), UixSafeApi.IsLeftMouseDown(api), deltaTime);
     }
 
     public override void Dispose()
@@ -431,5 +443,6 @@ public class UixList : UixElement
             icon.Dispose();
         }
         icons.Clear();
+        textTips.Dispose();
     }
 }

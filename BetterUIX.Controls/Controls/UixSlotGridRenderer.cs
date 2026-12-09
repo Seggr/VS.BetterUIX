@@ -149,7 +149,11 @@ internal sealed class UixSlotGridRenderer : IDisposable
         return true;
     }
 
-    /// <summary>A slot tag (<see cref="UixSlotTagLayout"/>, style classes <c>slot.tag</c> and <c>currency</c>); text textures cached per text.</summary>
+    /// <summary>
+    /// A slot tag (<see cref="UixSlotTagLayout"/>, style classes <c>slot.tag</c> and <c>currency</c>); text textures cached per text and
+    /// room. A text wider than the tag's room (<see cref="UixSlotTagLayout.TextRoom"/>) ends in the ellipsis instead of running under the
+    /// currency icon (TY-06); the full price stays in the slot's item tooltip (no second tooltip over the slot's own hover).
+    /// </summary>
     private void DrawTag(UixRuntime runtime, UixTheme theme, ElementBounds bounds, string text, UixIcon? icon, float scale, float tagZ)
     {
         int scaleKey = (int)Math.Round(scale * 100f);
@@ -158,11 +162,14 @@ internal sealed class UixSlotGridRenderer : IDisposable
             DisposeTagTextures();
             tagScaleKey = scaleKey;
         }
-        if (!tagTexts.TryGetValue(text, out UixTextTexture? texture))
+        float room = UixSlotTagLayout.TextRoom((float)bounds.OuterWidth, icon.HasValue, scale);
+        string cacheKey = text + "\u0001" + ((int)room).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (!tagTexts.TryGetValue(cacheKey, out UixTextTexture? texture))
         {
             texture = new UixTextTexture(capi);
-            texture.Generate(text, UixFonts.Create(theme.Typography, UixSlotTagLayout.FontSize, theme.Typography.ButtonWeight));
-            tagTexts[text] = texture;
+            CairoFont font = UixFonts.Create(theme.Typography, UixSlotTagLayout.FontSize, theme.Typography.ButtonWeight);
+            texture.Generate(UixTextFit.Truncate(text, (int)room, s => UixTextTexture.Measure(s, font).Width), font);
+            tagTexts[cacheKey] = texture;
         }
         UixIconTexture? iconTexture = null;
         if (icon is { } kind)

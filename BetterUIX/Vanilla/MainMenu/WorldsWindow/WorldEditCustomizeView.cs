@@ -367,13 +367,12 @@ internal sealed class WorldEditCustomizeView : WorldEditView
             (string label, string? desc, string? help, bool locked, string? mod) = texts[i];
             UixRect t = rows.Texts[i];
             string style = locked ? UixWorldEditStyles.RowDisabledClass : mod is not null ? UixWorldEditStyles.RowModClass : UixWorldEditStyles.RowClass;
-            c.AddInteractiveElement(new WorldEditRowElement(Api, B(row), style, new UixRect(t.X - row.X, t.Y - row.Y, t.Width, t.Height), label, desc, locked, mod),
+            // The help text is the row's own tooltip over its text rect (with the full label when the label is ellipsized, TY-06).
+            c.AddInteractiveElement(new WorldEditRowElement(Api, B(row), style, new UixRect(t.X - row.X, t.Y - row.Y, t.Width, t.Height), label, desc, locked, mod)
+                {
+                    Help = string.IsNullOrEmpty(help) ? null : help,
+                },
                 "cz-row-" + i);
-            if (!string.IsNullOrEmpty(help))
-            {
-                c.AddInteractiveElement(new WorldEditTipTarget(Api, B(t)), "cz-tip-" + i);
-                c.AddUixTooltip("cz-tip-" + i, help, side: UixTooltipSide.Top);
-            }
             AddControl(c, e, rows.Controls[i], !locked, theme, i);
         }
         c.EndUixScroll();
