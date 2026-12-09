@@ -3712,6 +3712,24 @@ body.is-picking .uix-iface-grip { pointer-events: auto; }
   box-shadow: 0 0 9px 5px color-mix(in srgb, var(--uix-color-shadow) 45%, transparent);
 }
 
+/* UixDevToolTabs (RestyleDevToolDialogs): the rail panel is the window card, square on the window side (right); the items are the
+ * vertical nav items (nav.item / nav.item.selected), 25 px rows, label inset space-3, ellipsized; pressed moves only the label. */
+.uix-iface-devtool-tabs {
+  display: grid;
+  grid-auto-rows: max-content;
+  width: max-content;
+  max-width: 100%;
+  border-radius: var(--uix-radius-lg) 0 0 var(--uix-radius-lg);
+}
+
+.uix-iface-devtool-tab {
+  max-width: 100%;
+}
+
+.uix-iface-devtool-tab:active:not(:disabled) > span {
+  transform: translateY(1px);
+}
+
 /* GuiElementInset: the panel well (fill per vanilla brightness from legacyInsetFill, inline), border 70 %, radius md. */
 .uix-iface-legacy-inset {
   top: 0;

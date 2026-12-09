@@ -51,6 +51,8 @@
 //   JSON_DIALOG       <- UixJsonDialogLayout             (batch 7c: generic GuiJsonDialog renderer, vanilla layout and footprint)
 //   SPAWNER           <- UixSpawnerLayout                (batch 7c: spawner config in two columns)
 //   VANILLA_CONTROLS  <- UixVanillaControlLayout         (batch 7c: castable toggle button / dropdown / slider drawing geometry)
+//   DEV_TOOL_TABS     <- UixDevToolTabsLayout            (run 2 d1: restyled vertical tabs of the dev tool editors; numeric consts,
+//                                                        not the string ComposerName)
 // The functions below are ports of the matching C# methods (same formulas and literals); they are not sync-tested.
 
 import * as C from './color.js';
@@ -124,6 +126,14 @@ export const LEGACY_SCROLLBAR = {
 export const LEGACY_STYLES = {
   insetMaxDarkness: 1,
   dialogShadeAlpha: 0.45,
+};
+
+export const DEV_TOOL_TABS = {
+  tabHeight: 25,
+  tabSpacing: 5,
+  hitSlopLeft: 3,
+  panelPadding: 4,
+  noHit: -1,
 };
 
 export const HUD_PANEL = {

@@ -335,6 +335,15 @@ public sealed record UixVanillaUiConfig
     /// </summary>
     public bool RestyleBossBarLabel { get; init; } = true;
 
+    /// <summary>
+    /// Restyle (tier B, scoped to the developer tool dialogs, run 2 item d1): the vertical tabs of the Transform Editor and the
+    /// Block Hitbox Editor (composer <c>transformeditor</c>) become a themed side nav (<c>nav.item</c> / <c>nav.item.selected</c> on a
+    /// <c>devtools.tabs</c> panel attached to the window's left edge) at vanilla's geometry. Text buttons, sliders, dropdowns,
+    /// toggles and text inputs of those dialogs follow their own global switches; the tick profiler is covered by
+    /// <see cref="RestyleGameOverlays"/> and the GuiStyle bridge.
+    /// </summary>
+    public bool RestyleDevToolDialogs { get; init; } = true;
+
     /// <summary>The in-game error HUD (vanilla <c>HudIngameError</c>): a themed danger toast in vanilla's lane.</summary>
     public bool ReplaceIngameError { get; init; } = true;
 
@@ -417,6 +426,7 @@ public sealed record UixVanillaUiConfig
             && RestyleBlockInfoHud == other.RestyleBlockInfoHud
             && RestyleTutorialHud == other.RestyleTutorialHud
             && RestyleBossBarLabel == other.RestyleBossBarLabel
+            && RestyleDevToolDialogs == other.RestyleDevToolDialogs
             && ReplaceIngameError == other.ReplaceIngameError
             && ReplaceIngameDiscovery == other.ReplaceIngameDiscovery
             && AllowModToasts == other.AllowModToasts
@@ -478,6 +488,7 @@ public sealed record UixVanillaUiConfig
         hash.Add(RestyleBlockInfoHud);
         hash.Add(RestyleTutorialHud);
         hash.Add(RestyleBossBarLabel);
+        hash.Add(RestyleDevToolDialogs);
         hash.Add(ReplaceIngameError);
         hash.Add(ReplaceIngameDiscovery);
         hash.Add(AllowModToasts);
@@ -603,6 +614,7 @@ public static class UixVanillaUiConfigJson
     public const string RestyleBlockInfoHudKey = nameof(UixVanillaUiConfig.RestyleBlockInfoHud);
     public const string RestyleTutorialHudKey = nameof(UixVanillaUiConfig.RestyleTutorialHud);
     public const string RestyleBossBarLabelKey = nameof(UixVanillaUiConfig.RestyleBossBarLabel);
+    public const string RestyleDevToolDialogsKey = nameof(UixVanillaUiConfig.RestyleDevToolDialogs);
     public const string ReplaceIngameErrorKey = nameof(UixVanillaUiConfig.ReplaceIngameError);
     public const string ReplaceIngameDiscoveryKey = nameof(UixVanillaUiConfig.ReplaceIngameDiscovery);
     public const string AllowModToastsKey = nameof(UixVanillaUiConfig.AllowModToasts);
@@ -636,6 +648,7 @@ public static class UixVanillaUiConfigJson
         RestyleBlockInfoHudKey,
         RestyleTutorialHudKey,
         RestyleBossBarLabelKey,
+        RestyleDevToolDialogsKey,
     };
 
     /// <summary>
@@ -880,6 +893,7 @@ public static class UixVanillaUiConfigJson
                 RestyleBlockInfoHud = ReadRestyle(RestyleBlockInfoHudKey, defaults.RestyleBlockInfoHud),
                 RestyleTutorialHud = ReadRestyle(RestyleTutorialHudKey, defaults.RestyleTutorialHud),
                 RestyleBossBarLabel = ReadRestyle(RestyleBossBarLabelKey, defaults.RestyleBossBarLabel),
+                RestyleDevToolDialogs = ReadRestyle(RestyleDevToolDialogsKey, defaults.RestyleDevToolDialogs),
                 ReplaceIngameError = ReadHud(ReplaceIngameErrorKey, defaults.ReplaceIngameError),
                 ReplaceIngameDiscovery = ReadHud(ReplaceIngameDiscoveryKey, defaults.ReplaceIngameDiscovery),
                 AllowModToasts = ReadModApi(AllowModToastsKey, defaults.AllowModToasts),
@@ -969,6 +983,7 @@ public static class UixVanillaUiConfigJson
             [RestyleBlockInfoHudKey] = config.RestyleBlockInfoHud,
             [RestyleTutorialHudKey] = config.RestyleTutorialHud,
             [RestyleBossBarLabelKey] = config.RestyleBossBarLabel,
+            [RestyleDevToolDialogsKey] = config.RestyleDevToolDialogs,
             [ReplaceIngameErrorKey] = config.ReplaceIngameError,
             [ReplaceIngameDiscoveryKey] = config.ReplaceIngameDiscovery,
             [AllowModToastsKey] = config.AllowModToasts,

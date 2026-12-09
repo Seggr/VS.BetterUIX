@@ -289,6 +289,11 @@ internal sealed class VanillaUiHost : IDisposable
             // The boss health bar name label (HudBosshealthBars, Survival): themed label font, re-applied after a theme change (TODO-0140).
             host.TryPatchMany(BossBarLabelPatch.Name, BossBarLabelPatch.Apply);
         }
+        if (config.RestyleDevToolDialogs)
+        {
+            // Run 2 item d1: themed vertical tabs of the Transform / Block Hitbox editors (composer "transformeditor" only).
+            host.TryPatch(DevToolTabsPatch.Name, DevToolTabsPatch.Apply);
+        }
 
         // Per-HUD replacements (batch 2 HUD).
         if (config.ReplaceIngameError)
