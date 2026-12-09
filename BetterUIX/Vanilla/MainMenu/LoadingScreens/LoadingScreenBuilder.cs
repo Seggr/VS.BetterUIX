@@ -1,5 +1,6 @@
 using System;
 using System.Text.RegularExpressions;
+using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Theme;
@@ -18,8 +19,9 @@ namespace BetterUIX.Vanilla.MainMenu.LoadingScreens;
 /// of the clip bounds (vanilla's BeginClip calls BeginChildElements), so their rects are relative to the clip box, not the window.
 /// Keys kept: <c>centertext</c> (<see cref="LoadingText"/> : GuiElementDynamicText, or vanilla's rich text on the
 /// disconnected screen), <c>scrollbar</c> (<see cref="LoadingScrollbar"/>), <c>cancelButton</c> (<see cref="MainMenuOrnateButton"/>),
-/// <c>logsButton</c> (<see cref="LoadingGhostButton"/>), <c>centertextreason</c> (rich text). Vanilla's keyless "Loading..." line and
-/// its keyless Back button are replaced (nobody reads them).
+/// <c>logsButton</c> (<see cref="LoadingButton"/>), <c>centertextreason</c> (rich text). Vanilla's keyless "Loading..." line and
+/// its keyless Back button are replaced (nobody reads them). Developer mode's log dialog (<see cref="LoadingScreenState.DevLog"/>,
+/// <see cref="DevLogScreenFeature"/>) is the log viewer window of <see cref="BuildDevLog"/> with the same keys.
 /// </summary>
 internal static class LoadingScreenBuilder
 {
@@ -38,6 +40,7 @@ internal static class LoadingScreenBuilder
     public static GuiComposer Build(GuiScreen screen, ScreenManager manager, LoadingScreenState state, string? text, bool cancelEnabled)
         => state.Kind switch
         {
+            UixLoadingScreenKind.Log when state.DevLog => BuildDevLog(screen, manager, state, text ?? "", cancelEnabled),
             UixLoadingScreenKind.Log => BuildLog(screen, manager, state, text ?? "", cancelEnabled),
             UixLoadingScreenKind.Message => BuildMessage(screen, manager, state, text ?? "", cancelEnabled),
             _ => BuildDisconnected(screen, manager, state),
@@ -82,7 +85,7 @@ internal static class LoadingScreenBuilder
             .EndClip()
             .AddInteractiveElement(scrollbar, "scrollbar")
             .AddInteractiveElement(cancel, "cancelButton")
-            .AddInteractiveElement(new LoadingGhostButton(api, Lang.Get("Open Logs folder"), state.OpenLogs!, LoadingDraw.Fixed(r.Link, s)),
+            .AddInteractiveElement(new LoadingButton(api, Lang.Get("Open Logs folder"), state.OpenLogs!, LoadingDraw.Fixed(r.Link, s)),
                 "logsButton");
         composer.Compose();
 
@@ -93,6 +96,67 @@ internal static class LoadingScreenBuilder
         // Vanilla's ComposePlayerLogDialog ends with SetHeights(visible, total); its 400 ms poll then follows the text.
         log.SetNewText(text, autoHeight: true, forceRedraw: true);
         scrollbar.SetHeights(r.Content.Height / s, (float)(log.Bounds.OuterHeight / s));
+        scrollbar.ScrollToBottom();
+        return composer;
+    }
+
+    /// <summary>
+    /// Developer mode's log dialog as a log viewer window (<see cref="UixDevLogLayout"/>): the backdrop, the bar, the window (card, title
+    /// bar with vanilla's title line, the well) baked once (<see cref="LoadingDevLogFrame"/>), the log (vanilla's <c>centertext</c>, every
+    /// Event / Error / Fatal line) in the well's clip, the scrollbar beside the well, Open Logs folder (ghost) and Cancel (primary) in
+    /// the footer. Leaving a world hides Cancel (kept for vanilla, like <see cref="BuildLog"/>).
+    /// </summary>
+    private static GuiComposer BuildDevLog(GuiScreen screen, ScreenManager manager, LoadingScreenState state, string text, bool cancelEnabled)
+    {
+        ICoreClientAPI api = manager.api;
+        float s = LoadingDraw.Scale;
+        (float w, float h) = Window(manager);
+        UixTheme theme = MainMenuUi.Theme;
+        bool exit = state.Exit;
+        string cancelLabel = Lang.Get("Cancel");
+        string logsLabel = Lang.Get("Open Logs folder");
+        float controlHeight = UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height;
+        float cancelWidth = UixSystemDialogLayout.ButtonWidth(UixButton.MeasureWidth(cancelLabel, null, UixButtonSize.Md, theme));
+        float logsWidth = UixSystemDialogLayout.ButtonWidth(UixButton.MeasureWidth(logsLabel, null, UixButtonSize.Md, theme));
+        UixDevLogRects r = UixDevLogLayout.Compute(w, h, s, controlHeight, logsWidth, cancelWidth, cancel: !exit);
+
+        // The log viewer's text: the theme's sm size (its natural line height), coloured by the loading.logline* classes in LoadingText.
+        CairoFont logFont = LoadingDraw.Font(theme.Typography.Sizes.Sm, LoadingDraw.Visual(UixLoadingScreenStyles.LogLineClass).TextColor);
+
+        // The log sits inside the clip: its bounds are relative to the clip box (origin 0, 0), scrolled by a negative fixedY like vanilla.
+        LoadingText log = null!;
+        var scrollbar = new LoadingScrollbar(api, value =>
+        {
+            ElementBounds b = log.Bounds;
+            b.fixedY = -value;
+            b.CalcWorldBounds();
+        }, LoadingDraw.Fixed(r.Scrollbar, s));
+        log = new LoadingText(api, text, logFont, LoadingDraw.Fixed(InClip(r.Text), s), LoadingTextMode.Log) { Scrollbar = scrollbar };
+
+        // Footer: Open Logs folder (ghost, left; right while Cancel is hidden) and Cancel (primary, right); Cancel's rect is empty when hidden.
+        var cancel = new LoadingButton(api, cancelLabel, state.Cancel!, LoadingDraw.Fixed(exit ? r.Logs : r.Cancel, s), UixButtonVariant.Primary,
+            UixButtonSize.Md);
+        var logs = new LoadingButton(api, logsLabel, state.OpenLogs!, LoadingDraw.Fixed(r.Logs, s), UixButtonVariant.Ghost, UixButtonSize.Md);
+        var window = new UixRect(0f, 0f, w, h);
+        GuiComposer composer = ScreenManager.GuiComposers.Create(state.Code, ElementBounds.Fill)
+            .AddStaticElement(new LoadingDevLogFrame(api, LoadingDraw.Fixed(window, s), window, r, state.Title))
+            .AddStaticElement(new LoadingBarElement(api, LoadingDraw.Fixed(r.Bar, s)))
+            .AddInteractiveElement(new LoadingWindowWatcher(api, screen), WatcherKey)
+            .BeginClip(LoadingDraw.Fixed(r.Text, s))
+            .AddInteractiveElement(log, "centertext")
+            .EndClip()
+            .AddInteractiveElement(scrollbar, "scrollbar")
+            .AddInteractiveElement(logs, "logsButton")
+            .AddInteractiveElement(cancel, "cancelButton");
+        composer.Compose();
+
+        // Leaving a world: vanilla's Cancel only reloads the same screen, so it is kept (vanilla may read it) but hidden.
+        cancel.Visible = !exit;
+        cancel.Enabled = !exit && cancelEnabled;
+
+        // Vanilla's ComposeDeveloperLogDialog ends with SetHeights(visible, total); its 400 ms poll then follows the text.
+        log.SetNewText(text, autoHeight: true, forceRedraw: true);
+        scrollbar.SetHeights(r.Text.Height / s, (float)(log.Bounds.OuterHeight / s));
         scrollbar.ScrollToBottom();
         return composer;
     }

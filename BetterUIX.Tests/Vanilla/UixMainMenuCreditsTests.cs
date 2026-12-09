@@ -1212,9 +1212,10 @@ public class UixVanillaUiConfigMovieCreditsKeyTests
     public void Keys_Appended_AfterCustomizePlaystyleAsDialog_NotInOtherGroups()
     {
         IReadOnlyList<string> keys = UixVanillaUiConfigJson.Keys;
-        // ReplaceMainMenuWorldEdit (audit CF-01), then QuickReturnHome and ShowHomeLayerBehindScreens (2026-12-08) appended after it.
-        Assert.Equal("ShowMovieCredits", keys[^4]);
-        Assert.Equal("CustomizePlaystyleAsDialog", keys[^5]);
+        // ReplaceMainMenuWorldEdit (audit CF-01), then QuickReturnHome and ShowHomeLayerBehindScreens (2026-12-08), then
+        // RestyleMainMenuDevLog appended after it.
+        Assert.Equal("ShowMovieCredits", keys[^5]);
+        Assert.Equal("CustomizePlaystyleAsDialog", keys[^6]);
         Assert.Single(keys, k => string.Equals(k, "ShowMovieCredits", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain("ShowMovieCredits", UixVanillaUiConfigJson.RestyleKeys);
         Assert.DoesNotContain("ShowMovieCredits", UixVanillaUiConfigJson.HudKeys);
@@ -1296,10 +1297,11 @@ public class UixVanillaUiConfigMovieCreditsKeyTests
         Match m = Regex.Match(File.ReadAllText(path), @"export\s+const\s+VANILLA_UI_SWITCHES\s*=\s*\{(?<body>[^{}]*)\}");
         Assert.True(m.Success, "VANILLA_UI_SWITCHES not found in playground/js/inventory.js.");
         string[] keys = Regex.Matches(m.Groups["body"].Value, @"(?m)^\s*(?<k>[A-Za-z]\w*)\s*:\s*(?<v>true|false)").Select(x => x.Groups["k"].Value + "=" + x.Groups["v"].Value).ToArray();
-        Assert.Equal("showHomeLayerBehindScreens=true", keys[^1]);
-        Assert.Equal("quickReturnHome=true", keys[^2]);
-        Assert.Equal("replaceMainMenuWorldEdit=true", keys[^3]);
-        Assert.Equal("showMovieCredits=true", keys[^4]);
+        Assert.Equal("restyleMainMenuDevLog=true", keys[^1]);
+        Assert.Equal("showHomeLayerBehindScreens=true", keys[^2]);
+        Assert.Equal("quickReturnHome=true", keys[^3]);
+        Assert.Equal("replaceMainMenuWorldEdit=true", keys[^4]);
+        Assert.Equal("showMovieCredits=true", keys[^5]);
     }
 }
 

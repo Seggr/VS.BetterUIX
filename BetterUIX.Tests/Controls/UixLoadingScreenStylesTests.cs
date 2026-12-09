@@ -17,7 +17,7 @@ public class UixLoadingScreenStylesTests
     internal static readonly string[] Names =
     {
         "loading.panel", "loading.panel.error", "loading.status", "loading.logline", "loading.logline.meta", "loading.logline.error",
-        "loading.message", "loading.title", "loading.reason",
+        "loading.message", "loading.title", "loading.reason", "loading.backdrop",
     };
 
     internal static UixStateStyles Factory(string name, UixTheme theme) => name switch
@@ -31,14 +31,15 @@ public class UixLoadingScreenStylesTests
         UixLoadingScreenStyles.MessageClass => UixLoadingScreenStyles.Message(theme),
         UixLoadingScreenStyles.TitleClass => UixLoadingScreenStyles.Title(theme),
         UixLoadingScreenStyles.ReasonClass => UixLoadingScreenStyles.Reason(theme),
+        UixLoadingScreenStyles.BackdropClass => UixLoadingScreenStyles.Backdrop(theme),
         _ => throw new ArgumentOutOfRangeException(nameof(name)),
     };
 
     [Fact]
-    public void AllClasses_NineDistinct_InRegistrationOrder()
+    public void AllClasses_TenDistinct_InRegistrationOrder()
     {
         Assert.Equal(Names, UixLoadingScreenStyles.AllClasses);
-        Assert.Equal(9, UixLoadingScreenStyles.AllClasses.Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(10, UixLoadingScreenStyles.AllClasses.Distinct(StringComparer.Ordinal).Count());
     }
 
     [Fact]
@@ -115,6 +116,29 @@ public class UixLoadingScreenStylesTests
     }
 
     [Fact]
+    public void Backdrop_ClassName()
+    {
+        Assert.Equal("loading.backdrop", UixLoadingScreenStyles.BackdropClass);
+        Assert.Equal(UixLoadingScreenStyles.BackdropClass, UixLoadingScreenStyles.AllClasses[^1]);
+    }
+
+    /// <summary>The developer log screen's backdrop: the theme background as-is (opaque on every preset), the text colour, uniform.</summary>
+    [Theory]
+    [MemberData(nameof(PresetIds))]
+    public void Backdrop_ThemeBackground_Opaque_EveryPreset(string presetId)
+    {
+        UixTheme theme = UixThemePresets.Get(presetId).Theme;
+        UixStateStyles s = UixLoadingScreenStyles.Backdrop(theme);
+        Assert.Equal(theme.Colors.Background, s.Normal.FillFrom);
+        Assert.Equal(s.Normal.FillFrom, s.Normal.FillTo);
+        Assert.Equal(1f, s.Normal.FillFrom.A);
+        Assert.Equal(theme.Colors.Text, s.Normal.TextColor);
+        UixWorldsStylesTests.AssertUniform(s);
+    }
+
+    public static IEnumerable<object[]> PresetIds() => UixThemePresets.Ids.Select(id => new object[] { id });
+
+    [Fact]
     public void Factories_NullTheme_Throw()
     {
         foreach (string name in Names)
@@ -146,7 +170,7 @@ public sealed class UixLoadingScreenStyleRegistryTests : IDisposable
     }
 
     [Fact]
-    public void ResetToBuiltIns_KeepsTheNineClasses()
+    public void ResetToBuiltIns_KeepsTheTenClasses()
     {
         UixTheme theme = UixDefaultTheme.Dark;
         UixStyleRegistry.Register(UixLoadingScreenStyles.PanelClass, _ => UixStateStyles.Uniform(new UixVisual { Opacity = 0.1f }));

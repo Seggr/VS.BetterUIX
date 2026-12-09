@@ -72,6 +72,9 @@ internal static class MainMenuHost
         // Draws only while the sidebar patch below is live (MainMenuLeftPatch.IsLive); its own failure isolation.
         new(MainMenuHomeLayerFeature.Name, UixVanillaUiConfigJson.ShowHomeLayerBehindScreensKey, c => c.ShowHomeLayerBehindScreens,
             MainMenuHomeLayerFeature.Apply, MainMenuHomeLayerFeature.Reset),
+        // Developer mode's loading dialog; shares the loading screens' rebuild and failure switch, not their key.
+        new(DevLogScreenFeature.Name, UixVanillaUiConfigJson.RestyleMainMenuDevLogKey, c => c.RestyleMainMenuDevLog,
+            DevLogScreenFeature.Apply, DevLogScreenFeature.Reset),
     };
 
     private static Harmony? harmony;

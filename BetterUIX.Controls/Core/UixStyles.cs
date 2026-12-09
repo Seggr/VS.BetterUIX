@@ -88,7 +88,7 @@ public sealed class UixVariant
 /// <c>bettermods.body</c>, <c>bettermods.link</c>, <c>bettermods.header</c>, <c>bettermods.status</c>, <c>bettermods.popup</c>, <c>bettermods.browse.row</c>,
 /// <c>bettermods.browse.logo</c>); the world loading screens (<see cref="UixLoadingScreenStyles"/>: <c>loading.panel</c>,
 /// <c>loading.panel.error</c>, <c>loading.status</c>, <c>loading.logline</c>, <c>loading.logline.meta</c>, <c>loading.logline.error</c>,
-/// <c>loading.message</c>, <c>loading.title</c>, <c>loading.reason</c>); the in-game pause menu (<see cref="UixPauseMenuStyles"/>:
+/// <c>loading.message</c>, <c>loading.title</c>, <c>loading.reason</c>, <c>loading.backdrop</c>); the in-game pause menu (<see cref="UixPauseMenuStyles"/>:
 /// <c>pause.scrim</c>, <c>pause.panel</c>, <c>pause.heading</c>, <c>pause.status</c>, <c>pause.status.ok</c>, <c>pause.status.warn</c>,
 /// <c>pause.body</c>).
 /// Registering an existing name replaces it (restyles every element using that class).

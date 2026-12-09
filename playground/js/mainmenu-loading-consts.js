@@ -10,10 +10,11 @@
 //   LOADING_SCREEN       -> UixLoadingScreenLayout       (stack geometry: status line, panel, button, logs link, bar)
 //   LOADING_DISCONNECTED -> UixDisconnectedLayout        (panel content; FitPanelHeight fits the panel to the reason)
 //   LOADING_STYLE        -> UixLoadingScreenStyles       (alphas the loading.* classes mix with the theme)
+//   LOADING_DEVLOG       -> UixDevLogLayout              (developer mode's log viewer window, key RestyleMainMenuDevLog)
 //   LOADING_TEXT         -> vanilla's English strings (game lang en.json), for the mock only; C# keeps Lang.Get
 // LOADING_MOCK is playground-only. The functions below are ports for BetterUIX.Controls (public, Harmony-free, unit-testable):
 //   loadingScreenLayout -> UixLoadingScreenLayout.Compute, splitLogLine -> UixLoadingLog.Split, dotsLine -> UixLoadingLog.Dots,
-//   loadingColors -> UixLoadingScreenStyles defaults.
+//   loadingColors -> UixLoadingScreenStyles defaults, devLogLayout -> UixDevLogLayout.Compute.
 
 import { MAIN_MENU_SCREEN } from './interfaces.js';
 import * as C from './color.js';
@@ -79,6 +80,28 @@ export const LOADING_STYLE = {
   metaTextAlpha: 1,
 };
 
+/**
+ * Developer mode's log dialog (GuiScreenConnectingToServer.ComposeDeveloperLogDialog) as a log viewer window consistent with the
+ * BetterUIX log viewer (SYSTEM_DIALOGS): the compact shell (padding, title bar, content top, inset padding), vanilla's 900 x 300 log
+ * box as the well with the scrollbar beside it, the footer buttons under it; shrinks to minTextWidth / minWellHeight.
+ */
+export const LOADING_DEVLOG = {
+  padding: 10,
+  titleBarHeight: 26,
+  contentTop: 32,
+  insetPadding: 4,
+  titlePaddingLeft: 20,
+  titleDividerInset: 1,
+  textWidth: 900,
+  minTextWidth: 300,
+  wellHeight: 300,
+  minWellHeight: 100,
+  scrollbarGap: 4,
+  scrollbarWidth: 14,
+  footerGap: 10,
+  buttonGap: 8,
+};
+
 /** Vanilla's English strings (assets/game/lang/en.json, 1.22.7) the mock shows; C# keeps vanilla's Lang.Get calls. */
 export const LOADING_TEXT = {
   loading: 'Loading...',
@@ -95,6 +118,9 @@ export const LOADING_TEXT = {
   serverUnableConnect: 'Unable to connect to this server',
   singleplayerDisconnected: 'Unable to join singleplayer world',
   dots: '...',
+  devStarting: 'Launching singleplayer server...',
+  devExiting: 'Shutting down singleplayer server...',
+  devLaunching: 'Data received, launching single player instance...',
 };
 
 /** Playground only: sample timing and the proposed (new, BetterUIX lang) exit status. */
@@ -175,6 +201,64 @@ export function loadingScreenLayout(windowWidth, windowHeight, scale, {
   return { bar, status: statusRect, panel, content, scrollbar, button: buttonRect, link };
 }
 
+/**
+ * UixDevLogLayout.Compute: the developer log window centred above the full-width bar (window px, scale = GUI scale). controlHeight,
+ * logsWidth and cancelWidth are the footer's md buttons (GUI units); cancel false (leaving a world) leaves the Cancel rect empty and moves
+ * Open Logs folder to the right. Width: the text box takes what the margins leave (minTextWidth..textWidth); height: the well takes what is
+ * left between the top and the bar (minWellHeight..wellHeight); the window is centred vertically there, at the top when it does not fit.
+ */
+export function devLogLayout(windowWidth, windowHeight, scale, { controlHeight = 0, logsWidth = 0, cancelWidth = 0, cancel = true } = {}) {
+  const L = LOADING_SCREEN;
+  const D = LOADING_DEVLOG;
+  const s = safeScale(scale);
+  const W = fin(windowWidth);
+  const H = fin(windowHeight);
+
+  const barH = Math.min(H, MAIN_MENU_SCREEN.barHeight * s);
+  const barTop = H - barH;
+  const bar = rect(0, barTop, W, barH);
+
+  const top = L.top * s;
+  const bottom = Math.max(top, barTop - L.buttonsBarGap * s);
+  const ch = fin(controlHeight);
+  const cw = cancel ? fin(cancelWidth) : 0;
+  const lw = fin(logsWidth);
+
+  const chromeW = 2 * D.padding + 2 * D.insetPadding + D.scrollbarGap + D.scrollbarWidth;
+  const sideRoom = Math.max(0, W - 2 * L.margin * s) / s;
+  const textW = clamp(sideRoom - chromeW, D.minTextWidth, D.textWidth);
+  const cardW = textW + chromeW;
+  const chromeH = D.contentTop + D.footerGap + ch + D.padding;
+  const wellH = clamp((bottom - top) / s - chromeH, D.minWellHeight, D.wellHeight);
+  const cardH = chromeH + wellH;
+
+  const x = (W - cardW * s) / 2;
+  const y = top + Math.max(0, (bottom - top - cardH * s) / 2);
+  const card = rect(x, y, cardW * s, cardH * s);
+  const titleBar = rect(x, y, cardW * s, D.titleBarHeight * s);
+  const titlePad = D.titlePaddingLeft * s;
+  const title = rect(x + titlePad, y, Math.max(0, cardW * s - 2 * titlePad), D.titleBarHeight * s);
+  const well = rect(x + D.padding * s, y + D.contentTop * s, (textW + 2 * D.insetPadding) * s, wellH * s);
+  const inset = D.insetPadding * s;
+  const text = rect(well.x + inset, well.y + inset, textW * s, Math.max(0, well.h - 2 * inset));
+  const scrollbar = rect(well.x + well.w + D.scrollbarGap * s, well.y, D.scrollbarWidth * s, well.h);
+
+  const footerY = well.y + well.h + D.footerGap * s;
+  const right = scrollbar.x + scrollbar.w;
+  const left = x + D.padding * s;
+  let cancelRect = EMPTY;
+  let logs;
+  if (cancel) {
+    const cancelW = Math.min(cw * s, Math.max(0, right - left));
+    cancelRect = rect(right - cancelW, footerY, cancelW, ch * s);
+    logs = rect(left, footerY, Math.min(lw * s, Math.max(0, cancelRect.x - D.buttonGap * s - left)), ch * s);
+  } else {
+    const logsW = Math.min(lw * s, Math.max(0, right - left));
+    logs = rect(right - logsW, footerY, logsW, ch * s);
+  }
+  return { bar, card, titleBar, title, well, text, scrollbar, logs, cancel: cancelRect };
+}
+
 // The time separator may also be '.' (vanilla formats with the culture's time separator); same pattern as UixLoadingLog.
 const LOG_LINE = /^(\d{1,2}\.\d{1,2}\.\d{4} \d{1,2}[:.]\d{2}[:.]\d{2}) \[(\w+)\] ([\s\S]*)$/;
 
@@ -209,5 +293,6 @@ export function loadingColors(theme) {
     text: C.toHex(tok(theme, 'text')),
     meta: C.toHex(C.multiplyAlpha(tok(theme, 'text-muted'), S.metaTextAlpha)),
     status: C.toHex(tok(theme, 'text-muted')),
+    backdrop: C.toHex(tok(theme, 'background')),
   };
 }
