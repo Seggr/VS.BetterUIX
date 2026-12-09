@@ -790,6 +790,19 @@ public class MainMenuPlaygroundJsSyncTests
         Assert.Equal("BetterUIX/" + UixCreditsData.RelativePath, m.Groups["p"].Value);
         Assert.True(File.Exists(Path.Combine(FindRepoRoot(), m.Groups["p"].Value.Replace('/', Path.DirectorySeparatorChar))));
     }
+
+    // ---------- Mod downloads (main menu run 2, ReplaceMainMenuModDownloads) ----------
+
+    private const string ModDownloadsJs = "mainmenu-moddownloads-consts.js";
+
+    /// <summary>MOD_DOWNLOADS = the 15 public consts of <see cref="UixModDownloadsLayout"/> (incl. the derived RowHeight / ListMinHeight).</summary>
+    [Fact]
+    public void ModDownloads_MatchesUixModDownloadsLayout()
+        => AssertConstBlock(ModDownloadsJs, "MOD_DOWNLOADS", typeof(UixModDownloadsLayout), 15);
+
+    [Fact]
+    public void ModDownloadsJs_HasNoUnsyncedConstBlocks()
+        => AssertNoUnsyncedBlocks(ModDownloadsJs, new[] { "MOD_DOWNLOADS" }, Array.Empty<string>());
 }
 
 /// <summary>The shared mod lang file after main menu round 2: valid JSON, unique keys, the round 2 blocks in order, sentinel last.</summary>

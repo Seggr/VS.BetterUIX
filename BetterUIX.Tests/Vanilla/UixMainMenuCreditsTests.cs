@@ -1211,10 +1211,12 @@ public class UixVanillaUiConfigMovieCreditsKeyTests
     [Fact]
     public void Keys_Appended_AfterCustomizePlaystyleAsDialog_NotInOtherGroups()
     {
-        IReadOnlyList<string> keys = UixVanillaUiConfigJson.Keys;
-        // ReplaceMainMenuWorldEdit (audit CF-01), then QuickReturnHome and ShowHomeLayerBehindScreens (2026-12-08) appended after it.
-        Assert.Equal("ShowMovieCredits", keys[^4]);
-        Assert.Equal("CustomizePlaystyleAsDialog", keys[^5]);
+        List<string> keys = new(UixVanillaUiConfigJson.Keys);
+        // ReplaceMainMenuWorldEdit (audit CF-01), QuickReturnHome and ShowHomeLayerBehindScreens (2026-12-08) and later keys are
+        // appended after it: check the neighbours, not the distance from the end.
+        Assert.True(keys.IndexOf("CustomizePlaystyleAsDialog") >= 0);
+        Assert.Equal(keys.IndexOf("CustomizePlaystyleAsDialog") + 1, keys.IndexOf("ShowMovieCredits"));
+        Assert.Equal(keys.IndexOf("ShowMovieCredits") + 1, keys.IndexOf("ReplaceMainMenuWorldEdit"));
         Assert.Single(keys, k => string.Equals(k, "ShowMovieCredits", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain("ShowMovieCredits", UixVanillaUiConfigJson.RestyleKeys);
         Assert.DoesNotContain("ShowMovieCredits", UixVanillaUiConfigJson.HudKeys);
@@ -1296,10 +1298,13 @@ public class UixVanillaUiConfigMovieCreditsKeyTests
         Match m = Regex.Match(File.ReadAllText(path), @"export\s+const\s+VANILLA_UI_SWITCHES\s*=\s*\{(?<body>[^{}]*)\}");
         Assert.True(m.Success, "VANILLA_UI_SWITCHES not found in playground/js/inventory.js.");
         string[] keys = Regex.Matches(m.Groups["body"].Value, @"(?m)^\s*(?<k>[A-Za-z]\w*)\s*:\s*(?<v>true|false)").Select(x => x.Groups["k"].Value + "=" + x.Groups["v"].Value).ToArray();
-        Assert.Equal("showHomeLayerBehindScreens=true", keys[^1]);
-        Assert.Equal("quickReturnHome=true", keys[^2]);
-        Assert.Equal("replaceMainMenuWorldEdit=true", keys[^3]);
-        Assert.Equal("showMovieCredits=true", keys[^4]);
+        // Neighbours, not distances from the end: later switches (main menu run 2, ...) are appended after this chain.
+        string[] chain = { "showMovieCredits=true", "replaceMainMenuWorldEdit=true", "quickReturnHome=true", "showHomeLayerBehindScreens=true" };
+        Assert.True(Array.IndexOf(keys, chain[0]) >= 0, string.Join(", ", keys));
+        for (int i = 1; i < chain.Length; i++)
+        {
+            Assert.True(Array.IndexOf(keys, chain[i - 1]) + 1 == Array.IndexOf(keys, chain[i]), $"{chain[i]} right after {chain[i - 1]}");
+        }
     }
 }
 

@@ -24,10 +24,11 @@ public class UixVanillaUiConfigWorldEditKeyTests
     [Fact]
     public void Keys_Appended_AfterShowMovieCredits_Once_NotInOtherGroups()
     {
-        IReadOnlyList<string> keys = UixVanillaUiConfigJson.Keys;
-        // QuickReturnHome and ShowHomeLayerBehindScreens (main menu continuity, 2026-12-08) are appended after it.
-        Assert.Equal("ReplaceMainMenuWorldEdit", keys[^3]);
-        Assert.Equal("ShowMovieCredits", keys[^4]);
+        List<string> keys = new(UixVanillaUiConfigJson.Keys);
+        // Main menu continuity (2026-12-08) and later keys are appended after it: check the neighbours, not the distance from the end.
+        Assert.True(keys.IndexOf("ShowMovieCredits") >= 0);
+        Assert.Equal(keys.IndexOf("ShowMovieCredits") + 1, keys.IndexOf("ReplaceMainMenuWorldEdit"));
+        Assert.Equal(keys.IndexOf("ReplaceMainMenuWorldEdit") + 1, keys.IndexOf("QuickReturnHome"));
         Assert.Single(keys, k => string.Equals(k, "ReplaceMainMenuWorldEdit", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain("ReplaceMainMenuWorldEdit", UixVanillaUiConfigJson.RestyleKeys);
         Assert.DoesNotContain("ReplaceMainMenuWorldEdit", UixVanillaUiConfigJson.HudKeys);

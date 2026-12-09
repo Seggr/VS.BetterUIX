@@ -56,20 +56,23 @@ public class UixVanillaUiConfigMainMenuRound2KeysTests
     [Fact]
     public void Keys_Appended_InOrder_AfterReplaceMainMenu()
     {
-        IReadOnlyList<string> keys = UixVanillaUiConfigJson.Keys;
+        List<string> keys = new(UixVanillaUiConfigJson.Keys);
         // RestylePauseMenu (in-game pause menu), then CustomizePlaystyleAsDialog, then ShowMovieCredits, then ReplaceMainMenuWorldEdit
         // (audit CF-01), then QuickReturnHome and ShowHomeLayerBehindScreens (main menu continuity, 2026-12-08) are appended after the
-        // round 2 keys.
-        Assert.Equal(Round2Keys, new[] { keys[^10], keys[^9], keys[^8], keys[^7] });
-        Assert.Equal("ReplaceMainMenu", keys[^11]);
-        Assert.Equal("RestyleLoadingScreens", keys[^7]);
-        Assert.Equal("RestylePauseMenu", keys[^6]);
-        Assert.Equal("CustomizePlaystyleAsDialog", keys[^5]);
-        Assert.Equal("ShowMovieCredits", keys[^4]);
-        Assert.Equal("ReplaceMainMenuWorldEdit", keys[^3]);
-        Assert.Equal("QuickReturnHome", keys[^2]);
-        Assert.Equal("ShowHomeLayerBehindScreens", keys[^1]);
-        Assert.Equal(39, keys.Count);
+        // round 2 keys; main menu run 2 keys (ReplaceMainMenuModDownloads, ...) follow. Neighbours, not distances from the end.
+        int first = keys.IndexOf("ReplaceMainMenu") + 1;
+        Assert.True(first > 0);
+        Assert.Equal(Round2Keys, keys.Skip(first).Take(Round2Keys.Length));
+        string[] chain =
+        {
+            "RestyleLoadingScreens", "RestylePauseMenu", "CustomizePlaystyleAsDialog", "ShowMovieCredits", "ReplaceMainMenuWorldEdit",
+            "QuickReturnHome", "ShowHomeLayerBehindScreens",
+        };
+        for (int i = 1; i < chain.Length; i++)
+        {
+            Assert.True(keys.IndexOf(chain[i - 1]) + 1 == keys.IndexOf(chain[i]), $"{chain[i]} right after {chain[i - 1]}");
+        }
+        Assert.Equal(40, keys.Count);
         foreach (string key in Round2Keys)
         {
             Assert.DoesNotContain(key, UixVanillaUiConfigJson.RestyleKeys);

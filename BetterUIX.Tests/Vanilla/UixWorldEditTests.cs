@@ -440,13 +440,18 @@ public class UixVanillaUiConfigCustomizeDialogKeyTests
     [Fact]
     public void Keys_Appended_AfterRestylePauseMenu_NotInOtherGroups()
     {
-        IReadOnlyList<string> keys = UixVanillaUiConfigJson.Keys;
-        Assert.Equal("ShowHomeLayerBehindScreens", keys[^1]);
-        Assert.Equal("QuickReturnHome", keys[^2]);
-        Assert.Equal("ReplaceMainMenuWorldEdit", keys[^3]);
-        Assert.Equal("ShowMovieCredits", keys[^4]);
-        Assert.Equal("CustomizePlaystyleAsDialog", keys[^5]);
-        Assert.Equal("RestylePauseMenu", keys[^6]);
+        List<string> keys = new(UixVanillaUiConfigJson.Keys);
+        // Neighbours, not distances from the end: later keys (main menu run 2, ...) are appended after this chain.
+        string[] chain =
+        {
+            "RestylePauseMenu", "CustomizePlaystyleAsDialog", "ShowMovieCredits", "ReplaceMainMenuWorldEdit", "QuickReturnHome",
+            "ShowHomeLayerBehindScreens",
+        };
+        Assert.True(keys.IndexOf(chain[0]) >= 0);
+        for (int i = 1; i < chain.Length; i++)
+        {
+            Assert.True(keys.IndexOf(chain[i - 1]) + 1 == keys.IndexOf(chain[i]), $"{chain[i]} right after {chain[i - 1]}");
+        }
         Assert.Single(keys, k => string.Equals(k, "CustomizePlaystyleAsDialog", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain("CustomizePlaystyleAsDialog", UixVanillaUiConfigJson.RestyleKeys);
         Assert.DoesNotContain("CustomizePlaystyleAsDialog", UixVanillaUiConfigJson.HudKeys);

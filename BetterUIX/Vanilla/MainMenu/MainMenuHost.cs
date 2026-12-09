@@ -72,6 +72,9 @@ internal static class MainMenuHost
         // Draws only while the sidebar patch below is live (MainMenuLeftPatch.IsLive); its own failure isolation.
         new(MainMenuHomeLayerFeature.Name, UixVanillaUiConfigJson.ShowHomeLayerBehindScreensKey, c => c.ShowHomeLayerBehindScreens,
             MainMenuHomeLayerFeature.Apply, MainMenuHomeLayerFeature.Reset),
+        // Run 2: vanilla's mod download screen (server mods, dependencies, install links) as themed cards over the home layer.
+        new(ModDownloads.MainMenuModDownloadsFeature.Name, UixVanillaUiConfigJson.ReplaceMainMenuModDownloadsKey,
+            c => c.ReplaceMainMenuModDownloads, ModDownloads.MainMenuModDownloadsFeature.Apply, ModDownloads.MainMenuModDownloadsFeature.Reset),
     };
 
     private static Harmony? harmony;

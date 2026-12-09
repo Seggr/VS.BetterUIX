@@ -47,7 +47,7 @@ internal static class VanillaUiConfig
                 + "creative tool dialogs={23}, Escape to popups={24}, JSON dialogs={25}, nutrition bar={26}, environment in character window={27}, "
                 + "main menu={28}, main menu worlds={29}, main menu settings={30}, BetterMods screen restyle={31}, "
                 + "loading screens restyle={32}, pause menu restyle={33}, customize playstyle as dialog={34}, movie credits={35}, "
-                + "main menu world edit={36}, quick return home={37}, home layer behind screens={38}; hotbar-incompatible mods: [{39}]",
+                + "main menu world edit={36}, quick return home={37}, home layer behind screens={38}, mod downloads={39}; hotbar-incompatible mods: [{40}]",
                 c.ReplaceContainerDialog, c.ReplaceHotbar, c.ReplaceWaypointDialogs, c.ReplaceWorldMapFrame, c.ReplaceTitleBarMovableMenu,
                 c.ReplaceMachineDialogs, c.ReplaceSelectorDialogs, c.ReplaceInventoryDialog, c.ReplaceCharacterDialog, c.ReplaceDeathScreen,
                 c.ReplaceCharacterStatsPanel, c.ReplaceSettingsWindow, c.ReplaceTextInputDialogs, c.ReplaceBookDialogs, c.ReplaceJournalDialog,
@@ -56,7 +56,7 @@ internal static class VanillaUiConfig
                 c.RouteEscapeToPopups, c.ReplaceJsonDialogs, c.ShowNutritionBar, c.MergeEnvironmentPanel, c.ReplaceMainMenu,
                 c.ReplaceMainMenuWorlds, c.ReplaceMainMenuSettings, c.RestyleBetterModsScreen, c.RestyleLoadingScreens,
                 c.RestylePauseMenu, c.CustomizePlaystyleAsDialog, c.ShowMovieCredits, c.ReplaceMainMenuWorldEdit, c.QuickReturnHome,
-                c.ShowHomeLayerBehindScreens, string.Join(", ", c.HotbarIncompatibleMods));
+                c.ShowHomeLayerBehindScreens, c.ReplaceMainMenuModDownloads, string.Join(", ", c.HotbarIncompatibleMods));
             logger.Notification("[BetterUIX] Vanilla UI global restyle: scrollbars={0}, slot tints={1}, insets={2}, switches={3}, dialog backgrounds={4}, "
                 + "game overlays={5}, stat bars={6}, item tooltips={7}, key hints={8}, hide vanilla focus overlay={9}; HUD: in-game error={10}, "
                 + "discovery={11}; modder API: mod toasts={12}",
