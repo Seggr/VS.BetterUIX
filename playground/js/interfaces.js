@@ -233,6 +233,7 @@ export const MAIN_MENU_STYLE = {
   greetingBorderAlpha: 0.7,
   barFillAlpha: 0.6,
   barBorderAlpha: 0.5,
+  homeScrimAlpha: 0.75,
 };
 
 export const ITEM_TOOLTIP = {
@@ -3167,6 +3168,9 @@ export function mainMenuScreenColors(theme) {
     barFill: C.toHex(C.multiplyAlpha(tok(theme, 'background'), S.barFillAlpha)),
     barBorder: C.toHex(C.multiplyAlpha(tok(theme, 'border'), S.barBorderAlpha)),
     barText: C.toHex(tok(theme, 'text-muted')),
+    // mainmenu.home.scrim (UixMainMenuStyles.HomeScrim): the theme overlay at homeScrimAlpha over the logo and credits behind the
+    // other menu screens (ShowHomeLayerBehindScreens, user decision 2026-12-08).
+    homeScrim: C.toHex(C.multiplyAlpha(tok(theme, 'overlay'), S.homeScrimAlpha)),
   };
 }
 

@@ -26,8 +26,10 @@ namespace BetterUIX.Vanilla.MainMenu;
 /// <see cref="UixGreetingDismissal"/>) whenever the window, GUI scale, theme, text or dismissal changed; then draws the logo (<see cref="MainMenuLogoRenderer"/>, the whole window,
 /// at <see cref="MainMenuLogoRenderer.HomeZ"/>, behind everything else) and the credits column (<see cref="MainMenuMovieCreditsRenderer"/>, or
 /// <see cref="MainMenuCreditsRenderer"/> with <see cref="UixVanillaUiConfig.ShowMovieCredits"/> off)
-/// BEFORE vanilla's greeting, so the box, the buttons and the bar lie over the logo. Both are home-only by construction; the logo
-/// is a plain draw (no element), so clicks still reach the buttons, links and vanilla's home-click zone. It also hands vanilla a blank texture for its grey quote strip and its quote (the bar draws them).</item>
+/// BEFORE vanilla's greeting, so the box, the buttons and the bar lie over the logo. The same two renderers also draw behind every
+/// other menu screen, dimmed (<see cref="RenderLayerBehind"/>, <see cref="MainMenuHomeLayerFeature"/>, user decision 2026-12-08); the
+/// greeting and the quote stay home-only. The logo is a plain draw (no element), so clicks still reach the buttons, links and
+/// vanilla's home-click zone. It also hands vanilla a blank texture for its grey quote strip and its quote (the bar draws them).</item>
 /// <item>POSTFIX on the same method: draws vanilla's quote centred in the free middle of the bottom bar (after the bar).</item>
 /// <item>FINALIZER on the same method: puts vanilla's quote textures back, also when vanilla threw.</item>
 /// <item>PREFIX + FINALIZER on <c>ScreenManager.RenderMainMenuParts</c>: while the menu shows, vanilla's version number texture is
@@ -162,19 +164,41 @@ internal static class MainMenuHomePatch
             float scale = MainMenuUi.GuiScale;
             UixMainMenuScreen layout = Layout(__instance.ScreenManager, scale);
             EnsureGreeting(__instance, api, layout.Greeting, layout.GreetingClose, scale);
-            (logo ??= new MainMenuLogoRenderer(api)).Render(layout.Logo, MainMenuLogoRenderer.HomeZ);
-            if (MainMenuCredits.MovieLines.Count > 0)
-            {
-                (movieCredits ??= new MainMenuMovieCreditsRenderer(api, MainMenuCredits.MovieLines)).Render(layout.Credits, layout.CreditsMode);
-            }
-            else if (MainMenuCredits.Lines.Count > 0)
-            {
-                (credits ??= new MainMenuCreditsRenderer(api, MainMenuCredits.Lines)).Render(layout.Credits);
-            }
+            DrawLayer(api, layout);
         }
         catch (Exception ex)
         {
             Fail(ex);
+        }
+    }
+
+    /// <summary>
+    /// The home layer behind another menu screen (<see cref="MainMenuHomeLayerFeature"/>, <see cref="UixVanillaUiConfig.ShowHomeLayerBehindScreens"/>):
+    /// the same logo and credits renderers as the home screen (so the roll keeps its clock across screens), at the current layout; no
+    /// greeting, no quote. False (nothing drawn) while the home screen patches are not live (sidebar gone or the home screen failed):
+    /// the caller then draws no scrim either. Throws on failure (the caller contains it).
+    /// </summary>
+    public static bool RenderLayerBehind(ScreenManager manager)
+    {
+        if (!Live)
+        {
+            return false;
+        }
+        DrawLayer(manager.api, Layout(manager, MainMenuUi.GuiScale));
+        return true;
+    }
+
+    /// <summary>The full-window logo, then the credits column (movie credits, else the plain list), at the layout's rects.</summary>
+    private static void DrawLayer(ICoreClientAPI api, UixMainMenuScreen layout)
+    {
+        (logo ??= new MainMenuLogoRenderer(api)).Render(layout.Logo, MainMenuLogoRenderer.HomeZ);
+        if (MainMenuCredits.MovieLines.Count > 0)
+        {
+            (movieCredits ??= new MainMenuMovieCreditsRenderer(api, MainMenuCredits.MovieLines)).Render(layout.Credits, layout.CreditsMode);
+        }
+        else if (MainMenuCredits.Lines.Count > 0)
+        {
+            (credits ??= new MainMenuCreditsRenderer(api, MainMenuCredits.Lines)).Render(layout.Credits);
         }
     }
 

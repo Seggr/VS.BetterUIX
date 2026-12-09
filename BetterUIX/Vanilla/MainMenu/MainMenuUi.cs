@@ -173,10 +173,27 @@ internal static class MainMenuUi
     }
 
     /// <summary>
-    /// Goes to the home screen like a click on the logo (vanilla's internal <c>ScreenManager.StartMainMenu</c>, e.g. from a screen's
-    /// <c>OnBackPressed</c>). False when the method is missing or threw (logged).
+    /// Goes to the home screen (a menu window's close button, Escape's home route, the Settings window's leave). With
+    /// <see cref="UixVanillaUiConfig.QuickReturnHome"/> on it switches back like vanilla's logo click (<see cref="MainMenuHomeReturn"/>:
+    /// the menu and the cached screens stay) unless the menu needs a full rebuild; otherwise, and with the switch off, it rebuilds the
+    /// menu (<see cref="RebuildMenu"/>). False when even the rebuild failed (logged).
     /// </summary>
     public static bool GoHome(ScreenManager? manager)
+    {
+        if (manager is null)
+        {
+            return false;
+        }
+        return MainMenuHomeReturn.TrySwitch(manager) || RebuildMenu(manager);
+    }
+
+    /// <summary>
+    /// Rebuilds the whole menu and shows the home screen (vanilla's internal <c>ScreenManager.StartMainMenu</c>: every composer and cached
+    /// screen disposed). For a real reinit (<see cref="GoHome"/> decides) and after a menu screen failed and switched its feature off
+    /// (<see cref="MainMenuScreenGuard.GoHomeSafely"/>: the failed screen must not stay cached). False when the method is missing or
+    /// threw (logged).
+    /// </summary>
+    public static bool RebuildMenu(ScreenManager? manager)
     {
         if (manager is null)
         {

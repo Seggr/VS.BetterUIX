@@ -220,6 +220,25 @@ public sealed record UixVanillaUiConfig
     public bool ShowMovieCredits { get; init; } = true;
 
     /// <summary>
+    /// Main menu continuity (user decision 2026-12-08): going home (a menu window's close button, Escape, the Settings window's leave)
+    /// switches back to the home screen the way vanilla's logo click does (<c>ScreenManager.LoadScreen(mainScreen)</c>): the sidebar,
+    /// the background and every cached screen stay as they are (the Worlds window keeps its search, selection and scroll, Settings its
+    /// page). A full menu rebuild (<c>ScreenManager.StartMainMenu</c>) still runs when the menu needs one (language or fonts, mod
+    /// enable / disable or the BetterMods profile changed, <see cref="UixMainMenuReinitKey"/>) and after a screen failed. Part of
+    /// <see cref="ReplaceMainMenu"/> (no effect without it). False: every way home rebuilds the whole menu (the old behaviour).
+    /// </summary>
+    public bool QuickReturnHome { get; init; } = true;
+
+    /// <summary>
+    /// Main menu continuity (user decision 2026-12-08, reverses FEAT-0057's "other screens: no logo, no credits"): the home screen's
+    /// full-window logo and credits roll keep drawing behind every other menu screen (Worlds, Settings, Mods, ...), dimmed by the
+    /// <c>mainmenu.home.scrim</c> overlay, so those windows read as drawn on top of the home screen (draw only: no hover, no clicks).
+    /// The greeting box and the bar quote stay home-only. Part of <see cref="ReplaceMainMenu"/> (no effect without it). False: other
+    /// menu screens show only vanilla's background (the old behaviour).
+    /// </summary>
+    public bool ShowHomeLayerBehindScreens { get; init; } = true;
+
+    /// <summary>
     /// Main menu round 2: BetterMods' Mods screen (cards, detail pane, profiles, notices) restyled with BetterUIX elements. Needs the
     /// main-menu gate. False: the Mods screen as BetterMods draws it.
     /// </summary>
@@ -359,6 +378,8 @@ public sealed record UixVanillaUiConfig
             && ReplaceMainMenuSettings == other.ReplaceMainMenuSettings
             && CustomizePlaystyleAsDialog == other.CustomizePlaystyleAsDialog
             && ShowMovieCredits == other.ShowMovieCredits
+            && QuickReturnHome == other.QuickReturnHome
+            && ShowHomeLayerBehindScreens == other.ShowHomeLayerBehindScreens
             && RestyleBetterModsScreen == other.RestyleBetterModsScreen
             && RestyleLoadingScreens == other.RestyleLoadingScreens
             && RestylePauseMenu == other.RestylePauseMenu
@@ -415,6 +436,8 @@ public sealed record UixVanillaUiConfig
         hash.Add(ReplaceMainMenuSettings);
         hash.Add(CustomizePlaystyleAsDialog);
         hash.Add(ShowMovieCredits);
+        hash.Add(QuickReturnHome);
+        hash.Add(ShowHomeLayerBehindScreens);
         hash.Add(RestyleBetterModsScreen);
         hash.Add(RestyleLoadingScreens);
         hash.Add(RestylePauseMenu);
@@ -538,6 +561,8 @@ public static class UixVanillaUiConfigJson
     public const string CustomizePlaystyleAsDialogKey = nameof(UixVanillaUiConfig.CustomizePlaystyleAsDialog);
     public const string ShowMovieCreditsKey = nameof(UixVanillaUiConfig.ShowMovieCredits);
     public const string ReplaceMainMenuWorldEditKey = nameof(UixVanillaUiConfig.ReplaceMainMenuWorldEdit);
+    public const string QuickReturnHomeKey = nameof(UixVanillaUiConfig.QuickReturnHome);
+    public const string ShowHomeLayerBehindScreensKey = nameof(UixVanillaUiConfig.ShowHomeLayerBehindScreens);
     public const string RestyleScrollbarsKey = nameof(UixVanillaUiConfig.RestyleScrollbars);
     public const string RestyleSlotTintsKey = nameof(UixVanillaUiConfig.RestyleSlotTints);
     public const string RestyleInsetsKey = nameof(UixVanillaUiConfig.RestyleInsets);
@@ -565,7 +590,8 @@ public static class UixVanillaUiConfigJson
         ReplaceTraderDialogsKey, ReplaceChatDialogKey, ReplaceCreativeInventoryKey, ReplaceCreativeToolDialogsKey, RouteEscapeToPopupsKey,
         ReplaceJsonDialogsKey, ShowNutritionBarKey, MergeEnvironmentPanelKey, ReplaceMainMenuKey, ReplaceMainMenuWorldsKey,
         ReplaceMainMenuSettingsKey, RestyleBetterModsScreenKey, RestyleLoadingScreensKey, RestylePauseMenuKey,
-        CustomizePlaystyleAsDialogKey, ShowMovieCreditsKey, ReplaceMainMenuWorldEditKey,
+        CustomizePlaystyleAsDialogKey, ShowMovieCreditsKey, ReplaceMainMenuWorldEditKey, QuickReturnHomeKey,
+        ShowHomeLayerBehindScreensKey,
     };
 
     /// <summary>
@@ -806,6 +832,8 @@ public static class UixVanillaUiConfigJson
                 CustomizePlaystyleAsDialog = Read(CustomizePlaystyleAsDialogKey, defaults.CustomizePlaystyleAsDialog),
                 ShowMovieCredits = Read(ShowMovieCreditsKey, defaults.ShowMovieCredits),
                 ReplaceMainMenuWorldEdit = Read(ReplaceMainMenuWorldEditKey, defaults.ReplaceMainMenuWorldEdit),
+                QuickReturnHome = Read(QuickReturnHomeKey, defaults.QuickReturnHome),
+                ShowHomeLayerBehindScreens = Read(ShowHomeLayerBehindScreensKey, defaults.ShowHomeLayerBehindScreens),
                 RestyleScrollbars = ReadRestyle(RestyleScrollbarsKey, defaults.RestyleScrollbars),
                 RestyleSlotTints = ReadRestyle(RestyleSlotTintsKey, defaults.RestyleSlotTints),
                 RestyleInsets = ReadRestyle(RestyleInsetsKey, defaults.RestyleInsets),
@@ -890,6 +918,8 @@ public static class UixVanillaUiConfigJson
             [CustomizePlaystyleAsDialogKey] = config.CustomizePlaystyleAsDialog,
             [ShowMovieCreditsKey] = config.ShowMovieCredits,
             [ReplaceMainMenuWorldEditKey] = config.ReplaceMainMenuWorldEdit,
+            [QuickReturnHomeKey] = config.QuickReturnHome,
+            [ShowHomeLayerBehindScreensKey] = config.ShowHomeLayerBehindScreens,
             [RestyleScrollbarsKey] = config.RestyleScrollbars,
             [RestyleSlotTintsKey] = config.RestyleSlotTints,
             [RestyleInsetsKey] = config.RestyleInsets,

@@ -22,11 +22,12 @@ public class UixVanillaUiConfigWorldEditKeyTests
     }
 
     [Fact]
-    public void Keys_AppendedLast_Once_NotInOtherGroups()
+    public void Keys_Appended_AfterShowMovieCredits_Once_NotInOtherGroups()
     {
         IReadOnlyList<string> keys = UixVanillaUiConfigJson.Keys;
-        Assert.Equal("ReplaceMainMenuWorldEdit", keys[^1]);
-        Assert.Equal("ShowMovieCredits", keys[^2]);
+        // QuickReturnHome and ShowHomeLayerBehindScreens (main menu continuity, 2026-12-08) are appended after it.
+        Assert.Equal("ReplaceMainMenuWorldEdit", keys[^3]);
+        Assert.Equal("ShowMovieCredits", keys[^4]);
         Assert.Single(keys, k => string.Equals(k, "ReplaceMainMenuWorldEdit", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain("ReplaceMainMenuWorldEdit", UixVanillaUiConfigJson.RestyleKeys);
         Assert.DoesNotContain("ReplaceMainMenuWorldEdit", UixVanillaUiConfigJson.HudKeys);

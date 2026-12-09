@@ -31,12 +31,16 @@ internal static class MainMenuScreenGuard
         }
     }
 
-    /// <summary>Goes to the home screen; logs and swallows a failure (the player can still use the sidebar).</summary>
+    /// <summary>
+    /// Goes to the home screen through a full menu rebuild (<see cref="MainMenuUi.RebuildMenu"/>, never the quick switch: the failed
+    /// screen is cached and must be dropped so the sidebar opens vanilla's screen next); logs and swallows a failure (the player can
+    /// still use the sidebar).
+    /// </summary>
     public static void GoHomeSafely(ScreenManager? manager)
     {
         try
         {
-            MainMenuUi.GoHome(manager);
+            MainMenuUi.RebuildMenu(manager);
         }
         catch (Exception ex)
         {

@@ -666,6 +666,25 @@ from the window size** instead of `EnumDialogArea`. This is allowed only with al
   ornate Md 44 (reference the metric, never the literal).
 - Tested with maximize, restore, drag-resize and a live GUI-scale change.
 
+**Menu continuity (user decision 2026-12-08).** A menu screen opens over the home screen instead of replacing it:
+- **Home layer behind screens** (`ShowHomeLayerBehindScreens`, `MainMenuHomeLayerFeature`, pure rules `UixMainMenuHome`): the
+  full-window logo and the credits roll keep drawing behind Worlds, Settings, Mods and every other screen that shows the menu,
+  dimmed by `mainmenu.home.scrim` (theme `overlay` x `UixMainMenuStyles.HomeScrimAlpha` 0.75, whole window). Order: vanilla's
+  background, logo, credits, scrim, then the screen's composers and the sidebar; drawn with the depth test off and as plain
+  draws (no element: never hover or clicks). The roll is the home screen's renderer (keeps its clock, `motion.enabled` as on
+  home). The greeting box and the bar quote stay home-only. **This reverses FEAT-0057's "other screens: no logo, no
+  credits".** At wide sizes the credits column may sit beside the 900 px Worlds window (accepted).
+- **Quick return home** (`QuickReturnHome`, `MainMenuUi.GoHome` -> `MainMenuHomeReturn`): close buttons, Escape's home route and
+  the Settings window's leave switch back like vanilla's logo click (`ScreenManager.LoadScreen(mainScreen)`; its
+  `OnScreenLoaded` clears the sidebar highlight), so the background, the sidebar and cached screens (Worlds search / selection /
+  scroll, the Settings page) survive; the leaving and the home composers drop their keyboard focus first. A full
+  `StartMainMenu` still runs when the `UixMainMenuReinitKey` the menu was built with changed (language, font names, disabled
+  mods, mod paths, BetterMods' active profile) or was invalidated (`UixMainMenuBuildTracker`: postfixes on
+  `GuiScreenMods.SwitchModStatus` and `ScreenManager.loadMods`, `MainMenuHost.Recompose`; without those hooks the switch is off),
+  and after a menu screen failed (`MainMenuUi.RebuildMenu`, `MainMenuScreenGuard.GoHomeSafely`). The switch releases the mouse
+  like `StartMainMenu` and disposes a leaving screen that is neither cached nor disposed by `LoadScreen`
+  (`UixMainMenuHome.MustDisposeLeaving`). `StartMainMenu` itself is never patched (it is also the login / post-game / init path).
+
 ### 9.5 Test matrix
 
 | Resolution | GUI scales |
@@ -819,7 +838,7 @@ in new code. Add new bands here. Shared band constants live in `UixZ` (`Core/Uix
 |---|---|---|---|
 | Backgrounds | owner | -0.1 | `UixCard`, `UixAlert`, `UixHudPanel`; text-field chrome -0.01 |
 | Main-menu buttons | 30 | | `MainMenuOrnateButton.HomeZ` |
-| Modal scrim | 40 | | `UixZ.ModalScrim`: `UixModal` backdrop, `MainMenuSettingsConfirm` scrim |
+| Modal scrim | 40 | | `UixZ.ModalScrim`: `UixModal` backdrop, `MainMenuSettingsConfirm` scrim, `mainmenu.home.scrim` (`MainMenuHomeLayerFeature`; the home layer behind menu screens draws with the depth test off, painter's order: logo `HomeZ` 30, credits 50, scrim) |
 | Dialog content | composer `zDepth` (50 default) | 0 | `UixElement.ZDepth` (default `UixZ.Base`) |
 | HUD / menu base | 50 | | `UixZ.Base`: machine gauge parts, Mods screen / mod manager draws, the default z of `SdfShapeRenderer.Draw`, `UixTextTexture.Render`, `UixIconTexture.RenderCentered`; named locals: hotbar panel `UixHotbarHud.PanelZ`, nutrition bar `NutritionBarPatch` `Z`, main-menu credits (`MainMenuCredits`) |
 | Scroll view | owner | 5 | `UixScrollView`; popups and tooltips (10, 11) render outside its clip |
@@ -914,7 +933,7 @@ restyles that class. Mod classes `{modid}:{name}` via `BetterUixApi.RegisterStyl
 | `UixToolDialogStyles` (`Controls/UixToolDialogStyles.cs`) | `hint.info`, `hotkey.well`, `status.ok`, `status.error` |
 | `UixVanillaControlStyles` (`Controls/UixVanillaControlStyles.cs`) | `toggle`, `toggle.on`, `dropdown`, `dropdown.menu`, `dropdown.option`, `slider.track`, `slider.fill`, `slider.value`, `slider.alarm` |
 | `UixNutritionBarStyles` (`Vanilla/UixNutritionBar.cs`) | `nutrition.{fruit,vegetable,grain,protein,dairy}`, `nutrition.track`, `nutrition.tooltip` |
-| `UixMainMenuStyles` (`Vanilla/UixMainMenu.cs`) | `mainmenu.credits.name`, `mainmenu.credits.heading` (department heading; the movie credits draw it at the theme `xl` size, heading weight), `mainmenu.credits.title`, `mainmenu.credits.subtitle` (title card), `mainmenu.credits.subheading` (translator language), `mainmenu.credits.role` (FEAT-0057 movie credits; list `UixMainMenuStyles.CreditsClasses` = playground `MAIN_MENU_CREDITS_STYLE_CLASSES`, mixes `UixCreditsMovieStyle`; the roll's fade is a per-line draw tint, never part of a class), `mainmenu.footer`, `mainmenu.greeting`, `mainmenu.greeting.close`, `mainmenu.bar`, `mainmenu.worldtabs`, `mainmenu.worldtab`, `mainmenu.worldtab.active` |
+| `UixMainMenuStyles` (`Vanilla/UixMainMenu.cs`) | `mainmenu.credits.name`, `mainmenu.credits.heading` (department heading; the movie credits draw it at the theme `xl` size, heading weight), `mainmenu.credits.title`, `mainmenu.credits.subtitle` (title card), `mainmenu.credits.subheading` (translator language), `mainmenu.credits.role` (FEAT-0057 movie credits; list `UixMainMenuStyles.CreditsClasses` = playground `MAIN_MENU_CREDITS_STYLE_CLASSES`, mixes `UixCreditsMovieStyle`; the roll's fade is a per-line draw tint, never part of a class), `mainmenu.footer`, `mainmenu.greeting`, `mainmenu.greeting.close`, `mainmenu.bar`, `mainmenu.worldtabs`, `mainmenu.worldtab`, `mainmenu.worldtab.active`, `mainmenu.home.scrim` (the dim overlay over the logo and credits behind the other menu screens: theme `overlay` x `HomeScrimAlpha` 0.75; playground `MAIN_MENU_STYLE.homeScrimAlpha`, mock element `.uix-mainmenu__homescrim`) |
 | `UixWorldsStyles` (`Vanilla/UixWorldsStyles.cs`) | `worlds.list`, `worlds.row`, `worlds.row.selected`, `worlds.row.error`, `worlds.row.icon`, `worlds.tooltip`, `worlds.empty`, `worlds.scrim`, `worlds.tab.count`, `worlds.modal.error` |
 | `UixWorldEditStyles` (`Vanilla/UixWorldEditStyles.cs`) | `worldedit.header`, `worldedit.section`, `worldedit.row`, `worldedit.row.disabled`, `worldedit.row.mod`, `worldedit.facts`, `worldedit.playstyle`, `worldedit.playstyle.selected`, `worldedit.playstyle.disabled` |
 | `UixMainMenuSettingsStyles` (`Vanilla/UixMainMenuSettingsStyles.cs`) | none yet (hook exists; menu settings reuse in-game settings classes; add `mmsettings.*` here) |
@@ -984,7 +1003,10 @@ Hover fill), `picker.cell`, `drawer.toggle`.
   There is no live re-read; `HideVanillaFocusOverlay` follows the same rule.
 - **Feature toggles**: `RouteEscapeToPopups`, `ShowNutritionBar`, `MergeEnvironmentPanel`, `CustomizePlaystyleAsDialog` (needs `ReplaceMainMenuWorldEdit`),
   `ShowMovieCredits` (main-menu movie credits from `assets/betteruix/config/mainmenu-credits.json`, falling back to the game's
-  credits in the same look; off = the plain list of the game's names; needs `ReplaceMainMenu`);
+  credits in the same look; off = the plain list of the game's names; needs `ReplaceMainMenu`),
+  `QuickReturnHome` (going home switches back like vanilla's logo click instead of rebuilding the menu, §9.4; also patches its
+  invalidation hooks; off = every way home runs `StartMainMenu`; needs `ReplaceMainMenu`), `ShowHomeLayerBehindScreens` (the logo and credits behind the other menu
+  screens under `mainmenu.home.scrim`, §9.4; off = vanilla's background only; needs `ReplaceMainMenu`);
   modder API group (`ModApiKeys`): `AllowModToasts` (off = toasts from other mods via the API / event bus are
   suppressed). Groups `HudKeys` / `ModApiKeys` report missing keys
   (`MissingRestyleKeys`, `MissingHudKeys`, `MissingModApiKeys`) and the host rewrites the file.
@@ -1058,7 +1080,8 @@ Hover fill), `picker.cell`, `drawer.toggle`.
   `UixThemedDialogTitleBar`, `TitleBarTitleTooltip`, `DialogSizeStore`.
 - Main menu (`BetterUIX/Vanilla/MainMenu/`): `MainMenuApiFixes` (white-vertex quad, mouse state), `MainMenuUixRuntime`,
   `MainMenuUi.Font` (theme fonts for mod-drawn menu text, §6),
-  `MainMenuScreen`, `MainMenuLeftPatch`, `MainMenuLogo`, `MainMenuCredits` (+ `MainMenuMovieCreditsRenderer` /
+  `MainMenuScreen`, `MainMenuLeftPatch`, `MainMenuHomeLayer` (`MainMenuHomeLayerFeature`), `MainMenuHomeReturn` (pure side
+  `Vanilla/UixMainMenuHome.cs`), `MainMenuLogo`, `MainMenuCredits` (+ `MainMenuMovieCreditsRenderer` /
   `MainMenuCreditsRenderer`; pure side `Vanilla/UixMainMenuCredits.cs`: `UixCreditsData`, `UixCreditsMovieLayout`), `WorldsWindow/*`, `SettingsScreen/*`, `ModsScreen/*`,
   `LoadingScreens/*`; pause `PauseMenuPatch`.
 - Showcase: `BetterUIX/Showcase/UixShowcaseDialog.cs`, views `BetterUIX/Showcase/Views/`.
@@ -1254,3 +1277,7 @@ The user decided the open points of wave 6 and its follow-ups on 2026-12-08:
    wheel (Ctrl / Shift multipliers) are the larger alternatives.
 4. **BetterMods popup width 560** (audit SP-05, §7.5): D17 exception for repaint-only third-party popups.
 5. **Worlds tabs switch on release** (TODO-0272, audit ST-01, §10.1): approved as D28.
+6. **Main menu continuity** (§9.4): going home switches back like vanilla's logo click (`QuickReturnHome`; a full rebuild only
+   for a language / font / mod / mod-profile change or after a screen failure), and the home layer (logo + credits) keeps
+   drawing behind the other menu screens under `mainmenu.home.scrim` (`ShowHomeLayerBehindScreens`). This reverses FEAT-0057's
+   "other screens: no logo, no credits"; the greeting box and the quote stay home-only.

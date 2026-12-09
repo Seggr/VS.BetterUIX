@@ -1209,11 +1209,12 @@ public class UixVanillaUiConfigMovieCreditsKeyTests
     }
 
     [Fact]
-    public void Keys_AppendedLast_NotInOtherGroups()
+    public void Keys_Appended_AfterCustomizePlaystyleAsDialog_NotInOtherGroups()
     {
         IReadOnlyList<string> keys = UixVanillaUiConfigJson.Keys;
-        Assert.Equal("ShowMovieCredits", keys[^2]); // ReplaceMainMenuWorldEdit (audit CF-01) appended after it
-        Assert.Equal("CustomizePlaystyleAsDialog", keys[^3]);
+        // ReplaceMainMenuWorldEdit (audit CF-01), then QuickReturnHome and ShowHomeLayerBehindScreens (2026-12-08) appended after it.
+        Assert.Equal("ShowMovieCredits", keys[^4]);
+        Assert.Equal("CustomizePlaystyleAsDialog", keys[^5]);
         Assert.Single(keys, k => string.Equals(k, "ShowMovieCredits", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain("ShowMovieCredits", UixVanillaUiConfigJson.RestyleKeys);
         Assert.DoesNotContain("ShowMovieCredits", UixVanillaUiConfigJson.HudKeys);
@@ -1289,14 +1290,16 @@ public class UixVanillaUiConfigMovieCreditsKeyTests
     }
 
     [Fact]
-    public void Playground_VanillaUiSwitches_ListsShowMovieCreditsLast_DefaultTrue()
+    public void Playground_VanillaUiSwitches_ListsShowMovieCreditsInKeyOrder_DefaultTrue()
     {
         string path = Path.Combine(MainMenuPlaygroundJsSyncTests.FindRepoRoot(), "playground", "js", "inventory.js");
         Match m = Regex.Match(File.ReadAllText(path), @"export\s+const\s+VANILLA_UI_SWITCHES\s*=\s*\{(?<body>[^{}]*)\}");
         Assert.True(m.Success, "VANILLA_UI_SWITCHES not found in playground/js/inventory.js.");
         string[] keys = Regex.Matches(m.Groups["body"].Value, @"(?m)^\s*(?<k>[A-Za-z]\w*)\s*:\s*(?<v>true|false)").Select(x => x.Groups["k"].Value + "=" + x.Groups["v"].Value).ToArray();
-        Assert.Equal("replaceMainMenuWorldEdit=true", keys[^1]);
-        Assert.Equal("showMovieCredits=true", keys[^2]);
+        Assert.Equal("showHomeLayerBehindScreens=true", keys[^1]);
+        Assert.Equal("quickReturnHome=true", keys[^2]);
+        Assert.Equal("replaceMainMenuWorldEdit=true", keys[^3]);
+        Assert.Equal("showMovieCredits=true", keys[^4]);
     }
 }
 

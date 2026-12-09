@@ -16,8 +16,8 @@ namespace BetterUIX.Vanilla.MainMenu;
 /// copy exists when the early load patches it) looks at an Escape that vanilla left unhandled (a key-binding capture in Settings,
 /// BetterMods' rename / version menus and any element that consumes Escape win) and, per <see cref="UixMainMenuEscape"/>:
 /// closes an open dropdown first, else takes the focus off a focused text field, else navigates (sidebar screens home through
-/// <c>StartMainMenu</c> like a click on the logo, sub-screens one level back through their own Back / Cancel handler, BetterMods' screens
-/// through their <c>OnBackPressed</c>). A PREFIX reads <c>ScreenManager.KeyboardKeyState</c> before vanilla sets it, so a held key's
+/// <see cref="MainMenuUi.GoHome"/>: like a click on the logo, or <c>StartMainMenu</c> when the menu needs a rebuild; sub-screens
+/// one level back through their own Back / Cancel handler, BetterMods' screens through their <c>OnBackPressed</c>). A PREFIX reads <c>ScreenManager.KeyboardKeyState</c> before vanilla sets it, so a held key's
 /// repeats do not walk up several levels. Any exception logs once and turns the feature off for the session (vanilla Escape).
 /// </summary>
 internal static class MainMenuEscapePatch
@@ -28,7 +28,6 @@ internal static class MainMenuEscapePatch
     private static readonly Dictionary<Type, bool> BackPressedOverrides = new();
     private static AccessTools.FieldRef<ScreenManager, GuiScreen>? currentScreen;
     private static AccessTools.FieldRef<GuiComposer, Dictionary<string, GuiElement>>? interactiveElements;
-    private static Action<ScreenManager>? startMainMenu;
     private static bool disabled;
 
     public static IReadOnlyList<MethodBase>? Apply(Harmony harmony, ILogger logger)
@@ -45,7 +44,6 @@ internal static class MainMenuEscapePatch
         }
         currentScreen = AccessTools.FieldRefAccess<ScreenManager, GuiScreen>(current);
         interactiveElements = AccessTools.FieldRefAccess<GuiComposer, Dictionary<string, GuiElement>>(elements);
-        startMainMenu = AccessTools.MethodDelegate<Action<ScreenManager>>(start);
         disabled = false;
 
         harmony.Patch(keyDown,
@@ -123,8 +121,8 @@ internal static class MainMenuEscapePatch
     {
         if (target.Route == UixMainMenuEscapeRoute.Home)
         {
-            startMainMenu!(manager);
-            return true;
+            // Quick return home (QuickReturnHome) or, when the menu needs it or the switch is off, the full StartMainMenu rebuild.
+            return MainMenuUi.GoHome(manager);
         }
         MethodInfo? back = BackMethod(type, target.Method!);
         if (back is null)

@@ -686,7 +686,7 @@ public class InterfacesPlaygroundJsSyncTests
     [Fact]
     public void MainMenuStyle_MatchesUixMainMenuStyles()
     {
-        AssertConstBlock("MAIN_MENU_STYLE", typeof(UixMainMenuStyles), 9);
+        AssertConstBlock("MAIN_MENU_STYLE", typeof(UixMainMenuStyles), 10);
     }
 
     [Fact]

@@ -66,6 +66,12 @@ internal static class MainMenuHost
             MainMenuModsFeature.Apply, MainMenuModsFeature.Reset),
         new(LoadingScreensFeature.Name, UixVanillaUiConfigJson.RestyleLoadingScreensKey, c => c.RestyleLoadingScreens,
             LoadingScreensFeature.Apply, LoadingScreensFeature.Reset),
+        // Quick return home: the invalidation hooks (mod toggled, mod list reloaded); not applied = every way home rebuilds.
+        new(MainMenuHomeReturn.Name, UixVanillaUiConfigJson.QuickReturnHomeKey, c => c.QuickReturnHome,
+            MainMenuHomeReturn.Apply, MainMenuHomeReturn.Reset),
+        // Draws only while the sidebar patch below is live (MainMenuLeftPatch.IsLive); its own failure isolation.
+        new(MainMenuHomeLayerFeature.Name, UixVanillaUiConfigJson.ShowHomeLayerBehindScreensKey, c => c.ShowHomeLayerBehindScreens,
+            MainMenuHomeLayerFeature.Apply, MainMenuHomeLayerFeature.Reset),
     };
 
     private static Harmony? harmony;
@@ -295,6 +301,8 @@ internal static class MainMenuHost
     {
         try
         {
+            // Also when nothing is recomposed now (no menu showing): the next way home rebuilds.
+            MainMenuHomeReturn.Invalidate();
             ScreenManager? manager = FindScreenManager();
             if (manager is null || !ResolveRefs())
             {
@@ -307,6 +315,9 @@ internal static class MainMenuHost
                 return;
             }
             left.Compose();
+            // Recomposed in place (theme, GUI scale, patches applied again through Activate(recompose: true)): the cached screens
+            // were built before it, so the next way home rebuilds the whole menu (quick return home).
+            MainMenuHomeReturn.Invalidate();
             left.updateButtonActiveFlag(current switch
             {
                 GuiScreenSingleplayer => "singleplayer",

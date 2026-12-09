@@ -27,6 +27,7 @@ public class UixMainMenuStylesTests
         Assert.Equal("mainmenu.worldtabs", UixMainMenuStyles.WorldTabsClass);
         Assert.Equal("mainmenu.worldtab", UixMainMenuStyles.WorldTabClass);
         Assert.Equal("mainmenu.worldtab.active", UixMainMenuStyles.WorldTabActiveClass);
+        Assert.Equal("mainmenu.home.scrim", UixMainMenuStyles.HomeScrimClass);
         Assert.Equal("button.ornate.adventure", UixMainMenuStyles.ButtonClass);
     }
 
@@ -43,6 +44,7 @@ public class UixMainMenuStylesTests
         Assert.Equal(0.7f, UixMainMenuStyles.GreetingBorderAlpha);
         Assert.Equal(0.6f, UixMainMenuStyles.BarFillAlpha);
         Assert.Equal(0.5f, UixMainMenuStyles.BarBorderAlpha);
+        Assert.Equal(0.75f, UixMainMenuStyles.HomeScrimAlpha);
     }
 
     [Fact]
@@ -309,8 +311,52 @@ public class UixMainMenuStylesTests
         Assert.Throws<ArgumentNullException>(() => UixMainMenuStyles.WorldTabs(null!));
         Assert.Throws<ArgumentNullException>(() => UixMainMenuStyles.WorldTab(null!));
         Assert.Throws<ArgumentNullException>(() => UixMainMenuStyles.WorldTabActive(null!));
+        Assert.Throws<ArgumentNullException>(() => UixMainMenuStyles.HomeScrim(null!));
+    }
+
+    // ---------- mainmenu.home.scrim (main menu continuity, user decision 2026-12-08) ----------
+
+    [Fact]
+    public void HomeScrim_DefaultTheme_OverlayAtHomeScrimAlpha_NoRadiusNoBorder_Uniform()
+    {
+        UixTheme theme = UixDefaultTheme.Dark;
+        UixStateStyles s = UixMainMenuStyles.HomeScrim(theme);
+        UixColor expected = theme.Colors.Overlay.MultiplyAlpha(0.75f);
+        Assert.Equal(expected, s.Normal.FillFrom);
+        Assert.Equal(expected, s.Normal.FillTo);
+        Assert.Equal(0f, s.Normal.Radius);
+        Assert.Equal(0f, s.Normal.BorderWidth);
+        AssertUniform(s);
+        // The default overlay (black at 60 %) dimmed to 45 %: the home layer shows at 55 % brightness.
+        Assert.Equal(0.6f * 0.75f, s.Normal.FillFrom.A, 3);
+        Assert.True(s.Normal.FillFrom.A < theme.Colors.Overlay.A);
+    }
+
+    public static IEnumerable<object[]> PresetIds() => UixThemePresets.Ids.Select(id => new object[] { id });
+
+    [Theory]
+    [MemberData(nameof(PresetIds))]
+    public void HomeScrim_EveryPreset_OverlayAtHomeScrimAlpha_NoRadiusNoBorder_Uniform(string presetId)
+    {
+        UixTheme theme = UixThemePresets.Get(presetId).Theme;
+        UixStateStyles s = UixMainMenuStyles.HomeScrim(theme);
+        UixColor expected = theme.Colors.Overlay.MultiplyAlpha(UixMainMenuStyles.HomeScrimAlpha);
+        Assert.Equal(expected, s.Normal.FillFrom);
+        Assert.Equal(expected, s.Normal.FillTo);
+        Assert.Equal(0f, s.Normal.Radius);
+        Assert.Equal(0f, s.Normal.BorderWidth);
+        AssertUniform(s);
+    }
+
+    [Fact]
+    public void HomeScrim_DistinctFromGreetingAndBar()
+    {
+        UixStateStyles scrim = UixMainMenuStyles.HomeScrim(Theme);
+        Assert.NotEqual(UixMainMenuStyles.Greeting(Theme), scrim);
+        Assert.NotEqual(UixMainMenuStyles.Bar(Theme), scrim);
     }
 }
+
 
 [Collection(GlobalStateCollection.Name)]
 public sealed class UixMainMenuStyleRegistryTests : IDisposable
@@ -330,13 +376,14 @@ public sealed class UixMainMenuStyleRegistryTests : IDisposable
         "mainmenu.worldtabs" => UixMainMenuStyles.WorldTabs(theme),
         "mainmenu.worldtab" => UixMainMenuStyles.WorldTab(theme),
         "mainmenu.worldtab.active" => UixMainMenuStyles.WorldTabActive(theme),
+        "mainmenu.home.scrim" => UixMainMenuStyles.HomeScrim(theme),
         _ => throw new ArgumentOutOfRangeException(nameof(name)),
     };
 
     private static readonly string[] Names =
     {
         "mainmenu.credits.name", "mainmenu.credits.heading", "mainmenu.footer", "mainmenu.greeting", "mainmenu.greeting.close",
-        "mainmenu.bar", "mainmenu.worldtabs", "mainmenu.worldtab", "mainmenu.worldtab.active",
+        "mainmenu.bar", "mainmenu.worldtabs", "mainmenu.worldtab", "mainmenu.worldtab.active", "mainmenu.home.scrim",
     };
 
     public static IEnumerable<object[]> NamesByPreset()
@@ -361,6 +408,7 @@ public sealed class UixMainMenuStyleRegistryTests : IDisposable
     [InlineData("MAINMENU.WORLDTABS")]
     [InlineData("MainMenu.WorldTab")]
     [InlineData("MAINMENU.WORLDTAB.ACTIVE")]
+    [InlineData("MainMenu.Home.Scrim")]
     public void CaseInsensitive(string name)
     {
         UixTheme theme = UixDefaultTheme.Dark;
@@ -473,6 +521,31 @@ public sealed class UixMainMenuStyleRegistryTests : IDisposable
             { "name": "mainmenu.footer", "states": { "normal": { "text-color": "#00ff00" } } }
             """));
         Assert.Equal(UixColor.FromHex("#00ff00"), UixStyleRegistry.Resolve("mainmenu.footer", theme).Normal.TextColor);
+    }
+
+    [Fact]
+    public void HomeScrim_RegisteredUnderItsClass_ResolvesToFactory()
+    {
+        UixTheme theme = UixDefaultTheme.Dark;
+        Assert.True(UixStyleRegistry.TryGet(UixMainMenuStyles.HomeScrimClass, out _));
+        Assert.Equal(UixMainMenuStyles.HomeScrim(theme), UixStyleRegistry.Resolve(UixMainMenuStyles.HomeScrimClass, theme));
+    }
+
+    [Fact]
+    public void StyleDocument_OverridesHomeScrim_OtherClassesUntouched()
+    {
+        UixTheme theme = UixDefaultTheme.Dark;
+        UixStyleRegistry.Register(UixVisualJson.Parse("""
+            { "name": "mainmenu.home.scrim", "base": "mainmenu.home.scrim", "states": { "normal": { "fill": "#10203080" } } }
+            """));
+        UixStateStyles s = UixStyleRegistry.Resolve(UixMainMenuStyles.HomeScrimClass, theme);
+        Assert.Equal(UixColor.FromHex("#10203080"), s.Normal.FillFrom);
+        Assert.NotEqual(UixMainMenuStyles.HomeScrim(theme), s);
+        Assert.Equal(0f, s.Normal.BorderWidth);
+        Assert.Equal(UixMainMenuStyles.Greeting(theme), UixStyleRegistry.Resolve(UixMainMenuStyles.GreetingClass, theme));
+
+        UixStyleRegistry.ResetToBuiltIns();
+        Assert.Equal(UixMainMenuStyles.HomeScrim(theme), UixStyleRegistry.Resolve(UixMainMenuStyles.HomeScrimClass, theme));
     }
 
     [Fact]

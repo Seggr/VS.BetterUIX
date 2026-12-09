@@ -664,7 +664,8 @@ public enum UixStripKey
 /// over the logo), <c>mainmenu.greeting.close</c> (its "hide until the message changes" close button), <c>mainmenu.bar</c> (the edge-to-edge bottom bar; its text colour draws the quote and the version),
 /// <c>mainmenu.worldtabs</c> (the Worlds tab strip panel) and
 /// <c>mainmenu.worldtab</c> / <c>mainmenu.worldtab.active</c> (its Singleplayer / Multiplayer tabs, the underline look of the other
-/// tab strips). The menu buttons reuse the ornate button class <see cref="ButtonClass"/> (<c>button.ornate.adventure</c>).
+/// tab strips) and <c>mainmenu.home.scrim</c> (the dim overlay over the logo and credits behind the other menu screens). The menu
+/// buttons reuse the ornate button class <see cref="ButtonClass"/> (<c>button.ornate.adventure</c>).
 /// </summary>
 public static class UixMainMenuStyles
 {
@@ -681,6 +682,12 @@ public static class UixMainMenuStyles
     public const string WorldTabsClass = "mainmenu.worldtabs";
     public const string WorldTabClass = "mainmenu.worldtab";
     public const string WorldTabActiveClass = "mainmenu.worldtab.active";
+
+    /// <summary>
+    /// The dim overlay over the home layer (logo + credits) behind the other menu screens
+    /// (<see cref="UixVanillaUiConfig.ShowHomeLayerBehindScreens"/>, user decision 2026-12-08): its fill covers the whole window.
+    /// </summary>
+    public const string HomeScrimClass = "mainmenu.home.scrim";
 
     /// <summary>
     /// The movie-credits column's classes in <see cref="UixCreditsMoviePart"/> order (playground <c>MAIN_MENU_CREDITS_STYLE_CLASSES</c>):
@@ -740,6 +747,23 @@ public static class UixMainMenuStyles
 
     /// <summary>Alpha multiplier of the border colour for the bottom bar's top hairline.</summary>
     public const float BarBorderAlpha = 0.5f;
+
+    /// <summary>
+    /// Alpha multiplier of the theme overlay token for the home scrim (<see cref="HomeScrimClass"/>; the pause scrim's 75 %): with the
+    /// default overlay (black at 60 %) the logo and the credits behind another menu screen show at 55 % brightness.
+    /// </summary>
+    public const float HomeScrimAlpha = 0.75f;
+
+    /// <summary>
+    /// Home scrim (<see cref="HomeScrimClass"/>): the theme overlay at <see cref="HomeScrimAlpha"/> over the whole window, no radius, no
+    /// border; drawn over the home layer and under the menu screen's own windows.
+    /// </summary>
+    public static UixStateStyles HomeScrim(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        UixColorTokens c = theme.Colors;
+        return UixStateStyles.Uniform(new UixVisual { TextColor = c.Text }.WithFill(c.Overlay.MultiplyAlpha(HomeScrimAlpha)));
+    }
 
     /// <summary>
     /// Credit name: white at <see cref="NameAlpha"/> (theme-independent), nothing else drawn. The roll's fade multiplies the alpha.

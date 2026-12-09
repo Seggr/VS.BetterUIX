@@ -176,6 +176,8 @@ export const VANILLA_UI_SWITCHES = {
   customizePlaystyleAsDialog: true,
   showMovieCredits: true,
   replaceMainMenuWorldEdit: true,
+  quickReturnHome: true,
+  showHomeLayerBehindScreens: true,
 };
 
 export const SLOT_STATES = Object.keys(SLOT_STATE_BORDER);

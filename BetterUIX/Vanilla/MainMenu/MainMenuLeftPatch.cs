@@ -195,6 +195,7 @@ internal static class MainMenuLeftPatch
         blankLogo = null;
         MainMenuHomePatch.Reset();
         MainMenuLogo.Reset();
+        MainMenuHomeReturn.Reset();
     }
 
     private static bool IsButtonHandler(MethodInfo? method)
@@ -208,6 +209,8 @@ internal static class MainMenuLeftPatch
         }
         ScreenManager manager = screenManagerRef(__instance);
         MainMenuHost.Remember(manager);
+        // A new sidebar = vanilla's initMainMenu (StartMainMenu): the settings the menu is built with (quick return home).
+        MainMenuHomeReturn.RecordBuild(__instance);
         if (!failed)
         {
             Rebuild(__instance, manager, refreshTheme: true, relayout: false);
