@@ -239,6 +239,14 @@ public sealed record UixVanillaUiConfig
     public bool ShowHomeLayerBehindScreens { get; init; } = true;
 
     /// <summary>
+    /// Main menu: the Vintagehosting server dashboard (vanilla <c>GuiScreenServerDashboard</c>, the "Game server" screen) repainted in
+    /// place: the window frame as the converted windows' card, the text buttons in the BetterUIX button look and the shared close X that
+    /// goes home (<see cref="UixServerDashboardStyles"/>); vanilla's sub-screens, element keys, handlers and status probes stay. Needs the
+    /// main-menu gate. False: vanilla's dashboard.
+    /// </summary>
+    public bool ReplaceMainMenuServerDashboard { get; init; } = true;
+
+    /// <summary>
     /// Main menu round 2: BetterMods' Mods screen (cards, detail pane, profiles, notices) restyled with BetterUIX elements. Needs the
     /// main-menu gate. False: the Mods screen as BetterMods draws it.
     /// </summary>
@@ -380,6 +388,7 @@ public sealed record UixVanillaUiConfig
             && ShowMovieCredits == other.ShowMovieCredits
             && QuickReturnHome == other.QuickReturnHome
             && ShowHomeLayerBehindScreens == other.ShowHomeLayerBehindScreens
+            && ReplaceMainMenuServerDashboard == other.ReplaceMainMenuServerDashboard
             && RestyleBetterModsScreen == other.RestyleBetterModsScreen
             && RestyleLoadingScreens == other.RestyleLoadingScreens
             && RestylePauseMenu == other.RestylePauseMenu
@@ -438,6 +447,7 @@ public sealed record UixVanillaUiConfig
         hash.Add(ShowMovieCredits);
         hash.Add(QuickReturnHome);
         hash.Add(ShowHomeLayerBehindScreens);
+        hash.Add(ReplaceMainMenuServerDashboard);
         hash.Add(RestyleBetterModsScreen);
         hash.Add(RestyleLoadingScreens);
         hash.Add(RestylePauseMenu);
@@ -563,6 +573,7 @@ public static class UixVanillaUiConfigJson
     public const string ReplaceMainMenuWorldEditKey = nameof(UixVanillaUiConfig.ReplaceMainMenuWorldEdit);
     public const string QuickReturnHomeKey = nameof(UixVanillaUiConfig.QuickReturnHome);
     public const string ShowHomeLayerBehindScreensKey = nameof(UixVanillaUiConfig.ShowHomeLayerBehindScreens);
+    public const string ReplaceMainMenuServerDashboardKey = nameof(UixVanillaUiConfig.ReplaceMainMenuServerDashboard);
     public const string RestyleScrollbarsKey = nameof(UixVanillaUiConfig.RestyleScrollbars);
     public const string RestyleSlotTintsKey = nameof(UixVanillaUiConfig.RestyleSlotTints);
     public const string RestyleInsetsKey = nameof(UixVanillaUiConfig.RestyleInsets);
@@ -591,7 +602,7 @@ public static class UixVanillaUiConfigJson
         ReplaceJsonDialogsKey, ShowNutritionBarKey, MergeEnvironmentPanelKey, ReplaceMainMenuKey, ReplaceMainMenuWorldsKey,
         ReplaceMainMenuSettingsKey, RestyleBetterModsScreenKey, RestyleLoadingScreensKey, RestylePauseMenuKey,
         CustomizePlaystyleAsDialogKey, ShowMovieCreditsKey, ReplaceMainMenuWorldEditKey, QuickReturnHomeKey,
-        ShowHomeLayerBehindScreensKey,
+        ShowHomeLayerBehindScreensKey, ReplaceMainMenuServerDashboardKey,
     };
 
     /// <summary>
@@ -834,6 +845,7 @@ public static class UixVanillaUiConfigJson
                 ReplaceMainMenuWorldEdit = Read(ReplaceMainMenuWorldEditKey, defaults.ReplaceMainMenuWorldEdit),
                 QuickReturnHome = Read(QuickReturnHomeKey, defaults.QuickReturnHome),
                 ShowHomeLayerBehindScreens = Read(ShowHomeLayerBehindScreensKey, defaults.ShowHomeLayerBehindScreens),
+                ReplaceMainMenuServerDashboard = Read(ReplaceMainMenuServerDashboardKey, defaults.ReplaceMainMenuServerDashboard),
                 RestyleScrollbars = ReadRestyle(RestyleScrollbarsKey, defaults.RestyleScrollbars),
                 RestyleSlotTints = ReadRestyle(RestyleSlotTintsKey, defaults.RestyleSlotTints),
                 RestyleInsets = ReadRestyle(RestyleInsetsKey, defaults.RestyleInsets),
@@ -920,6 +932,7 @@ public static class UixVanillaUiConfigJson
             [ReplaceMainMenuWorldEditKey] = config.ReplaceMainMenuWorldEdit,
             [QuickReturnHomeKey] = config.QuickReturnHome,
             [ShowHomeLayerBehindScreensKey] = config.ShowHomeLayerBehindScreens,
+            [ReplaceMainMenuServerDashboardKey] = config.ReplaceMainMenuServerDashboard,
             [RestyleScrollbarsKey] = config.RestyleScrollbars,
             [RestyleSlotTintsKey] = config.RestyleSlotTints,
             [RestyleInsetsKey] = config.RestyleInsets,

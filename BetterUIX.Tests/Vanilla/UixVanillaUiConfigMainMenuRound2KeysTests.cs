@@ -58,18 +58,19 @@ public class UixVanillaUiConfigMainMenuRound2KeysTests
     {
         IReadOnlyList<string> keys = UixVanillaUiConfigJson.Keys;
         // RestylePauseMenu (in-game pause menu), then CustomizePlaystyleAsDialog, then ShowMovieCredits, then ReplaceMainMenuWorldEdit
-        // (audit CF-01), then QuickReturnHome and ShowHomeLayerBehindScreens (main menu continuity, 2026-12-08) are appended after the
-        // round 2 keys.
-        Assert.Equal(Round2Keys, new[] { keys[^10], keys[^9], keys[^8], keys[^7] });
-        Assert.Equal("ReplaceMainMenu", keys[^11]);
-        Assert.Equal("RestyleLoadingScreens", keys[^7]);
-        Assert.Equal("RestylePauseMenu", keys[^6]);
-        Assert.Equal("CustomizePlaystyleAsDialog", keys[^5]);
-        Assert.Equal("ShowMovieCredits", keys[^4]);
-        Assert.Equal("ReplaceMainMenuWorldEdit", keys[^3]);
-        Assert.Equal("QuickReturnHome", keys[^2]);
-        Assert.Equal("ShowHomeLayerBehindScreens", keys[^1]);
-        Assert.Equal(39, keys.Count);
+        // (audit CF-01), then QuickReturnHome and ShowHomeLayerBehindScreens (main menu continuity, 2026-12-08), then
+        // ReplaceMainMenuServerDashboard are appended after the round 2 keys.
+        Assert.Equal(Round2Keys, new[] { keys[^11], keys[^10], keys[^9], keys[^8] });
+        Assert.Equal("ReplaceMainMenu", keys[^12]);
+        Assert.Equal("RestyleLoadingScreens", keys[^8]);
+        Assert.Equal("RestylePauseMenu", keys[^7]);
+        Assert.Equal("CustomizePlaystyleAsDialog", keys[^6]);
+        Assert.Equal("ShowMovieCredits", keys[^5]);
+        Assert.Equal("ReplaceMainMenuWorldEdit", keys[^4]);
+        Assert.Equal("QuickReturnHome", keys[^3]);
+        Assert.Equal("ShowHomeLayerBehindScreens", keys[^2]);
+        Assert.Equal("ReplaceMainMenuServerDashboard", keys[^1]);
+        Assert.Equal(40, keys.Count);
         foreach (string key in Round2Keys)
         {
             Assert.DoesNotContain(key, UixVanillaUiConfigJson.RestyleKeys);

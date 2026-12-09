@@ -349,10 +349,11 @@ public class UixVanillaUiConfigMainMenuContinuityKeysTests
     public void Keys_AppendedLast_InOrder_AfterReplaceMainMenuWorldEdit()
     {
         IReadOnlyList<string> keys = UixVanillaUiConfigJson.Keys;
-        Assert.Equal(39, keys.Count);
-        Assert.Equal("ReplaceMainMenuWorldEdit", keys[^3]);
-        Assert.Equal("QuickReturnHome", keys[^2]);
-        Assert.Equal("ShowHomeLayerBehindScreens", keys[^1]);
+        Assert.Equal(40, keys.Count);
+        Assert.Equal("ReplaceMainMenuWorldEdit", keys[^4]);
+        Assert.Equal("QuickReturnHome", keys[^3]);
+        Assert.Equal("ShowHomeLayerBehindScreens", keys[^2]);
+        Assert.Equal("ReplaceMainMenuServerDashboard", keys[^1]);
     }
 
     [Theory]
@@ -521,7 +522,7 @@ public class MainMenuHomePlaygroundTests
         Assert.True(m.Success, "VANILLA_UI_SWITCHES not found in playground/js/inventory.js.");
         string[] keys = Regex.Matches(m.Groups["body"].Value, @"(?m)^\s*(?<k>[A-Za-z]\w*)\s*:\s*(?<v>true|false)")
             .Select(x => x.Groups["k"].Value + "=" + x.Groups["v"].Value).ToArray();
-        Assert.Equal(new[] { "replaceMainMenuWorldEdit=true", "quickReturnHome=true", "showHomeLayerBehindScreens=true" }, keys[^3..]);
+        Assert.Equal(new[] { "replaceMainMenuWorldEdit=true", "quickReturnHome=true", "showHomeLayerBehindScreens=true", "replaceMainMenuServerDashboard=true" }, keys[^4..]);
     }
 
     [Fact]

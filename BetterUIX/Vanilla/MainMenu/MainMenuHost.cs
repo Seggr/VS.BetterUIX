@@ -6,6 +6,7 @@ using BetterUIX.Controls.Theme;
 using BetterUIX.Controls.Vanilla;
 using BetterUIX.Vanilla.MainMenu.LoadingScreens;
 using BetterUIX.Vanilla.MainMenu.ModsScreen;
+using BetterUIX.Vanilla.MainMenu.ServerDashboard;
 using BetterUIX.Vanilla.MainMenu.SettingsScreen;
 using BetterUIX.Vanilla.MainMenu.WorldsWindow;
 using HarmonyLib;
@@ -72,6 +73,9 @@ internal static class MainMenuHost
         // Draws only while the sidebar patch below is live (MainMenuLeftPatch.IsLive); its own failure isolation.
         new(MainMenuHomeLayerFeature.Name, UixVanillaUiConfigJson.ShowHomeLayerBehindScreensKey, c => c.ShowHomeLayerBehindScreens,
             MainMenuHomeLayerFeature.Apply, MainMenuHomeLayerFeature.Reset),
+        // The Vintagehosting server dashboard repainted in place (frame, text buttons, close X).
+        new(MainMenuServerDashboardFeature.Name, UixVanillaUiConfigJson.ReplaceMainMenuServerDashboardKey,
+            c => c.ReplaceMainMenuServerDashboard, MainMenuServerDashboardFeature.Apply, MainMenuServerDashboardFeature.Reset),
     };
 
     private static Harmony? harmony;
