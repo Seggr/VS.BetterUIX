@@ -33,6 +33,62 @@ public sealed class UixBlockInfoHudStylesTests : IDisposable
         Assert.Equal(UixFontWeight.Medium, UixBlockInfoHudStyles.TitleWeight);
         Assert.Equal(20f, UixBlockInfoHudStyles.VanillaTitleSize);
         Assert.Equal(14f, UixBlockInfoHudStyles.VanillaDetailSize);
+        Assert.Equal(UixTextSize.Base, UixBlockInfoHudStyles.TitleTextSize);
+        Assert.Equal(UixTextSize.Sm, UixBlockInfoHudStyles.DetailTextSize);
+    }
+
+    // ---------- Text sizes (theme base / sm, 2026-12-09 decision) ----------
+
+    private static UixTheme WithSizes(float baseSize, float smSize)
+        => Theme with { Typography = Theme.Typography with { Sizes = Theme.Typography.Sizes with { Base = baseSize, Sm = smSize } } };
+
+    [Fact]
+    public void TitleAndDetailSize_DefaultTheme_Base17_Sm15()
+    {
+        Assert.Equal(17f, UixBlockInfoHudStyles.TitleSize(Theme));
+        Assert.Equal(15f, UixBlockInfoHudStyles.DetailSize(Theme));
+        Assert.Equal(17f, UixBlockInfoHudStyles.TitleSize(new UixTheme()));
+        Assert.Equal(15f, UixBlockInfoHudStyles.DetailSize(new UixTheme()));
+    }
+
+    [Fact]
+    public void TitleAndDetailSize_FollowThemeBaseAndSm()
+    {
+        UixTheme theme = WithSizes(19f, 16f);
+        Assert.Equal(19f, UixBlockInfoHudStyles.TitleSize(theme));
+        Assert.Equal(16f, UixBlockInfoHudStyles.DetailSize(theme));
+    }
+
+    [Fact]
+    public void TitleAndDetailSize_OtherSizesIgnored()
+    {
+        UixTheme theme = Theme with
+        {
+            Typography = Theme.Typography with { Sizes = Theme.Typography.Sizes with { Xs = 1f, Lg = 99f, Xl = 98f, Xxl = 97f } },
+        };
+        Assert.Equal(17f, UixBlockInfoHudStyles.TitleSize(theme));
+        Assert.Equal(15f, UixBlockInfoHudStyles.DetailSize(theme));
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(float.NaN)]
+    [InlineData(-1f)]
+    [InlineData(float.PositiveInfinity)]
+    public void TitleAndDetailSize_UnusableThemeSize_FallsBackToVanilla20And14(float unusable)
+    {
+        UixTheme theme = WithSizes(unusable, unusable);
+        Assert.Equal(20f, UixBlockInfoHudStyles.TitleSize(theme));
+        Assert.Equal(14f, UixBlockInfoHudStyles.DetailSize(theme));
+    }
+
+    [Fact]
+    public void TitleAndDetailSize_FallbackIsPerSize()
+    {
+        Assert.Equal(20f, UixBlockInfoHudStyles.TitleSize(WithSizes(0f, 16f)));
+        Assert.Equal(16f, UixBlockInfoHudStyles.DetailSize(WithSizes(0f, 16f)));
+        Assert.Equal(19f, UixBlockInfoHudStyles.TitleSize(WithSizes(19f, float.NaN)));
+        Assert.Equal(14f, UixBlockInfoHudStyles.DetailSize(WithSizes(19f, float.NaN)));
     }
 
     [Fact]
@@ -134,6 +190,8 @@ public sealed class UixBlockInfoHudStylesTests : IDisposable
     [Fact]
     public void NullTheme_Throws()
     {
+        Assert.Throws<ArgumentNullException>(() => UixBlockInfoHudStyles.TitleSize(null!));
+        Assert.Throws<ArgumentNullException>(() => UixBlockInfoHudStyles.DetailSize(null!));
         Assert.Throws<ArgumentNullException>(() => UixBlockInfoHudStyles.DetailWeight(null!));
         Assert.Throws<ArgumentNullException>(() => UixBlockInfoHudStyles.TitleColor(null!));
         Assert.Throws<ArgumentNullException>(() => UixBlockInfoHudStyles.DetailColor(null!));

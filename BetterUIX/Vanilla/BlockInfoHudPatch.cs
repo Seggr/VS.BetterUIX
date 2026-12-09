@@ -21,8 +21,10 @@ namespace BetterUIX.Vanilla;
 /// <list type="bullet">
 /// <item>a TRANSPILER on the private <c>ComposeBlockInfoHud</c> swaps its one <c>CairoFont.WhiteSmallishText()</c> (title) and one
 /// <c>CairoFont.WhiteDetailText()</c> (rich-text base font) call for <see cref="TitleFont"/> / <see cref="DetailFont"/>: the theme's
-/// faces at vanilla's sizes in the <see cref="UixBlockInfoHudStyles"/> label colours, vanilla's fonts for subclasses, without a runtime,
-/// with the key off or after a failure. Vanilla still measures and lays out (auto box title, rich text width up to 500);</item>
+/// faces at the theme's text sizes (<see cref="UixBlockInfoHudStyles.TitleSize"/> / <see cref="UixBlockInfoHudStyles.DetailSize"/>,
+/// 17 / 15 by default instead of vanilla's 20 / 14) in the <see cref="UixBlockInfoHudStyles"/> label colours, vanilla's fonts for
+/// subclasses, without a runtime, with the key off or after a failure. Vanilla still measures and lays out with the swapped fonts
+/// (auto box title, rich text width up to 500), so the box fits the new sizes;</item>
 /// <item>a PREFIX forces vanilla's rebuild (clears the private <c>title</c>) when the theme, the style registry generation or the
 /// restyle state changed since the HUD was last built, so theme / style-document changes apply within vanilla's 500 ms tick;</item>
 /// <item>a POSTFIX maps VTML trait / flavour colours of the freshly built rich text to the theme (<see cref="UixVtmlColors"/>; links
@@ -110,7 +112,7 @@ internal static class BlockInfoHudPatch
             {
                 UixTheme theme = runtime.Theme;
                 return UixFonts.Create(theme.Typography,
-                    UixBlockInfoHudStyles.FontSize(GuiStyle.SmallishFontSize, UixBlockInfoHudStyles.VanillaTitleSize),
+                    UixBlockInfoHudStyles.TitleSize(theme),
                     UixBlockInfoHudStyles.TitleWeight, UixBlockInfoHudStyles.TitleColor(theme));
             }
             catch (Exception ex)
@@ -130,7 +132,7 @@ internal static class BlockInfoHudPatch
             {
                 UixTheme theme = runtime.Theme;
                 return UixFonts.Create(theme.Typography,
-                    UixBlockInfoHudStyles.FontSize(GuiStyle.DetailFontSize, UixBlockInfoHudStyles.VanillaDetailSize),
+                    UixBlockInfoHudStyles.DetailSize(theme),
                     UixBlockInfoHudStyles.DetailWeight(theme), UixBlockInfoHudStyles.DetailColor(theme));
             }
             catch (Exception ex)

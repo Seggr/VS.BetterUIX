@@ -288,7 +288,10 @@ public class InterfacesPlaygroundJsSyncTests
         AssertConstBlock("INGAME_DISCOVERY", typeof(UixIngameDiscoveryLayout), 8);
     }
 
-    /// <summary>BLOCK_INFO_HUD mirrors <see cref="UixBlockInfoHudStyles"/> (vanilla's title / detail sizes kept by RestyleBlockInfoHud).</summary>
+    /// <summary>
+    /// BLOCK_INFO_HUD mirrors <see cref="UixBlockInfoHudStyles"/>: vanilla's title / detail sizes (20 / 14), only the fallback when the
+    /// theme's base / sm size is unusable (RestyleBlockInfoHud draws at the theme's sizes, 2026-12-09 decision).
+    /// </summary>
     [Fact]
     public void BlockInfoHud_MatchesUixBlockInfoHudStyles()
     {

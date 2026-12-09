@@ -38,7 +38,7 @@
 //   KEY_HINT          <- UixKeyHintLayout                (batch 2: key chips + interaction help pills)
 //   INGAME_ERROR      <- UixIngameErrorLayout            (batch 2: in-game error toast)
 //   INGAME_DISCOVERY  <- UixIngameDiscoveryLayout        (batch 2: discovery banner)
-//   BLOCK_INFO_HUD    <- UixBlockInfoHudStyles           (run 2 h1: block info HUD text sizes; vanilla's, kept by the restyle)
+//   BLOCK_INFO_HUD    <- UixBlockInfoHudStyles           (run 2 h1: vanilla's block info HUD text sizes, the fallback only)
 //   TUTORIAL_HUD      <- UixTutorialHudLayout            (TODO-0139: tutorial HUD box, inset, step font sizes; numeric consts)
 //   TUTORIAL_HUD_STYLE <- UixTutorialHudStyles           (TODO-0139: tutorial.step / .step.done / tutorial.check defaults)
 //   BOSS_BAR_LABEL    <- UixBossBarLabelStyles           (TODO-0140: boss health bar name label, class bossbar.label)
@@ -288,6 +288,8 @@ export const INGAME_DISCOVERY = {
   strokeAlpha: 0.8,
 };
 
+// RestyleBlockInfoHud draws the title at the theme's base size (TitleTextSize, --uix-text-base, 17) and the detail at the theme's
+// sm size (DetailTextSize, --uix-text-sm, 15) since 2026-12-09; vanilla's 20 / 14 below are only the fallback for an unusable size.
 export const BLOCK_INFO_HUD = {
   vanillaTitleSize: 20,
   vanillaDetailSize: 14,

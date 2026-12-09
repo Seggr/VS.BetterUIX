@@ -47,7 +47,10 @@ public readonly record struct UixMainMenuEscapeTarget(UixMainMenuEscapeRoute Rou
 /// only reached through a text-input code that Escape never produces). The mod's <c>ScreenManager.OnKeyDown</c> postfix asks
 /// <see cref="Decide"/> what to do with an Escape that vanilla left unhandled, and <see cref="Resolve"/> where the current screen goes:
 /// <list type="bullet">
-/// <item>The sidebar screens (Worlds = Singleplayer / Multiplayer, Settings, Mods, and Credits) go home.</item>
+/// <item>The sidebar screens (Worlds = Singleplayer / Multiplayer, Settings, Mods, Credits, and the Vintagehosting server dashboard)
+/// go home. The dashboard composes all of its sub-states (loading, region / version select, server settings, status, expired, log)
+/// on the one <c>GuiScreenServerDashboard</c>, so Escape goes home from any of them (like its close X); the screens it opens
+/// (world customize, confirmations) keep their own routes.</item>
 /// <item>Their sub-screens go back ONE level through their own Back / Cancel button handler (new world, world customize, world
 /// modify, add / edit server, public servers and a public server's page, online mods), so vanilla's and other mods' behaviour on that
 /// path is kept (e.g. world customize's Back discards the changes, like its button).</item>
@@ -55,8 +58,8 @@ public readonly record struct UixMainMenuEscapeTarget(UixMainMenuEscapeRoute Rou
 /// its Escape handler (its browser goes detail to list to Mods, its confirmations answer Cancel).</item>
 /// <item>BetterUIX's own main-menu screens (namespace <c>BetterUIX.</c>, main menu round 2: Worlds, Settings, Mods) that override
 /// <c>OnBackPressed</c> use it the same way: the screen decides (close an in-window modal first, else go home).</item>
-/// <item>Everything else (home, vanilla confirmations and messages, login, connecting / loading, disconnected, downloads, the server
-/// dashboard, a running game) is left alone.</item>
+/// <item>Everything else (home, vanilla confirmations and messages, login, connecting / loading, disconnected, downloads,
+/// a running game) is left alone.</item>
 /// </list>
 /// Pure: the screen is identified by its full type name, so this is testable without the game.
 /// </summary>
@@ -84,6 +87,8 @@ public static class UixMainMenuEscape
             ["Vintagestory.Client.NoObf.GuiScreenSettings"] = UixMainMenuEscapeTarget.Home,
             ["Vintagestory.Client.GuiScreenMods"] = UixMainMenuEscapeTarget.Home,
             ["Vintagestory.Client.GuiScreenCredits"] = UixMainMenuEscapeTarget.Home,
+            // The Vintagehosting server dashboard ("Game server"): home from every sub-state (one screen type).
+            ["Vintagestory.Client.GuiScreenServerDashboard"] = UixMainMenuEscapeTarget.Home,
 
             // Sub-screens: one level back through their own button handler.
             ["Vintagestory.Client.GuiScreenSingleplayerNewWorld"] = UixMainMenuEscapeTarget.Back("OnBack"),

@@ -706,7 +706,12 @@ Menu screens (home, Worlds, world edit, settings, mods, mod downloads, loading, 
   containment by finalizers that act only on our composer and on exceptions through BetterUIX code (below).
 - **Server dashboard** (`ReplaceMainMenuServerDashboard`, `MainMenuServerDashboardFeature`, pure side
   `UixServerDashboardStyles`): keeps vanilla's alignment-based `dialogBase` layout (no rebuild key: DES-0012 c22's
-  alternative); its frame, text buttons and close X are repainted on every vanilla compose and recompose.
+  alternative); its frame, text buttons and close X are repainted on every vanilla compose and recompose. Escape goes home
+  (user decision 2026-12-09; `UixMainMenuEscape.VanillaRoutes` `GuiScreenServerDashboard` -> Home, the same `MainMenuUi.GoHome`
+  as the close X) from every sub-state (loading, region / version select, server settings, status, expired, log are all composed
+  on the one screen type, so their Cancel / Back one level is not used); a focused text field or an open dropdown takes the first
+  Escape as everywhere. The screens it opens keep their own routes (world customize -> its `OnBack` returns to the dashboard;
+  its confirmations answer no on Escape when `ReplaceMainMenuConfirm` is on, which returns to the dashboard).
 - **Developer log screen** (`RestyleMainMenuDevLog`, `DevLogScreenFeature`, pure layout `UixDevLogLayout`): developer mode's
   load / exit dialog (`ComposeDeveloperLogDialog`) is repainted in place as a log viewer window consistent with the in-game log
   viewer (compact shell metrics, 900 x 300 well shrinking to 300 x 100, scrollbar beside the well, footer Open Logs folder
@@ -1065,7 +1070,9 @@ Hover fill), `picker.cell`, `drawer.toggle`.
   `RestyleGameOverlays`, `RestyleStatbars`, `RestyleItemTooltips`, `RestyleKeyHints`, `HideVanillaFocusOverlay` (restyle
   group: hides vanilla's Tab focus overlay for `IUixFocusRingOwner` elements, §10.1; one reference-counted prefix shared by both
   hosts, `FocusOverlayPatch.Acquire` / `Release`, removed by its own patch method only), `RestyleBlockInfoHud` (block / entity
-  info HUD text: theme faces at vanilla sizes, title `label` medium, detail `label.muted`, VTML colours mapped; the panel stays
+  info HUD text: theme faces at the theme text sizes (user decision 2026-12-09: title `UixTextSize.Base` 17, detail
+  `UixTextSize.Sm` 15 instead of vanilla's 20 / 14; vanilla still measures the box with the swapped fonts), title `label`
+  medium, detail `label.muted`, VTML colours mapped; the panel stays
   `RestyleGameOverlays`), `RestyleTutorialHud` (tutorial HUD: 10 px off the right edge, step text from the `tutorial.*` classes;
   replacing prefix on `HudTutorial.loadHud`, `TutorialHudPatch`), `RestyleBossBarLabel` (boss health bar name label: themed
   font via `bossbar.label`; element, text and bounds stay vanilla; TODO-0140), `RestyleDevToolDialogs` (themed vertical tabs

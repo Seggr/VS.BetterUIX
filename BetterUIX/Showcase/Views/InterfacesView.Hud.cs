@@ -34,7 +34,7 @@ public sealed partial class InterfacesView
     private const double HudTooltipReserve = 200;
     private const double NutritionReserve = 8;
     private const double HudBlockInfoWidth = 280;
-    private const double HudBlockInfoHeight = 84;
+    private const double HudBlockInfoHeight = 86; // two detail lines at the theme sm size (15, 1.35 line height) fit
 
     /// <summary>Vanilla HudBosshealthBars geometry: the name box (200 x 20 at 0, 0) and the bar (0, 18, width x 14).</summary>
     private const double BossLabelHeight = 20;

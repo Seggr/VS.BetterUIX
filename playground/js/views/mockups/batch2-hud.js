@@ -91,11 +91,11 @@ function interactionHelp() {
 
 function blockInfo() {
   // CenterTop + DialogToScreenPadding; title (smallish) + rich text detail (detail font), max 500 wide, overlay padding.
-  // RestyleBlockInfoHud keeps vanilla's sizes (I.BLOCK_INFO_HUD): title medium face (label), detail body face (label.muted).
-  const b = I.BLOCK_INFO_HUD;
+  // RestyleBlockInfoHud uses the theme's text sizes (mockups.css): title base size, medium face (label); detail sm size, body
+  // face (label.muted). Vanilla's 20 / 14 (I.BLOCK_INFO_HUD) are only the fallback for an unusable theme size.
   const box = overlay({ x: S.w / 2, y: K.SCREEN_PADDING },
-    `<p class="mk-info__title" data-uix-style="label" style="font-size:${b.vanillaTitleSize}px">Native copper ore</p>`
-    + `<p class="mk-info__detail" data-uix-style="label.muted" style="font-size:${b.vanillaDetailSize}px">Requires tool tier 2 (Copper) to break</p>`,
+    '<p class="mk-info__title" data-uix-style="label">Native copper ore</p>'
+    + '<p class="mk-info__detail" data-uix-style="label.muted">Requires tool tier 2 (Copper) to break</p>',
     { flow: true, cls: 'mk-info' });
   return hud({ body: box, view: rect(340, 0, 600, 120), caption: 'top centre' });
 }

@@ -18,6 +18,8 @@ public class UixMainMenuEscapeTests
         "Vintagestory.Client.NoObf.GuiScreenSettings",
         "Vintagestory.Client.GuiScreenMods",
         "Vintagestory.Client.GuiScreenCredits",
+        // The Vintagehosting server dashboard ("Game server"): one screen type for every sub-state, home like its close X.
+        "Vintagestory.Client.GuiScreenServerDashboard",
     };
 
     public static IEnumerable<object[]> BackScreens() => new[]
@@ -47,11 +49,11 @@ public class UixMainMenuEscapeTests
     }
 
     [Fact]
-    public void VanillaRoutes_Exactly14_5Home_9Back()
+    public void VanillaRoutes_Exactly15_6Home_9Back()
     {
         IReadOnlyDictionary<string, UixMainMenuEscapeTarget> routes = UixMainMenuEscape.VanillaRoutes;
-        Assert.Equal(14, routes.Count);
-        Assert.Equal(5, routes.Values.Count(t => t.Route == UixMainMenuEscapeRoute.Home));
+        Assert.Equal(15, routes.Count);
+        Assert.Equal(6, routes.Values.Count(t => t.Route == UixMainMenuEscapeRoute.Home));
         Assert.Equal(9, routes.Values.Count(t => t.Route == UixMainMenuEscapeRoute.Back));
         Assert.All(routes.Values.Where(t => t.Route == UixMainMenuEscapeRoute.Home), t => Assert.Null(t.Method));
         Assert.All(routes.Values.Where(t => t.Route == UixMainMenuEscapeRoute.Back), t => Assert.False(string.IsNullOrEmpty(t.Method)));
@@ -74,6 +76,15 @@ public class UixMainMenuEscapeTests
         Assert.Equal(UixMainMenuEscapeTarget.Home, UixMainMenuEscape.Resolve(type, false));
         // The vanilla table wins over the override flag.
         Assert.Equal(UixMainMenuEscapeTarget.Home, UixMainMenuEscape.Resolve(type, true));
+    }
+
+    [Fact]
+    public void Resolve_ServerDashboard_Home()
+    {
+        const string Dashboard = "Vintagestory.Client.GuiScreenServerDashboard";
+        Assert.Equal(UixMainMenuEscapeTarget.Home, UixMainMenuEscape.VanillaRoutes[Dashboard]);
+        Assert.Equal(UixMainMenuEscapeTarget.Home, UixMainMenuEscape.Resolve(Dashboard, false));
+        Assert.Equal(UixMainMenuEscapeTarget.Home, UixMainMenuEscape.Resolve(Dashboard, true));
     }
 
     [Theory]
