@@ -28,7 +28,10 @@ namespace BetterUIX.Vanilla.MainMenu;
 /// Neither screen overrides rendering or mouse input, so the base <see cref="GuiScreen"/> methods are patched and act only for
 /// those two exact types: a POSTFIX on <see cref="GuiScreen.RenderToDefaultFramebuffer"/> renders the strip (its own small composer,
 /// <c>betteruix-worldtabs-*</c>, rebuilt whenever the screen recomposed its dialog), a PREFIX on <see cref="GuiScreen.OnMouseDown"/>
-/// takes clicks on a tab (anything else goes to vanilla) and a POSTFIX on <see cref="GuiScreen.OnMouseMove"/> tracks the hovered tab.
+/// takes presses on a tab (anything else goes to vanilla), a PREFIX on <see cref="GuiScreen.OnMouseUp"/> switches screens when the
+/// press is released over the same tab (audit ST-01: like every other BetterUIX tab and vanilla's buttons, a click activates on release,
+/// so the pressed look shows while the button is held; without the mouse-up patch the tabs switch on press as before) and a POSTFIX on
+/// <see cref="GuiScreen.OnMouseMove"/> tracks the hovered tab.
 /// The strip is drawn with Cairo in the look of the other tab strips (underline tabs: muted labels, hover fill, a primary underline
 /// under the shown screen) on a <c>mainmenu.worldtabs</c> panel, with the <c>mainmenu.worldtab</c> / <c>mainmenu.worldtab.active</c>
 /// style classes (<see cref="UixMainMenuLayout.WorldTabs"/> / <see cref="UixMainMenuLayout.WorldTabStrip"/> geometry). Any exception
@@ -68,11 +71,18 @@ internal static class WorldsTabsPatch
     /// <summary>The strip that holds the keyboard focus (at most one), cleared when the current screen changes.</summary>
     private static WeakReference<Strip>? focusedStrip;
 
+    /// <summary>
+    /// Whether the mouse-up prefix is applied: a tab press then switches on release over the same tab (ST-01); otherwise (a screen
+    /// overrides <c>OnMouseUp</c>) the press switches at once, as before.
+    /// </summary>
+    private static bool switchOnRelease;
+
     public static IReadOnlyList<MethodBase>? Apply(Harmony harmony, ILogger logger)
     {
         MethodInfo? render = AccessTools.DeclaredMethod(typeof(GuiScreen), nameof(GuiScreen.RenderToDefaultFramebuffer), new[] { typeof(float) });
         MethodInfo? down = AccessTools.DeclaredMethod(typeof(GuiScreen), nameof(GuiScreen.OnMouseDown), new[] { typeof(MouseEvent) });
         MethodInfo? move = AccessTools.DeclaredMethod(typeof(GuiScreen), nameof(GuiScreen.OnMouseMove), new[] { typeof(MouseEvent) });
+        MethodInfo? up = AccessTools.DeclaredMethod(typeof(GuiScreen), nameof(GuiScreen.OnMouseUp), new[] { typeof(MouseEvent) });
         MethodInfo? key = AccessTools.DeclaredMethod(typeof(GuiScreen), nameof(GuiScreen.OnKeyDown), new[] { typeof(KeyEvent) });
         if (render is null || down is null || move is null)
         {
@@ -94,6 +104,19 @@ internal static class WorldsTabsPatch
         }
         disabled = false;
         carryFocus = -1;
+        // Switching on release is optional (ST-01): only when the screens still use GuiScreen's own OnMouseUp.
+        if (up is not null)
+        {
+            foreach (Type screen in Screens)
+            {
+                if (AccessTools.DeclaredMethod(screen, up.Name, new[] { typeof(MouseEvent) }) is not null)
+                {
+                    logger.Warning("[BetterUIX] {0}: {1} overrides OnMouseUp; the Worlds tabs switch on press.", Name, screen.Name);
+                    up = null;
+                    break;
+                }
+            }
+        }
         // Keyboard is optional: only when the screens still use GuiScreen's own OnKeyDown.
         if (key is not null)
         {
@@ -140,6 +163,12 @@ internal static class WorldsTabsPatch
             patched.Add(down);
             harmony.Patch(move, postfix: new HarmonyMethod(typeof(WorldsTabsPatch), nameof(MouseMovePostfix)));
             patched.Add(move);
+            if (up is not null)
+            {
+                harmony.Patch(up, prefix: new HarmonyMethod(typeof(WorldsTabsPatch), nameof(MouseUpPrefix)));
+                patched.Add(up);
+            }
+            switchOnRelease = up is not null;
             if (key is not null)
             {
                 harmony.Patch(key, prefix: new HarmonyMethod(typeof(WorldsTabsPatch), nameof(KeyDownPrefix)));
@@ -170,6 +199,7 @@ internal static class WorldsTabsPatch
         carryFocus = -1;
         focusedStrip = null;
         screenLoadHooked = false;
+        switchOnRelease = false;
         foreach (string name in ComposerNames)
         {
             try
@@ -243,12 +273,18 @@ internal static class WorldsTabsPatch
                 SetFocus(strip, -1);
             }
             int hit = UixMainMenuLayout.HitTest(strip.Tabs, __0.X, __0.Y);
+            SetPressed(strip, -1);
             if (hit < 0)
             {
                 return true;
             }
             __0.Handled = true;
-            if (hit != index)
+            if (switchOnRelease)
+            {
+                // ST-01: show the pressed tab; MouseUpPrefix switches when the press is released over it.
+                SetPressed(strip, hit);
+            }
+            else if (hit != index)
             {
                 __instance.ScreenManager.LoadAndCacheScreen(Screens[hit]);
             }
@@ -258,6 +294,45 @@ internal static class WorldsTabsPatch
         {
             Fail(ex);
             return true;
+        }
+    }
+
+    /// <summary>
+    /// ST-01: a press that started on a tab ends here: released over the same tab it opens that tab's screen (the shown screen's tab does
+    /// nothing), released elsewhere it is cancelled. The release is consumed either way (vanilla never saw its press).
+    /// </summary>
+    private static bool MouseUpPrefix(GuiScreen __instance, MouseEvent __0)
+    {
+        int index;
+        if (disabled || (index = ScreenIndex(__instance)) < 0 || !Strips.TryGetValue(__instance, out Strip? strip) || strip.Pressed < 0)
+        {
+            return true;
+        }
+        try
+        {
+            int pressed = strip.Pressed;
+            SetPressed(strip, -1);
+            __0.Handled = true;
+            if (UixMainMenuLayout.HitTest(strip.Tabs, __0.X, __0.Y) == pressed && pressed != index && pressed < Screens.Length)
+            {
+                __instance.ScreenManager.LoadAndCacheScreen(Screens[pressed]);
+            }
+            return false;
+        }
+        catch (Exception ex)
+        {
+            Fail(ex);
+            return true;
+        }
+    }
+
+    /// <summary>Sets a strip's pressed tab (-1 = none) and redraws when it changed.</summary>
+    private static void SetPressed(Strip strip, int pressed)
+    {
+        if (strip.Pressed != pressed)
+        {
+            strip.Pressed = pressed;
+            strip.Draw?.Redraw();
         }
     }
 
@@ -417,6 +492,7 @@ internal static class WorldsTabsPatch
         strip.Area = area;
         strip.Active = index;
         strip.Hover = -1;
+        strip.Pressed = -1;
         // A rebuild of the same strip (recompose, resize, GUI scale) keeps its keyboard focus, clamped to the tab count.
         strip.Focus = strip.Focus >= 0 ? Math.Min(strip.Focus, tabs.Length - 1) : -1;
         strip.Labels = new[]
@@ -456,6 +532,9 @@ internal static class WorldsTabsPatch
         public int Active;
         public int Hover = -1;
 
+        /// <summary>The tab a pointer press started on (ST-01; switches on release over it), -1 for none.</summary>
+        public int Pressed = -1;
+
         /// <summary>The tab with the keyboard focus (ST-02), -1 when the strip is not focused.</summary>
         public int Focus = -1;
 
@@ -484,7 +563,9 @@ internal static class WorldsTabsPatch
             {
                 bool active = i == Active;
                 UixStateStyles styles = UixStyleRegistry.Resolve(active ? UixMainMenuStyles.WorldTabActiveClass : UixMainMenuStyles.WorldTabClass, theme);
-                UixVisual visual = i == Hover && !active ? styles.Hover : styles.Normal;
+                // ST-01: the pressed tab (pointer still over it) shows the class's Active state: the fill darkens in place and only the
+                // label moves down (OffsetY); hit-testing uses the unmoved tab rects.
+                UixVisual visual = i == Pressed && i == Hover ? styles.Active : i == Hover && !active ? styles.Hover : styles.Normal;
                 UixRect tab = UixPixel.Snap(new UixRect(Tabs[i].X - Area.X, Tabs[i].Y - Area.Y, Tabs[i].Width, Tabs[i].Height));
                 float opacity = Math.Clamp(visual.Opacity, 0f, 1f);
                 float radius = visual.Radius * scale;
@@ -517,7 +598,7 @@ internal static class WorldsTabsPatch
                 TextExtents extents = font.GetTextExtents(Labels[i]);
                 FontExtents fontExtents = font.GetFontExtents();
                 double tx = tab.X + (tab.Width - extents.Width) / 2.0 - extents.XBearing;
-                double ty = tab.Y + (tab.Height - fontExtents.Height) / 2.0;
+                double ty = tab.Y + (tab.Height - fontExtents.Height) / 2.0 + visual.OffsetPx(scale);
                 Api?.Gui.Text.DrawTextLine(ctx, font, Labels[i], tx, ty);
             }
         }

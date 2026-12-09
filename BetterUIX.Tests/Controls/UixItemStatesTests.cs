@@ -302,3 +302,235 @@ public sealed class UixItemStateClassTests : IDisposable
         Assert.Throws<ArgumentNullException>(() => UixDataStyles.TableRow(null!));
     }
 }
+
+/// <summary>
+/// The ST-01 follow-up item classes <c>menu.item</c>, <c>menu.item.danger</c> (<see cref="UixSelectionStyles.MenuItem"/>, popup / menu
+/// rows) and <c>picker.cell</c> (<see cref="UixDataStyles.PickerCell"/>, icon picker / choice grid cells) with the pure
+/// <see cref="UixDataStyles.PickerCellFill"/> / <see cref="UixDataStyles.PickerCellText"/> blends: registered, resolve to their factory on
+/// every preset, Active = <see cref="UixItemStates.Pressed"/> of the hover, defaults equal the former helper looks. Registry state is
+/// global, hence the collection.
+/// </summary>
+[Collection(GlobalStateCollection.Name)]
+public sealed class UixMenuAndPickerItemClassTests : IDisposable
+{
+    public UixMenuAndPickerItemClassTests() => UixStyleRegistry.ResetToBuiltIns();
+
+    public void Dispose() => UixStyleRegistry.ResetToBuiltIns();
+
+    public static IEnumerable<object[]> PresetIds() => UixThemePresets.Ids.Select(id => new object[] { id });
+
+    private static UixTheme Preset(string id) => UixThemePresets.Get(id).Theme;
+
+    private static readonly string[] Classes = { "menu.item", "menu.item.danger", "picker.cell" };
+
+    private static void NearColor(UixColor expected, UixColor actual, float eps = 1e-5f)
+    {
+        Assert.True(Math.Abs(expected.R - actual.R) <= eps && Math.Abs(expected.G - actual.G) <= eps
+            && Math.Abs(expected.B - actual.B) <= eps && Math.Abs(expected.A - actual.A) <= eps,
+            $"expected {expected} ({expected.A}), got {actual} ({actual.A})");
+    }
+
+    [Fact]
+    public void ClassNameConstants()
+    {
+        Assert.Equal("menu.item", UixSelectionStyles.MenuItemClass);
+        Assert.Equal("menu.item.danger", UixSelectionStyles.MenuItemDangerClass);
+        Assert.Equal("picker.cell", UixDataStyles.PickerCellClass);
+    }
+
+    [Theory]
+    [InlineData("menu.item")]
+    [InlineData("menu.item.danger")]
+    [InlineData("picker.cell")]
+    public void Registered(string name)
+    {
+        Assert.True(UixStyleRegistry.TryGet(name, out _), $"'{name}' is not a registered style class.");
+    }
+
+    [Fact]
+    public void EveryClass_SurvivesResetToBuiltIns()
+    {
+        UixTheme theme = UixDefaultTheme.Dark;
+        foreach (string name in Classes)
+        {
+            UixStyleRegistry.Register(name, _ => UixStateStyles.Uniform(new UixVisual { Opacity = 0.1f }));
+            Assert.Equal(0.1f, UixStyleRegistry.Resolve(name, theme).Normal.Opacity);
+        }
+        UixStyleRegistry.ResetToBuiltIns();
+        foreach (string name in Classes)
+        {
+            Assert.True(UixStyleRegistry.TryGet(name, out _), name);
+            Assert.NotEqual(0.1f, UixStyleRegistry.Resolve(name, theme).Normal.Opacity);
+        }
+        Assert.Equal(UixSelectionStyles.MenuItem(theme, false), UixStyleRegistry.Resolve("menu.item", theme));
+        Assert.Equal(UixSelectionStyles.MenuItem(theme, true), UixStyleRegistry.Resolve("menu.item.danger", theme));
+        Assert.Equal(UixDataStyles.PickerCell(theme), UixStyleRegistry.Resolve("picker.cell", theme));
+    }
+
+    [Theory]
+    [MemberData(nameof(PresetIds))]
+    public void Registry_ResolvesToFactory(string id)
+    {
+        UixTheme t = Preset(id);
+        Assert.Equal(UixSelectionStyles.MenuItem(t, danger: false), UixStyleRegistry.Resolve("menu.item", t));
+        Assert.Equal(UixSelectionStyles.MenuItem(t, danger: true), UixStyleRegistry.Resolve("menu.item.danger", t));
+        Assert.Equal(UixDataStyles.PickerCell(t), UixStyleRegistry.Resolve("picker.cell", t));
+    }
+
+    [Theory]
+    [MemberData(nameof(PresetIds))]
+    public void MenuItem_FormerHighlightLook(string id)
+    {
+        UixTheme t = Preset(id);
+        UixColorTokens c = t.Colors;
+        foreach (bool danger in new[] { false, true })
+        {
+            UixStateStyles s = UixSelectionStyles.MenuItem(t, danger);
+            UixColor wash = UixSelectionStyles.ItemHighlight(c, danger);
+            // Normal: the highlight wash at alpha 0, radius sm, ItemText label.
+            Assert.Equal(wash.WithAlpha(0f), s.Normal.FillFrom);
+            Assert.Equal(wash.WithAlpha(0f), s.Normal.FillTo);
+            Assert.Equal(t.Radii.Sm, s.Normal.Radius);
+            Assert.Equal(UixSelectionStyles.ItemText(c, danger), s.Normal.TextColor);
+            Assert.Equal(0f, s.Normal.OffsetY);
+            Assert.Equal(1f, s.Normal.Opacity);
+            // Hover: ItemHighlight (danger = danger at A x .18), otherwise the Normal look.
+            Assert.Equal(s.Normal.WithFill(wash), s.Hover);
+            if (danger)
+            {
+                Assert.Equal(c.Danger.WithAlpha(c.Danger.A * 0.18f), s.Hover.FillFrom);
+                Assert.Equal(c.Danger.Mix(UixColor.White, 0.15f), s.Hover.TextColor);
+            }
+            else
+            {
+                Assert.Equal(c.SurfaceRaised, s.Hover.FillFrom);
+                Assert.Equal(c.Text, s.Hover.TextColor);
+            }
+            // Active: the pressed recipe of the hover.
+            Assert.Equal(UixItemStates.Pressed(s.Hover), s.Active);
+            Assert.Equal(UixItemStates.PressedWash(wash), s.Active.FillFrom);
+            Assert.Equal(1f, s.Active.OffsetY);
+            Assert.Equal(0f, s.Active.Elevation);
+            // Disabled: Normal at .5.
+            Assert.Equal(s.Normal with { Opacity = UixSelectionStyles.DisabledOpacity }, s.Disabled);
+            Assert.Equal(0.5f, s.Disabled.Opacity);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(PresetIds))]
+    public void MenuItem_HoverBlend_IsTheFormerFadedHighlight(string id)
+    {
+        UixTheme t = Preset(id);
+        UixColorTokens c = t.Colors;
+        foreach (bool danger in new[] { false, true })
+        {
+            UixStateStyles s = UixSelectionStyles.MenuItem(t, danger);
+            foreach (float hl in new[] { 0f, 0.5f, 1f })
+            {
+                NearColor(UixSelectionStyles.ItemHighlight(c, danger).MultiplyAlpha(hl), UixItemStates.Blend(s, hl, 0f).FillFrom);
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(PresetIds))]
+    public void PickerCell_FormerIconItemLook(string id)
+    {
+        UixTheme t = Preset(id);
+        UixColorTokens c = t.Colors;
+        UixStateStyles s = UixStyleRegistry.Resolve("picker.cell", t);
+        Assert.Equal(c.SurfaceRaised.WithAlpha(0f), s.Normal.FillFrom);
+        Assert.Equal(c.SurfaceRaised.WithAlpha(0f), s.Normal.FillTo);
+        Assert.Equal(c.TextMuted, s.Normal.TextColor);
+        Assert.Equal(t.Radii.Md, s.Normal.Radius);
+        Assert.Equal(0f, s.Normal.OffsetY);
+        Assert.Equal(c.SurfaceRaised, s.Hover.FillFrom);
+        Assert.Equal(c.SurfaceRaised, s.Hover.FillTo);
+        Assert.Equal(c.Text, s.Hover.TextColor);
+        Assert.Equal(UixItemStates.Pressed(s.Hover), s.Active);
+        Assert.Equal(c.SurfaceRaised.Darken(0.2f), s.Active.FillFrom);
+        Assert.Equal(1f, s.Active.OffsetY);
+        Assert.Equal(0f, s.Active.Elevation);
+        Assert.Equal(s.Normal with { Opacity = UixSelectionStyles.DisabledOpacity }, s.Disabled);
+        Assert.Equal(0.5f, s.Disabled.Opacity);
+    }
+
+    [Theory]
+    [MemberData(nameof(PresetIds))]
+    public void PickerCellFill_Unpressed_EqualsIconItemFill_PressedIsActiveWash(string id)
+    {
+        UixTheme t = Preset(id);
+        UixColorTokens c = t.Colors;
+        UixStateStyles cell = UixDataStyles.PickerCell(t);
+        foreach (float h in new[] { 0f, 0.3f, 1f })
+        {
+            foreach (float sel in new[] { 0f, 0.4f, 1f })
+            {
+                NearColor(UixDataStyles.IconItemFill(c, h, sel), UixDataStyles.PickerCellFill(cell, c, h, sel, 0f));
+                NearColor(cell.Active.FillFrom, UixDataStyles.PickerCellFill(cell, c, h, sel, 1f));
+            }
+        }
+        // Out-of-range selection / press clamp.
+        NearColor(cell.Active.FillFrom, UixDataStyles.PickerCellFill(cell, c, 0f, 0f, 5f));
+        NearColor(UixDataStyles.PickerCellFill(cell, c, 0.3f, 0f, 0f), UixDataStyles.PickerCellFill(cell, c, 0.3f, -2f, -1f));
+    }
+
+    [Theory]
+    [MemberData(nameof(PresetIds))]
+    public void PickerCellText_Unpressed_EqualsIconItemColor_PressedIsText(string id)
+    {
+        UixTheme t = Preset(id);
+        UixColorTokens c = t.Colors;
+        UixStateStyles cell = UixDataStyles.PickerCell(t);
+        foreach (float h in new[] { 0f, 0.3f, 1f })
+        {
+            foreach (float sel in new[] { 0f, 0.6f, 1f })
+            {
+                NearColor(UixDataStyles.IconItemColor(c, Math.Max(h, sel)), UixDataStyles.PickerCellText(cell, h, sel, 0f));
+                NearColor(c.Text, UixDataStyles.PickerCellText(cell, h, sel, 1f));
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(PresetIds))]
+    public void EveryClass_ActiveIsPressedDown_Flat_DistinctFromHover(string id)
+    {
+        UixTheme t = Preset(id);
+        foreach (string name in Classes)
+        {
+            UixStateStyles s = UixStyleRegistry.Resolve(name, t);
+            Assert.Equal(UixItemStates.PressOffsetY, s.Active.OffsetY);
+            Assert.Equal(0f, s.Active.Elevation);
+            Assert.Equal(0f, s.Normal.OffsetY);
+            Assert.Equal(0f, s.Hover.OffsetY);
+            Assert.NotEqual(s.Hover, s.Active);
+        }
+    }
+
+    [Fact]
+    public void StyleDocument_OverridesPickerCellHoverWash()
+    {
+        UixTheme theme = UixDefaultTheme.Dark;
+        UixStyleRegistry.Register(UixVisualJson.Parse("""
+            { "name": "picker.cell", "base": "picker.cell", "states": { "hover": { "fill": "#00ff00" } } }
+            """));
+        UixStateStyles cell = UixStyleRegistry.Resolve("picker.cell", theme);
+        Assert.Equal(UixColor.FromHex("#00ff00"), cell.Hover.FillFrom);
+        NearColor(UixColor.FromHex("#00ff00"), UixDataStyles.PickerCellFill(cell, theme.Colors, 1f, 0f, 0f));
+    }
+
+    [Fact]
+    public void NullArguments_Throw()
+    {
+        UixTheme theme = UixDefaultTheme.Dark;
+        UixStateStyles cell = UixDataStyles.PickerCell(theme);
+        Assert.Throws<ArgumentNullException>(() => UixSelectionStyles.MenuItem(null!, false));
+        Assert.Throws<ArgumentNullException>(() => UixSelectionStyles.MenuItem(null!, true));
+        Assert.Throws<ArgumentNullException>(() => UixDataStyles.PickerCell(null!));
+        Assert.Throws<ArgumentNullException>(() => UixDataStyles.PickerCellFill(null!, theme.Colors, 0f, 0f, 0f));
+        Assert.Throws<ArgumentNullException>(() => UixDataStyles.PickerCellFill(cell, null!, 0f, 0f, 0f));
+        Assert.Throws<ArgumentNullException>(() => UixDataStyles.PickerCellText(null!, 0f, 0f, 0f));
+    }
+}

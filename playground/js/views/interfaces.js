@@ -333,7 +333,7 @@ const DRAWER_BAR_MAX = 1500;
 
 /** The stats drawer's open / close tab (UixDrawerToggle) at a host-relative rect. */
 function drawerToggle(r, open) {
-  return `<button type="button" class="uix-iface-drawer-toggle" style="${px(r)}" aria-label="${open ? 'Hide' : 'Show'} stats" aria-expanded="${open}" data-report="Character window: stats drawer ${open ? 'close' : 'open'} tab">${icon(open ? 'chevron-left' : 'chevron-right', { size: I.CHARACTER_STATS_DRAWER.toggleWidth - 2 })}</button>`;
+  return `<button type="button" class="uix-iface-drawer-toggle" data-uix-style="drawer.toggle" style="${px(r)}" aria-label="${open ? 'Hide' : 'Show'} stats" aria-expanded="${open}" data-report="Character window: stats drawer ${open ? 'close' : 'open'} tab">${icon(open ? 'chevron-left' : 'chevron-right', { size: I.CHARACTER_STATS_DRAWER.toggleWidth - 2 })}</button>`;
 }
 
 /** UixCharacterStatsDrawer: the drawer flush with the window's right edge (left = window width), as tall as the window. */

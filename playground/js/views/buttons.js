@@ -86,6 +86,9 @@ export default {
         <div class="uix-segmented" data-uix="segmented" role="radiogroup" aria-label="GUI scale">
           <button type="button">1×</button><button type="button">1.25×</button><button type="button" aria-checked="true">1.5×</button><button type="button">2×</button>
         </div>
+        <div class="uix-segmented" data-uix="segmented" role="radiogroup" aria-label="Quality (disabled)" aria-disabled="true">
+          <button type="button" disabled>Low</button><button type="button" aria-checked="true" disabled>High</button>
+        </div>
       </div>
     </div>`;
 

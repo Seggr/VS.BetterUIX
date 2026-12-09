@@ -40,6 +40,7 @@ public class UixChoiceGrid : UixElement
     private readonly UixCellGlyphDrawer? drawGlyph;
     private readonly LoadedTexture?[] glyphs;
     private readonly AnimatedValue<float>[] hover;
+    private readonly AnimatedValue<float>[] press;
     private readonly AnimatedValue<float>[] selectedness;
     private int selected;
     private int focusIndex;
@@ -69,11 +70,13 @@ public class UixChoiceGrid : UixElement
         this.drawGlyph = drawGlyph;
         glyphs = new LoadedTexture?[count];
         hover = new AnimatedValue<float>[count];
+        press = new AnimatedValue<float>[count];
         selectedness = new AnimatedValue<float>[count];
         selected = selectedIndex >= 0 && selectedIndex < count ? selectedIndex : -1;
         for (int i = 0; i < count; i++)
         {
             hover[i] = AnimatedValue.Float(0f);
+            press[i] = AnimatedValue.Float(0f);
             selectedness[i] = AnimatedValue.Float(i == selected ? 1f : 0f);
         }
         focusIndex = Math.Max(0, selected);
@@ -306,23 +309,30 @@ public class UixChoiceGrid : UixElement
         }
 
         float radius = theme.Radii.Sm * scale;
+        // ST-01: picker.cell (glyph cells): hover wash, pressed = that wash darkened 20 % in place with the glyph 1 px down; a pressed
+        // swatch drops its hover grow and moves 1 px down inside its (unmoved) ring. Hit-testing (IndexAt) never moves.
+        UixStateStyles cellStyles = UixStyleRegistry.Resolve(UixDataStyles.PickerCellClass, theme);
         for (int i = 0; i < count; i++)
         {
             AnimatedValue<float> h = hover[i];
             AnimatedValue<float> s = selectedness[i];
             h.AnimateTo(i == hovered ? 1f : 0f, motion.Seconds(UixDuration.Fast), standard);
             h.Update(deltaTime);
+            press[i].AnimateTo(UixItemStates.PressTarget(i, pressedIndex, hovered), motion.Seconds(UixDuration.Fast), standard);
+            press[i].Update(deltaTime);
             s.AnimateTo(i == selected ? 1f : 0f, motion.Seconds(UixDuration.Fast), standard);
             s.Update(deltaTime);
             UixRect r = CellRect(i);
+            float p = Math.Clamp(press[i].Value, 0f, 1f);
+            float dy = UixPixel.RoundHalfUp(cellStyles.Active.OffsetY * p * scale);
 
             if (swatches is not null)
             {
-                RenderSwatch(runtime, c, r, radius, scale, h.Value, s.Value, swatches[i], opacity);
+                RenderSwatch(runtime, c, r, radius, scale, h.Value * (1f - p), s.Value, swatches[i], opacity, dy);
             }
-            else if (h.Value > 0.001f || s.Value > 0.001f)
+            else if (h.Value > 0.001f || s.Value > 0.001f || p > 0.001f)
             {
-                UixColor fill = UixDataStyles.IconItemFill(c, h.Value, s.Value);
+                UixColor fill = UixDataStyles.PickerCellFill(cellStyles, c, h.Value, s.Value, p);
                 runtime.Shapes.Draw(new UixShapeStyle
                 {
                     Rect = UixPixel.Snap(r),
@@ -338,17 +348,17 @@ public class UixChoiceGrid : UixElement
             LoadedTexture? glyph = glyphs[i];
             if (glyph is not null && glyph.TextureId != 0)
             {
-                UixColor tint = UixDataStyles.IconItemColor(c, Math.Max(h.Value, s.Value)).MultiplyAlpha(opacity).Premultiplied();
+                UixColor tint = UixDataStyles.PickerCellText(cellStyles, h.Value, s.Value, p).MultiplyAlpha(opacity).Premultiplied();
                 float w = glyph.Width;
                 float gh = glyph.Height;
                 api.Render.Render2DTexturePremultipliedAlpha(glyph.TextureId,
-                    r.CenterX - w * 0.5f, r.CenterY - gh * 0.5f, w, gh, ZDepth, new Vec4f(tint.R, tint.G, tint.B, tint.A));
+                    r.CenterX - w * 0.5f, r.CenterY - gh * 0.5f + dy, w, gh, ZDepth, new Vec4f(tint.R, tint.G, tint.B, tint.A));
             }
         }
     }
 
     private void RenderSwatch(UixRuntime runtime, UixColorTokens c, UixRect r, float radius, float scale, float hovered, float chosen,
-        UixColor color, float opacity)
+        UixColor color, float opacity, float dy)
     {
         if (chosen > 0.001f)
         {
@@ -368,7 +378,7 @@ public class UixChoiceGrid : UixElement
         float grow = 1f + SwatchHoverGrow * hovered;
         float w = r.Width * grow;
         float h = r.Height * grow;
-        var cell = new UixRect(r.CenterX - w * 0.5f, r.CenterY - h * 0.5f, w, h);
+        var cell = new UixRect(r.CenterX - w * 0.5f, r.CenterY - h * 0.5f + dy, w, h);
         runtime.Shapes.Draw(new UixShapeStyle
         {
             Rect = UixPixel.Snap(cell, grow), // hover grow is a scale animation: snapped only at rest (R7)

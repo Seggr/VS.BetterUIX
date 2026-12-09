@@ -160,6 +160,31 @@ public class UixFormStylesTests
         Assert.True(UixFormStyles.DisabledMutedOpacity > UixFormStyles.DisabledOpacity);
     }
 
+    [Theory]
+    [InlineData(0.5f, 0.5f, 0.6f, 0.6f)]   // fully disabled control: muted text at .6
+    [InlineData(1f, 0.5f, 0.6f, 1f)]       // enabled: capped at 1
+    [InlineData(0.75f, 0.5f, 0.6f, 0.9f)]  // mid-fade animates with the control
+    [InlineData(0.25f, 0.5f, 0.6f, 0.3f)]
+    [InlineData(0.5f, 0f, 0.6f, 0.5f)]     // non-positive control opacity: fade unchanged
+    [InlineData(0.5f, -0.5f, 0.6f, 0.5f)]
+    [InlineData(0.5f, float.NaN, 0.6f, 0.5f)]
+    [InlineData(0.5f, float.PositiveInfinity, 0.6f, 0.5f)]
+    [InlineData(0.5f, 0.5f, float.NaN, 0.5f)]
+    [InlineData(0.5f, 0.5f, float.PositiveInfinity, 0.5f)]
+    [InlineData(0f, 0.5f, 0.6f, 0f)]
+    public void DisabledMutedFade(float fade, float control, float muted, float expected)
+    {
+        Assert.Equal(expected, UixFormStyles.DisabledMutedFade(fade, control, muted), 5);
+    }
+
+    [Fact]
+    public void DisabledMutedFade_WithTheBuiltInOpacities_ReachesMutedOpacity()
+    {
+        Assert.Equal(UixFormStyles.DisabledMutedOpacity,
+            UixFormStyles.DisabledMutedFade(UixFormStyles.DisabledOpacity, UixFormStyles.DisabledOpacity, UixFormStyles.DisabledMutedOpacity), 5);
+        Assert.Equal(1f, UixFormStyles.DisabledMutedFade(1f, UixFormStyles.DisabledOpacity, UixFormStyles.DisabledMutedOpacity), 5);
+    }
+
     [Fact]
     public void Input_Normal()
     {

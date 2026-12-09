@@ -155,6 +155,22 @@ public static class UixFormStyles
     /// </summary>
     public const float DisabledMutedOpacity = 0.6f;
 
+    /// <summary>
+    /// The fade of <c>text-muted</c> text inside a control that fades as a whole while disabled (STYLE-GUIDE 4.4, audit CO-04): the
+    /// control's current fade <paramref name="fade"/> (animating 1 -> <paramref name="controlDisabledOpacity"/>) rescaled so a fully
+    /// disabled control shows its muted text at <paramref name="mutedDisabledOpacity"/> (<c>label.muted</c> Disabled, .6) instead of the
+    /// control's .5: <c>min(1, fade * muted / control)</c>. A non-positive or non-finite control opacity leaves <paramref name="fade"/>
+    /// as it is. Pure.
+    /// </summary>
+    public static float DisabledMutedFade(float fade, float controlDisabledOpacity, float mutedDisabledOpacity)
+    {
+        if (!(controlDisabledOpacity > 0f) || !float.IsFinite(controlDisabledOpacity) || !float.IsFinite(mutedDisabledOpacity))
+        {
+            return fade;
+        }
+        return Math.Min(1f, fade * mutedDisabledOpacity / controlDisabledOpacity);
+    }
+
     /// <summary>Opacity of a disabled stepper / action inside an enabled field.</summary>
     public const float DisabledPartOpacity = 0.4f;
 

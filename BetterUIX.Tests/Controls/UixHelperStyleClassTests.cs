@@ -47,7 +47,7 @@ public sealed class UixHelperStyleClassTests : IDisposable
     {
         "worlds.tab.count", "worlds.modal.error", "mods.card.dim", "bettermods.dropdown.highlight", "bettermods.input.focus",
         "bettermods.highlight", "gauge.flame", "gauge.fuel", "gauge.liquid", "gauge.liquid.rim", "gauge.liquid.level", "gauge.liquid.empty", "window.grip",
-        "system.signal", "system.signal.lit",
+        "system.signal", "system.signal.lit", "drawer.toggle",
     };
 
     // ---------- names / registration ----------
@@ -98,13 +98,13 @@ public sealed class UixHelperStyleClassTests : IDisposable
     }
 
     [Fact]
-    public void WindowPartClasses_Nine_InRegistrationOrder()
+    public void WindowPartClasses_Ten_InRegistrationOrder()
     {
         Assert.Equal(
             new[]
             {
                 "gauge.flame", "gauge.fuel", "gauge.liquid", "gauge.liquid.rim", "gauge.liquid.level", "gauge.liquid.empty", "window.grip", "system.signal",
-                "system.signal.lit",
+                "system.signal.lit", "drawer.toggle",
             },
             UixWindowPartStyles.AllClasses);
     }
@@ -443,6 +443,54 @@ public sealed class UixWindowPartStylesTests : IDisposable
         Assert.Throws<ArgumentNullException>(() => UixWindowPartStyles.Liquid(null!));
         Assert.Throws<ArgumentNullException>(() => UixWindowPartStyles.LiquidRim(null!));
         Assert.Throws<ArgumentNullException>(() => UixWindowPartStyles.Grip(null!));
+        Assert.Throws<ArgumentNullException>(() => UixWindowPartStyles.DrawerToggle(null!));
+    }
+
+    [Theory]
+    [MemberData(nameof(PresetIds))]
+    public void DrawerToggle_FormerLook_PressedDarkenedDown(string id)
+    {
+        // Audit ST-01: the stats-drawer toggle tab's look, now the drawer.toggle class.
+        UixTheme theme = UixThemePresets.Get(id).Theme;
+        UixColorTokens c = theme.Colors;
+        Assert.Equal("drawer.toggle", UixWindowPartStyles.DrawerToggleClass);
+        UixStateStyles s = UixStyleRegistry.Resolve("drawer.toggle", theme);
+        Assert.Equal(UixWindowPartStyles.DrawerToggle(theme), s);
+
+        Assert.Equal(c.Surface, s.Normal.FillFrom);
+        Assert.Equal(c.Surface, s.Normal.FillTo);
+        Assert.Equal(c.Border, s.Normal.BorderColor);
+        Assert.Equal(1f, s.Normal.BorderWidth);
+        Assert.Equal(c.TextMuted, s.Normal.TextColor);
+        Assert.Equal(theme.Radii.Md, s.Normal.Radius);
+        Assert.Equal(0f, s.Normal.OffsetY);
+
+        Assert.Equal(s.Normal.WithFill(c.SurfaceRaised) with { TextColor = c.Text }, s.Hover);
+        Assert.Equal(c.SurfaceRaised, s.Hover.FillFrom);
+        Assert.Equal(c.Text, s.Hover.TextColor);
+        Assert.Equal(1f, s.Hover.BorderWidth);
+
+        Assert.Equal(UixItemStates.Pressed(s.Hover), s.Active);
+        Assert.Equal(c.SurfaceRaised.Darken(0.2f), s.Active.FillFrom);
+        Assert.Equal(c.SurfaceRaised.Darken(0.2f), s.Active.FillTo);
+        Assert.Equal(c.Text, s.Active.TextColor);
+        Assert.Equal(1f, s.Active.OffsetY);
+        Assert.Equal(0f, s.Active.Elevation);
+        Assert.NotEqual(s.Hover, s.Active);
+
+        Assert.Equal(s.Normal with { Opacity = 0.5f }, s.Disabled);
+    }
+
+    [Fact]
+    public void StyleDocument_OverridesDrawerToggle()
+    {
+        UixTheme theme = UixDefaultTheme.Dark;
+        UixStyleRegistry.Register(UixVisualJson.Parse("""
+            { "name": "drawer.toggle", "base": "drawer.toggle", "states": { "normal": { "fill": "#00ff00" } } }
+            """));
+        Assert.Equal(UixColor.FromHex("#00ff00"), UixStyleRegistry.Resolve("drawer.toggle", theme).Normal.FillFrom);
+        UixStyleRegistry.ResetToBuiltIns();
+        Assert.Equal(theme.Colors.Surface, UixStyleRegistry.Resolve("drawer.toggle", theme).Normal.FillFrom);
     }
 
     [Fact]

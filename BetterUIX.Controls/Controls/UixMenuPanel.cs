@@ -17,7 +17,8 @@ namespace BetterUIX.Controls.Controls;
 /// hint and, in listbox mode (selects), a trailing primary check on selected options; in menu mode
 /// checkbox / radio items show the check in the leading slot and switch items a trailing switch (track and thumb
 /// as <see cref="UixSwitch"/>, sliding with motion-normal). The active row (hover or keyboard) gets
-/// the raised-surface highlight (danger rows a red wash), fading with motion-fast.
+/// the raised-surface highlight (danger rows a red wash), fading with motion-fast; the pressed row (<see cref="PressedIndex"/>)
+/// darkens that wash in place and moves its content 1 px down (style classes <c>menu.item</c> / <c>menu.item.danger</c>, audit ST-01).
 /// <para>
 /// With a finite <see cref="MaxHeight"/> (popup lists: <see cref="UixMenuMetrics.PopupMaxHeight"/>, the
 /// playground's <c>.uix-listbox</c> max-height) a taller list scrolls: rows are clipped to the box, a thin
@@ -37,6 +38,7 @@ public sealed class UixMenuPanel : IDisposable
     private UixTextTexture[] labels = Array.Empty<UixTextTexture>();
     private UixTextTexture[] shortcuts = Array.Empty<UixTextTexture>();
     private AnimatedValue<float>[] highlight = Array.Empty<AnimatedValue<float>>();
+    private AnimatedValue<float>[] press = Array.Empty<AnimatedValue<float>>();
     private AnimatedValue<float>[] switchProgress = Array.Empty<AnimatedValue<float>>();
     private float[] heights = Array.Empty<float>();
     private float[] tops = Array.Empty<float>();
@@ -66,6 +68,13 @@ public sealed class UixMenuPanel : IDisposable
 
     /// <summary>The highlighted row (hover / keyboard), -1 for none.</summary>
     public int ActiveIndex { get; set; } = -1;
+
+    /// <summary>
+    /// The row shown pressed (audit ST-01): the owner sets it while the pointer that pressed a selectable row is still over it
+    /// (<see cref="UixItemStates.PressTarget"/>), -1 for none. The row's <c>menu.item</c> wash darkens in place and its content
+    /// moves 1 px down; hit-testing (<see cref="IndexAt"/>) never moves.
+    /// </summary>
+    public int PressedIndex { get; set; } = -1;
 
     /// <summary>Unscaled width needed by the widest row, insets included.</summary>
     public float ContentWidth { get; private set; }
@@ -130,8 +139,10 @@ public sealed class UixMenuPanel : IDisposable
         labels = items.Select(_ => new UixTextTexture(capi)).ToArray();
         shortcuts = items.Select(_ => new UixTextTexture(capi)).ToArray();
         highlight = items.Select(_ => AnimatedValue.Float(0f)).ToArray();
+        press = items.Select(_ => AnimatedValue.Float(0f)).ToArray();
         switchProgress = checkedStates.Select(on => AnimatedValue.Float(on ? 1f : 0f)).ToArray();
         ActiveIndex = -1;
+        PressedIndex = -1;
         if (composed)
         {
             Compose(UixRuntime.Current?.Theme ?? UixDefaultTheme.Dark);
@@ -294,6 +305,9 @@ public sealed class UixMenuPanel : IDisposable
         float gap = UixMenuMetrics.ItemGap(theme) * unit;
         float iconSlot = UixMenuMetrics.IconSize * unit;
         float inset = UixMenuMetrics.Inset(theme) * unit;
+        UixStateStyles rowStyles = UixStyleRegistry.Resolve(UixSelectionStyles.MenuItemClass, theme);
+        UixStateStyles dangerStyles = UixStyleRegistry.Resolve(UixSelectionStyles.MenuItemDangerClass, theme);
+        float mutedDisabled = UixStyleRegistry.Resolve(UixFormStyles.LabelMutedClass, theme).Disabled.Opacity;
         for (int i = 0; i < items.Length; i++)
         {
             UixMenuItem item = items[i];
@@ -319,15 +333,20 @@ public sealed class UixMenuPanel : IDisposable
 
             highlight[i].AnimateTo(i == ActiveIndex && selectable[i] ? 1f : 0f, motion.Seconds(UixDuration.Fast), standard);
             highlight[i].Update(deltaTime);
+            press[i].AnimateTo(i == PressedIndex && selectable[i] ? 1f : 0f, motion.Seconds(UixDuration.Fast), standard);
+            press[i].Update(deltaTime);
 
+            // ST-01: menu.item(.danger): the highlight wash (hover / keyboard) darkens 20 % in place while pressed; only the content
+            // (lead, label, switch, check, shortcut) moves 1 px down, so the wash stays between its neighbours and the hit rows never move.
+            UixStateStyles styles = item.Danger ? dangerStyles : rowStyles;
             var row = new UixRect(rect.X + inset, top, rect.Width - 2f * inset, heights[i] * unit);
-            float rowOpacity = opacity * (item.Enabled ? 1f : UixSelectionStyles.DisabledOpacity);
+            float rowOpacity = opacity * (item.Enabled ? 1f : styles.Disabled.Opacity);
             float hl = highlight[i].Value;
-            if (hl > 0.001f)
+            float p = Math.Clamp(press[i].Value, 0f, 1f);
+            UixVisual look = UixItemStates.Blend(styles, hl, p);
+            if (hl > 0.001f || p > 0.001f)
             {
-                runtime.Shapes.Draw(
-                    UixShapeStyle.Solid(row, UixSelectionStyles.ItemHighlight(c, item.Danger).MultiplyAlpha(hl), theme.Radii.Sm * unit, animScale)
-                        with { Opacity = rowOpacity }, z);
+                runtime.Shapes.Draw(UixShapeStyle.Solid(row, look.FillFrom, look.Radius * unit, animScale) with { Opacity = rowOpacity }, z);
             }
             if (i == ActiveIndex && ringStrength > 0.001f)
             {
@@ -338,9 +357,9 @@ public sealed class UixMenuPanel : IDisposable
                     ringStrength * opacity, animScale), z);
             }
 
-            float cy = row.CenterY;
+            float cy = row.CenterY + UixPixel.RoundHalfUp(look.OffsetY * unit);
             float x = row.X + padX;
-            UixColor textColor = UixSelectionStyles.ItemText(c, item.Danger).MultiplyAlpha(rowOpacity);
+            UixColor textColor = look.TextColor.MultiplyAlpha(rowOpacity);
             if (HasLead(item))
             {
                 bool isCheck = !Listbox && item.Kind is UixMenuItemKind.Checkbox or UixMenuItemKind.Radio;
@@ -380,8 +399,10 @@ public sealed class UixMenuPanel : IDisposable
             }
             if (!shortcuts[i].IsEmpty)
             {
+                // CO-04 (STYLE-GUIDE 4.4): a disabled row's muted shortcut fades only to label.muted's Disabled opacity (.6).
+                float shortcutOpacity = item.Enabled ? rowOpacity : opacity * mutedDisabled;
                 shortcuts[i].RenderScaled(right - shortcuts[i].Width * animScale, cy - shortcuts[i].Height * animScale * 0.5f,
-                    c.TextMuted.MultiplyAlpha(rowOpacity), z, animScale);
+                    c.TextMuted.MultiplyAlpha(shortcutOpacity), z, animScale);
             }
         }
     }
@@ -415,6 +436,10 @@ public sealed class UixMenuPanel : IDisposable
         for (int i = 0; i < highlight.Length; i++)
         {
             highlight[i].SnapTo(i == ActiveIndex && IsSelectable(i) ? 1f : 0f);
+        }
+        for (int i = 0; i < press.Length; i++)
+        {
+            press[i].SnapTo(i == PressedIndex && IsSelectable(i) ? 1f : 0f);
         }
         for (int i = 0; i < switchProgress.Length && i < checkedStates.Length; i++)
         {

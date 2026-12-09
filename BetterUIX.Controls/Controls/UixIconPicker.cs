@@ -26,6 +26,7 @@ public class UixIconPicker : UixElement
     private readonly UixIcon[] icons;
     private readonly Dictionary<UixIcon, UixIconTexture> textures = new();
     private readonly Dictionary<UixIcon, AnimatedValue<float>> hover = new();
+    private readonly Dictionary<UixIcon, AnimatedValue<float>> press = new();
     private readonly Dictionary<UixIcon, AnimatedValue<float>> selectedness = new();
     private readonly UixTextTexture emptyText;
     private readonly UixTextTexture selectedName;
@@ -53,6 +54,7 @@ public class UixIconPicker : UixElement
         {
             textures[icon] = new UixIconTexture(capi);
             hover[icon] = AnimatedValue.Float(0f);
+            press[icon] = AnimatedValue.Float(0f);
             selectedness[icon] = AnimatedValue.Float(icon == selected ? 1f : 0f);
         }
         emptyText = new UixTextTexture(capi);
@@ -311,19 +313,25 @@ public class UixIconPicker : UixElement
 
         int hovered = Enabled && Interaction.IsHovered ? IndexAt(api.Input.MouseX, api.Input.MouseY) : -1;
         float radius = theme.Radii.Md * scale;
+        // ST-01: picker.cell: hover wash, pressed = that wash darkened 20 % in place with the icon 1 px down (IndexAt never moves).
+        UixStateStyles cellStyles = UixStyleRegistry.Resolve(UixDataStyles.PickerCellClass, theme);
         for (int i = 0; i < visible.Count; i++)
         {
             UixIcon icon = visible[i];
             AnimatedValue<float> h = hover[icon];
             AnimatedValue<float> s = selectedness[icon];
+            AnimatedValue<float> pr = press[icon];
             h.AnimateTo(i == hovered ? 1f : 0f, motion.Seconds(UixDuration.Fast), standard);
             h.Update(deltaTime);
+            pr.AnimateTo(UixItemStates.PressTarget(i, pressedIndex, hovered), motion.Seconds(UixDuration.Fast), standard);
+            pr.Update(deltaTime);
             s.AnimateTo(icon == selected ? 1f : 0f, motion.Seconds(UixDuration.Fast), standard);
             s.Update(deltaTime);
             UixRect r = CellRect(i, theme);
-            if (h.Value > 0.001f || s.Value > 0.001f)
+            float p = Math.Clamp(pr.Value, 0f, 1f);
+            if (h.Value > 0.001f || s.Value > 0.001f || p > 0.001f)
             {
-                UixColor fill = UixDataStyles.IconItemFill(c, h.Value, s.Value);
+                UixColor fill = UixDataStyles.PickerCellFill(cellStyles, c, h.Value, s.Value, p);
                 runtime.Shapes.Draw(new UixShapeStyle
                 {
                     Rect = UixPixel.Snap(r),
@@ -335,8 +343,8 @@ public class UixIconPicker : UixElement
                     Opacity = opacity,
                 }, ZDepth);
             }
-            textures[icon].RenderCentered(r.CenterX, r.CenterY,
-                UixDataStyles.IconItemColor(c, Math.Max(h.Value, s.Value)).MultiplyAlpha(opacity), ZDepth);
+            textures[icon].RenderCentered(r.CenterX, r.CenterY + UixPixel.RoundHalfUp(cellStyles.Active.OffsetY * p * scale),
+                UixDataStyles.PickerCellText(cellStyles, h.Value, s.Value, p).MultiplyAlpha(opacity), ZDepth);
         }
         if (visible.Count == 0 && !emptyText.IsEmpty)
         {

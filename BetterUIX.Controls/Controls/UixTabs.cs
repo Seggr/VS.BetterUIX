@@ -902,6 +902,11 @@ public class UixSegmented : UixElement
         int hovered = Enabled && IsPointerOver(mx, my) ? SegmentAt(mx, my) : -1;
         // tabs.segment (ST-01): text Normal -> Hover by the larger of hover and selection, the pressed wash and 1 px press offset.
         UixStateStyles styles = UixStyleRegistry.Resolve(UixNavigationStyles.SegmentClass, theme);
+        // CO-04 (STYLE-GUIDE 4.4): disabled, the track and thumb fade with the element (nav, .5) but the labels (muted text) only to
+        // tabs.segment's Disabled opacity (.6), rescaled from the element's fade so they animate with it.
+        float labelOpacity = Enabled
+            ? opacity
+            : UixFormStyles.DisabledMutedFade(opacity, ResolveStyles(theme).Disabled.Opacity, styles.Disabled.Opacity);
         for (int i = 0; i < items.Length; i++)
         {
             hover[i].AnimateTo(i == hovered ? 1f : 0f, motion.Seconds(UixDuration.Normal), standard);
@@ -919,7 +924,7 @@ public class UixSegmented : UixElement
             }
             float emphasis = Math.Clamp(Math.Max(hover[i].Value, checkedness[i].Value), 0f, 1f);
             UixColor color = UixColor.Lerp(UixColor.Lerp(styles.Normal.TextColor, styles.Hover.TextColor, emphasis), styles.Active.TextColor, p)
-                .MultiplyAlpha(opacity);
+                .MultiplyAlpha(labelOpacity);
             float dy = look.OffsetPx(s);
             labels[i].Render(seg.CenterX - labels[i].Width * 0.5f, seg.CenterY - labels[i].Height * 0.5f + dy, color, ZDepth);
         }

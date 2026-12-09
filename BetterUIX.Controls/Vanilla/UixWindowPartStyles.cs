@@ -8,7 +8,7 @@ namespace BetterUIX.Controls.Vanilla;
 /// <summary>
 /// Style classes of the small tier C window parts that used to be drawn from token x literal-alpha maths (audit CL-01 / CL-03,
 /// wave 3): machine gauges (<c>UixMachineGaugeElements</c>), the slot-grid resize grip (<c>SlotGridWindow</c>) and the
-/// disconnected dialog's signal bars (<c>UixSystemDialogs</c>). Defaults reproduce the previous looks exactly; draw code resolves
+/// disconnected dialog's signal bars (<c>UixSystemDialogs</c>); since audit ST-01 also the stats-drawer toggle tab. Defaults reproduce the previous looks exactly; draw code resolves
 /// the class so a playground Style export restyles it by name. Playground: the <c>views/interfaces.js</c> window mocks carry the
 /// classes (<c>.uix-iface-gauge__flame</c>, <c>__fill--fuel</c>, <c>.uix-iface-liquid</c>, <c>__line</c>, <c>.uix-iface-grip</c>,
 /// <c>.uix-iface-signal__bar</c>).
@@ -45,10 +45,17 @@ public static class UixWindowPartStyles
     /// <summary>Signal bar of the disconnected dialog (fill), lit (danger: the connection is lost).</summary>
     public const string SignalLitClass = "system.signal.lit";
 
+    /// <summary>
+    /// The character window's stats-drawer toggle tab (<c>UixDrawerToggle</c>, audit ST-01): fill, hairline border, chevron colour
+    /// (TextColor) per state; the pressed offset moves only the chevron (the tab stays on its host's edge).
+    /// </summary>
+    public const string DrawerToggleClass = "drawer.toggle";
+
     /// <summary>Every class of this file, in registration order.</summary>
     public static readonly string[] AllClasses =
     {
         FlameClass, FuelClass, LiquidClass, LiquidRimClass, LiquidLevelClass, LiquidEmptyClass, GripClass, SignalClass, SignalLitClass,
+        DrawerToggleClass,
     };
 
     /// <summary>Danger mixed into warning for a barely burning flame.</summary>
@@ -81,6 +88,7 @@ public static class UixWindowPartStyles
         UixStyleRegistry.Register(GripClass, Grip);
         UixStyleRegistry.Register(SignalClass, theme => Fill(theme.Colors.TextMuted.MultiplyAlpha(SignalOffAlpha)));
         UixStyleRegistry.Register(SignalLitClass, theme => Fill(theme.Colors.Danger));
+        UixStyleRegistry.Register(DrawerToggleClass, DrawerToggle);
     }
 
     /// <summary>Flame: Normal warning mixed <see cref="FlameLowDangerMix"/> toward danger, Active warning, Disabled muted at <see cref="FlameOutAlpha"/>.</summary>
@@ -121,6 +129,21 @@ public static class UixWindowPartStyles
         UixVisual rest = new UixVisual { Radius = theme.Radii.Full }.WithFill(theme.Colors.TextMuted.MultiplyAlpha(GripRestAlpha));
         UixVisual hot = rest.WithFill(theme.Colors.Text);
         return new UixStateStyles(rest, hot, hot, rest);
+    }
+
+    /// <summary>
+    /// Drawer toggle: the surface with a 1 px border and a muted chevron at rest, radius md (outer corners only, from the control);
+    /// hover the raised surface and the text colour; pressed that fill darkened 20 % with the chevron 1 px down
+    /// (<see cref="UixItemStates.Pressed"/>, elevation 0); disabled 50 %. The look <c>UixDrawerToggle</c> always drew, now a class.
+    /// </summary>
+    public static UixStateStyles DrawerToggle(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        UixColorTokens c = theme.Colors;
+        UixVisual normal = new UixVisual { Radius = theme.Radii.Md, TextColor = c.TextMuted, BorderColor = c.Border, BorderWidth = 1f }
+            .WithFill(c.Surface);
+        UixVisual hover = normal.WithFill(c.SurfaceRaised) with { TextColor = c.Text };
+        return new UixStateStyles(normal, hover, UixItemStates.Pressed(hover), normal with { Opacity = UixSelectionStyles.DisabledOpacity });
     }
 
     /// <summary>The flame icon colour at <paramref name="value"/> (0..1; 0 = out), resolved through <see cref="FlameClass"/>.</summary>

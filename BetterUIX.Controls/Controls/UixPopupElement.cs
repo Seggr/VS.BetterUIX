@@ -350,6 +350,10 @@ public abstract class UixPopupElement : UixElement, IUixPopupLayerHost
             UixPopups.Touch(this);
             TrackPointer();
         }
+        // ST-01: the pressed row shows its pressed look while the pointer that pressed it is still over it (hit-tested on the
+        // unanimated popup rect, like the release).
+        Panel.PressedIndex = open && Panel.IsSelectable(pressedRow)
+            && Panel.IndexAt(popupRect, api.Input.MouseX, api.Input.MouseY) == pressedRow ? pressedRow : -1;
         openness.Update(deltaTime);
         float p = Math.Clamp(openness.Value, 0f, 1f);
         if (p <= 0.001f)

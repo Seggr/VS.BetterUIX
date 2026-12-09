@@ -137,6 +137,29 @@ public static class UixSelectionStyles
     /// <summary>The static list menu box (.uix-menu--static).</summary>
     public static UixVisual StaticMenu(UixTheme theme) => RaisedSurface(theme, theme?.Radii.Md ?? 0f, StaticMenuElevation);
 
+    /// <summary>Style class of a menu / popup list row (<see cref="MenuItem"/>, <c>UixMenuPanel</c>), audit ST-01.</summary>
+    public const string MenuItemClass = "menu.item";
+
+    /// <summary>Style class of a danger menu row (<see cref="MenuItem"/> with danger), audit ST-01.</summary>
+    public const string MenuItemDangerClass = "menu.item.danger";
+
+    /// <summary>
+    /// <c>menu.item</c> / <c>menu.item.danger</c>, a row of a popup list, dropdown or menu (the look <c>UixMenuPanel</c> always drew,
+    /// now a class): no wash at rest; Hover (the pointer / keyboard highlight) <see cref="ItemHighlight"/>; pressed that wash darkened
+    /// 20 % with the content 1 px down (<see cref="UixItemStates.Pressed"/>; the wash stays in place); label <see cref="ItemText"/>;
+    /// radius sm; disabled rows fade to <see cref="DisabledOpacity"/> (label text, STYLE-GUIDE 4.4 OK; the muted shortcut fades only to
+    /// <c>label.muted</c>'s Disabled opacity).
+    /// </summary>
+    public static UixStateStyles MenuItem(UixTheme theme, bool danger)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        UixColorTokens c = theme.Colors;
+        UixColor wash = ItemHighlight(c, danger);
+        UixVisual normal = new UixVisual { Radius = theme.Radii.Sm, TextColor = ItemText(c, danger) }.WithFill(wash.WithAlpha(0f));
+        UixVisual hovered = normal.WithFill(wash);
+        return new UixStateStyles(normal, hovered, UixItemStates.Pressed(hovered), normal with { Opacity = DisabledOpacity });
+    }
+
     /// <summary>Row highlight (hover / keyboard active): raised surface; danger rows use danger at 18%.</summary>
     public static UixColor ItemHighlight(UixColorTokens c, bool danger)
     {

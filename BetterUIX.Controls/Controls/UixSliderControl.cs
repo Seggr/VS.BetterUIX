@@ -145,13 +145,19 @@ public class UixSliderControl : GuiElementSlider
         bool down = DownGetter!(this);
         bool over = OverGetter!(this);
         UixVisual thumb = UixStyleRegistry.Resolve(UixFormStyles.SliderClass, theme).Resolve(state);
+        // ST-01: pressed / dragged = the library slider's drag emphasis (thumb grown SliderDragScale about its centre, the halo around
+        // it), so the press differs from hover (halo only). Static while held (vanilla's state, not animated), so snapped. Hit-testing
+        // is vanilla's own and never changes.
+        UixRect thumbRect = enabled && down
+            ? UixPixel.Snap(UixPopupLayout.ScaleAbout(g.Thumb, g.Thumb.CenterX, g.Thumb.CenterY, UixFormMetrics.SliderDragScale))
+            : g.Thumb;
         if (enabled && (down || over))
         {
-            UixRect halo = UixPixel.Snap(g.Thumb).Inflate(UixPixel.RoundHalfUp(UixFormMetrics.SliderHaloWidth * unit));
+            UixRect halo = UixPixel.Snap(thumbRect).Inflate(UixPixel.RoundHalfUp(UixFormMetrics.SliderHaloWidth * unit));
             runtime.Shapes.Draw(UixShapeStyle.Solid(halo, UixFormStyles.SliderHalo(theme.Colors), halo.Width / 2f), ZDepth);
             thumb = thumb with { Elevation = Math.Max(thumb.Elevation, 2f) };
         }
-        runtime.Shapes.Draw(thumb.ToShapeStyle(g.Thumb, theme, gs), ZDepth);
+        runtime.Shapes.Draw(thumb.ToShapeStyle(thumbRect, theme, gs), ZDepth);
 
         if (down || over)
         {
