@@ -21,6 +21,12 @@ namespace BetterUIX.Vanilla;
 /// (vanilla's tick keeps updating it; themed font) and the buttons vanilla would show (<see cref="UixDeathScreenLayout"/>),
 /// calling vanilla's private <c>OnRespawn</c> / <c>OnDeleteWorld</c> / <c>OnLeaveWorld</c>. The buttons use their own keys:
 /// vanilla's <c>GetButton("respawnbtn")</c> casts to its text button type and simply finds nothing.
+/// <para>
+/// The card's width and offset are baked from the frame size and GUI scale at compose time, so the screen keeps the
+/// <see cref="UixRebuildKey"/> it was built with and recomposes when the window is resized or the GUI scale changes (audit SC-01,
+/// STYLE-GUIDE §9.3; the backdrop, which renders every frame while the screen is open, does the check). A recompose of the open
+/// screen continues the backdrop's fade instead of fading in again.
+/// </para>
 /// </summary>
 internal static class UixDeathScreen
 {
@@ -33,6 +39,7 @@ internal static class UixDeathScreen
     public const string RespawnKey = "betteruix-respawn";
     public const string DeleteWorldKey = "betteruix-deleteworld";
     public const string RageQuitKey = "betteruix-ragequit";
+    public const string BackdropElementKey = "betteruix-deadbackdrop";
 
     public static readonly MethodInfo? TargetMethod = AccessTools.DeclaredMethod(typeof(GuiDialogDead), "ComposeDialog", Type.EmptyTypes);
 
@@ -69,8 +76,9 @@ internal static class UixDeathScreen
         string title = kind == UixDeathTitleKind.LivesLeft
             ? Lang.Get(UixDeathScreenLayout.TitleLangKey(kind), livesLeft)
             : Lang.Get(UixDeathScreenLayout.TitleLangKey(kind));
-        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
-        float cardWidth = UixDeathScreenLayout.Width(capi.Render.FrameWidth / scale);
+        UixRebuildKey size = CurrentSize(capi);
+        float scale = size.Scale;
+        float cardWidth = UixDeathScreenLayout.Width(size.Width / scale);
         CairoFont titleFont = UixFonts.Create(theme.Typography, theme.Typography.Sizes.Lg, theme.Typography.HeadingWeight, theme.Colors.Text)
             .WithOrientation(EnumTextOrientation.Center);
         CairoFont countdownFont = UixMachineDialogs.BodyFont(theme, theme.Typography.Sizes.Sm, theme.Colors.TextMuted)
@@ -80,11 +88,18 @@ internal static class UixDeathScreen
         float countdownHeight = (float)Math.Ceiling(UixLabel.LineHeight(UixTextSize.Sm, null, theme));
         float buttonHeight = UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height;
         UixDeathScreenGeometry g = UixDeathScreenLayout.Compute(UixDeathScreenLayout.Actions(livesLeft, singleplayer), titleHeight, countdownHeight,
-            buttonHeight, capi.Render.FrameWidth, capi.Render.FrameHeight, scale);
+            buttonHeight, size.Width, size.Height, scale);
 
+        // A recompose of the open screen (resize, GUI scale, theme, respawn) continues the backdrop's fade instead of restarting it.
+        float backdropOpacity = dialog.IsOpened() && dialog.Composers[BackdropKey]?.GetElement(BackdropElementKey) is UixScreenBackdrop shown
+            ? shown.Opacity
+            : 0f;
         dialog.ClearComposers();
         GuiComposer backdrop = capi.Gui.CreateCompo(BackdropComposerKey, ElementBounds.Fill);
-        backdrop.AddInteractiveElement(new UixScreenBackdrop(capi, ElementBounds.Fill, backdrop));
+        backdrop.AddInteractiveElement(new UixScreenBackdrop(capi, ElementBounds.Fill, backdrop, backdropOpacity, size,
+            () => CurrentSize(capi),
+            () => capi.Event.EnqueueMainThreadTask(() => CoreWindowPatch.RecomposeAfterResize(dialog), "betteruix-deathscreen-resize")),
+            BackdropElementKey);
         dialog.Composers[BackdropKey] = backdrop.Compose();
 
         GuiComposer menu = UixMachineDialogs.CreateShellComposer(capi, MenuComposerKey,
@@ -124,7 +139,11 @@ internal static class UixDeathScreen
         }
     }
 
-    /// <summary>Recomposes the open death screen (theme change); keeps the countdown text vanilla last wrote.</summary>
+    /// <summary>The frame size (device px) and GUI scale the card layout is baked from (SC-01 rebuild key).</summary>
+    internal static UixRebuildKey CurrentSize(ICoreClientAPI capi)
+        => UixRebuildKey.Of(capi.Render.FrameWidth, capi.Render.FrameHeight, UixPixel.SafeScale(RuntimeEnv.GUIScale));
+
+    /// <summary>Recomposes the open death screen (theme change, resize, GUI scale); keeps the countdown text vanilla last wrote.</summary>
     public static void Recompose(GuiDialogDead dialog)
     {
         string countdown = UixMachineDialogs.TextOf(dialog.Composers[MenuKey], CountdownKey);
@@ -138,24 +157,45 @@ internal static class UixDeathScreen
 
 /// <summary>
 /// A full-screen backdrop in the theme's overlay colour (the death screen's replacement for vanilla's grey background),
-/// fading in over the theme's slow motion duration. Draws nothing without a <see cref="UixRuntime"/>.
+/// fading in over the theme's slow motion duration from <c>startOpacity</c>. Draws nothing without a <see cref="UixRuntime"/>.
+/// It renders every frame while its screen is open, so it also watches the screen's <see cref="UixRebuildKey"/>: the first frame
+/// whose current key no longer matches the one the screen was built with calls <c>onSizeChanged</c>, once (SC-01).
 /// </summary>
 internal sealed class UixScreenBackdrop : GuiElement
 {
-    private readonly AnimatedValue<float> opacity = AnimatedValue.Float(0f);
+    private readonly AnimatedValue<float> opacity;
     private readonly GuiComposer composer;
+    private readonly UixRebuildKey builtSize;
+    private readonly Func<UixRebuildKey>? currentSize;
+    private readonly Action? onSizeChanged;
     private bool started;
+    private bool sizeChangeRaised;
 
-    public UixScreenBackdrop(ICoreClientAPI capi, ElementBounds bounds, GuiComposer composer)
+    public UixScreenBackdrop(ICoreClientAPI capi, ElementBounds bounds, GuiComposer composer, float startOpacity = 0f,
+        UixRebuildKey builtSize = default, Func<UixRebuildKey>? currentSize = null, Action? onSizeChanged = null)
         : base(capi, bounds)
     {
         this.composer = composer ?? throw new ArgumentNullException(nameof(composer));
+        opacity = AnimatedValue.Float(Math.Clamp(startOpacity, 0f, 1f));
+        this.builtSize = builtSize;
+        this.currentSize = currentSize;
+        this.onSizeChanged = onSizeChanged;
     }
 
     public override bool Focusable => false;
 
+    /// <summary>The current fade opacity (0..1), carried into the backdrop of a recompose.</summary>
+    public float Opacity => Math.Clamp(opacity.Value, 0f, 1f);
+
     public override void RenderInteractiveElements(float deltaTime)
     {
+        if (!sizeChangeRaised && currentSize is not null && onSizeChanged is not null
+            && UixRebuildKey.NeedsRebuild(builtSize, currentSize()))
+        {
+            // Raised once: the recompose replaces this element with one built for the new size.
+            sizeChangeRaised = true;
+            onSizeChanged();
+        }
         if (UixRuntime.Current is not { } runtime)
         {
             return;
