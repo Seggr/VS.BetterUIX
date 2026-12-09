@@ -204,10 +204,12 @@ public sealed class UixColorPickerLayout
 {
     private readonly float[] swatchX;
     private readonly float[] swatchY;
+    private readonly float partGap;
 
     private UixColorPickerLayout(float width, float gap, float inputHeight, int swatchCount)
     {
         Width = width;
+        partGap = gap;
         float y = 0f;
         Area = new UixLayoutRect(0f, y, width, UixDataMetrics.PickerAreaHeight);
         y += Area.Height + gap;
@@ -264,6 +266,24 @@ public sealed class UixColorPickerLayout
     public UixLayoutRect Swatch(int index) => new(swatchX[index], swatchY[index], UixDataMetrics.SwatchSize, UixDataMetrics.SwatchSize);
 
     /// <summary>
+    /// The swatch's hit rect (ST-03, D27: the 22 swatch is exempt only as a drawn part): the swatch grown by half the
+    /// <see cref="UixDataMetrics.SwatchGap"/> (3) on every side, so neighbours meet in the middle of the gap and never overlap; at
+    /// the picker's edges it stays inside the picker (never past 0, <see cref="Width"/> or <see cref="Height"/>), and the first row
+    /// grows up by at most half the part gap, clear of the hex input above. Each hit is at least 25 x 25 (22 + one inner side)
+    /// whenever the picker is wide enough for a swatch plus the slop. Hover and click both use it (<see cref="HitTest"/>).
+    /// </summary>
+    public UixLayoutRect SwatchHit(int index)
+    {
+        UixLayoutRect r = Swatch(index);
+        float slop = UixDataMetrics.SwatchGap * 0.5f;
+        float top = r.Y - (index < SwatchesPerRow ? Math.Min(slop, partGap * 0.5f) : slop);
+        float left = Math.Max(0f, r.X - slop);
+        float right = Math.Max(r.Right, Math.Min(Width, r.Right + slop));
+        float bottom = Math.Max(r.Bottom, Math.Min(Height, r.Bottom + slop));
+        return new UixLayoutRect(left, top, right - left, bottom - top);
+    }
+
+    /// <summary>
     /// Lays the picker out at <paramref name="width"/> with <paramref name="gap"/> between the parts (spacing
     /// step 3), an input of <paramref name="inputHeight"/> and <paramref name="swatchCount"/> swatches that
     /// wrap (22px, 6px apart).
@@ -288,7 +308,7 @@ public sealed class UixColorPickerLayout
         }
         for (int i = 0; i < swatchX.Length; i++)
         {
-            if (Swatch(i).Contains(x, y))
+            if (SwatchHit(i).Contains(x, y))
             {
                 return (UixColorPickerPart.Swatches, i);
             }

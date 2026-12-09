@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Rendering;
 
 namespace BetterUIX.Controls.Vanilla;
@@ -442,6 +443,32 @@ public static class UixModRowLayout
     {
         double w = Math.Min(column.Width, Math.Ceiling(Math.Max(0, textWidth) + 2 * VersionPadX + (picker ? VersionChevronColumn : 0)));
         return R(column.Right - w, column.Y, w, column.Height);
+    }
+
+    /// <summary>
+    /// The version picker's hit rect (cell-local, unscaled; ST-03, D27): the 22-tall <paramref name="trigger"/> grown evenly to at
+    /// least <see cref="UixCloseButtonStyles.MinHit"/> 24 on each axis (<see cref="UixCloseButtonStyles.HitRect"/> at scale 1), never
+    /// smaller than drawn, and kept within half a <see cref="ColumnGap"/> of its <paramref name="column"/> (slid inward rather than
+    /// cut when a narrow right-aligned trigger would cross that line) so it never reaches the "more" button or the switch column
+    /// (vanilla's on/off zone). The trigger lies inside the column (<see cref="VersionTrigger"/>). The hover ring and the click
+    /// both test it; BetterMods' picker
+    /// still anchors on the drawn trigger.
+    /// </summary>
+    public static UixRect VersionHit(UixRect trigger, UixRect column)
+    {
+        if (trigger.Width <= 0f || trigger.Height <= 0f)
+        {
+            return trigger;
+        }
+        UixRect hit = UixCloseButtonStyles.HitRect(trigger, 1f);
+        float half = (float)(ColumnGap / 2);
+        float minX = column.X - half;
+        float maxX = column.Right + half;
+        // A narrow right-aligned trigger would grow past maxX: slide the hit left instead of cutting it below 24.
+        float x = Math.Clamp(hit.X, minX, Math.Max(minX, maxX - hit.Width));
+        float left = Math.Min(x, trigger.X);
+        float right = Math.Max(Math.Min(x + hit.Width, maxX), trigger.Right);
+        return new UixRect(left, hit.Y, right - left, hit.Height);
     }
 
     /// <summary>A badge's width for a label <paramref name="textWidth"/> wide.</summary>

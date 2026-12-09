@@ -615,6 +615,8 @@ public class UixColorPickerLayoutTests
     [InlineData(230f, 290f, UixColorPickerPart.Swatches, 8)]
     [InlineData(1f, 301f, UixColorPickerPart.Swatches, 9)]
     [InlineData(150f, 310f, UixColorPickerPart.Swatches, 14)]
+    [InlineData(23f, 275f, UixColorPickerPart.Swatches, 0)]  // gap between swatches 0 and 1: swatch 0's half (ST-03 slop)
+    [InlineData(5f, 296f, UixColorPickerPart.Swatches, 0)]   // gap between swatch rows: row 0's half (ST-03 slop)
     public void HitTest_Parts(float x, float y, UixColorPickerPart part, int swatch)
     {
         Assert.Equal((part, swatch), Default().HitTest(x, y));
@@ -628,8 +630,6 @@ public class UixColorPickerLayoutTests
     [InlineData(10f, 240f)]   // preview (not a hit part)
     [InlineData(100f, 240f)]  // hex input (not a hit part)
     [InlineData(10f, 266f)]   // gap above swatches
-    [InlineData(23f, 275f)]   // gap between swatches 0 and 1
-    [InlineData(5f, 296f)]    // gap between swatch rows
     [InlineData(170f, 305f)]  // where a 16th swatch would be
     [InlineData(260f, 10f)]   // right of area
     [InlineData(-1f, 10f)]
@@ -638,6 +638,95 @@ public class UixColorPickerLayoutTests
     public void HitTest_GapsAndNonInteractive_AreNull(float x, float y)
     {
         Assert.Null(Default().HitTest(x, y));
+    }
+
+    // ---------- SwatchHit (ST-03 / D27: half-gap slop, clipped to the picker) ----------
+
+    [Theory]
+    [InlineData(0, 0f, 269f, 25f, 28f)]    // left edge clipped at 0, grows up 3 and down to mid-gap
+    [InlineData(1, 25f, 269f, 28f, 28f)]   // inner swatch: 22 + 3 on every side
+    [InlineData(8, 221f, 269f, 28f, 28f)]  // last in row: 249 is inside the 260 picker
+    [InlineData(9, 0f, 297f, 25f, 25f)]    // second row: bottom clipped at the picker's 322
+    [InlineData(14, 137f, 297f, 28f, 25f)]
+    public void SwatchHit_DefaultLayout(int index, float x, float y, float w, float h)
+    {
+        Assert.Equal(new UixLayoutRect(x, y, w, h), Default().SwatchHit(index));
+    }
+
+    [Fact]
+    public void SwatchHit_SingleSwatch_ClippedToPickerBottom()
+    {
+        Assert.Equal(new UixLayoutRect(0f, 269f, 25f, 25f), Default(1).SwatchHit(0));
+    }
+
+    [Fact]
+    public void SwatchHit_NarrowPicker_ClippedToPickerRight()
+    {
+        UixColorPickerLayout l = UixColorPickerLayout.Create(50f, 12f, 28f, 2);
+        Assert.Equal(2, l.SwatchesPerRow);
+        Assert.Equal(new UixLayoutRect(25f, 269f, 25f, 25f), l.SwatchHit(1));
+    }
+
+    [Fact]
+    public void SwatchHit_NeighboursMeetMidGap()
+    {
+        UixColorPickerLayout l = Default();
+        Assert.Equal(25f, l.SwatchHit(0).Right);
+        Assert.Equal(l.SwatchHit(0).Right, l.SwatchHit(1).X);
+        Assert.Equal(297f, l.SwatchHit(0).Bottom);
+        Assert.Equal(l.SwatchHit(0).Bottom, l.SwatchHit(9).Y);
+    }
+
+    [Theory]
+    [InlineData(24.9f, 275f, 0)]
+    [InlineData(25f, 275f, 1)]
+    [InlineData(5f, 296.9f, 0)]
+    [InlineData(5f, 297f, 9)]
+    [InlineData(5f, 269f, 0)]
+    [InlineData(164.9f, 305f, 14)]
+    public void HitTest_SwatchSlopBoundaries_Hit(float x, float y, int swatch)
+    {
+        Assert.Equal((UixColorPickerPart.Swatches, swatch), Default().HitTest(x, y));
+    }
+
+    [Theory]
+    [InlineData(5f, 268.9f)]  // above the first row's 3 slop
+    [InlineData(165f, 305f)]  // right of the last swatch's slop (right edge exclusive)
+    [InlineData(-0.1f, 275f)] // left of the picker
+    public void HitTest_SwatchSlopBoundaries_Miss(float x, float y)
+    {
+        Assert.Null(Default().HitTest(x, y));
+    }
+
+    [Theory]
+    [InlineData(260f, 12f, 28f, 15)]
+    [InlineData(260f, 12f, 28f, 1)]
+    [InlineData(260f, 12f, 28f, 9)]
+    [InlineData(260f, 12f, 28f, 30)]
+    [InlineData(50f, 12f, 28f, 2)]
+    [InlineData(50f, 12f, 28f, 5)]
+    [InlineData(22f, 12f, 28f, 3)]
+    [InlineData(200f, 4f, 28f, 12)]
+    [InlineData(200f, 0f, 28f, 12)]
+    [InlineData(311f, 6f, 40f, 17)]
+    public void SwatchHit_NeverOverlapsAndStaysInsidePicker(float width, float gap, float input, int count)
+    {
+        UixColorPickerLayout l = UixColorPickerLayout.Create(width, gap, input, count);
+        var picker = new UixLayoutRect(0f, 0f, l.Width, l.Height);
+        for (int i = 0; i < l.SwatchCount; i++)
+        {
+            UixLayoutRect a = l.SwatchHit(i);
+            UixLayoutRect s = l.Swatch(i);
+            Assert.True(a.X >= 0f && a.Right <= picker.Right + 1e-3f && a.Bottom <= picker.Bottom + 1e-3f, $"hit {i} {a} leaves picker {picker}");
+            Assert.True(a.Y >= l.Hex.Bottom - 1e-3f, $"hit {i} {a} reaches the input row (bottom {l.Hex.Bottom})");
+            Assert.True(a.X <= s.X && a.Y <= s.Y && a.Right >= s.Right && a.Bottom >= s.Bottom, $"hit {i} {a} smaller than drawn {s}");
+            for (int j = i + 1; j < l.SwatchCount; j++)
+            {
+                UixLayoutRect b = l.SwatchHit(j);
+                bool overlap = a.X < b.Right && b.X < a.Right && a.Y < b.Bottom && b.Y < a.Bottom;
+                Assert.False(overlap, $"hits {i} {a} and {j} {b} overlap");
+            }
+        }
     }
 
     [Fact]

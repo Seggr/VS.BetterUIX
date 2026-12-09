@@ -270,7 +270,8 @@ internal static partial class ModsCardPatch
         ElementBounds b = cell.Bounds;
         ICoreClientAPI api = elementApi!(cell);
         UixMotion motion = theme.Motion;
-        bool hot = Over(cell, paint.VersionRect, api) && !ModManagerLayout.MenuCoversRows;
+        // ST-03: hover tests the same >= 24 hit as the click (OnRowLeft); the ring stays on the drawn trigger.
+        bool hot = Over(cell, UixModRowLayout.VersionHit(paint.VersionRect, parts.Version), api) && !ModManagerLayout.MenuCoversRows;
         paint.VersionHover.AnimateTo(hot ? 1f : 0f, motion.Seconds(UixDuration.Fast), UixEasing.Resolve(motion.EasingStandard));
         paint.VersionHover.Update(dt);
         float t = Math.Clamp(paint.VersionHover.Value, 0f, 1f);
@@ -315,7 +316,7 @@ internal static partial class ModsCardPatch
                 ModManagerLayout.OpenRowMenu(Scaled(parts.Menu, (int)cell.Bounds.absX, (int)cell.Bounds.absY, s), paint.Menu);
                 return;
             }
-            if (paint.Picker && Over(cell, paint.VersionRect, api) && ModsScreenState.Screen is { } screen)
+            if (paint.Picker && Over(cell, UixModRowLayout.VersionHit(paint.VersionRect, parts.Version), api) && ModsScreenState.Screen is { } screen)
             {
                 bridge.OpenVersionMenu(screen, cell);
             }
