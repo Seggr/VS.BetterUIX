@@ -5,6 +5,7 @@ using System.Reflection;
 using BetterUIX.Controls.Theme;
 using BetterUIX.Controls.Vanilla;
 using BetterUIX.Vanilla.MainMenu.LoadingScreens;
+using BetterUIX.Vanilla.MainMenu.LoginScreens;
 using BetterUIX.Vanilla.MainMenu.ModsScreen;
 using BetterUIX.Vanilla.MainMenu.SettingsScreen;
 using BetterUIX.Vanilla.MainMenu.WorldsWindow;
@@ -31,7 +32,7 @@ namespace BetterUIX.Vanilla.MainMenu;
 /// with one Worlds button only when the tab strip is in place, else Singleplayer + Multiplayer, the scrolling credits read by
 /// <see cref="MainMenuCredits"/> without a patch, the account footer), Escape navigation (<see cref="MainMenuEscapePatch"/>) and the
 /// vanilla "2" key fix (<see cref="MainMenuKeyPressPatch"/>). Then the round-2 FEATURES (<see cref="Features"/>: Worlds window, Settings
-/// screen, BetterMods Mods screen restyle, world loading screens restyle), each behind its own <see cref="UixVanillaUiConfig"/> key and applied through the same
+/// screen, BetterMods Mods screen restyle, world loading screens restyle, login and update screens), each behind its own <see cref="UixVanillaUiConfig"/> key and applied through the same
 /// <see cref="VanillaUiPatching.TryPatch"/>. <see cref="Activate"/> is idempotent (lock + flag; Harmony does not de-duplicate) and
 /// re-applies when another mod removed the patches; <see cref="Deactivate"/> removes exactly the patch entries (original + patch
 /// method) these apply steps added, never the in-game host's patches of the same id (<see cref="VanillaUiPatching.Unpatch"/>).
@@ -75,6 +76,8 @@ internal static class MainMenuHost
         // Vanilla's message screen (GuiScreenMessage) as a themed card on top of the home layer.
         new(MainMenuMessageFeature.Name, UixVanillaUiConfigJson.ReplaceMainMenuMessageKey, c => c.ReplaceMainMenuMessage,
             MainMenuMessageFeature.Apply, MainMenuMessageFeature.Reset),
+        new(LoginScreensFeature.Name, UixVanillaUiConfigJson.ReplaceMainMenuLoginUpdateKey, c => c.ReplaceMainMenuLoginUpdate,
+            LoginScreensFeature.Apply, LoginScreensFeature.Reset),
         // Developer mode's loading dialog; shares the loading screens' rebuild and failure switch, not their key.
         new(DevLogScreenFeature.Name, UixVanillaUiConfigJson.RestyleMainMenuDevLogKey, c => c.RestyleMainMenuDevLog,
             DevLogScreenFeature.Apply, DevLogScreenFeature.Reset),
