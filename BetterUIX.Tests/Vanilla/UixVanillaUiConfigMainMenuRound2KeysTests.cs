@@ -59,18 +59,17 @@ public class UixVanillaUiConfigMainMenuRound2KeysTests
         IReadOnlyList<string> keys = UixVanillaUiConfigJson.Keys;
         // RestylePauseMenu (in-game pause menu), then CustomizePlaystyleAsDialog, then ShowMovieCredits, then ReplaceMainMenuWorldEdit
         // (audit CF-01), then QuickReturnHome and ShowHomeLayerBehindScreens (main menu continuity, 2026-12-08) are appended after the
-        // round 2 keys, then ReplaceMainMenuMessage (main-menu message screen, run 2).
-        Assert.Equal(Round2Keys, new[] { keys[^11], keys[^10], keys[^9], keys[^8] });
-        Assert.Equal("ReplaceMainMenu", keys[^12]);
-        Assert.Equal("RestyleLoadingScreens", keys[^8]);
-        Assert.Equal("RestylePauseMenu", keys[^7]);
-        Assert.Equal("CustomizePlaystyleAsDialog", keys[^6]);
-        Assert.Equal("ShowMovieCredits", keys[^5]);
-        Assert.Equal("ReplaceMainMenuWorldEdit", keys[^4]);
-        Assert.Equal("QuickReturnHome", keys[^3]);
-        Assert.Equal("ShowHomeLayerBehindScreens", keys[^2]);
-        Assert.Equal("ReplaceMainMenuMessage", keys[^1]);
-        Assert.Equal(40, keys.Count);
+        // round 2 keys, then the main-menu run 2 keys (ReplaceMainMenuConfirm, ReplaceMainMenuMessage, ReplaceMainMenuModDownloads,
+        // ReplaceMainMenuLoginUpdate, ReplaceMainMenuServerDashboard, RestyleMainMenuDevLog). Merge-stable: the chain from
+        // ReplaceMainMenu in order (neighbours, not distances from the end).
+        string[] chain = new[] { "ReplaceMainMenu" }.Concat(Round2Keys).Concat(new[]
+        {
+            "RestylePauseMenu", "CustomizePlaystyleAsDialog", "ShowMovieCredits", "ReplaceMainMenuWorldEdit", "QuickReturnHome",
+            "ShowHomeLayerBehindScreens", "ReplaceMainMenuConfirm", "ReplaceMainMenuMessage", "ReplaceMainMenuModDownloads",
+            "ReplaceMainMenuLoginUpdate", "ReplaceMainMenuServerDashboard", "RestyleMainMenuDevLog",
+        }).ToArray();
+        Assert.Equal(chain, keys.SkipWhile(k => k != "ReplaceMainMenu").Take(chain.Length));
+        Assert.Equal(45, keys.Count);
         foreach (string key in Round2Keys)
         {
             Assert.DoesNotContain(key, UixVanillaUiConfigJson.RestyleKeys);

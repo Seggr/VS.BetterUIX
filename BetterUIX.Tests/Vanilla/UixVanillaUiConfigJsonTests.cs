@@ -49,7 +49,12 @@ public class UixVanillaUiConfigJsonTests
         ReplaceMainMenuWorldEdit = false,
         QuickReturnHome = false,
         ShowHomeLayerBehindScreens = false,
+        ReplaceMainMenuConfirm = false,
         ReplaceMainMenuMessage = false,
+        ReplaceMainMenuModDownloads = false,
+        ReplaceMainMenuLoginUpdate = false,
+        ReplaceMainMenuServerDashboard = false,
+        RestyleMainMenuDevLog = false,
     };
 
     private const string AllFalseJson = """
@@ -93,7 +98,12 @@ public class UixVanillaUiConfigJsonTests
           "ReplaceMainMenuWorldEdit": false,
           "QuickReturnHome": false,
           "ShowHomeLayerBehindScreens": false,
-          "ReplaceMainMenuMessage": false
+          "ReplaceMainMenuConfirm": false,
+          "ReplaceMainMenuMessage": false,
+          "ReplaceMainMenuModDownloads": false,
+          "ReplaceMainMenuLoginUpdate": false,
+          "ReplaceMainMenuServerDashboard": false,
+          "RestyleMainMenuDevLog": false
         }
         """;
 
@@ -257,7 +267,8 @@ public class UixVanillaUiConfigJsonTests
                 "ReplaceJsonDialogs", "ShowNutritionBar", "MergeEnvironmentPanel", "ReplaceMainMenu", "ReplaceMainMenuWorlds",
                 "ReplaceMainMenuSettings", "RestyleBetterModsScreen", "RestyleLoadingScreens", "RestylePauseMenu",
                 "CustomizePlaystyleAsDialog", "ShowMovieCredits", "ReplaceMainMenuWorldEdit", "QuickReturnHome",
-                "ShowHomeLayerBehindScreens", "ReplaceMainMenuMessage" },
+                "ShowHomeLayerBehindScreens", "ReplaceMainMenuConfirm", "ReplaceMainMenuMessage", "ReplaceMainMenuModDownloads",
+                "ReplaceMainMenuLoginUpdate", "ReplaceMainMenuServerDashboard", "RestyleMainMenuDevLog" },
             UixVanillaUiConfigJson.Keys);
         Assert.Equal("ReplaceContainerDialog", UixVanillaUiConfigJson.ReplaceContainerDialogKey);
         Assert.Equal("ReplaceHotbar", UixVanillaUiConfigJson.ReplaceHotbarKey);
@@ -400,7 +411,12 @@ public class UixVanillaUiConfigJsonTests
               "ReplaceMainMenuWorldEdit": false, // world edit screens (audit CF-01)
               "QuickReturnHome": false, // main menu continuity
               "ShowHomeLayerBehindScreens": false,
+              "ReplaceMainMenuConfirm": false, // main-menu confirmation (run 2 m1)
               "ReplaceMainMenuMessage": false, // main menu message screen
+              "ReplaceMainMenuModDownloads": false, // mod download screen (main menu run 2)
+              "ReplaceMainMenuLoginUpdate": false, // login / update screens (run 2 item m4)
+              "ReplaceMainMenuServerDashboard": false, // Vintagehosting server dashboard
+              "RestyleMainMenuDevLog": false, // developer log screen
             }
             """;
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
@@ -453,7 +469,12 @@ public class UixVanillaUiConfigJsonTests
               "replaceMAINMENUworldEDIT": false,
               "quickRETURNhome": false,
               "SHOWHOMElayerBEHINDscreens": false,
-              "replaceMAINMENUmessage": false
+              "replaceMAINmenuCONFIRM": false,
+              "replaceMAINMENUmessage": false,
+              "replaceMAINMENUmodDOWNLOADS": false,
+              "replaceMAINMENUloginUPDATE": false,
+              "replaceMAINmenuSERVERdashboard": false,
+              "restyleMAINmenuDEVlog": false
             }
             """;
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
@@ -564,13 +585,19 @@ public class UixVanillaUiConfigJsonTests
               "ReplaceMainMenuWorldEdit": "edit",
               "QuickReturnHome": "quick",
               "ShowHomeLayerBehindScreens": "behind",
-              "ReplaceMainMenuMessage": "note"
+              "ReplaceMainMenuConfirm": "ask",
+              "ReplaceMainMenuMessage": "note",
+              "ReplaceMainMenuModDownloads": "download",
+              "ReplaceMainMenuLoginUpdate": "login",
+              "ReplaceMainMenuServerDashboard": "host",
+              "RestyleMainMenuDevLog": "devlog"
             }
             """;
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
         Assert.Equal(UixVanillaUiConfig.Default, r.Config);
         Assert.False(r.NeedsRewrite);
-        Assert.Equal(40, r.Warnings.Count);
+        Assert.Equal(45, r.Warnings.Count);
+        Assert.Equal(UixVanillaUiConfigJson.Keys.Count, r.Warnings.Count);
         foreach (string key in UixVanillaUiConfigJson.Keys)
         {
             Assert.Contains(r.Warnings, w => w.Contains(key));
@@ -921,7 +948,8 @@ public class UixVanillaUiConfigJsonTests
         {
             "RestyleScrollbars", "RestyleSlotTints", "RestyleInsets", "RestyleSwitches", "RestyleDialogBackgrounds", "RestyleGameOverlays",
             "RestyleStatbars", "RestyleItemTooltips", "RestyleKeyHints", "HideVanillaFocusOverlay", "RestyleBlockInfoHud",
-            "RestyleTutorialHud",
+            "RestyleTutorialHud", "RestyleBossBarLabel", "RestyleDevToolDialogs", "RestyleTextButtons", "RestyleSliders",
+            "RestyleDropDowns", "RestyleToggleButtons", "RestyleTextInputs",
         };
 
     private static readonly UixVanillaUiConfig RestyleOff = new()
@@ -938,6 +966,13 @@ public class UixVanillaUiConfigJsonTests
         HideVanillaFocusOverlay = false,
         RestyleBlockInfoHud = false,
         RestyleTutorialHud = false,
+        RestyleBossBarLabel = false,
+        RestyleDevToolDialogs = false,
+        RestyleTextButtons = false,
+        RestyleSliders = false,
+        RestyleDropDowns = false,
+        RestyleToggleButtons = false,
+        RestyleTextInputs = false,
     };
 
     /// <summary>
@@ -979,6 +1014,13 @@ public class UixVanillaUiConfigJsonTests
         "HideVanillaFocusOverlay" => c with { HideVanillaFocusOverlay = value },
         "RestyleBlockInfoHud" => c with { RestyleBlockInfoHud = value },
         "RestyleTutorialHud" => c with { RestyleTutorialHud = value },
+        "RestyleBossBarLabel" => c with { RestyleBossBarLabel = value },
+        "RestyleDevToolDialogs" => c with { RestyleDevToolDialogs = value },
+        "RestyleTextButtons" => c with { RestyleTextButtons = value },
+        "RestyleSliders" => c with { RestyleSliders = value },
+        "RestyleDropDowns" => c with { RestyleDropDowns = value },
+        "RestyleToggleButtons" => c with { RestyleToggleButtons = value },
+        "RestyleTextInputs" => c with { RestyleTextInputs = value },
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, null),
     };
 
@@ -1259,7 +1301,8 @@ public class UixVanillaUiConfigJsonTests
             "ReplaceJsonDialogs", "ShowNutritionBar", "MergeEnvironmentPanel", "ReplaceMainMenu",
             "ReplaceMainMenuWorlds", "ReplaceMainMenuSettings", "RestyleBetterModsScreen", "RestyleLoadingScreens",
             "RestylePauseMenu", "CustomizePlaystyleAsDialog", "ShowMovieCredits", "ReplaceMainMenuWorldEdit",
-            "QuickReturnHome", "ShowHomeLayerBehindScreens", "ReplaceMainMenuMessage",
+            "QuickReturnHome", "ShowHomeLayerBehindScreens", "ReplaceMainMenuConfirm", "ReplaceMainMenuMessage",
+            "ReplaceMainMenuModDownloads", "ReplaceMainMenuLoginUpdate", "ReplaceMainMenuServerDashboard", "RestyleMainMenuDevLog",
         };
 
     public static IEnumerable<object[]> CoreWindowKeyNames() => CoreWindowNames.Select(k => new object[] { k });
@@ -1298,7 +1341,12 @@ public class UixVanillaUiConfigJsonTests
         "ReplaceMainMenuWorldEdit" => c with { ReplaceMainMenuWorldEdit = value },
         "QuickReturnHome" => c with { QuickReturnHome = value },
         "ShowHomeLayerBehindScreens" => c with { ShowHomeLayerBehindScreens = value },
+        "ReplaceMainMenuConfirm" => c with { ReplaceMainMenuConfirm = value },
         "ReplaceMainMenuMessage" => c with { ReplaceMainMenuMessage = value },
+        "ReplaceMainMenuModDownloads" => c with { ReplaceMainMenuModDownloads = value },
+        "ReplaceMainMenuLoginUpdate" => c with { ReplaceMainMenuLoginUpdate = value },
+        "ReplaceMainMenuServerDashboard" => c with { ReplaceMainMenuServerDashboard = value },
+        "RestyleMainMenuDevLog" => c with { RestyleMainMenuDevLog = value },
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, null),
     };
 
@@ -1375,7 +1423,9 @@ public class UixVanillaUiConfigJsonTests
                 MergeEnvironmentPanel = true, ReplaceMainMenu = true, ReplaceMainMenuWorlds = true, ReplaceMainMenuSettings = true,
                 RestyleBetterModsScreen = true, RestyleLoadingScreens = true, RestylePauseMenu = true,
                 CustomizePlaystyleAsDialog = true, ShowMovieCredits = true, ReplaceMainMenuWorldEdit = true, QuickReturnHome = true,
-                ShowHomeLayerBehindScreens = true, ReplaceMainMenuMessage = true },
+                ShowHomeLayerBehindScreens = true, ReplaceMainMenuConfirm = true, ReplaceMainMenuMessage = true,
+                ReplaceMainMenuModDownloads = true, ReplaceMainMenuLoginUpdate = true, ReplaceMainMenuServerDashboard = true,
+                RestyleMainMenuDevLog = true },
             r.Config);
         Assert.True(r.NeedsRewrite);
         Assert.Empty(r.Warnings);
@@ -1669,6 +1719,132 @@ public class UixVanillaUiConfigJsonTests
         Assert.True(r.MissingRestyleKeys);
         Assert.False(r.NeedsRewrite);
         Assert.False(r.MissingHudKeys);
+        Assert.Empty(r.Warnings);
+    }
+
+    // ---------- RestyleBossBarLabel (TODO-0140) ----------
+
+    [Fact]
+    public void RestyleBossBarLabel_DefaultTrue_KeyFollowsPredecessorInAppendOrder()
+    {
+        Assert.True(UixVanillaUiConfig.Default.RestyleBossBarLabel);
+        Assert.True(new UixVanillaUiConfig().RestyleBossBarLabel);
+        Assert.Equal(nameof(UixVanillaUiConfig.RestyleBossBarLabel), UixVanillaUiConfigJson.RestyleBossBarLabelKey);
+        Assert.Equal("RestyleBossBarLabel", UixVanillaUiConfigJson.RestyleBossBarLabelKey);
+        UixVanillaUiConfigHudKeysTests.AssertRestyleKeyFollowsPredecessor("RestyleBossBarLabel");
+        Assert.Equal(1, UixVanillaUiConfigJson.RestyleKeys.Count(k => k == "RestyleBossBarLabel"));
+    }
+
+    [Fact]
+    public void RestyleBossBarLabel_NotInReplaceOrHudKeys()
+    {
+        Assert.DoesNotContain("RestyleBossBarLabel", UixVanillaUiConfigJson.Keys, StringComparer.OrdinalIgnoreCase);
+        Assert.DoesNotContain("RestyleBossBarLabel", UixVanillaUiConfigJson.HudKeys, StringComparer.OrdinalIgnoreCase);
+        Assert.True(UixVanillaUiConfigJson.IsKnownKey("restylebossbarlabel"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RestyleBossBarLabel_SerializeParse_RoundTrips(bool value)
+    {
+        UixVanillaUiConfig config = UixVanillaUiConfig.Default with { RestyleBossBarLabel = value };
+        string text = UixVanillaUiConfigJson.Serialize(config);
+        Assert.Contains($"\"RestyleBossBarLabel\": {(value ? "true" : "false")}", text);
+        Assert.True(text.IndexOf("\"HideVanillaFocusOverlay\"", StringComparison.Ordinal)
+            < text.IndexOf("\"RestyleBossBarLabel\"", StringComparison.Ordinal), text);
+        Assert.True(text.IndexOf("\"RestyleBossBarLabel\"", StringComparison.Ordinal)
+            < text.IndexOf("\"ReplaceIngameError\"", StringComparison.Ordinal), text);
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(text);
+        Assert.Equal(value, r.Config.RestyleBossBarLabel);
+        Assert.Equal(config, r.Config);
+        Assert.False(r.NeedsRewrite);
+        Assert.False(r.MissingRestyleKeys);
+        Assert.False(r.MissingHudKeys);
+        Assert.Empty(r.Warnings);
+    }
+
+    [Fact]
+    public void RestyleBossBarLabel_InEqualityAndHash()
+    {
+        UixVanillaUiConfig off = UixVanillaUiConfig.Default with { RestyleBossBarLabel = false };
+        Assert.NotEqual(UixVanillaUiConfig.Default, off);
+        Assert.NotEqual(UixVanillaUiConfig.Default.GetHashCode(), off.GetHashCode());
+        UixVanillaUiConfig offAgain = new UixVanillaUiConfig { RestyleBossBarLabel = false };
+        Assert.Equal(off, offAgain);
+        Assert.Equal(off.GetHashCode(), offAgain.GetHashCode());
+        Assert.NotEqual(off, UixVanillaUiConfig.Default with { HideVanillaFocusOverlay = false });
+    }
+
+    [Fact]
+    public void RestyleBossBarLabel_MissingKey_DefaultsTrue_SetsMissingRestyleKeysOnly()
+    {
+        string text = UixVanillaUiConfigJson.Serialize(UixVanillaUiConfig.Default with { RestyleBossBarLabel = false });
+        string json = System.Text.RegularExpressions.Regex.Replace(text, @"\s*""RestyleBossBarLabel"": false,?", "");
+        Assert.DoesNotContain("RestyleBossBarLabel", json);
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
+        Assert.True(r.Config.RestyleBossBarLabel);
+        Assert.Equal(UixVanillaUiConfig.Default, r.Config);
+        Assert.True(r.MissingRestyleKeys);
+        Assert.False(r.NeedsRewrite);
+        Assert.False(r.MissingHudKeys);
+        Assert.Empty(r.Warnings);
+    }
+
+    // ---------- RestyleDevToolDialogs (run 2 item d1) ----------
+
+    [Fact]
+    public void RestyleDevToolDialogs_DefaultTrue_KeyFollowsPredecessorInAppendOrder()
+    {
+        Assert.True(UixVanillaUiConfig.Default.RestyleDevToolDialogs);
+        Assert.True(new UixVanillaUiConfig().RestyleDevToolDialogs);
+        Assert.Equal(nameof(UixVanillaUiConfig.RestyleDevToolDialogs), UixVanillaUiConfigJson.RestyleDevToolDialogsKey);
+        Assert.Equal("RestyleDevToolDialogs", UixVanillaUiConfigJson.RestyleDevToolDialogsKey);
+        IReadOnlyList<string> keys = UixVanillaUiConfigJson.RestyleKeys;
+        UixVanillaUiConfigHudKeysTests.AssertRestyleKeyFollowsPredecessor(UixVanillaUiConfigJson.RestyleDevToolDialogsKey);
+        Assert.Single(keys, k => k == UixVanillaUiConfigJson.RestyleDevToolDialogsKey);
+        Assert.DoesNotContain(UixVanillaUiConfigJson.RestyleDevToolDialogsKey, UixVanillaUiConfigJson.Keys);
+        Assert.DoesNotContain(UixVanillaUiConfigJson.RestyleDevToolDialogsKey, UixVanillaUiConfigJson.HudKeys);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RestyleDevToolDialogs_SerializeParse_RoundTrips(bool value)
+    {
+        UixVanillaUiConfig config = UixVanillaUiConfig.Default with { RestyleDevToolDialogs = value };
+        string text = UixVanillaUiConfigJson.Serialize(config);
+        Assert.Contains($"\"RestyleDevToolDialogs\": {(value ? "true" : "false")}", text);
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(text);
+        Assert.Equal(value, r.Config.RestyleDevToolDialogs);
+        Assert.Equal(config, r.Config);
+        Assert.False(r.MissingRestyleKeys);
+        Assert.False(r.NeedsRewrite);
+        Assert.Empty(r.Warnings);
+    }
+
+    [Fact]
+    public void RestyleDevToolDialogs_InEqualityAndHash()
+    {
+        UixVanillaUiConfig off = UixVanillaUiConfig.Default with { RestyleDevToolDialogs = false };
+        Assert.NotEqual(UixVanillaUiConfig.Default, off);
+        Assert.NotEqual(UixVanillaUiConfig.Default.GetHashCode(), off.GetHashCode());
+        UixVanillaUiConfig offAgain = new UixVanillaUiConfig { RestyleDevToolDialogs = false };
+        Assert.Equal(off, offAgain);
+        Assert.Equal(off.GetHashCode(), offAgain.GetHashCode());
+        Assert.NotEqual(off, UixVanillaUiConfig.Default with { HideVanillaFocusOverlay = false });
+    }
+
+    [Fact]
+    public void RestyleDevToolDialogs_MissingKey_DefaultsTrue_SetsMissingRestyleKeys()
+    {
+        string text = UixVanillaUiConfigJson.Serialize(UixVanillaUiConfig.Default with { RestyleDevToolDialogs = false });
+        string json = System.Text.RegularExpressions.Regex.Replace(text, @"\s*""RestyleDevToolDialogs"": false,?", "");
+        Assert.DoesNotContain("RestyleDevToolDialogs", json);
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
+        Assert.True(r.Config.RestyleDevToolDialogs);
+        Assert.True(r.MissingRestyleKeys);
+        Assert.False(r.NeedsRewrite);
         Assert.Empty(r.Warnings);
     }
 }

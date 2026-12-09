@@ -303,8 +303,8 @@ public class UixMainMenuBuildTrackerTests
 
 /// <summary>
 /// The two main menu continuity switches of <c>betteruix-vanilla.json</c> (<c>QuickReturnHome</c>, <c>ShowHomeLayerBehindScreens</c>;
-/// user decision 2026-12-08): default on, appended last after ReplaceMainMenuWorldEdit, plain replacement keys (a missing one requests
-/// a rewrite).
+/// user decision 2026-12-08): default on, appended after ReplaceMainMenuWorldEdit (the main-menu run 2 keys follow them), plain
+/// replacement keys (a missing one requests a rewrite).
 /// </summary>
 public class UixVanillaUiConfigMainMenuContinuityKeysTests
 {
@@ -349,12 +349,11 @@ public class UixVanillaUiConfigMainMenuContinuityKeysTests
     public void Keys_AppendedLast_InOrder_AfterReplaceMainMenuWorldEdit()
     {
         IReadOnlyList<string> keys = UixVanillaUiConfigJson.Keys;
-        // ReplaceMainMenuMessage (main-menu message screen, run 2) is appended after them.
-        Assert.Equal(40, keys.Count);
-        Assert.Equal("ReplaceMainMenuWorldEdit", keys[^4]);
-        Assert.Equal("QuickReturnHome", keys[^3]);
-        Assert.Equal("ShowHomeLayerBehindScreens", keys[^2]);
-        Assert.Equal("ReplaceMainMenuMessage", keys[^1]);
+        // The main-menu run 2 keys (ReplaceMainMenuConfirm, ...) are appended after them. Merge-stable: neighbours, not distances
+        // from the end.
+        Assert.Equal(45, keys.Count);
+        Assert.Equal(new[] { "ReplaceMainMenuWorldEdit", "QuickReturnHome", "ShowHomeLayerBehindScreens", "ReplaceMainMenuConfirm" },
+            keys.SkipWhile(k => k != "ReplaceMainMenuWorldEdit").Take(4));
     }
 
     [Theory]
@@ -523,7 +522,10 @@ public class MainMenuHomePlaygroundTests
         Assert.True(m.Success, "VANILLA_UI_SWITCHES not found in playground/js/inventory.js.");
         string[] keys = Regex.Matches(m.Groups["body"].Value, @"(?m)^\s*(?<k>[A-Za-z]\w*)\s*:\s*(?<v>true|false)")
             .Select(x => x.Groups["k"].Value + "=" + x.Groups["v"].Value).ToArray();
-        Assert.Equal(new[] { "replaceMainMenuWorldEdit=true", "quickReturnHome=true", "showHomeLayerBehindScreens=true" }, keys[^3..]);
+        // Merge-stable: replaceMainMenuConfirm (run 2 m1) and later switches follow the continuity keys.
+        Assert.Equal(
+            new[] { "replaceMainMenuWorldEdit=true", "quickReturnHome=true", "showHomeLayerBehindScreens=true", "replaceMainMenuConfirm=true" },
+            keys.SkipWhile(k => k != "replaceMainMenuWorldEdit=true").Take(4));
     }
 
     [Fact]

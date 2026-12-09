@@ -181,11 +181,12 @@ public class UixVanillaUiConfigDevLogKeyTests
     }
 
     [Fact]
-    public void Keys_AppendedLast_AfterShowHomeLayerBehindScreens_Once_NotInOtherGroups()
+    public void Keys_AfterReplaceMainMenuServerDashboard_Once_NotInOtherGroups()
     {
-        IReadOnlyList<string> keys = UixVanillaUiConfigJson.Keys;
-        Assert.Equal(Key, keys[^1]);
-        Assert.Equal("ShowHomeLayerBehindScreens", keys[^2]);
+        // Merge-stable (main-menu run 2 append order): only the predecessor is pinned, never the distance from the end.
+        List<string> keys = new(UixVanillaUiConfigJson.Keys);
+        Assert.True(keys.IndexOf("ReplaceMainMenuServerDashboard") >= 0, "ReplaceMainMenuServerDashboard missing from Keys");
+        Assert.Equal(keys.IndexOf("ReplaceMainMenuServerDashboard") + 1, keys.IndexOf(Key));
         Assert.Single(keys, k => string.Equals(k, Key, StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(Key, UixVanillaUiConfigJson.RestyleKeys);
         Assert.DoesNotContain(Key, UixVanillaUiConfigJson.HudKeys);

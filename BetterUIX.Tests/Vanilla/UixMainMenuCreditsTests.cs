@@ -1212,10 +1212,12 @@ public class UixVanillaUiConfigMovieCreditsKeyTests
     public void Keys_Appended_AfterCustomizePlaystyleAsDialog_NotInOtherGroups()
     {
         IReadOnlyList<string> keys = UixVanillaUiConfigJson.Keys;
-        // ReplaceMainMenuWorldEdit (audit CF-01), then QuickReturnHome and ShowHomeLayerBehindScreens (2026-12-08) appended after it.
-        // ReplaceMainMenuMessage (main-menu message screen, run 2) after those.
-        Assert.Equal("ShowMovieCredits", keys[^5]);
-        Assert.Equal("CustomizePlaystyleAsDialog", keys[^6]);
+        // ReplaceMainMenuWorldEdit (audit CF-01), then QuickReturnHome and ShowHomeLayerBehindScreens (2026-12-08) and the main-menu
+        // run 2 keys are appended after it. Merge-stable: ShowMovieCredits directly follows CustomizePlaystyleAsDialog.
+        List<string> list = keys.ToList();
+        Assert.True(list.IndexOf("CustomizePlaystyleAsDialog") >= 0, "CustomizePlaystyleAsDialog missing from Keys");
+        Assert.Equal(list.IndexOf("CustomizePlaystyleAsDialog") + 1, list.IndexOf("ShowMovieCredits"));
+        Assert.Equal(list.IndexOf("ShowMovieCredits") + 1, list.IndexOf("ReplaceMainMenuWorldEdit"));
         Assert.Single(keys, k => string.Equals(k, "ShowMovieCredits", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain("ShowMovieCredits", UixVanillaUiConfigJson.RestyleKeys);
         Assert.DoesNotContain("ShowMovieCredits", UixVanillaUiConfigJson.HudKeys);
@@ -1297,11 +1299,14 @@ public class UixVanillaUiConfigMovieCreditsKeyTests
         Match m = Regex.Match(File.ReadAllText(path), @"export\s+const\s+VANILLA_UI_SWITCHES\s*=\s*\{(?<body>[^{}]*)\}");
         Assert.True(m.Success, "VANILLA_UI_SWITCHES not found in playground/js/inventory.js.");
         string[] keys = Regex.Matches(m.Groups["body"].Value, @"(?m)^\s*(?<k>[A-Za-z]\w*)\s*:\s*(?<v>true|false)").Select(x => x.Groups["k"].Value + "=" + x.Groups["v"].Value).ToArray();
-        Assert.Equal("replaceMainMenuMessage=true", keys[^1]);
-        Assert.Equal("showHomeLayerBehindScreens=true", keys[^2]);
-        Assert.Equal("quickReturnHome=true", keys[^3]);
-        Assert.Equal("replaceMainMenuWorldEdit=true", keys[^4]);
-        Assert.Equal("showMovieCredits=true", keys[^5]);
+        // Merge-stable: the switches from showMovieCredits on, in key order (neighbours, not distances from the end).
+        string[] chain =
+        {
+            "showMovieCredits=true", "replaceMainMenuWorldEdit=true", "quickReturnHome=true", "showHomeLayerBehindScreens=true",
+            "replaceMainMenuConfirm=true", "replaceMainMenuMessage=true", "replaceMainMenuModDownloads=true",
+            "replaceMainMenuLoginUpdate=true", "replaceMainMenuServerDashboard=true", "restyleMainMenuDevLog=true",
+        };
+        Assert.Equal(chain, keys.SkipWhile(k => k != chain[0]).Take(chain.Length));
     }
 }
 

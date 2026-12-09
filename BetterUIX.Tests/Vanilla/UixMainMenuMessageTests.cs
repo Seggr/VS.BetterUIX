@@ -114,12 +114,12 @@ public class UixVanillaUiConfigMainMenuMessageKeyTests
     }
 
     [Fact]
-    public void Keys_AppendedLast_AfterShowHomeLayerBehindScreens_Once_NotInOtherGroups()
+    public void Keys_AfterReplaceMainMenuConfirm_Once_NotInOtherGroups()
     {
-        IReadOnlyList<string> keys = UixVanillaUiConfigJson.Keys;
-        Assert.Equal(40, keys.Count);
-        Assert.Equal(Key, keys[^1]);
-        Assert.Equal("ShowHomeLayerBehindScreens", keys[^2]);
+        // Merge-stable (main-menu run 2 append order): only the predecessor is pinned, never the distance from the end.
+        List<string> keys = new(UixVanillaUiConfigJson.Keys);
+        Assert.True(keys.IndexOf("ReplaceMainMenuConfirm") >= 0, "ReplaceMainMenuConfirm missing from Keys");
+        Assert.Equal(keys.IndexOf("ReplaceMainMenuConfirm") + 1, keys.IndexOf(Key));
         Assert.Single(keys, k => string.Equals(k, Key, StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(Key, UixVanillaUiConfigJson.RestyleKeys);
         Assert.DoesNotContain(Key, UixVanillaUiConfigJson.HudKeys);

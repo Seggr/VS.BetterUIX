@@ -9,8 +9,8 @@ namespace BetterUIX.Tests.Vanilla;
 
 /// <summary>
 /// The <c>RestyleTextButtons</c> and <c>RestyleSliders</c> switches of <c>betteruix-vanilla.json</c> (TODO-0127: global tier B restyle
-/// of vanilla text buttons and sliders; default on, appended last to <see cref="UixVanillaUiConfigJson.RestyleKeys"/> after
-/// HideVanillaFocusOverlay, so a missing one sets <see cref="UixVanillaUiConfigResult.MissingRestyleKeys"/>, not NeedsRewrite).
+/// of vanilla text buttons and sliders; default on, appended to <see cref="UixVanillaUiConfigJson.RestyleKeys"/> after
+/// HideVanillaFocusOverlay (in the append-order table), so a missing one sets <see cref="UixVanillaUiConfigResult.MissingRestyleKeys"/>, not NeedsRewrite).
 /// </summary>
 public class UixVanillaUiConfigButtonSliderKeysTests
 {
@@ -52,10 +52,13 @@ public class UixVanillaUiConfigButtonSliderKeysTests
     }
 
     [Fact]
-    public void RestyleKeys_EndWithFocusOverlayThenTextButtonsThenSliders_OnceAndOnlyThere()
+    public void RestyleKeys_TextButtonsThenSliders_FollowPredecessorInAppendOrder_OnceAndOnlyThere()
     {
         IReadOnlyList<string> keys = UixVanillaUiConfigJson.RestyleKeys;
-        Assert.Equal(new[] { "HideVanillaFocusOverlay", "RestyleTextButtons", "RestyleSliders" }, keys.Skip(keys.Count - 3));
+        // Merge-stable: each key directly follows its predecessor in the append-order table (never "last").
+        UixVanillaUiConfigHudKeysTests.AssertRestyleKeyFollowsPredecessor("RestyleTextButtons");
+        UixVanillaUiConfigHudKeysTests.AssertRestyleKeyFollowsPredecessor("RestyleSliders");
+        Assert.Equal(keys.ToList().IndexOf("RestyleTextButtons") + 1, keys.ToList().IndexOf("RestyleSliders"));
         foreach (string name in Names)
         {
             Assert.Single(keys, k => string.Equals(k, name, StringComparison.OrdinalIgnoreCase));

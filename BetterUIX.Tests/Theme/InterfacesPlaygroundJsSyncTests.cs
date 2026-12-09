@@ -307,6 +307,23 @@ public class InterfacesPlaygroundJsSyncTests
         AssertConstBlock("TUTORIAL_HUD_STYLE", typeof(UixTutorialHudStyles), 1);
     }
 
+    /// <summary>BOSS_BAR_LABEL mirrors <see cref="UixBossBarLabelStyles"/> (strokeAlpha, strokeWidth).</summary>
+    [Fact]
+    public void BossBarLabel_MatchesUixBossBarLabelStyles()
+    {
+        AssertConstBlock("BOSS_BAR_LABEL", typeof(UixBossBarLabelStyles), 2);
+    }
+
+    /// <summary>BOSS_BAR_LABEL_CLASS (a string scalar) = <see cref="UixBossBarLabelStyles.LabelClass"/>.</summary>
+    [Fact]
+    public void BossBarLabelClass_MatchesUixBossBarLabelStylesLabelClass()
+    {
+        Match m = Regex.Match(ReadInterfacesJs(), @"(?m)^export\s+const\s+BOSS_BAR_LABEL_CLASS\s*=\s*'(?<v>[^']*)'\s*;");
+        Assert.True(m.Success, $"{InterfacesJsRelativePath}: could not find \"export const BOSS_BAR_LABEL_CLASS = '...';\".");
+        Assert.Equal(UixBossBarLabelStyles.LabelClass, m.Groups["v"].Value);
+        Assert.Equal("bossbar.label", m.Groups["v"].Value);
+    }
+
     [Fact]
     public void ControlsCss_HasHudRules()
     {
@@ -850,6 +867,12 @@ public class InterfacesPlaygroundJsSyncTests
         AssertConstBlock("VANILLA_CONTROLS", typeof(BetterUIX.Controls.Controls.UixVanillaControlLayout), 16);
     }
 
+    [Fact]
+    public void DevToolTabs_MatchesUixDevToolTabsLayout()
+    {
+        AssertConstBlock("DEV_TOOL_TABS", typeof(UixDevToolTabsLayout), 5);
+    }
+
     // ---------- Completeness / wiring ----------
 
     [Fact]
@@ -862,11 +885,12 @@ public class InterfacesPlaygroundJsSyncTests
             "MACHINE_DIALOG", "SELECTOR_DIALOG", "WAYPOINT_DIALOG", "MAP_SIZING", "MAP_FRAME", "MAP_SIDEBAR",
             "LEGACY_SCROLLBAR", "LEGACY_STYLES", "INVENTORY_DIALOG", "CHARACTER_DIALOG", "CHARACTER_STATS_DRAWER", "DEATH_SCREEN",
             "HUD_PANEL", "HUD_STATBAR", "HUD_STATBAR_STYLE", "ITEM_TOOLTIP", "KEY_HINT", "INGAME_ERROR", "INGAME_DISCOVERY",
+            "BOSS_BAR_LABEL", "BOSS_BAR_LABEL_CLASS",
             "BLOCK_INFO_HUD", "SETTINGS_WINDOW", "HOTKEY_INPUT", "TEXT_DIALOG", "HANDBOOK", "FLAT_LIST", "FLAT_LIST_STYLE",
             "CHARACTER_CREATION", "VTML_COLORS", "NPC_DIALOGUE", "SYSTEM_DIALOGS", "TRADER", "CHAT",
             "CREATIVE_INVENTORY", "CREATIVE_TOOLS", "JSON_DIALOG", "SPAWNER", "VANILLA_CONTROLS",
             "CHARACTER_ENVIRONMENT", "NUTRITION_BAR", "NUTRITION_BAR_STYLE", "MAIN_MENU", "MAIN_MENU_SCREEN", "CREDITS_ROLL",
-            "MAIN_MENU_STYLE", "CLOSE_BUTTON", "TUTORIAL_HUD", "TUTORIAL_HUD_STYLE",
+            "MAIN_MENU_STYLE", "CLOSE_BUTTON", "TUTORIAL_HUD", "TUTORIAL_HUD_STYLE", "DEV_TOOL_TABS",
             "NUTRITION_CATEGORIES", // array, synced by NutritionCategories_MatchUixNutritionCategoryInOrder
         };
         // PG-04: every exported UPPER_CASE constant (objects, arrays, scalars), not only '= {' blocks.

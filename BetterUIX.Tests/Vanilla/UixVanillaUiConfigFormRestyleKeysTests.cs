@@ -66,13 +66,14 @@ public class UixVanillaUiConfigFormRestyleKeysTests
     }
 
     [Fact]
-    public void RestyleKeys_ContainTheThree_Consecutive_InOrder_AfterHideVanillaFocusOverlay()
+    public void RestyleKeys_ContainTheThree_Consecutive_InOrder_AfterPredecessorInAppendOrder()
     {
         List<string> keys = UixVanillaUiConfigJson.RestyleKeys.ToList();
         int first = keys.IndexOf("RestyleDropDowns");
         Assert.True(first >= 0, string.Join(", ", keys));
         Assert.Equal(FormKeys, keys.Skip(first).Take(3));
-        Assert.Equal(keys.IndexOf("HideVanillaFocusOverlay") + 1, first);
+        // Merge-stable: RestyleDropDowns directly follows its predecessor in the append-order table.
+        UixVanillaUiConfigHudKeysTests.AssertRestyleKeyFollowsPredecessor("RestyleDropDowns");
         foreach (string key in FormKeys)
         {
             Assert.Single(keys, k => string.Equals(k, key, StringComparison.OrdinalIgnoreCase));

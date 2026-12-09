@@ -150,6 +150,19 @@ public class UixVanillaUiConfigHudKeysTests
         Assert.Equal(AppendedRestyleOrder.Take(tail.Length), tail);
     }
 
+    /// <summary>All run 2 restyle branches are merged: every key of the append-order table is present, in table order.</summary>
+    [Fact]
+    public void RestyleKeys_Tail_IsTheCompleteAppendOrderTable()
+    {
+        IReadOnlyList<string> keys = UixVanillaUiConfigJson.RestyleKeys;
+        Assert.Equal(19, keys.Count);
+        Assert.Equal(AppendedRestyleOrder, keys.Skip(10));
+        foreach (string key in AppendedRestyleOrder)
+        {
+            AssertRestyleKeyFollowsPredecessor(key);
+        }
+    }
+
     [Fact]
     public void HudKeys_InOrder_DisjointFromOtherGroups()
     {

@@ -205,12 +205,12 @@ public class UixVanillaUiConfigServerDashboardKeyTests
     }
 
     [Fact]
-    public void Keys_AppendedLast_AfterShowHomeLayerBehindScreens_Once_NotInOtherGroups()
+    public void Keys_AfterReplaceMainMenuLoginUpdate_Once_NotInOtherGroups()
     {
-        IReadOnlyList<string> keys = UixVanillaUiConfigJson.Keys;
-        Assert.Equal(40, keys.Count);
-        Assert.Equal(Key, keys[^1]);
-        Assert.Equal("ShowHomeLayerBehindScreens", keys[^2]);
+        // Merge-stable (main-menu run 2 append order): only the predecessor is pinned, never the distance from the end.
+        List<string> keys = new(UixVanillaUiConfigJson.Keys);
+        Assert.True(keys.IndexOf("ReplaceMainMenuLoginUpdate") >= 0, "ReplaceMainMenuLoginUpdate missing from Keys");
+        Assert.Equal(keys.IndexOf("ReplaceMainMenuLoginUpdate") + 1, keys.IndexOf(Key));
         Assert.Single(keys, k => string.Equals(k, Key, StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain(Key, UixVanillaUiConfigJson.RestyleKeys);
         Assert.DoesNotContain(Key, UixVanillaUiConfigJson.HudKeys);
@@ -314,15 +314,17 @@ public class UixVanillaUiConfigServerDashboardKeyTests
     }
 
     [Fact]
-    public void Playground_VanillaUiSwitches_LastEntry_DefaultTrue()
+    public void Playground_VanillaUiSwitches_FollowsLoginUpdate_DefaultTrue()
     {
         string path = Path.Combine(BetterUIX.Tests.Theme.MainMenuPlaygroundJsSyncTests.FindRepoRoot(), "playground", "js", "inventory.js");
         Match m = Regex.Match(File.ReadAllText(path), @"export\s+const\s+VANILLA_UI_SWITCHES\s*=\s*\{(?<body>[^{}]*)\}");
         Assert.True(m.Success, "VANILLA_UI_SWITCHES not found in playground/js/inventory.js.");
         string[] keys = Regex.Matches(m.Groups["body"].Value, @"(?m)^\s*(?<k>[A-Za-z]\w*)\s*:\s*(?<v>true|false)")
             .Select(x => x.Groups["k"].Value + "=" + x.Groups["v"].Value).ToArray();
-        Assert.Equal("replaceMainMenuServerDashboard=true", keys[^1]);
-        Assert.Equal("showHomeLayerBehindScreens=true", keys[^2]);
+        // Merge-stable: the predecessor in key order, not the distance from the end.
+        int previous = Array.IndexOf(keys, "replaceMainMenuLoginUpdate=true");
+        Assert.True(previous >= 0, string.Join(", ", keys));
+        Assert.Equal(previous + 1, Array.IndexOf(keys, "replaceMainMenuServerDashboard=true"));
         Assert.Single(keys, k => k.StartsWith("replaceMainMenuServerDashboard=", StringComparison.Ordinal));
     }
 }

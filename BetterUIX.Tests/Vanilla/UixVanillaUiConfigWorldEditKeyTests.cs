@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 using BetterUIX.Controls.Vanilla;
 using Xunit;
@@ -25,10 +26,12 @@ public class UixVanillaUiConfigWorldEditKeyTests
     public void Keys_Appended_AfterShowMovieCredits_Once_NotInOtherGroups()
     {
         IReadOnlyList<string> keys = UixVanillaUiConfigJson.Keys;
-        // QuickReturnHome and ShowHomeLayerBehindScreens (main menu continuity, 2026-12-08), then ReplaceMainMenuMessage (run 2) are
-        // appended after it.
-        Assert.Equal("ReplaceMainMenuWorldEdit", keys[^4]);
-        Assert.Equal("ShowMovieCredits", keys[^5]);
+        // QuickReturnHome and ShowHomeLayerBehindScreens (main menu continuity, 2026-12-08), then the main-menu run 2 keys are
+        // appended after it. Merge-stable: ReplaceMainMenuWorldEdit directly follows ShowMovieCredits and precedes QuickReturnHome.
+        List<string> list = keys.ToList();
+        Assert.True(list.IndexOf("ShowMovieCredits") >= 0, "ShowMovieCredits missing from Keys");
+        Assert.Equal(list.IndexOf("ShowMovieCredits") + 1, list.IndexOf("ReplaceMainMenuWorldEdit"));
+        Assert.Equal(list.IndexOf("ReplaceMainMenuWorldEdit") + 1, list.IndexOf("QuickReturnHome"));
         Assert.Single(keys, k => string.Equals(k, "ReplaceMainMenuWorldEdit", StringComparison.OrdinalIgnoreCase));
         Assert.DoesNotContain("ReplaceMainMenuWorldEdit", UixVanillaUiConfigJson.RestyleKeys);
         Assert.DoesNotContain("ReplaceMainMenuWorldEdit", UixVanillaUiConfigJson.HudKeys);
