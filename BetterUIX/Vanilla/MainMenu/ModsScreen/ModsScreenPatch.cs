@@ -62,9 +62,10 @@ internal static class ModsScreenPatch
 
     /// <summary>
     /// Patches the vanilla draw methods the in-game host (<see cref="VanillaUiHost"/>, same Harmony id) may patch too. They are
-    /// NOT returned to <see cref="MainMenuHost"/> (whose removal takes every patch of the id off a method) but managed here: removed
-    /// one by one in <see cref="Reset"/> (the in-game restyle prefixes stay), and re-applied by <see cref="EnsureShared"/> whenever the
-    /// screen is built, because the in-game host's disposal (leaving a world) removes every patch of the id from them.
+    /// NOT returned to <see cref="MainMenuHost"/> but managed here: removed one by one in <see cref="Reset"/> (the in-game restyle
+    /// prefixes stay). Both hosts remove only their own recorded entries (<see cref="VanillaUiPatching.Unpatch"/>, TODO-0295), so the
+    /// in-game host's disposal (leaving a world) leaves these in place; <see cref="EnsureShared"/> still re-applies them whenever the
+    /// screen is built, in case another mod removed them (e.g. <c>UnpatchAll</c>).
     /// </summary>
     public static void ApplyShared(Harmony harmony, MethodBase dialogBackground, MethodBase inset, MethodBase textButton,
         MethodBase scrollbarCompose, MethodBase scrollbarRecompose, MethodBase scrollbarRender)
