@@ -143,7 +143,7 @@ function bossBars() {
   // CenterFixed 850 wide, y = 10 + index * 25, offset +5; name (small text, 200 x 20) + statbar (0, 18, 850, 14).
   const top = 10 + 5;
   const x = (S.w - 850) / 2;
-  const body = `<p class="mk-text mk-boss__name" style="left:${x}px;top:${top}px;width:300px">Mad Crow</p>`
+  const body = `<p class="mk-text mk-boss__name" data-uix-style="bossbar.label" style="left:${x}px;top:${top}px;width:300px">Mad Crow</p>`
     + statbar(rect(x, top + 18, 850, 14), { value: 186, max: 300, color: 'boss', lineInterval: 10, prev: 201 });
   return hud({ body, view: rect(190, 0, 900, 70), caption: 'top centre' });
 }
@@ -233,7 +233,7 @@ export default [
   {
     id: 'hud-bossbars', title: 'Boss health bars', vanilla: 'HudBosshealthBars', assembly: 'Surv', priority: 'P2', difficulty: 'S',
     controls: ['UixLabel'], gaps: ['statbar'],
-    note: 'One composer per boss (bosshealthbar-&lt;entity id&gt;), 25 px apart; name from EntityBehaviorBoss.BossName.',
+    note: 'One composer per boss (bosshealthbar-&lt;entity id&gt;), 25 px apart; name from EntityBehaviorBoss.BossName. <em>Built (RestyleBossBarLabel, TODO-0140):</em> the name keeps the vanilla element and its 200 x 20 box and gets the bossbar.label font (theme medium face, Sm size, theme text) with a thin shadow outline instead of a soft drop shadow (Cairo static text has no blur); the bar is RestyleStatbars.',
     render: bossBars,
   },
   {

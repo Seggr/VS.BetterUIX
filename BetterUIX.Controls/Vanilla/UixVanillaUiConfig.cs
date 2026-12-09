@@ -329,6 +329,12 @@ public sealed record UixVanillaUiConfig
     /// </summary>
     public bool RestyleTutorialHud { get; init; } = true;
 
+    /// <summary>
+    /// Global restyle (tier B, TODO-0140): the boss health bar name label (vanilla <c>HudBosshealthBars</c>) gets the themed label font
+    /// (style class <c>bossbar.label</c>: theme medium face, outline for legibility). Text and bounds stay vanilla.
+    /// </summary>
+    public bool RestyleBossBarLabel { get; init; } = true;
+
     /// <summary>The in-game error HUD (vanilla <c>HudIngameError</c>): a themed danger toast in vanilla's lane.</summary>
     public bool ReplaceIngameError { get; init; } = true;
 
@@ -410,6 +416,7 @@ public sealed record UixVanillaUiConfig
             && HideVanillaFocusOverlay == other.HideVanillaFocusOverlay
             && RestyleBlockInfoHud == other.RestyleBlockInfoHud
             && RestyleTutorialHud == other.RestyleTutorialHud
+            && RestyleBossBarLabel == other.RestyleBossBarLabel
             && ReplaceIngameError == other.ReplaceIngameError
             && ReplaceIngameDiscovery == other.ReplaceIngameDiscovery
             && AllowModToasts == other.AllowModToasts
@@ -470,6 +477,7 @@ public sealed record UixVanillaUiConfig
         hash.Add(HideVanillaFocusOverlay);
         hash.Add(RestyleBlockInfoHud);
         hash.Add(RestyleTutorialHud);
+        hash.Add(RestyleBossBarLabel);
         hash.Add(ReplaceIngameError);
         hash.Add(ReplaceIngameDiscovery);
         hash.Add(AllowModToasts);
@@ -594,6 +602,7 @@ public static class UixVanillaUiConfigJson
     public const string HideVanillaFocusOverlayKey = nameof(UixVanillaUiConfig.HideVanillaFocusOverlay);
     public const string RestyleBlockInfoHudKey = nameof(UixVanillaUiConfig.RestyleBlockInfoHud);
     public const string RestyleTutorialHudKey = nameof(UixVanillaUiConfig.RestyleTutorialHud);
+    public const string RestyleBossBarLabelKey = nameof(UixVanillaUiConfig.RestyleBossBarLabel);
     public const string ReplaceIngameErrorKey = nameof(UixVanillaUiConfig.ReplaceIngameError);
     public const string ReplaceIngameDiscoveryKey = nameof(UixVanillaUiConfig.ReplaceIngameDiscovery);
     public const string AllowModToastsKey = nameof(UixVanillaUiConfig.AllowModToasts);
@@ -626,6 +635,7 @@ public static class UixVanillaUiConfigJson
         RestyleGameOverlaysKey, RestyleStatbarsKey, RestyleItemTooltipsKey, RestyleKeyHintsKey, HideVanillaFocusOverlayKey,
         RestyleBlockInfoHudKey,
         RestyleTutorialHudKey,
+        RestyleBossBarLabelKey,
     };
 
     /// <summary>
@@ -869,6 +879,7 @@ public static class UixVanillaUiConfigJson
                 HideVanillaFocusOverlay = ReadRestyle(HideVanillaFocusOverlayKey, defaults.HideVanillaFocusOverlay),
                 RestyleBlockInfoHud = ReadRestyle(RestyleBlockInfoHudKey, defaults.RestyleBlockInfoHud),
                 RestyleTutorialHud = ReadRestyle(RestyleTutorialHudKey, defaults.RestyleTutorialHud),
+                RestyleBossBarLabel = ReadRestyle(RestyleBossBarLabelKey, defaults.RestyleBossBarLabel),
                 ReplaceIngameError = ReadHud(ReplaceIngameErrorKey, defaults.ReplaceIngameError),
                 ReplaceIngameDiscovery = ReadHud(ReplaceIngameDiscoveryKey, defaults.ReplaceIngameDiscovery),
                 AllowModToasts = ReadModApi(AllowModToastsKey, defaults.AllowModToasts),
@@ -957,6 +968,7 @@ public static class UixVanillaUiConfigJson
             [HideVanillaFocusOverlayKey] = config.HideVanillaFocusOverlay,
             [RestyleBlockInfoHudKey] = config.RestyleBlockInfoHud,
             [RestyleTutorialHudKey] = config.RestyleTutorialHud,
+            [RestyleBossBarLabelKey] = config.RestyleBossBarLabel,
             [ReplaceIngameErrorKey] = config.ReplaceIngameError,
             [ReplaceIngameDiscoveryKey] = config.ReplaceIngameDiscovery,
             [AllowModToastsKey] = config.AllowModToasts,

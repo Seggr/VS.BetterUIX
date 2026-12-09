@@ -41,6 +41,7 @@
 //   BLOCK_INFO_HUD    <- UixBlockInfoHudStyles           (run 2 h1: block info HUD text sizes; vanilla's, kept by the restyle)
 //   TUTORIAL_HUD      <- UixTutorialHudLayout            (TODO-0139: tutorial HUD box, inset, step font sizes; numeric consts)
 //   TUTORIAL_HUD_STYLE <- UixTutorialHudStyles           (TODO-0139: tutorial.step / .step.done / tutorial.check defaults)
+//   BOSS_BAR_LABEL    <- UixBossBarLabelStyles           (TODO-0140: boss health bar name label, class bossbar.label)
 //   SETTINGS_WINDOW   <- UixSettingsWindowLayout         (in-game settings window: columns, rows, control column)
 //   HOTKEY_INPUT      <- UixHotkeyInput                  (key-combination capture field: padding and key caps)
 //   CHARACTER_CREATION <- UixCharacterCreationLayout     (batch 6b: character creation window + compact barber)
@@ -294,6 +295,11 @@ export const TUTORIAL_HUD = {
 
 export const TUTORIAL_HUD_STYLE = {
   doneAlpha: 0.7,
+};
+
+export const BOSS_BAR_LABEL = {
+  strokeAlpha: 0.7,
+  strokeWidth: 1.5,
 };
 
 export const RESIZE_GRIP = {
@@ -1267,6 +1273,23 @@ export const discoveryRuleColor = (theme) => C.toHex(C.multiplyAlpha(tok(theme, 
 
 /** UixTutorialHudLayout.StepFontSize: finished steps doneFontSize, the others fontSize. */
 export const tutorialStepFontSize = (complete) => (complete ? TUTORIAL_HUD.doneFontSize : TUTORIAL_HUD.fontSize);
+
+/** Style class of the boss bar name label (UixBossBarLabelStyles.LabelClass); the demo element carries it as data-uix-style. */
+export const BOSS_BAR_LABEL_CLASS = 'bossbar.label';
+
+/**
+ * UixBossBarLabelStyles.Paint (class default, Opacity 1): { text, stroke } hex colours and the outline width in px at scale s
+ * (theme text; theme shadow x strokeAlpha; line(strokeWidth, s), drawn under the glyph fill). Font: the theme's medium face at
+ * the Sm size.
+ */
+export function bossBarLabelPaint(theme, s = 1) {
+  const stroke = C.multiplyAlpha(tok(theme, 'shadow'), BOSS_BAR_LABEL.strokeAlpha);
+  return {
+    text: C.toHex(tok(theme, 'text')),
+    stroke: C.toHex(stroke),
+    strokeWidth: stroke.a > 0 ? line(BOSS_BAR_LABEL.strokeWidth, safeScale(s)) : 0,
+  };
+}
 
 // ---------- core windows (UixInventoryDialogLayout / UixCharacterDialogLayout / UixDeathScreenLayout) ----------
 

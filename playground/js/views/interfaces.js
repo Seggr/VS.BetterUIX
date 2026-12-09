@@ -721,11 +721,26 @@ function hudDiscovery(theme) {
     + `<p class="uix-iface-hud-discovery__text" style="top:0;color:${I.discoveryTextColor(theme)}">${esc(title)}<span class="uix-iface-hud-discovery__hint" style="color:var(--uix-color-text)">Hit J to open your Journal</span></p></div>`;
 }
 
+/** HudBosshealthBars geometry (vanilla): name box 200 x 20 at (0, 0), bar (0, 18, width x 14), line interval 1. Same sample as the showcase. */
+const HUD_BOSS = { labelWidth: 200, labelHeight: 20, barTop: 18, barHeight: 14, name: 'Erel', value: 186, max: 300 };
+
+/** RestyleBossBarLabel: the boss name (bossbar.label: theme text, medium face, Sm size, shadow outline under the fill) above a boss stat bar. */
+function hudBossBar(theme) {
+  const B = HUD_BOSS;
+  const p = I.bossBarLabelPaint(theme);
+  const stroke = p.strokeWidth > 0 ? `;-webkit-text-stroke:${p.strokeWidth}px ${p.stroke}` : '';
+  const label = `<span class="uix-iface-hud-boss__name" data-uix-style="${I.BOSS_BAR_LABEL_CLASS}" style="left:0;top:0;width:${B.labelWidth}px;height:${B.labelHeight}px;color:${p.text}${stroke}">${esc(B.name)}</span>`;
+  return `<div class="uix-iface-hud-lane" style="width:${HUD_BAR.w}px;height:${B.barTop + B.barHeight}px">${label}`
+    + hudStatbar(theme, 'Boss bar', 'health', B.value, B.max, 1, { size: { w: HUD_BAR.w, h: B.barHeight }, at: { x: 0, y: B.barTop } })
+    + '</div>';
+}
+
 function hudElements(theme) {
   const bars = HUD_BARS.map(([caption, tone, value, max, interval, opts]) => item(caption, hudStatbar(theme, caption, tone, value, max, interval, opts))).join('');
   const panel = (w, h, kind) => `<div class="uix-iface-hud-host" style="width:${w}px;height:${h}px"><div class="uix-iface-hud-panel" style="left:0;top:0;width:${w}px;height:${h}px;background:${I.hudPanelFill(theme, kind)};border-color:${I.hudPanelBorder(theme)}"></div></div>`;
   return `<div class="uix-iface-row">${bars}`
     + item('Nutrition bar (ShowNutritionBar; hover)', hudNutrition(theme))
+    + item('Boss bar label (RestyleBossBarLabel)', hudBossBar(theme))
     + item('AddGameOverlay (coordinates)', panel(200, 58, 'default'))
     + item('AddGameOverlay light (chat, tutorial)', panel(220, 90, 'light'))
     + item('HotkeyComponent.DrawHotkey', hudChips(theme, ['Ctrl', 'Shift', 'E']))
