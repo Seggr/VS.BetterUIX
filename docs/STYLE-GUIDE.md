@@ -414,7 +414,7 @@ shell constants stay fixed (DES-0012).
 **Dialog outer padding standard:** compact shell 10 for converted vanilla windows (DES-0012); 20 for standalone modals and
 cards; 24 for full-screen menu screens. Pick by family, never mix within one window. Constants:
 `UixGapRoles.CompactPadding` / `CardPadding` / `MenuGutter`. The death screen is a card (`UixDeathScreenLayout.Padding` =
-`CardPadding`; card 20 vs compact 10 is an open decision, App. A "Open decisions (2026-12-08)").
+`CardPadding`; kept as card (2026-12-08)).
 
 ### 7.3 Gap roles (one shared set)
 
@@ -432,8 +432,8 @@ may only be a named alias of its role (App. A D18).
 | Content to footer | 10 | 16 | `CompactFooter` / `StandardFooter` |
 | Title bar to content | 6 (`ContentGap`) | 12 | `CompactTitleContent` / `StandardTitleContent` |
 
-Open (App. A "Open decisions (2026-12-08)"): the creative tool, spawner and system dialogs keep a compact content-to-footer
-gap of 16 instead of `CompactFooter` 10 (10 moves their footers up 6 px).
+The creative tool, spawner and system dialogs use `CompactFooter` 10 like every compact shell (user decision 2026-12-08;
+was 16, their footers moved up 6 px).
 
 Known button-row deviations (`ButtonGap` and kin): Mods screen / mod manager 6 (`UixModsScreenLayout`,
 `UixModManagerLayout`), main menu and pause 10 (`UixMainMenu.cs`, `UixPauseMenu.cs`), BetterMods 14 / prompt 12
@@ -468,8 +468,9 @@ vertical tab 36, chip / badge 22, count badge 18, close button 28, table header 
   label (switch, checkbox and radio rows toggle on a label click), by hit slop, or by the row they sit in (slider: the
   full control row). Chip-remove reaches 24 x 24 through slop that never overlaps a neighbouring chip (on a selectable
   chip the remove hit wins over the chip body); a count badge is not interactive (App. A D27).
-- Open point (App. A "Open decisions (2026-12-08)"): the number-editor step halves are 17 x (H/2 - 1), vanilla-locked
-  (`UixNumberEditor`), below the 24 minimum.
+- Exception (2026-12-08, App. A D27): the number-editor step halves stay 17 x (H/2 - 1), vanilla-locked
+  (`UixNumberEditor`), below the 24 minimum; keyboard Up / Down and the mouse wheel (with the Ctrl / Shift multipliers) are
+  the larger alternatives.
 
 ### 7.5 Dialogs: sizing, clamping, shell
 
@@ -484,9 +485,8 @@ vertical tab 36, chip / badge 22, count badge 18, close button 28, table header 
 - Modal presets by kind: forms and wide questions M, confirmations and messages S, wide content L. Modal footer: one row
   while it fits (left button, at least 8 gap, right group); otherwise every button gets a full-width row, primary on top
   and cancel last (`UixWorldsModalLayout.Footer`).
-- Open (App. A "Open decisions (2026-12-08)"): the BetterMods Confirm popup keeps BetterMods' own width 560
-  (`UixBetterModsPopupLayout.ConfirmWidth`; the restyle only repaints). Whether repaint-only third-party popups are a D17
-  exception or get a relayout feature behind its own key is not decided yet.
+- Third-party popups that BetterUIX only repaints (BetterMods) keep their own geometry
+  (`UixBetterModsPopupLayout.ConfirmWidth` 560). Approved as a D17 exception (2026-12-08).
 - Tier C shell: title bar 26 (`UixThemedDialogTitleBar` with inline Movable switch), content top 32, padding 10, inset 4
   (`UixDialogShellLayout`, via `UixMachineDialogs.BeginShell` or the window layout). Keep vanilla composer keys and
   element keys/types vanilla reads (DES-0012).
@@ -692,7 +692,7 @@ browser viewport.
 |---|---|---|
 | Visual states | `UixStateStyles` Normal / Hover / Active / Disabled | Every class defines all four |
 | Focus | Resolves to Normal + shared ring (`UixFocusRing`: width 2, `focus-ring`, follows chamfers, fades `fast`) | Keyboard focus only; never clipped by the parent. **Outset** (offset 2 outside the edge) by default; **inset** (drawn inside the item) for list rows, nav items and tabs, where neighbours or the scroll clip would cut an outset ring. The inset variant is `UixFocusRing.Inset` (App. A D23; wave 5), used by the Worlds tab strip and the map layer sidebar; the library's list rows, nav items and tabs still draw the outset ring (clipping there is a known deviation until they move to `Inset`) |
-| Pressed | Active MUST differ from Hover on every interactive element (darken + `OffsetY` +1, elevation 0; `UixItemStates.Pressed`: the hover wash darkened 20 %) | Non-interactive cards may map Active = Normal. Hit area: buttons and hover-lift cards also hit on the offset rect (PX-10); the item-press looks (checkbox, radio, switch, chip) hit-test on the rest rect (`UixElement.HitFollowsOffset` false). Composite controls resolve per-item classes (`tabs.item`, `tabs.segment`, `nav.item*`, `accordion.header`, `list.row`, `table.row`, `menu.item`, `menu.item.danger`, `picker.cell`, `drawer.toggle`, `mainmenu.worldtab`) through `UixItemStates.Blend` (Normal -> Hover by the item's hover, -> Active by its press, `fast`); underline tabs, accordion headers and table rows keep the wash in place and move the content. Text fields darken without moving (the editor draws text and caret). Menu rows, picker cells, the stats-drawer tab and the Worlds tabs keep the wash in place and move only the content; a pressed choice-grid swatch drops its hover grow and moves 1 px inside its ring. Worlds tabs currently switch on release over the pressed tab (on press only when a screen overrides `OnMouseUp`); this behaviour is **pending user approval** (App. A "Open decisions (2026-12-08)"). The slider's press is its drag emphasis (thumb x1.08 + halo; the castable vanilla slider too) |
+| Pressed | Active MUST differ from Hover on every interactive element (darken + `OffsetY` +1, elevation 0; `UixItemStates.Pressed`: the hover wash darkened 20 %) | Non-interactive cards may map Active = Normal. Hit area: buttons and hover-lift cards also hit on the offset rect (PX-10); the item-press looks (checkbox, radio, switch, chip) hit-test on the rest rect (`UixElement.HitFollowsOffset` false). Composite controls resolve per-item classes (`tabs.item`, `tabs.segment`, `nav.item*`, `accordion.header`, `list.row`, `table.row`, `menu.item`, `menu.item.danger`, `picker.cell`, `drawer.toggle`, `mainmenu.worldtab`) through `UixItemStates.Blend` (Normal -> Hover by the item's hover, -> Active by its press, `fast`); underline tabs, accordion headers and table rows keep the wash in place and move the content. Text fields darken without moving (the editor draws text and caret). Menu rows, picker cells, the stats-drawer tab and the Worlds tabs keep the wash in place and move only the content; a pressed choice-grid swatch drops its hover grow and moves 1 px inside its ring. Worlds tabs switch on release over the pressed tab (on press only when a screen overrides `OnMouseUp`; App. A D28). The slider's press is its drag emphasis (thumb x1.08 + halo; the castable vanilla slider too) |
 | Selected / checked / on / invalid | Separate classes (`chip.selected`, `checkbox.checked`, `toggle.on`, `input.invalid`) | Never a 5th state slot |
 | Transitions | Active `fast`, others `normal`, `easing-standard` (`UixElement`) | Via `AnimatedValue` / `Tween` / `UixEasing` |
 | Cairo-baked controls (main menu, no shader) | Bake one texture per state at compose | MUST also bake a focus-visible state (ring from `UixFocusRing` geometry). Done (wave 5, ST-02): `MainMenuOrnateButton` (5th texture: chamfered ring in the palette's frame-light, Space activates like Enter), greeting close (Tab stop, Enter / Space). Focus-visible = focus gained without a pointer press. Vanilla's own `GuiElement.RenderFocusOverlay` (translucent white rectangle at z 800 after Tab) is hidden for elements that draw their own ring (`IUixFocusRingOwner`: every UixElement, themed `UixDropDown` / `UixNumberEditor`, main-menu ornate buttons and greeting close, the map layer sidebar) by `FocusOverlayPatch`, config key `HideVanillaFocusOverlay`; plain vanilla elements keep it |
@@ -1208,7 +1208,8 @@ Design within these or fix the tool.
 
 ## Appendix A. Decisions
 
-**Status: all decisions D1-D27 approved by the user on 2026-12-06** (before/after review). Each row is normative; the
+**Status: all decisions D1-D27 approved by the user on 2026-12-06** (before/after review); D28 and the D17 / D27
+exceptions approved on 2026-12-08. Each row is normative; the
 alternative column is kept as the rejected option. Each: chosen rule / alternative / why.
 
 | # | Decision | Alternative | Why |
@@ -1229,7 +1230,7 @@ alternative column is kept as the rejected option. Each: chosen rule / alternati
 | D14 | Z bands table with named constants; HUD 59-99, screen tooltips 300, tooltips 350, top HUD 1000-2000 | Collapse HUD values into fewer bands | Documents current values first; consolidation can follow |
 | D15 | Continuous motion allowed only for spinner, shimmer, indeterminate progress, caret (static when `motion.enabled = false`); hotkey-capture pulse banned, capture shown statically | Allow the pulse as a functional "listening" cue | §5.2 bans pulsing; a static highlight carries the state |
 | D16 | **Approved exception (2026-12-06)**: showcase demo not required for main-menu screens (playground section + sync rows + in-game menu check instead). DES-0012 TESTING RULES updated to match, so there is no precedence conflict (§0) | Build a menu preview host | Menu screens cannot render in the in-game showcase |
-| D17 | Modal width presets 360 / 480 / 640, height clamp viewport - 32, ultrawide content cap 1200 | Free widths per caller | Presets `UixModalLayout.SmallWidth` / `DefaultWidth` / `LargeWidth` + `ClampHeight` (wave 6, SP-05); presets make DES-0014 concrete |
+| D17 | Modal width presets 360 / 480 / 640, height clamp viewport - 32, ultrawide content cap 1200 . Exception (2026-12-08): third-party popups that BetterUIX only repaints (BetterMods Confirm 560) keep their own geometry (§7.5) | Free widths per caller | Presets `UixModalLayout.SmallWidth` / `DefaultWidth` / `LargeWidth` + `ClampHeight` (wave 6, SP-05); presets make DES-0014 concrete |
 | D18 | Shared gap-role set (§7.3) extracted as constants next to `UixDialogShellLayout`; compact section/column/footer = 10, standard 16, button row 8, switch-label 8 (was 10) | Keep per-layout constants | Same role varies 6-20 today. Values that change: switch-label 10 -> 8, and the button-row gaps 6 (`UixModsScreenLayout`, `UixModManagerLayout`), 10 (`UixMainMenu.cs`, `UixPauseMenu.cs`), 12 / 14 (`UixBetterModsScreens`), 20 (loading panel) -> 8, unless a named menu-stack role is added (§7.3) |
 | D19 | Icon size scale 12/14/16/18/20/24; Lg button icon to 20 (is 19) | Keep `round(font * .95)` | Off-scale 19 and banker's rounding |
 | D20 | Danger text never on `surface-raised` in Ash & Blood (2.74:1) | Darken surface-raised | Smallest change; palette evolution is TODO-0221/0223 |
@@ -1239,22 +1240,17 @@ alternative column is kept as the rejected option. Each: chosen rule / alternati
 | D24 | Vanilla scrollbar lanes are a named, separate concept from drawn widths: full lane 14 (tier C windows), compact lane 10 (chat, vanilla lists); the restyle draws the full / compact thumb inside | Unify tier C on the 12 gutter, or treat 14 as a deviation | The 14 / 10 values are bounds handed to vanilla scrollbar elements whose hit testing stays vanilla; changing them re-lays-out seven converted windows for no visual gain |
 | D25 | Ornate label sizes 17 / 21 allowed as approved-art metrics (not tokens); ornate Sm label 13 is a deviation for essential labels (use ornate Md+ or raise Sm to 15) | Force ornate labels onto tokens 15 / 17 / 20 | Labels are ~38 % of the approved 33 / 44 / 55 art; only Sm drops below the essential floor |
 | D26 | Numbers for previously vague rules: wear texture opacity <= 25 % frames / <= 8 % interiors / 0 under text; state tint <= 30 % mix toward `instability`, desaturation <= 40 %; key HUD inside the centred 16:9 column; window/modal titles `lg`, `xl` only for full-screen screen headings; close-button icon 14; neutral hover `surface-raised` 100 %, resting wells 55 % | Leave as judgement calls | Unmeasurable rules can't be reviewed; wear, tint and HUD values are approved limits for features not built yet, the rest match shipped code |
-| D27 | Fixed parts below 24 (switch 20, checkbox 18, slider 20, chip 22, chip-remove 16/18) are exempt only as drawn parts; their effective hit area reaches 24 via label, slop or row | Grow the drawn parts to 24 | Keeps approved proportions while meeting the hit minimum |
+| D27 | Fixed parts below 24 (switch 20, checkbox 18, slider 20, chip 22, chip-remove 16/18) are exempt only as drawn parts; their effective hit area reaches 24 via label, slop or row. Exception (2026-12-08): number-editor step halves 17 x (H/2 - 1), vanilla-locked; keyboard Up / Down and wheel stepping (Ctrl / Shift multipliers) are the larger alternatives (§7.4) | Grow the drawn parts to 24 | Keeps approved proportions while meeting the hit minimum |
+| D28 | **2026-12-08.** Tab strips (Worlds tabs included) activate on release over the pressed tab, not on press | Switch on mouse-down like vanilla's horizontal tabs | Pressed state must be visible (ST-01), library tabs and vanilla buttons act on release |
 
-### Open decisions (2026-12-08)
+### Decisions record (2026-12-08)
 
-Waiting on the user; not normative until decided. Current code behaviour is described in the cited section.
+The user decided the open points of wave 6 and its follow-ups on 2026-12-08:
 
-1. **Compact footer gap** (audit SP-01, §7.3): the creative tool, spawner and system dialogs keep `FooterGap` 16
-   (aliased to `UixGapRoles.StandardFooter`); D18 says compact content-to-footer = 10 (`UixGapRoles.CompactFooter`),
-   which moves their footers up 6 px. Keep 16 as a named exception, or move to 10.
-2. **Death screen padding** (audit SP-01, §7.2): card family 20 (`UixDeathScreenLayout.Padding` = `UixGapRoles.CardPadding`,
-   current) or compact shell 10.
-3. **Number-editor step halves** (TODO-0290, audit ST-03, §7.4): 17 x (H/2 - 1), vanilla-locked. (a) accept as an exception
-   with keyboard / wheel stepping (recommended); (b) take over the step click for a 24 column; (c) side-by-side -/+ buttons
-   24 wide.
-4. **BetterMods popup width 560** (audit SP-05, §7.5): a D17 exception for repaint-only third-party popups (recommended,
-   consistent with the pinned BetterMods gutters, §10.4, TODO-0289), or a separate relayout feature behind its own key.
-5. **Worlds tabs switch on release** (TODO-0272, audit ST-01, §10.1): tab strips (Worlds tabs included) activate on
-   release over the pressed tab, not on press like vanilla's horizontal tabs; implemented, pending user approval before it
-   becomes a decision row.
+1. **Compact footer gap** (audit SP-01, §7.3): 10 per D18 (`UixGapRoles.CompactFooter`); the creative tool, spawner and
+   system dialogs moved from 16 (footers up 6 px).
+2. **Death screen padding** (audit SP-01, §7.2): kept as card (20, `UixGapRoles.CardPadding`).
+3. **Number-editor step halves** (TODO-0290, audit ST-03, §7.4): accepted as a D27 exception; keyboard Up / Down and the
+   wheel (Ctrl / Shift multipliers) are the larger alternatives.
+4. **BetterMods popup width 560** (audit SP-05, §7.5): D17 exception for repaint-only third-party popups.
+5. **Worlds tabs switch on release** (TODO-0272, audit ST-01, §10.1): approved as D28.

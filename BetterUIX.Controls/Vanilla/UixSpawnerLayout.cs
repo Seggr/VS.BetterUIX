@@ -80,7 +80,7 @@ public static class UixSpawnerLayout
     public const float SwitchLabelGap = UixGapRoles.SwitchLabel; // 8 (D18, was 10)
 
     /// <summary>Gap above the footer buttons.</summary>
-    public const float FooterGap = UixGapRoles.StandardFooter; // compact role is 10 (D18): open point, kept at 16
+    public const float FooterGap = UixGapRoles.CompactFooter; // compact role (D18; user decision 2026-12-08)
 
     /// <summary>Number of area fields (X1 Y1 Z1 / X2 Y2 Z2) and of climate fields (MinRain MaxRain / MinTemp MaxTemp).</summary>
     public const int AreaCells = 3;
