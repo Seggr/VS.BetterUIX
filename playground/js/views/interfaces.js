@@ -13,6 +13,7 @@ import { mainMenuModsSection, wireMainMenuMods, mainMenuModsWelcomeScreen } from
 import { betterModsScreensSection, wireBetterModsScreens } from './mainmenu-bettermods.js';
 import { loadingScreensSection, wireLoadingScreens } from './mainmenu-loading.js';
 import { pauseMenuSection, wirePauseMenu } from './ingame-pause.js';
+import { mainMenuConfirmSection } from './mainmenu-confirm.js';
 import { creditsColumnHtml, creditsTuningHtml, wireCreditsColumn, wireCreditsTuning } from './mainmenu-credits.js';
 import { CREDITS_MOVIE } from '../mainmenu-credits-consts.js';
 
@@ -2406,7 +2407,8 @@ export default {
       + betterModsScreensSection(theme)
       + loadingScreensSection(theme)
       + pauseMenuSection(theme)
-      + mainMenuSettingsSection(theme);
+      + mainMenuSettingsSection(theme)
+      + mainMenuConfirmSection();
   },
   mount(root) {
     const report = (detail) => root.dispatchEvent(new CustomEvent('uix-status', { bubbles: true, detail: `Last clicked: ${detail}` }));
