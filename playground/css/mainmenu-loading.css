@@ -54,7 +54,20 @@
 .uix-ld-link > .uix-btn {
   display: flex; justify-content: center; width: calc(100% / var(--mm-s, 1)); height: calc(100% / var(--mm-s, 1));
   transform: scale(var(--mm-s, 1)); transform-origin: 0 0;
-  font-size: var(--ld-link-fs, var(--uix-text-sm)); /* LOADING_SCREEN.linkFontSize (C# LoadingGhostButton label 14; PG-02, was the stage's inherited size) */
+  font-size: var(--ld-link-fs, var(--uix-text-sm)); /* LOADING_SCREEN.linkFontSize (C# LoadingButton label 14; PG-02, was the stage's inherited size) */
+}
+
+/* Developer mode log (RestyleMainMenuDevLog): loading.backdrop over the whole stage, the log viewer window (card without the CSS
+   shadow: the C# frame is Cairo-baked without one), its title line and divider (divider), the well (panel), md footer buttons. */
+.uix-ld-backdrop { inset: 0; }
+.uix-ld-devcard { overflow: hidden; padding: 0; box-shadow: none; border-style: solid; }
+.uix-ld-devcard > * { position: absolute; box-sizing: border-box; margin: 0; }
+.uix-ld-devtitle { display: flex; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--uix-color-text); }
+.uix-ld-devdivider { display: block; background: color-mix(in srgb, var(--uix-color-border) 70%, transparent); }
+.uix-ld-devwell { padding: 0; border-style: solid; }
+.uix-ld-devbtn > .uix-btn {
+  display: flex; justify-content: center; width: calc(100% / var(--mm-s, 1)); height: calc(100% / var(--mm-s, 1));
+  transform: scale(var(--mm-s, 1)); transform-origin: 0 0;
 }
 
 /* The bar on these screens: the version only (vanilla draws just the version number bottom right). */

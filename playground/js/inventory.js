@@ -179,6 +179,7 @@ export const VANILLA_UI_SWITCHES = {
   quickReturnHome: true,
   showHomeLayerBehindScreens: true,
   replaceMainMenuMessage: true,
+  restyleMainMenuDevLog: true,
 };
 
 export const SLOT_STATES = Object.keys(SLOT_STATE_BORDER);

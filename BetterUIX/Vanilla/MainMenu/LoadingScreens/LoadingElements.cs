@@ -194,6 +194,87 @@ internal sealed class LoadingBarElement : GuiElement
 }
 
 /// <summary>
+/// The developer log screen's static frame (<see cref="UixDevLogLayout"/>), baked into the composer's static texture once per compose:
+/// the full-window backdrop (<c>loading.backdrop</c>), the log viewer window (<c>card</c>), its title bar divider (<c>divider</c>, inset
+/// like the tier C title bar's) with vanilla's title line (theme sm, the card's text colour, cut with an ellipsis when too long), and the
+/// log well (<c>panel</c>). The bar, the log, the scrollbar and the buttons are their own elements on top.
+/// </summary>
+internal sealed class LoadingDevLogFrame : GuiElement
+{
+    private readonly UixRect window;
+    private readonly UixDevLogRects rects;
+    private readonly string title;
+
+    /// <param name="bounds">Full-window bounds (the frame paints the whole window).</param>
+    /// <param name="window">The window rect in render pixels (the frame's origin).</param>
+    /// <param name="rects">The screen's layout in render pixels.</param>
+    /// <param name="title">Vanilla's title line.</param>
+    public LoadingDevLogFrame(ICoreClientAPI capi, ElementBounds bounds, UixRect window, UixDevLogRects rects, string title)
+        : base(capi, bounds)
+    {
+        this.window = window;
+        this.rects = rects;
+        this.title = title ?? "";
+    }
+
+    public override void ComposeElements(Context ctxStatic, ImageSurface surfaceStatic)
+    {
+        Bounds.CalcWorldBounds();
+        if (LoadingScreensFeature.Failed)
+        {
+            return;
+        }
+        try
+        {
+            UixTheme theme = MainMenuHost.Theme;
+            float scale = LoadingDraw.Scale;
+            // Render rect -> static surface coordinates (the composer's static texture origin).
+            double ox = Bounds.drawX - Bounds.renderX;
+            double oy = Bounds.drawY - Bounds.renderY;
+
+            UixVisual backdrop = LoadingDraw.Visual(UixLoadingScreenStyles.BackdropClass);
+            UixCairo.FillVisual(ctxStatic, backdrop, window.X + ox, window.Y + oy, window.Width, window.Height, scale);
+
+            UixVisual card = LoadingDraw.Visual(UixCardStyles.DefaultClass);
+            UixRect c = rects.Card;
+            UixCairo.FillVisual(ctxStatic, card, c.X + ox, c.Y + oy, c.Width, c.Height, scale);
+
+            // Title bar divider: all four edges on whole device px (R2, PX-11), inset a rounded unit from the snapped bar's sides.
+            UixRect bar = UixPixel.Snap(rects.TitleBar);
+            float thickness = UixPixel.Line(1f, scale);
+            float inset = UixPixel.RoundHalfUp(UixDevLogLayout.TitleDividerInset * scale);
+            UixColor divider = UixFeedbackStyles.DividerColor(theme);
+            if (divider.A > 0f && bar.Width > 2f * inset)
+            {
+                ctxStatic.NewPath();
+                ctxStatic.Rectangle(bar.X + inset + ox, bar.Bottom - thickness + oy, bar.Width - 2f * inset, thickness);
+                ctxStatic.SetSourceRGBA(divider.R, divider.G, divider.B, divider.A);
+                ctxStatic.Fill();
+            }
+
+            UixRect t = rects.Title;
+            if (title.Length > 0 && t.Width > 0f)
+            {
+                UixColor color = card.TextColor.MultiplyAlpha(Math.Clamp(card.Opacity, 0f, 1f));
+                CairoFont font = LoadingDraw.Font(theme.Typography.Sizes.Sm, color);
+                font.SetupContext(ctxStatic);
+                string shown = UixTextFit.Truncate(title, t.Width, text => (float)ctxStatic.TextExtents(text).XAdvance);
+                LoadingDraw.TextAt(ctxStatic, shown, t.X + ox, t.Y + oy, t.Height - thickness, color);
+            }
+
+            UixVisual well = LoadingDraw.Visual(UixFeedbackStyles.PanelClass);
+            UixRect w = rects.Well;
+            UixCairo.FillVisual(ctxStatic, well, w.X + ox, w.Y + oy, w.Width, w.Height, scale);
+            ctxStatic.NewPath();
+        }
+        catch (Exception ex)
+        {
+            LoadingScreensFeature.Fail("drawing the developer log window", ex);
+        }
+    }
+}
+
+/// <summary>
 /// The screen's window watcher (draws nothing; these screens have no logo): every frame a window or GUI scale change asks
 /// <see cref="LoadingScreensFeature"/> to rebuild the screen (on the next main-thread tick, never inside this render).
 /// </summary>
@@ -699,24 +780,32 @@ internal sealed class LoadingScrollbar : GuiElementScrollbar
 }
 
 /// <summary>
-/// The small "Open Logs folder" button in the <c>button.ghost</c> look, a <see cref="GuiElementTextButton"/> subclass (vanilla's
-/// <c>logsButton</c> key, <c>GetButton</c> castable; click, sounds and <c>Enabled</c> stay vanilla's). Cairo textures per state.
+/// A themed text button as a <see cref="GuiElementTextButton"/> subclass (vanilla's <c>logsButton</c> / <c>cancelButton</c> keys,
+/// <c>GetButton</c> castable; click, sounds and <c>Enabled</c> stay vanilla's), Cairo textures per state. Without a size: the small
+/// "Open Logs folder" link of the loading screens (<c>button.ghost</c>, label <see cref="UixLoadingScreenLayout.LinkFontSize"/>, the
+/// class's own radius). With a size (the developer log window's footer): the <c>button.*</c> class of the variant with the size's radius
+/// and label (<see cref="UixButtonStyles.Metrics"/>, button weight), like a BetterUIX <see cref="UixButton"/>.
 /// </summary>
-internal sealed class LoadingGhostButton : GuiElementTextButton
+internal sealed class LoadingButton : GuiElementTextButton
 {
-    /// <summary>Label font size (unscaled; the playground's sm ghost button, <c>LOADING_SCREEN.linkFontSize</c>).</summary>
-    private const float LabelFontSize = UixLoadingScreenLayout.LinkFontSize;
+    /// <summary>Label font size of the sizeless link (unscaled; the playground's sm ghost button, <c>LOADING_SCREEN.linkFontSize</c>).</summary>
+    private const float LinkFontSize = UixLoadingScreenLayout.LinkFontSize;
 
     private static readonly AccessTools.FieldRef<GuiElementTextButton, bool>? MouseDownRef = BoolField("currentlyMouseDownOnElement");
 
     private readonly string label;
+    private readonly UixButtonVariant variant;
+    private readonly UixButtonSize? size;
     private LoadedTexture? normal, hover, pressed, disabled;
     private bool vanilla;
 
-    public LoadingGhostButton(ICoreClientAPI capi, string text, ActionConsumable onClick, ElementBounds bounds)
+    public LoadingButton(ICoreClientAPI capi, string text, ActionConsumable onClick, ElementBounds bounds,
+        UixButtonVariant variant = UixButtonVariant.Ghost, UixButtonSize? size = null)
         : base(capi, text ?? "", CairoFont.SmallButtonText(), CairoFont.SmallButtonText(), onClick, bounds, EnumButtonStyle.Normal)
     {
         label = text ?? "";
+        this.variant = variant;
+        this.size = size;
     }
 
     private static AccessTools.FieldRef<GuiElementTextButton, bool>? BoolField(string name)
@@ -748,22 +837,31 @@ internal sealed class LoadingGhostButton : GuiElementTextButton
         DisposeTextures();
         try
         {
-            UixStateStyles styles = UixStyleRegistry.Resolve(UixButtonStyles.ClassName(UixButtonVariant.Ghost), MainMenuHost.Theme);
-            normal = Bake(styles.Normal);
-            hover = Bake(styles.Hover);
-            pressed = Bake(styles.Active);
-            disabled = Bake(styles.Disabled);
+            UixTheme theme = MainMenuHost.Theme;
+            UixStateStyles styles = UixStyleRegistry.Resolve(UixButtonStyles.ClassName(variant), theme);
+            float fontSize = LinkFontSize;
+            UixFontWeight? weight = null;
+            if (size is { } sized)
+            {
+                styles = UixButtonStyles.WithSizeRadius(styles, sized, theme);
+                fontSize = UixButtonStyles.Metrics(sized, theme).FontSize;
+                weight = theme.Typography.ButtonWeight;
+            }
+            normal = Bake(styles.Normal, fontSize, weight);
+            hover = Bake(styles.Hover, fontSize, weight);
+            pressed = Bake(styles.Active, fontSize, weight);
+            disabled = Bake(styles.Disabled, fontSize, weight);
         }
         catch (Exception ex)
         {
             vanilla = true;
             DisposeTextures();
-            LoadingScreensFeature.Fail("drawing the logs button", ex);
+            LoadingScreensFeature.Fail("drawing the " + label + " button", ex);
             base.ComposeElements(ctxStatic, surfaceStatic);
         }
     }
 
-    private LoadedTexture? Bake(UixVisual visual)
+    private LoadedTexture? Bake(UixVisual visual, float fontSize, UixFontWeight? weight)
     {
         int w = Math.Max(1, (int)UixPixel.RoundHalfUp(Bounds.OuterWidth));
         int h = Math.Max(1, (int)UixPixel.RoundHalfUp(Bounds.OuterHeight));
@@ -774,7 +872,7 @@ internal sealed class LoadingGhostButton : GuiElementTextButton
             using (Context ctx = genContext(surface))
             {
                 UixCairo.FillVisual(ctx, visual, 0, 0, w, h, scale);
-                CairoFont font = LoadingDraw.Font(LabelFontSize, visual.TextColor);
+                CairoFont font = LoadingDraw.Font(fontSize, visual.TextColor, weight);
                 font.SetupContext(ctx);
                 double tw = ctx.TextExtents(label).XAdvance;
                 UixColor color = visual.TextColor.MultiplyAlpha(Math.Clamp(visual.Opacity, 0f, 1f));
@@ -805,7 +903,7 @@ internal sealed class LoadingGhostButton : GuiElementTextButton
         }
         catch (Exception ex)
         {
-            LoadingScreensFeature.Fail("drawing the logs button", ex);
+            LoadingScreensFeature.Fail("drawing the " + label + " button", ex);
         }
     }
 

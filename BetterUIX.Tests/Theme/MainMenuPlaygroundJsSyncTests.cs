@@ -686,8 +686,11 @@ public class MainMenuPlaygroundJsSyncTests
     public void LoadingStyle_MatchesUixLoadingScreenStyles() => AssertConstBlock(LoadingJs, "LOADING_STYLE", typeof(UixLoadingScreenStyles), 4);
 
     [Fact]
+    public void LoadingDevLog_MatchesUixDevLogLayout() => AssertConstBlock(LoadingJs, "LOADING_DEVLOG", typeof(UixDevLogLayout), 14);
+
+    [Fact]
     public void LoadingJs_HasNoUnsyncedConstBlocks()
-        => AssertNoUnsyncedBlocks(LoadingJs, new[] { "LOADING_SCREEN", "LOADING_DISCONNECTED", "LOADING_STYLE" },
+        => AssertNoUnsyncedBlocks(LoadingJs, new[] { "LOADING_SCREEN", "LOADING_DISCONNECTED", "LOADING_STYLE", "LOADING_DEVLOG" },
             // Playground-only (vanilla's English strings for the mock; C# keeps Lang.Get) and the mock timing.
             new[] { "LOADING_TEXT", "LOADING_MOCK" });
 

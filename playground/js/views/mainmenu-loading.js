@@ -11,7 +11,8 @@ import * as I from '../interfaces.js';
 import { MM_SIZES } from './interfaces.js';
 import { line } from '../pixel.js';
 import {
-  LOADING_DISCONNECTED, LOADING_MOCK, LOADING_SCREEN, LOADING_TEXT, dotsLine, loadingColors, loadingScreenLayout, splitLogLine,
+  LOADING_DEVLOG, LOADING_DISCONNECTED, LOADING_MOCK, LOADING_SCREEN, LOADING_TEXT, devLogLayout, dotsLine, loadingColors,
+  loadingScreenLayout, splitLogLine,
 } from '../mainmenu-loading-consts.js';
 
 const CSS_HREF = new URL('../../css/mainmenu-loading.css', import.meta.url).href;
@@ -43,6 +44,14 @@ const SP_LOG_ERRORS = [
   `${stamp(13)} [Error] [BetterRuins] Schematic 'ruin-tower-03' not found, skipped`,
   ...SP_LOG.slice(12),
 ];
+/** Developer mode watches [Event] lines (plus [Error] / [Fatal]) instead of story events; sample texts. */
+const event = (texts) => texts.map((t, i) => (t.startsWith('[') ? `${stamp(i)} ${t}` : `${stamp(i)} [Event] ${t}`));
+const DEV_LOG = event([
+  'Starting server...', 'Loading and pre-starting client side mods...', 'Server mods loaded', 'Loading world map...',
+  'Generating spawn chunks...', '[Error] [examplemod] Exception while loading assets/examplemod/blocktypes/sample.json',
+  'Spawn chunks generated', 'Server ready', 'Client connected', 'Received level finalize',
+]);
+const DEV_EXIT_LOG = event(['Stopping server...', 'Saving world...', 'World saved', 'Server stopped']);
 const EXIT_LOG = story(['It pauses.', 'One last gaze...', '...then all goes quiet', 'The waters recede...', 'The mountains fade...', 'The dark settles in.', 'It sighs...']);
 
 const SCREENS = [
@@ -51,7 +60,9 @@ const SCREENS = [
   ['mperror', 'Multiplayer: connection error'],
   ['disc', 'Disconnected (recommended, optional)'],
   ['exit', 'Saving / leaving a world (recommended, optional)'],
+  ['dev', 'Developer mode log'],
 ];
+const DEV_VARIANTS = [['start', 'Loading a world'], ['exit', 'Leaving a world']];
 const SP_VARIANTS = [['story', 'Story log'], ['errors', 'With [Error] lines']];
 const MP_VARIANTS = [['connecting', 'Connecting'], ['queue', 'In queue'], ['downloading', 'Downloading'], ['launching', 'Launching']];
 const DISC_VARIANTS = [['disconnected', 'Disconnected'], ['unable', 'Unable to connect'], ['singleplayer', 'Singleplayer failed']];
@@ -69,7 +80,7 @@ const MP_ERROR = 'No connection could be made because the target machine activel
 
 // ---------- state ----------
 
-const state = { screen: 'sp', sp: 'story', mp: 'connecting', disc: 'disconnected', size: 1, shown: 0, dots: 1, kb: 0 };
+const state = { screen: 'sp', sp: 'story', mp: 'connecting', disc: 'disconnected', dev: 'start', size: 1, shown: 0, dots: 1, kb: 0 };
 let lastTheme = null;
 let timer = 0;
 
@@ -80,12 +91,13 @@ const fmt = (s, ...args) => args.reduce((t, a, i) => t.replace(`{${i}}`, a), s);
 
 /** The log lines of the current screen (all of them; `state.shown` says how many have arrived). */
 function logLines() {
+  if (state.screen === 'dev') return state.dev === 'exit' ? DEV_EXIT_LOG : DEV_LOG;
   if (state.screen === 'exit') return EXIT_LOG;
   return state.sp === 'errors' ? SP_LOG_ERRORS : SP_LOG;
 }
 
 /** Vanilla's dots tail: after the last story line the client launches ("..." / "... ..." / "... ... ..." every 500 ms; SP only). */
-const launching = () => state.screen === 'sp' && state.shown >= logLines().length;
+const launching = () => (state.screen === 'sp' || (state.screen === 'dev' && state.dev === 'start')) && state.shown >= logLines().length;
 
 function logHtml(s, colors) {
   const L = LOADING_SCREEN;
@@ -93,10 +105,14 @@ function logHtml(s, colors) {
     const p = splitLogLine(raw);
     const meta = p.time ? `<span class="uix-ld-line__meta" data-uix-style="loading.logline.meta" style="color:${colors.meta}">${esc(p.time)} [${esc(p.type)}]</span> ` : '';
     const err = p.tone === 'error';
+    const minH = state.screen === 'dev' ? '' : `min-height:${L.logLineHeight * s}px`; // dev: the theme's sm text at its natural line height
     return `<span class="uix-ld-line${err ? ' is-error' : ''}" data-uix-style="${err ? 'loading.logline.error' : 'loading.logline'}" `
-      + `style="color:${colors.text};${err ? `background:${colors.errorLineFill};` : ''}min-height:${L.logLineHeight * s}px">${meta}${esc(p.text)}</span>`;
+      + `style="color:${colors.text};${err ? `background:${colors.errorLineFill};` : ''}${minH}">${meta}${esc(p.text)}</span>`;
   });
-  if (launching()) lines.push(`<span class="uix-ld-line is-dots" data-uix-style="loading.logline" style="color:${colors.text};min-height:${L.logLineHeight * s}px">${dotsLine(state.dots)}</span>`);
+  // Developer mode: vanilla appends "Data received, launching single player instance..." and the extra dots on its own line.
+  const dev = state.screen === 'dev';
+  const tail = dev ? [LOADING_TEXT.devLaunching, ...Array(Math.max(0, state.dots - 1)).fill(LOADING_TEXT.dots)].join(' ') : dotsLine(state.dots);
+  if (launching()) lines.push(`<span class="uix-ld-line is-dots" data-uix-style="loading.logline" style="color:${colors.text};${dev ? '' : `min-height:${L.logLineHeight * s}px`}">${esc(tail)}</span>`);
   return lines.join('');
 }
 
@@ -123,8 +139,66 @@ function mpMessage() {
   return LOADING_TEXT.mpConnecting;
 }
 
+/** Unscaled md button width for a label (C#: UixSystemDialogLayout.ButtonWidth of UixButton.MeasureWidth; a canvas estimate here). */
+function mdButtonWidth(label, theme) {
+  const size = theme.typography?.sizes?.base ?? 16;
+  const pad = (theme.spacing?.base ?? 4) * 4;
+  let text = label.length * size * 0.55;
+  if (typeof document !== 'undefined') {
+    const ctx = document.createElement('canvas').getContext('2d');
+    if (ctx) {
+      ctx.font = `500 ${size}px sans-serif`;
+      text = ctx.measureText(label).width;
+    }
+  }
+  return Math.max(I.SYSTEM_DIALOGS.minButtonWidth, Math.ceil(text + 2 * pad));
+}
+
+/**
+ * Developer mode's log dialog (C# DevLogScreenFeature, key RestyleMainMenuDevLog): loading.backdrop over the whole window (vanilla draws
+ * no menu background in developer mode), the log viewer window (card, title bar divider, panel well, the log, the scrollbar beside the
+ * well, Open Logs folder ghost + Cancel primary; leaving a world hides Cancel), the bar.
+ */
+function devStageInner(size, theme) {
+  const s = size.scale;
+  const colors = loadingColors(theme);
+  const sc = I.mainMenuScreenColors(theme);
+  const D = LOADING_DEVLOG;
+  const exit = state.dev === 'exit';
+  const sm = theme.typography?.sizes?.sm ?? 14;
+  const lay = devLogLayout(size.w, size.h, s, {
+    controlHeight: (theme.spacing?.base ?? 4) * 9, // UixButtonStyles.MdHeightStep
+    logsWidth: mdButtonWidth(LOADING_TEXT.openLogs, theme), cancelWidth: mdButtonWidth(LOADING_TEXT.cancel, theme), cancel: !exit,
+  });
+  const c = lay.card;
+  const rel = (r) => ({ x: r.x - c.x, y: r.y - c.y, w: r.w, h: r.h });
+  const title = exit ? LOADING_TEXT.devExiting : LOADING_TEXT.devStarting;
+  const hair = line(1, s);
+  const inset = Math.round(D.titleDividerInset * s);
+  const tb = rel(lay.titleBar);
+  const t = rel(lay.title);
+  const logsReport = 'Open Logs folder: opens the game\'s Logs folder (vanilla logsButton)';
+  const cancelReport = 'Cancel: stops the world (GuiScreenExitingServer, then the main menu)';
+  let html = `<div class="uix-ld-backdrop" data-uix-style="loading.backdrop" style="background:${colors.backdrop}"></div>`;
+  html += `<div class="uix-card uix-ld-devcard" data-uix-style="card" data-ld-panel style="${px(c)};border-width:${hair}px">`
+    + `<div class="uix-ld-devtitle" style="${px({ ...t, h: t.h - hair })};font-size:${sm * s}px">${esc(title)}</div>`
+    + `<i class="uix-ld-devdivider" data-uix-style="divider" style="left:${tb.x + inset}px;top:${tb.y + tb.h - hair}px;width:${tb.w - 2 * inset}px;height:${hair}px"></i>`
+    + `<div class="uix-panel uix-ld-devwell" data-uix-style="panel" style="${px(rel(lay.well))};border-width:${hair}px"></div>`
+    + `<div class="uix-ld-log" data-ld-log style="${px(rel(lay.text))};font-size:${sm * s}px;--ld-log-pad:${LOADING_SCREEN.logPaddingX * s}px">${logHtml(s, colors)}</div>`
+    + scrollbarHtml(rel(lay.scrollbar), s)
+    + `<div class="uix-ld-devbtn" style="${px(rel(lay.logs))};--mm-s:${s}">`
+    + btn(esc(LOADING_TEXT.openLogs), { variant: 'ghost', size: 'md', attrs: `data-uix-style="button.ghost" data-ld-report="${esc(logsReport)}"` }) + '</div>'
+    + (lay.cancel.w > 0 ? `<div class="uix-ld-devbtn" style="${px(rel(lay.cancel))};--mm-s:${s}">`
+      + btn(esc(LOADING_TEXT.cancel), { variant: 'primary', size: 'md', attrs: `data-uix-style="button.primary" data-ld-report="${esc(cancelReport)}"` }) + '</div>' : '')
+    + '</div>';
+  // Vanilla draws the version only on the loading screen (GuiScreenExitingServer does not).
+  html += `<div class="uix-mainmenu__bar" data-uix-style="mainmenu.bar" style="${px(lay.bar)};${I.mainMenuBarStyle(s, sc)}"><span class="uix-ld-bar__spacer"></span>${exit ? '' : `<span class="uix-mainmenu__version">${VERSION}</span>`}</div>`;
+  return html;
+}
+
 /** The stage (one window size): status line, panel, button, logs link, bar (no logo). */
 function stageInner(size, theme) {
+  if (state.screen === 'dev') return devStageInner(size, theme);
   const s = size.scale;
   const colors = loadingColors(theme);
   const sc = I.mainMenuScreenColors(theme);
@@ -189,7 +263,8 @@ function controls() {
   if (sc === 'sp') sub = pills(SP_VARIANTS, state.sp, 'data-ld-sp', 'is-sub');
   if (sc === 'mp') sub = pills(MP_VARIANTS, state.mp, 'data-ld-mp', 'is-sub');
   if (sc === 'disc') sub = pills(DISC_VARIANTS, state.disc, 'data-ld-disc', 'is-sub');
-  const replay = sc === 'sp' || sc === 'exit' ? btn('Replay the log', { variant: 'outline', size: 'sm', attrs: 'data-ld-replay' }) : '';
+  if (sc === 'dev') sub = pills(DEV_VARIANTS, state.dev, 'data-ld-dev', 'is-sub');
+  const replay = sc === 'sp' || sc === 'exit' || sc === 'dev' ? btn('Replay the log', { variant: 'outline', size: 'sm', attrs: 'data-ld-replay' }) : '';
   return `${pills(SCREENS, sc, 'data-ld-screen')}<div class="uix-ld-subbar">${sub}${replay}${pills(MM_SIZES.map((z, i) => [String(i), z.label]), String(state.size), 'data-ld-size', 'is-sub')}</div>`;
 }
 
@@ -198,6 +273,7 @@ const CAPTIONS = {
   mp: 'GuiScreenConnectingToServer, multiplayer (composer "connectingtoserver"): vanilla has no log here, only one message in the box (key "centertext"), updated every 150 ms: connecting, the queue position, downloading with the kilobyte counter, launching. No status line and no logs button (vanilla has neither); Cancel goes back to the Worlds window.',
   mperror: 'The same multiplayer screen once the connection fails (Connectdata.ErrorMessage): vanilla keeps the screen and writes "Unable to connect to server." + the error into "centertext". The panel switches to loading.panel.error (danger border) with an error icon; the message text keeps the text colour (danger as body text is below 4.5:1). Cancel goes back to the Worlds window.',
   disc: 'Recommended, optional: GuiScreenDisconnected (composer "mainmenu-disconnected"; title = rich text "centertext", reason = rich text "centertextreason", MaxHeight 450) in the same family instead of vanilla\'s shaded box: title (loading.title) and reason (loading.reason; scrolls when long, e.g. the full trace) in the panel, "Back to main menu" as the ornate button. The two "Unable to..." titles get loading.panel.error and an icon. Links in the reason stay vanilla links.',
+  dev: 'Developer mode (ClientSettings.DeveloperMode): vanilla composes ComposeDeveloperLogDialog instead (same composers "startingspserver" / "exitingspserver", keys centertext, scrollbar, logsButton, cancelButton) and draws no menu background. BetterUIX (key RestyleMainMenuDevLog) shows it as a log viewer window consistent with the in-game log viewer: loading.backdrop over the window, a card with vanilla\'s title line in the title bar (divider), the log in a panel well (every [Event] line plus [Error] / [Fatal]; meta dimmed and errors tinted like the loading log) with the scrollbar beside it, Open Logs folder (button.ghost) and Cancel (button.primary) in the footer. Leaving a world hides Cancel (it only reloads the same screen) and moves Open Logs folder right.',
   exit: 'Recommended, optional: GuiScreenExitingServer (composer "exitingspserver", the same ComposePlayerLogDialog) after leaving a singleplayer world: "It pauses." and the save-and-close story lines. Vanilla still says "Loading..." here; the mock proposes "Saving the world..." (new BetterUIX lang key). Vanilla\'s Cancel on this screen only reloads the same screen, so the mock hides it; Open Logs folder stays.',
 };
 
@@ -270,7 +346,7 @@ export function wireLoadingScreens(root, report) {
   const start = () => {
     stop();
     const sc = state.screen;
-    if (sc === 'sp' || sc === 'exit') {
+    if (sc === 'sp' || sc === 'exit' || sc === 'dev') {
       timer = setInterval(() => {
         if (!root.isConnected) { stop(); return; }
         if (state.shown < logLines().length) {
@@ -320,6 +396,7 @@ export function wireLoadingScreens(root, report) {
     if ((el = t('[data-ld-sp]'))) { state.sp = el.dataset.ldSp; restartLog(); rerender(); return; }
     if ((el = t('[data-ld-mp]'))) { state.mp = el.dataset.ldMp; state.kb = 0; rerender(); return; }
     if ((el = t('[data-ld-disc]'))) { state.disc = el.dataset.ldDisc; rerender(); return; }
+    if ((el = t('[data-ld-dev]'))) { state.dev = el.dataset.ldDev; restartLog(); rerender(); return; }
     if ((el = t('[data-ld-size]'))) { state.size = Number(el.dataset.ldSize); rerender(); return; }
     if (t('[data-ld-replay]')) { restartLog(); rerender(); return; }
     if ((el = t('[data-ld-report]'))) say(el.dataset.ldReport);
@@ -338,8 +415,8 @@ export function wireLoadingScreens(root, report) {
   });
 }
 
-/** New style classes (proposed UixLoadingScreenStyles; for the hand-over and the exporter). Reused: scrollbar.track, scrollbar.thumb, button.ornate.adventure, button.ghost, mainmenu.bar. */
+/** New style classes (proposed UixLoadingScreenStyles; for the hand-over and the exporter). Reused: scrollbar.track, scrollbar.thumb, button.ornate.adventure, button.ghost, button.primary, mainmenu.bar, card, divider, panel. */
 export const LOADING_STYLE_CLASSES = [
   'loading.panel', 'loading.panel.error', 'loading.status', 'loading.logline', 'loading.logline.meta', 'loading.logline.error',
-  'loading.message', 'loading.title', 'loading.reason',
+  'loading.message', 'loading.title', 'loading.reason', 'loading.backdrop',
 ];

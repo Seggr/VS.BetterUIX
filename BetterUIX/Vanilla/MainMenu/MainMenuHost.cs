@@ -75,6 +75,9 @@ internal static class MainMenuHost
         // Vanilla's message screen (GuiScreenMessage) as a themed card on top of the home layer.
         new(MainMenuMessageFeature.Name, UixVanillaUiConfigJson.ReplaceMainMenuMessageKey, c => c.ReplaceMainMenuMessage,
             MainMenuMessageFeature.Apply, MainMenuMessageFeature.Reset),
+        // Developer mode's loading dialog; shares the loading screens' rebuild and failure switch, not their key.
+        new(DevLogScreenFeature.Name, UixVanillaUiConfigJson.RestyleMainMenuDevLogKey, c => c.RestyleMainMenuDevLog,
+            DevLogScreenFeature.Apply, DevLogScreenFeature.Reset),
     };
 
     private static Harmony? harmony;

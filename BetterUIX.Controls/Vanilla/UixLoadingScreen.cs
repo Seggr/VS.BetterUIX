@@ -410,9 +410,13 @@ public readonly record struct UixLoadingColors(
 /// <item><see cref="MessageClass"/> <c>loading.message</c>: multiplayer's single centred message.</item>
 /// <item><see cref="TitleClass"/> <c>loading.title</c>: the disconnected title.</item>
 /// <item><see cref="ReasonClass"/> <c>loading.reason</c>: the disconnected reason.</item>
+/// <item><see cref="BackdropClass"/> <c>loading.backdrop</c>: the full-window backdrop of the developer log screen
+/// (<see cref="UixVanillaUiConfig.RestyleMainMenuDevLog"/>; vanilla draws no menu background in developer mode): the theme background,
+/// opaque.</item>
 /// </list>
 /// Reused: <c>scrollbar.track</c> / <c>scrollbar.thumb</c>, <c>button.ornate.adventure</c> (Cancel / Back to main menu),
-/// <c>button.ghost</c> (Open Logs folder), <c>mainmenu.bar</c> (the bar).
+/// <c>button.ghost</c> (Open Logs folder), <c>mainmenu.bar</c> (the bar); the developer log window: <c>card</c>, <c>divider</c> (title
+/// bar), <c>panel</c> (the log well), <c>button.primary</c> (Cancel), <c>button.ghost</c> (Open Logs folder).
 /// </summary>
 public static class UixLoadingScreenStyles
 {
@@ -425,11 +429,13 @@ public static class UixLoadingScreenStyles
     public const string MessageClass = "loading.message";
     public const string TitleClass = "loading.title";
     public const string ReasonClass = "loading.reason";
+    public const string BackdropClass = "loading.backdrop";
 
     /// <summary>Every class of this feature, in registration order (playground <c>LOADING_STYLE_CLASSES</c>).</summary>
     public static readonly string[] AllClasses =
     {
         PanelClass, PanelErrorClass, StatusClass, LogLineClass, LogLineMetaClass, LogLineErrorClass, MessageClass, TitleClass, ReasonClass,
+        BackdropClass,
     };
 
     // ---------- LOADING_STYLE (playground mirror) ----------
@@ -458,6 +464,7 @@ public static class UixLoadingScreenStyles
         UixStyleRegistry.Register(MessageClass, Message);
         UixStyleRegistry.Register(TitleClass, Title);
         UixStyleRegistry.Register(ReasonClass, Reason);
+        UixStyleRegistry.Register(BackdropClass, Backdrop);
     }
 
     /// <summary>The default colours (theme tokens only, not through the registry): the port of the playground's <c>loadingColors</c>.</summary>
@@ -518,6 +525,13 @@ public static class UixLoadingScreenStyles
 
     /// <summary>The disconnected reason: the text colour, no fill.</summary>
     public static UixStateStyles Reason(UixTheme theme) => TextOnly(Colors(theme).Text);
+
+    /// <summary>The developer log screen's full-window backdrop: the theme background (opaque), the text colour.</summary>
+    public static UixStateStyles Backdrop(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return UixStateStyles.Uniform(new UixVisual { TextColor = theme.Colors.Text }.WithFill(theme.Colors.Background));
+    }
 
     private static UixStateStyles TextOnly(UixColor text)
         => UixStateStyles.Uniform(new UixVisual { TextColor = text }.WithFill(UixColor.Transparent));

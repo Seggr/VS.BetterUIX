@@ -22,7 +22,9 @@ namespace BetterUIX.Vanilla.MainMenu.LoadingScreens;
 /// <list type="bullet">
 /// <item>POSTFIX on <c>GuiScreenConnectingToServer.ComposePlayerLogDialog(string, string)</c>: the singleplayer world load
 /// (<c>startingspserver</c>) and leaving a world (<c>exitingspserver</c>, GuiScreenExitingServer: status "Saving the world...", its Cancel
-/// hidden because it only reloads the same screen). Developer mode composes <c>ComposeDeveloperLogDialog</c> instead and stays vanilla.</item>
+/// hidden because it only reloads the same screen). Developer mode composes <c>ComposeDeveloperLogDialog</c> instead: restyled by
+/// <see cref="DevLogScreenFeature"/> under its own key (<see cref="UixVanillaUiConfig.RestyleMainMenuDevLog"/>), through the same
+/// <see cref="Restyle"/>, window watcher and failure switch.</item>
 /// <item>POSTFIX on the <c>GuiScreenConnectingToServer(bool, ScreenManager, GuiScreen)</c> constructor: the multiplayer connect
 /// (<c>connectingtoserver</c>); the panel switches to <c>loading.panel.error</c> while the message is vanilla's <c>error-connecting</c>.</item>
 /// <item>POSTFIX on the <c>GuiScreenDisconnected(string, ScreenManager, GuiScreen, string)</c> constructor
@@ -118,7 +120,8 @@ internal static class LoadingScreensFeature
     private static bool IsButtonHandler(MethodInfo? method)
         => method is not null && method.GetParameters().Length == 0 && method.ReturnType == typeof(bool);
 
-    private static bool Active => !Failed && MainMenuHost.IsActive;
+    /// <summary>Whether a screen may be restyled now (no failure this activation, the main-menu gate on).</summary>
+    internal static bool Active => !Failed && MainMenuHost.IsActive;
 
     /// <summary>Logs the first failure (with the exception) and switches the feature off for the activation. Never throws.</summary>
     public static void Fail(string where, Exception ex)
@@ -229,14 +232,14 @@ internal static class LoadingScreensFeature
         }
     }
 
-    private static ActionConsumable Handler(GuiScreen screen, MethodInfo method)
+    internal static ActionConsumable Handler(GuiScreen screen, MethodInfo method)
         => (ActionConsumable)Delegate.CreateDelegate(typeof(ActionConsumable), screen, method);
 
     /// <summary>
     /// Builds our composer for <paramref name="screen"/> (vanilla's composer is disposed by the same-code Create) and installs it; on
     /// failure the previous composer is composed again and put back. Carries the current text and the Cancel state over.
     /// </summary>
-    private static void Restyle(GuiScreen screen, LoadingScreenState state)
+    internal static void Restyle(GuiScreen screen, LoadingScreenState state)
     {
         GuiComposer? previous = screen.ElementComposer;
         string? text = (previous?.GetElement("centertext") as GuiElementDynamicText)?.GetText();
@@ -326,6 +329,15 @@ internal sealed class LoadingScreenState
 
     /// <summary>Vanilla's Cancel (connecting screens) or Back to main menu (disconnected) handler, bound to the screen.</summary>
     public ActionConsumable? Cancel { get; init; }
+
+    /// <summary>
+    /// Developer mode's log dialog (<see cref="DevLogScreenFeature"/>, <see cref="UixLoadingScreenKind.Log"/>): the log viewer window
+    /// (<see cref="UixDevLogLayout"/>) instead of the loading stack.
+    /// </summary>
+    public bool DevLog { get; init; }
+
+    /// <summary>Vanilla's title line of the developer log dialog (e.g. "Launching singleplayer server..."), shown in the title bar.</summary>
+    public string Title { get; init; } = "";
 
     /// <summary>Vanilla's Open Logs folder handler (log screens).</summary>
     public ActionConsumable? OpenLogs { get; init; }
