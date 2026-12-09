@@ -31,7 +31,7 @@ public class UixSpawnerLayoutTests
         Assert.Equal(20f, UixSpawnerLayout.PairGap);
         Assert.Equal(140f, UixSpawnerLayout.CountInputWidth);
         Assert.Equal(25f, UixSpawnerLayout.SwitchSize);
-        Assert.Equal(10f, UixSpawnerLayout.SwitchLabelGap);
+        Assert.Equal(8f, UixSpawnerLayout.SwitchLabelGap); // UixGapRoles.SwitchLabel (D18, was 10)
         Assert.Equal(16f, UixSpawnerLayout.FooterGap);
         Assert.Equal(3, UixSpawnerLayout.AreaCells);
         Assert.Equal(2, UixSpawnerLayout.ClimateCells);
@@ -100,9 +100,9 @@ public class UixSpawnerLayoutTests
         AssertRect(new UixRect(430, 176, 400, 40), g.SpawnCountLabel);
         AssertRect(new UixRect(430, 222, 140, 36), g.SpawnCount);
         AssertRect(new UixRect(430, 268, 25, 25), g.PrimerSwitch);
-        AssertRect(new UixRect(465, 270, 365, 20), g.PrimerLabel); // R9: 268 + floor((25 - 20) / 2)
+        AssertRect(new UixRect(463, 270, 367, 20), g.PrimerLabel); // R9: 268 + floor((25 - 20) / 2)
         AssertRect(new UixRect(430, 303, 25, 25), g.RechargeSwitch);
-        AssertRect(new UixRect(465, 305, 365, 20), g.RechargeLabel); // R9: 303 + floor(2.5)
+        AssertRect(new UixRect(463, 305, 367, 20), g.RechargeLabel); // R9: 303 + floor(2.5)
         AssertRect(new UixRect(430, 338, 190, 20), g.MaxChargeLabel);
         AssertRect(new UixRect(640, 338, 190, 20), g.RechargeRateLabel);
         AssertRect(new UixRect(430, 364, 190, 36), g.MaxCharge);

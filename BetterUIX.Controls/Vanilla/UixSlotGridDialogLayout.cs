@@ -124,7 +124,7 @@ public static class UixSlotGridDialogLayout
     public const int MaxCount = 4096;
 
     /// <summary>Gap between the inset and the scrollbar.</summary>
-    public const float ScrollbarGap = 4f;
+    public const float ScrollbarGap = UixGapRoles.ScrollbarGutter;
 
     /// <summary>Width of the scrollbar (thin themed pill inside, wider hit area).</summary>
     public const float ScrollbarWidth = UixScrollbarStyles.FullLane; // named full lane (D24)

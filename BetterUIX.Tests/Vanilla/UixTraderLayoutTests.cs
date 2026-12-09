@@ -233,7 +233,7 @@ public class UixTraderLayoutTests
         Assert.Equal(285f, g.Height);
         AssertRect(new UixRect(10, 32, 300, 90), g.Item);
         AssertRect(new UixRect(10, 132, 25, 25), g.Switch);
-        AssertRect(new UixRect(45, 134.5f, 265, 20), g.SwitchLabel);
+        AssertRect(new UixRect(43, 134.5f, 267, 20), g.SwitchLabel);
         AssertRect(new UixRect(10, 167, 300, 24), g.DeliveryCost);
         AssertRect(new UixRect(10, 195, 300, 24), g.TotalCost);
         AssertRect(new UixRect(10, 239, 90, 36), g.Cancel);

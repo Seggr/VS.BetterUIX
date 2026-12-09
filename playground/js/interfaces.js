@@ -5,6 +5,7 @@
 // `export const NAME = { key: value, ... };` object literals, keys = the C# names in camelCase). Unless noted, a block
 // holds EVERY public numeric const of its class.
 //   DIALOG_SHELL      <- UixDialogShellLayout            (BetterUIX.Controls.Vanilla)
+//   GAP_ROLES         <- UixGapRoles                     (shared spacing roles, STYLE-GUIDE 7.2 / 7.3, D18)
 //   TITLE_BAR         <- UixModalLayout.TitlePaddingLeft, GuiStyle.TitleBarHeight (vanilla; key vanillaTitleBarHeight)  [subset]
 //   TITLE_BAR_SWITCH  <- UixTitleBarMovableLayout        (all float consts + the string const Ellipsis)
 //   FORM_SWITCH       <- UixFormMetrics                  (SwitchWidth, SwitchHeight, SwitchThumbSize, SwitchThumbInset, SwitchTravel) [subset]
@@ -58,6 +59,26 @@ export const DIALOG_SHELL = {
   contentGap: 6,
   contentTop: 32,
   insetPadding: 4,
+};
+
+// Shared spacing roles. The per-window blocks below keep their own keys (C# aliases of these roles, e.g.
+// SYSTEM_DIALOGS.switchLabelGap = switchLabel), so a role change shows here and in every block that uses it.
+export const GAP_ROLES = {
+  scrollbarGutter: 4,
+  buttonRow: 8,
+  switchLabel: 8,
+  compactSection: 10,
+  compactColumn: 10,
+  compactFooter: 10,
+  compactTitleContent: 6,
+  standardSection: 16,
+  standardColumn: 16,
+  menuColumn: 24,
+  standardFooter: 16,
+  standardTitleContent: 12,
+  compactPadding: 10,
+  cardPadding: 20,
+  menuGutter: 24,
 };
 
 export const TITLE_BAR = {
@@ -2078,7 +2099,7 @@ export const SYSTEM_DIALOGS = {
   storyTextHeight: 500,
   remapTextWidth: 500,
   switchSize: 25,
-  switchLabelGap: 10,
+  switchLabelGap: 8,
   logTextWidth: 900,
   logTextHeight: 300,
   headingGap: 6,
@@ -2216,7 +2237,7 @@ export const TRADER = {
   smallContentWidth: 300,
   itemMinHeight: 60,
   switchSize: 25,
-  switchLabelGap: 10,
+  switchLabelGap: 8,
   priceWidth: 150,
   durationWidth: 200,
   cellHeight: 35,
@@ -2465,7 +2486,7 @@ export const CREATIVE_TOOLS = {
   scrollbarGap: 4,
   scrollbarWidth: 14,
   switchSize: 25,
-  switchLabelGap: 10,
+  switchLabelGap: 8,
   statusHeight: 30,
   statusInsetX: 8,
   statusIconSize: 14,
@@ -2705,7 +2726,7 @@ export const SPAWNER = {
   pairGap: 20,
   countInputWidth: 140,
   switchSize: 25,
-  switchLabelGap: 10,
+  switchLabelGap: 8,
   footerGap: 16,
   areaCells: 3,
   climateCells: 2,

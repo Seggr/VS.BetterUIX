@@ -111,7 +111,7 @@ public class UixSystemDialogLayoutTests
         UixConfirmRemappingGeometry g = UixSystemDialogLayout.ConfirmRemapping(80f, 20f, 36f, 140f, 110f, 130f);
         AssertRect(new UixRect(10, 32, 500, 80), g.Text);
         AssertRect(new UixRect(10, 122, 25, 25), g.Switch);
-        AssertRect(new UixRect(45, 124, 465, 20), g.SwitchLabel); // R9: 122 + floor((25 - 20) / 2)
+        AssertRect(new UixRect(43, 124, 467, 20), g.SwitchLabel); // R9: 122 + floor((25 - 20) / 2)
         AssertRect(new UixRect(10, 163, 140, 36), g.Remind);
         AssertRect(new UixRect(262, 163, 110, 36), g.Ignore);
         AssertRect(new UixRect(380, 163, 130, 36), g.Apply);

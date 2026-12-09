@@ -443,7 +443,7 @@ public static class UixCharacterStatsDrawerLayout
     public const float HeaderHeight = 22f;
 
     /// <summary>Gap above every heading but the first.</summary>
-    public const float SectionGap = 10f;
+    public const float SectionGap = UixGapRoles.CompactSection;
 
     /// <summary>Label column width of the nutrition bar rows (vanilla 90).</summary>
     public const float BarLabelWidth = 90f;
@@ -629,16 +629,16 @@ public static class UixDeathScreenLayout
     public const float MinCardWidth = 240f;
 
     /// <summary>Padding inside the card.</summary>
-    public const float Padding = 20f;
+    public const float Padding = UixGapRoles.CardPadding; // card family (STYLE-GUIDE 7.2), not the compact shell
 
     /// <summary>Gap between the title and the countdown line.</summary>
     public const float TitleGap = 6f;
 
     /// <summary>Gap between the countdown line and the first button.</summary>
-    public const float ButtonsGap = 16f;
+    public const float ButtonsGap = UixGapRoles.StandardFooter;
 
     /// <summary>Gap between two buttons.</summary>
-    public const float ButtonGap = 8f;
+    public const float ButtonGap = UixGapRoles.ButtonRow;
 
     /// <summary>Vanilla moves the centred menu 40 down.</summary>
     public const float PreferredOffsetY = 40f;

@@ -91,7 +91,7 @@ public static class UixHandbookLayout
     public const float ResultGap = 12f;
 
     /// <summary>Gap between a well and its scrollbar lane.</summary>
-    public const float ScrollbarGap = 4f;
+    public const float ScrollbarGap = UixGapRoles.ScrollbarGutter;
 
     /// <summary>Width of the scrollbar lane.</summary>
     public const float ScrollbarWidth = UixScrollbarStyles.FullLane; // named full lane (D24)

@@ -97,7 +97,7 @@ public static class UixCreativeInventoryLayout
     /// <summary>Gap between the search field and the result count.</summary>
     public const float ResultGap = 10f;
 
-    public const float ScrollbarGap = 4f;
+    public const float ScrollbarGap = UixGapRoles.ScrollbarGutter;
 
     public const float ScrollbarWidth = UixScrollbarStyles.FullLane; // named full lane (D24)
 

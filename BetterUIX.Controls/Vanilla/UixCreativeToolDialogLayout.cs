@@ -153,19 +153,19 @@ public static class UixCreativeToolDialogLayout
     public const float HeadingGap = 6f;
 
     /// <summary>Gap between stacked sections.</summary>
-    public const float SectionGap = 10f;
+    public const float SectionGap = UixGapRoles.CompactSection;
 
     /// <summary>Gap above the footer button row.</summary>
-    public const float FooterGap = 16f;
+    public const float FooterGap = UixGapRoles.StandardFooter; // compact role is 10 (D18): open point, kept at 16
 
     /// <summary>Gap between two footer buttons.</summary>
-    public const float ButtonGap = 8f;
+    public const float ButtonGap = UixGapRoles.ButtonRow;
 
     /// <summary>Minimum footer button width.</summary>
     public const float MinButtonWidth = 100f;
 
     /// <summary>Gap between a text area and its scrollbar.</summary>
-    public const float ScrollbarGap = 4f;
+    public const float ScrollbarGap = UixGapRoles.ScrollbarGutter;
 
     /// <summary>Scrollbar width.</summary>
     public const float ScrollbarWidth = UixScrollbarStyles.FullLane; // named full lane (D24)
@@ -174,7 +174,7 @@ public static class UixCreativeToolDialogLayout
     public const float SwitchSize = 25f;
 
     /// <summary>Gap between a switch and its label.</summary>
-    public const float SwitchLabelGap = 10f;
+    public const float SwitchLabelGap = UixGapRoles.SwitchLabel; // 8 (D18, was 10)
 
     /// <summary>Height of the conditional block's syntax status well.</summary>
     public const float StatusHeight = 30f;
