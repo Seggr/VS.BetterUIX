@@ -94,6 +94,8 @@ public static class UixMainMenuEscape
             ["Vintagestory.Client.NoObf.GuiScreenPublicServers"] = UixMainMenuEscapeTarget.Back("OnBack"),
             ["Vintagestory.Client.NoObf.GuiScreenPublicServerView"] = UixMainMenuEscapeTarget.Back("OnBack"),
             ["Vintagestory.Client.GuiScreenOnlineMods"] = UixMainMenuEscapeTarget.Back("OnBack"),
+            // The message screen's only way out is its Back (the caller's continuation, e.g. back to Modify World).
+            ["Vintagestory.Client.GuiScreenMessage"] = UixMainMenuEscapeTarget.Back("OnBack"),
         };
 
     /// <summary>

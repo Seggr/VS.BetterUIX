@@ -349,10 +349,12 @@ public class UixVanillaUiConfigMainMenuContinuityKeysTests
     public void Keys_AppendedLast_InOrder_AfterReplaceMainMenuWorldEdit()
     {
         IReadOnlyList<string> keys = UixVanillaUiConfigJson.Keys;
-        Assert.Equal(39, keys.Count);
-        Assert.Equal("ReplaceMainMenuWorldEdit", keys[^3]);
-        Assert.Equal("QuickReturnHome", keys[^2]);
-        Assert.Equal("ShowHomeLayerBehindScreens", keys[^1]);
+        // ReplaceMainMenuMessage (main-menu message screen, run 2) is appended after them.
+        Assert.Equal(40, keys.Count);
+        Assert.Equal("ReplaceMainMenuWorldEdit", keys[^4]);
+        Assert.Equal("QuickReturnHome", keys[^3]);
+        Assert.Equal("ShowHomeLayerBehindScreens", keys[^2]);
+        Assert.Equal("ReplaceMainMenuMessage", keys[^1]);
     }
 
     [Theory]

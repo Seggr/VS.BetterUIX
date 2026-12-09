@@ -30,6 +30,7 @@ public class UixMainMenuEscapeTests
         new object[] { "Vintagestory.Client.NoObf.GuiScreenPublicServers", "OnBack" },
         new object[] { "Vintagestory.Client.NoObf.GuiScreenPublicServerView", "OnBack" },
         new object[] { "Vintagestory.Client.GuiScreenOnlineMods", "OnBack" },
+        new object[] { "Vintagestory.Client.GuiScreenMessage", "OnBack" },
     };
 
     public static IEnumerable<object[]> HomeScreenNames() => HomeScreens.Select(s => new object[] { s });
@@ -46,12 +47,12 @@ public class UixMainMenuEscapeTests
     }
 
     [Fact]
-    public void VanillaRoutes_Exactly13_5Home_8Back()
+    public void VanillaRoutes_Exactly14_5Home_9Back()
     {
         IReadOnlyDictionary<string, UixMainMenuEscapeTarget> routes = UixMainMenuEscape.VanillaRoutes;
-        Assert.Equal(13, routes.Count);
+        Assert.Equal(14, routes.Count);
         Assert.Equal(5, routes.Values.Count(t => t.Route == UixMainMenuEscapeRoute.Home));
-        Assert.Equal(8, routes.Values.Count(t => t.Route == UixMainMenuEscapeRoute.Back));
+        Assert.Equal(9, routes.Values.Count(t => t.Route == UixMainMenuEscapeRoute.Back));
         Assert.All(routes.Values.Where(t => t.Route == UixMainMenuEscapeRoute.Home), t => Assert.Null(t.Method));
         Assert.All(routes.Values.Where(t => t.Route == UixMainMenuEscapeRoute.Back), t => Assert.False(string.IsNullOrEmpty(t.Method)));
     }
