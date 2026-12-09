@@ -180,6 +180,7 @@ export const VANILLA_UI_SWITCHES = {
   showHomeLayerBehindScreens: true,
   replaceMainMenuMessage: true,
   replaceMainMenuLoginUpdate: true,
+  replaceMainMenuServerDashboard: true,
   restyleMainMenuDevLog: true,
 };
 

@@ -256,6 +256,14 @@ public sealed record UixVanillaUiConfig
     public bool ReplaceMainMenuLoginUpdate { get; init; } = true;
 
     /// <summary>
+    /// Main menu: the Vintagehosting server dashboard (vanilla <c>GuiScreenServerDashboard</c>, the "Game server" screen) repainted in
+    /// place: the window frame as the converted windows' card, the text buttons in the BetterUIX button look and the shared close X that
+    /// goes home (<see cref="UixServerDashboardStyles"/>); vanilla's sub-screens, element keys, handlers and status probes stay. Needs the
+    /// main-menu gate. False: vanilla's dashboard.
+    /// </summary>
+    public bool ReplaceMainMenuServerDashboard { get; init; } = true;
+
+    /// <summary>
     /// Developer mode's world loading dialog (vanilla <c>GuiScreenConnectingToServer.ComposeDeveloperLogDialog</c>: the singleplayer world
     /// load and leaving a world while developer mode is on) repainted in place as a themed log viewer window (title bar, log well with the
     /// themed scrollbar, Open Logs folder and Cancel buttons) over a full-window backdrop, consistent with the BetterUIX log viewer. Needs
@@ -467,6 +475,7 @@ public sealed record UixVanillaUiConfig
             && ShowHomeLayerBehindScreens == other.ShowHomeLayerBehindScreens
             && ReplaceMainMenuMessage == other.ReplaceMainMenuMessage
             && ReplaceMainMenuLoginUpdate == other.ReplaceMainMenuLoginUpdate
+            && ReplaceMainMenuServerDashboard == other.ReplaceMainMenuServerDashboard
             && RestyleMainMenuDevLog == other.RestyleMainMenuDevLog
             && RestyleBetterModsScreen == other.RestyleBetterModsScreen
             && RestyleLoadingScreens == other.RestyleLoadingScreens
@@ -537,6 +546,7 @@ public sealed record UixVanillaUiConfig
         hash.Add(ShowHomeLayerBehindScreens);
         hash.Add(ReplaceMainMenuMessage);
         hash.Add(ReplaceMainMenuLoginUpdate);
+        hash.Add(ReplaceMainMenuServerDashboard);
         hash.Add(RestyleMainMenuDevLog);
         hash.Add(RestyleBetterModsScreen);
         hash.Add(RestyleLoadingScreens);
@@ -674,6 +684,7 @@ public static class UixVanillaUiConfigJson
     public const string ShowHomeLayerBehindScreensKey = nameof(UixVanillaUiConfig.ShowHomeLayerBehindScreens);
     public const string ReplaceMainMenuMessageKey = nameof(UixVanillaUiConfig.ReplaceMainMenuMessage);
     public const string ReplaceMainMenuLoginUpdateKey = nameof(UixVanillaUiConfig.ReplaceMainMenuLoginUpdate);
+    public const string ReplaceMainMenuServerDashboardKey = nameof(UixVanillaUiConfig.ReplaceMainMenuServerDashboard);
     public const string RestyleMainMenuDevLogKey = nameof(UixVanillaUiConfig.RestyleMainMenuDevLog);
     public const string RestyleScrollbarsKey = nameof(UixVanillaUiConfig.RestyleScrollbars);
     public const string RestyleSlotTintsKey = nameof(UixVanillaUiConfig.RestyleSlotTints);
@@ -712,7 +723,8 @@ public static class UixVanillaUiConfigJson
         ReplaceJsonDialogsKey, ShowNutritionBarKey, MergeEnvironmentPanelKey, ReplaceMainMenuKey, ReplaceMainMenuWorldsKey,
         ReplaceMainMenuSettingsKey, RestyleBetterModsScreenKey, RestyleLoadingScreensKey, RestylePauseMenuKey,
         CustomizePlaystyleAsDialogKey, ShowMovieCreditsKey, ReplaceMainMenuWorldEditKey, QuickReturnHomeKey,
-        ShowHomeLayerBehindScreensKey, ReplaceMainMenuMessageKey, ReplaceMainMenuLoginUpdateKey, RestyleMainMenuDevLogKey,
+        ShowHomeLayerBehindScreensKey, ReplaceMainMenuMessageKey, ReplaceMainMenuLoginUpdateKey, ReplaceMainMenuServerDashboardKey,
+        RestyleMainMenuDevLogKey,
     };
 
     /// <summary>
@@ -963,6 +975,7 @@ public static class UixVanillaUiConfigJson
                 ShowHomeLayerBehindScreens = Read(ShowHomeLayerBehindScreensKey, defaults.ShowHomeLayerBehindScreens),
                 ReplaceMainMenuMessage = Read(ReplaceMainMenuMessageKey, defaults.ReplaceMainMenuMessage),
                 ReplaceMainMenuLoginUpdate = Read(ReplaceMainMenuLoginUpdateKey, defaults.ReplaceMainMenuLoginUpdate),
+                ReplaceMainMenuServerDashboard = Read(ReplaceMainMenuServerDashboardKey, defaults.ReplaceMainMenuServerDashboard),
                 RestyleMainMenuDevLog = Read(RestyleMainMenuDevLogKey, defaults.RestyleMainMenuDevLog),
                 RestyleScrollbars = ReadRestyle(RestyleScrollbarsKey, defaults.RestyleScrollbars),
                 RestyleSlotTints = ReadRestyle(RestyleSlotTintsKey, defaults.RestyleSlotTints),
@@ -1061,6 +1074,7 @@ public static class UixVanillaUiConfigJson
             [ShowHomeLayerBehindScreensKey] = config.ShowHomeLayerBehindScreens,
             [ReplaceMainMenuMessageKey] = config.ReplaceMainMenuMessage,
             [ReplaceMainMenuLoginUpdateKey] = config.ReplaceMainMenuLoginUpdate,
+            [ReplaceMainMenuServerDashboardKey] = config.ReplaceMainMenuServerDashboard,
             [RestyleMainMenuDevLogKey] = config.RestyleMainMenuDevLog,
             [RestyleScrollbarsKey] = config.RestyleScrollbars,
             [RestyleSlotTintsKey] = config.RestyleSlotTints,

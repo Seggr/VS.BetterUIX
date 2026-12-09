@@ -7,6 +7,7 @@ using BetterUIX.Controls.Vanilla;
 using BetterUIX.Vanilla.MainMenu.LoadingScreens;
 using BetterUIX.Vanilla.MainMenu.LoginScreens;
 using BetterUIX.Vanilla.MainMenu.ModsScreen;
+using BetterUIX.Vanilla.MainMenu.ServerDashboard;
 using BetterUIX.Vanilla.MainMenu.SettingsScreen;
 using BetterUIX.Vanilla.MainMenu.WorldsWindow;
 using HarmonyLib;
@@ -78,6 +79,9 @@ internal static class MainMenuHost
             MainMenuMessageFeature.Apply, MainMenuMessageFeature.Reset),
         new(LoginScreensFeature.Name, UixVanillaUiConfigJson.ReplaceMainMenuLoginUpdateKey, c => c.ReplaceMainMenuLoginUpdate,
             LoginScreensFeature.Apply, LoginScreensFeature.Reset),
+        // The Vintagehosting server dashboard repainted in place (frame, text buttons, close X).
+        new(MainMenuServerDashboardFeature.Name, UixVanillaUiConfigJson.ReplaceMainMenuServerDashboardKey,
+            c => c.ReplaceMainMenuServerDashboard, MainMenuServerDashboardFeature.Apply, MainMenuServerDashboardFeature.Reset),
         // Developer mode's loading dialog; shares the loading screens' rebuild and failure switch, not their key.
         new(DevLogScreenFeature.Name, UixVanillaUiConfigJson.RestyleMainMenuDevLogKey, c => c.RestyleMainMenuDevLog,
             DevLogScreenFeature.Apply, DevLogScreenFeature.Reset),
