@@ -23,6 +23,38 @@ internal sealed record PauseStatusInfo(string Key, string Vtml, Action<LinkTextC
 }
 
 /// <summary>
+/// Where the pause menu builder places its elements: the escape menu's full-screen composer, or a showcase stage (the showcase's
+/// pause menu demo composes the same screens through <see cref="UixPauseMenuBuilder.ComposeHome"/> /
+/// <see cref="UixPauseMenuBuilder.ComposeConfirm"/>).
+/// </summary>
+/// <param name="X">Offset of the stage's top-left corner (unscaled).</param>
+/// <param name="Y">Offset of the stage's top-left corner (unscaled).</param>
+/// <param name="Suffix">Appended to every element key (showcase stages share one composer).</param>
+/// <param name="ScrimZ">Z depth of the scrim.</param>
+internal readonly record struct PauseMenuOrigin(double X, double Y, string Suffix, float ScrimZ)
+{
+    /// <summary>
+    /// The escape menu itself: no offset, vanilla's keys unchanged, the scrim just behind everything else of this dialog (and in
+    /// front of every HUD: each dialog has its own z slice).
+    /// </summary>
+    public static PauseMenuOrigin Dialog { get; } = new(0, 0, "", 49f);
+
+    /// <summary>A screen-pixel rect of the layouts as <c>fixed*</c> bounds at this origin (the one conversion, §9.4, PX-08).</summary>
+    public ElementBounds Bounds(UixRect screen, float scale)
+    {
+        ElementBounds bounds = UixFixedBounds.OfScreen(screen, scale);
+        bounds.fixedX += X;
+        bounds.fixedY += Y;
+        return bounds;
+    }
+
+    /// <summary>A screen-pixel rect in unscaled units at this origin, edges on whole device px (§9.4, PX-08).</summary>
+    public UixRect Unscaled(UixRect screen, float scale) => UixFixedBounds.FromScreen(screen, scale).Offset((float)X, (float)Y);
+
+    public string Key(string key) => key + Suffix;
+}
+
+/// <summary>
 /// Builds the restyled escape menu composers (<see cref="PauseMenuPatch"/>) from what vanilla just composed: every element of vanilla's
 /// composer is read back (heading, hosting rich texts and their hover texts, every text button with its own click handler, the
 /// confirm's texts and switch); an element type it does not know (another mod added something that is not a button) makes it keep
@@ -31,7 +63,8 @@ internal sealed record PauseStatusInfo(string Key, string Vtml, Action<LinkTextC
 /// order and groups (<see cref="UixPauseMenuLayout"/>), and for the confirm the switch under vanilla's key <c>switch</c>
 /// (<see cref="GuiElementSwitch"/>, drawn by the RestyleSwitches look) and Cancel / Confirm (<see cref="UixPauseConfirmLayout"/>).
 /// Buttons that carry a key of their own (not composer-generated) become <see cref="UixTextButton"/>s under that key, so a
-/// <c>GetButton(key)</c> cast still works.
+/// <c>GetButton(key)</c> cast still works. The composition itself (<see cref="ComposeHome"/> / <see cref="ComposeConfirm"/>) also draws
+/// the showcase's pause menu demo (Interfaces view) at a <see cref="PauseMenuOrigin"/>.
 /// </summary>
 internal static class UixPauseMenuBuilder
 {
@@ -108,14 +141,28 @@ internal static class UixPauseMenuBuilder
             nearest.Tip = nearest.Tip.Length > 0 ? nearest.Tip + "\n\n" + text : text;
         }
 
+        float scale = Scale();
+        float w = capi.Render.FrameWidth;
+        float h = capi.Render.FrameHeight;
+        GuiComposer composer = capi.Gui.CreateCompo(PauseMenuPatch.HomeComposer, ScreenBounds(w, h, scale));
+        ComposeHome(capi, composer, PauseMenuOrigin.Dialog, w, h, scale, heading ?? "", statuses, buttons);
+        composer.Compose(focusFirstElement: false);
+        return composer;
+    }
+
+    /// <summary>
+    /// Adds the home screen for a window <paramref name="w"/> x <paramref name="h"/> (render pixels) at <paramref name="origin"/>:
+    /// scrim, panel, heading, the hosting lines (one or two rows each) and the buttons in vanilla's order (row tops, composition
+    /// order for equal rows) and groups (<see cref="UixPauseMenuLayout.GroupBreaks"/>).
+    /// </summary>
+    internal static void ComposeHome(ICoreClientAPI capi, GuiComposer composer, PauseMenuOrigin origin, float w, float h, float scale,
+        string heading, IReadOnlyList<PauseStatusInfo> statuses, IReadOnlyList<PauseButtonInfo> buttons)
+    {
         // Vanilla's order (composition order for equal rows) and groups from its row tops.
         List<PauseButtonInfo> sorted = buttons.OrderBy(b => b.Y).ToList();
         int[] groups = UixPauseMenuLayout.GroupBreaks(sorted.Select(b => b.Y).ToArray());
 
         UixTheme theme = PauseMenuPatch.Theme();
-        float scale = Scale();
-        float w = capi.Render.FrameWidth;
-        float h = capi.Render.FrameHeight;
 
         // The content width does not depend on the row count: measure each line against it, then lay out with the real rows.
         float contentWidth = UixPauseMenuLayout.Compute(w, h, scale, UixPauseMenuMode.Panel, statuses.Count, groups).Heading.Width;
@@ -132,9 +179,8 @@ internal static class UixPauseMenuBuilder
         }
 
         UixPauseMenuRects rects = UixPauseMenuLayout.Compute(w, h, scale, UixPauseMenuMode.Panel, totalRows, groups);
-        GuiComposer composer = capi.Gui.CreateCompo(PauseMenuPatch.HomeComposer, ScreenBounds(w, h, scale));
-        AddBackdrop(capi, composer, rects.Scrim, rects.Panel, rects.Floating, scale);
-        composer.AddInteractiveElement(new PauseText(capi, Bounds(rects.Heading, scale), UixPauseMenuStyles.HeadingClass, heading ?? "",
+        AddBackdrop(capi, composer, origin, rects.Scrim, rects.Panel, rects.Floating, scale);
+        composer.AddInteractiveElement(new PauseText(capi, origin.Bounds(rects.Heading, scale), UixPauseMenuStyles.HeadingClass, heading,
             UixPauseMenuLayout.HeadingFontSize, bold: true, center: true, wrap: false));
 
         int row = 0;
@@ -142,15 +188,13 @@ internal static class UixPauseMenuBuilder
         {
             UixRect rect = UixPauseMenuLayout.SpanRows(rects.Status, row, rows);
             row += rows;
-            AddStatusLine(capi, composer, theme, rect, st, rows, m, textAvail, scale);
+            AddStatusLine(capi, composer, origin, theme, rect, st, rows, m, textAvail, scale);
         }
 
         for (int i = 0; i < sorted.Count; i++)
         {
-            AddButton(capi, composer, sorted[i], Bounds(rects.Buttons[i], scale));
+            AddButton(capi, composer, origin, sorted[i], origin.Bounds(rects.Buttons[i], scale));
         }
-        composer.Compose(focusFirstElement: false);
-        return composer;
     }
 
     /// <summary>
@@ -198,26 +242,9 @@ internal static class UixPauseMenuBuilder
         float scale = Scale();
         float w = capi.Render.FrameWidth;
         float h = capi.Render.FrameHeight;
-        UixPauseConfirmRects rects = UixPauseConfirmLayout.Compute(w, h, scale, vanillaSwitch is not null);
         GuiComposer composer = capi.Gui.CreateCompo(PauseMenuPatch.ConfirmComposer, ScreenBounds(w, h, scale));
-        AddBackdrop(capi, composer, rects.Scrim, rects.Panel, false, scale);
-        composer.AddInteractiveElement(new PauseText(capi, Bounds(rects.Title, scale), UixPauseMenuStyles.HeadingClass, texts[0],
-            UixPauseConfirmLayout.TitleFontSize, bold: true, center: false, wrap: false));
-        composer.AddInteractiveElement(new PauseText(capi, Bounds(rects.Body, scale), UixPauseMenuStyles.BodyClass,
-            string.IsNullOrEmpty(text) ? texts[1] : text, UixPauseConfirmLayout.BodyFontSize, bold: false, center: false, wrap: true));
-        if (vanillaSwitch is not null)
-        {
-            UixRect r = UixFixedBounds.FromScreen(rects.SwitchRow, scale); // edges on whole device px (§9.4, PX-08)
-            double x = r.X;
-            double y = r.Y + UixPixel.CenterUnscaled(r.Height, SwitchSize);
-            composer.AddSwitch(_ => { }, ElementBounds.Fixed(x, y, SwitchSize, SwitchSize), SwitchKey, SwitchSize);
-            double labelX = x + SwitchSize + SwitchLabelGap;
-            composer.AddInteractiveElement(new PauseText(capi,
-                ElementBounds.Fixed(labelX, r.Y, Math.Max(1.0, r.Right - labelX), r.Height),
-                UixPauseMenuStyles.BodyClass, texts[2], UixPauseConfirmLayout.BodyFontSize, bold: false, center: false, wrap: false));
-        }
-        AddButton(capi, composer, buttons[0], Bounds(rects.Cancel, scale));
-        AddButton(capi, composer, buttons[1], Bounds(rects.Confirm, scale));
+        ComposeConfirm(capi, composer, PauseMenuOrigin.Dialog, w, h, scale, texts[0], string.IsNullOrEmpty(text) ? texts[1] : text,
+            vanillaSwitch is null ? null : texts[2], _ => { }, buttons[0], buttons[1]);
         composer.Compose(focusFirstElement: false);
         if (vanillaSwitch is not null && composer.GetSwitch(SwitchKey) is { } ours)
         {
@@ -226,13 +253,39 @@ internal static class UixPauseMenuBuilder
         return composer;
     }
 
+    /// <summary>
+    /// Adds the confirm for a window <paramref name="w"/> x <paramref name="h"/> (render pixels) at <paramref name="origin"/>: scrim,
+    /// panel, title, text, the advertise switch row when <paramref name="switchLabel"/> is set (a vanilla <see cref="GuiElementSwitch"/>
+    /// under <see cref="SwitchKey"/> + the origin's suffix, drawn by the RestyleSwitches look), Cancel left and Confirm right.
+    /// </summary>
+    internal static void ComposeConfirm(ICoreClientAPI capi, GuiComposer composer, PauseMenuOrigin origin, float w, float h, float scale,
+        string title, string body, string? switchLabel, Action<bool> onSwitch, PauseButtonInfo cancel, PauseButtonInfo confirm)
+    {
+        UixPauseConfirmRects rects = UixPauseConfirmLayout.Compute(w, h, scale, switchLabel is not null);
+        AddBackdrop(capi, composer, origin, rects.Scrim, rects.Panel, false, scale);
+        composer.AddInteractiveElement(new PauseText(capi, origin.Bounds(rects.Title, scale), UixPauseMenuStyles.HeadingClass, title,
+            UixPauseConfirmLayout.TitleFontSize, bold: true, center: false, wrap: false));
+        composer.AddInteractiveElement(new PauseText(capi, origin.Bounds(rects.Body, scale), UixPauseMenuStyles.BodyClass, body,
+            UixPauseConfirmLayout.BodyFontSize, bold: false, center: false, wrap: true));
+        if (switchLabel is not null)
+        {
+            UixRect r = origin.Unscaled(rects.SwitchRow, scale); // edges on whole device px (§9.4, PX-08)
+            double x = r.X;
+            double y = r.Y + UixPixel.CenterUnscaled(r.Height, SwitchSize);
+            composer.AddSwitch(onSwitch, ElementBounds.Fixed(x, y, SwitchSize, SwitchSize), origin.Key(SwitchKey), SwitchSize);
+            double labelX = x + SwitchSize + SwitchLabelGap;
+            composer.AddInteractiveElement(new PauseText(capi,
+                ElementBounds.Fixed(labelX, r.Y, Math.Max(1.0, r.Right - labelX), r.Height),
+                UixPauseMenuStyles.BodyClass, switchLabel, UixPauseConfirmLayout.BodyFontSize, bold: false, center: false, wrap: false));
+        }
+        AddButton(capi, composer, origin, cancel, origin.Bounds(rects.Cancel, scale));
+        AddButton(capi, composer, origin, confirm, origin.Bounds(rects.Confirm, scale));
+    }
+
     private static float Scale() => UixPixel.SafeScale(RuntimeEnv.GUIScale);
 
-    /// <summary>The one screen px -> <c>fixed*</c> conversion of the pause screens (§9.4, PX-08): edges snapped in device px, / scale.</summary>
-    private static ElementBounds Bounds(UixRect r, float scale) => UixFixedBounds.OfScreen(r, scale);
-
     /// <summary>The full-screen composer root (the frame size is whole device px).</summary>
-    private static ElementBounds ScreenBounds(float w, float h, float scale) => Bounds(new UixRect(0f, 0f, w, h), scale);
+    private static ElementBounds ScreenBounds(float w, float h, float scale) => PauseMenuOrigin.Dialog.Bounds(new UixRect(0f, 0f, w, h), scale);
 
     private static float YOf(GuiElement element) => (float)(element.Bounds.fixedY + element.Bounds.fixedOffsetY);
 
@@ -263,18 +316,22 @@ internal static class UixPauseMenuBuilder
         return Math.Max(1f, contentWidth - 2f * StatusPadding - lead - tip);
     }
 
-    private static void AddBackdrop(ICoreClientAPI capi, GuiComposer composer, UixRect scrim, UixRect panel, bool floating, float scale)
+    private static void AddBackdrop(ICoreClientAPI capi, GuiComposer composer, PauseMenuOrigin origin, UixRect scrim, UixRect panel,
+        bool floating, float scale)
     {
-        // The scrim sits just behind everything else of this dialog (and in front of every HUD: each dialog has its own z slice).
-        composer.AddInteractiveElement(new PauseBox(capi, Bounds(scrim, scale), UixPauseMenuStyles.ScrimClass, -0.3) { ZDepth = 49f });
+        // The scrim draws first, at the origin's depth (the dialog: just behind everything else of it, see PauseMenuOrigin.Dialog).
+        composer.AddInteractiveElement(new PauseBox(capi, origin.Bounds(scrim, scale), UixPauseMenuStyles.ScrimClass, -0.3)
+        {
+            ZDepth = origin.ScrimZ,
+        });
         if (!floating)
         {
-            composer.AddInteractiveElement(new PauseBox(capi, Bounds(panel, scale), UixPauseMenuStyles.PanelClass, -0.2));
+            composer.AddInteractiveElement(new PauseBox(capi, origin.Bounds(panel, scale), UixPauseMenuStyles.PanelClass, -0.2));
         }
     }
 
-    private static void AddStatusLine(ICoreClientAPI capi, GuiComposer composer, UixTheme theme, UixRect rect, PauseStatusInfo st, int rows,
-        UixTextMeasurement measured, float textAvail, float scale)
+    private static void AddStatusLine(ICoreClientAPI capi, GuiComposer composer, PauseMenuOrigin origin, UixTheme theme, UixRect rect,
+        PauseStatusInfo st, int rows, UixTextMeasurement measured, float textAvail, float scale)
     {
         if (rect.Width <= 0f)
         {
@@ -282,7 +339,7 @@ internal static class UixPauseMenuBuilder
         }
         bool lead = st.Tone != UixPauseStatusTone.Neutral;
         bool tip = st.Tip.Length > 0;
-        UixRect unit = UixFixedBounds.FromScreen(rect, scale); // edges on whole device px (§9.4, PX-08)
+        UixRect unit = origin.Unscaled(rect, scale); // edges on whole device px (§9.4, PX-08)
         float boxW = unit.Width;
         float boxH = unit.Height;
         float textW = rows > 1 ? textAvail : Math.Min(textAvail, MathF.Ceiling(measured.Width / scale) + TextSlack);
@@ -297,7 +354,7 @@ internal static class UixPauseMenuBuilder
             UixPauseStatusTone.Warn => UixIcon.AlertTriangle,
             _ => null,
         };
-        var box = new PauseBox(capi, Bounds(rect, scale), styleClass, -0.1, icon, start + StatusIconSize / 2f, tip,
+        var box = new PauseBox(capi, origin.Bounds(rect, scale), styleClass, -0.1, icon, start + StatusIconSize / 2f, tip,
             start + leadW + textW + StatusIconGap + InfoIconSize / 2f, StatusIconSize);
         composer.AddInteractiveElement(box);
 
@@ -307,14 +364,14 @@ internal static class UixPauseMenuBuilder
         var bounds = ElementBounds.Fixed(unit.X + start + leadW, unit.Y + UixPixel.CenterUnscaled(boxH, textH), textW, textH);
         var richtext = new PauseStatusText(capi, VtmlUtil.Richtextify(capi, st.Vtml, font, st.OnLink), bounds,
             UixPauseMenuLayout.StatusFontSize, styleClass);
-        composer.AddInteractiveElement(richtext, st.Key);
+        composer.AddInteractiveElement(richtext, origin.Key(st.Key));
         if (tip)
         {
             composer.AddInteractiveElement(new UixTooltip(capi, box, st.Tip));
         }
     }
 
-    private static void AddButton(ICoreClientAPI capi, GuiComposer composer, PauseButtonInfo info, ElementBounds bounds)
+    private static void AddButton(ICoreClientAPI capi, GuiComposer composer, PauseMenuOrigin origin, PauseButtonInfo info, ElementBounds bounds)
     {
         if (UixPauseMenuLayout.IsGeneratedKey(info.Key))
         {
@@ -327,6 +384,6 @@ internal static class UixPauseMenuBuilder
         composer.AddInteractiveElement(new UixTextButton(capi, info.Text, onClick, bounds, UixButtonVariant.Secondary, UixButtonSize.Md)
         {
             Enabled = info.Enabled,
-        }, info.Key);
+        }, origin.Key(info.Key));
     }
 }
