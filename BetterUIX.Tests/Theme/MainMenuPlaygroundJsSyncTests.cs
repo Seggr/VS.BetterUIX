@@ -790,6 +790,16 @@ public class MainMenuPlaygroundJsSyncTests
         Assert.Equal("BetterUIX/" + UixCreditsData.RelativePath, m.Groups["p"].Value);
         Assert.True(File.Exists(Path.Combine(FindRepoRoot(), m.Groups["p"].Value.Replace('/', Path.DirectorySeparatorChar))));
     }
+
+    // ---------- Account screens: login and update (ReplaceMainMenuLoginUpdate, run 2 item m4) ----------
+
+    private const string LoginJs = "mainmenu-login-consts.js";
+
+    [Fact]
+    public void LoginScreen_MatchesUixLoginScreenLayout() => AssertConstBlock(LoginJs, "LOGIN_SCREEN", typeof(UixLoginScreenLayout), 9);
+
+    [Fact]
+    public void LoginJs_HasNoUnsyncedConstBlocks() => AssertNoUnsyncedBlocks(LoginJs, new[] { "LOGIN_SCREEN" }, Array.Empty<string>());
 }
 
 /// <summary>The shared mod lang file after main menu round 2: valid JSON, unique keys, the round 2 blocks in order, sentinel last.</summary>
