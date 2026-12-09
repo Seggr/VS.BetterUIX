@@ -39,11 +39,17 @@ public sealed partial class InterfacesView
     /// <summary>A mod's own bar colour (kept as given by the restyle).</summary>
     private static readonly double[] ModBarColor = { 0.25, 0.55, 0.85, 1.0 };
 
+    /// <summary>Sample tutorial steps (plain VTML with a hotkey; the real ones are the tutorial-firststeps-* lang entries).</summary>
+    private const string TutorialCurrentStepVtml =
+        "Nice! Now find 3 sticks, found on the ground in forests or when breaking leaves with branches inside. Press <hk>inventorydialog</hk> to see what you carry.";
+
+    private const string TutorialDoneStepVtml = "Find 3 knappable stones found loosely on the ground and collect them.";
+
     private static void ComposeHudSection(GuiComposer composer, ShowcaseViewContext context, ShowcaseText t, double y, double width)
     {
         ICoreClientAPI capi = context.Capi;
         y = t.Header(composer, "HUD (batch 2: global restyle + HUD replacements)", 0, y, width);
-        y = t.Hint(composer, "REAL vanilla HUD elements drawn through RestyleStatbars / RestyleGameOverlays / RestyleKeyHints / RestyleItemTooltips; UixStatbar is the themed bar for converted windows. Health flashes every 4 s after a hit (previous-value ghost), oxygen shows a future value, satiety fills right to left, the blue bar keeps a mod's own colour. Hover a bar for its value.", 0, y, width);
+        y = t.Hint(composer, "REAL vanilla HUD elements drawn through RestyleStatbars / RestyleGameOverlays / RestyleKeyHints / RestyleItemTooltips / RestyleTutorialHud (tutorial step text, 10 px off the right edge in game); UixStatbar is the themed bar for converted windows. Health flashes every 4 s after a hit (previous-value ghost), oxygen shows a future value, satiety fills right to left, the blue bar keeps a mod's own colour. Hover a bar for its value.", 0, y, width);
         y = t.Hint(composer, "The two buttons raise the real in-game error (ReplaceIngameError: danger toast, hides after 5 s) and discovery banner (ReplaceIngameDiscovery) HUDs at their in-game place.", 0, y, width)
             + ShowcaseText.HeaderGap;
         var row = new Flow(composer, t, width, y);
@@ -79,6 +85,20 @@ public sealed partial class InterfacesView
         (x, by) = row.Place("AddGameOverlay light (chat, tutorial)", HudLightWidth, HudLightHeight);
         composer.AddInteractiveElement(new ShowcaseStaticHost(capi, ElementBounds.Fixed(x, by, HudLightWidth, HudLightHeight), 0,
             b => new GuiElementGameOverlay(capi, b, GuiStyle.DialogLightBgColor)));
+
+        // Tutorial HUD (RestyleTutorialHud): vanilla's light overlay + 300 x 200 rich text, the steps built by the restyle's own step
+        // builder (tutorial.step / tutorial.step.done / tutorial.check) from sample VTML: the current step first, then a finished one.
+        double pad = GuiStyle.ElementToDialogPadding / 2.0;
+        double tutorialWidth = UixTutorialHudLayout.TextWidth + 2 * pad;
+        double tutorialHeight = UixTutorialHudLayout.TextHeight + 2 * pad;
+        (x, by) = row.Place("Tutorial HUD (RestyleTutorialHud, sample steps)", tutorialWidth, tutorialHeight);
+        composer.AddInteractiveElement(new ShowcaseStaticHost(capi, ElementBounds.Fixed(x, by, tutorialWidth, tutorialHeight), 0,
+            b => new GuiElementGameOverlay(capi, b, GuiStyle.DialogLightBgColor)));
+        var tutorialSteps = new List<RichTextComponentBase>();
+        TutorialHudPatch.AddStep(tutorialSteps, capi, context.Theme, false, font => VtmlUtil.Richtextify(capi, TutorialCurrentStepVtml, font));
+        TutorialHudPatch.AddStep(tutorialSteps, capi, context.Theme, true, font => VtmlUtil.Richtextify(capi, TutorialDoneStepVtml, font));
+        composer.AddRichtext(tutorialSteps.ToArray(),
+            ElementBounds.Fixed(x + pad, by + pad, UixTutorialHudLayout.TextWidth, UixTutorialHudLayout.TextHeight), "hud-tutorial");
 
         // Key hints: the real static HotkeyComponent.DrawHotkey and DrawWorldInteractionUtil.drawHelp.
         (x, by) = row.Place("HotkeyComponent.DrawHotkey", HudHelpWidth, HudHelpHeight);

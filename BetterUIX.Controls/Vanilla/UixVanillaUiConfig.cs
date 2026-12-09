@@ -314,6 +314,13 @@ public sealed record UixVanillaUiConfig
     /// </summary>
     public bool HideVanillaFocusOverlay { get; init; } = true;
 
+    /// <summary>
+    /// Global restyle (tier B, TODO-0139): the tutorial HUD (<c>HudTutorial</c>) sits 10 px off the right screen edge and its steps
+    /// use the theme step classes (<c>tutorial.step</c>, <c>tutorial.step.done</c>, a <c>tutorial.check</c> checkmark instead of
+    /// vanilla's VTML green). Content, sizes, links and hotkeys stay vanilla.
+    /// </summary>
+    public bool RestyleTutorialHud { get; init; } = true;
+
     /// <summary>The in-game error HUD (vanilla <c>HudIngameError</c>): a themed danger toast in vanilla's lane.</summary>
     public bool ReplaceIngameError { get; init; } = true;
 
@@ -393,6 +400,7 @@ public sealed record UixVanillaUiConfig
             && RestyleItemTooltips == other.RestyleItemTooltips
             && RestyleKeyHints == other.RestyleKeyHints
             && HideVanillaFocusOverlay == other.HideVanillaFocusOverlay
+            && RestyleTutorialHud == other.RestyleTutorialHud
             && ReplaceIngameError == other.ReplaceIngameError
             && ReplaceIngameDiscovery == other.ReplaceIngameDiscovery
             && AllowModToasts == other.AllowModToasts
@@ -451,6 +459,7 @@ public sealed record UixVanillaUiConfig
         hash.Add(RestyleItemTooltips);
         hash.Add(RestyleKeyHints);
         hash.Add(HideVanillaFocusOverlay);
+        hash.Add(RestyleTutorialHud);
         hash.Add(ReplaceIngameError);
         hash.Add(ReplaceIngameDiscovery);
         hash.Add(AllowModToasts);
@@ -573,6 +582,7 @@ public static class UixVanillaUiConfigJson
     public const string RestyleItemTooltipsKey = nameof(UixVanillaUiConfig.RestyleItemTooltips);
     public const string RestyleKeyHintsKey = nameof(UixVanillaUiConfig.RestyleKeyHints);
     public const string HideVanillaFocusOverlayKey = nameof(UixVanillaUiConfig.HideVanillaFocusOverlay);
+    public const string RestyleTutorialHudKey = nameof(UixVanillaUiConfig.RestyleTutorialHud);
     public const string ReplaceIngameErrorKey = nameof(UixVanillaUiConfig.ReplaceIngameError);
     public const string ReplaceIngameDiscoveryKey = nameof(UixVanillaUiConfig.ReplaceIngameDiscovery);
     public const string AllowModToastsKey = nameof(UixVanillaUiConfig.AllowModToasts);
@@ -603,6 +613,7 @@ public static class UixVanillaUiConfigJson
     {
         RestyleScrollbarsKey, RestyleSlotTintsKey, RestyleInsetsKey, RestyleSwitchesKey, RestyleDialogBackgroundsKey,
         RestyleGameOverlaysKey, RestyleStatbarsKey, RestyleItemTooltipsKey, RestyleKeyHintsKey, HideVanillaFocusOverlayKey,
+        RestyleTutorialHudKey,
     };
 
     /// <summary>
@@ -844,6 +855,7 @@ public static class UixVanillaUiConfigJson
                 RestyleItemTooltips = ReadRestyle(RestyleItemTooltipsKey, defaults.RestyleItemTooltips),
                 RestyleKeyHints = ReadRestyle(RestyleKeyHintsKey, defaults.RestyleKeyHints),
                 HideVanillaFocusOverlay = ReadRestyle(HideVanillaFocusOverlayKey, defaults.HideVanillaFocusOverlay),
+                RestyleTutorialHud = ReadRestyle(RestyleTutorialHudKey, defaults.RestyleTutorialHud),
                 ReplaceIngameError = ReadHud(ReplaceIngameErrorKey, defaults.ReplaceIngameError),
                 ReplaceIngameDiscovery = ReadHud(ReplaceIngameDiscoveryKey, defaults.ReplaceIngameDiscovery),
                 AllowModToasts = ReadModApi(AllowModToastsKey, defaults.AllowModToasts),
@@ -930,6 +942,7 @@ public static class UixVanillaUiConfigJson
             [RestyleItemTooltipsKey] = config.RestyleItemTooltips,
             [RestyleKeyHintsKey] = config.RestyleKeyHints,
             [HideVanillaFocusOverlayKey] = config.HideVanillaFocusOverlay,
+            [RestyleTutorialHudKey] = config.RestyleTutorialHud,
             [ReplaceIngameErrorKey] = config.ReplaceIngameError,
             [ReplaceIngameDiscoveryKey] = config.ReplaceIngameDiscovery,
             [AllowModToastsKey] = config.AllowModToasts,

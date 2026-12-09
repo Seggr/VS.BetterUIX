@@ -915,7 +915,7 @@ public class UixVanillaUiConfigJsonTests
     private static readonly string[] RestyleNames =
         {
             "RestyleScrollbars", "RestyleSlotTints", "RestyleInsets", "RestyleSwitches", "RestyleDialogBackgrounds", "RestyleGameOverlays",
-            "RestyleStatbars", "RestyleItemTooltips", "RestyleKeyHints", "HideVanillaFocusOverlay",
+            "RestyleStatbars", "RestyleItemTooltips", "RestyleKeyHints", "HideVanillaFocusOverlay", "RestyleTutorialHud",
         };
 
     private static readonly UixVanillaUiConfig RestyleOff = new()
@@ -930,6 +930,7 @@ public class UixVanillaUiConfigJsonTests
         RestyleItemTooltips = false,
         RestyleKeyHints = false,
         HideVanillaFocusOverlay = false,
+        RestyleTutorialHud = false,
     };
 
     /// <summary>
@@ -969,6 +970,7 @@ public class UixVanillaUiConfigJsonTests
         "RestyleItemTooltips" => c with { RestyleItemTooltips = value },
         "RestyleKeyHints" => c with { RestyleKeyHints = value },
         "HideVanillaFocusOverlay" => c with { HideVanillaFocusOverlay = value },
+        "RestyleTutorialHud" => c with { RestyleTutorialHud = value },
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, null),
     };
 
@@ -1447,14 +1449,15 @@ public class UixVanillaUiConfigJsonTests
     // ---------- HideVanillaFocusOverlay (wave 5 review) ----------
 
     [Fact]
-    public void HideVanillaFocusOverlay_DefaultTrue_KeyIsLastRestyleKey()
+    public void HideVanillaFocusOverlay_DefaultTrue_KeyFollowsRestyleKeyHints()
     {
         Assert.True(UixVanillaUiConfig.Default.HideVanillaFocusOverlay);
         Assert.True(new UixVanillaUiConfig().HideVanillaFocusOverlay);
         Assert.Equal(nameof(UixVanillaUiConfig.HideVanillaFocusOverlay), UixVanillaUiConfigJson.HideVanillaFocusOverlayKey);
         IReadOnlyList<string> keys = UixVanillaUiConfigJson.RestyleKeys;
-        Assert.Equal("RestyleKeyHints", keys[keys.Count - 2]);
-        Assert.Equal("HideVanillaFocusOverlay", keys[keys.Count - 1]);
+        Assert.Equal("RestyleKeyHints", keys[keys.Count - 3]);
+        Assert.Equal("HideVanillaFocusOverlay", keys[keys.Count - 2]);
+        Assert.Equal("RestyleTutorialHud", keys[keys.Count - 1]);
     }
 
     [Theory]
@@ -1493,5 +1496,91 @@ public class UixVanillaUiConfigJsonTests
         Assert.True(r.Config.HideVanillaFocusOverlay);
         Assert.True(r.MissingRestyleKeys);
         Assert.False(r.NeedsRewrite);
+    }
+
+    // ---------- RestyleTutorialHud (TODO-0139) ----------
+
+    [Fact]
+    public void RestyleTutorialHud_DefaultTrue_KeyIsLastRestyleKey()
+    {
+        Assert.True(UixVanillaUiConfig.Default.RestyleTutorialHud);
+        Assert.True(new UixVanillaUiConfig().RestyleTutorialHud);
+        Assert.Equal(nameof(UixVanillaUiConfig.RestyleTutorialHud), UixVanillaUiConfigJson.RestyleTutorialHudKey);
+        Assert.Equal("RestyleTutorialHud", UixVanillaUiConfigJson.RestyleTutorialHudKey);
+        IReadOnlyList<string> keys = UixVanillaUiConfigJson.RestyleKeys;
+        Assert.Equal("RestyleTutorialHud", keys[keys.Count - 1]);
+        Assert.Single(keys, k => string.Equals(k, "RestyleTutorialHud", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain("RestyleTutorialHud", UixVanillaUiConfigJson.Keys, StringComparer.OrdinalIgnoreCase);
+        Assert.DoesNotContain("RestyleTutorialHud", UixVanillaUiConfigJson.HudKeys, StringComparer.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("RestyleTutorialHud")]
+    [InlineData("restyletutorialhud")]
+    [InlineData("RESTYLETUTORIALHUD")]
+    public void RestyleTutorialHud_IsKnownKey_CaseInsensitive(string key)
+    {
+        Assert.True(UixVanillaUiConfigJson.IsKnownKey(key));
+    }
+
+    [Theory]
+    [InlineData("RestyleTutorialHuds")]
+    [InlineData(" RestyleTutorialHud")]
+    [InlineData("RestyleTutorial")]
+    public void RestyleTutorialHud_NearMissNames_NotKnown(string key)
+    {
+        Assert.False(UixVanillaUiConfigJson.IsKnownKey(key));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RestyleTutorialHud_SerializeParse_RoundTrips(bool value)
+    {
+        UixVanillaUiConfig config = UixVanillaUiConfig.Default with { RestyleTutorialHud = value };
+        string text = UixVanillaUiConfigJson.Serialize(config);
+        Assert.Contains($"\"RestyleTutorialHud\": {(value ? "true" : "false")}", text);
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(text);
+        Assert.Equal(value, r.Config.RestyleTutorialHud);
+        Assert.Equal(config, r.Config);
+        Assert.False(r.MissingRestyleKeys);
+        Assert.False(r.NeedsRewrite);
+        Assert.Empty(r.Warnings);
+    }
+
+    [Fact]
+    public void RestyleTutorialHud_ReadIndependentlyOfNeighbours()
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(RestyleOffJson(null, ("RestyleTutorialHud", "true")));
+        Assert.Equal(RestyleOff with { RestyleTutorialHud = true }, r.Config);
+        Assert.False(r.Config.HideVanillaFocusOverlay);
+        Assert.Empty(r.Warnings);
+    }
+
+    [Fact]
+    public void RestyleTutorialHud_InEqualityAndHash()
+    {
+        UixVanillaUiConfig off = UixVanillaUiConfig.Default with { RestyleTutorialHud = false };
+        Assert.NotEqual(UixVanillaUiConfig.Default, off);
+        Assert.NotEqual(UixVanillaUiConfig.Default.GetHashCode(), off.GetHashCode());
+        UixVanillaUiConfig offAgain = new UixVanillaUiConfig { RestyleTutorialHud = false };
+        Assert.Equal(off, offAgain);
+        Assert.Equal(off.GetHashCode(), offAgain.GetHashCode());
+        Assert.NotEqual(off, UixVanillaUiConfig.Default with { HideVanillaFocusOverlay = false });
+    }
+
+    [Fact]
+    public void RestyleTutorialHud_MissingKey_DefaultsTrue_SetsMissingRestyleKeysOnly()
+    {
+        string text = UixVanillaUiConfigJson.Serialize(UixVanillaUiConfig.Default with { RestyleTutorialHud = false });
+        string json = System.Text.RegularExpressions.Regex.Replace(text, @"\s*""RestyleTutorialHud"": false,?", "");
+        Assert.DoesNotContain("RestyleTutorialHud", json);
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
+        Assert.True(r.Config.RestyleTutorialHud);
+        Assert.Equal(UixVanillaUiConfig.Default, r.Config);
+        Assert.True(r.MissingRestyleKeys);
+        Assert.False(r.NeedsRewrite);
+        Assert.False(r.MissingHudKeys);
+        Assert.Empty(r.Warnings);
     }
 }

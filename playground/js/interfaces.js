@@ -38,6 +38,8 @@
 //   KEY_HINT          <- UixKeyHintLayout                (batch 2: key chips + interaction help pills)
 //   INGAME_ERROR      <- UixIngameErrorLayout            (batch 2: in-game error toast)
 //   INGAME_DISCOVERY  <- UixIngameDiscoveryLayout        (batch 2: discovery banner)
+//   TUTORIAL_HUD      <- UixTutorialHudLayout            (TODO-0139: tutorial HUD box, inset, step font sizes; numeric consts)
+//   TUTORIAL_HUD_STYLE <- UixTutorialHudStyles           (TODO-0139: tutorial.step / .step.done / tutorial.check defaults)
 //   SETTINGS_WINDOW   <- UixSettingsWindowLayout         (in-game settings window: columns, rows, control column)
 //   HOTKEY_INPUT      <- UixHotkeyInput                  (key-combination capture field: padding and key caps)
 //   CHARACTER_CREATION <- UixCharacterCreationLayout     (batch 6b: character creation window + compact barber)
@@ -272,6 +274,20 @@ export const INGAME_DISCOVERY = {
   warningMix: 0.7,
   ruleAlpha: 0.6,
   strokeAlpha: 0.8,
+};
+
+export const TUTORIAL_HUD = {
+  textWidth: 300,
+  textHeight: 200,
+  offsetY: -225,
+  rightInset: 10,
+  fontSize: 18,
+  doneFontSize: 15,
+  lineHeightMultiplier: 1.5,
+};
+
+export const TUTORIAL_HUD_STYLE = {
+  doneAlpha: 0.7,
 };
 
 export const RESIZE_GRIP = {
@@ -1242,6 +1258,9 @@ export function discoveryRules(centerX, centerY, textWidth) {
 /** UixIngameDiscoveryLayout.TextColor / RuleColor (hex). */
 export const discoveryTextColor = (theme) => C.toHex(C.withAlpha(C.mix(tok(theme, 'text'), tok(theme, 'warning'), INGAME_DISCOVERY.warningMix), 1));
 export const discoveryRuleColor = (theme) => C.toHex(C.multiplyAlpha(tok(theme, 'warning'), INGAME_DISCOVERY.ruleAlpha));
+
+/** UixTutorialHudLayout.StepFontSize: finished steps doneFontSize, the others fontSize. */
+export const tutorialStepFontSize = (complete) => (complete ? TUTORIAL_HUD.doneFontSize : TUTORIAL_HUD.fontSize);
 
 // ---------- core windows (UixInventoryDialogLayout / UixCharacterDialogLayout / UixDeathScreenLayout) ----------
 

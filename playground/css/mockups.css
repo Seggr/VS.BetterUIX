@@ -704,19 +704,22 @@
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
 }
 
-/* Tutorial: finished steps smaller, faded, with a success check. */
+/* Tutorial (UixTutorialHudStyles, sizes inline from TUTORIAL_HUD): tutorial.step = text; tutorial.step.done = text at
+   TUTORIAL_HUD_STYLE.doneAlpha (the opacity below); tutorial.check = success at doneAlpha (faded with its line). */
 .mk-tut__done {
-  font-size: var(--uix-text-xs);
   opacity: 0.7;
 }
 
-.mk-tut__done > .uix-icon {
+.mk-tut__check {
   color: var(--uix-color-success);
+}
+
+.mk-tut__check > .uix-icon {
   vertical-align: -2px;
 }
 
 .mk-tut__now {
-  font-size: var(--uix-text-sm);
+  color: var(--uix-color-text);
 }
 
 /* Minimap: themed frame (card border, radius md, elevation 2) around the map, padding 2. */
