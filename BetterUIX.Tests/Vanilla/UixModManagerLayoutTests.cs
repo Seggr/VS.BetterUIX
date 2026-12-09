@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Vanilla;
 using Xunit;
@@ -54,7 +55,9 @@ public class UixModManagerLayoutTests
     {
         UixModManagerFrame f = UixModManagerLayout.Compute(900, 600, 10, 10, 10, 0, 10);
         NearRect(R(-10, -10, 920, 26), f.TitleBar);
-        NearRect(R(887, -7, 20, 20), f.Close); // compact close 20 (was 22), centre (897, 3) unchanged
+        // WindowCloseRect(920) = (892, 4, 20, 20) in window coords, shifted by (-10, -10): centre (892, 4) of the content box
+        // (was (887, -7), 3 in from the bar's top right, before the 2026-12-08 Worlds / Settings rule).
+        NearRect(R(882, -6, 20, 20), f.Close);
         NearRect(R(0, 22, 900, 28), f.Header);
         NearRect(R(0, 58, 184, 504), f.Sidebar);
         NearRect(R(190, 58, 1, 504), f.Divider);
@@ -122,6 +125,261 @@ public class UixModManagerLayoutTests
             {
                 Assert.True(r.Width >= 0 && r.Height >= 0, $"negative size {r}");
                 Assert.True(float.IsFinite(r.X) && float.IsFinite(r.Y), $"non-finite position {r}");
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(900d, 600d, 10d, 10d, 10d)]
+    [InlineData(1200d, 800d, 12d, 30d, 12d)]
+    [InlineData(576d, 400d, 0d, 0d, 0d)]
+    [InlineData(700d, 500d, 5d, 40d, 5d)]
+    [InlineData(800.5d, 500d, 7.25d, 12d, 3d)]
+    public void Compute_Close_IsWindowCloseRectShiftedIntoTheContentBox(double w, double h, double pl, double pt, double pr)
+    {
+        UixModManagerFrame f = UixModManagerLayout.Compute(w, h, pl, pt, pr, 0, 10);
+        NearRect(UixModManagerLayout.WindowCloseRect(w + pl + pr).Offset((float)-pl, (float)-pt), f.Close);
+        // Same window-coordinate close as the title strip BetterUIX adds over BetterMods' own arrangement.
+        NearRect(UixModManagerLayout.TitleStrip(w + pl + pr, pt).Close, f.Close.Offset((float)pl, (float)pt));
+    }
+
+    [Fact]
+    public void Compute_Close_NegativePaddingCountsAsZero()
+    {
+        UixModManagerFrame f = UixModManagerLayout.Compute(900, 600, -10, -10, -10, 0, 10);
+        NearRect(UixModManagerLayout.WindowCloseRect(900), f.Close);
+        NearRect(R(872, 4, 20, 20), f.Close);
+    }
+
+    // ---------- WindowCloseRect ----------
+
+    [Theory]
+    [InlineData(920d, 892d)]
+    [InlineData(1000d, 972d)]
+    [InlineData(576d, 548d)]
+    [InlineData(28d, 0d)]
+    public void WindowCloseRect_WholeWidth_28InFromTheRight_4Down(double windowWidth, double expectedX)
+    {
+        NearRect(R(expectedX, 4, 20, 20), UixModManagerLayout.WindowCloseRect(windowWidth));
+    }
+
+    // Icon centre x = W - 18.5, the 20 square's left = RoundHalfUp(W - 28.5) (R6: whole units, half rounds up).
+    [Theory]
+    [InlineData(808.5d, 780d)] // 780.0 exactly
+    [InlineData(808d, 780d)] // 779.5 rounds half up
+    [InlineData(807.5d, 779d)] // 779.0 exactly
+    [InlineData(808.4d, 780d)] // 779.9
+    [InlineData(807.9d, 779d)] // 779.4
+    public void WindowCloseRect_FractionalWidth_RoundsHalfUp(double windowWidth, double expectedX)
+    {
+        UixRect r = UixModManagerLayout.WindowCloseRect(windowWidth);
+        NearRect(R(expectedX, 4, 20, 20), r);
+        Assert.Equal(MathF.Round(r.X), r.X);
+        Assert.Equal(MathF.Round(r.Y), r.Y);
+    }
+
+    // Zero, negative, NaN and infinite widths count as 0: the close centres on CloseIconRect(0) = (-27, 5, 17, 17), i.e. (-28, 4).
+    [Theory]
+    [InlineData(0d)]
+    [InlineData(-50d)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    public void WindowCloseRect_InvalidWidth_DoesNotThrow_TreatedAsZero(double windowWidth)
+    {
+        UixRect r = UixModManagerLayout.WindowCloseRect(windowWidth);
+        NearRect(R(-28, 4, 20, 20), r);
+        Assert.True(float.IsFinite(r.X) && float.IsFinite(r.Y), $"non-finite {r}");
+    }
+
+    [Theory]
+    [InlineData(920d)]
+    [InlineData(1000d)]
+    [InlineData(808.5d)]
+    [InlineData(333.3d)]
+    public void WindowCloseRect_IsCompactCloseCentredOnVanillaCloseIcon(double windowWidth)
+    {
+        UixRect r = UixModManagerLayout.WindowCloseRect(windowWidth);
+        UixRect icon = UixWorldMapFrameLayout.CloseIconRect(windowWidth, 1f);
+        Assert.Equal(UixCloseButtonStyles.CompactRect(icon.CenterX, icon.CenterY, 1f), r);
+        Assert.Equal((float)UixModManagerLayout.CloseButtonSize, r.Width);
+        Assert.Equal((float)UixModManagerLayout.CloseButtonSize, r.Height);
+        Assert.Equal(UixCloseButtonStyles.CompactSize, (float)UixModManagerLayout.CloseButtonSize);
+        // Whole-unit centring: the drawn centre is within half a unit of the icon's centre.
+        Assert.True(Math.Abs(r.CenterX - icon.CenterX) <= 0.5f && Math.Abs(r.CenterY - icon.CenterY) <= 0.5f, $"{r} not centred on {icon}");
+    }
+
+    // ---------- OwnCloseHitRect (BetterMods' own X moved onto the close spot) ----------
+
+    [Fact]
+    public void OwnCloseHitRect_ComputeClose_Exact_CentreUnchanged()
+    {
+        UixRect close = R(882, -6, 20, 20);
+        UixRect hit = UixModManagerLayout.OwnCloseHitRect(close);
+        NearRect(R(880, -8, 24, 24), hit);
+        Assert.Equal(close.CenterX, hit.CenterX, 3);
+        Assert.Equal(close.CenterY, hit.CenterY, 3);
+    }
+
+    [Theory]
+    [InlineData(882d, -6d, 20d, 20d)]
+    [InlineData(0d, 0d, 20d, 20d)]
+    [InlineData(10.5d, 3.25d, 14d, 14d)] // smaller than MinHit: padded
+    [InlineData(-40d, 100d, 30d, 40d)] // larger than MinHit: still MinHit (centred)
+    [InlineData(5d, 5d, 0d, 0d)]
+    public void OwnCloseHitRect_AlwaysMinHitSquare_CentredOnClose(double x, double y, double w, double h)
+    {
+        UixRect close = R(x, y, w, h);
+        UixRect hit = UixModManagerLayout.OwnCloseHitRect(close);
+        Assert.Equal(UixCloseButtonStyles.MinHit, hit.Width);
+        Assert.Equal(UixCloseButtonStyles.MinHit, hit.Height);
+        Assert.Equal(24f, UixCloseButtonStyles.MinHit);
+        Assert.Equal(close.CenterX, hit.CenterX, 3);
+        Assert.Equal(close.CenterY, hit.CenterY, 3);
+    }
+
+    [Fact]
+    public void OwnCloseHitRect_OfComputeClose_InsideTitleBarVertically_EndsBeforeItsRight()
+    {
+        UixModManagerFrame f = UixModManagerLayout.Compute(900, 600, 10, 10, 10, 0, 10);
+        UixRect hit = UixModManagerLayout.OwnCloseHitRect(f.Close);
+        NearRect(R(880, -8, 24, 24), hit);
+        Assert.True(hit.Y >= f.TitleBar.Y - 1e-3f && hit.Bottom <= f.TitleBar.Bottom + 1e-3f, $"{hit} not vertically inside {f.TitleBar}");
+        Assert.True(hit.Right <= f.TitleBar.Right + 1e-3f, $"{hit} ends past the title bar's right {f.TitleBar.Right}");
+    }
+
+    // ---------- TitleStrip ----------
+
+    [Fact]
+    public void TitleStrip_Exact()
+    {
+        UixModsTitleStrip s = UixModManagerLayout.TitleStrip(920, 10);
+        Assert.Equal(22d, s.Shift, 6);
+        NearRect(R(0, 0, 920, 26), s.TitleBar);
+        NearRect(UixModManagerLayout.WindowCloseRect(920), s.Close);
+        NearRect(R(892, 4, 20, 20), s.Close);
+    }
+
+    [Theory]
+    [InlineData(0d, 32d)]
+    [InlineData(10d, 22d)]
+    [InlineData(26d, 6d)]
+    [InlineData(31.5d, 0.5d)]
+    [InlineData(32d, 0d)]
+    [InlineData(40d, 0d)]
+    [InlineData(100d, 0d)]
+    public void TitleStrip_Shift_LandsTheContentOnDialogShellContentTop(double padTop, double expectedShift)
+    {
+        UixModsTitleStrip s = UixModManagerLayout.TitleStrip(800, padTop);
+        Assert.Equal(expectedShift, s.Shift, 6);
+        Assert.Equal(UixModManagerLayout.ContentTop(padTop), s.Shift, 6);
+        if (padTop <= UixDialogShellLayout.ContentTop)
+        {
+            Assert.Equal((double)UixDialogShellLayout.ContentTop, padTop + s.Shift, 6);
+        }
+        else
+        {
+            Assert.Equal(0d, s.Shift);
+        }
+        // The shifted content starts where Compute's header row does (window y).
+        UixModManagerFrame f = UixModManagerLayout.Compute(780, 600, 10, padTop, 10, 0, 10);
+        Assert.Equal(padTop + f.Header.Y, padTop + s.Shift, 3);
+    }
+
+    [Theory]
+    [InlineData(920d)]
+    [InlineData(576d)]
+    [InlineData(1000.5d)]
+    [InlineData(48d)]
+    public void TitleStrip_CloseInsideTheTitleBar(double windowWidth)
+    {
+        UixModsTitleStrip s = UixModManagerLayout.TitleStrip(windowWidth, 10);
+        Assert.Equal(0f, s.TitleBar.X);
+        Assert.Equal(0f, s.TitleBar.Y);
+        Assert.Equal((float)UixModManagerLayout.TitleBarHeight, s.TitleBar.Height);
+        Assert.True(s.TitleBar.Contains(s.Close), $"close {s.Close} outside the title bar {s.TitleBar}");
+    }
+
+    // NaN / infinite / negative widths count as 0 (bar 0 wide, close at WindowCloseRect(0)); NaN padTop counts as 0 (Shift 32).
+    [Theory]
+    [InlineData(double.NaN, 10d, 22d)]
+    [InlineData(double.PositiveInfinity, 10d, 22d)]
+    [InlineData(-100d, 10d, 22d)]
+    [InlineData(920d, double.NaN, 32d)]
+    [InlineData(double.NaN, double.NaN, 32d)]
+    public void TitleStrip_InvalidInputs_DoNotThrow(double windowWidth, double padTop, double expectedShift)
+    {
+        UixModsTitleStrip s = UixModManagerLayout.TitleStrip(windowWidth, padTop);
+        Assert.Equal(expectedShift, s.Shift, 6);
+        float expectedWidth = double.IsFinite(windowWidth) && windowWidth > 0 ? (float)windowWidth : 0f;
+        NearRect(R(0, 0, expectedWidth, 26), s.TitleBar);
+        NearRect(UixModManagerLayout.WindowCloseRect(windowWidth), s.Close);
+        Assert.True(float.IsFinite(s.Close.X) && float.IsFinite(s.Close.Y), $"non-finite close {s.Close}");
+    }
+
+    // ---------- TitleStripFits ----------
+
+    // Fits when max(0, height) + max(0, shift) <= screen - 2 * max(0, margin).
+    [Theory]
+    [InlineData(510d, 22d, 600d, 32d, true)] // 532 <= 536
+    [InlineData(520d, 22d, 600d, 32d, false)] // 542 > 536
+    [InlineData(514d, 22d, 600d, 32d, true)] // 536 == 536 (boundary)
+    [InlineData(515d, 22d, 600d, 32d, false)] // 537 > 536
+    [InlineData(600d, -5d, 664d, 32d, true)] // negative shift counts as 0: 600 <= 600
+    [InlineData(590d, 10d, 600d, -3d, true)] // negative margin counts as 0: 600 <= 600
+    [InlineData(600d, 0d, 600d, 32d, false)] // no shift, window already overflows the margins
+    [InlineData(700d, 0d, 600d, 0d, false)] // no shift, taller than the screen
+    [InlineData(-50d, 22d, 600d, 32d, true)] // negative height counts as 0
+    public void TitleStripFits(double windowHeight, double shift, double screenHeight, double minMargin, bool expected)
+    {
+        Assert.Equal(expected, UixModManagerLayout.TitleStripFits(windowHeight, shift, screenHeight, minMargin));
+    }
+
+    [Fact]
+    public void TitleStripFits_AnyNonFiniteInput_False()
+    {
+        foreach (double bad in new[] { double.NaN, double.PositiveInfinity, double.NegativeInfinity })
+        {
+            Assert.False(UixModManagerLayout.TitleStripFits(bad, 22, 600, 32), $"windowHeight {bad}");
+            Assert.False(UixModManagerLayout.TitleStripFits(510, bad, 600, 32), $"shift {bad}");
+            Assert.False(UixModManagerLayout.TitleStripFits(510, 22, bad, 32), $"screenHeight {bad}");
+            Assert.False(UixModManagerLayout.TitleStripFits(510, 22, 600, bad), $"minMargin {bad}");
+        }
+    }
+
+    // ---------- OverlayCloseRect ----------
+
+    // column = max(max(0, padRight), 20); x = W - column + floor((column - 20) / 2); y 0.
+    [Theory]
+    [InlineData(1000d, 20d, 980d)]
+    [InlineData(1000d, 30d, 975d)]
+    [InlineData(1000d, 10d, 980d)] // padding narrower than the button: column = 20
+    [InlineData(1000d, 0d, 980d)]
+    [InlineData(1000d, -5d, 980d)] // negative padding counts as 0
+    [InlineData(1000d, double.NaN, 980d)]
+    [InlineData(1000d, 21d, 979d)] // odd leftover: floor(0.5) = 0, the extra unit goes after the button
+    [InlineData(1000d, 25d, 977d)]
+    [InlineData(double.NaN, 20d, -20d)] // NaN width counts as 0
+    [InlineData(double.PositiveInfinity, 20d, -20d)]
+    [InlineData(-100d, 20d, -20d)]
+    public void OverlayCloseRect_Exact(double windowWidth, double padRight, double expectedX)
+    {
+        NearRect(R(expectedX, 0, 20, 20), UixModManagerLayout.OverlayCloseRect(windowWidth, padRight));
+    }
+
+    [Fact]
+    public void OverlayCloseRect_SizeIsCloseButtonSize_AndEndsInsideTheRightEdge()
+    {
+        float size = (float)UixModManagerLayout.CloseButtonSize;
+        foreach (double w in new[] { 0d, 19d, 20d, 576d, 920d, 1000d, 1000.5d, 1234.25d })
+        {
+            foreach (double pr in new[] { -10d, 0d, 10d, 20d, 21d, 25.5d, 30d, 60d, 2000d })
+            {
+                UixRect r = UixModManagerLayout.OverlayCloseRect(w, pr);
+                Assert.Equal(size, r.Width);
+                Assert.Equal(size, r.Height);
+                Assert.Equal(0f, r.Y);
+                Assert.True(r.Right <= (float)w + 1e-3f, $"W {w}, padRight {pr}: {r} ends past the right edge");
             }
         }
     }

@@ -37,11 +37,15 @@ namespace BetterUIX.Vanilla.MainMenu.ModsScreen;
 /// Falls back to the paint-only restyle (BetterMods' arrangement) when the window is too small (<see cref="UixModManagerLayout.Fits"/>),
 /// the runtime is missing, BetterMods' card layout is off or <see cref="UixModManagerContract"/> does not hold; a failure switches the
 /// part off for the activation (logged once). Also stays out of a screen BetterMods laid out itself (<see cref="BetterModsNativeLayout"/>,
-/// BetterMods' own native mod manager layout).
+/// BetterMods' own native mod manager layout). Wherever the layout does not apply, <see cref="AddTitleStrip"/> still gives the window
+/// the same title bar and close X (the window grows by the strip; BetterMods' arrangement moves down as one block).
 /// </summary>
 internal static class ModManagerLayout
 {
     public const string Part = "mod manager layout";
+
+    /// <summary>The title bar + close X added over an arrangement the layout did not build (<see cref="AddTitleStrip"/>).</summary>
+    public const string TitlePart = "window title bar";
 
     private const string CellListKey = "modstable";
     private const string TitleKey = "betteruix-mods-title";
@@ -79,12 +83,14 @@ internal static class ModManagerLayout
 
     /// <summary>
     /// Lays the screen out (see the class summary). Returns false (nothing moved) when the layout does not apply; then
-    /// <see cref="RowMode"/> is off and the chip filter is cleared.
+    /// <see cref="RowMode"/> is off and the chip filter is cleared. <paramref name="failed"/>: the layout threw part-way (the part is
+    /// switched off; elements may already have moved), so nothing else should be laid over this build (no <see cref="AddTitleStrip"/>).
     /// </summary>
     public static bool TryApply(GuiScreenMods screen, GuiComposer composer, BetterModsBridge bridge, ElementBounds background, ElementBounds content,
         ElementBounds inset, ElementBounds clip, ElementBounds list, GuiElementScrollbar scrollbar,
-        Dictionary<string, GuiElement> interactive, Dictionary<string, GuiElement> statics)
+        Dictionary<string, GuiElement> interactive, Dictionary<string, GuiElement> statics, out bool failed)
     {
+        failed = false;
         // BetterMods laid this screen out itself (its native mod manager layout): only the paint-only restyle stays.
         if (!Wanted(composer.Api) || Manager is not { } manager || BetterModsNativeLayout.IsActiveOn(composer))
         {
@@ -107,6 +113,16 @@ internal static class ModManagerLayout
         catch (Exception ex)
         {
             ModsScreenState.Fail(Part, ex);
+            failed = true;
+            // As the no-plan path: card rows, no chip filter left hiding rows (Fallback contains its own reload failure).
+            try
+            {
+                Fallback(composer, list, clip, scrollbar);
+            }
+            catch (Exception fallback)
+            {
+                ModsScreenState.Logger.Warning("[BetterUIX] Mods screen layout: falling back after the failure failed: {0}", fallback.Message);
+            }
             RowMode = false;
             return false;
         }
@@ -425,21 +441,22 @@ internal static class ModManagerLayout
         sb.fixedHeight = frame.Scrollbar.Height;
         sb.percentHeight = 0;
 
-        // New elements.
-        string title = MainMenuUi.Text("betteruix:mainmenu-mods", UixModManagerText.Title);
-        composer.AddUixTitleBar(B(frame.TitleBar), null, title, divider: true, key: TitleKey);
-        ReParentLast(composer, content, TitleKey);
-        ScreenManager? manager2 = screen.ScreenManager;
-        composer.AddUixButton("", () => MainMenuUi.GoHome(manager2), B(frame.Close), UixButtonVariant.Ghost, UixButtonSize.Sm, key: CloseKey,
-            icon: UixIcon.Close);
-        ReParentLast(composer, content, CloseKey);
-        if (composer.GetElement(CloseKey) is UixButton closeButton)
+        // New elements. BetterMods 1.2.8+ brings its own close X (both arrangements): exactly one X, BetterMods' own (key, handler,
+        // tooltip, focus stay BetterMods'; painted with the shared recipe by BetterModsCloseRestyle, marked in ModsScreenPatch), MOVED
+        // like the layout's other BetterMods elements: its 24 click area centred on the title bar's close spot (clear of the title text).
+        // The title bar goes to the front of the composer's elements (after the row menu), so it draws under the X and BetterMods'
+        // popups; it takes no presses (not draggable), so the X keeps its input.
+        if (bridge.OwnClose(composer) is { } ownClose)
         {
-            // The shared close recipe (CO-01) and its padded hit (ST-03, D27).
-            closeButton.StyleClass = UixCloseButtonStyles.ClassName;
-            closeButton.HitSlop = UixModManagerLayout.CloseHitSlop;
+            AddTitleAndClose(screen, composer, content, frame.TitleBar, null);
+            Place(ownClose.Bounds, UixModManagerLayout.OwnCloseHitRect(frame.Close));
+            MoveFirst(interactive, MenuKey, MenuKey + "-popup", TitleKey);
         }
-        composer.AddUixTooltipForLast(T("modsscreen-close", "Close (Escape)"));
+        else
+        {
+            // A BetterMods X that cannot be read as its own type still means: no second X.
+            AddTitleAndClose(screen, composer, content, frame.TitleBar, HasBetterModsClose(composer) ? null : frame.Close);
+        }
 
         int profileCount = plan.ProfileNames.Length;
         Action<int, EnumMouseButton> onTab = plan.OnTab;
@@ -487,6 +504,167 @@ internal static class ModManagerLayout
         var statusBar = new ModsStatusBar(composer.Api, B(statusRect), () => ReadStatus(composer, bridge, manager), ApplyCounts);
         composer.AddInteractiveElement(statusBar, StatusKey);
         ReParent(composer, statusBar.Bounds, content);
+    }
+
+    /// <summary>
+    /// The window's title bar ("Mods", hairline; none for a null <paramref name="titleBar"/>) and its close X, parented to
+    /// <paramref name="parent"/> (rects in its coordinates): the shared close recipe (<c>button.close</c>, CO-01; compact 20, hit padded to
+    /// 24 by <see cref="UixModManagerLayout.CloseHitSlop"/>, ST-03 / D27), a <see cref="UixButton"/> (Tab reaches it, Enter / Space press
+    /// it) that goes home like Escape does (<see cref="MainMenuUi.GoHome"/>), with the "Close (Escape)" tooltip. A null
+    /// <paramref name="closeRect"/> adds no close (BetterMods brings its own).
+    /// </summary>
+    private static void AddTitleAndClose(GuiScreenMods screen, GuiComposer composer, ElementBounds parent, UixRect? titleBar, UixRect? closeRect)
+    {
+        if (titleBar is { } bar)
+        {
+            string title = MainMenuUi.Text("betteruix:mainmenu-mods", UixModManagerText.Title);
+            composer.AddUixTitleBar(B(bar), null, title, divider: true, key: TitleKey);
+            ReParentLast(composer, parent, TitleKey);
+            if (composer.GetElement(TitleKey) is UixTitleBar titleElement)
+            {
+                // The menu window does not move: a draggable bar would take every press on its strip (the close X's included) and
+                // show the move cursor.
+                titleElement.Draggable = false;
+            }
+        }
+        if (closeRect is not { } close)
+        {
+            return;
+        }
+        ScreenManager? manager = screen.ScreenManager;
+        composer.AddUixButton("", () => MainMenuUi.GoHome(manager), B(close), UixButtonVariant.Ghost, UixButtonSize.Sm, key: CloseKey,
+            icon: UixIcon.Close);
+        ReParentLast(composer, parent, CloseKey);
+        if (composer.GetElement(CloseKey) is UixButton closeButton)
+        {
+            closeButton.StyleClass = UixCloseButtonStyles.ClassName;
+            closeButton.HitSlop = UixModManagerLayout.CloseHitSlop;
+        }
+        composer.AddUixTooltipForLast(T("modsscreen-close", "Close (Escape)"));
+    }
+
+    /// <summary>
+    /// The Mods window's title bar and close X where <see cref="TryApply"/> did not lay the screen out (BetterMods' native mod manager
+    /// layout, BetterMods' classic arrangement in a window too small for the layout, the layout or the restyle off): user report
+    /// 2026-12-08, the Mods window had no close X unlike Worlds and Settings.
+    /// <list type="bullet">
+    /// <item>Title strip (<see cref="UixModManagerLayout.TitleStrip"/>): the window grows by the strip at the top and the content box -
+    /// with everything BetterMods and vanilla placed in it - moves down as one block; nothing is re-laid out, re-keyed or removed, so
+    /// BetterMods' arrangement (and its native-layout contract) stays as it is. Only for a fixed-size background (vanilla
+    /// <c>dialogBase</c>'s; a fit-to-children one would ignore the growth) that still keeps the main menu's bottom bar clear
+    /// (<see cref="UixModManagerLayout.TitleStripFits"/>).</item>
+    /// <item>Otherwise the close X alone, laid over the window's top right corner without growing it
+    /// (<see cref="UixModManagerLayout.OverlayCloseRect"/>).</item>
+    /// </list>
+    /// All or nothing: on any failure every element it added is removed again, nothing is shifted and <see cref="TitlePart"/> is switched
+    /// off for the activation (logged once) - never a title bar without its close. Call with the composer open (not composed), before
+    /// the recompose. Returns true when it added the close. Never throws.
+    /// </summary>
+    public static bool AddTitleStrip(GuiScreenMods screen, GuiComposer composer, ElementBounds background, ElementBounds content,
+        Dictionary<string, GuiElement> interactive, Dictionary<string, GuiElement> statics)
+    {
+        // BetterMods 1.2.8+ put its own close X on this screen (either arrangement): exactly one X, BetterMods' (restyled by
+        // BetterModsCloseRestyle) - no strip, no growth.
+        if (!ModsScreenState.Active(TitlePart) || composer.Composed || HasBetterModsClose(composer)
+            || !MainMenuUi.TryGetRuntime(composer.Api, out _) || composer.GetElement(TitleKey) is not null || composer.GetElement(CloseKey) is not null)
+        {
+            return false;
+        }
+        var interactiveBefore = new HashSet<string>(interactive.Keys);
+        var staticBefore = new HashSet<string>(statics.Keys);
+        try
+        {
+            UixModsTitleStrip strip = UixModManagerLayout.TitleStrip(background.fixedWidth, content.fixedY);
+            double screenHeight = screen.ScreenManager.GamePlatform.WindowSize.Height / (double)MainMenuUi.GuiScale;
+            bool grow = background.verticalSizing == ElementSizing.Fixed
+                && UixModManagerLayout.TitleStripFits(background.fixedHeight, strip.Shift, screenHeight, UixMainMenuScreenLayout.BarHeight);
+            if (grow)
+            {
+                AddTitleAndClose(screen, composer, background, strip.TitleBar, strip.Close);
+            }
+            else
+            {
+                double padRight = Math.Max(0, background.fixedWidth - content.fixedWidth - content.fixedX);
+                AddTitleAndClose(screen, composer, background, null, UixModManagerLayout.OverlayCloseRect(background.fixedWidth, padRight));
+            }
+            if (composer.GetElement(CloseKey) is null || (grow && composer.GetElement(TitleKey) is null))
+            {
+                throw new InvalidOperationException("the title bar or the close button was not added");
+            }
+            if (grow)
+            {
+                content.fixedY += strip.Shift;
+                background.fixedHeight += strip.Shift;
+            }
+            return true;
+        }
+        catch (Exception ex)
+        {
+            ModsScreenState.Fail(TitlePart, ex);
+            RemoveAddedSince(composer, interactive, statics, interactiveBefore, staticBefore);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// BetterMods put a close X on this composer: its <c>HasOwnClose</c> says so, or an element sits under its <c>CloseKey</c> whatever
+    /// <c>HasOwnClose</c> says (never a second X). Never throws.
+    /// </summary>
+    private static bool HasBetterModsClose(GuiComposer composer)
+    {
+        if (ModsScreenState.Bridge is not { } bridge)
+        {
+            return false;
+        }
+        if (bridge.HasOwnClose(composer))
+        {
+            return true;
+        }
+        try
+        {
+            return bridge.CloseKey is { } key && composer.GetElement(key) is not null;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Removes (and disposes) every element added to the composer after the given key snapshots, with its bounds. Never throws.</summary>
+    private static void RemoveAddedSince(GuiComposer composer, Dictionary<string, GuiElement> interactive, Dictionary<string, GuiElement> statics,
+        HashSet<string> interactiveBefore, HashSet<string> staticBefore)
+    {
+        try
+        {
+            var added = new List<GuiElement>();
+            foreach (string key in interactive.Keys.Where(k => !interactiveBefore.Contains(k)).ToList())
+            {
+                added.Add(interactive[key]);
+                interactive.Remove(key);
+            }
+            foreach (string key in statics.Keys.Where(k => !staticBefore.Contains(k)).ToList())
+            {
+                added.Add(statics[key]);
+                statics.Remove(key);
+            }
+            foreach (GuiElement element in added.Distinct())
+            {
+                element.Bounds?.ParentBounds?.ChildBounds.Remove(element.Bounds);
+                composer.Bounds.ChildBounds.Remove(element.Bounds);
+                try
+                {
+                    element.Dispose();
+                }
+                catch (Exception)
+                {
+                    // Never composed: nothing of note to release.
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            ModsScreenState.Logger.Warning("[BetterUIX] Mods screen title bar: could not remove its elements after the failure: {0}", ex.Message);
+        }
     }
 
     // ---------- chips ----------

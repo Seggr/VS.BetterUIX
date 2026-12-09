@@ -311,21 +311,6 @@ public sealed class MainMenuApiGuardTests
             }
         }
 
-        private static string FindModAssembly()
-        {
-            string configuration = new DirectoryInfo(Path.GetDirectoryName(typeof(MainMenuApiGuardTests).Assembly.Location)!).Name;
-            for (DirectoryInfo? dir = new(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-            {
-                if (File.Exists(Path.Combine(dir.FullName, "BetterUIX.sln")))
-                {
-                    string path = Path.Combine(dir.FullName, "BetterUIX", "bin", configuration, "Mods", "betteruix", "BetterUIX.dll");
-                    Assert.True(File.Exists(path), $"Mod assembly not built: {path}");
-                    return path;
-                }
-            }
-            throw new InvalidOperationException("BetterUIX.sln not found above " + AppContext.BaseDirectory);
-        }
-
         private static IEnumerable<Type> SafeTypes(Assembly assembly)
         {
             try
@@ -455,11 +440,27 @@ public sealed class MainMenuApiGuardTests
         }
     }
 
+    /// <summary>The built mod assembly (BetterUIX/bin/&lt;configuration&gt;/Mods/betteruix/BetterUIX.dll, same configuration as the tests).</summary>
+    internal static string FindModAssembly()
+    {
+        string configuration = new DirectoryInfo(Path.GetDirectoryName(typeof(MainMenuApiGuardTests).Assembly.Location)!).Name;
+        for (DirectoryInfo? dir = new(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "BetterUIX.sln")))
+            {
+                string path = Path.Combine(dir.FullName, "BetterUIX", "bin", configuration, "Mods", "betteruix", "BetterUIX.dll");
+                Assert.True(File.Exists(path), $"Mod assembly not built: {path}");
+                return path;
+            }
+        }
+        throw new InvalidOperationException("BetterUIX.sln not found above " + AppContext.BaseDirectory);
+    }
+
     /// <summary>
     /// Resolves the game's assemblies: anything the test host already has (VintagestoryAPI, so the interface types are the ones the
     /// tests see) comes from the default context; the rest from the game folder (Lib, Mods).
     /// </summary>
-    private sealed class GameLoadContext : AssemblyLoadContext
+    internal sealed class GameLoadContext : AssemblyLoadContext
     {
         private static readonly HashSet<string> TrustedNames = new(
             ((AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") as string) ?? "")

@@ -536,6 +536,40 @@ public class InterfacesPlaygroundJsSyncTests
         Assert.Matches(@"export\s+function\s+closeHitRect\s*\(\s*drawn\s*,\s*minHit\s*=\s*CLOSE_BUTTON\.minHit\s*\)", ReadInterfacesJs());
     }
 
+    /// <summary>
+    /// closeIconRect ports <see cref="UixWorldMapFrameLayout.CloseIconRect"/> at GUI scale 1, so the playground's
+    /// <c>closeButtonRect(closeIconRect(W))</c> is <see cref="UixModManagerLayout.WindowCloseRect"/>(W) (the Mods / Worlds /
+    /// Settings window close). The JS formulas asserted here are evaluated in C# and compared against the C# geometry.
+    /// </summary>
+    [Fact]
+    public void CloseButtonRectOfCloseIconRect_MatchesWindowCloseRect()
+    {
+        string iconBody = JsFunctionBody("closeIconRect");
+        AssertJsContains("closeIconRect", iconBody,
+            "const icon = MAP_FRAME.vanillaCloseIconSize;", "rect(barWidth - icon - 12, 5, icon + 2, icon + 2)");
+        string rectBody = JsFunctionBody("closeButtonRect");
+        AssertJsContains("closeButtonRect", rectBody,
+            "const cx = iconRect.x + iconRect.w / 2;", "const cy = iconRect.y + iconRect.h / 2;");
+
+        foreach (double w in new[] { 920d, 1000d, 576d, 808.5d, 808d, 807.9d })
+        {
+            double icon = UixWorldMapFrameLayout.VanillaCloseIconSize;
+            double ix = w - icon - 12, iy = 5, iw = icon + 2, ih = icon + 2; // closeIconRect(w)
+            double s = UixCloseButtonStyles.CompactSize;
+            double jsX = JsRoundHalfUp(ix + iw / 2 - s / 2), jsY = JsRoundHalfUp(iy + ih / 2 - s / 2); // closeButtonRect
+            var cs = UixModManagerLayout.WindowCloseRect(w);
+            Assert.True(Math.Abs(jsX - cs.X) < 1e-3 && Math.Abs(jsY - cs.Y) < 1e-3 && cs.Width == s && cs.Height == s,
+                $"W {w}: JS ({jsX}, {jsY}, {s}, {s}) vs C# {cs}");
+        }
+    }
+
+    /// <summary>pixel.js roundHalfUp: floor, plus one when the fraction is at least 0.5.</summary>
+    private static double JsRoundHalfUp(double v)
+    {
+        double r = Math.Floor(v);
+        return v - r >= 0.5 ? r + 1 : r;
+    }
+
     [Fact]
     public void InterfacesJs_ImportsStackHelpersFromPixelJs()
     {

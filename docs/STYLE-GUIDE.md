@@ -817,7 +817,7 @@ look with a `text-muted` icon at rest, neutral hover (`surface-raised` fill, `te
 and `OffsetY` +1, icon 14 (the Sm button icon size), radius md, focus ring per §10.1 where the button takes keyboard focus.
 Danger hover is banned (App. A D8). Used by every close button: alert, toast, modal, tier C title bar
 (`UixThemedDialogTitleBar.DrawCloseButton`), Worlds shell, main-menu greeting (`mainmenu.greeting.close` defaults to the
-recipe), mod manager, BetterMods header close.
+recipe), mod manager, BetterMods header close, BetterMods' own Mods-screen X (repainted).
 
 | Variant | Drawn | Hit | Used by |
 |---|---|---|---|
@@ -828,6 +828,17 @@ recipe), mod manager, BetterMods header close.
 compact 20 px square with the 14 icon and pads its invisible hit area to at least 24 px (D27 slop). Existing window
 layouts do not move. The 28 hit minimum of §7.4 applies to the standard variant; the compact variant meets the 24 compact
 minimum.
+
+**Placement and the Mods window (2026-12-08).** A window close sits where vanilla's title bar puts its icon: the compact 20
+square centred on `UixWorldMapFrameLayout.CloseIconRect` (window x W - 28, y 4 at scale 1; `UixModManagerLayout.WindowCloseRect`),
+the same for Worlds, Settings and the Mods window. The Mods window shows exactly one X:
+
+| BetterMods | Mods window close |
+|---|---|
+| 1.2.8+ (`NativeModManagerLayout.CloseKey` / `HasOwnClose`, read as optional members by `BetterModsBridge`) | BetterMods' own X (`bettermods-close`, both arrangements), left in place with its 24 click area, tooltip, focus and action, painted with this recipe by `BetterModsCloseRestyle` (paint-only Harmony prefix / postfix on its compose / render; never vanilla's red hover). No BetterUIX X, the window does not grow. In BetterUIX's mod manager layout the X is moved onto the title bar's close spot (24 click area centred on it, `UixModManagerLayout.OwnCloseHitRect`); the title bar is not draggable and sits under it |
+| 1.2.7 and older (no own X) | BetterUIX's: in the mod manager layout its title bar close; over BetterMods' arrangement a 26 title strip ("Mods" + this close, the window grows by 22 and the content moves down as one block, `UixModManagerLayout.TitleStrip`), or, when the grown window would cover the main menu bar or the background is not fixed-size, the close alone over the top right corner (`OverlayCloseRect`) |
+| `RestyleBetterModsScreen` false | Nothing from BetterUIX: 1.2.8+ shows BetterMods' X in its own look, 1.2.7 has no X (as BetterMods ships it) |
+| Restyle part failed this activation (logged once) | 1.2.8+: BetterMods' X in its own look. 1.2.7: the title strip / overlay still runs (its own part, `window title bar`) |
 
 ## 11. Layering and z-order
 

@@ -133,7 +133,7 @@ function titleBar(title, width, { barHeight, movable, movableOn, close }) {
   return `<div class="uix-iface-titlebar" style="width:${width}px;height:${barHeight}px" data-title="${esc(title)}" data-width="${width}" data-bar-height="${barHeight}"${movable ? ' data-movable' : ''}${close ? ' data-closable' : ''}>
     <span class="uix-iface-titlebar__title"></span>
     ${movable ? `<span class="uix-iface-titlebar__label" data-toggle>Movable</span><button type="button" class="uix-iface-switch" role="switch" aria-checked="${movableOn}" aria-label="Movable" data-toggle></button>` : ''}
-    ${close ? `<button type="button" class="uix-iface-titlebar__close" style="${px(c)}" aria-label="Close" data-close>${icon('x', { size: 14 })}</button>` : ''}
+    ${close ? `<button type="button" class="uix-iface-titlebar__close" data-uix-style="button.close" style="${px(I.closeButtonRect(c))}" aria-label="Close" data-close>${icon('x', { size: 14 })}</button>` : ''}
   </div>`;
 }
 

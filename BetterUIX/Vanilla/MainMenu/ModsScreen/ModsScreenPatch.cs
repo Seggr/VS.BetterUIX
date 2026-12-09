@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -185,7 +186,9 @@ internal static class ModsScreenPatch
 
     public static void InitGuiPostfix(GuiScreenMods __instance)
     {
-        if (!ModsScreenState.Active(Part) || ModsScreenState.Bridge is not { } bridge || listBounds is null)
+        // The title bar / close X is its own part: it still runs when the restyle is off for the activation (failed earlier).
+        bool restyle = ModsScreenState.Active(Part);
+        if ((!restyle && !ModsScreenState.Active(ModManagerLayout.TitlePart)) || ModsScreenState.Bridge is not { } bridge || listBounds is null)
         {
             return;
         }
@@ -195,7 +198,13 @@ internal static class ModsScreenPatch
             // BetterMods did not decorate this screen (it fell back to vanilla): BetterUIX leaves it alone too.
             return;
         }
+        if (!restyle)
+        {
+            AddTitleOnly(__instance, composer);
+            return;
+        }
         ModsScreenState.Screen = __instance;
+        bool layoutFailed = false;
         try
         {
             try
@@ -208,7 +217,7 @@ internal static class ModsScreenPatch
                 ModsScreenState.Fail(ButtonPart, ex);
                 ModsScreenState.Fail(ScrollbarPart, ex);
             }
-            Decorate(__instance, composer, bridge);
+            Decorate(__instance, composer, bridge, ref layoutFailed);
         }
         catch (Exception ex)
         {
@@ -224,7 +233,77 @@ internal static class ModsScreenPatch
             {
                 ModsScreenState.Logger.Warning("[BetterUIX] Mods screen restyle: recomposing after the failure failed: {0}", recompose.Message);
             }
+            // The restyle failed on this build: the window still gets its close X (not over a layout that failed or applied).
+            if (!layoutFailed && !ModManagerLayout.RowMode)
+            {
+                AddTitleOnly(__instance, composer);
+            }
         }
+    }
+
+    /// <summary>
+    /// The title bar / close X alone (<see cref="ModManagerLayout.AddTitleStrip"/>) on a screen the restyle does not decorate (the
+    /// restyle part is off, or it failed on this build): opens the composer, adds it and recomposes the way BetterMods does. Never throws.
+    /// </summary>
+    private static void AddTitleOnly(GuiScreenMods screen, GuiComposer composer)
+    {
+        try
+        {
+            if (!TryFrame(screen, composer, out ElementBounds? clip, out ElementBounds? list, out _, out ElementBounds? content,
+                out ElementBounds? background, out GuiElementScrollbar? scrollbar))
+            {
+                return;
+            }
+            bool wasComposed = composer.Composed;
+            composer.Composed = false;
+            if (!ModManagerLayout.AddTitleStrip(screen, composer, background, content, interactiveElements!(composer), staticElements!(composer)))
+            {
+                composer.Composed = wasComposed;
+                return;
+            }
+            Recompose(composer, list, clip, scrollbar);
+        }
+        catch (Exception ex)
+        {
+            ModsScreenState.Fail(ModManagerLayout.TitlePart, ex);
+            try
+            {
+                if (!composer.Composed)
+                {
+                    composer.Compose(focusFirstElement: false);
+                }
+            }
+            catch (Exception recompose)
+            {
+                ModsScreenState.Logger.Warning("[BetterUIX] Mods screen title bar: recomposing after the failure failed: {0}", recompose.Message);
+            }
+        }
+    }
+
+    /// <summary>The screen's frame (vanilla dialogBase: background, content, inset, clip, list; the list scrollbar), or false.</summary>
+    private static bool TryFrame(GuiScreenMods screen, GuiComposer composer, [NotNullWhen(true)] out ElementBounds? clip,
+        [NotNullWhen(true)] out ElementBounds? list, [NotNullWhen(true)] out ElementBounds? inset, [NotNullWhen(true)] out ElementBounds? content,
+        [NotNullWhen(true)] out ElementBounds? background, [NotNullWhen(true)] out GuiElementScrollbar? scrollbar)
+    {
+        clip = clippingBounds!(screen);
+        list = listBounds!(screen);
+        inset = clip?.ParentBounds;
+        content = inset?.ParentBounds;
+        background = content?.ParentBounds;
+        scrollbar = composer.GetScrollbar("scrollbar");
+        return clip is not null && list is not null && inset is not null && content is not null && background is not null && scrollbar is not null
+            && !ReferenceEquals(background, composer.Bounds);
+    }
+
+    /// <summary>BetterMods' own recompose sequence (ModsScreenProfileUi.Decorate): dirty, calculate, compose; then the scrollbar's heights.</summary>
+    private static void Recompose(GuiComposer composer, ElementBounds list, ElementBounds clip, GuiElementScrollbar scrollbar)
+    {
+        composer.Bounds.MarkDirtyRecursive();
+        composer.Bounds.CalcWorldBounds();
+        composer.Compose(focusFirstElement: false);
+        list.CalcWorldBounds();
+        clip.CalcWorldBounds();
+        scrollbar.SetHeights((float)clip.fixedHeight, (float)list.fixedHeight);
     }
 
     /// <summary>The cell list's clip (vanilla's <c>clippingBounds</c> of the screen), or null when it cannot be read.</summary>
@@ -240,18 +319,16 @@ internal static class ModsScreenPatch
         }
     }
 
-    private static void Decorate(GuiScreenMods screen, GuiComposer composer, BetterModsBridge bridge)
+    /// <summary>
+    /// The restyle of one screen build. <paramref name="layoutFailed"/>: the mod manager layout threw part-way on this build (the caller
+    /// reads it even when this throws later).
+    /// </summary>
+    private static void Decorate(GuiScreenMods screen, GuiComposer composer, BetterModsBridge bridge, ref bool layoutFailed)
     {
         // A new screen build: the shared text tooltip of the previous one goes (it may still hold its textures).
         ModsTooltipHost.Reset();
-        ElementBounds? clip = clippingBounds!(screen);
-        ElementBounds? list = listBounds!(screen);
-        ElementBounds? inset = clip?.ParentBounds;
-        ElementBounds? content = inset?.ParentBounds;
-        ElementBounds? background = content?.ParentBounds;
-        GuiElementScrollbar? scrollbar = composer.GetScrollbar("scrollbar");
-        if (clip is null || list is null || inset is null || content is null || background is null || scrollbar is null
-            || ReferenceEquals(background, composer.Bounds))
+        if (!TryFrame(screen, composer, out ElementBounds? clip, out ElementBounds? list, out ElementBounds? inset, out ElementBounds? content,
+            out ElementBounds? background, out GuiElementScrollbar? scrollbar))
         {
             ModsScreenState.Logger.Notification("[BetterUIX] Mods screen restyle: the screen's layout is not the expected one; only the cards are restyled.");
             return;
@@ -285,11 +362,24 @@ internal static class ModsScreenPatch
         {
             ModsScreenState.Mark(scrollbar);
         }
+        // BetterMods 1.2.8+'s own close X: painted with the shared close recipe on the recompose below (BetterModsCloseRestyle).
+        if (bridge.OwnClose(composer) is { } ownClose)
+        {
+            ModsScreenState.Mark(ownClose);
+        }
 
         composer.Composed = false;
         // The mod manager layout (variant C): moves BetterMods' elements and adds its own; false = BetterMods' arrangement stays.
-        ModManagerLayout.TryApply(screen, composer, bridge, background, content, inset, clip, list, scrollbar,
-            interactiveElements!(composer), staticElements!(composer));
+        bool laidOut = ModManagerLayout.TryApply(screen, composer, bridge, background, content, inset, clip, list, scrollbar,
+            interactiveElements!(composer), staticElements!(composer), out bool failed);
+        layoutFailed = failed;
+        if (!laidOut && !failed)
+        {
+            // BetterMods' arrangement stays (its native layout, or its classic one): the window still gets the title bar and close X of
+            // the Worlds / Settings windows (the content box moves down as one block, or the X alone over the corner; never throws). Not
+            // over a layout that threw part-way: its elements may already have moved (the next build falls back cleanly).
+            ModManagerLayout.AddTitleStrip(screen, composer, background, content, interactiveElements!(composer), staticElements!(composer));
+        }
         // Not over BetterMods' native layout: its banner padding would cover BetterMods' own chips.
         if (ModsScreenState.Active(ModsNoticeBanners.Part) && !BetterModsNativeLayout.IsActiveOn(composer))
         {
@@ -299,13 +389,7 @@ internal static class ModsScreenPatch
             ReParent(composer, bannerBounds, content);
         }
 
-        // BetterMods' own recompose sequence (ModsScreenProfileUi.Decorate): dirty, calculate, compose; then the scrollbar's heights.
-        composer.Bounds.MarkDirtyRecursive();
-        composer.Bounds.CalcWorldBounds();
-        composer.Compose(focusFirstElement: false);
-        list.CalcWorldBounds();
-        clip.CalcWorldBounds();
-        scrollbar.SetHeights((float)clip.fixedHeight, (float)list.fixedHeight);
+        Recompose(composer, list, clip, scrollbar);
     }
 
     private static void ReParent(GuiComposer composer, ElementBounds bounds, ElementBounds parent)

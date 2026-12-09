@@ -115,6 +115,16 @@ internal sealed class BetterModsBridge
         // element under its ElementKey const. Missing on another build = visibility unknown (CardTooltipShowing returns null).
         tooltipHoveredText = OptionalMethod(TooltipType, "HoveredText");
         tooltipKey = OptionalConst(TooltipType, "ElementKey");
+        // Optional (not part of the contract): BetterMods 1.2.8+ puts its own close X on the Mods screen (both arrangements) and says so
+        // through NativeModManagerLayout.CloseKey / HasOwnClose(object). Missing (1.2.7 and older) = no own close: BetterUIX adds its own.
+        Type? native = OptionalType(BetterModsNativeLayout.TypeName);
+        CloseKey = native is null ? null : OptionalConst(native, "CloseKey");
+        if (native?.GetMethod("HasOwnClose", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(object) }, null) is { } hasOwn
+            && hasOwn.ReturnType == typeof(bool))
+        {
+            hasOwnClose = hasOwn.CreateDelegate<System.Func<object, bool>>();
+        }
+        CloseButtonType = OptionalType(CloseButtonTypeName);
         profiles = r.Property(r.Type(UixModsScreenContract.ProfileStore), "Profiles");
         activeProfile = r.Property(r.Type(UixModsScreenContract.ProfileStore), "ActiveProfile");
         profileId = r.Field(UixModsScreenContract.ModProfile, "Id");
@@ -173,6 +183,69 @@ internal sealed class BetterModsBridge
                 return null;
             }
             return !string.IsNullOrEmpty(tooltipHoveredText.Invoke(element, null) as string);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>BetterMods' close X element type (optional, BetterMods 1.2.8+).</summary>
+    public const string CloseButtonTypeName = "BetterMods.Gui.GuiElementCloseButton";
+
+    private readonly System.Func<object, bool>? hasOwnClose;
+
+    /// <summary>BetterMods' <c>NativeModManagerLayout.HasOwnClose(object)</c> was found.</summary>
+    public bool HasOwnCloseResolved => hasOwnClose is not null;
+
+    /// <summary>The element key of BetterMods' own Mods-screen close X (<c>"bettermods-close"</c>); null on BetterMods without it.</summary>
+    public string? CloseKey { get; }
+
+    /// <summary>BetterMods' close X element type; null on BetterMods without it.</summary>
+    public Type? CloseButtonType { get; }
+
+    /// <summary>
+    /// BetterMods put its own close X on <paramref name="composer"/> (<c>NativeModManagerLayout.HasOwnClose</c>, either arrangement);
+    /// false without the member, for any other composer, or when the call fails.
+    /// </summary>
+    public bool HasOwnClose(GuiComposer? composer)
+    {
+        if (composer is null || hasOwnClose is null)
+        {
+            return false;
+        }
+        try
+        {
+            return hasOwnClose(composer);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>BetterMods' own close X on <paramref name="composer"/> (its key and type), or null (none, or BetterMods without it).</summary>
+    public GuiElement? OwnClose(GuiComposer? composer)
+    {
+        if (composer is null || CloseKey is null || CloseButtonType is null || !HasOwnClose(composer))
+        {
+            return null;
+        }
+        try
+        {
+            return composer.GetElement(CloseKey) is { } element && CloseButtonType.IsInstanceOfType(element) ? element : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private static Type? OptionalType(string name)
+    {
+        try
+        {
+            return AccessTools.TypeByName(name);
         }
         catch (Exception)
         {

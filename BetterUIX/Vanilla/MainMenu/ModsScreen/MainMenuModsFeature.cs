@@ -76,6 +76,8 @@ internal static class MainMenuModsFeature
                 Patch(harmony, patched, bridge.TabsRender, postfix: After(nameof(ModsScreenPatch.TabsRenderPostfix), typeof(ModsScreenPatch)));
                 // Round 3: BetterMods' question screens (painted by the shared draws above). Last, never throws, cleans up after itself.
                 BetterModsPopups.Apply(harmony, logger, patched);
+                // BetterMods 1.2.8+'s own close X in the shared close recipe: optional, never throws, cleans up after itself.
+                ApplyCloseRestyle(harmony, logger, bridge, patched);
                 // The mod manager layout (variant C, same key): optional, never throws, cleans up after itself.
                 ApplyLayout(harmony, logger, bridge, patched);
             }
@@ -164,6 +166,36 @@ internal static class MainMenuModsFeature
         logger.Notification("[BetterUIX] Mods screen layout: sidebar + mod list applied (BetterMods {0}).", bridge.Version);
     }
 
+    /// <summary>
+    /// Patches BetterMods' own close X (<see cref="BetterModsCloseRestyle"/>) when this BetterMods has one (1.2.8+); without the type
+    /// nothing is patched (BetterUIX adds its own X instead). A failure removes what it patched and keeps BetterMods' X as it is (logged).
+    /// </summary>
+    private static void ApplyCloseRestyle(Harmony harmony, ILogger logger, BetterModsBridge bridge, List<MethodBase> patched)
+    {
+        var own = new List<MethodBase>();
+        try
+        {
+            BetterModsCloseRestyle.Apply(harmony, bridge, own, logger);
+        }
+        catch (Exception ex)
+        {
+            foreach (MethodBase method in own)
+            {
+                try
+                {
+                    harmony.Unpatch(method, HarmonyPatchType.All, harmony.Id);
+                }
+                catch (Exception)
+                {
+                    // Best effort: the rest goes with the main-menu patches.
+                }
+            }
+            logger.Warning("[BetterUIX] Mods screen restyle: could not restyle BetterMods' close button; it keeps BetterMods' look: {0}", ex.Message);
+            return;
+        }
+        patched.AddRange(own);
+    }
+
     /// <summary>Drops cached state, composers and textures after the main-menu patches were removed.</summary>
     public static void Reset()
     {
@@ -172,6 +204,7 @@ internal static class MainMenuModsFeature
         ModsCardPatch.Reset();
         ModsScreenPatch.Reset();
         BetterModsPopups.Reset();
+        BetterModsCloseRestyle.Reset();
         BetterModsNativeLayout.Reset();
     }
 

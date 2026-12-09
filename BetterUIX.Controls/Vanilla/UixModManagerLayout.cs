@@ -63,7 +63,8 @@ public static class UixModManagerLayout
 
     /// <summary>
     /// The title bar's close button (square): the compact close of the shared recipe (<c>UixCloseButtonStyles.CompactSize</c> 20,
-    /// was 22; centre unchanged), its hit padded to 24 by <see cref="CloseHitSlop"/> (ST-03, D27).
+    /// was 22), its hit padded to 24 by <see cref="CloseHitSlop"/> (ST-03, D27). Placed by <see cref="WindowCloseRect"/> (the Worlds /
+    /// Settings rule since 2026-12-08; was 3 in from the bar's top right).
     /// </summary>
     public const double CloseButtonSize = 20;
 
@@ -120,8 +121,7 @@ public static class UixModManagerLayout
         double sb = Math.Max(0, Finite(scrollbarWidth));
 
         UixRect titleBar = R(-pl, -pt, w + pl + pr, TitleBarHeight);
-        double inset = (TitleBarHeight - CloseButtonSize) / 2;
-        UixRect close = R(w + pr - inset - CloseButtonSize, -pt + inset, CloseButtonSize, CloseButtonSize);
+        UixRect close = WindowCloseRect(w + pl + pr).Offset((float)-pl, (float)-pt);
         double top = ContentTop(padTop);
         UixRect header = R(0, top, w, HeaderHeight);
 
@@ -147,6 +147,71 @@ public static class UixModManagerLayout
 
     /// <summary>Where the header row starts: below the title bar, which hangs <paramref name="padTop"/> into the background padding.</summary>
     public static double ContentTop(double padTop) => Math.Max(0, TitleBarHeight - Math.Max(0, Finite(padTop)) + ContentGap);
+
+    /// <summary>
+    /// The window's close button (unscaled, relative to the window's top left, i.e. the dialog background's) for a window
+    /// <paramref name="windowWidth"/> wide: the shared compact close (<see cref="CloseButtonSize"/> 20, whole units) centred on vanilla's
+    /// title-bar close icon rect at scale 1 (<see cref="UixWorldMapFrameLayout.CloseIconRect"/>) - the placement rule of the Worlds window
+    /// and the converted title bars (Settings), so the Mods window's X sits where theirs does: 28 in from the right edge, 4 down.
+    /// </summary>
+    public static UixRect WindowCloseRect(double windowWidth)
+    {
+        UixRect icon = UixWorldMapFrameLayout.CloseIconRect(Math.Max(0, Finite(windowWidth)), 1f);
+        return UixCloseButtonStyles.CompactRect(icon.CenterX, icon.CenterY, 1f);
+    }
+
+    /// <summary>
+    /// The click area for another mod's close X placed on this layout's close spot (BetterMods' own X, moved by the mod manager
+    /// layout): a <see cref="UixCloseButtonStyles.MinHit"/> (24) square centred on <paramref name="close"/> (the drawn compact close,
+    /// <see cref="Compute"/>'s <c>Close</c>), so the 20 drawn square sits where BetterUIX's own close would and the hit meets D27.
+    /// Same coordinates as <paramref name="close"/>.
+    /// </summary>
+    public static UixRect OwnCloseHitRect(UixRect close)
+    {
+        float hit = UixCloseButtonStyles.MinHit;
+        return new UixRect(close.CenterX - hit / 2f, close.CenterY - hit / 2f, hit, hit);
+    }
+
+    /// <summary>
+    /// The title bar BetterUIX adds over an arrangement it did not lay out itself (BetterMods' native mod manager layout, or BetterMods'
+    /// classic arrangement when the window is too small for <see cref="Compute"/>), so the Mods window has the title bar and close X of
+    /// the Worlds and Settings windows. The window grows by <see cref="UixModsTitleStrip.Shift"/> at the top (= <see cref="ContentTop"/>
+    /// of the background's <paramref name="padTop"/>: the content box, and everything BetterMods placed in it, moves down as one block,
+    /// so its header row starts at the same window y as <see cref="Compute"/>'s); the title bar and the close are in window coordinates.
+    /// </summary>
+    public static UixModsTitleStrip TitleStrip(double windowWidth, double padTop)
+    {
+        double w = Math.Max(0, Finite(windowWidth));
+        return new UixModsTitleStrip(ContentTop(padTop), R(0, 0, w, TitleBarHeight), WindowCloseRect(w));
+    }
+
+    /// <summary>
+    /// True when a window <paramref name="windowHeight"/> tall, grown by <paramref name="shift"/> (<see cref="TitleStrip"/>) and centred
+    /// vertically on a screen <paramref name="screenHeight"/> tall (all unscaled), keeps at least <paramref name="minMargin"/> above and
+    /// below it (the main menu's bottom bar). False for any non-finite input; a negative shift or margin counts as 0.
+    /// </summary>
+    public static bool TitleStripFits(double windowHeight, double shift, double screenHeight, double minMargin)
+    {
+        if (!double.IsFinite(windowHeight) || !double.IsFinite(shift) || !double.IsFinite(screenHeight) || !double.IsFinite(minMargin))
+        {
+            return false;
+        }
+        return Math.Max(0, windowHeight) + Math.Max(0, shift) <= screenHeight - 2 * Math.Max(0, minMargin);
+    }
+
+    /// <summary>
+    /// The close X when the window cannot grow by the title strip (<see cref="TitleStripFits"/> false, or a background that is not
+    /// fixed-size): the compact close (<see cref="CloseButtonSize"/>) laid over the window's top right corner, at the top edge, centred
+    /// in the right padding column (<paramref name="padRight"/>, at least the button wide) so it stays clear of what BetterMods places
+    /// in the content box. Window coordinates (unscaled, whole units).
+    /// </summary>
+    public static UixRect OverlayCloseRect(double windowWidth, double padRight)
+    {
+        double w = Math.Max(0, Finite(windowWidth));
+        double column = Math.Max(Math.Max(0, Finite(padRight)), CloseButtonSize);
+        double x = w - column + Math.Floor((column - CloseButtonSize) / 2);
+        return R(x, 0, CloseButtonSize, CloseButtonSize);
+    }
 
     /// <summary>
     /// True when the layout is used for this content box: wide enough for the sidebar and a usable main area, and the list keeps
@@ -343,6 +408,12 @@ public sealed record UixModManagerFrame(
     UixRect List,
     UixRect Scrollbar,
     UixRect StatusBar);
+
+/// <summary>
+/// The title strip over an arrangement BetterUIX did not lay out (<see cref="UixModManagerLayout.TitleStrip"/>, unscaled): how far the
+/// content box moves down (the window grows by the same), and the title bar and close rects in window coordinates.
+/// </summary>
+public sealed record UixModsTitleStrip(double Shift, UixRect TitleBar, UixRect Close);
 
 /// <summary>The sidebar's parts (content-box coordinates, unscaled).</summary>
 public sealed record UixModSidebarLayout(
