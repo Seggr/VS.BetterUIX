@@ -99,10 +99,8 @@ internal static class PauseMenuPatch
         }
         catch
         {
-            foreach (MethodBase method in patched)
-            {
-                harmony.Unpatch(method, HarmonyPatchType.All, VanillaUiHost.HarmonyId);
-            }
+            // Only this class's patches: SettingsWindowPatch's prefix on the escape menu's OnEscapePressed (same id) stays (TODO-0295).
+            VanillaUiPatching.RollBack(harmony, patched, typeof(PauseMenuPatch));
             throw;
         }
         return patched;

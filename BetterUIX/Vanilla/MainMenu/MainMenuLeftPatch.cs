@@ -172,10 +172,10 @@ internal static class MainMenuLeftPatch
         }
         catch
         {
-            foreach (MethodBase method in patched)
-            {
-                harmony.Unpatch(method, HarmonyPatchType.All, harmony.Id);
-            }
+            // Only this piece's own patch methods: the other menu pieces' patches of the same id on GuiScreen.OnMouseDown /
+            // ScreenManager stay (TODO-0295).
+            VanillaUiPatching.RollBack(harmony, patched, typeof(MainMenuLeftPatch));
+            VanillaUiPatching.RollBack(harmony, patched, typeof(MainMenuHomePatch));
             throw;
         }
         return patched;

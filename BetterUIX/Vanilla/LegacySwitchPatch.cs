@@ -68,10 +68,8 @@ internal static class LegacySwitchPatch
         }
         catch
         {
-            foreach (MethodBase method in patched)
-            {
-                harmony.Unpatch(method, HarmonyPatchType.All, harmony.Id);
-            }
+            // Only this class's prefixes: the Mods screen's shared switch patches on ComposeElements (same id) stay (TODO-0295).
+            VanillaUiPatching.RollBack(harmony, patched, typeof(LegacySwitchPatch));
             throw;
         }
         return patched;

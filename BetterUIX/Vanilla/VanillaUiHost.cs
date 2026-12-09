@@ -13,16 +13,19 @@ namespace BetterUIX.Vanilla;
 /// Owns the Harmony patches that replace vanilla UI with BetterUIX UI (one patch per replaced piece, each behind a
 /// <see cref="UixVanillaUiConfig"/> switch). Every patch is applied through <see cref="TryPatch"/>: a failure is
 /// logged as a warning and leaves that piece vanilla. All patches use the unique Harmony id <see cref="HarmonyId"/>;
-/// <see cref="Dispose"/> removes only this id's patches from the methods it patched, never other mods' patches, and never the
-/// main menu patches (<see cref="MainMenu.MainMenuHost"/>: same id, process lifetime, tracked separately; it runs on every return to
-/// the main menu, where those patches must stay).
+/// <see cref="Dispose"/> removes exactly the patch entries (original + patch method) this host's apply steps added, never other mods'
+/// patches and never the main menu's patches of the same id (<see cref="MainMenu.MainMenuHost"/>: process lifetime, and the Mods
+/// screen's shared patches on the dialog background, inset, text button, switch and scrollbar draws, which the in-game restyle patches
+/// too; disposal runs on every return to the main menu, where those must stay). See <see cref="VanillaUiPatching.Unpatch"/>
+/// (TODO-0295: it used to unpatch every patch of the id from those methods).
 /// Static patch code reaches the session through <see cref="Current"/>.
 /// </summary>
 internal sealed class VanillaUiHost : IDisposable
 {
     public const string HarmonyId = "betteruix.vanilla";
 
-    private readonly List<MethodBase> patchedMethods = new();
+    /// <summary>The exact patch entries this host's apply steps added (what <see cref="Dispose"/> removes).</summary>
+    private readonly List<OwnedPatch> ownedPatches = new();
     private readonly List<string> applied = new();
     private Harmony? harmony;
     private bool disposed;
@@ -306,12 +309,11 @@ internal sealed class VanillaUiHost : IDisposable
             return false;
         }
         harmony ??= new Harmony(HarmonyId);
-        IReadOnlyList<MethodBase>? originals = VanillaUiPatching.TryPatch(harmony, Logger, name, apply);
+        IReadOnlyList<MethodBase>? originals = VanillaUiPatching.TryPatch(harmony, Logger, name, apply, ownedPatches);
         if (originals is null)
         {
             return false;
         }
-        patchedMethods.AddRange(originals);
         applied.Add(name);
         return true;
     }
@@ -325,25 +327,15 @@ internal sealed class VanillaUiHost : IDisposable
         disposed = true;
         if (harmony is not null)
         {
-            foreach (MethodBase method in patchedMethods)
-            {
-                try
-                {
-                    harmony.Unpatch(method, HarmonyPatchType.All, HarmonyId);
-                }
-                catch (Exception ex)
-                {
-                    Logger.Warning("[BetterUIX] Could not remove the vanilla UI patch of {0}.{1}: {2}",
-                        method.DeclaringType?.Name, method.Name, ex.Message);
-                }
-            }
+            // Only this host's own entries: the Mods screen's shared prefixes on the same vanilla draw methods stay (TODO-0295).
+            VanillaUiPatching.Unpatch(harmony, Logger, ownedPatches, "vanilla UI");
         }
         if (focusOverlayHeld)
         {
             focusOverlayHeld = false;
             FocusOverlayPatch.Release(Logger);
         }
-        patchedMethods.Clear();
+        ownedPatches.Clear();
         applied.Clear();
         harmony = null;
         HotbarPatch.Reset();

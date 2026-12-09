@@ -17,8 +17,8 @@ namespace BetterUIX.Vanilla;
 /// vanilla's overlay.
 /// <para>
 /// Shared by both hosts (the in-game <see cref="VanillaUiHost"/> and the main-menu host), which use the same Harmony id
-/// <see cref="VanillaUiHost.HarmonyId"/>: the prefix is therefore NOT in either host's patched-method list (their teardown unpatches
-/// those with <c>HarmonyPatchType.All</c>). Each host <see cref="Acquire"/>s it while its config enables the key and
+/// <see cref="VanillaUiHost.HarmonyId"/>: the prefix is therefore NOT in either host's recorded patches (each host's teardown removes
+/// only the entries its own apply steps added, <see cref="VanillaUiPatching.Unpatch"/>). Each host <see cref="Acquire"/>s it while its config enables the key and
 /// <see cref="Release"/>s it on teardown; the prefix is patched once per process on the first acquire (and re-applied if someone else
 /// removed it) and removed on the last release by its own patch method only (<c>Unpatch(original, prefix)</c>). The prefix acts only
 /// while at least one holder is live (<see cref="Enabled"/>); it never throws.

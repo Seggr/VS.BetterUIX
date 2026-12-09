@@ -33,7 +33,8 @@ namespace BetterUIX.Vanilla.MainMenu;
 /// vanilla "2" key fix (<see cref="MainMenuKeyPressPatch"/>). Then the round-2 FEATURES (<see cref="Features"/>: Worlds window, Settings
 /// screen, BetterMods Mods screen restyle, world loading screens restyle), each behind its own <see cref="UixVanillaUiConfig"/> key and applied through the same
 /// <see cref="VanillaUiPatching.TryPatch"/>. <see cref="Activate"/> is idempotent (lock + flag; Harmony does not de-duplicate) and
-/// re-applies when another mod removed the patches; <see cref="Deactivate"/> removes exactly these methods' patches of this id.
+/// re-applies when another mod removed the patches; <see cref="Deactivate"/> removes exactly the patch entries (original + patch
+/// method) these apply steps added, never the in-game host's patches of the same id (<see cref="VanillaUiPatching.Unpatch"/>).
 /// </para>
 /// <para>
 /// Theme: a main-menu <see cref="ThemeHost"/> (loaded with <c>writesGuiStyle: false</c>, so vanilla's GuiStyle statics and the vanilla
@@ -45,6 +46,9 @@ internal static class MainMenuHost
 {
     private static readonly object Gate = new();
     private static readonly List<MethodBase> PatchedMethods = new();
+
+    /// <summary>The exact patch entries the menu's apply steps added (what <see cref="RemovePatches"/> removes).</summary>
+    private static readonly List<OwnedPatch> OwnedPatches = new();
     private static readonly List<string> Applied = new();
 
     /// <summary>
@@ -249,7 +253,7 @@ internal static class MainMenuHost
             if (IsActive && config.HideVanillaFocusOverlay && !focusOverlayHeld && FocusOverlayPatch.Acquire(Logger))
             {
                 // The menu's own focus rings (ornate buttons, greeting close). Shared with the in-game host (same id): reference counted,
-                // removed by its own patch method only, never through PatchedMethods' HarmonyPatchType.All teardown.
+                // removed by its own patch method only, never through the menu's own teardown.
                 focusOverlayHeld = true;
                 Applied.Add(FocusOverlayPatch.Name);
             }
@@ -320,7 +324,7 @@ internal static class MainMenuHost
 
     private static bool TryPatch(string name, System.Func<Harmony, ILogger, IReadOnlyList<MethodBase>?> apply)
     {
-        IReadOnlyList<MethodBase>? originals = VanillaUiPatching.TryPatch(harmony!, Logger, name, apply);
+        IReadOnlyList<MethodBase>? originals = VanillaUiPatching.TryPatch(harmony!, Logger, name, apply, OwnedPatches);
         if (originals is null)
         {
             return false;
@@ -340,25 +344,17 @@ internal static class MainMenuHost
                 return false;
             }
         }
-        return PatchedMethods.Count > 0;
+        // The id on a method may be the in-game host's alone: the menu's own entries must all still be there.
+        return PatchedMethods.Count > 0
+            && UixPatchOwnership.AllPresent(OwnedPatches, VanillaUiPatching.PatchesOf(VanillaUiHost.HarmonyId, PatchedMethods));
     }
 
     private static void RemovePatches()
     {
         if (harmony is not null)
         {
-            foreach (MethodBase method in PatchedMethods)
-            {
-                try
-                {
-                    harmony.Unpatch(method, HarmonyPatchType.All, VanillaUiHost.HarmonyId);
-                }
-                catch (Exception ex)
-                {
-                    Logger.Warning("[BetterUIX] Could not remove the main menu patch of {0}.{1}: {2}",
-                        method.DeclaringType?.Name, method.Name, ex.Message);
-                }
-            }
+            // Only the menu's own entries (TODO-0295): the in-game host's patches of the same id stay.
+            VanillaUiPatching.Unpatch(harmony, Logger, OwnedPatches, "main menu");
         }
         if (focusOverlayHeld)
         {
@@ -366,6 +362,7 @@ internal static class MainMenuHost
             FocusOverlayPatch.Release(Logger);
         }
         PatchedMethods.Clear();
+        OwnedPatches.Clear();
         Applied.Clear();
         IsActive = false;
         WorldsTabsPatch.Reset();

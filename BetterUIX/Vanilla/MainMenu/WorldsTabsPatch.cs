@@ -154,10 +154,9 @@ internal static class WorldsTabsPatch
         }
         catch
         {
-            foreach (MethodBase method in patched)
-            {
-                harmony.Unpatch(method, HarmonyPatchType.All, harmony.Id);
-            }
+            // Only this piece's own patch methods: other patches of the same id on the shared GuiScreen / ScreenManager methods stay
+            // (TODO-0295).
+            VanillaUiPatching.RollBack(harmony, patched, typeof(WorldsTabsPatch));
             throw;
         }
         return patched;

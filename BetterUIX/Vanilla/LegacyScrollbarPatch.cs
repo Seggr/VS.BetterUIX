@@ -67,11 +67,9 @@ internal static class LegacyScrollbarPatch
         }
         catch
         {
-            // All or nothing: a scrollbar without its baked handle but with vanilla's render would show nothing.
-            foreach (MethodBase method in patched)
-            {
-                harmony.Unpatch(method, HarmonyPatchType.All, harmony.Id);
-            }
+            // All or nothing: a scrollbar without its baked handle but with vanilla's render would show nothing. Only this class's
+            // prefixes: the Mods screen's shared prefixes on GuiElementScrollbar (same id) stay (TODO-0295).
+            VanillaUiPatching.RollBack(harmony, patched, typeof(LegacyScrollbarPatch));
             throw;
         }
         return patched;
