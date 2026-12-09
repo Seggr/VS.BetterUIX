@@ -916,6 +916,7 @@ public class UixVanillaUiConfigJsonTests
         {
             "RestyleScrollbars", "RestyleSlotTints", "RestyleInsets", "RestyleSwitches", "RestyleDialogBackgrounds", "RestyleGameOverlays",
             "RestyleStatbars", "RestyleItemTooltips", "RestyleKeyHints", "HideVanillaFocusOverlay",
+            "RestyleDevToolDialogs",
         };
 
     private static readonly UixVanillaUiConfig RestyleOff = new()
@@ -930,6 +931,7 @@ public class UixVanillaUiConfigJsonTests
         RestyleItemTooltips = false,
         RestyleKeyHints = false,
         HideVanillaFocusOverlay = false,
+        RestyleDevToolDialogs = false,
     };
 
     /// <summary>
@@ -969,6 +971,7 @@ public class UixVanillaUiConfigJsonTests
         "RestyleItemTooltips" => c with { RestyleItemTooltips = value },
         "RestyleKeyHints" => c with { RestyleKeyHints = value },
         "HideVanillaFocusOverlay" => c with { HideVanillaFocusOverlay = value },
+        "RestyleDevToolDialogs" => c with { RestyleDevToolDialogs = value },
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, null),
     };
 
@@ -1447,14 +1450,15 @@ public class UixVanillaUiConfigJsonTests
     // ---------- HideVanillaFocusOverlay (wave 5 review) ----------
 
     [Fact]
-    public void HideVanillaFocusOverlay_DefaultTrue_KeyIsLastRestyleKey()
+    public void HideVanillaFocusOverlay_DefaultTrue_KeyFollowsKeyHints_BeforeDevToolDialogs()
     {
         Assert.True(UixVanillaUiConfig.Default.HideVanillaFocusOverlay);
         Assert.True(new UixVanillaUiConfig().HideVanillaFocusOverlay);
         Assert.Equal(nameof(UixVanillaUiConfig.HideVanillaFocusOverlay), UixVanillaUiConfigJson.HideVanillaFocusOverlayKey);
         IReadOnlyList<string> keys = UixVanillaUiConfigJson.RestyleKeys;
-        Assert.Equal("RestyleKeyHints", keys[keys.Count - 2]);
-        Assert.Equal("HideVanillaFocusOverlay", keys[keys.Count - 1]);
+        Assert.Equal("RestyleKeyHints", keys[^3]);
+        Assert.Equal("HideVanillaFocusOverlay", keys[^2]);
+        Assert.Equal("RestyleDevToolDialogs", keys[^1]);
     }
 
     [Theory]
@@ -1493,5 +1497,62 @@ public class UixVanillaUiConfigJsonTests
         Assert.True(r.Config.HideVanillaFocusOverlay);
         Assert.True(r.MissingRestyleKeys);
         Assert.False(r.NeedsRewrite);
+    }
+
+    // ---------- RestyleDevToolDialogs (run 2 item d1) ----------
+
+    [Fact]
+    public void RestyleDevToolDialogs_DefaultTrue_KeyIsLastRestyleKey()
+    {
+        Assert.True(UixVanillaUiConfig.Default.RestyleDevToolDialogs);
+        Assert.True(new UixVanillaUiConfig().RestyleDevToolDialogs);
+        Assert.Equal(nameof(UixVanillaUiConfig.RestyleDevToolDialogs), UixVanillaUiConfigJson.RestyleDevToolDialogsKey);
+        Assert.Equal("RestyleDevToolDialogs", UixVanillaUiConfigJson.RestyleDevToolDialogsKey);
+        IReadOnlyList<string> keys = UixVanillaUiConfigJson.RestyleKeys;
+        Assert.Equal(UixVanillaUiConfigJson.RestyleDevToolDialogsKey, keys[^1]);
+        Assert.Single(keys, k => k == UixVanillaUiConfigJson.RestyleDevToolDialogsKey);
+        Assert.DoesNotContain(UixVanillaUiConfigJson.RestyleDevToolDialogsKey, UixVanillaUiConfigJson.Keys);
+        Assert.DoesNotContain(UixVanillaUiConfigJson.RestyleDevToolDialogsKey, UixVanillaUiConfigJson.HudKeys);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RestyleDevToolDialogs_SerializeParse_RoundTrips(bool value)
+    {
+        UixVanillaUiConfig config = UixVanillaUiConfig.Default with { RestyleDevToolDialogs = value };
+        string text = UixVanillaUiConfigJson.Serialize(config);
+        Assert.Contains($"\"RestyleDevToolDialogs\": {(value ? "true" : "false")}", text);
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(text);
+        Assert.Equal(value, r.Config.RestyleDevToolDialogs);
+        Assert.Equal(config, r.Config);
+        Assert.False(r.MissingRestyleKeys);
+        Assert.False(r.NeedsRewrite);
+        Assert.Empty(r.Warnings);
+    }
+
+    [Fact]
+    public void RestyleDevToolDialogs_InEqualityAndHash()
+    {
+        UixVanillaUiConfig off = UixVanillaUiConfig.Default with { RestyleDevToolDialogs = false };
+        Assert.NotEqual(UixVanillaUiConfig.Default, off);
+        Assert.NotEqual(UixVanillaUiConfig.Default.GetHashCode(), off.GetHashCode());
+        UixVanillaUiConfig offAgain = new UixVanillaUiConfig { RestyleDevToolDialogs = false };
+        Assert.Equal(off, offAgain);
+        Assert.Equal(off.GetHashCode(), offAgain.GetHashCode());
+        Assert.NotEqual(off, UixVanillaUiConfig.Default with { HideVanillaFocusOverlay = false });
+    }
+
+    [Fact]
+    public void RestyleDevToolDialogs_MissingKey_DefaultsTrue_SetsMissingRestyleKeys()
+    {
+        string text = UixVanillaUiConfigJson.Serialize(UixVanillaUiConfig.Default with { RestyleDevToolDialogs = false });
+        string json = System.Text.RegularExpressions.Regex.Replace(text, @"\s*""RestyleDevToolDialogs"": false,?", "");
+        Assert.DoesNotContain("RestyleDevToolDialogs", json);
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
+        Assert.True(r.Config.RestyleDevToolDialogs);
+        Assert.True(r.MissingRestyleKeys);
+        Assert.False(r.NeedsRewrite);
+        Assert.Empty(r.Warnings);
     }
 }

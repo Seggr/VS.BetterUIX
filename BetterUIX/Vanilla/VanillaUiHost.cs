@@ -274,6 +274,11 @@ internal sealed class VanillaUiHost : IDisposable
             host.focusOverlayHeld = true;
             host.applied.Add(FocusOverlayPatch.Name);
         }
+        if (config.RestyleDevToolDialogs)
+        {
+            // Run 2 item d1: themed vertical tabs of the Transform / Block Hitbox editors (composer "transformeditor" only).
+            host.TryPatch(DevToolTabsPatch.Name, DevToolTabsPatch.Apply);
+        }
 
         // Per-HUD replacements (batch 2 HUD).
         if (config.ReplaceIngameError)

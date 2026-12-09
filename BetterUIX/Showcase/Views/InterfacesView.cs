@@ -438,6 +438,15 @@ public sealed partial class InterfacesView : IShowcaseView
     private const double LegacyBarGap = 4;
     private const double LegacySwitchGap = 12;
 
+    /// <summary>Width of the dev tool tabs demo (vanilla's editors use 300; the tabs are right-aligned in it).</summary>
+    private const double DevToolTabsWidth = 220;
+
+    /// <summary>The Transform Editor's first four tab names (vanilla lang keys).</summary>
+    private static readonly string[] DevToolTabLangKeys =
+    {
+        "transform-guiTransform", "transform-tpHandTransform", "transform-tpOffHandTransform", "transform-groundTransform",
+    };
+
     /// <summary>Slot background colours of real vanilla slots (ItemSlot.HexBackgroundColor); null = plain slot.</summary>
     private static readonly string?[] LegacySlotColors = { null, "#c2ffe8", "#74ffca", "#b3975b", "#5fbed4" };
 
@@ -510,6 +519,16 @@ public sealed partial class InterfacesView : IShowcaseView
         grid.CanClickSlot = _ => false;
         grid.KeyboardControlEnabled = false;
         GuiElementItemSlotGridBase.UpdateLastSlotGridFlag(composer);
+
+        // Dev tool dialog tabs (RestyleDevToolDialogs, run 2 item d1): the REAL element the Transform / Block Hitbox editors get, with the
+        // Transform Editor's first four tab names; right-aligned in its bounds like vanilla (whose bounds end at the window's left edge).
+        // The rail panel reaches PanelPadding above, below and left of the tabs, so the bounds start that far inside the slot.
+        double pad = UixDevToolTabsLayout.PanelPadding;
+        GuiTab[] devTabs = DevToolTabLangKeys.Select((langKey, i) => new GuiTab { DataInt = i, Name = Lang.Get(langKey) }).ToArray();
+        double tabsHeight = devTabs.Length * (UixDevToolTabsLayout.TabHeight + UixDevToolTabsLayout.TabSpacing);
+        (x, y) = row.Place("AddVerticalTabs (dev tool dialogs)", DevToolTabsWidth, tabsHeight + 2 * pad);
+        composer.AddInteractiveElement(new UixDevToolTabs(capi, devTabs, ElementBounds.Fixed(x, y + pad, DevToolTabsWidth, tabsHeight),
+            (_, tab) => context.ReportClick($"Dev tool tab: {tab.Name}")), "legacy-devtool-tabs");
     }
 
     // ---------- Windows ----------

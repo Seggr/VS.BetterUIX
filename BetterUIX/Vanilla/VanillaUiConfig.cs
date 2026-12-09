@@ -59,10 +59,10 @@ internal static class VanillaUiConfig
                 c.ShowHomeLayerBehindScreens, string.Join(", ", c.HotbarIncompatibleMods));
             logger.Notification("[BetterUIX] Vanilla UI global restyle: scrollbars={0}, slot tints={1}, insets={2}, switches={3}, dialog backgrounds={4}, "
                 + "game overlays={5}, stat bars={6}, item tooltips={7}, key hints={8}, hide vanilla focus overlay={9}; HUD: in-game error={10}, "
-                + "discovery={11}; modder API: mod toasts={12}",
+                + "discovery={11}; modder API: mod toasts={12}; dev tool dialogs={13}",
                 c.RestyleScrollbars, c.RestyleSlotTints, c.RestyleInsets, c.RestyleSwitches, c.RestyleDialogBackgrounds, c.RestyleGameOverlays,
                 c.RestyleStatbars, c.RestyleItemTooltips, c.RestyleKeyHints, c.HideVanillaFocusOverlay, c.ReplaceIngameError,
-                c.ReplaceIngameDiscovery, c.AllowModToasts);
+                c.ReplaceIngameDiscovery, c.AllowModToasts, c.RestyleDevToolDialogs);
             return c;
         }
         catch (Exception ex)

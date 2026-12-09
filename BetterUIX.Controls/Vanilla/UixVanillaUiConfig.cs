@@ -314,6 +314,15 @@ public sealed record UixVanillaUiConfig
     /// </summary>
     public bool HideVanillaFocusOverlay { get; init; } = true;
 
+    /// <summary>
+    /// Restyle (tier B, scoped to the developer tool dialogs, run 2 item d1): the vertical tabs of the Transform Editor and the
+    /// Block Hitbox Editor (composer <c>transformeditor</c>) become a themed side nav (<c>nav.item</c> / <c>nav.item.selected</c> on a
+    /// <c>devtools.tabs</c> panel attached to the window's left edge) at vanilla's geometry. Text buttons, sliders, dropdowns,
+    /// toggles and text inputs of those dialogs follow their own global switches; the tick profiler is covered by
+    /// <see cref="RestyleGameOverlays"/> and the GuiStyle bridge.
+    /// </summary>
+    public bool RestyleDevToolDialogs { get; init; } = true;
+
     /// <summary>The in-game error HUD (vanilla <c>HudIngameError</c>): a themed danger toast in vanilla's lane.</summary>
     public bool ReplaceIngameError { get; init; } = true;
 
@@ -393,6 +402,7 @@ public sealed record UixVanillaUiConfig
             && RestyleItemTooltips == other.RestyleItemTooltips
             && RestyleKeyHints == other.RestyleKeyHints
             && HideVanillaFocusOverlay == other.HideVanillaFocusOverlay
+            && RestyleDevToolDialogs == other.RestyleDevToolDialogs
             && ReplaceIngameError == other.ReplaceIngameError
             && ReplaceIngameDiscovery == other.ReplaceIngameDiscovery
             && AllowModToasts == other.AllowModToasts
@@ -451,6 +461,7 @@ public sealed record UixVanillaUiConfig
         hash.Add(RestyleItemTooltips);
         hash.Add(RestyleKeyHints);
         hash.Add(HideVanillaFocusOverlay);
+        hash.Add(RestyleDevToolDialogs);
         hash.Add(ReplaceIngameError);
         hash.Add(ReplaceIngameDiscovery);
         hash.Add(AllowModToasts);
@@ -573,6 +584,7 @@ public static class UixVanillaUiConfigJson
     public const string RestyleItemTooltipsKey = nameof(UixVanillaUiConfig.RestyleItemTooltips);
     public const string RestyleKeyHintsKey = nameof(UixVanillaUiConfig.RestyleKeyHints);
     public const string HideVanillaFocusOverlayKey = nameof(UixVanillaUiConfig.HideVanillaFocusOverlay);
+    public const string RestyleDevToolDialogsKey = nameof(UixVanillaUiConfig.RestyleDevToolDialogs);
     public const string ReplaceIngameErrorKey = nameof(UixVanillaUiConfig.ReplaceIngameError);
     public const string ReplaceIngameDiscoveryKey = nameof(UixVanillaUiConfig.ReplaceIngameDiscovery);
     public const string AllowModToastsKey = nameof(UixVanillaUiConfig.AllowModToasts);
@@ -603,6 +615,7 @@ public static class UixVanillaUiConfigJson
     {
         RestyleScrollbarsKey, RestyleSlotTintsKey, RestyleInsetsKey, RestyleSwitchesKey, RestyleDialogBackgroundsKey,
         RestyleGameOverlaysKey, RestyleStatbarsKey, RestyleItemTooltipsKey, RestyleKeyHintsKey, HideVanillaFocusOverlayKey,
+        RestyleDevToolDialogsKey,
     };
 
     /// <summary>
@@ -844,6 +857,7 @@ public static class UixVanillaUiConfigJson
                 RestyleItemTooltips = ReadRestyle(RestyleItemTooltipsKey, defaults.RestyleItemTooltips),
                 RestyleKeyHints = ReadRestyle(RestyleKeyHintsKey, defaults.RestyleKeyHints),
                 HideVanillaFocusOverlay = ReadRestyle(HideVanillaFocusOverlayKey, defaults.HideVanillaFocusOverlay),
+                RestyleDevToolDialogs = ReadRestyle(RestyleDevToolDialogsKey, defaults.RestyleDevToolDialogs),
                 ReplaceIngameError = ReadHud(ReplaceIngameErrorKey, defaults.ReplaceIngameError),
                 ReplaceIngameDiscovery = ReadHud(ReplaceIngameDiscoveryKey, defaults.ReplaceIngameDiscovery),
                 AllowModToasts = ReadModApi(AllowModToastsKey, defaults.AllowModToasts),
@@ -930,6 +944,7 @@ public static class UixVanillaUiConfigJson
             [RestyleItemTooltipsKey] = config.RestyleItemTooltips,
             [RestyleKeyHintsKey] = config.RestyleKeyHints,
             [HideVanillaFocusOverlayKey] = config.HideVanillaFocusOverlay,
+            [RestyleDevToolDialogsKey] = config.RestyleDevToolDialogs,
             [ReplaceIngameErrorKey] = config.ReplaceIngameError,
             [ReplaceIngameDiscoveryKey] = config.ReplaceIngameDiscovery,
             [AllowModToastsKey] = config.AllowModToasts,

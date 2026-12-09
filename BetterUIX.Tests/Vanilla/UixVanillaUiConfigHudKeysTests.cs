@@ -93,12 +93,12 @@ public class UixVanillaUiConfigHudKeysTests
     }
 
     [Fact]
-    public void RestyleKeys_TenEntries_NewKeysAppendedAfterDialogBackgrounds()
+    public void RestyleKeys_ElevenEntries_NewKeysAppendedAfterDialogBackgrounds()
     {
         IReadOnlyList<string> keys = UixVanillaUiConfigJson.RestyleKeys;
-        Assert.Equal(10, keys.Count);
+        Assert.Equal(11, keys.Count);
         Assert.Equal("RestyleDialogBackgrounds", keys[4]);
-        Assert.Equal(NewRestyleNames.Append("HideVanillaFocusOverlay"), keys.Skip(5));
+        Assert.Equal(NewRestyleNames.Append("HideVanillaFocusOverlay").Append("RestyleDevToolDialogs"), keys.Skip(5));
     }
 
     [Fact]

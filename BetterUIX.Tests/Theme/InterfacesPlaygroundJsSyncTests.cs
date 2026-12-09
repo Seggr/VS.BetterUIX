@@ -831,6 +831,12 @@ public class InterfacesPlaygroundJsSyncTests
         AssertConstBlock("VANILLA_CONTROLS", typeof(BetterUIX.Controls.Controls.UixVanillaControlLayout), 16);
     }
 
+    [Fact]
+    public void DevToolTabs_MatchesUixDevToolTabsLayout()
+    {
+        AssertConstBlock("DEV_TOOL_TABS", typeof(UixDevToolTabsLayout), 5);
+    }
+
     // ---------- Completeness / wiring ----------
 
     [Fact]
@@ -847,7 +853,7 @@ public class InterfacesPlaygroundJsSyncTests
             "CHARACTER_CREATION", "VTML_COLORS", "NPC_DIALOGUE", "SYSTEM_DIALOGS", "TRADER", "CHAT",
             "CREATIVE_INVENTORY", "CREATIVE_TOOLS", "JSON_DIALOG", "SPAWNER", "VANILLA_CONTROLS",
             "CHARACTER_ENVIRONMENT", "NUTRITION_BAR", "NUTRITION_BAR_STYLE", "MAIN_MENU", "MAIN_MENU_SCREEN", "CREDITS_ROLL",
-            "MAIN_MENU_STYLE", "CLOSE_BUTTON",
+            "MAIN_MENU_STYLE", "CLOSE_BUTTON", "DEV_TOOL_TABS",
             "NUTRITION_CATEGORIES", // array, synced by NutritionCategories_MatchUixNutritionCategoryInOrder
         };
         // PG-04: every exported UPPER_CASE constant (objects, arrays, scalars), not only '= {' blocks.

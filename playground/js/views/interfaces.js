@@ -544,6 +544,22 @@ const LEGACY_BAR_GAP = 4;
 const LEGACY_SWITCH_GAP = 12;
 const LEGACY_SWITCHES = [[false, true, '1 (starts off)'], [true, true, '2 (starts on)'], [false, false, '3 (disabled off)'], [true, false, '4 (disabled on)']];
 
+/** The Transform Editor's first four tabs (vanilla lang keys transform-guiTransform ... transform-groundTransform; English). */
+const DEV_TOOL_TAB_NAMES = ['Gui Transform', 'Third Person Hand', 'Third Person Offhand', 'Ground Transform'];
+const DEV_TOOL_TABS_WIDTH = 220;
+
+/**
+ * The restyled dev tool editor tabs (UixDevToolTabs, RestyleDevToolDialogs): a rail panel (window card look, square on the window
+ * side) right-aligned in the vanilla bounds, panelPadding around the items, 25 px rows with 5 px spacing; nav.item /
+ * nav.item.selected items. The C# tab width is max(vanilla width, label + padding); here the column sizes to its widest label.
+ */
+function devToolTabs() {
+  const T = I.DEV_TOOL_TABS;
+  const height = DEV_TOOL_TAB_NAMES.length * (T.tabHeight + T.tabSpacing) + 2 * T.panelPadding;
+  const tabs = DEV_TOOL_TAB_NAMES.map((name, i) => `<button type="button" class="uix-tab uix-tab--vertical uix-iface-devtool-tab" role="tab" aria-selected="${i === 0}" data-devtool-tab="${name}" data-uix-style="${i === 0 ? 'nav.item.selected' : 'nav.item'}" style="height:${T.tabHeight}px"><span>${name}</span></button>`).join('');
+  return `<div class="uix-iface-legacy-host" style="width:${DEV_TOOL_TABS_WIDTH}px;height:${height}px"><div class="uix-iface-legacy-bg uix-iface-devtool-tabs" role="tablist" data-uix-style="card" style="right:0;top:0;padding:${T.panelPadding}px;gap:${T.tabSpacing}px">${tabs}</div></div>`;
+}
+
 /** A restyled vanilla scrollbar (UixLegacyScrollbarLayout at hover 0 and 1; the CSS switches on :hover / dragging). */
 function legacyScrollbar(r, compact, visible, total, name) {
   const inner = { x: 0, y: 0, w: r.w, h: r.h };
@@ -568,7 +584,7 @@ function legacyElements(theme) {
   const pitch = VANILLA_SLOT.size + VANILLA_SLOT.padding;
   const slots = LEGACY_SLOT_COLORS.map((hex, i) => `<div class="uix-iface-legacy-slot" style="left:${i * pitch}px;width:${VANILLA_SLOT.size}px;height:${VANILLA_SLOT.size}px;background:${I.vanillaSlotTint(theme, hex)}" title="${hex ?? 'plain slot'}"></div>`).join('');
   const grid = `<div class="uix-iface-legacy-host" style="width:${LEGACY_SLOT_COLORS.length * pitch - VANILLA_SLOT.padding}px;height:${VANILLA_SLOT.size}px">${slots}</div>`;
-  return `<div class="uix-iface-row">${item('AddShadedDialogBG', card('uix-iface-legacy-bg--shaded', 200, LEGACY_HEIGHT))}${item('AddDialogBG (no shade)', card('', 200, LEGACY_HEIGHT))}${item('AddInset 0.85 + scrollbar', withBar(LEGACY_INSET_WIDTH, 0.85, VANILLA_SCROLLBAR_WIDTH, false, 3, 'vertical'))}${item('AddInset 0.5 + compact bar', withBar(LEGACY_INSET_WIDTH, 0.5, COMPACT_SCROLLBAR_WIDTH, true, 2, 'compact'))}${item('AddSwitch (4 states)', switches)}${item('AddItemSlotGrid, hex tints', grid)}</div>`;
+  return `<div class="uix-iface-row">${item('AddShadedDialogBG', card('uix-iface-legacy-bg--shaded', 200, LEGACY_HEIGHT))}${item('AddDialogBG (no shade)', card('', 200, LEGACY_HEIGHT))}${item('AddInset 0.85 + scrollbar', withBar(LEGACY_INSET_WIDTH, 0.85, VANILLA_SCROLLBAR_WIDTH, false, 3, 'vertical'))}${item('AddInset 0.5 + compact bar', withBar(LEGACY_INSET_WIDTH, 0.5, COMPACT_SCROLLBAR_WIDTH, true, 2, 'compact'))}${item('AddSwitch (4 states)', switches)}${item('AddItemSlotGrid, hex tints', grid)}${item('AddVerticalTabs (dev tool dialogs)', devToolTabs())}</div>`;
 }
 
 // ---------- HUD (batch 2) ----------
@@ -2572,6 +2588,17 @@ export default {
       const on = legacy.getAttribute('aria-checked') !== 'true';
       legacy.setAttribute('aria-checked', String(on));
       report(`Vanilla switch ${legacy.dataset.legacySwitch}: ${on ? 'on' : 'off'}`);
+    });
+    // Restyled dev tool editor tabs: select on press like vanilla (one active tab).
+    root.addEventListener('pointerdown', (e) => {
+      const tab = e.target.closest('[data-devtool-tab]');
+      if (!tab) return;
+      tab.parentElement.querySelectorAll('[data-devtool-tab]').forEach((t) => {
+        const on = t === tab;
+        t.setAttribute('aria-selected', String(on));
+        t.dataset.uixStyle = on ? 'nav.item.selected' : 'nav.item';
+      });
+      report(`Dev tool tab: ${tab.dataset.devtoolTab}`);
     });
     root.querySelectorAll('[data-legacy-sb]').forEach((bar) => {
       const thumb = bar.querySelector('.uix-iface-legacy-sb__thumb');
