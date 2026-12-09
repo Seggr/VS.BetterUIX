@@ -58,11 +58,11 @@ internal static class VanillaUiConfig
                 c.RestylePauseMenu, c.CustomizePlaystyleAsDialog, c.ShowMovieCredits, c.ReplaceMainMenuWorldEdit, c.QuickReturnHome,
                 c.ShowHomeLayerBehindScreens, string.Join(", ", c.HotbarIncompatibleMods));
             logger.Notification("[BetterUIX] Vanilla UI global restyle: scrollbars={0}, slot tints={1}, insets={2}, switches={3}, dialog backgrounds={4}, "
-                + "game overlays={5}, stat bars={6}, item tooltips={7}, key hints={8}, hide vanilla focus overlay={9}; HUD: in-game error={10}, "
-                + "discovery={11}; modder API: mod toasts={12}",
+                + "game overlays={5}, stat bars={6}, item tooltips={7}, key hints={8}, hide vanilla focus overlay={9}, dropdowns={10}, "
+                + "toggle buttons={11}, text inputs={12}; HUD: in-game error={13}, discovery={14}; modder API: mod toasts={15}",
                 c.RestyleScrollbars, c.RestyleSlotTints, c.RestyleInsets, c.RestyleSwitches, c.RestyleDialogBackgrounds, c.RestyleGameOverlays,
-                c.RestyleStatbars, c.RestyleItemTooltips, c.RestyleKeyHints, c.HideVanillaFocusOverlay, c.ReplaceIngameError,
-                c.ReplaceIngameDiscovery, c.AllowModToasts);
+                c.RestyleStatbars, c.RestyleItemTooltips, c.RestyleKeyHints, c.HideVanillaFocusOverlay, c.RestyleDropDowns,
+                c.RestyleToggleButtons, c.RestyleTextInputs, c.ReplaceIngameError, c.ReplaceIngameDiscovery, c.AllowModToasts);
             return c;
         }
         catch (Exception ex)

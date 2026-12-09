@@ -915,7 +915,8 @@ public class UixVanillaUiConfigJsonTests
     private static readonly string[] RestyleNames =
         {
             "RestyleScrollbars", "RestyleSlotTints", "RestyleInsets", "RestyleSwitches", "RestyleDialogBackgrounds", "RestyleGameOverlays",
-            "RestyleStatbars", "RestyleItemTooltips", "RestyleKeyHints", "HideVanillaFocusOverlay",
+            "RestyleStatbars", "RestyleItemTooltips", "RestyleKeyHints", "HideVanillaFocusOverlay", "RestyleDropDowns", "RestyleToggleButtons",
+            "RestyleTextInputs",
         };
 
     private static readonly UixVanillaUiConfig RestyleOff = new()
@@ -930,6 +931,9 @@ public class UixVanillaUiConfigJsonTests
         RestyleItemTooltips = false,
         RestyleKeyHints = false,
         HideVanillaFocusOverlay = false,
+        RestyleDropDowns = false,
+        RestyleToggleButtons = false,
+        RestyleTextInputs = false,
     };
 
     /// <summary>
@@ -969,6 +973,9 @@ public class UixVanillaUiConfigJsonTests
         "RestyleItemTooltips" => c with { RestyleItemTooltips = value },
         "RestyleKeyHints" => c with { RestyleKeyHints = value },
         "HideVanillaFocusOverlay" => c with { HideVanillaFocusOverlay = value },
+        "RestyleDropDowns" => c with { RestyleDropDowns = value },
+        "RestyleToggleButtons" => c with { RestyleToggleButtons = value },
+        "RestyleTextInputs" => c with { RestyleTextInputs = value },
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, null),
     };
 
@@ -1447,14 +1454,14 @@ public class UixVanillaUiConfigJsonTests
     // ---------- HideVanillaFocusOverlay (wave 5 review) ----------
 
     [Fact]
-    public void HideVanillaFocusOverlay_DefaultTrue_KeyIsLastRestyleKey()
+    public void HideVanillaFocusOverlay_DefaultTrue_KeyFollowsRestyleKeyHints()
     {
         Assert.True(UixVanillaUiConfig.Default.HideVanillaFocusOverlay);
         Assert.True(new UixVanillaUiConfig().HideVanillaFocusOverlay);
         Assert.Equal(nameof(UixVanillaUiConfig.HideVanillaFocusOverlay), UixVanillaUiConfigJson.HideVanillaFocusOverlayKey);
         IReadOnlyList<string> keys = UixVanillaUiConfigJson.RestyleKeys;
-        Assert.Equal("RestyleKeyHints", keys[keys.Count - 2]);
-        Assert.Equal("HideVanillaFocusOverlay", keys[keys.Count - 1]);
+        Assert.Contains("RestyleKeyHints", keys);
+        Assert.Equal(keys.ToList().IndexOf("RestyleKeyHints") + 1, keys.ToList().IndexOf("HideVanillaFocusOverlay"));
     }
 
     [Theory]

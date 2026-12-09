@@ -194,7 +194,7 @@ public sealed partial class InterfacesView : IShowcaseView
         // Restyled vanilla elements (tier B global restyle).
         y = t.Header(composer, "Restyled vanilla elements (global restyle, tier B)", 0, y, width);
         y = t.Hint(composer, "REAL vanilla elements drawn through the RestyleX switches of betteruix-vanilla.json; a switch set to false shows vanilla's look.", 0, y, width);
-        y = t.Hint(composer, "Shaded BG: stroke 5, alpha 0.75. Scrollbars: drag or hover the thumb (it widens). Switches: off, on, disabled, disabled on (click to toggle). Slots: plain, mining bag, sturdy mining bag, quiver and gear colours, tinted 45 % into the themed well.", 0, y, width)
+        y = t.Hint(composer, "Shaded BG: stroke 5, alpha 0.75. Scrollbars: drag or hover the thumb (it widens). Switches: off, on, disabled, disabled on (click to toggle). Slots: plain, mining bag, sturdy mining bag, quiver and gear colours, tinted 45 % into the themed well. Dropdowns, toggle / icon buttons and text / number inputs (RestyleDropDowns, RestyleToggleButtons, RestyleTextInputs) take the UixDropDown, UixToggleButton and UixNumberEditor looks (dropdown, toggle, toggle.on, input, input.stepper).", 0, y, width)
             + ShowcaseText.HeaderGap;
         row = new Flow(composer, t, width, y);
         ComposeLegacyElements(composer, context, row);
@@ -437,6 +437,13 @@ public sealed partial class InterfacesView : IShowcaseView
     private const double LegacyInsetWidth = 180;
     private const double LegacyBarGap = 4;
     private const double LegacySwitchGap = 12;
+    private const double LegacyFieldWidth = 160;
+    private const double LegacyFieldHeight = 30;
+    private const double LegacyToggleWidth = 90;
+    private const double LegacyTextAreaHeight = 60;
+
+    /// <summary>The demo dropdown options (values = names).</summary>
+    private static readonly string[] LegacyDropOptions = { "Granite", "Andesite", "Basalt", "Peridotite" };
 
     /// <summary>Slot background colours of real vanilla slots (ItemSlot.HexBackgroundColor); null = plain slot.</summary>
     private static readonly string?[] LegacySlotColors = { null, "#c2ffe8", "#74ffca", "#b3975b", "#5fbed4" };
@@ -490,6 +497,10 @@ public sealed partial class InterfacesView : IShowcaseView
             sw.Enabled = enabled;
         }
 
+        // Form elements (TODO-0208): real vanilla dropdowns, toggle / icon buttons and text fields, drawn by RestyleDropDowns /
+        // RestyleToggleButtons / RestyleTextInputs (the UixDropDown / UixToggleButton / UixNumberEditor looks; behaviour vanilla's).
+        ComposeLegacyFormElements(composer, context, row);
+
         // Vanilla slot grid with hex-tinted slots (empty, display only). Vanilla only renders the slots that lie inside the grid's
         // PARENT bounds (GuiElementItemSlotGridBase.RenderInteractiveElements: SlotBounds.PartiallyInside(Bounds.ParentBounds));
         // the scroll view's content bounds are one viewport high, so the grid gets its own parent bounds of exactly its size.
@@ -510,6 +521,68 @@ public sealed partial class InterfacesView : IShowcaseView
         grid.CanClickSlot = _ => false;
         grid.KeyboardControlEnabled = false;
         GuiElementItemSlotGridBase.UpdateLastSlotGridFlag(composer);
+    }
+
+    private static void ComposeLegacyFormElements(GuiComposer composer, ShowcaseViewContext context, Flow row)
+    {
+        double gap = LegacySwitchGap;
+        (double x, double y) = row.Place("AddDropDown, AddMultiSelectDropDown", 2 * LegacyFieldWidth + gap, LegacyFieldHeight);
+        composer.AddDropDown(LegacyDropOptions, LegacyDropOptions, 1, (value, _) => context.ReportClick($"Vanilla dropdown: {value}"),
+            ElementBounds.Fixed(x, y, LegacyFieldWidth, LegacyFieldHeight), "legacy-dropdown");
+        composer.AddMultiSelectDropDown(LegacyDropOptions, LegacyDropOptions, 0,
+            (value, on) => context.ReportClick($"Vanilla multi-select dropdown: {value} {(on ? "on" : "off")}"),
+            ElementBounds.Fixed(x + LegacyFieldWidth + gap, y, LegacyFieldWidth, LegacyFieldHeight), "legacy-multidropdown");
+
+        // Toggleable text button, momentary text button, icon button, disabled toggle.
+        (x, y) = row.Place("AddToggleButton, AddIconButton", 3 * LegacyToggleWidth + LegacyFieldHeight + 3 * gap, LegacyFieldHeight);
+        CairoFont font = CairoFont.ButtonText();
+        composer.AddToggleButton("Snap", font, on => context.ReportClick($"Vanilla toggle button: Snap {(on ? "on" : "off")}"),
+            ElementBounds.Fixed(x, y, LegacyToggleWidth, LegacyFieldHeight), "legacy-toggle");
+        composer.GetToggleButton("legacy-toggle").Toggleable = true;
+        composer.AddToggleButton("Apply", font, _ => context.ReportClick("Vanilla toggle button: Apply (momentary)"),
+            ElementBounds.Fixed(x + LegacyToggleWidth + gap, y, LegacyToggleWidth, LegacyFieldHeight), "legacy-momentary");
+        composer.AddIconButton("plus", _ => context.ReportClick("Vanilla icon button: plus"),
+            ElementBounds.Fixed(x + 2 * (LegacyToggleWidth + gap), y, LegacyFieldHeight, LegacyFieldHeight), "legacy-iconbutton");
+        composer.AddToggleButton("Locked", font, _ => { }, ElementBounds.Fixed(x + 2 * (LegacyToggleWidth + gap) + LegacyFieldHeight + gap, y,
+            LegacyToggleWidth, LegacyFieldHeight), "legacy-toggle-disabled");
+        GuiElementToggleButton locked = composer.GetToggleButton("legacy-toggle-disabled");
+        locked.Toggleable = true;
+        locked.SetValue(true);
+        locked.Enabled = false;
+
+        // Text input with placeholder, number input, disabled text input, text area.
+        (x, y) = row.Place("AddTextInput, AddNumberInput (+ disabled)", 3 * LegacyFieldWidth + 2 * gap, LegacyFieldHeight);
+        composer.AddTextInput(ElementBounds.Fixed(x, y, LegacyFieldWidth, LegacyFieldHeight), _ => { }, CairoFont.TextInput(), "legacy-textinput");
+        composer.GetTextInput("legacy-textinput").SetPlaceHolderText("Waypoint name");
+        composer.AddNumberInput(ElementBounds.Fixed(x + LegacyFieldWidth + gap, y, LegacyFieldWidth, LegacyFieldHeight), _ => { }, CairoFont.TextInput(),
+            "legacy-numberinput");
+        composer.AddTextInput(ElementBounds.Fixed(x + 2 * (LegacyFieldWidth + gap), y, LegacyFieldWidth, LegacyFieldHeight), _ => { },
+            CairoFont.TextInput(), "legacy-textinput-disabled");
+        (x, y) = row.Place("AddTextArea", 2 * LegacyFieldWidth + gap, LegacyTextAreaHeight);
+        composer.AddTextArea(ElementBounds.Fixed(x, y, 2 * LegacyFieldWidth + gap, LegacyTextAreaHeight), _ => { }, CairoFont.TextInput(), "legacy-textarea");
+        bool initialised = false;
+        composer.OnComposed += () =>
+        {
+            if (initialised)
+            {
+                return;
+            }
+            initialised = true;
+            InitLegacyFormElements(composer);
+        };
+    }
+
+    /// <summary>Sets the demo values of the restyled vanilla text fields (vanilla needs them composed first).</summary>
+    private static void InitLegacyFormElements(GuiComposer composer)
+    {
+        composer.GetNumberInput("legacy-numberinput")?.SetValue("42");
+        GuiElementTextInput disabled = composer.GetTextInput("legacy-textinput-disabled");
+        disabled?.SetValue("Read only");
+        if (disabled is not null)
+        {
+            disabled.Enabled = false;
+        }
+        composer.GetTextArea("legacy-textarea")?.SetValue("A vanilla text area: the field, focus ring and caret are themed.");
     }
 
     // ---------- Windows ----------

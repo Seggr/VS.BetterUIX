@@ -3,7 +3,7 @@ using Xunit;
 
 namespace BetterUIX.Tests.Controls;
 
-/// <summary>Internal caret blink clock (visible via InternalsVisibleTo). Draw needs a live runtime and is not tested.</summary>
+/// <summary>Caret blink clock (public since the global text input restyle, TODO-0208). Draw needs a live runtime and is not tested.</summary>
 public class UixCaretTests
 {
     [Fact]

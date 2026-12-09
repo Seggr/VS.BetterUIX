@@ -268,6 +268,18 @@ internal sealed class VanillaUiHost : IDisposable
             host.TryPatch(LegacyKeyHintPatch.Name, LegacyKeyHintPatch.Apply);
             host.TryPatch(LegacyInteractionHelpPatch.Name, LegacyInteractionHelpPatch.Apply);
         }
+        if (config.RestyleDropDowns)
+        {
+            host.TryPatchMany(LegacyDropDownPatch.Name, LegacyDropDownPatch.Apply);
+        }
+        if (config.RestyleToggleButtons)
+        {
+            host.TryPatchMany(LegacyToggleButtonPatch.Name, LegacyToggleButtonPatch.Apply);
+        }
+        if (config.RestyleTextInputs)
+        {
+            host.TryPatchMany(LegacyTextInputPatch.Name, LegacyTextInputPatch.Apply);
+        }
         if (config.HideVanillaFocusOverlay && FocusOverlayPatch.Acquire(logger))
         {
             // Shared with the main-menu host (same id): held by reference count, removed by its own patch method only.
@@ -368,6 +380,10 @@ internal sealed class VanillaUiHost : IDisposable
         LegacyScrollbarPatch.Reset();
         LegacySwitchPatch.Reset();
         LegacyStatbarPatch.Reset();
+        LegacyDropDownPatch.Reset();
+        LegacyToggleButtonPatch.Reset();
+        LegacyTextInputPatch.Reset();
+        LegacyFormRestyle.Reset();
         IngameErrorPatch.Reset();
         IngameDiscoveryPatch.Reset();
         LegacyRestyle.Reset();

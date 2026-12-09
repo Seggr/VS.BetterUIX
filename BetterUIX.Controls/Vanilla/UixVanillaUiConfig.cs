@@ -314,6 +314,24 @@ public sealed record UixVanillaUiConfig
     /// </summary>
     public bool HideVanillaFocusOverlay { get; init; } = true;
 
+    /// <summary>
+    /// Global restyle (tier B, TODO-0208): vanilla dropdowns (<c>AddDropDown</c> / <c>AddMultiSelectDropDown</c>) get the themed field with a
+    /// chevron and the themed list (the <c>dropdown</c>, <c>dropdown.menu</c>, <c>dropdown.option</c> classes of <c>UixDropDown</c>).
+    /// </summary>
+    public bool RestyleDropDowns { get; init; } = true;
+
+    /// <summary>
+    /// Global restyle (tier B, TODO-0208): vanilla toggle and icon buttons (<c>AddToggleButton</c>, <c>AddIconButton</c>, toggle button groups)
+    /// are drawn like <c>UixToggleButton</c> (the <c>toggle</c> / <c>toggle.on</c> classes).
+    /// </summary>
+    public bool RestyleToggleButtons { get; init; } = true;
+
+    /// <summary>
+    /// Global restyle (tier B, TODO-0208): vanilla text inputs, text areas and number inputs (<c>AddTextInput</c>, <c>AddTextArea</c>,
+    /// <c>AddNumberInput</c>) get the themed field (<c>input</c>, focus ring, themed caret; number inputs also the <c>input.stepper</c> halves).
+    /// </summary>
+    public bool RestyleTextInputs { get; init; } = true;
+
     /// <summary>The in-game error HUD (vanilla <c>HudIngameError</c>): a themed danger toast in vanilla's lane.</summary>
     public bool ReplaceIngameError { get; init; } = true;
 
@@ -393,6 +411,9 @@ public sealed record UixVanillaUiConfig
             && RestyleItemTooltips == other.RestyleItemTooltips
             && RestyleKeyHints == other.RestyleKeyHints
             && HideVanillaFocusOverlay == other.HideVanillaFocusOverlay
+            && RestyleDropDowns == other.RestyleDropDowns
+            && RestyleToggleButtons == other.RestyleToggleButtons
+            && RestyleTextInputs == other.RestyleTextInputs
             && ReplaceIngameError == other.ReplaceIngameError
             && ReplaceIngameDiscovery == other.ReplaceIngameDiscovery
             && AllowModToasts == other.AllowModToasts
@@ -451,6 +472,9 @@ public sealed record UixVanillaUiConfig
         hash.Add(RestyleItemTooltips);
         hash.Add(RestyleKeyHints);
         hash.Add(HideVanillaFocusOverlay);
+        hash.Add(RestyleDropDowns);
+        hash.Add(RestyleToggleButtons);
+        hash.Add(RestyleTextInputs);
         hash.Add(ReplaceIngameError);
         hash.Add(ReplaceIngameDiscovery);
         hash.Add(AllowModToasts);
@@ -573,6 +597,9 @@ public static class UixVanillaUiConfigJson
     public const string RestyleItemTooltipsKey = nameof(UixVanillaUiConfig.RestyleItemTooltips);
     public const string RestyleKeyHintsKey = nameof(UixVanillaUiConfig.RestyleKeyHints);
     public const string HideVanillaFocusOverlayKey = nameof(UixVanillaUiConfig.HideVanillaFocusOverlay);
+    public const string RestyleDropDownsKey = nameof(UixVanillaUiConfig.RestyleDropDowns);
+    public const string RestyleToggleButtonsKey = nameof(UixVanillaUiConfig.RestyleToggleButtons);
+    public const string RestyleTextInputsKey = nameof(UixVanillaUiConfig.RestyleTextInputs);
     public const string ReplaceIngameErrorKey = nameof(UixVanillaUiConfig.ReplaceIngameError);
     public const string ReplaceIngameDiscoveryKey = nameof(UixVanillaUiConfig.ReplaceIngameDiscovery);
     public const string AllowModToastsKey = nameof(UixVanillaUiConfig.AllowModToasts);
@@ -603,6 +630,7 @@ public static class UixVanillaUiConfigJson
     {
         RestyleScrollbarsKey, RestyleSlotTintsKey, RestyleInsetsKey, RestyleSwitchesKey, RestyleDialogBackgroundsKey,
         RestyleGameOverlaysKey, RestyleStatbarsKey, RestyleItemTooltipsKey, RestyleKeyHintsKey, HideVanillaFocusOverlayKey,
+        RestyleDropDownsKey, RestyleToggleButtonsKey, RestyleTextInputsKey,
     };
 
     /// <summary>
@@ -844,6 +872,9 @@ public static class UixVanillaUiConfigJson
                 RestyleItemTooltips = ReadRestyle(RestyleItemTooltipsKey, defaults.RestyleItemTooltips),
                 RestyleKeyHints = ReadRestyle(RestyleKeyHintsKey, defaults.RestyleKeyHints),
                 HideVanillaFocusOverlay = ReadRestyle(HideVanillaFocusOverlayKey, defaults.HideVanillaFocusOverlay),
+                RestyleDropDowns = ReadRestyle(RestyleDropDownsKey, defaults.RestyleDropDowns),
+                RestyleToggleButtons = ReadRestyle(RestyleToggleButtonsKey, defaults.RestyleToggleButtons),
+                RestyleTextInputs = ReadRestyle(RestyleTextInputsKey, defaults.RestyleTextInputs),
                 ReplaceIngameError = ReadHud(ReplaceIngameErrorKey, defaults.ReplaceIngameError),
                 ReplaceIngameDiscovery = ReadHud(ReplaceIngameDiscoveryKey, defaults.ReplaceIngameDiscovery),
                 AllowModToasts = ReadModApi(AllowModToastsKey, defaults.AllowModToasts),
@@ -930,6 +961,9 @@ public static class UixVanillaUiConfigJson
             [RestyleItemTooltipsKey] = config.RestyleItemTooltips,
             [RestyleKeyHintsKey] = config.RestyleKeyHints,
             [HideVanillaFocusOverlayKey] = config.HideVanillaFocusOverlay,
+            [RestyleDropDownsKey] = config.RestyleDropDowns,
+            [RestyleToggleButtonsKey] = config.RestyleToggleButtons,
+            [RestyleTextInputsKey] = config.RestyleTextInputs,
             [ReplaceIngameErrorKey] = config.ReplaceIngameError,
             [ReplaceIngameDiscoveryKey] = config.ReplaceIngameDiscovery,
             [AllowModToastsKey] = config.AllowModToasts,

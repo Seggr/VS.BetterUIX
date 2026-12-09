@@ -13,8 +13,8 @@ namespace BetterUIX.Vanilla;
 /// <see cref="UixVanillaUiConfig.HideVanillaFocusOverlay"/> (wave 5 review of ST-02 / ST-04): a PREFIX on
 /// <see cref="GuiElement.RenderFocusOverlay"/> (non-virtual; the composer calls it for its focused element after Tab and draws a
 /// translucent white rectangle at z 800 over it) that skips vanilla's overlay for elements drawing their own BetterUIX focus ring
-/// (<see cref="IUixFocusRingOwner"/> with <see cref="IUixFocusRingOwner.DrawsOwnFocusRing"/> true). Every other element keeps
-/// vanilla's overlay.
+/// (<see cref="IUixFocusRingOwner"/> with <see cref="IUixFocusRingOwner.DrawsOwnFocusRing"/> true, and vanilla dropdowns / text fields while the
+/// global restyle draws their ring, <see cref="LegacyFormRestyle.DrawsOwnFocusRing"/>). Every other element keeps vanilla's overlay.
 /// <para>
 /// Shared by both hosts (the in-game <see cref="VanillaUiHost"/> and the main-menu host), which use the same Harmony id
 /// <see cref="VanillaUiHost.HarmonyId"/>: the prefix is therefore NOT in either host's recorded patches (each host's teardown removes
@@ -113,7 +113,7 @@ internal static class FocusOverlayPatch
     {
         try
         {
-            return !enabled || __instance is not IUixFocusRingOwner { DrawsOwnFocusRing: true };
+            return !enabled || (__instance is not IUixFocusRingOwner { DrawsOwnFocusRing: true } && !LegacyFormRestyle.DrawsOwnFocusRing(__instance));
         }
         catch (Exception)
         {
