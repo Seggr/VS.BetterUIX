@@ -471,14 +471,24 @@ internal sealed class ShowcaseStatbarValues : GuiElement
 
 /// <summary>
 /// The death screen's backdrop as a preview: the theme's overlay colour (what <c>UixScreenBackdrop</c> draws over the whole
-/// screen in game) in a rounded rect standing in for the screen.
+/// screen in game) in a rounded rect standing in for the screen. Undimmed (square corners) it is the screen under a screen that
+/// brings its own scrim: the pause menu demo, whose real <c>pause.scrim</c> draws over it.
 /// </summary>
 internal sealed class ShowcaseBackdrop : UixElement
 {
-    public ShowcaseBackdrop(ICoreClientAPI capi, ElementBounds bounds)
+    private readonly double drawOrder;
+    private readonly bool dimmed;
+
+    /// <param name="drawOrder">Below the scrim's draw order when a scrim draws over it (the pause menu scrim: -0.3).</param>
+    /// <param name="dimmed">Draw the theme overlay over the "screen" (false: the caller's scrim dims it).</param>
+    public ShowcaseBackdrop(ICoreClientAPI capi, ElementBounds bounds, double drawOrder = 0, bool dimmed = true)
         : base(capi, bounds, UixSelectionStyles.NavClass)
     {
+        this.drawOrder = drawOrder;
+        this.dimmed = dimmed;
     }
+
+    public override double DrawOrder => drawOrder;
 
     protected override void RenderElement(float deltaTime, UixVisual visual, UixRuntime runtime)
     {
@@ -486,8 +496,12 @@ internal sealed class ShowcaseBackdrop : UixElement
         float s = GuiScale;
         var rect = new UixRect((float)Bounds.renderX, (float)Bounds.renderY, (float)Bounds.OuterWidth, (float)Bounds.OuterHeight);
         // A faint "screen" behind the overlay so the dimming reads in the light themes too.
-        runtime.Shapes.Draw(UixShapeStyle.Solid(rect, theme.Colors.SurfaceRaised, 6f * s), ZDepth);
-        runtime.Shapes.Draw(UixShapeStyle.Solid(rect, theme.Colors.Overlay, 6f * s), ZDepth);
+        float radius = dimmed ? 6f * s : 0f;
+        runtime.Shapes.Draw(UixShapeStyle.Solid(rect, theme.Colors.SurfaceRaised, radius), ZDepth);
+        if (dimmed)
+        {
+            runtime.Shapes.Draw(UixShapeStyle.Solid(rect, theme.Colors.Overlay, radius), ZDepth);
+        }
     }
 }
 

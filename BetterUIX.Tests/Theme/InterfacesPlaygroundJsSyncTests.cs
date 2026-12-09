@@ -830,6 +830,17 @@ public class InterfacesPlaygroundJsSyncTests
     }
 
     [Fact]
+    public void InterfacesView_ComposesThePauseMenuSection_ThroughTheRealBuilder()
+    {
+        // SH-01: the showcase pause-menu demo composes the real escape menu (home + confirm) via UixPauseMenuBuilder, not a copy.
+        // The mod assembly is not loaded by the tests: check the source.
+        Assert.Contains("ComposePauseMenuSection(", ReadRepoFile("BetterUIX", "Showcase", "Views", "InterfacesView.cs"));
+        string pause = ReadRepoFile("BetterUIX", "Showcase", "Views", "InterfacesView.PauseMenu.cs");
+        Assert.Contains("UixPauseMenuBuilder.ComposeHome(", pause);
+        Assert.Contains("UixPauseMenuBuilder.ComposeConfirm(", pause);
+    }
+
+    [Fact]
     public void ViewJs_ImportsTheSyncModule()
     {
         string view = ReadRepoFile("playground", "js", "views", "interfaces.js");

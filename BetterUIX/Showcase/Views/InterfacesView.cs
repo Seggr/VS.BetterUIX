@@ -134,6 +134,9 @@ public sealed partial class InterfacesView : IShowcaseView
         // Settings window.
         y = ComposeSettingsSection(composer, context, t, y, width) + SectionGap;
 
+        // Pause menu (SH-01): the restyled escape menu and its confirm, composed by the real builder.
+        y = ComposePauseMenuSection(composer, context, t, y, width) + SectionGap;
+
         // Text dialogs (batch 5).
         y = ComposeTextDialogsSection(composer, context, t, y, width) + SectionGap;
 
