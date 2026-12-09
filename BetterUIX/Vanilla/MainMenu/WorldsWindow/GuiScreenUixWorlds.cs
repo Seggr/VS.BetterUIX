@@ -1327,7 +1327,10 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
         float h = windowRect.Height;
         float pad = UixWorldsModalLayout.Padding;
         bool form = m.Kind is ModalKind.Add or ModalKind.Edit or ModalKind.Direct;
-        float cardW = Math.Min(form ? UixWorldsModalLayout.FormWidth : UixWorldsModalLayout.ConfirmWidth, w - 24f);
+        float titleBarH = UixDialogShellLayout.TitleBarHeight;
+        var scrim = new UixRect(0f, titleBarH, w, Math.Max(0f, h - titleBarH));
+        // D17 presets (SP-05): forms M, confirmations S; clamped to the scrim minus the modal margin on both axes.
+        float cardW = UixModalLayout.Width(form ? UixWorldsModalLayout.FormWidth : UixWorldsModalLayout.ConfirmWidth, scrim.Width);
         float inner = cardW - 2f * pad;
         float fieldH = UixWorldsModalLayout.FieldHeight;
         float gap = UixWorldsModalLayout.RowGap;
@@ -1457,22 +1460,36 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
                 break;
         }
         float bh = UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height;
-        float buttonsY = y;
-        float cardH = y + bh + pad;
-        float titleBarH = UixDialogShellLayout.TitleBarHeight;
-        var scrim = new UixRect(0f, titleBarH, w, Math.Max(0f, h - titleBarH));
-        var card = new UixRect(UixPixel.RoundHalfUp((w - cardW) / 2f), UixPixel.RoundHalfUp(Math.Max(scrim.Y + 8f, scrim.Y + (scrim.Height - cardH) / 2f)), cardW, cardH);
+        float leftW = leftButton.Text.Length > 0 ? (float)UixButton.MeasureWidth(leftButton.Text, null, UixButtonSize.Md, theme) : 0f;
+        var rightWidths = new float[rightButtons.Count];
+        for (int i = 0; i < rightButtons.Count; i++)
+        {
+            rightWidths[i] = (float)UixButton.MeasureWidth(rightButtons[i].Text, rightButtons[i].Icon, UixButtonSize.Md, theme);
+        }
+        // SP-05: the footer never overlaps (one row while it fits, else full-width rows); the card is clamped to the scrim and, when
+        // clamped, keeps its footer at the bottom and clips the body above it.
+        UixWorldsModalFooter footer = UixWorldsModalLayout.Footer(cardW, leftW, rightWidths, bh);
+        UixRect card = UixWorldsModalLayout.Card(cardW, y + footer.Height + pad, scrim);
+        float buttonsY = card.Height - pad - footer.Height;
 
         GuiComposer c = ScreenManager.GuiComposers.Create(ModalComposerName, ElementBounds.Fixed(windowRect.X, windowRect.Y, w, h));
-        c.AddInteractiveElement(new WorldsModalElement(Api, ElementBounds.Fixed(0, 0, w, h), scrim, card, title, glyph, blocks), "modal");
+        c.AddInteractiveElement(new WorldsModalElement(Api, ElementBounds.Fixed(0, 0, w, h), scrim, card, title, glyph, blocks, buttonsY), "modal");
         foreach ((string key, UixRect r, string value, string? placeholder, Action<string> set, _) in fields)
         {
+            if (r.Bottom > buttonsY)
+            {
+                continue; // clipped body (below the fit budget): never draw an input over the footer
+            }
             Action<string> setter = set;
             c.AddUixTextInput(ElementBounds.Fixed(card.X + r.X, card.Y + r.Y, r.Width, r.Height), value, placeholder, v => setter(v ?? ""), key: key);
         }
         int n = 0;
         foreach ((UixRect r, UixIcon icon, string tip, Action run, UixButtonVariant variant) in iconButtons)
         {
+            if (r.Bottom > buttonsY)
+            {
+                continue;
+            }
             Action action = run;
             c.AddUixButton("", () => { action(); return true; }, ElementBounds.Fixed(card.X + r.X, card.Y + r.Y, r.Width, r.Height), variant, icon: icon,
                 key: "m-icon-" + n++);
@@ -1480,21 +1497,18 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
         }
         if (leftButton.Text.Length > 0)
         {
-            float lw = (float)UixButton.MeasureWidth(leftButton.Text, null, UixButtonSize.Md, theme);
+            UixRect lr = footer.Left;
             Action run = leftButton.Run;
-            c.AddUixButton(leftButton.Text, () => { run(); return true; }, ElementBounds.Fixed(card.X + pad, card.Y + buttonsY, lw, bh), leftButton.Variant,
-                key: "m-left");
+            c.AddUixButton(leftButton.Text, () => { run(); return true; }, ElementBounds.Fixed(card.X + lr.X, card.Y + buttonsY + lr.Y, lr.Width, lr.Height),
+                leftButton.Variant, key: "m-left");
         }
-        float x = card.Right - pad;
         for (int i = rightButtons.Count - 1; i >= 0; i--)
         {
             (string text, UixIcon? icon, UixButtonVariant variant, Action run) = rightButtons[i];
-            float bw = (float)UixButton.MeasureWidth(text, icon, UixButtonSize.Md, theme);
-            x -= bw;
+            UixRect br = footer.Right[i];
             Action action = run;
-            c.AddUixButton(text, () => { action(); return true; }, ElementBounds.Fixed(x, card.Y + buttonsY, bw, bh), variant, icon: icon,
-                key: i == rightButtons.Count - 1 ? "m-primary" : "m-right-" + i);
-            x -= 8f;
+            c.AddUixButton(text, () => { action(); return true; }, ElementBounds.Fixed(card.X + br.X, card.Y + buttonsY + br.Y, br.Width, br.Height), variant,
+                icon: icon, key: i == rightButtons.Count - 1 ? "m-primary" : "m-right-" + i);
         }
         c.Compose(focusFirstElement: form);
         foreach ((string key, _, _, _, _, bool password) in fields)

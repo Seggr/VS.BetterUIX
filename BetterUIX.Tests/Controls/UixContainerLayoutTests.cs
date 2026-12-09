@@ -201,6 +201,16 @@ public class UixModalLayoutTests
     }
 
     [Theory]
+    [InlineData(300f, 400f, 300f)]
+    [InlineData(500f, 400f, 368f)]   // 400 - 2 * 16
+    [InlineData(100f, 20f, 0f)]      // screen smaller than the margins: never negative
+    [InlineData(-5f, 400f, 0f)]
+    public void ClampHeight(float requested, float screen, float expected)
+    {
+        Assert.Equal(expected, UixModalLayout.ClampHeight(requested, screen));
+    }
+
+    [Theory]
     [InlineData(32f, true, 52f)]
     [InlineData(32f, false, 0f)]
     public void FooterHeight(float button, bool hasActions, float expected)
@@ -236,7 +246,9 @@ public class UixModalLayoutTests
     [Fact]
     public void Constants()
     {
+        Assert.Equal(360f, UixModalLayout.SmallWidth);
         Assert.Equal(480f, UixModalLayout.DefaultWidth);
+        Assert.Equal(640f, UixModalLayout.LargeWidth);
         Assert.Equal(20f, UixModalLayout.BodyPadding);
         Assert.Equal(8f, UixModalLayout.FooterGap);
         Assert.Equal(16f, UixModalLayout.ScreenMargin);

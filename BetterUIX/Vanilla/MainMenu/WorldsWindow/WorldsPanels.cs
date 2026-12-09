@@ -483,6 +483,7 @@ internal sealed class WorldsModalElement : UixElement
     private readonly string title;
     private readonly WorldsGlyph? glyph;
     private readonly IReadOnlyList<WorldsModalText> blocks;
+    private readonly float bodyBottom;
     private bool composed;
 
     /// <summary>
@@ -492,8 +493,12 @@ internal sealed class WorldsModalElement : UixElement
     /// </summary>
     public override double DrawOrder => -0.1;
 
+    /// <param name="bodyBottom">
+    /// Card-relative bottom of the body (the footer's top): text blocks are clipped above it, so a card clamped to the scrim
+    /// (<see cref="UixWorldsModalLayout.Card"/>, SP-05) never draws text over its buttons. Infinity = no clip.
+    /// </param>
     public WorldsModalElement(ICoreClientAPI capi, ElementBounds bounds, UixRect scrim, UixRect card, string title, WorldsGlyph? glyph,
-        IReadOnlyList<WorldsModalText> blocks)
+        IReadOnlyList<WorldsModalText> blocks, float bodyBottom = float.PositiveInfinity)
         : base(capi, bounds, UixWorldsStyles.ScrimClass)
     {
         glyphs = new WorldsGlyphCache(capi);
@@ -503,6 +508,7 @@ internal sealed class WorldsModalElement : UixElement
         this.title = title;
         this.glyph = glyph;
         this.blocks = blocks;
+        this.bodyBottom = bodyBottom;
     }
 
     /// <summary>Card-relative top of the first row under the title (unscaled).</summary>
@@ -586,18 +592,33 @@ internal sealed class WorldsModalElement : UixElement
             x += 26f * scale;
         }
         titleText.Render(x, y, c.Text.MultiplyAlpha(opacity), ZDepth);
-        foreach ((UixTextTexture texture, WorldsModalText block) in texts)
+        bool clip = float.IsFinite(bodyBottom);
+        if (clip)
         {
-            UixRect br = Screen(new UixRect(card.X + block.Rect.X, card.Y + block.Rect.Y, block.Rect.Width, block.Rect.Height));
-            UixColor color = block.Danger ? UixStyleRegistry.Resolve(UixWorldsStyles.ModalErrorClass, theme).Normal.TextColor : block.Muted ? c.TextMuted : c.Text;
-            float ty = block.Rect.Height > 0f ? UixPixel.RoundHalfUp(br.CenterY - texture.Height * 0.5f) : br.Y;
-            float tx = br.X;
-            if (block.Danger)
+            UixScissor.Push(api, Screen(new UixRect(card.X, card.Y, card.Width, Math.Max(0f, bodyBottom))));
+        }
+        try
+        {
+            foreach ((UixTextTexture texture, WorldsModalText block) in texts)
             {
-                glyphs.Draw(WorldsGlyph.Of(UixIcon.XCircle), 14f, tx + 7f * scale, ty + texture.Height * 0.5f, color.MultiplyAlpha(opacity), ZDepth);
-                tx += 20f * scale;
+                UixRect br = Screen(new UixRect(card.X + block.Rect.X, card.Y + block.Rect.Y, block.Rect.Width, block.Rect.Height));
+                UixColor color = block.Danger ? UixStyleRegistry.Resolve(UixWorldsStyles.ModalErrorClass, theme).Normal.TextColor : block.Muted ? c.TextMuted : c.Text;
+                float ty = block.Rect.Height > 0f ? UixPixel.RoundHalfUp(br.CenterY - texture.Height * 0.5f) : br.Y;
+                float tx = br.X;
+                if (block.Danger)
+                {
+                    glyphs.Draw(WorldsGlyph.Of(UixIcon.XCircle), 14f, tx + 7f * scale, ty + texture.Height * 0.5f, color.MultiplyAlpha(opacity), ZDepth);
+                    tx += 20f * scale;
+                }
+                texture.Render(tx, ty, color.MultiplyAlpha(opacity), ZDepth);
             }
-            texture.Render(tx, ty, color.MultiplyAlpha(opacity), ZDepth);
+        }
+        finally
+        {
+            if (clip)
+            {
+                UixScissor.Pop(api);
+            }
         }
     }
 

@@ -720,6 +720,7 @@ function afterRender(id) {
   const st = instances.get(id);
   const win = document.querySelector(`[data-wd="${id}"]`);
   if (!st || !win) return;
+  W.stackModalButtons(win.querySelector('.uix-wd-modal__buttons'));
   const list = win.querySelector('[data-wd-list]');
   const sel = list?.querySelector('.is-selected');
   if (sel) {
