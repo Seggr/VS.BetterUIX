@@ -57,11 +57,11 @@ internal readonly record struct WorldsEmptyLayout(UixRect Icon, float TitleTop, 
 /// </summary>
 internal sealed class WorldsListElement : UixElement
 {
-    private const float WheelStep = 40f;
-    private const float DetailGap = 14f;
-    private const float DetailGlyphSize = 12f;
-    private const float DetailGlyphGap = 4f;
-    private const float LineGap = 4f;
+    private const float WheelStep = UixWorldsListLayout.WheelStep;
+    private const float DetailGap = UixWorldsListLayout.DetailGap;
+    private const float DetailGlyphSize = UixWorldsListLayout.DetailGlyphSize;
+    private const float DetailGlyphGap = UixWorldsListLayout.DetailGlyphGap;
+    private const float LineGap = UixWorldsListLayout.LineGap;
 
     private readonly WorldsGlyphCache glyphs;
     private readonly Dictionary<int, RowTextures> textures = new();

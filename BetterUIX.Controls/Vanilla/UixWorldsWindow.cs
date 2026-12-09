@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using BetterUIX.Controls.Controls;
+using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Rendering;
 
 namespace BetterUIX.Controls.Vanilla;
@@ -82,6 +83,12 @@ public static class UixWorldsWindowLayout
     public const float FooterHeight = 34f;
     public const float FooterGap = 10f;
     public const float FooterButtonGap = 10f;
+
+    /// <summary>Size of the Singleplayer / Multiplayer tab glyph (unscaled; PG-02, was private in the mod's shell element).</summary>
+    public const float TabGlyphSize = 16f;
+
+    /// <summary>Space between a tab's glyph, label and count (unscaled; PG-02).</summary>
+    public const float TabInnerGap = 8f;
 
     /// <summary>
     /// The window rect on the main menu in GUI units (multiply by <paramref name="scale"/> for pixels). The free area is right of
@@ -245,6 +252,21 @@ public static class UixWorldsListLayout
     /// <summary>Two presses on the same row within this many milliseconds are a double-click (play / join).</summary>
     public const float DoubleClickMs = 400f;
 
+    /// <summary>Scroll distance of one mouse-wheel notch (unscaled; PG-02, was private in the mod's list element).</summary>
+    public const float WheelStep = 40f;
+
+    /// <summary>Space between two parts of a row's detail line (unscaled; PG-02).</summary>
+    public const float DetailGap = 14f;
+
+    /// <summary>Size of a detail-line glyph (time played, last played, size; unscaled; PG-02).</summary>
+    public const float DetailGlyphSize = 12f;
+
+    /// <summary>Space between a detail-line glyph and its text (unscaled; PG-02).</summary>
+    public const float DetailGlyphGap = 4f;
+
+    /// <summary>Space between a row's name line and its detail line (unscaled; PG-02).</summary>
+    public const float LineGap = 4f;
+
     /// <summary>
     /// Rows of <paramref name="count"/> items in a well of <paramref name="listW"/> x <paramref name="listH"/> (well coordinates).
     /// The content height and the scroll gate are the drawn rows' (<see cref="ContentHeight"/> at GUI scale
@@ -404,6 +426,25 @@ public static class UixWorldsListLayout
     }
 }
 
+/// <summary>
+/// The compact badge of a list row, the world edit rows, facts and cards (playground <c>WORLDS_BADGE</c>; the mod's <c>WorldsBadge</c>
+/// draws with these; PG-01 / PG-02). Unscaled.
+/// </summary>
+public static class UixWorldsBadgeLayout
+{
+    /// <summary>Badge height.</summary>
+    public const float Height = 18f;
+
+    /// <summary>Left and right padding inside the badge.</summary>
+    public const float PaddingX = 6f;
+
+    /// <summary>Size of the optional glyph (icon scale xs, TY-09).</summary>
+    public const float GlyphSize = UixIconScale.Xs;
+
+    /// <summary>Space between the glyph and the text.</summary>
+    public const float GlyphGap = 3f;
+}
+
 /// <summary>Footer button widths (playground <c>WORLDS_BUTTONS</c>).</summary>
 public static class UixWorldsButtonWidths
 {
@@ -440,6 +481,15 @@ public static class UixWorldsPublicLayout
 
     /// <summary>Skeleton rows shown while the master server list loads.</summary>
     public const int LoadingRows = 6;
+
+    /// <summary>Padding inside the detail panel, every side (unscaled; PG-02, was the mod's <c>WorldsDetailElement.Padding</c>).</summary>
+    public const float DetailPanelPadding = 12f;
+
+    /// <summary>Space between the detail panel's blocks (name, password, lines; unscaled; PG-02).</summary>
+    public const float DetailPanelGap = 10f;
+
+    /// <summary>Space between the password label and its field in the detail panel (unscaled; PG-02).</summary>
+    public const float DetailPanelLabelGap = 4f;
 }
 
 /// <summary>
@@ -541,6 +591,13 @@ public static class UixWorldsTooltipLayout
     public const float Width = 320f;
     public const float PointerOffset = 16f;
     public const float ShowDelayMs = 350f;
+
+    /// <summary>Left and right padding of the hover text box (unscaled; PG-02: the Worlds window and the world edit screen shared a
+    /// private duplicate).</summary>
+    public const float PaddingX = 10f;
+
+    /// <summary>Top and bottom padding of the hover text box (unscaled; PG-02).</summary>
+    public const float PaddingY = 8f;
 
     /// <summary>BetterMods <c>SavegameHoverText.MaxListedMods</c> (documentation only: BetterMods builds its block itself).</summary>
     public const int MaxListedMods = 15;

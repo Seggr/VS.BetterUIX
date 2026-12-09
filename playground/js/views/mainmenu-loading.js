@@ -144,7 +144,7 @@ function stageInner(size, theme) {
   }
   if (kind === 'log') {
     html += panelOpen(lay, colors, s, false, 'data-ld-panel')
-      + `<div class="uix-ld-log" data-ld-log style="${px(inPanel(lay.content, lay.panel))};font-size:${L.logFontSize * s}px;line-height:${L.logLineHeight * s}px">${logHtml(s, colors)}</div>`
+      + `<div class="uix-ld-log" data-ld-log style="${px(inPanel(lay.content, lay.panel))};font-size:${L.logFontSize * s}px;line-height:${L.logLineHeight * s}px;--ld-log-pad:${L.logPaddingX * s}px">${logHtml(s, colors)}</div>`
       + scrollbarHtml(inPanel(lay.scrollbar, lay.panel), s) + '</div>';
   } else if (kind === 'message') {
     const err = scr === 'mperror';
@@ -152,7 +152,7 @@ function stageInner(size, theme) {
     html += panelOpen(lay, colors, s, err)
       + `<div class="uix-ld-message" data-uix-style="loading.message" style="left:${pad}px;top:0;width:${lay.panel.w - 2 * pad}px;height:100%;`
       + `font-size:${L.messageFontSize * s}px;line-height:${L.messageLineHeight * s}px;color:${colors.text}">`
-      + (err ? `<span class="uix-ld-message__icon">${icon('x-circle', { size: 24 * s })}</span>` : '') + `<span>${mpMessage().split('\n').map((l) => (l.startsWith('<span') ? l : esc(l))).join('\n')}</span></div></div>`;
+      + (err ? `<span class="uix-ld-message__icon">${icon('x-circle', { size: L.messageIconSize * s })}</span>` : '') + `<span>${mpMessage().split('\n').map((l) => (l.startsWith('<span') ? l : esc(l))).join('\n')}</span></div></div>`;
   } else {
     const D = LOADING_DISCONNECTED;
     const c = lay.content;
@@ -162,8 +162,8 @@ function stageInner(size, theme) {
     const reasonH = Math.max(0, rel.h - titleH - D.titleGap * s);
     const trace = disc.trace ? `<span class="uix-ld-reason__trace" style="color:${colors.meta}">${esc(disc.trace)}</span>` : '';
     html += panelOpen(lay, colors, s, disc.error, 'data-ld-panel')
-      + `<div class="uix-ld-title" data-uix-style="loading.title" style="left:${rel.x}px;top:${rel.y}px;width:${rel.w}px;height:${titleH}px;font-size:${D.titleFontSize * s}px;color:${colors.text}">`
-      + (disc.error ? icon('x-circle', { size: 20 * s }) : '') + `<span>${esc(disc.title)}</span></div>`
+      + `<div class="uix-ld-title" data-uix-style="loading.title" style="left:${rel.x}px;top:${rel.y}px;width:${rel.w}px;height:${titleH}px;font-size:${D.titleFontSize * s}px;gap:${D.titleIconGap * s}px;color:${colors.text}">`
+      + (disc.error ? icon('x-circle', { size: D.titleIconSize * s }) : '') + `<span>${esc(disc.title)}</span></div>`
       + `<div class="uix-ld-reason uix-ld-log" data-uix-style="loading.reason" data-ld-log data-ld-static style="left:${rel.x}px;top:${reasonTop}px;width:${rel.w}px;height:${reasonH}px;`
       + `font-size:${D.reasonFontSize * s}px;line-height:${D.reasonLineHeight * s}px;color:${colors.text}">${esc(disc.reason)}${trace}</div>`
       + scrollbarHtml({ ...inPanel(lay.scrollbar, lay.panel), y: reasonTop, h: reasonH }, s) + '</div>';
@@ -176,11 +176,10 @@ function stageInner(size, theme) {
       + ornateBtn(label, { palette: 'adventure', size: 'md', attrs: `data-uix-style="button.ornate.adventure" data-ld-report="${esc(what)}"` }) + '</div>';
   }
   if (lay.link.w > 0) {
-    html += `<div class="uix-ld-link" style="${px(lay.link)};--mm-s:${s}">`
+    html += `<div class="uix-ld-link" style="${px(lay.link)};--mm-s:${s};--ld-link-fs:${L.linkFontSize}px">`
       + btn(esc(LOADING_TEXT.openLogs), { variant: 'ghost', size: 'sm', attrs: 'data-uix-style="button.ghost" data-ld-report="Open Logs folder: opens the game\'s Logs folder (vanilla logsButton)"' }) + '</div>';
   }
-  html += `<div class="uix-mainmenu__bar" data-uix-style="mainmenu.bar" style="${px(lay.bar)};font-size:${13 * s}px;padding:0 ${I.MAIN_MENU_SCREEN.barPadding * s}px;`
-    + `background:${sc.barFill};border-top:${Math.max(1, s)}px solid ${sc.barBorder};color:${sc.barText}"><span class="uix-ld-bar__spacer"></span><span class="uix-mainmenu__version">${VERSION}</span></div>`;
+  html += `<div class="uix-mainmenu__bar" data-uix-style="mainmenu.bar" style="${px(lay.bar)};${I.mainMenuBarStyle(s, sc)}"><span class="uix-ld-bar__spacer"></span><span class="uix-mainmenu__version">${VERSION}</span></div>`;
   return html;
 }
 

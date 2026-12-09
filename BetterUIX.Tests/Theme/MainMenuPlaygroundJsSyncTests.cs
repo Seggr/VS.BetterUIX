@@ -24,8 +24,8 @@ public class MainMenuPlaygroundJsSyncTests
     private const string WorldsJs = "mainmenu-worlds-consts.js";
     private const string SettingsJs = "mainmenu-settings-consts.js";
     private const string ModsJs = "mainmenu-mods-consts.js";
-    private const string NumberPattern = @"-?[0-9]*\.?[0-9]+";
-    private const string StringPattern = @"'[^']*'|""[^""]*""";
+    internal const string NumberPattern = @"-?[0-9]*\.?[0-9]+";
+    internal const string StringPattern = @"'[^']*'|""[^""]*""";
     private static readonly Type[] NumericTypes = { typeof(double), typeof(float), typeof(int) };
 
     internal static string FindRepoRoot()
@@ -42,14 +42,14 @@ public class MainMenuPlaygroundJsSyncTests
         throw new InvalidOperationException($"Could not find BetterUIX.sln walking up from '{AppContext.BaseDirectory}'.");
     }
 
-    private static string ReadModule(string file)
+    internal static string ReadModule(string file)
     {
         string path = Path.Combine(FindRepoRoot(), "playground", "js", file);
         Assert.True(File.Exists(path), $"Missing playground/js/{file} at '{path}'.");
         return File.ReadAllText(path).Replace("\r\n", "\n");
     }
 
-    private static string ObjectLiteralBody(string file, string name)
+    internal static string ObjectLiteralBody(string file, string name)
     {
         Match m = Regex.Match(ReadModule(file), @"(?m)^export\s+const\s+" + Regex.Escape(name) + @"\s*=\s*\{(?<body>[^{}]*)\}\s*;");
         Assert.True(m.Success, $"playground/js/{file}: could not find a flat object literal 'export const {name} = {{ ... }};'.");
@@ -57,7 +57,7 @@ public class MainMenuPlaygroundJsSyncTests
     }
 
     /// <summary><c>key: value</c> pairs in source order; comments stripped; every entry must match; keys unique.</summary>
-    private static List<KeyValuePair<string, string>> Entries(string file, string name, string valuePattern)
+    internal static List<KeyValuePair<string, string>> Entries(string file, string name, string valuePattern)
     {
         string body = ObjectLiteralBody(file, name);
         body = Regex.Replace(body, @"/\*.*?\*/", "", RegexOptions.Singleline);
@@ -80,7 +80,7 @@ public class MainMenuPlaygroundJsSyncTests
         return result;
     }
 
-    private static string Pascal(string camel) => char.ToUpperInvariant(camel[0]) + camel[1..];
+    internal static string Pascal(string camel) => char.ToUpperInvariant(camel[0]) + camel[1..];
 
     private static void AssertSameKeys(string file, string jsName, IEnumerable<string> csNames, IEnumerable<string> jsKeys, string csSource)
     {
@@ -93,7 +93,7 @@ public class MainMenuPlaygroundJsSyncTests
             $"not in C# [{string.Join(", ", extra)}].");
     }
 
-    private static Dictionary<string, FieldInfo> NumericConsts(Type type)
+    internal static Dictionary<string, FieldInfo> NumericConsts(Type type)
         => type.GetFields(BindingFlags.Public | BindingFlags.Static)
             .Where(f => f.IsLiteral && NumericTypes.Contains(f.FieldType))
             .ToDictionary(f => f.Name, StringComparer.Ordinal);
@@ -114,7 +114,7 @@ public class MainMenuPlaygroundJsSyncTests
     }
 
     /// <summary>The JS block holds exactly the public numeric consts of <paramref name="csType"/> (count checked), each equal.</summary>
-    private static void AssertConstBlock(string file, string jsName, Type csType, int expectedCount)
+    internal static void AssertConstBlock(string file, string jsName, Type csType, int expectedCount)
     {
         List<KeyValuePair<string, string>> js = Entries(file, jsName, NumberPattern);
         Dictionary<string, FieldInfo> cs = NumericConsts(csType);
@@ -129,7 +129,7 @@ public class MainMenuPlaygroundJsSyncTests
     }
 
     /// <summary>The JS block holds exactly <paramref name="csNames"/> (a subset of <paramref name="csType"/>'s consts), each equal.</summary>
-    private static void AssertConstSubset(string file, string jsName, Type csType, params string[] csNames)
+    internal static void AssertConstSubset(string file, string jsName, Type csType, params string[] csNames)
     {
         List<KeyValuePair<string, string>> js = Entries(file, jsName, NumberPattern);
         AssertSameKeys(file, jsName, csNames, js.Select(e => e.Key), $"the {csType.Name} subset");
@@ -141,13 +141,27 @@ public class MainMenuPlaygroundJsSyncTests
         }
     }
 
-    private static string[] ExportedBlocks(string file)
-        => Regex.Matches(ReadModule(file), @"(?m)^export\s+const\s+(?<name>[A-Z][A-Z0-9_]*)\s*=\s*\{")
+    /// <summary>
+    /// Names of every exported UPPER_CASE binding (<c>export const|let|var NAME = ...</c>) whatever its initialiser: object literals,
+    /// arrays, scalars and expressions (<c>Object.keys(...)</c>, <c>Object.freeze({...})</c>) alike (PG-04: the guard used to see
+    /// only <c>= {</c>, so exported arrays and scalars escaped it). lowerCamel exports (arrow-function ports) are not constants.
+    /// </summary>
+    internal static string[] ExportedBlockNames(string source)
+        => Regex.Matches(source.Replace("\r\n", "\n"), @"(?m)^export\s+(?:const|let|var)\s+(?<name>[A-Z][A-Z0-9_]*)\s*=")
             .Select(m => m.Groups["name"].Value).ToArray();
 
-    private static void AssertNoUnsyncedBlocks(string file, string[] synced, string[] playgroundOnly)
+    private static string[] ExportedBlocks(string file) => ExportedBlockNames(ReadModule(file));
+
+    /// <summary>
+    /// Every exported constant of <paramref name="file"/> is either <paramref name="synced"/> (has a sync row) or
+    /// <paramref name="playgroundOnly"/> (intentionally unsynced; give the reason at the call site), and every listed name exists.
+    /// </summary>
+    internal static void AssertNoUnsyncedBlocks(string file, string[] synced, string[] playgroundOnly)
     {
+        string[] both = synced.Intersect(playgroundOnly).ToArray();
+        Assert.True(both.Length == 0, $"playground/js/{file}: [{string.Join(", ", both)}] listed as both synced and playground-only.");
         string[] blocks = ExportedBlocks(file);
+        Assert.True(blocks.Length == blocks.Distinct().Count(), $"playground/js/{file}: an exported constant is declared twice.");
         string[] known = synced.Concat(playgroundOnly).ToArray();
         string[] unsynced = blocks.Except(known).ToArray();
         string[] missing = known.Except(blocks).ToArray();
@@ -155,25 +169,49 @@ public class MainMenuPlaygroundJsSyncTests
             $"playground/js/{file}: const blocks without a sync test [{string.Join(", ", unsynced)}], listed blocks missing [{string.Join(", ", missing)}].");
     }
 
+    /// <summary>The widened guard regex sees objects, arrays, scalars and expressions, but not lowerCamel exports or non-exports.</summary>
+    [Fact]
+    public void ExportedBlockNames_CatchObjectsArraysScalarsAndExpressions()
+    {
+        const string source = "export const OBJ = {\n  a: 1,\n};\nexport const ARR = ['x', 'y'];\nexport const NUM = 0.70;\n"
+            + "export const STR = 'slot.tinted';\nexport const KEYS = Object.keys(OBJ);\nexport const FROZEN = Object.freeze({ a: 1 });\n"
+            + "export let LATE = 2;\nexport const MULTI =\n  [1, 2];\nconst PRIVATE = { b: 2 };\nexport const lowerFn = (x) => x;\n"
+            + "export function fn() {}\n  export const INDENTED = 1;\n// export const COMMENTED = 1;\n";
+        Assert.Equal(new[] { "OBJ", "ARR", "NUM", "STR", "KEYS", "FROZEN", "LATE", "MULTI" }, ExportedBlockNames(source));
+    }
+
     // ---------- Worlds window (FEAT-0061) ----------
 
     [Fact]
-    public void WorldsWindow_MatchesUixWorldsWindowLayout() => AssertConstBlock(WorldsJs, "WORLDS_WINDOW", typeof(UixWorldsWindowLayout), 17);
+    public void WorldsWindow_MatchesUixWorldsWindowLayout() => AssertConstBlock(WorldsJs, "WORLDS_WINDOW", typeof(UixWorldsWindowLayout), 19);
 
     [Fact]
-    public void WorldsList_MatchesUixWorldsListLayout() => AssertConstBlock(WorldsJs, "WORLDS_LIST", typeof(UixWorldsListLayout), 21);
+    public void WorldsList_MatchesUixWorldsListLayout() => AssertConstBlock(WorldsJs, "WORLDS_LIST", typeof(UixWorldsListLayout), 26);
+
+    /// <summary>WORLDS_BADGE = the 4 public consts of <see cref="UixWorldsBadgeLayout"/> (height 18, paddingX 6, glyphSize 12, glyphGap 3; PG-01/02).</summary>
+    [Fact]
+    public void WorldsBadge_MatchesUixWorldsBadgeLayout() => AssertConstBlock(WorldsJs, "WORLDS_BADGE", typeof(UixWorldsBadgeLayout), 4);
+
+    /// <summary>The badge glyph is on the icon scale (xs 12, TY-09).</summary>
+    [Fact]
+    public void WorldsBadge_GlyphSize_IsIconScaleXs()
+    {
+        Assert.Equal(12f, UixWorldsBadgeLayout.GlyphSize);
+        Assert.Equal(BetterUIX.Controls.Core.UixIconScale.Xs, UixWorldsBadgeLayout.GlyphSize);
+        Assert.Equal("12", Entries(WorldsJs, "WORLDS_BADGE", NumberPattern).Single(e => e.Key == "glyphSize").Value);
+    }
 
     [Fact]
     public void WorldsButtons_MatchesUixWorldsButtonWidths() => AssertConstBlock(WorldsJs, "WORLDS_BUTTONS", typeof(UixWorldsButtonWidths), 8);
 
     [Fact]
-    public void WorldsPublic_MatchesUixWorldsPublicLayout() => AssertConstBlock(WorldsJs, "WORLDS_PUBLIC", typeof(UixWorldsPublicLayout), 10);
+    public void WorldsPublic_MatchesUixWorldsPublicLayout() => AssertConstBlock(WorldsJs, "WORLDS_PUBLIC", typeof(UixWorldsPublicLayout), 13);
 
     [Fact]
-    public void WorldsModal_MatchesUixWorldsModalLayout() => AssertConstBlock(WorldsJs, "WORLDS_MODAL", typeof(UixWorldsModalLayout), 12);
+    public void WorldsModal_MatchesUixWorldsModalLayout() => AssertConstBlock(WorldsJs, "WORLDS_MODAL", typeof(UixWorldsModalLayout), 10);
 
     [Fact]
-    public void WorldsTooltip_MatchesUixWorldsTooltipLayout() => AssertConstBlock(WorldsJs, "WORLDS_TOOLTIP", typeof(UixWorldsTooltipLayout), 4);
+    public void WorldsTooltip_MatchesUixWorldsTooltipLayout() => AssertConstBlock(WorldsJs, "WORLDS_TOOLTIP", typeof(UixWorldsTooltipLayout), 6);
 
     [Fact]
     public void WorldsStyle_MatchesUixWorldsStyles() => AssertConstBlock(WorldsJs, "WORLDS_STYLE", typeof(UixWorldsStyles), 16);
@@ -233,14 +271,14 @@ public class MainMenuPlaygroundJsSyncTests
     }
 
     /// <summary>Whitespace-normalised body (line comments stripped) of <c>export function {name}(...) { ... }</c> in <paramref name="file"/>.</summary>
-    private static string ModuleFunctionBody(string file, string name)
+    internal static string ModuleFunctionBody(string file, string name)
     {
         Match fn = Regex.Match(ReadModule(file), @"(?ms)^export\s+function\s+" + Regex.Escape(name) + @"\s*\([^)]*\)\s*\{(?<body>.*?)^\}");
         Assert.True(fn.Success, $"playground/js/{file}: export function {name}(...) not found.");
         return Regex.Replace(Regex.Replace(fn.Groups["body"].Value, @"//[^\n]*", ""), @"\s+", " ").Trim();
     }
 
-    private static void AssertModuleContains(string file, string function, string body, params string[] statements)
+    internal static void AssertModuleContains(string file, string function, string body, params string[] statements)
     {
         foreach (string statement in statements)
         {
@@ -302,8 +340,8 @@ public class MainMenuPlaygroundJsSyncTests
         => AssertNoUnsyncedBlocks(WorldsJs,
             new[]
             {
-                "WORLDS_WINDOW", "WORLDS_LIST", "WORLDS_BUTTONS", "WORLDS_PUBLIC", "WORLDS_MODAL", "WORLDS_TOOLTIP", "WORLDS_STYLE", "WORLDS_SORT",
-                "WORLDS_SERVER_SORT", "WORLDS_MODE",
+                "WORLDS_WINDOW", "WORLDS_LIST", "WORLDS_BADGE", "WORLDS_BUTTONS", "WORLDS_PUBLIC", "WORLDS_MODAL", "WORLDS_TOOLTIP", "WORLDS_STYLE",
+                "WORLDS_SORT", "WORLDS_SERVER_SORT", "WORLDS_MODE",
             },
             Array.Empty<string>());
 
@@ -386,8 +424,9 @@ public class MainMenuPlaygroundJsSyncTests
     [Fact]
     public void ModsJs_HasNoUnsyncedConstBlocks()
         => AssertNoUnsyncedBlocks(ModsJs, new[] { "MODS_WINDOW", "MODS_CARD", "MODS_STYLE", "MODS_TEXT", "MODS_MANAGER", "MODS_ROW", "STATUS_BAR" },
-            // Playground-only (mock sizes / sort labels, no C# counterpart).
-            new[] { "MODS_MOCK", "SORT_LABELS" });
+            // Playground-only (mock sizes / sort labels, no C# counterpart). SORT_MODES: the mock list's sort keys (BetterMods'
+            // ModListView decides the in-game order; BetterUIX has no C# sort enum to sync against).
+            new[] { "MODS_MOCK", "SORT_LABELS", "SORT_MODES" });
 
     // ---------- Worlds window sub-screens (decision 12) ----------
 
@@ -442,10 +481,10 @@ public class MainMenuPlaygroundJsSyncTests
     public void BmPopup_MatchesUixBetterModsPopupLayout() => AssertConstBlock(BetterModsJs, "BM_POPUP", typeof(UixBetterModsPopupLayout), 27);
 
     [Fact]
-    public void BmEditor_MatchesUixBetterModsEditorLayout() => AssertConstBlock(BetterModsJs, "BM_EDITOR", typeof(UixBetterModsEditorLayout), 22);
+    public void BmEditor_MatchesUixBetterModsEditorLayout() => AssertConstBlock(BetterModsJs, "BM_EDITOR", typeof(UixBetterModsEditorLayout), 26);
 
     [Fact]
-    public void BmBrowser_MatchesUixBetterModsBrowserLayout() => AssertConstBlock(BetterModsJs, "BM_BROWSER", typeof(UixBetterModsBrowserLayout), 29);
+    public void BmBrowser_MatchesUixBetterModsBrowserLayout() => AssertConstBlock(BetterModsJs, "BM_BROWSER", typeof(UixBetterModsBrowserLayout), 30);
 
     /// <summary>BM_STYLE = the 8 PUBLIC float consts of <see cref="UixBetterModsStyles"/> (its 3 private ones are not mirrored).</summary>
     [Fact]
@@ -475,9 +514,48 @@ public class MainMenuPlaygroundJsSyncTests
 
     [Fact]
     public void BetterModsJs_HasNoUnsyncedConstBlocks()
-        => AssertNoUnsyncedBlocks(BetterModsJs, new[] { "BM_POPUP", "BM_EDITOR", "BM_BROWSER", "BM_STYLE", "BM_TEXT" },
-            // Playground-only (the mock stage, no C# counterpart).
-            new[] { "BM_MOCK" });
+        => AssertNoUnsyncedBlocks(BetterModsJs, new[] { "BM_POPUP", "BM_EDITOR", "BM_BROWSER", "BM_STYLE", "BM_TEXT", "POPUP_KINDS" },
+            // Playground-only: BM_MOCK (the mock stage, no C# counterpart). BROWSER_SORTS / BROWSER_DEFAULT_SORT / BROWSER_FACETS /
+            // BROWSER_CLEAR_WIDTH mirror BetterMods' own ModDbBrowserUi.SortOptions / ModDbBrowserLayout.AddTopBar (BetterMods code, not a
+            // BetterUIX C# const; BetterUIX restyles the screen BetterMods builds), so there is nothing in BetterUIX.Controls to sync with.
+            new[] { "BM_MOCK", "BROWSER_SORTS", "BROWSER_DEFAULT_SORT", "BROWSER_FACETS", "BROWSER_CLEAR_WIDTH" });
+
+    /// <summary>editorColumns reads the ConfigEditor.FillRows column rules from BM_EDITOR (PG-04: they were literals 60 / 8 / 40 / 10).</summary>
+    [Fact]
+    public void EditorColumns_JsPort_UsesBmEditorColumnRules()
+    {
+        string body = ModuleFunctionBody(BetterModsJs, "editorColumns");
+        AssertModuleContains(BetterModsJs, "editorColumns", body,
+            "const E = BM_EDITOR;",
+            "const controlX = Math.max(E.controlMinX, innerWidth - resetWidth - (anyReset ? E.resetGap : 0) - controlWidth);",
+            "const labelWidth = Math.max(E.labelMinWidth, controlX - E.labelGap);");
+        Assert.DoesNotMatch(@"Math\.max\(\s*(60|40)\s*,", body);
+        Assert.Equal(60d, UixBetterModsEditorLayout.ControlMinX);
+        Assert.Equal(8d, UixBetterModsEditorLayout.ResetGap);
+        Assert.Equal(40d, UixBetterModsEditorLayout.LabelMinWidth);
+        Assert.Equal(10d, UixBetterModsEditorLayout.LabelGap);
+    }
+
+    /// <summary>browserFacetLayout advances by BM_BROWSER.facetGap (PG-04: was the literal 14).</summary>
+    [Fact]
+    public void BrowserFacetLayout_JsPort_UsesBmBrowserFacetGap()
+    {
+        string body = ModuleFunctionBody(BetterModsJs, "browserFacetLayout");
+        AssertModuleContains(BetterModsJs, "browserFacetLayout", body, "x += unitW + B.facetGap;");
+        Assert.DoesNotContain("unitW + 14", body);
+        Assert.Equal(14d, UixBetterModsBrowserLayout.FacetGap);
+    }
+
+    /// <summary>modsWindowLayout's padding / content top default to the shared DIALOG_SHELL (interfaces.js; PG-04: were literals 10 / 32).</summary>
+    [Fact]
+    public void ModsWindowLayout_JsPort_DefaultsToDialogShell()
+    {
+        string src = ReadModule(ModsJs);
+        Assert.Matches(@"(?m)^import\s*\{[^}]*\bDIALOG_SHELL\b[^}]*\}\s*from\s*'\./interfaces\.js'", src);
+        Assert.Matches(@"(?m)^export\s+function\s+modsWindowLayout\s*\(\s*w\s*,\s*h\s*,\s*\{\s*padding\s*=\s*DIALOG_SHELL\.padding\s*,\s*contentTop\s*=\s*DIALOG_SHELL\.contentTop\s*,\s*banners\s*=\s*0\s*\}\s*=\s*\{\s*\}\s*\)", src);
+        Assert.Equal(10f, UixDialogShellLayout.Padding);
+        Assert.Equal(32f, UixDialogShellLayout.ContentTop);
+    }
 
     /// <summary>POPUP_KINDS (JS array of { match, icon, tone, confirm }) row for row equals <see cref="UixBetterModsPopupKinds.Table"/>.</summary>
     [Fact]
@@ -598,11 +676,11 @@ public class MainMenuPlaygroundJsSyncTests
     private const string LoadingJs = "mainmenu-loading-consts.js";
 
     [Fact]
-    public void LoadingScreen_MatchesUixLoadingScreenLayout() => AssertConstBlock(LoadingJs, "LOADING_SCREEN", typeof(UixLoadingScreenLayout), 25);
+    public void LoadingScreen_MatchesUixLoadingScreenLayout() => AssertConstBlock(LoadingJs, "LOADING_SCREEN", typeof(UixLoadingScreenLayout), 28);
 
     [Fact]
     public void LoadingDisconnected_MatchesUixDisconnectedLayout()
-        => AssertConstBlock(LoadingJs, "LOADING_DISCONNECTED", typeof(UixDisconnectedLayout), 10);
+        => AssertConstBlock(LoadingJs, "LOADING_DISCONNECTED", typeof(UixDisconnectedLayout), 12);
 
     [Fact]
     public void LoadingStyle_MatchesUixLoadingScreenStyles() => AssertConstBlock(LoadingJs, "LOADING_STYLE", typeof(UixLoadingScreenStyles), 4);
@@ -660,7 +738,13 @@ public class MainMenuPlaygroundJsSyncTests
 
     [Fact]
     public void CreditsJs_HasNoUnsyncedConstBlocks()
-        => AssertNoUnsyncedBlocks(CreditsJs, new[] { "CREDITS_MOVIE", "CREDITS_MOVIE_SIZE", "CREDITS_MOVIE_WEIGHT", "CREDITS_MOVIE_STYLE" },
+        => AssertNoUnsyncedBlocks(CreditsJs,
+            new[]
+            {
+                "CREDITS_MOVIE", "CREDITS_MOVIE_SIZE", "CREDITS_MOVIE_WEIGHT", "CREDITS_MOVIE_STYLE",
+                // Synced by CreditsDataFile_IsTheShippedRelativePath / CreditsStyleClasses_PlaygroundListMatchesCreditsClasses.
+                "CREDITS_DATA_FILE", "MAIN_MENU_CREDITS_STYLE_CLASSES",
+            },
             Array.Empty<string>());
 
     /// <summary>MAIN_MENU_CREDITS_STYLE_CLASSES equals <see cref="UixMainMenuStyles.CreditsClasses"/>, same order.</summary>

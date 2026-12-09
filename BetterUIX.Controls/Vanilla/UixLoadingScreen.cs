@@ -126,6 +126,18 @@ public static class UixLoadingScreenLayout
     /// <summary>Gap between the error icon and an error message, in ems of the message font (playground <c>.uix-ld-message { gap: 0.6em }</c>).</summary>
     public const float MessageIconGapEm = 0.6f;
 
+    /// <summary>
+    /// Horizontal inset of the log lines inside the content box, each side (the error fill spans the whole box; PG-02, was private in
+    /// the mod's <c>LoadingText</c>).
+    /// </summary>
+    public const float LogPaddingX = 6f;
+
+    /// <summary>Size of the x-circle icon above a multiplayer error message (icon scale xxl, TY-09; PG-02).</summary>
+    public const float MessageIconSize = UixIconScale.Xxl;
+
+    /// <summary>Label font size of the logs link (the playground's sm ghost button; PG-02).</summary>
+    public const float LinkFontSize = 14f;
+
     /// <summary>The stack with the parts each kind shows by default (Log: status + logs link; all kinds: the ornate button).</summary>
     public static UixLoadingScreenRects Compute(float windowWidth, float windowHeight, float guiScale, UixLoadingScreenKind kind)
         => Compute(windowWidth, windowHeight, guiScale, kind, kind == UixLoadingScreenKind.Log, true, kind == UixLoadingScreenKind.Log);
@@ -246,6 +258,12 @@ public static class UixDisconnectedLayout
 
     /// <summary>The reason's text box is this many device pixels taller than its measured height (rounding headroom inside the clip).</summary>
     public const float ReasonSlackPx = 1f;
+
+    /// <summary>Size of the error icon before the title (icon scale xl, TY-09; PG-02, was private in the mod's builder).</summary>
+    public const float TitleIconSize = UixIconScale.Xl;
+
+    /// <summary>Space between the error icon and the title (PG-02).</summary>
+    public const float TitleIconGap = 8f;
 
     /// <summary>
     /// The preferred panel height (unscaled) for a reason <paramref name="reasonHeight"/> high (unscaled): padding, title row, gap and

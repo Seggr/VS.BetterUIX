@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using BetterUIX.Controls.Controls;
+using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Theme;
 using Xunit;
 
@@ -71,6 +72,51 @@ public class OrnatePlaygroundJsSyncTests
         float jsValue = float.Parse(m.Groups["v"].Value, CultureInfo.InvariantCulture);
         Assert.Equal(UixOrnateButtonStyles.SmallCapsScale, jsValue);
     }
+
+    /// <summary>
+    /// ORNATE_ELEVATION { n, h, a, d } equals the Elevation of the Normal / Hover / Active / Disabled visuals
+    /// <see cref="UixOrnateButtonStyles.For"/> produces (by behaviour, for every built-in palette): 2 / 3 / 1 / 0.
+    /// </summary>
+    [Fact]
+    public void Elevation_MatchesForStateElevations()
+    {
+        string body = ObjectLiteralBody(ReadOrnateJs(), "ORNATE_ELEVATION");
+        Dictionary<string, string> js = Entries(body, @"-?[0-9]*\.?[0-9]+");
+        Assert.Equal(new[] { "a", "d", "h", "n" }, js.Keys.OrderBy(k => k, StringComparer.Ordinal));
+        Assert.Equal(4, Regex.Matches(body, ":").Count); // no entry the number pattern skipped
+
+        Assert.NotEmpty(UixOrnatePalette.All);
+        foreach (UixOrnatePalette palette in UixOrnatePalette.All)
+        {
+            UixStateStyles s = UixOrnateButtonStyles.For(palette);
+            var cs = new Dictionary<string, float>(StringComparer.Ordinal)
+            {
+                ["n"] = s.Normal.Elevation,
+                ["h"] = s.Hover.Elevation,
+                ["a"] = s.Active.Elevation,
+                ["d"] = s.Disabled.Elevation,
+            };
+            foreach ((string key, float expected) in cs)
+            {
+                float jsValue = float.Parse(js[key], CultureInfo.InvariantCulture);
+                Assert.True(jsValue == expected,
+                    $"ORNATE_ELEVATION.{key} = {js[key]} but UixOrnateButtonStyles.For({palette.Name}) gives {expected.ToString(CultureInfo.InvariantCulture)}.");
+            }
+        }
+        Assert.Equal(new[] { 2f, 3f, 1f, 0f }, new[] { "n", "h", "a", "d" }.Select(k => float.Parse(js[k], CultureInfo.InvariantCulture)));
+    }
+
+    /// <summary>
+    /// Every exported constant of ornate.js is synced (metrics, small caps, elevation, FromColor) or intentionally unsynced
+    /// (PG-04; the widened guard also sees arrays and scalars).
+    /// </summary>
+    [Fact]
+    public void OrnateJs_HasNoUnsyncedConstBlocks()
+        => MainMenuPlaygroundJsSyncTests.AssertNoUnsyncedBlocks("ornate.js",
+            new[] { "ORNATE_METRICS", "ORNATE_SMALL_CAPS_SCALE", "ORNATE_ELEVATION", "ORNATE_FROM_COLOR" },
+            // Intentionally unsynced: ORNATE_CUSTOM_EXAMPLES is showcase demo data; its C# copy is private in the mod's
+            // BetterUIX/Showcase/Views/OrnateButtonsView.cs (the mod assembly is not loaded by the tests, no public const to sync).
+            new[] { "ORNATE_CUSTOM_EXAMPLES" });
 
     [Fact]
     public void FromColorConstants_MatchJs()

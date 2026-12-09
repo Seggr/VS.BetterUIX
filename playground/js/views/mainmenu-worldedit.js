@@ -204,7 +204,7 @@ const ibtn = (label, iconName, { variant = 'primary', size = 'md', disabled = fa
   if (!local) return html;
   return label ? html.replace('<span>', `${glyph(iconName)}<span>`) : html.replace(/(<button[^>]*class="[^"]*)("[^>]*>)/, '$1 uix-btn--icon$2').replace('></button>', `>${glyph(iconName)}</button>`);
 };
-const badge = (variant, text, title = '', iconName = '') => `<span class="uix-badge uix-badge--${variant}" data-uix-style="badge.${variant}"${title ? ` title="${esc(title)}"` : ''}>${iconName ? ico(iconName, 12) : ''}${esc(text)}</span>`;
+const badge = (variant, text, title = '', iconName = '') => `<span class="uix-badge uix-badge--${variant}" data-uix-style="badge.${variant}"${title ? ` title="${esc(title)}"` : ''}>${iconName ? ico(iconName, W.WORLDS_BADGE.glyphSize) : ''}${esc(text)}</span>`;
 
 function styleVars() {
   const S = E.WORLDEDIT_STYLE;
@@ -214,7 +214,10 @@ function styleVars() {
     + `--we-card-fill:${p(S.cardFillAlpha)};--we-card-hover:${p(S.cardHoverAlpha)};--we-card-sel-fill:${p(S.cardSelectedFillAlpha)};`
     + `--we-card-sel-border:${p(S.cardSelectedBorderAlpha)};--we-card-off:${S.cardDisabledAlpha};`
     + `--we-icon-fill:${p(WS.iconFillAlpha)};--we-icon-mix:${p(WS.iconPrimaryMix)};--we-tip-fill:${p(WS.tooltipFillAlpha)};--we-dim:${WS.dimTextAlpha};`
-    + `--we-scrim:${p(WS.scrimAlpha)};--we-tip-w:${W.WORLDS_TOOLTIP.width}px`;
+    + `--we-scrim:${p(WS.scrimAlpha)};--we-tip-w:${W.WORLDS_TOOLTIP.width}px;`
+    // C# WorldsBadge (UixWorldsBadgeLayout) and the shared hover text padding (UixWorldsTooltipLayout), PG-01 / PG-02.
+    + `--we-badge-h:${W.WORLDS_BADGE.height}px;--we-badge-pad:${W.WORLDS_BADGE.paddingX}px;--we-badge-glyph-gap:${W.WORLDS_BADGE.glyphGap}px;`
+    + `--we-tip-pad-x:${W.WORLDS_TOOLTIP.paddingX}px;--we-tip-pad-y:${W.WORLDS_TOOLTIP.paddingY}px`;
 }
 
 // ---------- state ----------

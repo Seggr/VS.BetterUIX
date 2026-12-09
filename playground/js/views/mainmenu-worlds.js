@@ -169,7 +169,7 @@ const ibtn = (label, iconName, { variant = 'primary', size = 'md', disabled = fa
   if (!GLYPHS[iconName]) return html;
   return label ? html.replace('<span>', `${glyph(iconName)}<span>`) : html.replace(/(<button[^>]*class="[^"]*)("[^>]*>)/, '$1 uix-btn--icon$2').replace('></button>', `>${glyph(iconName)}</button>`);
 };
-const badge = (variant, text, title = '', iconName = '') => `<span class="uix-badge uix-badge--${variant}" data-uix-style="badge.${variant}"${title ? ` title="${esc(title)}"` : ''}>${iconName ? ico(iconName, 12) : ''}${text}</span>`;
+const badge = (variant, text, title = '', iconName = '') => `<span class="uix-badge uix-badge--${variant}" data-uix-style="badge.${variant}"${title ? ` title="${esc(title)}"` : ''}>${iconName ? ico(iconName, W.WORLDS_BADGE.glyphSize) : ''}${text}</span>`;
 const versionBadge = (v) => (v === CLIENT_VERSION
   ? badge('secondary', `v${esc(v)}`, 'Same game version as yours')
   : badge('warning', `v${esc(v)}`, `Different game version: you have v${CLIENT_VERSION}`, 'alert-triangle'));
@@ -181,7 +181,19 @@ function styleVars() {
     + `--wd-row-hover:${p(S.rowHoverFillAlpha)};--wd-row-pressed:${p(S.rowPressedFillAlpha)};--wd-sel-fill:${p(S.selectedFillAlpha)};`
     + `--wd-sel-border:${p(S.selectedBorderAlpha)};--wd-err-fill:${p(S.errorFillAlpha)};--wd-err-border:${p(S.errorBorderAlpha)};`
     + `--wd-icon-fill:${p(S.iconFillAlpha)};--wd-icon-mix:${p(S.iconPrimaryMix)};--wd-tip-fill:${p(S.tooltipFillAlpha)};--wd-dim:${S.dimTextAlpha};`
-    + `--wd-scrim:${p(S.scrimAlpha)};--wd-tip-w:${W.WORLDS_TOOLTIP.width}px`;
+    + `--wd-scrim:${p(S.scrimAlpha)};--wd-tip-w:${W.WORLDS_TOOLTIP.width}px;` + worldsMetricVars();
+}
+
+/** Geometry the stylesheet reads (C# WorldsBadge / list element / shell / detail panel / hover text, PG-01 / PG-02). */
+function worldsMetricVars() {
+  const B = W.WORLDS_BADGE;
+  const L = W.WORLDS_LIST;
+  const P = W.WORLDS_PUBLIC;
+  const T = W.WORLDS_TOOLTIP;
+  return `--wd-badge-h:${B.height}px;--wd-badge-pad:${B.paddingX}px;--wd-badge-glyph:${B.glyphSize}px;--wd-badge-glyph-gap:${B.glyphGap}px;`
+    + `--wd-detail-gap:${L.detailGap}px;--wd-detail-glyph-gap:${L.detailGlyphGap}px;--wd-line-gap:${L.lineGap}px;--wd-empty-body-w:${L.emptyMaxBodyWidth}px;`
+    + `--wd-tab-gap:${W.WORLDS_WINDOW.tabInnerGap}px;--wd-pd-pad:${P.detailPanelPadding}px;--wd-pd-gap:${P.detailPanelGap}px;--wd-pd-label-gap:${P.detailPanelLabelGap}px;`
+    + `--wd-tip-pad-x:${T.paddingX}px;--wd-tip-pad-y:${T.paddingY}px`;
 }
 
 // ---------- state ----------
@@ -252,9 +264,9 @@ function worldRow(w, r, selected) {
   const badges = (w.playstyleName ? badge('outline', esc(w.playstyleName)) : '') + status.map(([v, t]) => badge(v, t)).join('');
   const detail = error
     ? `<span class="uix-wd-row__error">${esc(w.state === 'corrupt' ? T.corrupt : w.state === 'inuse' ? T.inuse : T.chunk)}</span>`
-    : `<span>${icon('clock', { size: 12 })}Time played: ${esc(W.prettyTime(w.seconds))}</span>`
-      + `<span>${icon('refresh', { size: 12 })}${esc(W.formatLastPlayed(w.lastPlayed, NOW))}</span>`
-      + `<span>${icon('folder', { size: 12 })}${esc(W.formatSize(w.sizeBytes))}</span>`;
+    : `<span>${icon('clock', { size: W.WORLDS_LIST.detailGlyphSize })}Time played: ${esc(W.prettyTime(w.seconds))}</span>`
+      + `<span>${icon('refresh', { size: W.WORLDS_LIST.detailGlyphSize })}${esc(W.formatLastPlayed(w.lastPlayed, NOW))}</span>`
+      + `<span>${icon('folder', { size: W.WORLDS_LIST.detailGlyphSize })}${esc(W.formatSize(w.sizeBytes))}</span>`;
   return rowHtml({
     key: w.file, r, selected, error, badges, detail, editable: true, editLabel: 'Edit world (rename, backup, delete, customize)',
     icon: icon(error ? 'alert-triangle' : PLAYSTYLE_ICON[w.playstyle] ?? 'map', { size: 20 }), name: w.name,
@@ -515,7 +527,7 @@ function tabsHtml(st, r, colors) {
   const tabs = [['sp', 'Singleplayer', 'user', allWorlds(st).length], ['mp', 'Multiplayer', 'globe', allServers(st).length]].map(([mode, label, iconName, count], i) => {
     const on = st.mode === mode;
     return `<button type="button" class="uix-mainmenu-tab" role="tab" aria-selected="${on}" data-uix-style="${on ? 'mainmenu.worldtab.active' : 'mainmenu.worldtab'}" data-wd-mode="${mode}" `
-      + `style="left:${i * (M.worldTabWidth + M.worldTabSpacing)}px;top:0;width:${M.worldTabWidth}px;height:${r.h}px;font-size:${M.worldTabFontSize}px">${ico(iconName, 16)}${label}<span class="uix-tab__count" data-uix-style="worlds.tab.count">${count}</span></button>`;
+      + `style="left:${i * (M.worldTabWidth + M.worldTabSpacing)}px;top:0;width:${M.worldTabWidth}px;height:${r.h}px;font-size:${M.worldTabFontSize}px">${ico(iconName, W.WORLDS_WINDOW.tabGlyphSize)}${label}<span class="uix-tab__count" data-uix-style="worlds.tab.count">${count}</span></button>`;
   }).join('');
   return `<div class="uix-wd-tabs" role="tablist" style="${px(r)};--mm-tab-text:${colors.tabText};--mm-tab-hover:${colors.tabHover};--mm-tab-active:${colors.tabActiveText};`
     + `--mm-tab-indicator:${colors.tabIndicator};--mm-ind:2px;--wd-hairline:${colors.stripBorder}">${tabs}</div>`;
@@ -603,8 +615,7 @@ function contextFrame(theme) {
   const buttons = MENU_BUTTONS.map(([label, key], i) => `<div class="uix-mainmenu__btn" style="${px(lay.buttons[i])};--mm-s:${s}">`
     + ornateBtn(label, { palette: 'adventure', size: 'md', cls: key === 'worlds' ? 'is-active' : '', attrs: `data-uix-style="button.ornate.adventure" data-report="Main menu: ${label} (not this section's)"` })
     + '</div>').join('');
-  const bar = `<div class="uix-mainmenu__bar" data-uix-style="mainmenu.bar" style="${px(lay.bar)};font-size:${13 * s}px;padding:0 ${I.MAIN_MENU_SCREEN.barPadding * s}px;gap:${I.MAIN_MENU_SCREEN.barPadding * s}px;`
-    + `background:${screenColors.barFill};border-top:${Math.max(1, s)}px solid ${screenColors.barBorder};color:${screenColors.barText}">`
+  const bar = `<div class="uix-mainmenu__bar" data-uix-style="mainmenu.bar" style="${px(lay.bar)};${I.mainMenuBarStyle(s, screenColors)}">`
     + `<span class="uix-mainmenu__account" data-uix-style="mainmenu.footer" style="color:${colors.footer}">Logged in as <b>Tobias</b></span><span class="uix-mainmenu__quote"></span><span class="uix-mainmenu__version">v${CLIENT_VERSION}</span></div>`;
   const fit = Math.min(1, 1180 / size.w);
   const host = `<div class="uix-wd-ctx__win" data-wd-host="ctx" style="left:${win.x * s}px;top:${win.y * s}px;transform:scale(${s})">${windowHtml(theme, st, win.w, win.h)}</div>`;

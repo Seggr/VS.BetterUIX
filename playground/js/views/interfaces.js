@@ -1658,13 +1658,12 @@ let mmForceNarrow = false;
  * vanilla's quote in the middle (home screen only, like vanilla) and the version number on the right.
  */
 function mainMenuBar(rectBar, s, colors, screenColors, home) {
-  const account = `<span class="uix-mainmenu__account" data-uix-style="mainmenu.footer" style="color:${colors.footer}">`
+  const account = `<span class="uix-mainmenu__account" data-uix-style="mainmenu.footer" style="color:${colors.footer};line-height:${I.MAIN_MENU_SCREEN.barAccountLineHeight}">`
     + `Logged in as <b>Tobias</b> · <a role="link" tabindex="0" data-report="Main menu: Account Settings">Account Settings</a> · `
     + `<a role="link" tabindex="0" data-report="Main menu: Logout">Logout</a></span>`;
   const quote = `<span class="uix-mainmenu__quote">${home ? '"Quote (vanilla, home screen only)"' : ''}</span>`;
   const version = `<span class="uix-mainmenu__version">v1.22.7</span>`;
-  return `<div class="uix-mainmenu__bar" data-uix-style="mainmenu.bar" style="${px(rectBar)};font-size:${13 * s}px;padding:0 ${I.MAIN_MENU_SCREEN.barPadding * s}px;gap:${I.MAIN_MENU_SCREEN.barPadding * s}px;`
-    + `background:${screenColors.barFill};border-top:${pxLine(1, s)}px solid ${screenColors.barBorder};color:${screenColors.barText}">${account}${quote}${version}</div>`;
+  return `<div class="uix-mainmenu__bar" data-uix-style="mainmenu.bar" style="${px(rectBar)};${I.mainMenuBarStyle(s, screenColors)}">${account}${quote}${version}</div>`;
 }
 
 /** The right screen of a non-home button (vanilla, unobstructed): the Worlds dialog under our tab strip, or a stand-in panel. */
@@ -1753,7 +1752,9 @@ function mainMenuMock(theme) {
         + `<span class="uix-hit" aria-hidden="true" style="inset:${-Math.max(0, (I.CLOSE_BUTTON.minHit * s - lay.greetingClose.w) / 2)}px"></span></button>`
       : '';
     const greeting = lay.greeting.w > 0 && !mmGreetingDismissed
-      ? `<div class="uix-mainmenu__greeting" data-uix-style="mainmenu.greeting" style="${px(lay.greeting)};font-size:${14 * s}px;padding:${I.MAIN_MENU_SCREEN.greetingPadding * s}px;`
+      // C# MainMenuScreen greeting text: GreetingFontSize, line height GreetingLineHeight, GreetingPadding each side (PG-01: was 14 / 1.3).
+      ? `<div class="uix-mainmenu__greeting" data-uix-style="mainmenu.greeting" style="${px(lay.greeting)};font-size:${I.MAIN_MENU_SCREEN.greetingFontSize * s}px;`
+        + `line-height:${I.MAIN_MENU_SCREEN.greetingLineHeight};padding:${I.MAIN_MENU_SCREEN.greetingPadding * s}px;`
         + `background:${screenColors.greetingFill};border:${pxLine(1, s)}px solid ${screenColors.greetingBorder};color:${screenColors.greetingText}">`
         + `<b>Welcome, fellow player!</b><br>Vanilla greeting box (game lang entry mainmenu-greeting, translucent over the logo): forum, Discord and issue tracker links.${close}</div>`
       : '';

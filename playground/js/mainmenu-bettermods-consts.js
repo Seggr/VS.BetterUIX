@@ -65,6 +65,11 @@ export const BM_EDITOR = {
   controlMinWidth: 110,
   controlMaxWidth: 320,
   listPadding: 10,
+  /** ConfigEditor.FillRows: least control x, control-Reset gap, least label width, label-control gap (PG-04). */
+  controlMinX: 60,
+  resetGap: 8,
+  labelMinWidth: 40,
+  labelGap: 10,
 };
 
 export const BM_BROWSER = {
@@ -97,6 +102,8 @@ export const BM_BROWSER = {
   sidebarWidth: 303,
   sidebarGap: 15,
   windowMargin: 15,
+  /** Space after each facet unit in the wrapping top bar (PG-04). */
+  facetGap: 14,
 };
 
 export const BM_STYLE = {
@@ -319,8 +326,8 @@ export function editorColumns(innerWidth, resetWidth = 0) {
   const E = BM_EDITOR;
   const anyReset = resetWidth > 0;
   const controlWidth = Math.min(E.controlMaxWidth, Math.max(E.controlMinWidth, innerWidth * E.controlWidthFactor));
-  const controlX = Math.max(60, innerWidth - resetWidth - (anyReset ? 8 : 0) - controlWidth);
-  const labelWidth = Math.max(40, controlX - 10);
+  const controlX = Math.max(E.controlMinX, innerWidth - resetWidth - (anyReset ? E.resetGap : 0) - controlWidth);
+  const labelWidth = Math.max(E.labelMinWidth, controlX - E.labelGap);
   return { controlWidth, controlX, labelWidth, resetX: innerWidth - resetWidth };
 }
 
@@ -407,7 +414,7 @@ export function browserFacetLayout(width) {
   const place = (unitW) => {
     if (x > 0 && x + unitW > width) { x = 0; y += B.barRowHeight + B.barRowGap; }
     const at = { x, y };
-    x += unitW + 14;
+    x += unitW + B.facetGap;
     return at;
   };
   const facets = BROWSER_FACETS.map(([label, lw, dw]) => ({ label, labelWidth: lw, width: dw, ...place(lw + 4 + dw) }));

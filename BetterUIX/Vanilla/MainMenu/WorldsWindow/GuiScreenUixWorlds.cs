@@ -50,8 +50,8 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
     private const string ModalComposerName = "betteruix-worlds-modal";
     private const string TipComposerName = "betteruix-worlds-tip";
     private const string GuideUrl = "https://www.vintagestory.at/multiplayer";
-    private const float TipPaddingX = 10f;
-    private const float TipPaddingY = 8f;
+    private const float TipPaddingX = UixWorldsTooltipLayout.PaddingX;
+    private const float TipPaddingY = UixWorldsTooltipLayout.PaddingY;
 
     /// <summary>The narrowest slot of the public filter row's "Show" label (its former fixed width; label plus gap, unscaled).</summary>
     private const float ShowSlotMin = UixWorldsPublicLayout.FilterLabelWidth;

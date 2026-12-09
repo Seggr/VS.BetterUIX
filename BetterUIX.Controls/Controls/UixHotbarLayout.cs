@@ -92,6 +92,9 @@ public static class UixHotbarLayout
     public const float PopupPaddingX = 10f;
     public const float PopupPaddingY = 4f;
 
+    /// <summary>Unscaled maximum width of the item-name popup text (vanilla: 400; PG-02, was private in the mod's hotbar HUD).</summary>
+    public const float PopupMaxWidth = 400f;
+
     /// <summary>Offset of the temporal-stability tooltip from the mouse (vanilla follow-mouse hover text: 10, 15).</summary>
     public const float TooltipOffsetX = 10f;
 

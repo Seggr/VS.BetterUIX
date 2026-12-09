@@ -201,6 +201,22 @@ public class StyleExportPlaygroundJsSyncTests
         }
     }
 
+    /// <summary>
+    /// Every exported constant of style-export.js is synced above or intentionally unsynced (PG-04; the widened guard also sees
+    /// arrays and scalars).
+    /// </summary>
+    [Fact]
+    public void StyleExportJs_HasNoUnsyncedConstBlocks()
+        => MainMenuPlaygroundJsSyncTests.AssertNoUnsyncedBlocks("style-export.js",
+            new[]
+            {
+                "STYLE_FORMAT", "STYLE_KEYS", "STYLE_STATES", "STYLE_FIELDS", "STYLE_VISUAL_DEFAULTS", "STYLE_COLOR_FUNCTIONS",
+                "STYLE_RADIUS_TOKENS",
+            },
+            // Intentionally unsynced: COLOR_MATCH_TOLERANCE is the exporter's own 1-byte slack between browser half-up and C#
+            // half-to-even colour rounding when it matches a computed colour to a token recipe; C# never matches colours back.
+            new[] { "COLOR_MATCH_TOLERANCE" });
+
     [Fact]
     public void ColorTokenNames_MatchThemeJsColorKeysInOrder()
     {

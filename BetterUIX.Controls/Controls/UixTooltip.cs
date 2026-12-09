@@ -133,9 +133,14 @@ public sealed class UixTooltipPresenter : IDisposable
     /// <summary>Depth the tooltip is drawn at (dialogs are around 50).</summary>
     public const float ZDepth = 350f;
 
-    private const float PaddingX = 8f;
-    private const float PaddingY = 4f;
-    private const float KeyGap = 8f;
+    /// <summary>Left and right padding (unscaled; playground <c>TOOLTIP_PRESENTER</c>, the <c>.uix-tooltip</c> space-2; PG-02).</summary>
+    public const float PaddingX = 8f;
+
+    /// <summary>Top and bottom padding (unscaled; the <c>.uix-tooltip</c> space-1).</summary>
+    public const float PaddingY = 4f;
+
+    /// <summary>Space between the text and the key hint (unscaled; the <c>.uix-tooltip kbd</c> margin, space-2).</summary>
+    public const float KeyGap = 8f;
 
     private readonly ICoreClientAPI capi;
     private readonly UixTooltipTimer timer = new();

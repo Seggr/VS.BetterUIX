@@ -47,6 +47,10 @@ export const LOADING_SCREEN = {
   /** Error log line tint inset (device px, top and bottom) and the error icon-to-message gap (em of the message font). */
   errorLineInset: 1,
   messageIconGapEm: 0.6,
+  /** Log lines inset each side in the content box (the error fill spans it); the multiplayer error icon; the logs link's label (PG-02). */
+  logPaddingX: 6,
+  messageIconSize: 24,
+  linkFontSize: 14,
 };
 
 /** GuiScreenDisconnected in the same family: vanilla's 710 wide box, title (rich text, key centertext) + reason (centertextreason). */
@@ -62,6 +66,9 @@ export const LOADING_DISCONNECTED = {
   reasonMaxHeight: 450,
   /** The reason's text box is this many device px taller than measured. */
   reasonSlackPx: 1,
+  /** The error icon before the title and its gap (PG-02). */
+  titleIconSize: 20,
+  titleIconGap: 8,
 };
 
 /** Alphas (UixLoadingScreenStyles defaults; the panel uses the greeting box recipe of MAIN_MENU_STYLE). */

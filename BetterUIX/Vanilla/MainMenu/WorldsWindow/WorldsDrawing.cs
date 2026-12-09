@@ -4,6 +4,7 @@ using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Theme;
+using BetterUIX.Controls.Vanilla;
 using Cairo;
 using Vintagestory.API.Client;
 using Vintagestory.API.Config;
@@ -157,13 +158,13 @@ internal sealed class WorldsGlyphCache : IDisposable
     }
 }
 
-/// <summary>A compact row badge (18 px, the playground's <c>.uix-wd-row__name &gt; .uix-badge</c>): an optional glyph and / or text on a <c>badge.*</c> class.</summary>
+/// <summary>A compact row badge (<see cref="UixWorldsBadgeLayout"/>, playground <c>WORLDS_BADGE</c>): an optional glyph and / or text on a <c>badge.*</c> class.</summary>
 internal sealed class WorldsBadge : IDisposable
 {
-    public const float Height = 18f;
-    public const float PaddingX = 6f;
-    public const float GlyphSize = UixIconScale.Xs; // icon scale (TY-09; was 11)
-    public const float GlyphGap = 3f;
+    public const float Height = UixWorldsBadgeLayout.Height;
+    public const float PaddingX = UixWorldsBadgeLayout.PaddingX;
+    public const float GlyphSize = UixWorldsBadgeLayout.GlyphSize; // icon scale (TY-09; was 11)
+    public const float GlyphGap = UixWorldsBadgeLayout.GlyphGap;
 
     private readonly UixTextTexture text;
 

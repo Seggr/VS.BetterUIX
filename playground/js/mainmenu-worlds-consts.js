@@ -6,6 +6,7 @@
 // one C# class (sync tests: see worlds-csharp-handover.md in the session notes):
 //   WORLDS_WINDOW  <- UixWorldsWindowLayout  (window rect on the main menu; shell: title bar, mode tabs, toolbar, footer)
 //   WORLDS_LIST    <- UixWorldsListLayout    (list well and the one shared row layout of every list)
+//   WORLDS_BADGE   <- UixWorldsBadgeLayout   (the compact badge of list rows and the world edit rows / facts / cards)
 //   WORLDS_BUTTONS <- UixWorldsButtonWidths  (footer button widths; utility buttons collapse to icons when they do not fit)
 //   WORLDS_PUBLIC  <- UixWorldsPublicLayout  (public server browser: filters row, detail panel, vanilla's mod list limits)
 //   WORLDS_MODAL   <- UixWorldsModalLayout   (modal layer: server form, confirmations)
@@ -36,6 +37,9 @@ export const WORLDS_WINDOW = {
   footerHeight: 34,
   footerGap: 10,
   footerButtonGap: 10,
+  /** The mode tab's glyph size and the gap between its glyph, label and count. */
+  tabGlyphSize: 16,
+  tabInnerGap: 8,
 };
 
 /** The list well and the shared row (worlds, saved servers and public servers use the same row geometry). */
@@ -64,6 +68,21 @@ export const WORLDS_LIST = {
   emptyButtonGap: 8,
   /** Two presses on the same row within this many ms are a double-click (the game counts them itself). */
   doubleClickMs: 400,
+  /** One wheel notch (the game's list; the mock scrolls natively). */
+  wheelStep: 40,
+  /** Row detail line: gap between parts, glyph size, glyph-text gap; gap between the name line and the detail line. */
+  detailGap: 14,
+  detailGlyphSize: 12,
+  detailGlyphGap: 4,
+  lineGap: 4,
+};
+
+/** The compact badge (list rows; world edit rows, facts and cards): height, side padding, optional glyph and its gap. */
+export const WORLDS_BADGE = {
+  height: 18,
+  paddingX: 6,
+  glyphSize: 12,
+  glyphGap: 3,
 };
 
 /** Footer button widths (GUI units). Left = utilities (collapse to icon buttons when the row is too narrow); right = create + primary. */
@@ -92,6 +111,10 @@ export const WORLDS_PUBLIC = {
   maxListedMods: 21,
   modListThreshold: 25,
   loadingRows: 6,
+  /** The detail panel: padding (every side), gap between its blocks, gap between the password label and its field. */
+  detailPanelPadding: 12,
+  detailPanelGap: 10,
+  detailPanelLabelGap: 4,
 };
 
 /**
@@ -120,6 +143,9 @@ export const WORLDS_TOOLTIP = {
   showDelayMs: 350,
   /** BetterMods SavegameHoverText.MaxListedMods: mods named before "+N more". */
   maxListedMods: 15,
+  /** Text padding inside the box (also the world edit screen's hover text). */
+  paddingX: 10,
+  paddingY: 8,
 };
 
 /** Alphas of the worlds.* style classes (theme tokens mixed toward transparent). */

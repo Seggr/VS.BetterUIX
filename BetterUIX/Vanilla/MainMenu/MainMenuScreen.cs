@@ -274,7 +274,8 @@ internal static class MainMenuHomePatch
             return;
         }
         UixVisual visual = UixStyleRegistry.Resolve(UixMainMenuStyles.GreetingClass, theme).Normal;
-        CairoFont font = MainMenuUi.Font(15f, MainMenuUi.Theme.Typography.BodyWeight).WithLineHeightMultiplier(1.1); // theme face (TY-04)
+        CairoFont font = MainMenuUi.Font(UixMainMenuScreenLayout.GreetingFontSize, MainMenuUi.Theme.Typography.BodyWeight)
+            .WithLineHeightMultiplier(UixMainMenuScreenLayout.GreetingLineHeight); // theme face (TY-04); playground MAIN_MENU_SCREEN (PG-01)
         font.Color = visual.TextColor.ToDoubles();
         double pad = UixMainMenuScreenLayout.GreetingPadding;
         bool shown = rect.Width > 0f && !dismissed;
@@ -361,7 +362,7 @@ internal static class MainMenuHomePatch
         if (quoteTexture is null || quoteKey.Text != quote || quoteKey.Scale != scale || !ReferenceEquals(quoteKey.Theme, theme))
         {
             quoteTexture?.Dispose();
-            CairoFont font = MainMenuUi.Font(MainMenuUi.DetailFontSize, MainMenuUi.Theme.Typography.BodyWeight).WithSlant(FontSlant.Italic); // theme face, bar size 14 (TY-04)
+            CairoFont font = MainMenuUi.Font(UixMainMenuScreenLayout.BarFontSize, MainMenuUi.Theme.Typography.BodyWeight).WithSlant(FontSlant.Italic); // theme face, bar size 14 (TY-04, PG-01)
             font.Color = UixStyleRegistry.Resolve(UixMainMenuStyles.BarClass, theme).Normal.TextColor.ToDoubles();
             quoteTexture = api.Gui.TextTexture.GenTextTexture("“" + quote + "”", font);
             quoteKey = (quote, scale, theme);
@@ -712,7 +713,7 @@ internal sealed class MainMenuBarElement : GuiElement
             fill = new LoadedTexture(api);
             api.Gui.LoadOrUpdateCairoTexture(surface, true, ref fill);
         }
-        CairoFont font = MainMenuUi.Font(MainMenuUi.DetailFontSize, MainMenuUi.Theme.Typography.BodyWeight); // theme face, bar size 14 (TY-04)
+        CairoFont font = MainMenuUi.Font(UixMainMenuScreenLayout.BarFontSize, MainMenuUi.Theme.Typography.BodyWeight); // theme face, bar size 14 (TY-04, PG-01)
         font.Color = visual.TextColor.ToDoubles();
         version = api.Gui.TextTexture.GenTextTexture(GameVersion.LongGameVersion, font);
     }

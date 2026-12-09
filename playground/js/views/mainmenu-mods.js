@@ -329,7 +329,7 @@ function backdrop(theme, w, h) {
   const sc = I.mainMenuScreenColors(theme);
   const buttons = MENU_BUTTONS.map(([label, key], i) => `<div class="uix-mainmenu__btn" style="${px(lay.buttons[i])};--mm-s:1">`
     + ornateBtn(label, { palette: 'adventure', size: 'md', cls: key === 'mods' ? 'is-active' : '', attrs: `data-uix-style="button.ornate.adventure" data-report="Main menu: ${label} (context)"` }) + '</div>').join('');
-  const bar = `<div class="uix-mainmenu__bar" data-uix-style="mainmenu.bar" style="${px(lay.bar)};font-size:13px;padding:0 12px;gap:12px;background:${sc.barFill};border-top:1px solid ${sc.barBorder};color:${sc.barText}">`
+  const bar = `<div class="uix-mainmenu__bar" data-uix-style="mainmenu.bar" style="${px(lay.bar)};${I.mainMenuBarStyle(1, sc)}">`
     + '<span class="uix-mainmenu__account">Logged in as <b>Tobias</b></span><span class="uix-mainmenu__quote"></span><span class="uix-mainmenu__version">v1.22.7</span></div>';
   return { html: buttons + bar, barHeight: lay.bar.h };
 }

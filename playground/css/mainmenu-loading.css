@@ -24,9 +24,10 @@
 .uix-ld-panel > * { position: absolute; box-sizing: border-box; margin: 0; }
 
 /* The log: vanilla's dynamic text "centertext" in a clip; stays scrolled to the bottom while lines arrive (vanilla). */
-.uix-ld-log { overflow: hidden; overscroll-behavior: contain; }
+/* LOADING_SCREEN.logPaddingX (--ld-log-pad, set by the view): lines inset each side, the error fill spans the box (C# LoadingText). */
+.uix-ld-log { overflow: hidden; overscroll-behavior: contain; padding: 0 var(--ld-log-pad, 0px); }
 .uix-ld-line { display: block; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: var(--uix-radius-sm); }
-.uix-ld-line.is-error { margin: 1px -6px; padding: 0 6px; }
+.uix-ld-line.is-error { margin: 1px calc(-1 * var(--ld-log-pad, 0px)); padding: 0 var(--ld-log-pad, 0px); }
 .uix-ld-line__meta { font-variant-numeric: tabular-nums; }
 .uix-ld-line.is-dots { letter-spacing: 0.06em; }
 
@@ -42,7 +43,7 @@
 .uix-ld-message__kb { font-variant-numeric: tabular-nums; }
 
 /* Disconnected: loading.title (vanilla rich text "centertext") + loading.reason ("centertextreason", scrolls when long). */
-.uix-ld-title { display: flex; align-items: center; justify-content: center; gap: 0.4em; text-align: center; font-weight: 700; }
+.uix-ld-title { display: flex; align-items: center; justify-content: center; text-align: center; font-weight: 700; } /* gap: LOADING_DISCONNECTED.titleIconGap (inline) */
 .uix-ld-title > .uix-icon { color: var(--uix-color-danger); flex: none; }
 .uix-ld-reason { overflow: hidden; text-align: center; white-space: pre-line; overflow-wrap: anywhere; }
 .uix-ld-reason__trace { display: block; text-align: left; margin-top: 0.8em; font-variant-numeric: tabular-nums; }
@@ -53,6 +54,7 @@
 .uix-ld-link > .uix-btn {
   display: flex; justify-content: center; width: calc(100% / var(--mm-s, 1)); height: calc(100% / var(--mm-s, 1));
   transform: scale(var(--mm-s, 1)); transform-origin: 0 0;
+  font-size: var(--ld-link-fs, var(--uix-text-sm)); /* LOADING_SCREEN.linkFontSize (C# LoadingGhostButton label 14; PG-02, was the stage's inherited size) */
 }
 
 /* The bar on these screens: the version only (vanilla draws just the version number bottom right). */
