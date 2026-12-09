@@ -27,7 +27,8 @@ namespace BetterUIX.Vanilla.MainMenu;
 /// <para>
 /// Neither screen overrides rendering or mouse input, so the base <see cref="GuiScreen"/> methods are patched and act only for
 /// those two exact types: a POSTFIX on <see cref="GuiScreen.RenderToDefaultFramebuffer"/> renders the strip (its own small composer,
-/// <c>betteruix-worldtabs-*</c>, rebuilt whenever the screen recomposed its dialog), a PREFIX on <see cref="GuiScreen.OnMouseDown"/>
+/// <c>betteruix-worldtabs-*</c>, rebuilt whenever the screen recomposed its dialog, the theme changed or the window size / GUI
+/// scale changed: audit SC-02), a PREFIX on <see cref="GuiScreen.OnMouseDown"/>
 /// takes clicks on a tab (anything else goes to vanilla) and a POSTFIX on <see cref="GuiScreen.OnMouseMove"/> tracks the hovered tab.
 /// The strip is drawn with Cairo in the look of the other tab strips (underline tabs: muted labels, hover fill, a primary underline
 /// under the shown screen) on a <c>mainmenu.worldtabs</c> panel, with the <c>mainmenu.worldtab</c> / <c>mainmenu.worldtab.active</c>
@@ -389,7 +390,11 @@ internal static class WorldsTabsPatch
         }
     }
 
-    /// <summary>The screen's strip, (re)built when the screen's dialog composer changed (screen opened, resized, GUI scale).</summary>
+    /// <summary>
+    /// The screen's strip, (re)built when its key changed (SC-02, STYLE-GUIDE §9.4): the screen's dialog composer (screen opened or
+    /// recomposed), the theme, the window size and GUI scale (<see cref="UixRebuildKey"/>; a dialog recomposed in place, e.g. by
+    /// vanilla's recompose-all on a scale change, keeps its composer) or the dialog's screen rectangle the tabs are placed from.
+    /// </summary>
     private static Strip? Ensure(GuiScreen screen, int index)
     {
         GuiComposer? dialog = screen.ElementComposer;
@@ -398,20 +403,25 @@ internal static class WorldsTabsPatch
             return null;
         }
         Strip strip = Strips.GetValue(screen, _ => new Strip());
-        if (ReferenceEquals(strip.Owner, dialog) && strip.Composer is not null && ReferenceEquals(strip.Theme, MainMenuHost.Theme))
+        float scale = MainMenuUi.GuiScale;
+        ElementBounds bounds = dialog.Bounds;
+        var dialogRect = new UixRect((float)bounds.renderX, (float)bounds.renderY, (float)bounds.OuterWidth, (float)bounds.OuterHeight);
+        var window = screen.ScreenManager.GamePlatform.WindowSize; // the size GuiScreenUixWorlds.SizeChanged keys on
+        UixRebuildKey size = UixRebuildKey.Of(window.Width, window.Height, scale);
+        if (ReferenceEquals(strip.Owner, dialog) && strip.Composer is not null && ReferenceEquals(strip.Theme, MainMenuHost.Theme)
+            && strip.Size.Matches(size) && strip.DialogRect == dialogRect)
         {
             return strip;
         }
 
-        float scale = MainMenuUi.GuiScale;
-        ElementBounds bounds = dialog.Bounds;
-        var dialogRect = new UixRect((float)bounds.renderX, (float)bounds.renderY, (float)bounds.OuterWidth, (float)bounds.OuterHeight);
         UixRect[] tabs = UixMainMenuLayout.WorldTabs(dialogRect, Screens.Length, scale);
         UixRect area = UixMainMenuLayout.WorldTabStrip(tabs, scale);
 
         strip.Api = screen.ScreenManager.api;
         strip.Owner = dialog;
         strip.Theme = MainMenuHost.Theme;
+        strip.Size = size;
+        strip.DialogRect = dialogRect;
         strip.Tabs = tabs;
         strip.Area = area;
         strip.Active = index;
@@ -449,6 +459,12 @@ internal static class WorldsTabsPatch
         public GuiComposer? Composer;
         public GuiElementCustomDraw? Draw;
         public UixTheme? Theme;
+
+        /// <summary>Window size and GUI scale the strip was built for (SC-02 rebuild key; default = never built).</summary>
+        public UixRebuildKey Size;
+
+        /// <summary>The dialog's screen rectangle (device px) the tabs were placed from.</summary>
+        public UixRect DialogRect;
         public UixRect[] Tabs = Array.Empty<UixRect>();
         public UixRect Area;
         public string[] Labels = Array.Empty<string>();

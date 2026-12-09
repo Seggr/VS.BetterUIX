@@ -30,7 +30,8 @@ internal enum CoreWindowKind
 /// exception while building is logged (once per window, then as warnings), the instance stays vanilla for the rest of the
 /// session and the prefix returns true so the vanilla method runs (its composer creation disposes anything we created
 /// under the same key). The character window is also left vanilla when another Harmony owner patches <c>ComposeGuis</c>
-/// or <c>ComposeCharacterTab</c>. A BetterUIX theme change recomposes the open converted windows.
+/// or <c>ComposeCharacterTab</c>. A BetterUIX theme change recomposes the open converted windows; the death screen also
+/// recomposes after a window resize or GUI-scale change (<see cref="RecomposeAfterResize"/>, SC-01).
 /// </para>
 /// </summary>
 internal static class CoreWindowPatch
@@ -201,29 +202,48 @@ internal static class CoreWindowPatch
     {
         foreach (GuiDialog dialog in VanillaDialogPatchKit.OpenDialogs(capi))
         {
-            if (KindOf(dialog) is not { } kind || !Enabled(kind) || !Kit.TryGetLive(dialog, out _))
+            TryRecompose(dialog, "a theme change");
+        }
+    }
+
+    /// <summary>
+    /// Recomposes one open converted window whose layout was baked for another frame size or GUI scale (SC-01: the death screen
+    /// detects it while rendering and queues this to the next main-thread tick). Skipped when the window closed meanwhile, its
+    /// conversion is switched off or it fell back to vanilla.
+    /// </summary>
+    public static void RecomposeAfterResize(GuiDialog dialog)
+    {
+        if (dialog.IsOpened())
+        {
+            TryRecompose(dialog, "a resize or GUI scale change");
+        }
+    }
+
+    /// <summary>Recomposes <paramref name="dialog"/> when it is a live converted window; a failure is logged as a warning.</summary>
+    private static void TryRecompose(GuiDialog dialog, string cause)
+    {
+        if (KindOf(dialog) is not { } kind || !Enabled(kind) || !Kit.TryGetLive(dialog, out _))
+        {
+            return;
+        }
+        try
+        {
+            switch (kind)
             {
-                continue;
+                case CoreWindowKind.Inventory:
+                    UixInventoryWindow.Recompose((GuiDialogInventory)dialog);
+                    break;
+                case CoreWindowKind.Character:
+                    UixCharacterWindow.Recompose((GuiDialogCharacter)dialog);
+                    break;
+                case CoreWindowKind.DeathScreen:
+                    UixDeathScreen.Recompose((GuiDialogDead)dialog);
+                    break;
             }
-            try
-            {
-                switch (kind)
-                {
-                    case CoreWindowKind.Inventory:
-                        UixInventoryWindow.Recompose((GuiDialogInventory)dialog);
-                        break;
-                    case CoreWindowKind.Character:
-                        UixCharacterWindow.Recompose((GuiDialogCharacter)dialog);
-                        break;
-                    case CoreWindowKind.DeathScreen:
-                        UixDeathScreen.Recompose((GuiDialogDead)dialog);
-                        break;
-                }
-            }
-            catch (Exception ex)
-            {
-                VanillaUiHost.Current?.Logger.Warning("[BetterUIX] Recomposing the {0} after a theme change failed: {1}", NameOf(kind), ex.Message);
-            }
+        }
+        catch (Exception ex)
+        {
+            VanillaUiHost.Current?.Logger.Warning("[BetterUIX] Recomposing the {0} after {1} failed: {2}", NameOf(kind), cause, ex.Message);
         }
     }
 
