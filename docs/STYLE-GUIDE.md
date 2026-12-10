@@ -366,12 +366,27 @@ floors (§4.2) hold at maximum tint. Anchor: hotbar stability gauge (`UixHotbarH
   measuring are deviations.
 - Containers sized by design (not by measurement) MUST leave >= 4 unscaled slack for Cairo-vs-browser metric
   differences, and text fit MUST be verified in game, not only in the playground.
+- Static vs dynamic text (MUST): a converted window whose surface is a `UixCard` or any other per-frame Uix element holds
+  no static elements (`AddStaticText`, `AddStaticCustomDraw`): `GuiComposer.Render` draws the composer's static texture
+  first and the interactive elements after it, so the card paints over them. Text there is `AddDynamicText` /
+  `AddUixLabel` (§15).
+- Dynamic text clips to its bounds (static text does not): a label converted from static text gets width slack and at
+  least one line of height, or its last glyph / descenders are cut. The pattern is `UixJsonDialogLayout.LabelTextRect`:
+  width + `LabelGap` (8) x size multiplier to the right (the text is left-aligned, the slack is empty), height at least
+  one line, centred on the laid-out row.
 - Vertical placement: single-line labels centre the line box (half-leading from `UixTextLayout`); all-caps labels centre
   on cap height (`UixOrnateButtonStyles.LabelTop`); mixed runs share a floored baseline. Vanilla
   `GenTextTexture(text, font, maxWidth)` is banned (DES-0001 c4).
 - Strings: localised via `BetterUIX/assets/betteruix/lang/en.json`, kebab-case keys grouped by area. The controls
   library's own strings go through `UixStrings.Text(key, englishDefault)` (`BetterUIX.Controls/Core/UixStrings.cs`, keys in
   the `controls--block` of `en.json`, `controls-*`); the default is used when the key has no translation.
+- Lang fallback helpers return the unformatted template (`UixLang.Template(key, fallback)`,
+  `BetterUIX.Controls/Core/UixLang.cs`) and the caller formats it with the real arguments; never `Lang.Get(key)` without
+  arguments for a template with placeholders (the game's `string.Format` with no arguments throws inside it and logs an
+  error on every call).
+- Text sent to chat or returned from commands is VTML: a raw `<` starts a tag and swallows the rest. Escape plain text
+  (mod ids, owner names, method names, report lines) with `UixVtml.Escape` / `EscapeLines`
+  (`BetterUIX.Controls/Core/UixVtml.cs`); chat lang strings carry no raw `<`, `>` or `&`. Log output stays plain.
 
 ## 7. Layout and spacing
 
@@ -1228,11 +1243,14 @@ checks stay as guards.
   short-delay rule, Skia loop count, elapsed -> frame); shaders `BetterUIX/assets/betteruix/shaders/uixshape.{vsh,fsh}`.
 - Core: `UixSafeApi`, `UixEscapeRouting`, `UixOverlays`, `UixPopups` (+ `UixScissor.PixelCover`), `UixTextTexture` /
   `UixTextLayout`, `UixIconTexture`, `UixIconScale` (§10.3 sizes + R3 strokes), `UixStrings` (library lang keys, §6),
+  `UixLang.Template` (unformatted lang template with fallback, §6), `UixVtml` (`Escape` / `EscapeLines`, chat VTML, §6),
   `UixFixedBounds` (layout rect -> `ElementBounds.Fixed`: `Of` whole units for tier C,
   `OfScreen` / `FromScreen` for screen-px menus, §8.1 R9, §9.4), `UixRebuildKey` (frame size + GUI scale rebuild key,
   §9.3; SC-01 / SC-02), `UixHitTarget` (`Snapped` / `Contains`: hit = snapped draw rect, §7.4).
 - Vanilla helpers (Controls): `UixDialogShellLayout`, `UixGapRoles` (spacing roles, §7.2 / §7.3; playground `GAP_ROLES`),
-  `UixBoundsPlacement`, `UixComposeFallback`, `UixVtmlColors`,
+  `UixBoundsPlacement`, `UixComposeFallback`, `UixVtmlColors`, `UixJsonDialogLayout` (`LabelTextRect`: dynamic label
+  clipping slack, §6), yield mode `UixCompatClassifier` / `UixCompatFeatures` / `UixStaticValueOwnership`
+  (`Vanilla/UixCompat.cs`, §13.3) with `UixGuiStyleWriter` (`Theme/UixGuiStyleBridge.cs`, per-field GuiStyle writes, §15),
   `UixDialogSizeMemory`, `UixLegacyScrollbarLayout`, `UixNavItemLayout`, `UixScrollLogic`, `UixResizeGripLayout` (the grip
   dots), `UixPatchOwnership` (which Harmony patch entries an apply step added, §16), `UixTutorialHudLayout` /
   `UixTutorialHudStyles` (playground `TUTORIAL_HUD` / `TUTORIAL_HUD_STYLE`), `UixLegacyTextButtonStyle` (the tier B text-button
@@ -1360,6 +1378,10 @@ Design within these or fix the tool.
 | Harmony inlining | Never remove an element/key vanilla or another mod reads: hide it. Don't rely on a prefix of a small callee when a caller may be patched by others (c18) |
 | Tier B restyle | Drawing only; skip without runtime or for overriding subclasses (`LegacyRestyle.DrawsLikeVanilla`); keep vanilla z; render-time SDF preferred; no per-frame allocations; failure latch per patch |
 | Tier C conversion | Exact dialog type only; keep composer key and read element keys; set-aside fallback for constructor-composed dialogs (`VanillaDialogPatchKit.TrySetAside`, `UixComposeFallback.TryCompose`); recompose on `ThemeChanged` |
+| Static elements under a Uix surface | `GuiComposer.Render` draws the static texture first, interactive elements after; a per-frame surface (`UixCard`, panels drawn each frame) covers every `AddStaticText` / `AddStaticCustomDraw` on it. Use `AddDynamicText` / `AddUixLabel`, sized for clipping (§6, `UixJsonDialogLayout.LabelTextRect`) |
+| Chat and command text | VTML, not plain text: escape with `UixVtml.Escape` / `EscapeLines`; no raw `<` `>` `&` in chat lang strings (§6) |
+| Lang templates | Fallback helpers return `UixLang.Template` (unformatted); callers format with the real arguments, never `Lang.Get` of a placeholder template without arguments (§6) |
+| Tracking GuiStyle values | Vanilla mutates some `GuiStyle` arrays in place (`GuiElementListMenu` writes `GuiStyle.DialogHighlightColor[3]` when it composes a dropdown's hover texture). Code that tracks GuiStyle values compares against copies taken at write / capture time (`UixStaticValueOwnership.Snapshot` / `SameValue`, `UixGuiStyleWriter`), never against the instance it wrote |
 | Stale dll | `deploy.ps1` clears the BetterMods unpack cache |
 
 ## 16. Conventions
@@ -1380,7 +1402,8 @@ Design within these or fix the tool.
   decided by state (marked elements are skipped), never by patch order.
 - No colour literals, z literals, font-size literals, spacing literals or ad-hoc rounding in new draw code (§3, §6-§8, §11).
 - One helper per concern: rounding/snapping (`UixPixel`), GUI scale (`SafeScale` / `MainMenuUi.GuiScale`), truncation (ellipsis +
-  tooltip), divider colour (`UixFeedbackStyles.Divider`), bounds re-placement (`UixBoundsPlacement`).
+  tooltip), divider colour (`UixFeedbackStyles.Divider`), bounds re-placement (`UixBoundsPlacement`), chat / command text
+  escaping (`UixVtml`), lang fallback templates (`UixLang.Template`).
 - Lang keys kebab-case in `en.json`; element/composer keys prefixed `betteruix-`.
 - Fonts: Alegreya Sans only; shader `uixshape` only.
 - A feature change touches together: pure logic + tests + sync rows + playground mirror + showcase demo + scribe.
@@ -1405,7 +1428,8 @@ Design within these or fix the tool.
 - [ ] Hit area >= drawn, minimums per §7.4; primary action Md+.
 - [ ] All states incl. focus-visible (baked too, on the menu) and empty/loading/error; keyboard path; tooltips via
       `UixTooltip`.
-- [ ] Text fit: wrap or ellipsis + tooltip; nothing below its floor.
+- [ ] Text fit: wrap or ellipsis + tooltip; nothing below its floor; dynamic text sized with clipping slack, no static
+      elements under a per-frame Uix surface (§6); chat / command text VTML-escaped.
 - [ ] Motion: tokens only; continuous motion stops with `motion.enabled = false`.
 - [ ] Scaling: §9.2 rules; rebuild key for window-size layouts; in-game matrix §9.5 run or listed as open.
 - [ ] Config key (default true), lang keys, showcase demo (main-menu screens: playground section + sync rows + in-game
