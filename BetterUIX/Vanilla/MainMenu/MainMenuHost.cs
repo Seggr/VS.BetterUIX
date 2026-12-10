@@ -92,6 +92,9 @@ internal static class MainMenuHost
         // Developer mode's loading dialog; shares the loading screens' rebuild and failure switch, not their key.
         new(DevLogScreenFeature.Name, UixVanillaUiConfigJson.RestyleMainMenuDevLogKey, c => c.RestyleMainMenuDevLog,
             DevLogScreenFeature.Apply, DevLogScreenFeature.Reset),
+        // The animated menu background (GIF / WebP) in place of vanilla's still image; vanilla's motion / particles per key.
+        new(MainMenuBackgroundFeature.Name, UixVanillaUiConfigJson.AnimatedMainMenuBackgroundKey, c => c.AnimatedMainMenuBackground,
+            MainMenuBackgroundFeature.Apply, MainMenuBackgroundFeature.Reset),
     };
 
     private static Harmony? harmony;

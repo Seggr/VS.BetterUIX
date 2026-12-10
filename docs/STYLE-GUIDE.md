@@ -313,7 +313,7 @@ floors (§4.2) hold at maximum tint. Anchor: hotbar stability gauge (`UixHotbarH
 |---|---|
 | Premultiply PNGs | Any PNG decoded via `CreateBitmapFromPng` + `surface.Image` arrives as **straight** alpha in a Cairo ARGB32 surface. Pass it through `UixPixelAlpha.Premultiply` (`BetterUIX.Controls/Rendering/UixPixelAlpha.cs`) before Cairo scaling, colour keying or upload (DES-0012 c28; pattern `MainMenuLogo.PrepareAlpha`). Open: TODO-0250 (BetterMods icons) |
 | `UixPixelAlpha` is not snapping | It is premultiplied-alpha handling only. Pixel snapping is §8 / TODO-0220 |
-| Never crop or re-frame user art | Scale uniformly (contain) and centre. "Fit to the screen" = the whole window, UI drawn over it (c18, c21) |
+| Never crop or re-frame user art | Scale uniformly (contain) and centre. "Fit to the screen" = the whole window, UI drawn over it (c18, c21). Exception: the animated main menu background is cover-fit (user decision 2026-12-09, §9.4) |
 | Check the source first | Composite user art on a dark background before chasing a render bug (c20) |
 | Size requests | Check a stated size/position against every earlier request for that art; if ambiguous, ask once with pixel sizes (c21) |
 | Texture filtering | `linearMag: false` for text textures, `true` for icons/shapes/art |
@@ -673,6 +673,20 @@ Menu screens (home, Worlds, world edit, settings, mods, mod downloads, loading, 
 title sits where the tree logo's title did and the layout is unchanged: the whole canvas, contain-fitted to the whole window
 and centred (user decision 2026-12-06, §5.4 "never crop"; no GUI-scale factor, the window size alone sizes it). The home
 layer behind other screens draws the same image.
+
+**Animated menu background (user decision 2026-12-09).** `MainMenuBackgroundFeature` replaces vanilla's still background
+(`GuiCompositeMainMenuLeft.bgtex`: `mainmenu1-6.png` by week or seasonal, drawn by its `Render` with pan / zoom / parallax at
+z 10, then `ParticleRenderer2D` particles) with an animated GIF / WebP played by `MainMenuBackgroundPlayer`: frames are streamed
+(never pre-decoded) by a SkiaSharp worker thread into one buffer and uploaded in place into one texture on the render thread.
+Default: the frame fills the whole window **cover-fit** (uniform scale, centred, overflow cropped equally:
+`UixMainMenuBackground.CoverFit`; backgrounds are the one sanctioned exception to §5.4 "contain", as vanilla's own background is)
+and stays still, without particles. `MainMenuBackgroundMotion` hands the frame to vanilla's pan / zoom / parallax instead;
+`MainMenuBackgroundParticles` keeps the particles. Sources in order (`UixMainMenuBackground.SourceCandidates`): the configured override, then
+the bundled default; the first that exists and decodes plays. A missing, unreadable or oversized override (over
+`UixMainMenuBackground.MaxPixels`, 4096 x 2160) warns once and falls back to the bundled default; when nothing plays, vanilla's
+background stays. Disposed with the menu (`GuiCompositeMainMenuLeft.Dispose`); a world
+start freezes it (decoder freed, last frame kept for the loading screens). Frame delays of 10 ms or less play as 100 ms (browser
+rule) and the file's loop count is honoured (`UixFrameTimeline`).
 
 **Menu continuity (user decision 2026-12-08).** A menu screen opens over the home screen instead of replacing it:
 - **Home layer behind screens** (`ShowHomeLayerBehindScreens`, `MainMenuHomeLayerFeature`, pure rules `UixMainMenuHome`): the
@@ -1057,12 +1071,13 @@ Hover fill), `picker.cell`, `drawer.toggle`.
 
 | File | Owner | Content |
 |---|---|---|
-| `betteruix-vanilla.json` | `UixVanillaUiConfig` + `UixVanillaUiConfigJson` (Controls), loader `BetterUIX/Vanilla/VanillaUiConfig.cs` | Keys below, all default true |
+| `betteruix-vanilla.json` | `UixVanillaUiConfig` + `UixVanillaUiConfigJson` (Controls), loader `BetterUIX/Vanilla/VanillaUiConfig.cs` | Keys below, default true except `MainMenuBackgroundMotion` / `MainMenuBackgroundParticles` (false) and `MainMenuBackgroundFile` (string, `""`) |
 | `betteruix-theme.json` | `BetterUIX/ThemeConfig.cs` | `preset` + token overrides |
 | `betteruix-dialogsizes.json` | `BetterUIX/Vanilla/DialogSizeStore.cs` | Remembered window sizes |
 | `betteruix-mainmenu.json` | `UixMainMenuPrefs`, `UixGreetingDismissal`; store `MainMenuPrefsStore` | `dismissedGreetingHash`: SHA-256 of the greeting text the player closed (shown again when the text changes) |
 | `betteruix-worlds.json` | `WorldsPrefsStore` | Worlds window prefs (sort, mode) |
 | `betteruix-styles/*.json` | `BetterUIX/StyleConfig.cs` | Data-defined style classes (exporter output) |
+| `betteruix-backgrounds/` | `MainMenuBackgroundFeature` (folder created when the menu feature applies), pure side `UixMainMenuBackground` | Animated main menu background files (GIF / WebP); the one played is named by `MainMenuBackgroundFile` |
 
 `UixVanillaUiConfig` keys:
 - **Replace** (tier C / HUD): `ReplaceContainerDialog`, `ReplaceHotbar`, `ReplaceWaypointDialogs`, `ReplaceWorldMapFrame`,
@@ -1109,7 +1124,8 @@ Hover fill), `picker.cell`, `drawer.toggle`.
   `ReplaceMainMenuServerDashboard`, `RestyleMainMenuDevLog`), then `RestyleKeys` (`RestyleScrollbars` ...
   `HideVanillaFocusOverlay`, `RestyleBlockInfoHud`, `RestyleTutorialHud`, `RestyleBossBarLabel`, `RestyleDevToolDialogs`,
   `RestyleTextButtons`, `RestyleSliders`, `RestyleDropDowns`, `RestyleToggleButtons`, `RestyleTextInputs`), `HudKeys`,
-  `ModApiKeys` (`UixVanillaUiConfigJson`).
+  `ModApiKeys`, `HotbarIncompatibleMods`, then `MainMenuBackgroundKeys` (`AnimatedMainMenuBackground`,
+  `MainMenuBackgroundMotion`, `MainMenuBackgroundParticles`) and the string `MainMenuBackgroundFile` (`UixVanillaUiConfigJson`).
 - When keys apply: like every key, the file is read when a host starts: the in-game host at client session start (a change applies
   on the next world join) and the main-menu host when it activates (once per game run: a change applies after a game restart).
   There is no live re-read; `HideVanillaFocusOverlay` follows the same rule.
@@ -1122,6 +1138,16 @@ Hover fill), `picker.cell`, `drawer.toggle`.
   modder API group (`ModApiKeys`): `AllowModToasts` (off = toasts from other mods via the API / event bus are
   suppressed). Groups `HudKeys` / `ModApiKeys` report missing keys
   (`MissingRestyleKeys`, `MissingHudKeys`, `MissingModApiKeys`) and the host rewrites the file.
+- **Main menu background** (`MainMenuBackgroundKeys` + `MainMenuBackgroundFile`, user decision 2026-12-09, §9.4; needs
+  `ReplaceMainMenu`): `AnimatedMainMenuBackground` (true: an animated GIF / WebP replaces vanilla's still menu background; no
+  file or a bad file = vanilla's background), `MainMenuBackgroundMotion` (false: the animation is still and cover-fit; true:
+  vanilla's pan / zoom / parallax move it), `MainMenuBackgroundParticles` (false: vanilla's floating particles are hidden over
+  the animation), `MainMenuBackgroundFile` (`""` = the bundled default
+  `assets/betteruix/textures/gui/backgrounds/mainmenu-animated.webp`, then `.gif`; else a bare file name inside
+  `ModConfig/betteruix-backgrounds/`, tried first: missing or undecodable = one warning naming it, then the bundled default,
+  then vanilla's background; paths are rejected with a warning). A missing key
+  of the group sets `MissingMainMenuBackgroundKeys` and the host rewrites the file. Motion and particles never change
+  vanilla's own background.
 
 ### 13.4 Tools
 
@@ -1170,7 +1196,8 @@ Hover fill), `picker.cell`, `drawer.toggle`.
   Spinner, Statbar, Stepper, Swatch, Switch, Table, Tabs, TextArea, TextButton, TextInput, TitleBar, ToggleButton,
   Tooltip, TooltipForLast.
 - Rendering (`BetterUIX.Controls/Rendering/`): `SdfShapeRenderer`, `UixShapeStyle`, `Tween`, `AnimatedValue`, `UixEasing`,
-  `UixGlStateGuard`, `UixPixelAlpha`, `UixPixel` (pixel snapping, §8.2); shaders `BetterUIX/assets/betteruix/shaders/uixshape.{vsh,fsh}`.
+  `UixGlStateGuard`, `UixPixelAlpha`, `UixPixel` (pixel snapping, §8.2), `UixFrameTimeline` (animated image clock: browser
+  short-delay rule, Skia loop count, elapsed -> frame); shaders `BetterUIX/assets/betteruix/shaders/uixshape.{vsh,fsh}`.
 - Core: `UixSafeApi`, `UixEscapeRouting`, `UixOverlays`, `UixPopups` (+ `UixScissor.PixelCover`), `UixTextTexture` /
   `UixTextLayout`, `UixIconTexture`, `UixIconScale` (§10.3 sizes + R3 strokes), `UixStrings` (library lang keys, §6),
   `UixFixedBounds` (layout rect -> `ElementBounds.Fixed`: `Of` whole units for tier C,
@@ -1209,7 +1236,9 @@ Hover fill), `picker.cell`, `drawer.toggle`.
   `Vanilla/UixMainMenuConfirm.cs`), `LoginScreens/*` (`LoginScreensFeature`, `LoginScreenBuilder`, `LoginElements`:
   `MenuCardBackdrop`, `LoginBackgroundImage` (asset `assets/betteruix/textures/gui/mainmenu/login-background.png`),
   `LoginCardBounds`, `LoginStatusText`; pure side `Vanilla/UixLoginScreen.cs`: `UixLoginScreenLayout`), `MainMenuMessageFeature` (pure side `Vanilla/UixMainMenuMessage.cs`: `UixMainMenuMessageLayout`),
-  `MainMenuScreenGuard` (shared crash containment, §9.4; pure filter `Vanilla/UixMainMenuScreenGuard.cs`); pause `PauseMenuPatch`.
+  `MainMenuScreenGuard` (shared crash containment, §9.4; pure filter `Vanilla/UixMainMenuScreenGuard.cs`),
+  `MainMenuBackgroundFeature` + `MainMenuBackgroundPlayer` (animated menu background, SkiaSharp streaming decode, §9.4; pure side
+  `Vanilla/UixMainMenuBackground.cs` and `Rendering/UixFrameTimeline.cs`); pause `PauseMenuPatch`.
 - Showcase: `BetterUIX/Showcase/UixShowcaseDialog.cs`, views `BetterUIX/Showcase/Views/`.
 - Modder API (`BetterUIX.Controls/Api/`, namespace `BetterUIX.Api`): `BetterUixApi`, `BetterUixEvents`,
   `UixApiValidation`, `UixApiRateLimiter`, `UixApiToastLedger`, `UixApiEventCodec`, `UixApiText`; started/stopped by

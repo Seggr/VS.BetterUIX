@@ -225,6 +225,7 @@ internal static class MainMenuUi
         {
             MainMenuUixRuntime.SessionStarting();
             MainMenuHost.ReleaseMenuTheme();
+            MainMenuBackgroundFeature.OnSessionStarting();
         }
         catch (Exception ex)
         {

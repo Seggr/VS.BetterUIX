@@ -437,6 +437,35 @@ public sealed record UixVanillaUiConfig
     public bool AllowModToasts { get; init; } = true;
 
     /// <summary>
+    /// Main menu (user decision 2026-12-09): vanilla's static menu background (<c>mainmenu1-7.png</c>) is replaced by an animated
+    /// GIF or WebP: <see cref="MainMenuBackgroundFile"/> in <c>ModConfig/betteruix-backgrounds/</c>, else the bundled default
+    /// (<see cref="UixMainMenuBackground.BundledRelativePaths"/>). No file, an unreadable file or a decode failure logs once and keeps
+    /// vanilla's background. Part of <see cref="ReplaceMainMenu"/> (no effect without it). False: vanilla's background always.
+    /// </summary>
+    public bool AnimatedMainMenuBackground { get; init; } = true;
+
+    /// <summary>
+    /// With the animated background showing: vanilla's slow pan, zoom and mouse parallax move it (vanilla's motion applied to the
+    /// animation). Default false: the animation fills the window (cover-fit, centred) and stays still. No effect on vanilla's own
+    /// background.
+    /// </summary>
+    public bool MainMenuBackgroundMotion { get; init; }
+
+    /// <summary>
+    /// With the animated background showing: vanilla's floating 2D particles draw over it. Default false (no particles). No effect on
+    /// vanilla's own background.
+    /// </summary>
+    public bool MainMenuBackgroundParticles { get; init; }
+
+    /// <summary>
+    /// The animated background's file name inside <c>ModConfig/betteruix-backgrounds/</c> (a bare file name, e.g.
+    /// <c>"forest.webp"</c>). Empty (default): the bundled default. A configured file that is missing or cannot be decoded falls
+    /// back to the bundled default (one warning naming it), then to vanilla's background. Never null; an invalid name (a path) is
+    /// read as empty, with a warning.
+    /// </summary>
+    public string MainMenuBackgroundFile { get; init; } = "";
+
+    /// <summary>
     /// Mod ids (lower case, trimmed, no duplicates) that disable the hotbar replacement while any of them is enabled.
     /// Compared by content in <see cref="Equals(UixVanillaUiConfig?)"/>.
     /// </summary>
@@ -521,6 +550,10 @@ public sealed record UixVanillaUiConfig
             && ReplaceIngameError == other.ReplaceIngameError
             && ReplaceIngameDiscovery == other.ReplaceIngameDiscovery
             && AllowModToasts == other.AllowModToasts
+            && AnimatedMainMenuBackground == other.AnimatedMainMenuBackground
+            && MainMenuBackgroundMotion == other.MainMenuBackgroundMotion
+            && MainMenuBackgroundParticles == other.MainMenuBackgroundParticles
+            && string.Equals(MainMenuBackgroundFile, other.MainMenuBackgroundFile, StringComparison.Ordinal)
             && SameList(HotbarIncompatibleMods, other.HotbarIncompatibleMods);
     }
 
@@ -594,6 +627,10 @@ public sealed record UixVanillaUiConfig
         hash.Add(ReplaceIngameError);
         hash.Add(ReplaceIngameDiscovery);
         hash.Add(AllowModToasts);
+        hash.Add(AnimatedMainMenuBackground);
+        hash.Add(MainMenuBackgroundMotion);
+        hash.Add(MainMenuBackgroundParticles);
+        hash.Add(MainMenuBackgroundFile, StringComparer.Ordinal);
         if (HotbarIncompatibleMods is not null)
         {
             foreach (string id in HotbarIncompatibleMods)
@@ -654,6 +691,13 @@ public sealed record UixVanillaUiConfigResult(UixVanillaUiConfig Config, bool Ne
     /// existed). Independent of the other flags; the host rewrites the file when any flag is set.
     /// </summary>
     public bool MissingModApiKeys { get; init; }
+
+    /// <summary>
+    /// True when the file parsed but lacks some <see cref="UixVanillaUiConfigJson.MainMenuBackgroundKeys"/> or
+    /// <see cref="UixVanillaUiConfigJson.MainMenuBackgroundFileKey"/> (written before the animated main menu background existed).
+    /// Independent of the other flags; the host rewrites the file when any flag is set.
+    /// </summary>
+    public bool MissingMainMenuBackgroundKeys { get; init; }
 }
 
 /// <summary>
@@ -731,6 +775,12 @@ public static class UixVanillaUiConfigJson
     public const string ReplaceIngameErrorKey = nameof(UixVanillaUiConfig.ReplaceIngameError);
     public const string ReplaceIngameDiscoveryKey = nameof(UixVanillaUiConfig.ReplaceIngameDiscovery);
     public const string AllowModToastsKey = nameof(UixVanillaUiConfig.AllowModToasts);
+    public const string AnimatedMainMenuBackgroundKey = nameof(UixVanillaUiConfig.AnimatedMainMenuBackground);
+    public const string MainMenuBackgroundMotionKey = nameof(UixVanillaUiConfig.MainMenuBackgroundMotion);
+    public const string MainMenuBackgroundParticlesKey = nameof(UixVanillaUiConfig.MainMenuBackgroundParticles);
+
+    /// <summary>The animated background's file name (a string, not a switch: not in <see cref="MainMenuBackgroundKeys"/>).</summary>
+    public const string MainMenuBackgroundFileKey = nameof(UixVanillaUiConfig.MainMenuBackgroundFile);
 
     /// <summary>Optional list setting (not in <see cref="Keys"/>; missing does not request a rewrite).</summary>
     public const string HotbarIncompatibleModsKey = nameof(UixVanillaUiConfig.HotbarIncompatibleMods);
@@ -785,6 +835,17 @@ public static class UixVanillaUiConfigJson
         AllowModToastsKey,
     };
 
+    /// <summary>
+    /// The animated main menu background switches (user decision 2026-12-09), written after <see cref="HotbarIncompatibleModsKey"/>
+    /// and followed by <see cref="MainMenuBackgroundFileKey"/>. Unlike <see cref="Keys"/> they do not all default to true (motion and
+    /// particles default to false). A missing one (or a missing file key) sets
+    /// <see cref="UixVanillaUiConfigResult.MissingMainMenuBackgroundKeys"/> only.
+    /// </summary>
+    public static IReadOnlyList<string> MainMenuBackgroundKeys { get; } = new[]
+    {
+        AnimatedMainMenuBackgroundKey, MainMenuBackgroundMotionKey, MainMenuBackgroundParticlesKey,
+    };
+
     private static readonly JsonDocumentOptions DocumentOptions = new()
     {
         CommentHandling = JsonCommentHandling.Skip,
@@ -829,6 +890,7 @@ public static class UixVanillaUiConfigJson
             bool missingRestyle = false;
             bool missingHud = false;
             bool missingModApi = false;
+            bool missingBackground = false;
 
             bool Find(string key, out JsonElement value)
             {
@@ -915,6 +977,51 @@ public static class UixVanillaUiConfigJson
                 }
                 missing = before;
                 return value;
+            }
+
+            bool ReadBackground(string key, bool fallback)
+            {
+                // A missing animated-background key sets missingBackground only.
+                bool before = missing;
+                missing = false;
+                bool value = Read(key, fallback);
+                if (missing)
+                {
+                    missingBackground = true;
+                }
+                missing = before;
+                return value;
+            }
+
+            string ReadBackgroundFile(string key, string fallback)
+            {
+                if (!Find(key, out JsonElement node))
+                {
+                    missingBackground = true;
+                    return fallback;
+                }
+                if (node.ValueKind == JsonValueKind.Null)
+                {
+                    return "";
+                }
+                if (node.ValueKind != JsonValueKind.String)
+                {
+                    warnings.Add($"\"{key}\" must be a file name in quotes (or \"\" for the bundled background); using the bundled background.");
+                    return "";
+                }
+                string? raw = node.GetString();
+                if (string.IsNullOrWhiteSpace(raw))
+                {
+                    return "";
+                }
+                string? name = UixMainMenuBackground.SanitizeFileName(raw);
+                if (name is null)
+                {
+                    warnings.Add($"\"{key}\" must be a bare file name inside ModConfig/{UixMainMenuBackground.OverrideFolderName}/ "
+                        + "(no folders, no drive); using the bundled background.");
+                    return "";
+                }
+                return name;
             }
 
             IReadOnlyList<string> ReadModList(string key, IReadOnlyList<string> fallback)
@@ -1025,6 +1132,10 @@ public static class UixVanillaUiConfigJson
                 ReplaceIngameDiscovery = ReadHud(ReplaceIngameDiscoveryKey, defaults.ReplaceIngameDiscovery),
                 AllowModToasts = ReadModApi(AllowModToastsKey, defaults.AllowModToasts),
                 HotbarIncompatibleMods = ReadModList(HotbarIncompatibleModsKey, defaults.HotbarIncompatibleMods),
+                AnimatedMainMenuBackground = ReadBackground(AnimatedMainMenuBackgroundKey, defaults.AnimatedMainMenuBackground),
+                MainMenuBackgroundMotion = ReadBackground(MainMenuBackgroundMotionKey, defaults.MainMenuBackgroundMotion),
+                MainMenuBackgroundParticles = ReadBackground(MainMenuBackgroundParticlesKey, defaults.MainMenuBackgroundParticles),
+                MainMenuBackgroundFile = ReadBackgroundFile(MainMenuBackgroundFileKey, defaults.MainMenuBackgroundFile),
             };
 
             foreach (JsonProperty property in obj.EnumerateObject())
@@ -1038,6 +1149,7 @@ public static class UixVanillaUiConfigJson
                 MissingRestyleKeys = missingRestyle,
                 MissingHudKeys = missingHud,
                 MissingModApiKeys = missingModApi,
+                MissingMainMenuBackgroundKeys = missingBackground,
             };
         }
     }
@@ -1126,6 +1238,10 @@ public static class UixVanillaUiConfigJson
             [ReplaceIngameDiscoveryKey] = config.ReplaceIngameDiscovery,
             [AllowModToastsKey] = config.AllowModToasts,
             [HotbarIncompatibleModsKey] = mods,
+            [AnimatedMainMenuBackgroundKey] = config.AnimatedMainMenuBackground,
+            [MainMenuBackgroundMotionKey] = config.MainMenuBackgroundMotion,
+            [MainMenuBackgroundParticlesKey] = config.MainMenuBackgroundParticles,
+            [MainMenuBackgroundFileKey] = UixMainMenuBackground.SanitizeFileName(config.MainMenuBackgroundFile) ?? "",
         };
         return obj.ToJsonString(WriteOptions);
     }
@@ -1165,7 +1281,15 @@ public static class UixVanillaUiConfigJson
                 return true;
             }
         }
-        return string.Equals(HotbarIncompatibleModsKey, key, StringComparison.OrdinalIgnoreCase);
+        foreach (string known in MainMenuBackgroundKeys)
+        {
+            if (string.Equals(known, key, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+        return string.Equals(HotbarIncompatibleModsKey, key, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(MainMenuBackgroundFileKey, key, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>A mod id trimmed and lower-cased; null when blank.</summary>

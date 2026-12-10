@@ -34,7 +34,8 @@ internal static class VanillaUiConfig
             {
                 logger.Warning("[BetterUIX] {0}: {1}", path, warning);
             }
-            if (result.NeedsRewrite || result.MissingRestyleKeys || result.MissingHudKeys || result.MissingModApiKeys)
+            if (result.NeedsRewrite || result.MissingRestyleKeys || result.MissingHudKeys || result.MissingModApiKeys
+                || result.MissingMainMenuBackgroundKeys)
             {
                 Write(path, result.Config);
                 logger.Notification("[BetterUIX] Added missing settings to {0}", path);
@@ -64,12 +65,14 @@ internal static class VanillaUiConfig
                 + "dialog backgrounds={4}, game overlays={5}, stat bars={6}, item tooltips={7}, key hints={8}, "
                 + "hide vanilla focus overlay={9}, block info HUD={10}, tutorial HUD={11}, boss bar label={12}, dev tool dialogs={13}, "
                 + "text buttons={14}, sliders={15}, dropdowns={16}, toggle buttons={17}, text inputs={18}; HUD: in-game error={19}, "
-                + "discovery={20}; modder API: mod toasts={21}",
+                + "discovery={20}; modder API: mod toasts={21}; main menu background: animated={22}, vanilla motion={23}, particles={24}, "
+                + "file=\"{25}\"",
                 c.RestyleScrollbars, c.RestyleSlotTints, c.RestyleInsets, c.RestyleSwitches, c.RestyleDialogBackgrounds,
                 c.RestyleGameOverlays, c.RestyleStatbars, c.RestyleItemTooltips, c.RestyleKeyHints, c.HideVanillaFocusOverlay,
                 c.RestyleBlockInfoHud, c.RestyleTutorialHud, c.RestyleBossBarLabel, c.RestyleDevToolDialogs, c.RestyleTextButtons,
                 c.RestyleSliders, c.RestyleDropDowns, c.RestyleToggleButtons, c.RestyleTextInputs, c.ReplaceIngameError,
-                c.ReplaceIngameDiscovery, c.AllowModToasts);
+                c.ReplaceIngameDiscovery, c.AllowModToasts, c.AnimatedMainMenuBackground, c.MainMenuBackgroundMotion,
+                c.MainMenuBackgroundParticles, c.MainMenuBackgroundFile);
             return c;
         }
         catch (Exception ex)
