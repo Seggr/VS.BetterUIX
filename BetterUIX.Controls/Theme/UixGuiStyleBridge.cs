@@ -148,6 +148,37 @@ public sealed class UixGuiStyleWriter
     /// <summary>Restores the vanilla snapshot into every field still owned (another mod's values stay).</summary>
     public void Restore() => Apply(null);
 
+    /// <summary>
+    /// Between sessions (no writer applying a theme): puts the vanilla snapshot back into every field that still holds a value
+    /// BetterUIX wrote in this process (any writer, any session; <see cref="Vanilla.UixStaticValueOwnership.SameValueOrMutatedAlpha"/>,
+    /// so <c>DialogHighlightColor</c> with vanilla's list-menu alpha counts too). Fields already holding the vanilla value and fields
+    /// holding another mod's value are left untouched. Needed because a mod that snapshotted GuiStyle after our write and restores that
+    /// snapshot when the session ends (ConfiGUI) does so after our own <see cref="Restore"/>, handing our theme to the vanilla menu
+    /// screens. Process-wide like the ownership history; a no-op (empty) before the first writer captured the vanilla snapshot.
+    /// Returns the names of the fields reset, in field order.
+    /// </summary>
+    public static IReadOnlyList<string> RestoreOursToVanilla()
+    {
+        if (vanilla is null)
+        {
+            return Array.Empty<string>();
+        }
+        var reset = new List<string>();
+        foreach (Field field in Fields)
+        {
+            object? current = field.Get();
+            if (Vanilla.UixStaticValueOwnership.SameValueOrMutatedAlpha(current, vanilla[field.Name], field.MutatedAlpha)
+                || Vanilla.UixStaticValueOwnership.SameValueOrMutatedAlpha(current, vanillaContent[field.Name], field.MutatedAlpha)
+                || !WrittenByUs(field, current))
+            {
+                continue;
+            }
+            field.Set(vanilla[field.Name]);
+            reset.Add(field.Name);
+        }
+        return reset;
+    }
+
     private bool Owns(Field field, List<string> newlyYielded)
     {
         if (yielded.Contains(field.Name))

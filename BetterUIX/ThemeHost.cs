@@ -41,6 +41,9 @@ internal sealed class ThemeHost : IDisposable
 
     public UixThemePreset Preset => Selection.Preset;
 
+    /// <summary>False for the main menu's host (<see cref="Load"/> with <c>writesGuiStyle: false</c>): it never touches GuiStyle.</summary>
+    public bool WritesGuiStyle => writesGuiStyle;
+
     /// <summary>
     /// Reads the theme config and makes the new host <see cref="Current"/>. With <paramref name="writesGuiStyle"/> false (the main
     /// menu's host, <see cref="Vanilla.MainMenu.MainMenuUi"/>) <see cref="ApplyToGuiStyle"/> never touches vanilla's GuiStyle statics,

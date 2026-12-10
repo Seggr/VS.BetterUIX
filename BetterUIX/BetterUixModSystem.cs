@@ -72,6 +72,8 @@ public sealed class BetterUixModSystem : ModSystem
         UixVanillaUiConfig vanillaConfig = VanillaUiConfig.Load(logger);
         themeHost.GuiStyleMode = vanillaConfig.CompatModeOf(UixCompatFeatures.GuiStyleBridge, true);
         themeHost.ApplyToGuiStyle();
+        // After this world (TODO-0348): GuiStyle fields still holding our values once every mod disposed go back to vanilla.
+        GuiStyleSessionEndReset.Install(logger, themeHost.GuiStyleMode);
 
         // Vanilla UI replacement (Harmony, id "betteruix.vanilla"): a failure leaves the vanilla UI in place.
         try
