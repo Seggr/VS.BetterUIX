@@ -1176,7 +1176,25 @@ checks stay as guards.
   host rewrites the file): BetterUIX applies its UI changes but, per feature, forfeits to vanilla + the other mod when another
   mod changes the same target. Feature ids: `UixCompatFeatures` (Controls; mostly the switch key, sub-features
   `ReplaceCreatureContents`, `ReplaceQuernDialog` / `ReplaceBarrelDialog` / `ReplaceFirepitDialog` (switch
-  `ReplaceMachineDialogs`), `RestyleInteractionHelp` (switch `RestyleKeyHints`), and `GuiStyleBridge`).
+  `ReplaceMachineDialogs`), `RestyleInteractionHelp` (switch `RestyleKeyHints`), and `GuiStyleBridge`). Converted dialogs
+  (TODO-0345), one id per window under its switch (`UixCompatFeatures.ConfigKeyOf`):
+  - `ReplaceCreativeToolDialogs`: `ReplaceCommandBlockDialog`, `ReplaceConditionalBlockDialog`, `ReplaceTickerBlockDialog`,
+    `ReplaceLootRandomizerDialog`, `ReplaceStackRandomizerDialog`, `ReplaceTiledDungeonDialog`, `ReplaceMacroEditorDialog`,
+    `ReplaceScrollToolModeDialog`, `ReplaceConfirmAcceptFileDialog`, `ReplaceSpawnerDialog`;
+  - `ReplaceTextInputDialogs`: `ReplaceTextInputDialog`, `ReplaceSignPostDialog`;
+  - `ReplaceBookDialogs`: `ReplaceReadonlyBookDialog`, `ReplaceEditableBookDialog`;
+  - `ReplaceTraderDialogs`: `ReplaceTraderDialog`, `ReplaceAuctionPurchaseDialog`, `ReplaceCreateAuctionDialog`;
+  - `ReplaceSystemDialogs`: `ReplaceFirstLaunchDialog`, `ReplaceStoryGenFailedDialog`, `ReplaceConfirmRemappingDialog`,
+    `ReplaceLogViewerDialog`, `ReplaceDisconnectedHud`;
+  - `ReplaceSelectorDialogs`: `ReplaceToolModeDialog`, `ReplaceRecipeSelectorDialog`;
+  - `ReplaceWaypointDialogs`: `ReplaceAddWaypointDialog`, `ReplaceEditWaypointDialog`;
+  - own switch (id = key): `ReplaceChatDialog`, `ReplaceCreativeInventory`, `ReplaceJournalDialog`, `ReplaceConfirmDialog`,
+    `ReplaceJsonDialogs`, `ReplaceCharacterCreation`, `ReplaceCharacterStatsPanel`, `MergeEnvironmentPanel`.
+
+  Adding a feature: one switch covering several independent windows gets a per-window sub-feature id (so one patched
+  window yields alone) mapped in `ConfigKeyOf`; a patched method that reads element keys our composer renames or drops is
+  a `UixTargetRole.Compose` target (a foreign postfix there would read our composer = yield); foreign postfixes on
+  `Render` / `Other` targets coexist.
   `CompatModes` (object, feature id -> `"Auto"` | `"Force"` | `"Off"`; default `{}` = Auto everywhere; a mode for a switch
   key covers its sub-features; a switch set to false is always Off), `CompatIgnoreOwners` (list of Harmony ids whose patches
   never cause a yield; default `[]`), `IncompatibleMods` (object, feature id -> mod ids that make the feature yield while
@@ -1190,6 +1208,12 @@ checks stay as guards.
   re-evaluated per open, render-path features once (re-evaluated at world join, `LevelFinalize`). Skip-original prefixes
   run `Priority.Last` and honour `__runOriginal`; transpilers stay in place and gate at runtime. The GuiStyle bridge writes
   field by field (`UixGuiStyleWriter`): a field another mod changed since startup / our last write is left to it.
+  Session end (TODO-0348): BetterUIX disposes first (`ExecuteOrder` 0.01) and `ThemeHost` restores vanilla then; a mod
+  disposed later that restores a GuiStyle snapshot taken after our write (ConfiGUI, `esconfiggui`) can put our theme back
+  for the menu screens. `GuiStyleSessionEndReset` (process-lifetime postfix on `ClientMain.Dispose`, after every mod
+  system's dispose, before any menu screen composes) therefore resets only the fields still holding a value BetterUIX wrote
+  (`UixGuiStyleWriter.RestoreOursToVanilla`), in every compat mode (Auto, Force, Off); another mod's values stay; skipped
+  while a GuiStyle-writing `ThemeHost` (`WritesGuiStyle`) is current.
   Report: one `Compat report` log line per feature at world join and the `.uixcompat` chat command.
 
 ### 13.4 Tools
@@ -1250,7 +1274,8 @@ checks stay as guards.
 - Vanilla helpers (Controls): `UixDialogShellLayout`, `UixGapRoles` (spacing roles, §7.2 / §7.3; playground `GAP_ROLES`),
   `UixBoundsPlacement`, `UixComposeFallback`, `UixVtmlColors`, `UixJsonDialogLayout` (`LabelTextRect`: dynamic label
   clipping slack, §6), yield mode `UixCompatClassifier` / `UixCompatFeatures` / `UixStaticValueOwnership`
-  (`Vanilla/UixCompat.cs`, §13.3) with `UixGuiStyleWriter` (`Theme/UixGuiStyleBridge.cs`, per-field GuiStyle writes, §15),
+  (`Vanilla/UixCompat.cs`, §13.3) with `UixGuiStyleWriter` (`Theme/UixGuiStyleBridge.cs`, per-field GuiStyle writes, §15;
+  `RestoreOursToVanilla`: session-end reset of fields still holding our values, §13.3),
   `UixDialogSizeMemory`, `UixLegacyScrollbarLayout`, `UixNavItemLayout`, `UixScrollLogic`, `UixResizeGripLayout` (the grip
   dots), `UixPatchOwnership` (which Harmony patch entries an apply step added, §16), `UixTutorialHudLayout` /
   `UixTutorialHudStyles` (playground `TUTORIAL_HUD` / `TUTORIAL_HUD_STYLE`), `UixLegacyTextButtonStyle` (the tier B text-button
@@ -1267,6 +1292,9 @@ checks stay as guards.
   `UixButtonStyles.NeutralDisabled` / `UixFormStyles.DisabledMutedOpacity` (§4.4).
 - Harmony (`BetterUIX/Vanilla/`): `VanillaUiHost` (`HarmonyId = "betteruix.vanilla"`, `TryPatch` / `TryPatchMany`);
   `VanillaUiPatching` (early menu load; `TryPatch(..., owned)` / `Unpatch` / `RollBack`, §16); tier C kit `VanillaDialogPatchKit` (`IsExact`, `TrySetAside`);
+  `GuiStyleSessionEndReset` (`BetterUIX/Vanilla/GuiStyleSessionEndReset.cs`, installed from `BetterUixModSystem.StartClientSide`:
+  process-lifetime postfix on `ClientMain.Dispose`, never recorded in a host's owned patches, never removed; §13.3);
+  `ThemeHost.WritesGuiStyle` (false for the main menu's host);
   `UixThemedDialogTitleBar`, `TitleBarTitleTooltip`, `DialogSizeStore`; `TutorialHudPatch` (`AddStep` / `StepFont` reusable for
   the handbook tutorial page); `DevToolTabsPatch` / `UixDevToolTabs` (`BetterUIX/Vanilla/DevToolTabsPatch.cs`, prefix on
   `AddVerticalTabs`; pure side `UixDevToolTabsLayout` in `BetterUIX.Controls/Vanilla/UixDevToolDialogs.cs`).
@@ -1382,6 +1410,7 @@ Design within these or fix the tool.
 | Chat and command text | VTML, not plain text: escape with `UixVtml.Escape` / `EscapeLines`; no raw `<` `>` `&` in chat lang strings (§6) |
 | Lang templates | Fallback helpers return `UixLang.Template` (unformatted); callers format with the real arguments, never `Lang.Get` of a placeholder template without arguments (§6) |
 | Tracking GuiStyle values | Vanilla mutates some `GuiStyle` arrays in place (`GuiElementListMenu` writes `GuiStyle.DialogHighlightColor[3]` when it composes a dropdown's hover texture). Code that tracks GuiStyle values compares against copies taken at write / capture time (`UixStaticValueOwnership.Snapshot` / `SameValue`, `UixGuiStyleWriter`), never against the instance it wrote |
+| Scrollbar compose order | `GuiElementScrollbar.SetHeights` fires the scrollbar's value handler (e.g. `HudDialogChat.OnNewScrollbarValue`), which may read sibling composers of the dialog. In a converted dialog with several composers, set scrollbar heights only after all composers are installed |
 | Stale dll | `deploy.ps1` clears the BetterMods unpack cache |
 
 ## 16. Conventions
@@ -1395,7 +1424,8 @@ Design within these or fix the tool.
 - Harmony only in `BetterUIX`, id `betteruix.vanilla`; failures log and fall back, never `UnpatchAll`.
 - Hosts sharing the id `betteruix.vanilla` record the exact entries (original + patch method) each apply step added
   (`VanillaUiPatching.TryPatch(..., owned)`) and remove only those (`VanillaUiPatching.Unpatch`); rollbacks of a partial
-  apply use `VanillaUiPatching.RollBack(harmony, patched, typeof(OwnPatchClass))`, never
+  apply use `VanillaUiPatching.RollBack(harmony, patched, typeof(OwnPatchClass))` (or the overload taking a collection of
+  own patch classes when one apply step uses several), never
   `Unpatch(original, HarmonyPatchType.All, id)`. Two owners never share one patch method on one original.
 - Tier B patches that share a vanilla method with another owner (`LegacyTextButtonPatch`, `LegacySliderPatch`; e.g. the
   Mods screen's `GuiElementTextButton.ComposeElements` postfix) use their own patch method, record owned entries and roll back with `RollBack(typeof(OwnClass))`; precedence is
