@@ -17,7 +17,7 @@ stable API.
   `ModConfig/betteruix-vanilla.json` (all on by default); a failed patch falls back to the vanilla window.
 - **Style overrides**: every look resolves through a named style class, so a style document exported from the
   design playground (`ModConfig/betteruix-styles/*.json`) can restyle it without code.
-- **BetterMods integration**: BetterMods (1.2.7 or newer) is a required dependency (`modinfo.json`): the game loads it
+- **BetterMods integration**: BetterMods (1.2.9 or newer) is a required dependency (`modinfo.json`): the game loads it
   first and does not load BetterUIX without it. BetterUIX restyles BetterMods' screens and uses its early load for the
   main menu.
 - **Modder API**: themed toasts and modals, the active theme and custom style classes for other client mods.

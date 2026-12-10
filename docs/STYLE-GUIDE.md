@@ -1097,8 +1097,10 @@ Hover fill), `picker.cell`, `drawer.toggle`.
 | `betteruix-styles/*.json` | `BetterUIX/StyleConfig.cs` | Data-defined style classes (exporter output) |
 | `betteruix-backgrounds/` | `MainMenuBackgroundFeature` (folder created when the menu feature applies), pure side `UixMainMenuBackground` | Animated main menu background files (GIF / WebP); the one played is named by `MainMenuBackgroundFile` |
 
-Mod dependency (`BetterUIX/modinfo.json`): `"bettermods": "1.2.7"`, a minimum (the game loads a mod only when the
-dependency is enabled and `SemVer(installed) >= 1.2.7`; 1.2.7 is the first BetterMods with the early-load contract). The
+Mod dependency (`BetterUIX/modinfo.json`): `"bettermods": "1.2.9"`, a minimum (the game loads a mod only when the
+dependency is enabled and `SemVer(installed) >= 1.2.9`; 1.2.7 brought the early-load contract, 1.2.9 is the first BetterMods
+that reads the declaration from `"custom": { "betterMods": { "earlyLoad", "earlyUnload" } }`). The block sits under
+`custom` because the mod DB rejects unknown root keys in `modinfo.json` (its validator ignores everything inside `custom`). The
 main-menu gate (`MainMenuEarlyEntry.LoadFromModSystem`: `IsModEnabled("bettermods")`) and the bridges' optional-member
 checks stay as guards.
 

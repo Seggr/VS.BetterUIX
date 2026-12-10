@@ -23,9 +23,9 @@ Recommendation: **2** - it says what the player gets and answers the first quest
 |---|---|
 | Name | BetterUIX |
 | Mod id | `betteruix` (must match `BetterUIX/modinfo.json`) |
-| Version | 1.0.0 |
+| Version | 1.0.1 |
 | Side | Client |
-| Dependencies | BetterMods 1.2.7 or newer (`"bettermods": "1.2.7"` in `modinfo.json`). Mention it in the first line of any changelog too: the game does not load BetterUIX without it. |
+| Dependencies | BetterMods 1.2.9 or newer (`"bettermods": "1.2.9"` in `modinfo.json`; 1.2.9 is the first that reads the early-load declaration from `custom.betterMods`, the only place the DB's modinfo validator accepts it). Mention it in the first line of any changelog too: the game does not load BetterUIX without it. |
 | Tags | see below |
 | Homepage / Wiki / Issues / Source / Donate | **Source**: `https://github.com/Seggr/VS.BetterUIX`. **Issues**: `https://github.com/Seggr/VS.BetterUIX/issues` (enabled on the repo; the description points bug reports at "the Issues tab, where linked"). Leave the rest empty rather than pointing them at placeholders. |
 | Logo | `logo-480x320.png` in this folder (from `make-logo.ps1`; a 480x480 and `-plain` variants sit beside it), uploaded as a screenshot and selected as the logo |

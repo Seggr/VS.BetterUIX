@@ -2,17 +2,19 @@
   "type": "code",
   "modid": "betteruix",
   "name": "BetterUIX",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Modern, themeable UI controls for Vintage Story: SDF-rendered shapes, design tokens and animated states.",
   "authors": [ "BetterUIX contributors" ],
   "side": "Client",
   "requiredOnServer": false,
   "dependencies": {
     "game": "1.22.0",
-    "bettermods": "1.2.7"
+    "bettermods": "1.2.9"
   },
-  "betterMods": {
-    "earlyLoad": "BetterUIX.Vanilla.MainMenu.MainMenuEarlyEntry.Load",
-    "earlyUnload": "BetterUIX.Vanilla.MainMenu.MainMenuEarlyEntry.Unload"
+  "custom": {
+    "betterMods": {
+      "earlyLoad": "BetterUIX.Vanilla.MainMenu.MainMenuEarlyEntry.Load",
+      "earlyUnload": "BetterUIX.Vanilla.MainMenu.MainMenuEarlyEntry.Unload"
+    }
   }
 }

@@ -4,7 +4,8 @@ using Vintagestory.API.Client;
 namespace BetterUIX.Vanilla.MainMenu;
 
 /// <summary>
-/// BetterMods' early-load entry points (modinfo.json <c>"betterMods": { "earlyLoad", "earlyUnload" }</c>, contract in BetterMods'
+/// BetterMods' early-load entry points (modinfo.json <c>"custom": { "betterMods": { "earlyLoad", "earlyUnload" } }</c>, under
+/// <c>custom</c> because the mod DB's modinfo validator rejects unknown root keys; read there by BetterMods 1.2.9+; contract in BetterMods'
 /// docs/EARLY-LOAD.md): public static, no parameters, idempotent, nothing that needs <c>ICoreAPI</c>, <c>Lang</c> or assets, no
 /// reference to another mod's dll. The main menu welcome screen runs only with BetterMods installed and enabled: on a launch
 /// through BetterMods' startup hook, being called here proves it (the patches then work on the very first menu); otherwise

@@ -10,14 +10,25 @@ using Xunit;
 namespace BetterUIX.Tests.Vanilla;
 
 /// <summary>
-/// Guards BetterUIX/modinfo.json: the mod id, the <c>game</c> dependency, the <c>bettermods</c> dependency (at least 1.2.7, the oldest
-/// BetterMods the required contracts target) and, when present, the BetterMods early-load block (<c>"betterMods": { "earlyLoad",
-/// "earlyUnload" }</c>), whose named entry points must exist as public static parameterless methods. The test project does not
-/// reference the mod assembly, so the entry points are checked in the BetterUIX source text.
+/// Guards BetterUIX/modinfo.json: the mod id, the <c>game</c> dependency, the <c>bettermods</c> dependency (at least 1.2.9, the first
+/// BetterMods that reads the early-load declaration from <c>custom</c>), the root keys (only those the mod DB's modinfo validator,
+/// anegostudios/modpeek, accepts: it rejects unknown root keys but ignores everything inside <c>custom</c>) and the BetterMods
+/// early-load block (<c>"custom": { "betterMods": { "earlyLoad", "earlyUnload" } }</c>), whose named entry points must exist as
+/// public static parameterless methods. The test project does not reference the mod assembly, so the entry points are checked in
+/// the BetterUIX source text.
 /// </summary>
 public class ModInfoDependencyTests
 {
-    private static readonly Version MinBetterMods = new(1, 2, 7);
+    private static readonly Version MinBetterMods = new(1, 2, 9);
+
+    /// <summary>The root keys modpeek's modinfo validator allows (compared case-insensitively, as it and the game do).</summary>
+    private static readonly string[] ModDbAllowedRootKeys =
+    {
+        "custom", "$schema", "name", "modid", "version", "networkversion", "texturesize", "side", "type", "requiredonclient",
+        "requiredonserver", "iconpath", "description", "website", "backgroundpaths", "authors", "contributors", "dependencies",
+    };
+
+    private const string EarlyEntryType = "BetterUIX.Vanilla.MainMenu.MainMenuEarlyEntry";
 
     private static readonly JsonDocumentOptions JsonOptions = new()
     {
@@ -84,7 +95,7 @@ public class ModInfoDependencyTests
     }
 
     [Fact]
-    public void Dependencies_BetterMods_AtLeast_1_2_7()
+    public void Dependencies_BetterMods_AtLeast_1_2_9()
     {
         using JsonDocument doc = LoadModInfo();
         Assert.True(TryGet(Dependencies(doc), "bettermods", out JsonElement bm), "modinfo.json dependencies has no 'bettermods' entry.");
@@ -100,11 +111,43 @@ public class ModInfoDependencyTests
     public void ParseModVersion_HandlesSuffixesAndShortForms(string text, int major, int minor, int build)
         => Assert.Equal(new Version(major, minor, build), ParseModVersion(text));
 
+    [Fact]
+    public void RootKeys_AreAllAcceptedByTheModDbValidator()
+    {
+        using JsonDocument doc = LoadModInfo();
+        List<string> rejected = doc.RootElement.EnumerateObject()
+            .Select(p => p.Name)
+            .Where(name => !ModDbAllowedRootKeys.Contains(name, StringComparer.OrdinalIgnoreCase))
+            .ToList();
+        Assert.True(rejected.Count == 0,
+            $"modinfo.json has root keys the mod DB rejects: {string.Join(", ", rejected)}. Put mod-specific blocks under 'custom'.");
+    }
+
+    /// <summary>The BetterMods early-load block sits under <c>custom</c> and names MainMenuEarlyEntry's Load / Unload.</summary>
+    [Theory]
+    [InlineData("earlyLoad", EarlyEntryType + ".Load")]
+    [InlineData("earlyUnload", EarlyEntryType + ".Unload")]
+    public void CustomBetterMods_NamesTheMainMenuEarlyEntry(string key, string expected)
+    {
+        using JsonDocument doc = LoadModInfo();
+        Assert.Equal(expected, EarlyEntryName(doc, key));
+    }
+
+    /// <summary><c>custom.betterMods.{key}</c> as a string; fails when the block or the key is missing.</summary>
+    private static string? EarlyEntryName(JsonDocument doc, string key)
+    {
+        Assert.True(TryGet(doc.RootElement, "custom", out JsonElement custom), "modinfo.json has no 'custom' object.");
+        Assert.True(TryGet(custom, "betterMods", out JsonElement block), "modinfo.json has no 'custom.betterMods' block.");
+        Assert.True(TryGet(block, key, out JsonElement name), $"modinfo.json custom.betterMods has no '{key}'.");
+        Assert.Equal(JsonValueKind.String, name.ValueKind);
+        return name.GetString();
+    }
+
     public static TheoryData<string> EarlyEntryKeys => new() { "earlyLoad", "earlyUnload" };
 
     /// <summary>
-    /// Each early-load name in modinfo's <c>betterMods</c> block ("Namespace.Type.Method") resolves to a <c>public static</c>
-    /// parameterless method of that type in the BetterUIX source. Passes trivially when the block or the key is absent.
+    /// Each early-load name in modinfo's <c>custom.betterMods</c> block ("Namespace.Type.Method") resolves to a <c>public static</c>
+    /// parameterless method of that type in the BetterUIX source.
     /// </summary>
     [Theory]
     [MemberData(nameof(EarlyEntryKeys))]
@@ -113,12 +156,7 @@ public class ModInfoDependencyTests
         string? qualified;
         using (JsonDocument doc = LoadModInfo())
         {
-            if (!TryGet(doc.RootElement, "betterMods", out JsonElement block) || !TryGet(block, key, out JsonElement name))
-            {
-                return;
-            }
-            Assert.Equal(JsonValueKind.String, name.ValueKind);
-            qualified = name.GetString();
+            qualified = EarlyEntryName(doc, key);
         }
 
         Assert.False(string.IsNullOrWhiteSpace(qualified), $"betterMods.{key} is empty.");
