@@ -46,6 +46,7 @@ $Shots = @(
     @{ Src = 'Screenshot 2026-12-09 214959.png'; Out = '08-hud.jpg';                Crop = $null;                 Max = 1920; Fmt = 'jpg'; Q = 90 }
     @{ Src = 'Screenshot 2026-12-09 214738.png'; Out = '09-theme-setting.png';      Crop = @(24, 12, 1012, 120);  Max = 1920; Fmt = 'png' }
     @{ Src = 'Screenshot 2026-12-09 215401.png'; Out = '10-showcase.jpg';           Crop = @(10, 13, 1249, 891);  Max = 1920; Fmt = 'jpg'; Q = 90 }
+    @{ Src = 'Screenshot 2026-12-09 221856.png'; Out = '11-login.jpg';              Crop = @(0, 80, 1967, 1106);  Max = 1920; Fmt = 'jpg'; Q = 88 }
 )
 
 function Save-Image([System.Drawing.Bitmap]$bmp, [string]$path, [string]$fmt, [int]$quality) {

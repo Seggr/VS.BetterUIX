@@ -40,7 +40,7 @@ the minimum, CI builds and tests against **1.22.7**, and the build refuses any n
 
 ## Screenshots
 
-The ten files in `docs/moddb/screenshots/` are built by `make-screenshots.ps1` from the raw captures in
+The eleven files in `docs/moddb/screenshots/` are built by `make-screenshots.ps1` from the raw captures in
 `screenshots-src/` (git-ignored; keep them locally to rebuild). Each entry in the script names the
 capture, the output file, the crop (the window plus a few pixels of world around its corners), the
 longest side (1920 px, never upscaled) and the format: JPG (quality 86-90) for everything with the
@@ -59,7 +59,7 @@ so once `docs/moddb/screenshots/` is committed and pushed, the page shows them w
 then the figures show as broken images - **push the screenshots before pasting**. Uploading them to the
 DB as well is still worthwhile: they fill the gallery at the top of the page, and the logo has to be one
 of the uploads. The DB takes up to 12; keep each under 2 MB and 1920x1080 px (all of these are; the
-largest is 434 KB, the ten together about 1.5 MB). **Keep the files at these paths on `main`** -
+largest is 434 KB, the eleven together about 1.7 MB). **Keep the files at these paths on `main`** -
 renaming or deleting one breaks its image on the mod page.
 
 | Upload | File | Size | Where in `description.html` | Caption |
@@ -67,17 +67,19 @@ renaming or deleting one breaks its image on the mod page.
 | 1 | `../logo-480x320.png` | 480x320 | - (select as **logo**) | Not in `screenshots/` (from `make-logo.ps1`; the DB wants 480x480 or 480x320). Not linked from the description. |
 | 2 | `01-main-menu.jpg` | 1920x951, 434 KB | default pane, under "Pick a section" (hero) | "The themed main menu: grouped menu buttons on the left, the game's credits rolling on the right" |
 | 3 | `02-worlds.jpg` | 1249x945, 111 KB | Main menu, before the Worlds bullet | "The Worlds window: singleplayer and multiplayer tabs, search, sort and a badge on every world" |
-| 4 | `03-loading.jpg` | 1560x687, 190 KB | Main menu, last | "The themed loading screen while a world loads" |
-| 5 | `04-creative-inventory.jpg` | 1347x769, 230 KB | In-game windows and the pause menu, first | "The creative inventory: category tabs inside the window, themed search with a result count" |
-| 6 | `05-handbook.jpg` | 1019x885, 104 KB | In-game windows and the pause menu, before the Handbook bullet | "The survival handbook: category tabs, search with a filter and the result count" |
-| 7 | `06-commands-handbook.jpg` | 1025x891, 70 KB | In-game windows and the pause menu, after `05` | "The command handbook, built the same way: server and client commands as tabs" |
-| 8 | `07-settings.jpg` | 1321x1033, 120 KB | In-game windows and the pause menu, before the Settings bullet | "The settings window: a page list, one search box across every setting, grouped rows with themed sliders and switches" |
-| 9 | `08-hud.jpg` | 1367x357, 96 KB | HUD and the global restyle, first | "The HUD: themed hotbar and stat bars, with the nutrition bar's food groups on hover" |
-| 10 | `09-theme-setting.png` | 1012x120, 33 KB | Themes, first | "The theme picker under Settings > Interface, in the BetterUIX group" |
-| 11 | `10-showcase.jpg` | 1249x891, 154 KB | The showcase | "The in-game showcase on its Feedback page: callouts, toasts, the modder API demos and progress bars" |
+| 4 | `11-login.jpg` | 1920x1080, 137 KB | Main menu, after the "Everything else on the menu" bullet (which names the login screen) | "The login screen: a themed card with the e-mail and password fields and the Login, Forgot Password? and Quit buttons" |
+| 5 | `03-loading.jpg` | 1560x687, 190 KB | Main menu, last | "The themed loading screen while a world loads" |
+| 6 | `04-creative-inventory.jpg` | 1347x769, 230 KB | In-game windows and the pause menu, first | "The creative inventory: category tabs inside the window, themed search with a result count" |
+| 7 | `05-handbook.jpg` | 1019x885, 104 KB | In-game windows and the pause menu, before the Handbook bullet | "The survival handbook: category tabs, search with a filter and the result count" |
+| 8 | `06-commands-handbook.jpg` | 1025x891, 70 KB | In-game windows and the pause menu, after `05` | "The command handbook, built the same way: server and client commands as tabs" |
+| 9 | `07-settings.jpg` | 1321x1033, 120 KB | In-game windows and the pause menu, before the Settings bullet | "The settings window: a page list, one search box across every setting, grouped rows with themed sliders and switches" |
+| 10 | `08-hud.jpg` | 1367x357, 96 KB | HUD and the global restyle, first | "The HUD: themed hotbar and stat bars, with the nutrition bar's food groups on hover" |
+| 11 | `09-theme-setting.png` | 1012x120, 33 KB | Themes, first | "The theme picker under Settings > Interface, in the BetterUIX group" |
+| 12 | `10-showcase.jpg` | 1249x891, 154 KB | The showcase | "The in-game showcase on its Feedback page: callouts, toasts, the modder API demos and progress bars" |
 
-**Upload order** - 11 files as numbered above: the logo first (then select it as the logo), then `01`
-to `10`, so the gallery opens on the hero shot. One slot stays free.
+**Upload order** - 12 files as numbered above, which fills the DB's 12 slots: the logo first (then select
+it as the logo), then `01`, `02`, `11`, `03` to `10` - the order the figures appear on the page, so the
+gallery opens on the hero shot and `11-login.jpg` sits with the other main menu screens.
 
 New captures: a GUI scale where text is easy to read, the default theme (Ash & Blood), windows
 captured whole with a little world around them; add an entry to `make-screenshots.ps1` and a figure to
@@ -89,7 +91,7 @@ Mods screen shows the game's generic icon. A proper `modicon.png` would also mak
 ### Optional - add later
 
 Each new figure costs about 550 bytes (copy an existing one); the file has plenty of room (see below).
-The gallery has one upload slot left, but a figure in the description only needs its file pushed to
+The gallery has no upload slot left, but a figure in the description only needs its file pushed to
 `screenshots/`, not uploaded.
 
 The first five had figures in the description before the captures existed; those figures were removed
@@ -145,8 +147,8 @@ Notes for later edits:
 - The editor strips `<script>`, `<style>` blocks, `<link>`, forms, `on*` attributes and most embeds.
   Keep styling inline, as the file does, and use only the markup it already uses.
 - **Do not add HTML comments** - the site turns them into visible text.
-- **Size:** the file is **45,096 bytes with LF** and **45,406 bytes with CRLF** line endings (the
-  working tree is CRLF per `.gitattributes`). The hard limit is 65,535 bytes, so about 20 KB is left;
+- **Size:** the file is **45,570 bytes with LF** and **45,885 bytes with CRLF** line endings (the
+  working tree is CRLF per `.gitattributes`). The hard limit is 65,535 bytes, so about 19 KB is left;
   stay under 62 KB. Measure the byte count (not characters) after every edit, in both line endings.
 - Inline `<code>` of 20 characters or fewer leaves out `overflow-wrap: anywhere;`; keep it on longer
   ones. Write styles as `name: value;` with the spaces - the editor re-serialises them that way.
