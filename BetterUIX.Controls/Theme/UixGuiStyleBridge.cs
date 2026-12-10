@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using BetterUIX.Controls.Controls;
 using Vintagestory.API.Client;
 
@@ -53,6 +54,228 @@ public static class UixGuiStyleBridge
 
         return snapshot;
     }
+}
+
+/// <summary>
+/// Yield-mode writer of the theme into GuiStyle (feature <see cref="Vanilla.UixCompatFeatures.GuiStyleBridge"/>), field by field. The
+/// values present when the first writer of the process is created (at client start, before other mods start) are the vanilla
+/// snapshot. On every <see cref="Apply"/> a field is written only while it is still BetterUIX's: its current value is the vanilla
+/// snapshot or a value BetterUIX wrote into it earlier in this process, by any writer (<see cref="Vanilla.UixStaticValueOwnership.SameValue"/>).
+/// Both are process-wide like GuiStyle itself: a mod that snapshots GuiStyle after our write and restores that snapshot when the
+/// session ends (ConfiGUI does) hands our own values to the next session's writer, which must still recognise them as ours.
+/// A field another mod changed yields to it for the writer's lifetime: it is neither overwritten nor restored
+/// (<see cref="YieldedFields"/>). With <c>force</c> every field is written anyway.
+/// Values are compared with their content AT WRITE / CAPTURE TIME (<see cref="Vanilla.UixStaticValueOwnership.Snapshot"/>): vanilla
+/// writes into some GuiStyle arrays in place (<see cref="ListMenuHoverAlpha"/>), which changes the instance we wrote and remembered
+/// but not a copy another mod snapshotted earlier and restores later; both the mutated instance and that copy are still ours.
+/// </summary>
+public sealed class UixGuiStyleWriter
+{
+    /// <summary>
+    /// The alpha vanilla's <c>GuiElementListMenu</c> (every dropdown's list) writes into <c>GuiStyle.DialogHighlightColor[3]</c> in place
+    /// when it composes its hover texture. <c>DialogHighlightColor</c> with this alpha and otherwise a value we know is still ours.
+    /// </summary>
+    public const double ListMenuHoverAlpha = 0.5;
+
+    /// <summary>The vanilla instances (restored as they are; vanilla may have written into them since, see <see cref="vanillaContent"/>).</summary>
+    private static Dictionary<string, object?>? vanilla;
+
+    /// <summary>The vanilla values' content at capture time (copies). Reset together with <see cref="vanilla"/>.</summary>
+    private static Dictionary<string, object?> vanillaContent = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Every value BetterUIX wrote per field in this process (all writers, all sessions, theme switches included; content-deduplicated).
+    /// Kept across <see cref="Restore"/> and writer instances: GuiStyle outlives a game session, so a value we wrote in an earlier
+    /// session (and another mod restored afterwards) is still ours. Holds copies (content at write time). Reset together with
+    /// <see cref="vanilla"/>.
+    /// </summary>
+    private static readonly Dictionary<string, List<object?>> writtenInProcess = new(StringComparer.Ordinal);
+
+    private readonly List<string> yielded = new();
+
+    public UixGuiStyleWriter()
+    {
+        if (vanilla is null)
+        {
+            vanilla = Capture();
+            vanillaContent = new Dictionary<string, object?>(StringComparer.Ordinal);
+            foreach (KeyValuePair<string, object?> pair in vanilla)
+            {
+                vanillaContent[pair.Key] = Vanilla.UixStaticValueOwnership.Snapshot(pair.Value);
+            }
+            writtenInProcess.Clear();
+        }
+    }
+
+    /// <summary>The GuiStyle field names this writer leaves to another mod, in field order of first detection.</summary>
+    public IReadOnlyList<string> YieldedFields => yielded;
+
+    /// <summary>
+    /// Writes <paramref name="theme"/>'s values (null: restores the vanilla snapshot) into every field still owned (or every field with
+    /// <paramref name="force"/>). Returns the fields that yielded during this call.
+    /// </summary>
+    public IReadOnlyList<string> Apply(UixTheme? theme, bool force = false)
+    {
+        Dictionary<string, object?>? values = theme is null ? null : ThemeValues(theme);
+        var newlyYielded = new List<string>();
+        foreach (Field field in Fields)
+        {
+            if (!force && !Owns(field, newlyYielded))
+            {
+                continue;
+            }
+            object? target = values is null ? vanilla![field.Name] : values[field.Name];
+            field.Set(target);
+            if (values is not null)
+            {
+                Remember(field.Name, target);
+            }
+        }
+        return newlyYielded;
+    }
+
+    /// <summary>Detects fields another mod changed since the last write (without writing); returns the newly yielded ones.</summary>
+    public IReadOnlyList<string> Check()
+    {
+        var newlyYielded = new List<string>();
+        foreach (Field field in Fields)
+        {
+            Owns(field, newlyYielded);
+        }
+        return newlyYielded;
+    }
+
+    /// <summary>Restores the vanilla snapshot into every field still owned (another mod's values stay).</summary>
+    public void Restore() => Apply(null);
+
+    private bool Owns(Field field, List<string> newlyYielded)
+    {
+        if (yielded.Contains(field.Name))
+        {
+            return false;
+        }
+        object? current = field.Get();
+        if (Vanilla.UixStaticValueOwnership.SameValueOrMutatedAlpha(current, vanilla![field.Name], field.MutatedAlpha)
+            || Vanilla.UixStaticValueOwnership.SameValueOrMutatedAlpha(current, vanillaContent[field.Name], field.MutatedAlpha)
+            || WrittenByUs(field, current))
+        {
+            return true;
+        }
+        yielded.Add(field.Name);
+        newlyYielded.Add(field.Name);
+        return false;
+    }
+
+    private static bool WrittenByUs(Field field, object? current)
+    {
+        if (!writtenInProcess.TryGetValue(field.Name, out List<object?>? values))
+        {
+            return false;
+        }
+        foreach (object? value in values)
+        {
+            if (Vanilla.UixStaticValueOwnership.SameValueOrMutatedAlpha(current, value, field.MutatedAlpha))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void Remember(string name, object? written)
+    {
+        object? value = Vanilla.UixStaticValueOwnership.Snapshot(written);
+        if (!writtenInProcess.TryGetValue(name, out List<object?>? values))
+        {
+            values = new List<object?>();
+            writtenInProcess[name] = values;
+        }
+        foreach (object? known in values)
+        {
+            if (Vanilla.UixStaticValueOwnership.SameValue(known, value))
+            {
+                return;
+            }
+        }
+        values.Add(value);
+    }
+
+    private static Dictionary<string, object?> Capture()
+    {
+        var values = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (Field field in Fields)
+        {
+            values[field.Name] = field.Get();
+        }
+        return values;
+    }
+
+    /// <summary>The values <see cref="UixGuiStyleBridge.Apply"/> writes for <paramref name="theme"/>, by GuiStyle field name.</summary>
+    private static Dictionary<string, object?> ThemeValues(UixTheme theme)
+    {
+        UixColorTokens c = theme.Colors;
+        UixTypography t = theme.Typography;
+        return new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            [nameof(GuiStyle.StandardFontName)] = t.FontFamily,
+            [nameof(GuiStyle.DecorativeFontName)] = t.DecorativeFontFamily,
+            [nameof(GuiStyle.DialogBGRadius)] = (double)theme.Radii.Lg,
+            [nameof(GuiStyle.ElementBGRadius)] = (double)theme.Radii.Sm,
+            [nameof(GuiStyle.DialogStrongBgColor)] = c.Background.ToDoubles(),
+            [nameof(GuiStyle.DialogDefaultBgColor)] = c.Surface.ToDoubles(),
+            [nameof(GuiStyle.DialogLightBgColor)] = c.SurfaceRaised.WithAlpha(Math.Min(c.SurfaceRaised.A, 0.85f)).ToDoubles(),
+            [nameof(GuiStyle.DialogBorderColor)] = c.Border.ToDoubles(),
+            [nameof(GuiStyle.DialogHighlightColor)] = c.Primary.ToDoubles(),
+            [nameof(GuiStyle.DialogDefaultTextColor)] = c.Text.ToDoubles(),
+            [nameof(GuiStyle.TitleBarColor)] = c.SurfaceRaised.WithAlpha(0.6f).ToDoubles(),
+            [nameof(GuiStyle.DialogSlotBackColor)] = UixSlotStyles.VanillaSlotBack(theme).ToDoubles(),
+            [nameof(GuiStyle.DialogSlotFrontColor)] = UixSlotStyles.VanillaSlotFront(theme).ToDoubles(),
+            [nameof(GuiStyle.ActiveSlotColor)] = UixSlotStyles.VanillaActiveSlot(theme).ToDoubles(),
+            [nameof(GuiStyle.ButtonBackColor)] = c.Secondary.ToDoubles(),
+            [nameof(GuiStyle.ButtonTextColor)] = c.Text.ToDoubles(),
+            [nameof(GuiStyle.ActiveButtonTextColor)] = c.FocusRing.ToDoubles(),
+            [nameof(GuiStyle.DisabledTextColor)] = c.TextMuted.WithAlpha(0.6f).ToDoubles(),
+            [nameof(GuiStyle.SuccessTextColor)] = c.Success.ToDoubles(),
+            [nameof(GuiStyle.SuccessTextColorHex)] = c.Success.WithAlpha(1f).ToHex(),
+            [nameof(GuiStyle.ErrorTextColor)] = c.Danger.ToDoubles(),
+            [nameof(GuiStyle.ErrorTextColorHex)] = c.Danger.WithAlpha(1f).ToHex(),
+            [nameof(GuiStyle.WarningTextColor)] = c.Warning.ToDoubles(),
+            [nameof(GuiStyle.LinkTextColor)] = c.FocusRing.ToDoubles(),
+        };
+    }
+
+    /// <param name="MutatedAlpha">The alpha vanilla writes into this field's array in place (<see cref="ListMenuHoverAlpha"/>), or null.</param>
+    private sealed record Field(string Name, Func<object?> Get, Action<object?> Set, double? MutatedAlpha = null);
+
+    /// <summary>The GuiStyle statics the bridge writes (same set as <see cref="GuiStyleSnapshot"/>).</summary>
+    private static readonly Field[] Fields =
+    {
+        new(nameof(GuiStyle.StandardFontName), () => GuiStyle.StandardFontName, v => GuiStyle.StandardFontName = (string)v!),
+        new(nameof(GuiStyle.DecorativeFontName), () => GuiStyle.DecorativeFontName, v => GuiStyle.DecorativeFontName = (string)v!),
+        new(nameof(GuiStyle.DialogBGRadius), () => GuiStyle.DialogBGRadius, v => GuiStyle.DialogBGRadius = (double)v!),
+        new(nameof(GuiStyle.ElementBGRadius), () => GuiStyle.ElementBGRadius, v => GuiStyle.ElementBGRadius = (double)v!),
+        new(nameof(GuiStyle.DialogStrongBgColor), () => GuiStyle.DialogStrongBgColor, v => GuiStyle.DialogStrongBgColor = (double[])v!),
+        new(nameof(GuiStyle.DialogDefaultBgColor), () => GuiStyle.DialogDefaultBgColor, v => GuiStyle.DialogDefaultBgColor = (double[])v!),
+        new(nameof(GuiStyle.DialogLightBgColor), () => GuiStyle.DialogLightBgColor, v => GuiStyle.DialogLightBgColor = (double[])v!),
+        new(nameof(GuiStyle.DialogBorderColor), () => GuiStyle.DialogBorderColor, v => GuiStyle.DialogBorderColor = (double[])v!),
+        new(nameof(GuiStyle.DialogHighlightColor), () => GuiStyle.DialogHighlightColor, v => GuiStyle.DialogHighlightColor = (double[])v!,
+            ListMenuHoverAlpha),
+        new(nameof(GuiStyle.DialogDefaultTextColor), () => GuiStyle.DialogDefaultTextColor, v => GuiStyle.DialogDefaultTextColor = (double[])v!),
+        new(nameof(GuiStyle.TitleBarColor), () => GuiStyle.TitleBarColor, v => GuiStyle.TitleBarColor = (double[])v!),
+        new(nameof(GuiStyle.DialogSlotBackColor), () => GuiStyle.DialogSlotBackColor, v => GuiStyle.DialogSlotBackColor = (double[])v!),
+        new(nameof(GuiStyle.DialogSlotFrontColor), () => GuiStyle.DialogSlotFrontColor, v => GuiStyle.DialogSlotFrontColor = (double[])v!),
+        new(nameof(GuiStyle.ActiveSlotColor), () => GuiStyle.ActiveSlotColor, v => GuiStyle.ActiveSlotColor = (double[])v!),
+        new(nameof(GuiStyle.ButtonBackColor), () => GuiStyle.ButtonBackColor, v => GuiStyle.ButtonBackColor = (double[])v!),
+        new(nameof(GuiStyle.ButtonTextColor), () => GuiStyle.ButtonTextColor, v => GuiStyle.ButtonTextColor = (double[])v!),
+        new(nameof(GuiStyle.ActiveButtonTextColor), () => GuiStyle.ActiveButtonTextColor, v => GuiStyle.ActiveButtonTextColor = (double[])v!),
+        new(nameof(GuiStyle.DisabledTextColor), () => GuiStyle.DisabledTextColor, v => GuiStyle.DisabledTextColor = (double[])v!),
+        new(nameof(GuiStyle.SuccessTextColor), () => GuiStyle.SuccessTextColor, v => GuiStyle.SuccessTextColor = (double[])v!),
+        new(nameof(GuiStyle.SuccessTextColorHex), () => GuiStyle.SuccessTextColorHex, v => GuiStyle.SuccessTextColorHex = (string)v!),
+        new(nameof(GuiStyle.ErrorTextColor), () => GuiStyle.ErrorTextColor, v => GuiStyle.ErrorTextColor = (double[])v!),
+        new(nameof(GuiStyle.ErrorTextColorHex), () => GuiStyle.ErrorTextColorHex, v => GuiStyle.ErrorTextColorHex = (string)v!),
+        new(nameof(GuiStyle.WarningTextColor), () => GuiStyle.WarningTextColor, v => GuiStyle.WarningTextColor = (double[])v!),
+        new(nameof(GuiStyle.LinkTextColor), () => GuiStyle.LinkTextColor, v => GuiStyle.LinkTextColor = (double[])v!),
+    };
 }
 
 /// <summary>A copy of the GuiStyle fields that <see cref="UixGuiStyleBridge"/> overwrites.</summary>

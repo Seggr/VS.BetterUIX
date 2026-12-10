@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -471,7 +472,94 @@ public sealed record UixVanillaUiConfig
     /// </summary>
     public IReadOnlyList<string> HotbarIncompatibleMods { get; init; } = DefaultHotbarIncompatibleMods;
 
+    /// <summary>
+    /// Yield mode per feature (<see cref="UixCompatFeatures"/> ids, case-insensitive): <see cref="UixCompatMode.Auto"/> (default for
+    /// every feature not listed) applies BetterUIX but yields to vanilla + the other mod when another mod changes the same target,
+    /// <see cref="UixCompatMode.Force"/> always applies, <see cref="UixCompatMode.Off"/> never applies. A mode set for a switch key also
+    /// covers its sub-features (<see cref="UixCompatFeatures.ConfigKeyOf"/>). A switch set to false is always Off. Compared by content.
+    /// </summary>
+    public IReadOnlyDictionary<string, UixCompatMode> CompatModes { get; init; } = EmptyModes;
+
+    /// <summary>
+    /// Harmony ids (trimmed, case-insensitive, no duplicates) whose patches never make a feature yield (e.g. a mod known to coexist).
+    /// Compared by content.
+    /// </summary>
+    public IReadOnlyList<string> CompatIgnoreOwners { get; init; } = Array.Empty<string>();
+
+    /// <summary>
+    /// Per feature (<see cref="UixCompatFeatures"/> ids): mod ids that make the feature yield while any of them is enabled (in Auto
+    /// mode; Force ignores them). Default <see cref="UixCompatFeatures.DefaultIncompatibleMods"/>. The hotbar's list is
+    /// <see cref="HotbarIncompatibleMods"/> (an entry here for <c>ReplaceHotbar</c> is added to it). Compared by content.
+    /// </summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> IncompatibleMods { get; init; } = UixCompatFeatures.DefaultIncompatibleMods;
+
+    private static readonly IReadOnlyDictionary<string, UixCompatMode> EmptyModes =
+        new System.Collections.ObjectModel.ReadOnlyDictionary<string, UixCompatMode>(
+            new Dictionary<string, UixCompatMode>(StringComparer.OrdinalIgnoreCase));
+
     public static UixVanillaUiConfig Default { get; } = new();
+
+    /// <summary>
+    /// The effective mode of <paramref name="feature"/>: <see cref="UixCompatMode.Off"/> when <paramref name="enabled"/> (its switch) is
+    /// false, else its <see cref="CompatModes"/> entry, else the entry of its switch key, else <see cref="UixCompatMode.Auto"/>.
+    /// </summary>
+    public UixCompatMode CompatModeOf(string feature, bool enabled)
+    {
+        if (!enabled)
+        {
+            return UixCompatMode.Off;
+        }
+        IReadOnlyDictionary<string, UixCompatMode> modes = CompatModes ?? EmptyModes;
+        if (FindMode(modes, feature) is { } own)
+        {
+            return own;
+        }
+        if (UixCompatFeatures.ConfigKeyOf(feature) is { } key && !string.Equals(key, feature, StringComparison.OrdinalIgnoreCase)
+            && FindMode(modes, key) is { } inherited)
+        {
+            return inherited;
+        }
+        return UixCompatMode.Auto;
+    }
+
+    /// <summary>The incompatible mod ids of <paramref name="feature"/> (for the hotbar: <see cref="HotbarIncompatibleMods"/> first).</summary>
+    public IReadOnlyList<string> IncompatibleModsOf(string feature)
+    {
+        var ids = new List<string>();
+        if (string.Equals(feature, UixCompatFeatures.ReplaceHotbar, StringComparison.OrdinalIgnoreCase) && HotbarIncompatibleMods is not null)
+        {
+            ids.AddRange(HotbarIncompatibleMods);
+        }
+        if (IncompatibleMods is not null)
+        {
+            foreach (KeyValuePair<string, IReadOnlyList<string>> pair in IncompatibleMods)
+            {
+                if (string.Equals(pair.Key, feature, StringComparison.OrdinalIgnoreCase) && pair.Value is not null)
+                {
+                    foreach (string id in pair.Value)
+                    {
+                        if (!ids.Contains(id, StringComparer.OrdinalIgnoreCase))
+                        {
+                            ids.Add(id);
+                        }
+                    }
+                }
+            }
+        }
+        return ids;
+    }
+
+    private static UixCompatMode? FindMode(IReadOnlyDictionary<string, UixCompatMode> modes, string key)
+    {
+        foreach (KeyValuePair<string, UixCompatMode> pair in modes)
+        {
+            if (string.Equals(pair.Key, key, StringComparison.OrdinalIgnoreCase))
+            {
+                return pair.Value;
+            }
+        }
+        return null;
+    }
 
     public bool Equals(UixVanillaUiConfig? other)
     {
@@ -554,7 +642,10 @@ public sealed record UixVanillaUiConfig
             && MainMenuBackgroundMotion == other.MainMenuBackgroundMotion
             && MainMenuBackgroundParticles == other.MainMenuBackgroundParticles
             && string.Equals(MainMenuBackgroundFile, other.MainMenuBackgroundFile, StringComparison.Ordinal)
-            && SameList(HotbarIncompatibleMods, other.HotbarIncompatibleMods);
+            && SameList(HotbarIncompatibleMods, other.HotbarIncompatibleMods)
+            && SameModes(CompatModes, other.CompatModes)
+            && SameList(CompatIgnoreOwners, other.CompatIgnoreOwners)
+            && SameModMap(IncompatibleMods, other.IncompatibleMods);
     }
 
     public override int GetHashCode()
@@ -638,7 +729,59 @@ public sealed record UixVanillaUiConfig
                 hash.Add(id, StringComparer.Ordinal);
             }
         }
+        hash.Add(CompatModes?.Count ?? 0);
+        hash.Add(CompatIgnoreOwners?.Count ?? 0);
+        hash.Add(IncompatibleMods?.Count ?? 0);
         return hash.ToHashCode();
+    }
+
+    private static bool SameModes(IReadOnlyDictionary<string, UixCompatMode>? a, IReadOnlyDictionary<string, UixCompatMode>? b)
+    {
+        if (ReferenceEquals(a, b))
+        {
+            return true;
+        }
+        if (a is null || b is null || a.Count != b.Count)
+        {
+            return false;
+        }
+        foreach (KeyValuePair<string, UixCompatMode> pair in a)
+        {
+            if (FindMode(b, pair.Key) != pair.Value)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static bool SameModMap(IReadOnlyDictionary<string, IReadOnlyList<string>>? a, IReadOnlyDictionary<string, IReadOnlyList<string>>? b)
+    {
+        if (ReferenceEquals(a, b))
+        {
+            return true;
+        }
+        if (a is null || b is null || a.Count != b.Count)
+        {
+            return false;
+        }
+        foreach (KeyValuePair<string, IReadOnlyList<string>> pair in a)
+        {
+            IReadOnlyList<string>? other = null;
+            foreach (KeyValuePair<string, IReadOnlyList<string>> candidate in b)
+            {
+                if (string.Equals(candidate.Key, pair.Key, StringComparison.OrdinalIgnoreCase))
+                {
+                    other = candidate.Value;
+                    break;
+                }
+            }
+            if (other is null || !SameList(pair.Value, other))
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static bool SameList(IReadOnlyList<string>? a, IReadOnlyList<string>? b)
@@ -698,6 +841,12 @@ public sealed record UixVanillaUiConfigResult(UixVanillaUiConfig Config, bool Ne
     /// Independent of the other flags; the host rewrites the file when any flag is set.
     /// </summary>
     public bool MissingMainMenuBackgroundKeys { get; init; }
+
+    /// <summary>
+    /// True when the file parsed but lacks some <see cref="UixVanillaUiConfigJson.CompatKeys"/> (written before yield mode existed).
+    /// Independent of the other flags; the host rewrites the file when any flag is set.
+    /// </summary>
+    public bool MissingCompatKeys { get; init; }
 }
 
 /// <summary>
@@ -785,6 +934,15 @@ public static class UixVanillaUiConfigJson
     /// <summary>Optional list setting (not in <see cref="Keys"/>; missing does not request a rewrite).</summary>
     public const string HotbarIncompatibleModsKey = nameof(UixVanillaUiConfig.HotbarIncompatibleMods);
 
+    /// <summary>Yield mode per feature: an object of feature id to "Auto" / "Force" / "Off" (<see cref="CompatKeys"/>).</summary>
+    public const string CompatModesKey = nameof(UixVanillaUiConfig.CompatModes);
+
+    /// <summary>Harmony ids whose patches never make a feature yield: a list of strings (<see cref="CompatKeys"/>).</summary>
+    public const string CompatIgnoreOwnersKey = nameof(UixVanillaUiConfig.CompatIgnoreOwners);
+
+    /// <summary>Per-feature incompatible mods: an object of feature id to a list of mod ids (<see cref="CompatKeys"/>).</summary>
+    public const string IncompatibleModsKey = nameof(UixVanillaUiConfig.IncompatibleMods);
+
     /// <summary>The known switch keys, in file order.</summary>
     public static IReadOnlyList<string> Keys { get; } = new[]
     {
@@ -846,6 +1004,15 @@ public static class UixVanillaUiConfigJson
         AnimatedMainMenuBackgroundKey, MainMenuBackgroundMotionKey, MainMenuBackgroundParticlesKey,
     };
 
+    /// <summary>
+    /// The yield-mode settings (not switches), written last, after <see cref="MainMenuBackgroundFileKey"/>. A missing one sets
+    /// <see cref="UixVanillaUiConfigResult.MissingCompatKeys"/> only.
+    /// </summary>
+    public static IReadOnlyList<string> CompatKeys { get; } = new[]
+    {
+        CompatModesKey, CompatIgnoreOwnersKey, IncompatibleModsKey,
+    };
+
     private static readonly JsonDocumentOptions DocumentOptions = new()
     {
         CommentHandling = JsonCommentHandling.Skip,
@@ -891,6 +1058,7 @@ public static class UixVanillaUiConfigJson
             bool missingHud = false;
             bool missingModApi = false;
             bool missingBackground = false;
+            bool missingCompat = false;
 
             bool Find(string key, out JsonElement value)
             {
@@ -1062,6 +1230,136 @@ public static class UixVanillaUiConfigJson
                 return ids.AsReadOnly();
             }
 
+            IReadOnlyDictionary<string, UixCompatMode> ReadModes(string key)
+            {
+                var modes = new Dictionary<string, UixCompatMode>(StringComparer.OrdinalIgnoreCase);
+                if (!Find(key, out JsonElement node))
+                {
+                    missingCompat = true;
+                    return Freeze(modes);
+                }
+                if (node.ValueKind == JsonValueKind.Null)
+                {
+                    return Freeze(modes);
+                }
+                if (node.ValueKind != JsonValueKind.Object)
+                {
+                    warnings.Add($"\"{key}\" must be an object of feature names to \"Auto\", \"Force\" or \"Off\"; every feature uses Auto.");
+                    return Freeze(modes);
+                }
+                foreach (JsonProperty property in node.EnumerateObject())
+                {
+                    string? feature = UixCompatFeatures.CanonicalModeKey(property.Name);
+                    if (feature is null)
+                    {
+                        warnings.Add($"\"{key}\": unknown feature \"{property.Name}\" is ignored (known: {string.Join(", ", UixCompatFeatures.All)}).");
+                        continue;
+                    }
+                    if (property.Value.ValueKind != JsonValueKind.String
+                        || !UixCompatClassifier.TryParseMode(property.Value.GetString(), out UixCompatMode mode))
+                    {
+                        warnings.Add($"\"{key}\": \"{property.Name}\" must be \"Auto\", \"Force\" or \"Off\"; using Auto.");
+                        continue;
+                    }
+                    if (!modes.TryAdd(feature, mode))
+                    {
+                        warnings.Add($"\"{key}\": \"{property.Name}\" is given more than once; using the first value.");
+                    }
+                }
+                return Freeze(modes);
+            }
+
+            IReadOnlyList<string> ReadOwners(string key)
+            {
+                if (!Find(key, out JsonElement node))
+                {
+                    missingCompat = true;
+                    return Array.Empty<string>();
+                }
+                if (node.ValueKind == JsonValueKind.Null)
+                {
+                    return Array.Empty<string>();
+                }
+                if (node.ValueKind != JsonValueKind.Array)
+                {
+                    warnings.Add($"\"{key}\" must be a list of Harmony ids; none are ignored.");
+                    return Array.Empty<string>();
+                }
+                var owners = new List<string>();
+                bool invalid = false;
+                foreach (JsonElement item in node.EnumerateArray())
+                {
+                    string? owner = item.ValueKind == JsonValueKind.String ? SanitizeOwner(item.GetString()) : null;
+                    if (owner is null)
+                    {
+                        invalid = true;
+                        continue;
+                    }
+                    if (!owners.Contains(owner, StringComparer.OrdinalIgnoreCase))
+                    {
+                        owners.Add(owner);
+                    }
+                }
+                if (invalid)
+                {
+                    warnings.Add($"\"{key}\" contains entries that are not Harmony ids; they are ignored.");
+                }
+                return owners.AsReadOnly();
+            }
+
+            IReadOnlyDictionary<string, IReadOnlyList<string>> ReadIncompatible(string key, IReadOnlyDictionary<string, IReadOnlyList<string>> fallback)
+            {
+                if (!Find(key, out JsonElement node))
+                {
+                    missingCompat = true;
+                    return fallback;
+                }
+                if (node.ValueKind != JsonValueKind.Object)
+                {
+                    warnings.Add($"\"{key}\" must be an object of feature names to lists of mod ids; using the default.");
+                    return fallback;
+                }
+                var map = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
+                foreach (JsonProperty property in node.EnumerateObject())
+                {
+                    string? feature = UixCompatFeatures.Canonical(property.Name);
+                    if (feature is null)
+                    {
+                        warnings.Add($"\"{key}\": unknown feature \"{property.Name}\" is ignored (known: {string.Join(", ", UixCompatFeatures.All)}).");
+                        continue;
+                    }
+                    if (property.Value.ValueKind != JsonValueKind.Array)
+                    {
+                        warnings.Add($"\"{key}\": \"{property.Name}\" must be a list of mod ids; it is ignored.");
+                        continue;
+                    }
+                    var ids = new List<string>();
+                    bool invalid = false;
+                    foreach (JsonElement item in property.Value.EnumerateArray())
+                    {
+                        string? id = item.ValueKind == JsonValueKind.String ? SanitizeModId(item.GetString()) : null;
+                        if (id is null)
+                        {
+                            invalid = true;
+                            continue;
+                        }
+                        if (!ids.Contains(id))
+                        {
+                            ids.Add(id);
+                        }
+                    }
+                    if (invalid)
+                    {
+                        warnings.Add($"\"{key}\": \"{property.Name}\" contains entries that are not mod ids; they are ignored.");
+                    }
+                    if (!map.TryAdd(feature, ids.AsReadOnly()))
+                    {
+                        warnings.Add($"\"{key}\": \"{property.Name}\" is given more than once; using the first value.");
+                    }
+                }
+                return new System.Collections.ObjectModel.ReadOnlyDictionary<string, IReadOnlyList<string>>(map);
+            }
+
             var config = new UixVanillaUiConfig
             {
                 ReplaceContainerDialog = Read(ReplaceContainerDialogKey, defaults.ReplaceContainerDialog),
@@ -1136,6 +1434,9 @@ public static class UixVanillaUiConfigJson
                 MainMenuBackgroundMotion = ReadBackground(MainMenuBackgroundMotionKey, defaults.MainMenuBackgroundMotion),
                 MainMenuBackgroundParticles = ReadBackground(MainMenuBackgroundParticlesKey, defaults.MainMenuBackgroundParticles),
                 MainMenuBackgroundFile = ReadBackgroundFile(MainMenuBackgroundFileKey, defaults.MainMenuBackgroundFile),
+                CompatModes = ReadModes(CompatModesKey),
+                CompatIgnoreOwners = ReadOwners(CompatIgnoreOwnersKey),
+                IncompatibleMods = ReadIncompatible(IncompatibleModsKey, defaults.IncompatibleMods),
             };
 
             foreach (JsonProperty property in obj.EnumerateObject())
@@ -1150,6 +1451,7 @@ public static class UixVanillaUiConfigJson
                 MissingHudKeys = missingHud,
                 MissingModApiKeys = missingModApi,
                 MissingMainMenuBackgroundKeys = missingBackground,
+                MissingCompatKeys = missingCompat,
             };
         }
     }
@@ -1167,6 +1469,41 @@ public static class UixVanillaUiConfigJson
             {
                 mods.Add(clean);
             }
+        }
+        var modes = new JsonObject();
+        foreach (KeyValuePair<string, UixCompatMode> pair in config.CompatModes ?? new Dictionary<string, UixCompatMode>())
+        {
+            if (UixCompatFeatures.CanonicalModeKey(pair.Key) is { } feature && !modes.ContainsKey(feature))
+            {
+                modes[feature] = pair.Value.ToString();
+            }
+        }
+        var owners = new JsonArray();
+        var seenOwners = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string owner in config.CompatIgnoreOwners ?? Array.Empty<string>())
+        {
+            if (SanitizeOwner(owner) is { } clean && seenOwners.Add(clean))
+            {
+                owners.Add(clean);
+            }
+        }
+        var incompatible = new JsonObject();
+        foreach (KeyValuePair<string, IReadOnlyList<string>> pair in config.IncompatibleMods ?? UixCompatFeatures.DefaultIncompatibleMods)
+        {
+            if (UixCompatFeatures.Canonical(pair.Key) is not { } feature || incompatible.ContainsKey(feature))
+            {
+                continue;
+            }
+            var ids = new JsonArray();
+            var seenIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string id in pair.Value ?? Array.Empty<string>())
+            {
+                if (SanitizeModId(id) is { } clean && seenIds.Add(clean))
+                {
+                    ids.Add(clean);
+                }
+            }
+            incompatible[feature] = ids;
         }
         var obj = new JsonObject
         {
@@ -1242,6 +1579,9 @@ public static class UixVanillaUiConfigJson
             [MainMenuBackgroundMotionKey] = config.MainMenuBackgroundMotion,
             [MainMenuBackgroundParticlesKey] = config.MainMenuBackgroundParticles,
             [MainMenuBackgroundFileKey] = UixMainMenuBackground.SanitizeFileName(config.MainMenuBackgroundFile) ?? "",
+            [CompatModesKey] = modes,
+            [CompatIgnoreOwnersKey] = owners,
+            [IncompatibleModsKey] = incompatible,
         };
         return obj.ToJsonString(WriteOptions);
     }
@@ -1288,9 +1628,22 @@ public static class UixVanillaUiConfigJson
                 return true;
             }
         }
+        foreach (string known in CompatKeys)
+        {
+            if (string.Equals(known, key, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
         return string.Equals(HotbarIncompatibleModsKey, key, StringComparison.OrdinalIgnoreCase)
             || string.Equals(MainMenuBackgroundFileKey, key, StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>A Harmony id trimmed (case kept); null when blank.</summary>
+    public static string? SanitizeOwner(string? owner) => string.IsNullOrWhiteSpace(owner) ? null : owner.Trim();
+
+    private static IReadOnlyDictionary<string, UixCompatMode> Freeze(Dictionary<string, UixCompatMode> modes)
+        => new System.Collections.ObjectModel.ReadOnlyDictionary<string, UixCompatMode>(modes);
 
     /// <summary>A mod id trimmed and lower-cased; null when blank.</summary>
     public static string? SanitizeModId(string? id)

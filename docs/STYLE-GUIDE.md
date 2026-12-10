@@ -1074,7 +1074,7 @@ Hover fill), `picker.cell`, `drawer.toggle`.
 
 | File | Owner | Content |
 |---|---|---|
-| `betteruix-vanilla.json` | `UixVanillaUiConfig` + `UixVanillaUiConfigJson` (Controls), loader `BetterUIX/Vanilla/VanillaUiConfig.cs` | Keys below, default true except `MainMenuBackgroundMotion` / `MainMenuBackgroundParticles` (false) and `MainMenuBackgroundFile` (string, `""`) |
+| `betteruix-vanilla.json` | `UixVanillaUiConfig` + `UixVanillaUiConfigJson` (Controls), loader `BetterUIX/Vanilla/VanillaUiConfig.cs` | Keys below, default true except `MainMenuBackgroundMotion` / `MainMenuBackgroundParticles` (false) and `MainMenuBackgroundFile` (string, `""`); yield-mode objects / lists `CompatModes`, `CompatIgnoreOwners`, `IncompatibleMods` |
 | `betteruix-theme.json` | `BetterUIX/ThemeConfig.cs` | `preset` + token overrides |
 | `betteruix-dialogsizes.json` | `BetterUIX/Vanilla/DialogSizeStore.cs` | Remembered window sizes |
 | `betteruix-mainmenu.json` | `UixMainMenuPrefs`, `UixGreetingDismissal`; store `MainMenuPrefsStore` | `dismissedGreetingHash`: SHA-256 of the greeting text the player closed (shown again when the text changes) |
@@ -1133,7 +1133,8 @@ checks stay as guards.
   `HideVanillaFocusOverlay`, `RestyleBlockInfoHud`, `RestyleTutorialHud`, `RestyleBossBarLabel`, `RestyleDevToolDialogs`,
   `RestyleTextButtons`, `RestyleSliders`, `RestyleDropDowns`, `RestyleToggleButtons`, `RestyleTextInputs`), `HudKeys`,
   `ModApiKeys`, `HotbarIncompatibleMods`, then `MainMenuBackgroundKeys` (`AnimatedMainMenuBackground`,
-  `MainMenuBackgroundMotion`, `MainMenuBackgroundParticles`) and the string `MainMenuBackgroundFile` (`UixVanillaUiConfigJson`).
+  `MainMenuBackgroundMotion`, `MainMenuBackgroundParticles`), the string `MainMenuBackgroundFile`, then `CompatKeys`
+  (`CompatModes`, `CompatIgnoreOwners`, `IncompatibleMods`) (`UixVanillaUiConfigJson`).
 - When keys apply: like every key, the file is read when a host starts: the in-game host at client session start (a change applies
   on the next world join) and the main-menu host when it activates (once per game run: a change applies after a game restart).
   There is no live re-read; `HideVanillaFocusOverlay` follows the same rule.
@@ -1156,6 +1157,25 @@ checks stay as guards.
   then vanilla's background; paths are rejected with a warning). A missing key
   of the group sets `MissingMainMenuBackgroundKeys` and the host rewrites the file. Motion and particles never change
   vanilla's own background.
+- **Yield mode** (`CompatKeys`, written last, after `MainMenuBackgroundFile`; a missing one sets `MissingCompatKeys` and the
+  host rewrites the file): BetterUIX applies its UI changes but, per feature, forfeits to vanilla + the other mod when another
+  mod changes the same target. Feature ids: `UixCompatFeatures` (Controls; mostly the switch key, sub-features
+  `ReplaceCreatureContents`, `ReplaceQuernDialog` / `ReplaceBarrelDialog` / `ReplaceFirepitDialog` (switch
+  `ReplaceMachineDialogs`), `RestyleInteractionHelp` (switch `RestyleKeyHints`), and `GuiStyleBridge`).
+  `CompatModes` (object, feature id -> `"Auto"` | `"Force"` | `"Off"`; default `{}` = Auto everywhere; a mode for a switch
+  key covers its sub-features; a switch set to false is always Off), `CompatIgnoreOwners` (list of Harmony ids whose patches
+  never cause a yield; default `[]`), `IncompatibleMods` (object, feature id -> mod ids that make the feature yield while
+  enabled, Auto only; default `UixCompatFeatures.DefaultIncompatibleMods`: `fancyhud` for `RestyleBlockInfoHud` /
+  `RestyleInteractionHelp`, `betterhandbook` for `ReplaceHandbookDialog`, `betterdialogue` for `ReplaceNpcDialogue`,
+  `playerinventorylib` for `ReplaceInventoryDialog` / `ReplaceCharacterDialog`, `esconfiggui` for `RestyleSlotTints` /
+  `RestyleItemTooltips` / `RestyleDialogBackgrounds`; the hotbar keeps `HotbarIncompatibleMods`, an `IncompatibleMods`
+  entry for `ReplaceHotbar` is added to it). Rules (`UixCompatClassifier`): a foreign prefix or transpiler on a feature's
+  target = yield; a foreign postfix on a compose method BetterUIX replaces = yield; postfixes on render / other targets and
+  finalizers coexist. Host side: `VanillaCompat` (`VanillaUiHost.ShouldYield` / `ShouldYieldOnOpen`); dialog features are
+  re-evaluated per open, render-path features once (re-evaluated at world join, `LevelFinalize`). Skip-original prefixes
+  run `Priority.Last` and honour `__runOriginal`; transpilers stay in place and gate at runtime. The GuiStyle bridge writes
+  field by field (`UixGuiStyleWriter`): a field another mod changed since startup / our last write is left to it.
+  Report: one `Compat report` log line per feature at world join and the `.uixcompat` chat command.
 
 ### 13.4 Tools
 

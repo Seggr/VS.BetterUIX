@@ -22,7 +22,8 @@ namespace BetterUIX.Vanilla;
 /// <see cref="UixTextEditor"/> (inside a <see cref="UixTextInput"/> chrome), <c>numberinput-n</c> = <see cref="UixNumberEditor"/>,
 /// <c>dropdown-n</c> = <see cref="UixDropDown"/>, <c>togglebuttons-n-i</c> = <see cref="UixToggleButton"/>, <c>tooltip-&lt;code&gt;</c> = vanilla
 /// <see cref="GuiElementHoverText"/> in the theme font. Values come from the dialog's <c>OnGet</c> and changes go to its <c>OnSet</c> exactly as
-/// vanilla's handlers do. Exceptions propagate to <see cref="JsonDialogPatch"/> (vanilla's compose then runs).
+/// vanilla's handlers do. Exceptions propagate to <see cref="JsonDialogPatch"/> (vanilla's compose then runs). Labels and texts are dynamic
+/// texts (interactive), never static texts: the card is drawn per frame over the composer's static texture and would hide them.
 /// </summary>
 internal static class UixJsonDialogs
 {
@@ -67,7 +68,7 @@ internal static class UixJsonDialogs
     }
 
     /// <summary>The measured layout of a dialog (elements in vanilla's order, paired with their geometry).</summary>
-    internal sealed record JsonDialogPlan(UixJsonDialogGeometry Geometry, IReadOnlyList<DialogElement> Elements, float SizeMultiplier);
+    internal sealed record JsonDialogPlan(UixJsonDialogGeometry Geometry, IReadOnlyList<DialogElement> Elements, float SizeMultiplier, float LabelLineHeight);
 
     /// <summary>Measures the labels in the theme font and lays the dialog out like vanilla.</summary>
     public static JsonDialogPlan Plan(JsonDialogSettings settings, UixTheme theme)
@@ -89,7 +90,7 @@ internal static class UixJsonDialogs
             }
             rows.Add(new UixJsonRowSpec(row.TopPadding, row.BottomPadding, specs));
         }
-        return new JsonDialogPlan(UixJsonDialogLayout.Compute(rows, m, settings.Padding, lineHeight), elements, m);
+        return new JsonDialogPlan(UixJsonDialogLayout.Compute(rows, m, settings.Padding, lineHeight), elements, m, lineHeight);
     }
 
     private static UixJsonElementKind KindOf(DialogElement e) => e.Type switch
@@ -119,17 +120,19 @@ internal static class UixJsonDialogs
         composer.AddUixCard(o.Bounds(new UixRect(0f, 0f, g.CardWidth, g.CardHeight)), elevation: 4f, key: o.Key(CardKey));
         for (int i = 0; i < plan.Elements.Count; i++)
         {
-            AddElement(composer, capi, settings, plan.Elements[i], g.Elements[i], m, o, theme);
+            AddElement(composer, capi, settings, plan.Elements[i], g.Elements[i], m, plan.LabelLineHeight, o, theme);
         }
     }
 
     private static void AddElement(GuiComposer composer, ICoreClientAPI capi, JsonDialogSettings settings, DialogElement e, UixJsonElementGeometry geo,
-        float m, ToolDialogOrigin o, UixTheme theme)
+        float m, float labelLineHeight, ToolDialogOrigin o, UixTheme theme)
     {
         int n = geo.Key;
         if (e.Label is not null)
         {
-            composer.AddStaticText(Lang.Get(e.Label), LabelFont(theme, m), o.Bounds(geo.Label), o.Key(LabelKeyPrefix + n));
+            // Dynamic (interactive) text: a static text would sit in the static texture under the per-frame card (invisible).
+            composer.AddDynamicText(Lang.Get(e.Label), LabelFont(theme, m), o.Bounds(UixJsonDialogLayout.LabelTextRect(geo.Label, labelLineHeight, m)),
+                o.Key(LabelKeyPrefix + n));
             if (e.Tooltip is not null)
             {
                 AddTooltip(composer, Lang.Get(e.Tooltip), o.Bounds(geo.LabelHover), o.Key("tooltip-" + e.Code), theme, m);
@@ -198,8 +201,14 @@ internal static class UixJsonDialogs
                 }
                 break;
             case EnumDialogElementType.Text:
-                composer.AddStaticText(Lang.Get(e.Text), UixFonts.Create(theme.Typography, e.FontSize, UixFontWeight.Medium, theme.Colors.Text), control,
-                    o.Key(TextKeyPrefix + n));
+                if (geo.Control.Width > 0f)
+                {
+                    CairoFont textFont = UixFonts.Create(theme.Typography, e.FontSize, UixFontWeight.Medium, theme.Colors.Text);
+                    float textLine = (float)(textFont.GetFontExtents().Height / UixPixel.SafeScale(RuntimeEnv.GUIScale));
+                    // Dynamic (interactive) text like the labels; it clips to its bounds, so at least one line tall.
+                    composer.AddDynamicText(Lang.Get(e.Text), textFont,
+                        o.Bounds(geo.Control with { Height = Math.Max(geo.Control.Height, textLine) }), o.Key(TextKeyPrefix + n));
+                }
                 break;
             case EnumDialogElementType.Select:
             case EnumDialogElementType.DynamicSelect:

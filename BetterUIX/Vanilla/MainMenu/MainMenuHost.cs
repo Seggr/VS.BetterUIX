@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Theme;
 using BetterUIX.Controls.Vanilla;
 using BetterUIX.Vanilla.MainMenu.ConfirmScreen;
@@ -197,18 +198,11 @@ internal static class MainMenuHost
         }
     }
 
-    /// <summary>English fallback for a BetterUIX lang key: mod translations load with the first world, the menu can come before it.</summary>
-    public static string Text(string key, string fallback)
-    {
-        try
-        {
-            return Lang.HasTranslation(key, findWildcarded: false, logErrors: false) ? Lang.Get(key) : fallback;
-        }
-        catch (Exception)
-        {
-            return fallback;
-        }
-    }
+    /// <summary>
+    /// English fallback for a BetterUIX lang key: mod translations load with the first world, the menu can come before it. Unformatted
+    /// (<see cref="UixLang"/>): a template keeps its placeholders for the caller's <c>string.Format</c>.
+    /// </summary>
+    public static string Text(string key, string fallback) => UixLang.Template(key, fallback);
 
     /// <summary>Remembers the game's screen manager (seen by the patches) so <see cref="Recompose"/> can reach the live menu.</summary>
     public static void Remember(ScreenManager? manager)

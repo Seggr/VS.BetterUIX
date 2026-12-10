@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using BetterUIX.Api;
 using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
@@ -67,10 +68,12 @@ public sealed class BetterUixModSystem : ModSystem
             logger.Warning("[BetterUIX] SDF shape shader is not ready; shapes will use the flat fallback.");
         }
 
+        // Read before the GuiStyle write: its yield mode (CompatModes "GuiStyleBridge") lives in the vanilla UI config.
+        UixVanillaUiConfig vanillaConfig = VanillaUiConfig.Load(logger);
+        themeHost.GuiStyleMode = vanillaConfig.CompatModeOf(UixCompatFeatures.GuiStyleBridge, true);
         themeHost.ApplyToGuiStyle();
 
         // Vanilla UI replacement (Harmony, id "betteruix.vanilla"): a failure leaves the vanilla UI in place.
-        UixVanillaUiConfig vanillaConfig = VanillaUiConfig.Load(logger);
         try
         {
             vanillaUi = VanillaUiHost.Start(api, logger, vanillaConfig);
@@ -89,6 +92,7 @@ public sealed class BetterUixModSystem : ModSystem
         api.Input.SetHotKeyHandler(ShowcaseHotkey, _ => ToggleShowcase());
 
         RegisterThemeCommand(api);
+        RegisterCompatCommand(api);
 
         // Modder API (BetterUIX.Api): typed facade + event bus listeners (betteruix:toast, ...). A failure only disables the API.
         try
@@ -145,6 +149,27 @@ public sealed class BetterUixModSystem : ModSystem
                     }
                 }, "betteruix-command-theme");
                 return TextCommandResult.Success(Lang.Get("betteruix:command-uixtheme-done", preset.Label));
+            });
+    }
+
+    /// <summary>
+    /// <c>.uixcompat</c> prints the yield-mode report: one line per feature (applied / yielded to &lt;owner&gt;: reason / no-op /
+    /// disabled), re-evaluated now, plus the GuiStyle fields left to other mods.
+    /// </summary>
+    private static void RegisterCompatCommand(ICoreClientAPI api)
+    {
+        api.ChatCommands.Create("uixcompat")
+            .WithDescription(Lang.Get("betteruix:command-uixcompat-desc"))
+            .HandleWith(_ =>
+            {
+                if (VanillaUiHost.Current is not { } host)
+                {
+                    return TextCommandResult.Error(Lang.Get("betteruix:command-uixcompat-none"));
+                }
+                // Chat renders VTML: escape the title and every report line (a literal '<' would swallow the rest), one line each.
+                var lines = new List<string> { Lang.Get("betteruix:command-uixcompat-title") };
+                lines.AddRange(host.CompatReport(reevaluate: true));
+                return TextCommandResult.Success(UixVtml.EscapeLines(lines));
             });
     }
 

@@ -177,8 +177,8 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
 
     private static string L(string key, params object[] args) => Lang.Get(key, args);
 
-    private static string LangOr(string key, string fallback)
-        => Lang.HasTranslation(key, findWildcarded: false, logErrors: false) ? Lang.Get(key) : fallback;
+    /// <summary>The game's translation of <paramref name="key"/>, unformatted (<see cref="UixLang"/>), or <paramref name="fallback"/>.</summary>
+    private static string LangOr(string key, string fallback) => UixLang.Template(key, fallback);
 
     // ------------------------------------------------------------------ lifecycle
 

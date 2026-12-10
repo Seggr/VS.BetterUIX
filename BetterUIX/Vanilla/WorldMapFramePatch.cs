@@ -52,23 +52,22 @@ internal static class WorldMapFramePatch
             return null;
         }
 
+        VanillaUiHost.AddCompatTargets(UixCompatFeatures.ReplaceWorldMapFrame, UixTargetRole.Other, background, titleBar, inset);
         var patched = new List<MethodBase>();
         try
         {
-            harmony.Patch(background, prefix: new HarmonyMethod(typeof(WorldMapFramePatch), nameof(BackgroundPrefix)));
+            harmony.Patch(background, prefix: VanillaCompat.LastPrefix(typeof(WorldMapFramePatch), nameof(BackgroundPrefix)));
             patched.Add(background);
-            harmony.Patch(titleBar, prefix: new HarmonyMethod(typeof(WorldMapFramePatch), nameof(TitleBarPrefix)));
+            harmony.Patch(titleBar, prefix: VanillaCompat.LastPrefix(typeof(WorldMapFramePatch), nameof(TitleBarPrefix)));
             patched.Add(titleBar);
-            harmony.Patch(inset, prefix: new HarmonyMethod(typeof(WorldMapFramePatch), nameof(InsetPrefix)));
+            harmony.Patch(inset, prefix: VanillaCompat.LastPrefix(typeof(WorldMapFramePatch), nameof(InsetPrefix)));
             patched.Add(inset);
         }
         catch
         {
-            // All or nothing: a half-themed frame would look broken.
-            foreach (MethodBase method in patched)
-            {
-                harmony.Unpatch(method, HarmonyPatchType.All, harmony.Id);
-            }
+            // All or nothing: a half-themed frame would look broken. Only this class's own prefixes: these helpers are shared by every
+            // dialog, and other owners of the id (TODO-0295) keep theirs.
+            VanillaUiPatching.RollBack(harmony, patched, typeof(WorldMapFramePatch));
             throw;
         }
         return patched;
@@ -79,10 +78,16 @@ internal static class WorldMapFramePatch
         => composer is not null
             && UixWorldMapFrameLayout.IsWorldMapDialog(composer.DialogName)
             && UixRuntime.Current is not null
-            && VanillaUiHost.Current is { Config.ReplaceWorldMapFrame: true };
+            && VanillaUiHost.Current is { Config.ReplaceWorldMapFrame: true }
+            && !VanillaUiHost.ShouldYield(UixCompatFeatures.ReplaceWorldMapFrame);
 
-    public static bool BackgroundPrefix(GuiComposer composer, ElementBounds bounds, ref GuiComposer __result)
+    [HarmonyPriority(Priority.Last)]
+    public static bool BackgroundPrefix(GuiComposer composer, ElementBounds bounds, ref GuiComposer __result, bool __runOriginal)
     {
+        if (!__runOriginal)
+        {
+            return false;
+        }
         if (!Applies(composer))
         {
             return true;
@@ -103,9 +108,14 @@ internal static class WorldMapFramePatch
         }
     }
 
+    [HarmonyPriority(Priority.Last)]
     public static bool TitleBarPrefix(GuiComposer composer, string text, Action onClose, CairoFont font, ElementBounds bounds, string key,
-        ref GuiComposer __result)
+        ref GuiComposer __result, bool __runOriginal)
     {
+        if (!__runOriginal)
+        {
+            return false;
+        }
         if (!Applies(composer))
         {
             return true;
@@ -127,8 +137,13 @@ internal static class WorldMapFramePatch
         }
     }
 
-    public static bool InsetPrefix(GuiComposer composer, ElementBounds bounds, ref GuiComposer __result)
+    [HarmonyPriority(Priority.Last)]
+    public static bool InsetPrefix(GuiComposer composer, ElementBounds bounds, ref GuiComposer __result, bool __runOriginal)
     {
+        if (!__runOriginal)
+        {
+            return false;
+        }
         if (!Applies(composer))
         {
             return true;

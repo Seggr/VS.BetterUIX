@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using BetterUIX.Controls.Vanilla;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
@@ -35,7 +36,7 @@ internal static class VanillaUiConfig
                 logger.Warning("[BetterUIX] {0}: {1}", path, warning);
             }
             if (result.NeedsRewrite || result.MissingRestyleKeys || result.MissingHudKeys || result.MissingModApiKeys
-                || result.MissingMainMenuBackgroundKeys)
+                || result.MissingMainMenuBackgroundKeys || result.MissingCompatKeys)
             {
                 Write(path, result.Config);
                 logger.Notification("[BetterUIX] Added missing settings to {0}", path);
@@ -73,6 +74,9 @@ internal static class VanillaUiConfig
                 c.RestyleSliders, c.RestyleDropDowns, c.RestyleToggleButtons, c.RestyleTextInputs, c.ReplaceIngameError,
                 c.ReplaceIngameDiscovery, c.AllowModToasts, c.AnimatedMainMenuBackground, c.MainMenuBackgroundMotion,
                 c.MainMenuBackgroundParticles, c.MainMenuBackgroundFile);
+            logger.Notification("[BetterUIX] Vanilla UI yield mode: non-Auto modes [{0}]; ignored Harmony owners [{1}]; incompatible mods [{2}]",
+                string.Join(", ", c.CompatModes.Select(p => p.Key + "=" + p.Value)), string.Join(", ", c.CompatIgnoreOwners),
+                string.Join("; ", c.IncompatibleMods.Select(p => p.Key + ": " + string.Join(", ", p.Value))));
             return c;
         }
         catch (Exception ex)

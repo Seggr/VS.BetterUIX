@@ -92,11 +92,22 @@ internal static class MachineDialogPatch
             logger.Warning("[BetterUIX] {0}: {1} was not found; keeping the vanilla dialog.", NameOf(kind), missing);
             return null;
         }
+        // Our postfix rebuilds the composer the method built: another owner's postfix there acts on the composer we replace.
+        VanillaUiHost.AddCompatTargets(FeatureOf(kind), UixTargetRole.Compose, target);
         harmony.Patch(target,
             prefix: prefix is null ? null : new HarmonyMethod(typeof(MachineDialogPatch), prefix),
             postfix: new HarmonyMethod(typeof(MachineDialogPatch), postfix));
         return target;
     }
+
+    /// <summary>The yield-mode feature id of a dialog kind (<see cref="UixCompatFeatures"/>).</summary>
+    private static string FeatureOf(MachineDialogKind kind) => kind switch
+    {
+        MachineDialogKind.Creature => UixCompatFeatures.ReplaceCreatureContents,
+        MachineDialogKind.Quern => UixCompatFeatures.ReplaceQuernDialog,
+        MachineDialogKind.Barrel => UixCompatFeatures.ReplaceBarrelDialog,
+        _ => UixCompatFeatures.ReplaceFirepitDialog,
+    };
 
     private static MethodInfo? TargetMethod(MachineDialogKind kind) => kind == MachineDialogKind.Creature
         ? AccessTools.DeclaredMethod(typeof(GuiDialogCreatureContents), CreatureComposeMethodName, new[] { typeof(string) })
@@ -150,9 +161,10 @@ internal static class MachineDialogPatch
         return kind == MachineDialogKind.Creature ? config.ReplaceContainerDialog : config.ReplaceMachineDialogs;
     }
 
-    /// <summary>The state of an exact-type dialog that should be restyled now, or null.</summary>
+    /// <summary>The state of an exact-type dialog that should be restyled now, or null (yield mode re-evaluated per compose).</summary>
     private static DialogState? StateFor(GuiDialog dialog, MachineDialogKind kind)
-        => Kit.StateFor(dialog, Enabled(kind) && KindOf(dialog) == kind && dialog.SingleComposer is not null);
+        => Kit.StateFor(dialog, Enabled(kind) && KindOf(dialog) == kind && dialog.SingleComposer is not null
+            && !VanillaUiHost.ShouldYieldOnOpen(FeatureOf(kind)));
 
     public static void CreaturePostfix(GuiDialogCreatureContents __instance, string code)
     {

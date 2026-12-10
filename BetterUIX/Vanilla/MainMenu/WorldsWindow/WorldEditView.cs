@@ -102,8 +102,8 @@ internal abstract class WorldEditView
 
     protected static string L(string key, params object[] args) => Lang.Get(key, args);
 
-    protected static string LangOr(string key, string fallback)
-        => Lang.HasTranslation(key, findWildcarded: false, logErrors: false) ? Lang.Get(key) : fallback;
+    /// <summary>The game's translation of <paramref name="key"/>, unformatted (<see cref="UixLang"/>), or <paramref name="fallback"/>.</summary>
+    protected static string LangOr(string key, string fallback) => UixLang.Template(key, fallback);
 
     protected static ElementBounds B(UixRect r) => ElementBounds.Fixed(r.X, r.Y, r.Width, r.Height);
 

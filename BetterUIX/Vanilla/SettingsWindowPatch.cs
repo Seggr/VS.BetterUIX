@@ -49,14 +49,17 @@ internal static class SettingsWindowPatch
         startupLanguageField = AccessTools.FieldRefAccess<GuiCompositeSettings, string>("startupLanguage");
         escapeMenuType = menu;
 
-        harmony.Patch(open, prefix: new HarmonyMethod(typeof(SettingsWindowPatch), nameof(OpenPrefix)));
+        VanillaUiHost.AddCompatTargets(UixCompatFeatures.ReplaceSettingsWindow, UixTargetRole.Compose, open);
+        VanillaUiHost.AddCompatTargets(UixCompatFeatures.ReplaceSettingsWindow, UixTargetRole.Other, escape);
+        harmony.Patch(open, prefix: VanillaCompat.LastPrefix(typeof(SettingsWindowPatch), nameof(OpenPrefix)));
         try
         {
-            harmony.Patch(escape, prefix: new HarmonyMethod(typeof(SettingsWindowPatch), nameof(EscapePrefix)));
+            harmony.Patch(escape, prefix: VanillaCompat.LastPrefix(typeof(SettingsWindowPatch), nameof(EscapePrefix)));
         }
         catch
         {
-            harmony.Unpatch(open, HarmonyPatchType.Prefix, VanillaUiHost.HarmonyId);
+            // Only this class's own prefix: never every prefix of the shared id (TODO-0295).
+            VanillaUiPatching.RollBack(harmony, new MethodBase[] { open, escape }, typeof(SettingsWindowPatch));
             throw;
         }
         return new MethodBase[] { open, escape };
@@ -65,9 +68,15 @@ internal static class SettingsWindowPatch
     /// <summary>Whether the BetterUIX window may be used right now (runtime present, switch on, no earlier failure).</summary>
     internal static bool Active => !failed && UixRuntime.Current is not null && VanillaUiHost.Current is { Config.ReplaceSettingsWindow: true };
 
-    private static bool OpenPrefix(GuiCompositeSettings __instance, ref bool __result)
+    /// <summary>Runs last among the prefixes; yield mode is re-evaluated per open (another mod patching the settings menu wins).</summary>
+    [HarmonyPriority(Priority.Last)]
+    private static bool OpenPrefix(GuiCompositeSettings __instance, ref bool __result, bool __runOriginal)
     {
-        if (!Active || handlerField is null)
+        if (!__runOriginal)
+        {
+            return false;
+        }
+        if (!Active || handlerField is null || VanillaUiHost.ShouldYieldOnOpen(UixCompatFeatures.ReplaceSettingsWindow))
         {
             return true;
         }
@@ -93,8 +102,13 @@ internal static class SettingsWindowPatch
         }
     }
 
-    private static bool EscapePrefix(ref bool __result)
+    [HarmonyPriority(Priority.Last)]
+    private static bool EscapePrefix(ref bool __result, bool __runOriginal)
     {
+        if (!__runOriginal)
+        {
+            return false;
+        }
         if (UixHotkeyInput.ActiveCapture is null)
         {
             return true;

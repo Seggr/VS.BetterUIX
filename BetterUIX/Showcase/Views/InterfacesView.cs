@@ -963,8 +963,8 @@ public sealed partial class InterfacesView : IShowcaseView
     /// <summary>A layout rect at (x, y) with another height (0 = sized from the content).</summary>
     private static ElementBounds At(double x, double y, UixRect r, double height) => ElementBounds.Fixed(x + r.X, y + r.Y, r.Width, height);
 
-    /// <summary>The game's translation of <paramref name="key"/>, or <paramref name="fallback"/> when the key is unknown.</summary>
-    private static string L(string key, string fallback) => Lang.HasTranslation(key) ? Lang.Get(key) : fallback;
+    /// <summary>The game's translation of <paramref name="key"/> (unformatted, <see cref="UixLang"/>), or <paramref name="fallback"/> when the key is unknown.</summary>
+    private static string L(string key, string fallback) => UixLang.Template(key, fallback);
 
     private static void AddCentred(GuiComposer composer, UixTheme theme, string text, double x, double y, UixRect r)
     {

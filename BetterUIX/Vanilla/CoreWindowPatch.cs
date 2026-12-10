@@ -72,9 +72,23 @@ internal static class CoreWindowPatch
             logger.Warning("[BetterUIX] {0}: {1} was not found; keeping the vanilla window.", NameOf(kind), missing);
             return null;
         }
-        harmony.Patch(target, prefix: new HarmonyMethod(typeof(CoreWindowPatch), prefix));
+        string feature = FeatureOf(kind);
+        VanillaUiHost.AddCompatTargets(feature, UixTargetRole.Compose, target);
+        if (kind == CoreWindowKind.Character)
+        {
+            VanillaUiHost.AddCompatTargets(feature, UixTargetRole.Compose, UixCharacterWindow.CharacterTabMethod);
+        }
+        harmony.Patch(target, prefix: VanillaCompat.LastPrefix(typeof(CoreWindowPatch), prefix));
         return target;
     }
+
+    /// <summary>The yield-mode feature id of a window kind (<see cref="UixCompatFeatures"/>).</summary>
+    private static string FeatureOf(CoreWindowKind kind) => kind switch
+    {
+        CoreWindowKind.Inventory => UixCompatFeatures.ReplaceInventoryDialog,
+        CoreWindowKind.Character => UixCompatFeatures.ReplaceCharacterDialog,
+        _ => UixCompatFeatures.ReplaceDeathScreen,
+    };
 
     public static string NameOf(CoreWindowKind kind) => kind switch
     {
@@ -116,13 +130,24 @@ internal static class CoreWindowPatch
         return null;
     }
 
-    /// <summary>The state of an exact-type window that should be converted now, or null (run vanilla).</summary>
+    /// <summary>
+    /// The state of an exact-type window that should be converted now, or null (run vanilla). Yield mode is re-evaluated here (once
+    /// per compose): another mod patching the window's compose methods leaves it vanilla.
+    /// </summary>
     private static WindowState? StateFor(GuiDialog dialog, CoreWindowKind kind)
-        => Kit.StateFor(dialog, Enabled(kind) && KindOf(dialog) == kind);
+        => Kit.StateFor(dialog, Enabled(kind) && KindOf(dialog) == kind && !VanillaUiHost.ShouldYieldOnOpen(FeatureOf(kind)));
 
-    /// <summary>Replaces <c>GuiDialogInventory.ComposeSurvivalInvDialog</c> (survival and guest; creative never calls it).</summary>
-    public static bool InventoryPrefix(GuiDialogInventory __instance)
+    /// <summary>
+    /// Replaces <c>GuiDialogInventory.ComposeSurvivalInvDialog</c> (survival and guest; creative never calls it). Runs last among the
+    /// prefixes: when another prefix already skipped the original, it does nothing.
+    /// </summary>
+    [HarmonyPriority(Priority.Last)]
+    public static bool InventoryPrefix(GuiDialogInventory __instance, bool __runOriginal)
     {
+        if (!__runOriginal)
+        {
+            return false;
+        }
         if (StateFor(__instance, CoreWindowKind.Inventory) is not { } state)
         {
             return true;
@@ -141,10 +166,18 @@ internal static class CoreWindowPatch
         }
     }
 
-    /// <summary>Replaces <c>GuiDialogCharacter.ComposeGuis</c> (exact type, no other Harmony owner on it or the character tab).</summary>
-    public static bool CharacterPrefix(GuiDialogCharacter __instance)
+    /// <summary>
+    /// Replaces <c>GuiDialogCharacter.ComposeGuis</c> (exact type; yields when another mod patches it or the character tab, see
+    /// <see cref="StateFor"/>).
+    /// </summary>
+    [HarmonyPriority(Priority.Last)]
+    public static bool CharacterPrefix(GuiDialogCharacter __instance, bool __runOriginal)
     {
-        if (StateFor(__instance, CoreWindowKind.Character) is not { } state || HasForeignCharacterPatches())
+        if (!__runOriginal)
+        {
+            return false;
+        }
+        if (StateFor(__instance, CoreWindowKind.Character) is not { } state)
         {
             return true;
         }
@@ -165,8 +198,13 @@ internal static class CoreWindowPatch
     }
 
     /// <summary>Replaces <c>GuiDialogDead.ComposeDialog</c>.</summary>
-    public static bool DeathScreenPrefix(GuiDialogDead __instance)
+    [HarmonyPriority(Priority.Last)]
+    public static bool DeathScreenPrefix(GuiDialogDead __instance, bool __runOriginal)
     {
+        if (!__runOriginal)
+        {
+            return false;
+        }
         if (StateFor(__instance, CoreWindowKind.DeathScreen) is not { } state)
         {
             return true;
@@ -184,15 +222,6 @@ internal static class CoreWindowPatch
             return true;
         }
     }
-
-    /// <summary>
-    /// Whether a Harmony owner other than <see cref="VanillaUiHost.HarmonyId"/> patches <c>ComposeGuis</c> or
-    /// <c>ComposeCharacterTab</c> (another mod reshaping the character window: leave it vanilla). Checked on the first
-    /// compose (all mods have started by then) and cached for the session; logged once.
-    /// </summary>
-    private static bool HasForeignCharacterPatches()
-        => Kit.HasForeignPatches(CoreWindowKind.Character, CharacterName, "the character window", UixCharacterWindow.TargetMethod,
-            UixCharacterWindow.CharacterTabMethod);
 
     /// <summary>
     /// Recomposes the open converted windows (fonts and metrics are baked at compose time), queued to the next main-thread

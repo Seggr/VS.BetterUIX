@@ -50,13 +50,21 @@ internal static class TutorialHudPatch
         currentTutorialRef = AccessTools.Field(typeof(ModSystemTutorial), "currentTutorialInst") is not null
             ? AccessTools.FieldRefAccess<ModSystemTutorial, ITutorial>("currentTutorialInst")
             : null;
-        harmony.Patch(load, prefix: new HarmonyMethod(typeof(TutorialHudPatch), nameof(LoadHudPrefix)));
+        VanillaUiHost.AddCompatTargets(UixCompatFeatures.RestyleTutorialHud, UixTargetRole.Compose, load);
+        harmony.Patch(load, prefix: VanillaCompat.LastPrefix(typeof(TutorialHudPatch), nameof(LoadHudPrefix)));
         return load;
     }
 
-    public static bool LoadHudPrefix(HudTutorial __instance, string __0)
+    [HarmonyPriority(Priority.Last)]
+    public static bool LoadHudPrefix(HudTutorial __instance, string __0, bool __runOriginal)
     {
-        if (__instance.GetType() != typeof(HudTutorial) || LegacyRestyle.Runtime(Name, c => c.RestyleTutorialHud) is not { } runtime
+        if (!__runOriginal)
+        {
+            return false;
+        }
+        // Yield mode re-evaluated once per load (a page change), like a dialog open.
+        if (__instance.GetType() != typeof(HudTutorial) || VanillaUiHost.ShouldYieldOnOpen(UixCompatFeatures.RestyleTutorialHud)
+            || LegacyRestyle.Runtime(Name, c => c.RestyleTutorialHud) is not { } runtime
             || VanillaUiHost.Current is not { } host)
         {
             return true;

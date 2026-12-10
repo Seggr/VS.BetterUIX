@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Theme;
+using BetterUIX.Controls.Vanilla;
 using Vintagestory.API.Common;
 
 namespace BetterUIX;
@@ -17,7 +19,7 @@ internal sealed class ThemeHost : IDisposable
     private readonly ILogger logger;
     private readonly string overridesJson;
     private readonly bool writesGuiStyle;
-    private GuiStyleSnapshot? guiStyleSnapshot;
+    private UixGuiStyleWriter? guiStyle;
 
     private ThemeHost(ILogger logger, UixThemeSelection selection, string overridesJson, bool writesGuiStyle)
     {
@@ -52,15 +54,49 @@ internal sealed class ThemeHost : IDisposable
         return host;
     }
 
-    /// <summary>Writes the theme into GuiStyle (restoring the previous write first), or restores vanilla when disabled.</summary>
+    /// <summary>
+    /// Yield mode of the GuiStyle bridge (<see cref="UixCompatFeatures.GuiStyleBridge"/> in <c>CompatModes</c>): Auto leaves a field
+    /// another mod changed to that mod, Force writes every field, Off never writes GuiStyle. Set before <see cref="ApplyToGuiStyle"/>.
+    /// </summary>
+    public UixCompatMode GuiStyleMode { get; set; } = UixCompatMode.Auto;
+
+    /// <summary>The GuiStyle fields left to another mod (yield mode), empty when none / not writing.</summary>
+    public IReadOnlyList<string> YieldedGuiStyleFields => guiStyle?.YieldedFields ?? Array.Empty<string>();
+
+    /// <summary>
+    /// Writes the theme into GuiStyle, or restores vanilla when the theme disables it. Field by field (<see cref="UixGuiStyleWriter"/>):
+    /// a field holding neither its startup value nor a value BetterUIX wrote this process is left to the mod that set it (logged once),
+    /// unless <see cref="GuiStyleMode"/> is Force.
+    /// </summary>
     public void ApplyToGuiStyle()
     {
-        if (!writesGuiStyle)
+        if (!writesGuiStyle || GuiStyleMode == UixCompatMode.Off)
         {
             return;
         }
-        guiStyleSnapshot?.Restore();
-        guiStyleSnapshot = Theme.ApplyToGuiStyle ? UixGuiStyleBridge.Apply(Theme) : null;
+        guiStyle ??= new UixGuiStyleWriter();
+        LogYielded(guiStyle.Apply(Theme.ApplyToGuiStyle ? Theme : null, GuiStyleMode == UixCompatMode.Force));
+    }
+
+    /// <summary>Detects GuiStyle fields another mod changed since our last write (world join); logs and returns them.</summary>
+    public IReadOnlyList<string> CheckGuiStyle()
+    {
+        if (guiStyle is null || GuiStyleMode == UixCompatMode.Force)
+        {
+            return Array.Empty<string>();
+        }
+        IReadOnlyList<string> fields = guiStyle.Check();
+        LogYielded(fields);
+        return fields;
+    }
+
+    private void LogYielded(IReadOnlyList<string> fields)
+    {
+        foreach (string field in fields)
+        {
+            logger.Notification("[BetterUIX] Compat: {0}: GuiStyle.{1} was changed by another mod; leaving it to that mod.",
+                UixCompatFeatures.GuiStyleBridge, field);
+        }
     }
 
     /// <summary>
@@ -109,8 +145,8 @@ internal sealed class ThemeHost : IDisposable
 
     public void Dispose()
     {
-        guiStyleSnapshot?.Restore();
-        guiStyleSnapshot = null;
+        guiStyle?.Restore();
+        guiStyle = null;
         PresetChanged = null;
         if (ReferenceEquals(Current, this))
         {

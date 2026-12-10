@@ -1,6 +1,3 @@
-using System;
-using Vintagestory.API.Config;
-
 namespace BetterUIX.Controls.Core;
 
 /// <summary>
@@ -46,19 +43,9 @@ public static class UixStrings
     public static string FullKey(string key) => Domain + ":" + key;
 
     /// <summary>
-    /// The translation of <c>betteruix:</c><paramref name="key"/>, or <paramref name="fallback"/> when the key has none or the
-    /// game's translation service is not available. Never throws.
+    /// The translation of <c>betteruix:</c><paramref name="key"/> (unformatted: a template keeps its placeholders, see
+    /// <see cref="UixLang"/>), or <paramref name="fallback"/> when the key has none or the game's translation service is not
+    /// available. Never throws.
     /// </summary>
-    public static string Text(string key, string fallback)
-    {
-        try
-        {
-            string full = FullKey(key);
-            return Lang.HasTranslation(full, findWildcarded: false, logErrors: false) ? Lang.Get(full) : fallback;
-        }
-        catch (Exception)
-        {
-            return fallback;
-        }
-    }
+    public static string Text(string key, string fallback) => UixLang.Template(FullKey(key), fallback);
 }

@@ -64,12 +64,11 @@ internal sealed class UixSettingsPages
 
     private static string T(string key) => Lang.Get(key);
 
-    /// <summary>A BetterUIX string (assets/betteruix/lang), <paramref name="fallback"/> when missing.</summary>
-    internal static string L(string key, string fallback)
-    {
-        string full = "betteruix:" + key;
-        return Lang.HasTranslation(full) ? Lang.Get(full) : fallback;
-    }
+    /// <summary>
+    /// A BetterUIX string (assets/betteruix/lang), <paramref name="fallback"/> when missing. Unformatted (<see cref="UixLang"/>): a
+    /// template keeps its placeholders for the caller to fill.
+    /// </summary>
+    internal static string L(string key, string fallback) => UixLang.Template("betteruix:" + key, fallback);
 
     /// <summary>Plain help text (VTML stripped, hotkey codes replaced by their bindings).</summary>
     private static string? Help(string? key) => key is null || !Lang.HasTranslation(key) ? null : UixSettingsText.StripVtml(Lang.Get(key), HotkeyText);

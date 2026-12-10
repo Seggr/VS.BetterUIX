@@ -67,6 +67,8 @@ internal static class ContainerDialogPatch
                 + "BlockEntityOpenableContainer.OnReceivedServerPacket, found {1}; keeping the vanilla dialog.", Name, matches);
             return null;
         }
+        // Transpiled IL cannot be taken back at runtime: Create is the gate (vanilla's dialog while the feature yields).
+        VanillaUiHost.AddCompatTargets(UixCompatFeatures.ReplaceContainerDialog, UixTargetRole.Other, target);
         harmony.Patch(target, transpiler: new HarmonyMethod(typeof(ContainerDialogPatch), nameof(Transpiler)));
         return target;
     }
@@ -84,6 +86,8 @@ internal static class ContainerDialogPatch
         int index = list.FindIndex(IsVanillaCtorCall);
         if (index < 0 || list.FindIndex(index + 1, IsVanillaCtorCall) >= 0)
         {
+            // Another transpiler changed the IL since Apply's check: the patch is in place but does nothing.
+            VanillaUiHost.MarkCompatNoOp(UixCompatFeatures.ReplaceContainerDialog, "IL did not match (one 'new GuiDialogBlockEntityInventory' expected)");
             return list;
         }
         CodeInstruction newobj = list[index];
@@ -125,11 +129,13 @@ internal static class ContainerDialogPatch
         return new GuiDialogBlockEntityInventory(dialogTitle, inventory, blockEntityPos, cols, capi);
     }
 
+    /// <summary>The runtime gate of the transpiled call (yield mode re-evaluated per opened container).</summary>
     private static bool ShouldReplace(BlockEntityOpenableContainer? container)
         => container is not null
             && VanillaUiHost.Current is { Config.ReplaceContainerDialog: true }
             && UixRuntime.Current is not null
-            && IsReplacedType(container.GetType());
+            && IsReplacedType(container.GetType())
+            && !VanillaUiHost.ShouldYieldOnOpen(UixCompatFeatures.ReplaceContainerDialog);
 
     /// <summary>
     /// The container types whose dialog is replaced: exactly vanilla's <see cref="BlockEntityGenericTypedContainer"/>,

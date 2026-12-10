@@ -72,6 +72,8 @@ internal static class WorldMapSizePatch
             logger.Warning("[BetterUIX] {0}: expected one WithFixedSize(1, 350) spacer in GuiDialogWorldMap.ComposeDialog, found {1}; "
                 + "keeping the vanilla spacer (small screens may overflow).", Name, spacers);
         }
+        // ComposeDialog runs on every open: the world map feature's yield mode is re-evaluated in its prefix (Applies).
+        VanillaUiHost.AddCompatTargets(UixCompatFeatures.ReplaceWorldMapFrame, UixTargetRole.Other, compose);
         harmony.Patch(compose,
             prefix: new HarmonyMethod(typeof(WorldMapSizePatch), nameof(Prefix)),
             transpiler: transpiler,
@@ -79,8 +81,10 @@ internal static class WorldMapSizePatch
         return compose;
     }
 
+    /// <summary>Dialog-mode compose gate; re-evaluates the world map feature's yield mode (once per open / resize).</summary>
     private static bool Applies()
-        => UixRuntime.Current is not null && VanillaUiHost.Current is { Config.ReplaceWorldMapFrame: true };
+        => UixRuntime.Current is not null && VanillaUiHost.Current is { Config.ReplaceWorldMapFrame: true }
+            && !VanillaUiHost.ShouldYieldOnOpen(UixCompatFeatures.ReplaceWorldMapFrame);
 
     /// <summary>The <c>350.0</c> pushed right before vanilla's spacer <c>WithFixedSize(1, 350)</c> call.</summary>
     private static bool IsSpacerHeight(CodeInstruction instruction)

@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Reflection.Emit;
 using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
+using BetterUIX.Controls.Vanilla;
 using HarmonyLib;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -41,6 +42,8 @@ internal static class LegacySlotTintPatch
             logger.Warning("[BetterUIX] {0}: GuiElementItemSlotGridBase.DrawSlotBackgrounds or ColorUtil.Hex2Doubles was not found; keeping vanilla slot colours.", Name);
             return null;
         }
+        // Transpiled IL cannot be taken back at runtime: MapHex is the gate (vanilla's colour while the feature yields).
+        VanillaUiHost.AddCompatTargets(UixCompatFeatures.RestyleSlotTints, UixTargetRole.Render, target);
         harmony.Patch(target, transpiler: new HarmonyMethod(typeof(LegacySlotTintPatch), nameof(Transpiler)));
         return target;
     }
@@ -55,7 +58,9 @@ internal static class LegacySlotTintPatch
         int[] calls = code.Select((ins, i) => (ins, i)).Where(t => t.ins.Calls(Hex2Doubles!)).Select(t => t.i).ToArray();
         if (calls.Length != 1)
         {
-            throw new InvalidOperationException($"expected one ColorUtil.Hex2Doubles(string) call in DrawSlotBackgrounds, found {calls.Length}");
+            string reason = $"expected one ColorUtil.Hex2Doubles(string) call in DrawSlotBackgrounds, found {calls.Length}";
+            VanillaUiHost.MarkCompatNoOp(UixCompatFeatures.RestyleSlotTints, "IL did not match: " + reason);
+            throw new InvalidOperationException(reason);
         }
         int at = calls[0];
         CodeInstruction call = code[at];
@@ -73,7 +78,7 @@ internal static class LegacySlotTintPatch
     /// <summary>The fill colour for a slot's hex background colour (see the class summary).</summary>
     public static double[] MapHex(string hex, GuiElementItemSlotGridBase grid)
     {
-        if (grid is not UixItemSlotGrid and not UixItemSlotGridExcl && LegacyRestyle.Runtime(Name, c => c.RestyleSlotTints) is UixRuntime runtime)
+        if (grid is not UixItemSlotGrid and not UixItemSlotGridExcl && LegacyRestyle.Runtime(Name, UixCompatFeatures.RestyleSlotTints, c => c.RestyleSlotTints) is UixRuntime runtime)
         {
             try
             {

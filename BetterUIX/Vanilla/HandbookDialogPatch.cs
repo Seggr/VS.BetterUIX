@@ -28,7 +28,11 @@ internal static class HandbookDialogPatch
 
     private const string OverviewFailureKey = "overview";
     private const string DetailFailureKey = "detail";
-    private const string ForeignKey = "handbook";
+    private const string Feature = UixCompatFeatures.ReplaceHandbookDialog;
+
+    /// <summary>Vanilla's render (swaps <c>SingleComposer</c> between the overview and detail composers): a yield-mode target.</summary>
+    private static readonly MethodInfo? RenderMethod =
+        AccessTools.DeclaredMethod(typeof(GuiDialogHandbook), nameof(GuiDialogHandbook.OnRenderGUI), new[] { typeof(float) });
 
     private static readonly VanillaDialogPatchKit<HandbookState> Kit =
         new("dialog", ThemeRecomposeTiming.NextTickCoalesced, "betteruix-handbook-theme", RecomposeOpenDialogs);
@@ -53,16 +57,20 @@ internal static class HandbookDialogPatch
         MethodInfo overview = UixHandbookDialog.OverviewMethod!;
         MethodInfo detail = UixHandbookDialog.DetailMethod!;
         MethodInfo filter = UixHandbookDialog.FilterItemsMethod;
-        harmony.Patch(overview, prefix: new HarmonyMethod(typeof(HandbookDialogPatch), nameof(OverviewPrefix)));
+        // Yield mode: another mod patching the compose methods (or a prefix / transpiler on the render, which swaps the composers)
+        // leaves the handbook vanilla.
+        VanillaUiHost.AddCompatTargets(Feature, UixTargetRole.Compose, overview, detail);
+        VanillaUiHost.AddCompatTargets(Feature, UixTargetRole.Render, RenderMethod);
+        harmony.Patch(overview, prefix: VanillaCompat.LastPrefix(typeof(HandbookDialogPatch), nameof(OverviewPrefix)));
         try
         {
-            harmony.Patch(detail, prefix: new HarmonyMethod(typeof(HandbookDialogPatch), nameof(DetailPrefix)));
+            harmony.Patch(detail, prefix: VanillaCompat.LastPrefix(typeof(HandbookDialogPatch), nameof(DetailPrefix)));
             harmony.Patch(filter, postfix: new HarmonyMethod(typeof(HandbookDialogPatch), nameof(FilterItemsPostfix)));
         }
         catch
         {
-            harmony.Unpatch(overview, HarmonyPatchType.All, harmony.Id);
-            harmony.Unpatch(detail, HarmonyPatchType.All, harmony.Id);
+            // Only this class's patch methods: other owners of the shared id keep theirs (TODO-0295).
+            VanillaUiPatching.RollBack(harmony, new MethodBase[] { overview, detail, filter }, typeof(HandbookDialogPatch));
             throw;
         }
         return new MethodBase[] { overview, detail, filter };
@@ -78,18 +86,21 @@ internal static class HandbookDialogPatch
     /// </summary>
     private static bool HasItemFilter(GuiDialog dialog) => VanillaDialogPatchKit.IsExact(dialog, typeof(GuiDialogSurvivalHandbook));
 
-    /// <summary>The state of a handbook that should be converted now, or null (run vanilla).</summary>
+    /// <summary>
+    /// The state of a handbook that should be converted now, or null (run vanilla). Yield mode is re-evaluated here (once per compose):
+    /// another mod patching the handbook's compose / render methods (or an enabled incompatible mod) leaves it vanilla.
+    /// </summary>
     private static HandbookState? StateFor(GuiDialogHandbook dialog)
-        => Enabled(dialog) && !HasForeignPatches() ? Kit.StateFor(dialog, true) : null;
+        => Enabled(dialog) && !VanillaUiHost.ShouldYieldOnOpen(Feature) ? Kit.StateFor(dialog, true) : null;
 
-    /// <summary>Another mod patches the handbook's compose methods: the handbook stays vanilla (checked once, cached).</summary>
-    private static bool HasForeignPatches()
-        => Kit.HasForeignPatches(ForeignKey, Name, "the handbook (initOverviewGui / initDetailGui)", UixHandbookDialog.OverviewMethod,
-            UixHandbookDialog.DetailMethod);
-
-    /// <summary>Replaces <c>GuiDialogHandbook.initOverviewGui</c>.</summary>
-    public static bool OverviewPrefix(GuiDialogHandbook __instance)
+    /// <summary>Replaces <c>GuiDialogHandbook.initOverviewGui</c> (last prefix; nothing when another prefix skipped the original).</summary>
+    [HarmonyPriority(Priority.Last)]
+    public static bool OverviewPrefix(GuiDialogHandbook __instance, bool __runOriginal)
     {
+        if (!__runOriginal)
+        {
+            return false;
+        }
         if (StateFor(__instance) is not { } state)
         {
             return true;
@@ -108,9 +119,14 @@ internal static class HandbookDialogPatch
         }
     }
 
-    /// <summary>Replaces <c>GuiDialogHandbook.initDetailGui</c>.</summary>
-    public static bool DetailPrefix(GuiDialogHandbook __instance)
+    /// <summary>Replaces <c>GuiDialogHandbook.initDetailGui</c> (last prefix; nothing when another prefix skipped the original).</summary>
+    [HarmonyPriority(Priority.Last)]
+    public static bool DetailPrefix(GuiDialogHandbook __instance, bool __runOriginal)
     {
+        if (!__runOriginal)
+        {
+            return false;
+        }
         if (StateFor(__instance) is not { } state)
         {
             return true;

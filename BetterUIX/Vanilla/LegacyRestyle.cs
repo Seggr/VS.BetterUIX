@@ -40,6 +40,13 @@ internal static class LegacyRestyle
     private static UixRuntime? subscribedRuntime;
     private static bool recomposeQueued;
 
+    /// <summary>
+    /// Like <see cref="Runtime(string, Func{UixVanillaUiConfig, bool})"/>, and null while yield-mode <paramref name="feature"/>
+    /// (<see cref="UixCompatFeatures"/>) yields to another mod (cached decision: safe per element and frame).
+    /// </summary>
+    public static UixRuntime? Runtime(string patch, string feature, Func<UixVanillaUiConfig, bool> enabled)
+        => VanillaUiHost.ShouldYield(feature) ? null : Runtime(patch, enabled);
+
     /// <summary>The running runtime when <paramref name="enabled"/> holds for the host config and <paramref name="patch"/> has not failed.</summary>
     public static UixRuntime? Runtime(string patch, Func<UixVanillaUiConfig, bool> enabled)
     {

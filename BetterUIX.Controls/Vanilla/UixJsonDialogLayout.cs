@@ -132,6 +132,24 @@ public static class UixJsonDialogLayout
     }
 
     /// <summary>
+    /// The rectangle a label's text is drawn in. The label is an interactive dynamic text (it must render after the card, which is drawn
+    /// per frame over the composer's static texture), and a dynamic text clips to its bounds, so the line gets slack the layout does not
+    /// reserve: <see cref="LabelGap"/> x the multiplier to the right (edge snapping must never wrap or cut the last glyph; the text is
+    /// left-aligned, the gap is empty) and at least <paramref name="lineHeight"/> tall, centred on <paramref name="label"/> (rows lower
+    /// than a line). An empty <paramref name="label"/> stays empty.
+    /// </summary>
+    public static UixRect LabelTextRect(UixRect label, float lineHeight, double sizeMultiplier)
+    {
+        if (label.Width <= 0f || label.Height <= 0f)
+        {
+            return label;
+        }
+        float m = (float)(double.IsFinite(sizeMultiplier) && sizeMultiplier > 0 ? sizeMultiplier : 1.0);
+        float h = float.IsFinite(lineHeight) && lineHeight > label.Height ? lineHeight : label.Height;
+        return new UixRect(label.X, label.Y + (label.Height - h) / 2f, label.Width + LabelGap * m, h);
+    }
+
+    /// <summary>
     /// Splits a dynamic select's value like vanilla: <c>"v1||v2\nn1||n2\ncurrent"</c> = values, names and the current value. Throws like
     /// vanilla on a value without the three lines (the dialog then falls back to vanilla, which throws the same way).
     /// </summary>

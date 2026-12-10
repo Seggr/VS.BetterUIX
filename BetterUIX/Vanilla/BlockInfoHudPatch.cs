@@ -58,6 +58,8 @@ internal static class BlockInfoHudPatch
             logger.Warning("[BetterUIX] {0}: HudElementBlockAndEntityInfo.ComposeBlockInfoHud (or its fields) was not found; keeping vanilla block info text.", Name);
             return null;
         }
+        // Transpiled IL cannot be taken back at runtime: TitleFont / DetailFont are the gate (vanilla's fonts while the feature yields).
+        VanillaUiHost.AddCompatTargets(UixCompatFeatures.RestyleBlockInfoHud, UixTargetRole.Other, compose);
         harmony.Patch(compose,
             prefix: new HarmonyMethod(typeof(BlockInfoHudPatch), nameof(ComposePrefix)),
             postfix: new HarmonyMethod(typeof(BlockInfoHudPatch), nameof(ComposePostfix)),
@@ -83,7 +85,9 @@ internal static class BlockInfoHudPatch
         int[] calls = code.Select((ins, i) => (ins, i)).Where(t => t.ins.Calls(vanilla)).Select(t => t.i).ToArray();
         if (calls.Length != 1)
         {
-            throw new InvalidOperationException($"expected one CairoFont.{vanilla.Name}() call in ComposeBlockInfoHud, found {calls.Length}");
+            string reason = $"expected one CairoFont.{vanilla.Name}() call in ComposeBlockInfoHud, found {calls.Length}";
+            VanillaUiHost.MarkCompatNoOp(UixCompatFeatures.RestyleBlockInfoHud, "IL did not match: " + reason);
+            throw new InvalidOperationException(reason);
         }
         int at = calls[0];
         CodeInstruction call = code[at];
@@ -206,7 +210,7 @@ internal static class BlockInfoHudPatch
 
     private static bool IsVanillaHud(object? hud) => hud is not null && hud.GetType() == typeof(HudElementBlockAndEntityInfo);
 
-    private static UixRuntime? Runtime() => LegacyRestyle.Runtime(Name, c => c.RestyleBlockInfoHud);
+    private static UixRuntime? Runtime() => LegacyRestyle.Runtime(Name, UixCompatFeatures.RestyleBlockInfoHud, c => c.RestyleBlockInfoHud);
 
     private static BuildStamp CurrentStamp(object hud)
         => IsVanillaHud(hud) && Runtime() is { } runtime

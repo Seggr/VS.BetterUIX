@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
 using BetterUIX.Controls.Core;
+using BetterUIX.Controls.Vanilla;
 using HarmonyLib;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -105,6 +106,8 @@ internal static class HotbarPatch
             logger.Warning("[BetterUIX] {0}: GuiComposer.recomposeOnRender not found; after a GUI scale change the hidden vanilla "
                 + "hotbar may keep its old slot positions until the window is resized.", Name);
         }
+        // Transpiled IL cannot be taken back at runtime: RenderComposers is the gate (vanilla's render while the feature yields).
+        VanillaUiHost.AddCompatTargets(UixCompatFeatures.ReplaceHotbar, UixTargetRole.Render, target);
         harmony.Patch(target, transpiler: new HarmonyMethod(typeof(HotbarPatch), nameof(Transpiler)));
         return target;
     }
@@ -122,6 +125,8 @@ internal static class HotbarPatch
         int index = list.FindIndex(IsBaseRenderCall);
         if (index < 0 || list.FindIndex(index + 1, IsBaseRenderCall) >= 0 || Replacement is null)
         {
+            // Another transpiler changed the IL since Apply's check: the patch is in place but does nothing.
+            VanillaUiHost.MarkCompatNoOp(UixCompatFeatures.ReplaceHotbar, "IL did not match (one 'base.OnRenderGUI(dt)' call expected)");
             return list;
         }
         // Keep the instruction object so its labels and exception blocks stay attached.
@@ -136,7 +141,8 @@ internal static class HotbarPatch
     public static void RenderComposers(HudElement self, float deltaTime)
     {
         UixRuntime? runtime = UixRuntime.Current;
-        if (overlayFailed || runtime is null || VanillaUiHost.Current is not { Config.ReplaceHotbar: true })
+        if (overlayFailed || runtime is null || VanillaUiHost.Current is not { Config.ReplaceHotbar: true }
+            || VanillaUiHost.ShouldYield(UixCompatFeatures.ReplaceHotbar))
         {
             RenderVanilla(self, deltaTime);
             return;

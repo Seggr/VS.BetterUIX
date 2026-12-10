@@ -1605,7 +1605,8 @@ public class UixVanillaUiConfigJsonTests
     {
         string text = UixVanillaUiConfigJson.Serialize(UixVanillaUiConfig.Default with { RestyleBlockInfoHud = false });
         string json = System.Text.RegularExpressions.Regex.Replace(text, @"\s*""RestyleBlockInfoHud"": false,?", "");
-        Assert.DoesNotContain("RestyleBlockInfoHud", json);
+        // The switch is gone from the root (the id still appears as a feature key inside IncompatibleMods).
+        Assert.False(System.Text.Json.Nodes.JsonNode.Parse(json)!.AsObject().ContainsKey("RestyleBlockInfoHud"));
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
         Assert.True(r.Config.RestyleBlockInfoHud);
         Assert.Equal(UixVanillaUiConfig.Default, r.Config);

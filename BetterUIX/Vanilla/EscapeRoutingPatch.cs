@@ -1,6 +1,7 @@
 using System;
 using System.Reflection;
 using BetterUIX.Controls.Core;
+using BetterUIX.Controls.Vanilla;
 using HarmonyLib;
 using Vintagestory.API.Common;
 using Vintagestory.Client.NoObf;
@@ -29,16 +30,27 @@ internal static class EscapeRoutingPatch
             logger.Warning("[BetterUIX] {0}: GuiManager.OnEscapePressed was not found; Escape keeps closing dialogs with an open dropdown.", Name);
             return null;
         }
-        harmony.Patch(target, prefix: new HarmonyMethod(typeof(EscapeRoutingPatch), nameof(Prefix)));
+        VanillaUiHost.AddCompatTargets(UixCompatFeatures.RouteEscapeToPopups, UixTargetRole.Other, target);
+        harmony.Patch(target, prefix: VanillaCompat.LastPrefix(typeof(EscapeRoutingPatch), nameof(Prefix)));
         return target;
     }
 
-    /// <summary>Returns false (skip vanilla: no dialog closes) when the press closed a BetterUIX popup.</summary>
-    public static bool Prefix()
+    /// <summary>
+    /// Returns false (skip vanilla: no dialog closes) when the press closed a BetterUIX popup. Runs last among the prefixes; nothing
+    /// when another prefix already consumed the press, or while the feature yields to another mod patching the escape handling.
+    /// </summary>
+    [HarmonyPriority(Priority.Last)]
+    public static bool Prefix(bool __runOriginal)
     {
+        if (!__runOriginal)
+        {
+            return false;
+        }
         try
         {
-            return !UixEscapeRouting.HandleGlobalEscape(UixRuntime.Current is not null && VanillaUiHost.Current is not null);
+            bool active = UixRuntime.Current is not null && VanillaUiHost.Current is not null
+                && !VanillaUiHost.ShouldYieldOnOpen(UixCompatFeatures.RouteEscapeToPopups);
+            return !UixEscapeRouting.HandleGlobalEscape(active);
         }
         catch (Exception ex)
         {

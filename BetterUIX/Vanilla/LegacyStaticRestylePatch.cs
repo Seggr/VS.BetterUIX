@@ -37,13 +37,19 @@ internal static class LegacyInsetPatch
             logger.Warning("[BetterUIX] {0}: GuiElementInset.ComposeElements was not found; keeping vanilla insets.", Name);
             return null;
         }
-        harmony.Patch(compose, prefix: new HarmonyMethod(typeof(LegacyInsetPatch), nameof(ComposePrefix)));
+        VanillaUiHost.AddCompatTargets(UixCompatFeatures.RestyleInsets, UixTargetRole.Compose, compose);
+        harmony.Patch(compose, prefix: VanillaCompat.LastPrefix(typeof(LegacyInsetPatch), nameof(ComposePrefix)));
         return compose;
     }
 
-    public static bool ComposePrefix(GuiElementInset __instance, Context __0, float ___brightness)
+    [HarmonyPriority(Priority.Last)]
+    public static bool ComposePrefix(GuiElementInset __instance, Context __0, float ___brightness, bool __runOriginal)
     {
-        if (LegacyRestyle.Runtime(Name, c => c.RestyleInsets) is not { } runtime
+        if (!__runOriginal)
+        {
+            return false;
+        }
+        if (LegacyRestyle.Runtime(Name, UixCompatFeatures.RestyleInsets, c => c.RestyleInsets) is not { } runtime
             || !LegacyRestyle.DrawsLikeVanilla(__instance.GetType(), VanillaTypes, DrawMethods))
         {
             return true;
@@ -93,13 +99,20 @@ internal static class LegacyDialogBackgroundPatch
             logger.Warning("[BetterUIX] {0}: GuiElementDialogBackground.ComposeElements was not found; keeping vanilla dialog backgrounds.", Name);
             return null;
         }
-        harmony.Patch(compose, prefix: new HarmonyMethod(typeof(LegacyDialogBackgroundPatch), nameof(ComposePrefix)));
+        VanillaUiHost.AddCompatTargets(UixCompatFeatures.RestyleDialogBackgrounds, UixTargetRole.Compose, compose);
+        harmony.Patch(compose, prefix: VanillaCompat.LastPrefix(typeof(LegacyDialogBackgroundPatch), nameof(ComposePrefix)));
         return compose;
     }
 
-    public static bool ComposePrefix(GuiElementDialogBackground __instance, Context __0, ImageSurface __1, bool ___withTitlebar, double ___strokeWidth)
+    [HarmonyPriority(Priority.Last)]
+    public static bool ComposePrefix(GuiElementDialogBackground __instance, Context __0, ImageSurface __1, bool ___withTitlebar, double ___strokeWidth,
+        bool __runOriginal)
     {
-        if (LegacyRestyle.Runtime(Name, c => c.RestyleDialogBackgrounds) is not { } runtime
+        if (!__runOriginal)
+        {
+            return false;
+        }
+        if (LegacyRestyle.Runtime(Name, UixCompatFeatures.RestyleDialogBackgrounds, c => c.RestyleDialogBackgrounds) is not { } runtime
             || !LegacyRestyle.DrawsLikeVanilla(__instance.GetType(), VanillaTypes, DrawMethods))
         {
             return true;

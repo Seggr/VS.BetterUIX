@@ -58,12 +58,14 @@ internal static class WorldMapSidebarPatch
         // The over-the-sidebar path calls GuiDialog.OnMouseUp non-virtually (a virtual call would re-enter the map's override).
         baseMouseUp = AccessTools.MethodDelegate<Action<GuiDialog, MouseEvent>>(dialogMouseUp, null, false, null);
 
+        // Yield-mode targets: the methods whose original we may skip (the postfix-only ones coexist with other owners).
+        VanillaUiHost.AddCompatTargets(UixCompatFeatures.ReplaceWorldMapFrame, UixTargetRole.Other, tabs, mouseUp);
         var patched = new List<MethodBase>();
         try
         {
-            harmony.Patch(tabs, prefix: new HarmonyMethod(typeof(WorldMapSidebarPatch), nameof(TabsPrefix)));
+            harmony.Patch(tabs, prefix: VanillaCompat.LastPrefix(typeof(WorldMapSidebarPatch), nameof(TabsPrefix)));
             patched.Add(tabs);
-            harmony.Patch(mouseUp, prefix: new HarmonyMethod(typeof(WorldMapSidebarPatch), nameof(MouseUpPrefix)));
+            harmony.Patch(mouseUp, prefix: VanillaCompat.LastPrefix(typeof(WorldMapSidebarPatch), nameof(MouseUpPrefix)));
             patched.Add(mouseUp);
             harmony.Patch(finalize, postfix: new HarmonyMethod(typeof(WorldMapSidebarPatch), nameof(FinalizeFramePostfix)));
             patched.Add(finalize);
@@ -74,10 +76,8 @@ internal static class WorldMapSidebarPatch
         }
         catch
         {
-            foreach (MethodBase method in patched)
-            {
-                harmony.Unpatch(method, HarmonyPatchType.All, harmony.Id);
-            }
+            // Only this class's own patch methods (AddVerticalToggleTabs is shared by every dialog; TODO-0295).
+            VanillaUiPatching.RollBack(harmony, patched, typeof(WorldMapSidebarPatch));
             throw;
         }
         return patched;
@@ -88,7 +88,8 @@ internal static class WorldMapSidebarPatch
         => composer is not null
             && UixWorldMapFrameLayout.IsWorldMapDialog(composer.DialogName)
             && UixRuntime.Current is not null
-            && VanillaUiHost.Current is { Config.ReplaceWorldMapFrame: true };
+            && VanillaUiHost.Current is { Config.ReplaceWorldMapFrame: true }
+            && !VanillaUiHost.ShouldYield(UixCompatFeatures.ReplaceWorldMapFrame);
 
     /// <summary>The themed sidebar of a world map dialog (dialog mode), or null.</summary>
     internal static UixMapLayerSidebar? SidebarOf(GuiDialog? dialog)
@@ -98,9 +99,14 @@ internal static class WorldMapSidebarPatch
                 ? sidebar
                 : null;
 
+    [HarmonyPriority(Priority.Last)]
     public static bool TabsPrefix(GuiComposer composer, GuiTab[] tabs, ElementBounds bounds, Action<int, GuiTab> onTabClicked, string key,
-        ref GuiComposer __result)
+        ref GuiComposer __result, bool __runOriginal)
     {
+        if (!__runOriginal)
+        {
+            return false;
+        }
         if (!Applies(composer) || tabs is null)
         {
             return true;
@@ -124,8 +130,13 @@ internal static class WorldMapSidebarPatch
         }
     }
 
-    public static bool MouseUpPrefix(GuiDialogWorldMap __instance, MouseEvent args)
+    [HarmonyPriority(Priority.Last)]
+    public static bool MouseUpPrefix(GuiDialogWorldMap __instance, MouseEvent args, bool __runOriginal)
     {
+        if (!__runOriginal)
+        {
+            return false;
+        }
         if (baseMouseUp is null || args is null || args.Handled)
         {
             return true;
@@ -241,13 +252,20 @@ internal static class WorldMapProspectingPatch
                 + "keeping the vanilla prospecting window.", Name);
             return null;
         }
-        harmony.Patch(extras, prefix: new HarmonyMethod(typeof(WorldMapProspectingPatch), nameof(Prefix)));
+        VanillaUiHost.AddCompatTargets(UixCompatFeatures.ReplaceWorldMapFrame, UixTargetRole.Compose, extras);
+        harmony.Patch(extras, prefix: VanillaCompat.LastPrefix(typeof(WorldMapProspectingPatch), nameof(Prefix)));
         return extras;
     }
 
-    public static bool Prefix(OreMapLayer __instance, GuiDialogWorldMap __0, GuiComposer __1)
+    [HarmonyPriority(Priority.Last)]
+    public static bool Prefix(OreMapLayer __instance, GuiDialogWorldMap __0, GuiComposer __1, bool __runOriginal)
     {
+        if (!__runOriginal)
+        {
+            return false;
+        }
         if (__instance is null || __instance.GetType() != typeof(OreMapLayer) || __0 is null
+            || VanillaUiHost.ShouldYield(UixCompatFeatures.ReplaceWorldMapFrame)
             || UixRuntime.Current is not { } runtime || VanillaUiHost.Current is not { Config.ReplaceWorldMapFrame: true } host
             || __1?.GetElement(UixMapLayerSidebar.Key) is not UixMapLayerSidebar { IsThemed: true } sidebar)
         {

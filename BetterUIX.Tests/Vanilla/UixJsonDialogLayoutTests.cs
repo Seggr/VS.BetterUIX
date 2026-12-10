@@ -337,6 +337,63 @@ public class UixJsonDialogLayoutTests
         Assert.Equal(expected, UixJsonDialogLayout.LabelWidth(measured, guiScale, m), 4);
     }
 
+    // ---------- LabelTextRect ----------
+
+    [Theory]
+    [InlineData(0f, 20f)]
+    [InlineData(50f, 0f)]
+    [InlineData(-3f, 20f)]
+    [InlineData(50f, -1f)]
+    public void LabelTextRect_EmptyLabel_ReturnedUnchanged(float width, float height)
+    {
+        var label = new UixRect(10f, 20f, width, height);
+        Assert.Equal(label, UixJsonDialogLayout.LabelTextRect(label, 30f, 1.5));
+    }
+
+    [Theory]
+    [InlineData(1d, 108f)]
+    [InlineData(1.5d, 112f)]
+    public void LabelTextRect_Width_IsLabelPlusGapTimesMultiplier(double m, float expectedWidth)
+    {
+        UixRect r = UixJsonDialogLayout.LabelTextRect(new UixRect(10f, 20f, 100f, 30f), 20f, m);
+        Assert.Equal(expectedWidth, r.Width, 4);
+        Assert.Equal(10f, r.X, 4);
+    }
+
+    [Fact]
+    public void LabelTextRect_LineTallerThanLabel_TakesLineHeight_Centred()
+    {
+        UixRect r = UixJsonDialogLayout.LabelTextRect(new UixRect(10f, 20f, 100f, 16f), 24f, 1);
+        AssertRect(new UixRect(10f, 16f, 108f, 24f), r); // Y moves up by (24 - 16) / 2
+    }
+
+    [Fact]
+    public void LabelTextRect_LabelTallerThanLine_KeepsYAndHeight()
+    {
+        UixRect r = UixJsonDialogLayout.LabelTextRect(new UixRect(10f, 20f, 100f, 40f), 24f, 1);
+        AssertRect(new UixRect(10f, 20f, 108f, 40f), r);
+    }
+
+    [Theory]
+    [InlineData(double.NaN)]
+    [InlineData(0d)]
+    [InlineData(-2d)]
+    [InlineData(double.PositiveInfinity)]
+    public void LabelTextRect_InvalidMultiplier_TreatedAsOne(double m)
+    {
+        UixRect r = UixJsonDialogLayout.LabelTextRect(new UixRect(10f, 20f, 100f, 30f), 20f, m);
+        AssertRect(new UixRect(10f, 20f, 108f, 30f), r);
+    }
+
+    [Theory]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    public void LabelTextRect_NonFiniteLineHeight_Ignored(float lineHeight)
+    {
+        UixRect r = UixJsonDialogLayout.LabelTextRect(new UixRect(10f, 20f, 100f, 16f), lineHeight, 1);
+        AssertRect(new UixRect(10f, 20f, 108f, 16f), r);
+    }
+
     // ---------- SplitDynamicSelect ----------
 
     [Fact]

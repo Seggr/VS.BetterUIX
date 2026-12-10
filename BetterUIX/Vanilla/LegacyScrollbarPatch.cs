@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
+using BetterUIX.Controls.Vanilla;
 using BetterUIX.Controls.Rendering;
 using Cairo;
 using HarmonyLib;
@@ -56,12 +57,17 @@ internal static class LegacyScrollbarPatch
             targets.Add((render, nameof(RenderPrefix)));
         }
 
+        foreach ((MethodInfo method, string prefix) in targets)
+        {
+            VanillaUiHost.AddCompatTargets(UixCompatFeatures.RestyleScrollbars,
+                prefix == nameof(RenderPrefix) ? UixTargetRole.Render : UixTargetRole.Compose, method);
+        }
         var patched = new List<MethodBase>();
         try
         {
             foreach ((MethodInfo method, string prefix) in targets)
             {
-                harmony.Patch(method, prefix: new HarmonyMethod(typeof(LegacyScrollbarPatch), prefix));
+                harmony.Patch(method, prefix: VanillaCompat.LastPrefix(typeof(LegacyScrollbarPatch), prefix));
                 patched.Add(method);
             }
         }
@@ -77,11 +83,16 @@ internal static class LegacyScrollbarPatch
 
     private static bool Applies(GuiElementScrollbar? scrollbar)
         => scrollbar is not null and not UixScrollbar
-            && LegacyRestyle.Runtime(Name, c => c.RestyleScrollbars) is not null
+            && LegacyRestyle.Runtime(Name, UixCompatFeatures.RestyleScrollbars, c => c.RestyleScrollbars) is not null
             && LegacyRestyle.DrawsLikeVanilla(scrollbar.GetType(), VanillaTypes, DrawMethods);
 
-    public static bool ComposePrefix(GuiElementScrollbar __instance)
+    [HarmonyPriority(Priority.Last)]
+    public static bool ComposePrefix(GuiElementScrollbar __instance, bool __runOriginal)
     {
+        if (!__runOriginal)
+        {
+            return false;
+        }
         if (!Applies(__instance))
         {
             return true;
@@ -98,8 +109,13 @@ internal static class LegacyScrollbarPatch
         }
     }
 
-    public static bool RecomposePrefix(GuiElementScrollbar __instance)
+    [HarmonyPriority(Priority.Last)]
+    public static bool RecomposePrefix(GuiElementScrollbar __instance, bool __runOriginal)
     {
+        if (!__runOriginal)
+        {
+            return false;
+        }
         if (!Applies(__instance))
         {
             return true;
@@ -116,8 +132,14 @@ internal static class LegacyScrollbarPatch
         }
     }
 
-    public static bool RenderPrefix(GuiElementScrollbar __instance, float __0, float ___currentHandlePosition, float ___currentHandleHeight)
+    [HarmonyPriority(Priority.Last)]
+    public static bool RenderPrefix(GuiElementScrollbar __instance, float __0, float ___currentHandlePosition, float ___currentHandleHeight,
+        bool __runOriginal)
     {
+        if (!__runOriginal)
+        {
+            return false;
+        }
         if (!Applies(__instance) || UixRuntime.Current is not { } runtime || VanillaUiHost.Current is not { } host)
         {
             return true;

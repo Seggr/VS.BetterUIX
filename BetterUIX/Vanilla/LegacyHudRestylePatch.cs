@@ -45,13 +45,19 @@ internal static class LegacyGameOverlayPatch
             logger.Warning("[BetterUIX] {0}: GuiElementGameOverlay.ComposeElements was not found; keeping vanilla overlays.", Name);
             return null;
         }
-        harmony.Patch(compose, prefix: new HarmonyMethod(typeof(LegacyGameOverlayPatch), nameof(ComposePrefix)));
+        VanillaUiHost.AddCompatTargets(UixCompatFeatures.RestyleGameOverlays, UixTargetRole.Compose, compose);
+        harmony.Patch(compose, prefix: VanillaCompat.LastPrefix(typeof(LegacyGameOverlayPatch), nameof(ComposePrefix)));
         return compose;
     }
 
-    public static bool ComposePrefix(GuiElementGameOverlay __instance, Context __0, double[] ___bgcolor)
+    [HarmonyPriority(Priority.Last)]
+    public static bool ComposePrefix(GuiElementGameOverlay __instance, Context __0, double[] ___bgcolor, bool __runOriginal)
     {
-        if (LegacyRestyle.Runtime(Name, c => c.RestyleGameOverlays) is not { } runtime
+        if (!__runOriginal)
+        {
+            return false;
+        }
+        if (LegacyRestyle.Runtime(Name, UixCompatFeatures.RestyleGameOverlays, c => c.RestyleGameOverlays) is not { } runtime
             || !LegacyRestyle.DrawsLikeVanilla(__instance.GetType(), VanillaTypes, DrawMethods))
         {
             return true;
@@ -107,15 +113,21 @@ internal static class LegacyStatbarPatch
             logger.Warning("[BetterUIX] {0}: GuiElementStatbar.RenderInteractiveElements was not found; keeping vanilla stat bars.", Name);
             return null;
         }
-        harmony.Patch(render, prefix: new HarmonyMethod(typeof(LegacyStatbarPatch), nameof(RenderPrefix)));
+        VanillaUiHost.AddCompatTargets(UixCompatFeatures.RestyleStatbars, UixTargetRole.Render, render);
+        harmony.Patch(render, prefix: VanillaCompat.LastPrefix(typeof(LegacyStatbarPatch), nameof(RenderPrefix)));
         return render;
     }
 
+    [HarmonyPriority(Priority.Last)]
     public static bool RenderPrefix(GuiElementStatbar __instance, float __0, float ___minValue, float ___maxValue, float ___value,
         float? ___futureValue, float? ___previousValue, float ___lineInterval, ref float ___prevValueSize, double[] ___color,
-        bool ___rightToLeft, LoadedTexture ___valueTexture, long ___visibleSinceMs, Func<long> ___getMs)
+        bool ___rightToLeft, LoadedTexture ___valueTexture, long ___visibleSinceMs, Func<long> ___getMs, bool __runOriginal)
     {
-        if (LegacyRestyle.Runtime(Name, c => c.RestyleStatbars) is not { } runtime || VanillaUiHost.Current is not { } host
+        if (!__runOriginal)
+        {
+            return false;
+        }
+        if (LegacyRestyle.Runtime(Name, UixCompatFeatures.RestyleStatbars, c => c.RestyleStatbars) is not { } runtime || VanillaUiHost.Current is not { } host
             || !LegacyRestyle.DrawsLikeVanilla(__instance.GetType(), VanillaTypes, DrawMethods))
         {
             return true;
@@ -209,13 +221,19 @@ internal static class LegacyItemTooltipPatch
             logger.Warning("[BetterUIX] {0}: GuiElementItemstackInfo.RenderInteractiveElements was not found; keeping vanilla tooltips.", Name);
             return null;
         }
-        harmony.Patch(render, prefix: new HarmonyMethod(typeof(LegacyItemTooltipPatch), nameof(RenderPrefix)));
+        VanillaUiHost.AddCompatTargets(UixCompatFeatures.RestyleItemTooltips, UixTargetRole.Render, render);
+        harmony.Patch(render, prefix: VanillaCompat.LastPrefix(typeof(LegacyItemTooltipPatch), nameof(RenderPrefix)));
         return render;
     }
 
-    public static bool RenderPrefix(GuiElementItemstackInfo __instance, float __0, ElementBounds ___scissorBounds)
+    [HarmonyPriority(Priority.Last)]
+    public static bool RenderPrefix(GuiElementItemstackInfo __instance, float __0, ElementBounds ___scissorBounds, bool __runOriginal)
     {
-        if (LegacyRestyle.Runtime(Name, c => c.RestyleItemTooltips) is not { } runtime || VanillaUiHost.Current is not { } host)
+        if (!__runOriginal)
+        {
+            return false;
+        }
+        if (LegacyRestyle.Runtime(Name, UixCompatFeatures.RestyleItemTooltips, c => c.RestyleItemTooltips) is not { } runtime || VanillaUiHost.Current is not { } host)
         {
             return true;
         }
@@ -303,14 +321,21 @@ internal static class LegacyKeyHintPatch
             logger.Warning("[BetterUIX] {0}: HotkeyComponent.DrawHotkey was not found; keeping vanilla key hints.", Name);
             return null;
         }
-        harmony.Patch(draw, prefix: new HarmonyMethod(typeof(LegacyKeyHintPatch), nameof(DrawHotkeyPrefix)));
+        VanillaUiHost.AddCompatTargets(UixCompatFeatures.RestyleKeyHints, UixTargetRole.Other, draw);
+        harmony.Patch(draw, prefix: VanillaCompat.LastPrefix(typeof(LegacyKeyHintPatch), nameof(DrawHotkeyPrefix)));
         return draw;
     }
 
+    [HarmonyPriority(Priority.Last)]
     public static bool DrawHotkeyPrefix(ICoreClientAPI __0, string __1, double __2, double __3, Context __4, CairoFont __5, double __6,
-        double __7, double __8, double __9, double __10, ref double __result)
+        double __7, double __8, double __9, double __10, ref double __result, bool __runOriginal)
     {
-        if (__0 is null || __4 is null || __5 is null || LegacyRestyle.Runtime(Name, c => c.RestyleKeyHints) is not { } runtime)
+        if (!__runOriginal)
+        {
+            return false;
+        }
+        if (__0 is null || __4 is null || __5 is null
+            || LegacyRestyle.Runtime(Name, UixCompatFeatures.RestyleKeyHints, c => c.RestyleKeyHints) is not { } runtime)
         {
             return true;
         }
@@ -360,14 +385,21 @@ internal static class LegacyInteractionHelpPatch
             logger.Warning("[BetterUIX] {0}: DrawWorldInteractionUtil.drawHelp (or its fields) was not found; keeping vanilla help lines.", Name);
             return null;
         }
-        harmony.Patch(draw, prefix: new HarmonyMethod(typeof(LegacyInteractionHelpPatch), nameof(DrawHelpPrefix)));
+        VanillaUiHost.AddCompatTargets(UixCompatFeatures.RestyleInteractionHelp, UixTargetRole.Other, draw);
+        harmony.Patch(draw, prefix: VanillaCompat.LastPrefix(typeof(LegacyInteractionHelpPatch), nameof(DrawHelpPrefix)));
         return draw;
     }
 
+    [HarmonyPriority(Priority.Last)]
     public static bool DrawHelpPrefix(Context __0, ElementBounds __2, ItemStack[] __3, double __4, WorldInteraction __5, ICoreClientAPI ___capi,
-        float ___FontSize, ref double ___ActualWidth)
+        float ___FontSize, ref double ___ActualWidth, bool __runOriginal)
     {
-        if (__0 is null || __2 is null || __5 is null || ___capi is null || LegacyRestyle.Runtime(Name, c => c.RestyleKeyHints) is not { } runtime)
+        if (!__runOriginal)
+        {
+            return false;
+        }
+        if (__0 is null || __2 is null || __5 is null || ___capi is null
+            || LegacyRestyle.Runtime(Name, UixCompatFeatures.RestyleInteractionHelp, c => c.RestyleKeyHints) is not { } runtime)
         {
             return true;
         }
