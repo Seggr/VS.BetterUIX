@@ -1,0 +1,310 @@
+<p style="font-size: 1.15em; line-height: 1.6; margin: 0 0 14px;"><strong>A dark, worn, hardcore-survival look for Vintage Story's whole interface.</strong> BetterUIX replaces or restyles the game's own windows - main menu, worlds, settings, pause and loading screens, inventory, character, containers, machines, traders, handbook, map, chat, the HUD and more - with one themed set of controls. Every change has its own switch, and each one steps aside when another mod changes the same window.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 18px;">
+<div style="flex: 1 1 180px; padding: 10px 14px; border: 1px solid #d7cfbf; border-radius: 10px; background: #faf7f0;"><strong>Client-side only</strong><br><span style="font-size: 0.9em; color: #7a6f5f;">Servers don't need it</span></div>
+<div style="flex: 1 1 180px; padding: 10px 14px; border: 1px solid #d7cfbf; border-radius: 10px; background: #faf7f0;"><strong>Vintage Story 1.22 · BetterUIX 1.0.0</strong><br><span style="font-size: 0.9em; color: #7a6f5f;">Built and tested on 1.22.7</span></div>
+<div style="flex: 1 1 180px; padding: 10px 14px; border: 1px solid #d7cfbf; border-radius: 10px; background: #faf7f0;"><strong>Requires BetterMods 1.2.7+</strong><br><span style="font-size: 0.9em; color: #7a6f5f;">The game won't load BetterUIX without it</span></div>
+<div style="flex: 1 1 180px; padding: 10px 14px; border: 1px solid #d7cfbf; border-radius: 10px; background: #faf7f0;"><strong>Showcase: Ctrl+Shift+U</strong><br><span style="font-size: 0.9em; color: #7a6f5f;">Every control, in your theme</span></div>
+</div>
+<h2 style="margin: 28px 0 10px; padding-bottom: 4px; border-bottom: 1px solid #e4dccb; color: #3a342c;">A grim game deserves a grim interface</h2>
+<p style="line-height: 1.6; margin: 8px 0;">Vintage Story is uncompromising wilderness survival in a ruined world - wearing a cheerful, cartoony UI. BetterUIX swaps that for iron, rust, soot, bone and low candle light: worn, not broken, a quiet sense of dread, nothing overtly horror. Legibility comes first: text and state stay readable at every GUI scale, and atmosphere is the first thing cut when it gets in the way.</p>
+<div style="background: #eef5ff; border: 1px solid #b9cde8; border-left: 5px solid #5b84b8; border-radius: 8px; padding: 12px 16px; margin: 12px 0 14px;">
+<h3 style="margin: 0 0 8px; font-size: 1.1em; color: #3a342c;">Why does it need BetterMods?</h3>
+<p style="line-height: 1.6; margin: 0 0 8px;">Vintage Story runs no mod code on the main menu until a world has loaded once. <strong>BetterMods</strong> gets around that with its startup hook, and BetterUIX opts into BetterMods' early load, so the themed main menu is there from the very first screen. BetterUIX also restyles BetterMods' own Mods screen to match.</p>
+<p style="line-height: 1.6; margin: 0;">Without the BetterMods shortcut nothing breaks: in-game windows, the HUD and the pause menu are themed as soon as you join a world, and the new main menu shows the first time you go back to it.</p>
+</div>
+<div style="display: grid; grid-template-columns: 210px minmax(0, 1fr); grid-template-rows: repeat(20, auto) 1fr; gap: 4px 14px; margin: 16px 0; padding: 10px; border: 1px solid #d7cfbf; border-radius: 10px; background: #faf7f0;">
+<div style="grid-column: 1 / 3; background: #fff4ec; border: 1px solid #efc9b4; border-left: 5px solid #c2562f; border-radius: 8px; padding: 8px 12px;"><strong>One section at a time:</strong> close the open one (▼) before picking another - a section lower in the list covers the ones above it.</div>
+<div style="grid-area: 2 / 2 / 22; padding: 5px; color: #7a6f5f;">Pick a section on the left.
+<div style="margin-top: 8px; padding: 8px; border: 1px solid #d7cfbf; border-radius: 10px; text-align: center;"><img style="max-width: 100%; border-radius: 6px;" src="https://raw.githubusercontent.com/Seggr/VS.BetterUIX/main/docs/moddb/screenshots/01-main-menu.png" alt="Main menu">
+<div style="font-size: 0.85em;">The themed main menu: new title, grouped menu buttons and the game's credits rolling on the right</div>
+</div>
+</div>
+<div class="spoiler" style="display: contents;">
+<div class="spoiler-toggle" style="border: 1px solid #d7cfbf; border-radius: 6px; background: #fff;">Installing</div>
+<div class="spoiler-text" style="grid-area: 2 / 2 / 22; background: #faf7f0;">
+<ol style="line-height: 1.6; padding-left: 22px; margin: 8px 0;">
+<li style="margin: 6px 0;">Install <strong>BetterMods</strong> 1.2.7 or newer. BetterUIX lists it as a dependency, so the game does not load BetterUIX without it.</li>
+<li style="margin: 6px 0;">Install BetterUIX (one-click, or drop the zip into your Mods folder).</li>
+<li style="margin: 6px 0;">Join any world: windows, HUD and the pause menu are themed straight away.</li>
+<li style="margin: 6px 0;">For the themed main menu from the first screen after launch, start the game through BetterMods' shortcut (<strong>Add Shortcut</strong> in the <strong>...</strong> menu of BetterMods' row - see BetterMods' page). Without it, the new menu appears once you have loaded a world and gone back to the menu.</li>
+<li style="margin: 6px 0;">Pick a theme: <strong>Settings &gt; Interface</strong>, <strong>Theme</strong> in the BetterUIX group, or <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">.uixtheme</code> in chat.</li>
+</ol>
+</div>
+</div>
+<div class="spoiler" style="display: contents;">
+<div class="spoiler-toggle" style="border: 1px solid #d7cfbf; border-radius: 6px; background: #fff;">Features</div>
+<div class="spoiler-text" style="grid-area: 2 / 2 / 22; background: #faf7f0;">
+<ul style="line-height: 1.6; padding-left: 22px; margin: 8px 0;">
+<li style="margin: 6px 0;"><strong>Themed main menu</strong> - new home screen, one Worlds window for singleplayer and multiplayer, world creation and editing, settings, confirmations, loading, login and update screens.</li>
+<li style="margin: 6px 0;"><strong>Themed in-game windows</strong> - inventory, character, containers, machines, traders, handbook, map, chat, books, signs, NPC dialogue, character creation, death screen and more, each rebuilt in the theme.</li>
+<li style="margin: 6px 0;"><strong>Themed pause menu</strong> over a dimmed world.</li>
+<li style="margin: 6px 0;"><strong>Themed HUD</strong> - hotbar, stat bars, a new nutrition bar, error toasts, the discovery banner, key hints and the block info panel.</li>
+<li style="margin: 6px 0;"><strong>Global restyle</strong> - vanilla scrollbars, buttons, sliders, dropdowns, switches, text fields, insets, slot tints, dialog backgrounds and item tooltips get the look wherever they appear, other mods' windows included.</li>
+<li style="margin: 6px 0;"><strong>Three themes</strong>, switched live; colours, spacing, radii, type and motion all come from one theme file.</li>
+<li style="margin: 6px 0;"><strong>Every change has its own switch</strong> in <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere;">ModConfig/betteruix-vanilla.json</code>, all on by default.</li>
+<li style="margin: 6px 0;"><strong>Plays nice with other UI mods</strong> - yield mode hands a window back to vanilla and the other mod when that mod patches it; <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">.uixcompat</code> shows what applied and what yielded.</li>
+<li style="margin: 6px 0;"><strong>Fails safe</strong> - a patch that a game update broke, or any error while building a window, falls back to the vanilla window.</li>
+<li style="margin: 6px 0;"><strong>Made for every GUI scale</strong> - crisp shapes on whole pixels, windows that clamp to the screen and scroll, menu screens that rebuild when you resize or change the scale.</li>
+<li style="margin: 6px 0;"><strong>BetterMods' Mods screen</strong> restyled to match.</li>
+<li style="margin: 6px 0;"><strong>For modders</strong> - themed toasts and modals, the active theme and your own style classes, with or without a reference to BetterUIX.</li>
+<li style="margin: 6px 0;"><strong>Restyle without code</strong> - every look is a named style class that a JSON file can override, made with the browser design playground's style exporter.</li>
+</ul>
+</div>
+</div>
+<div class="spoiler" style="display: contents;">
+<div class="spoiler-toggle" style="border: 1px solid #d7cfbf; border-radius: 6px; background: #fff;">Main menu</div>
+<div class="spoiler-text" style="grid-area: 2 / 2 / 22; background: #faf7f0; line-height: 1.6;">
+<p style="margin: 8px 0;">Needs BetterMods installed and enabled (see the top of the page for when it appears).</p>
+<ul>
+<li style="margin: 6px 0;"><strong>Home screen:</strong> a new title, the menu buttons regrouped, and no Credits button - the game's credits roll on the right instead, as movie-style credits (title card, department headings, roles), built from the game's own credits list. The greeting box can be hidden until its message changes.</li>
+</ul>
+<div style="margin: 4px 0 14px; padding: 8px; border: 1px solid #d7cfbf; border-radius: 10px; text-align: center;"><img style="max-width: 100%; border-radius: 6px;" src="https://raw.githubusercontent.com/Seggr/VS.BetterUIX/main/docs/moddb/screenshots/02-worlds.png" alt="Worlds window">
+<div style="font-size: 0.85em; color: #7a6f5f;">The Worlds window: singleplayer and multiplayer in one place, with search, sort and status badges</div>
+</div>
+<ul>
+<li style="margin: 6px 0;"><strong>Worlds:</strong> singleplayer and multiplayer in one window instead of vanilla's two screens. Search and sort your worlds (last played, name, size on disk, time played), see badges such as Needs upgrade, Newer version, Read-only, In use or Corrupted, and Repair or Upgrade from the list. Multiplayer has your servers, <strong>Direct connect</strong> (connect once, or save it) and the public server list with search, filters and server details.</li>
+<li style="margin: 6px 0;"><strong>Create New World, Modify World and Customize Playstyle</strong> open inside the Worlds window: search the settings, copy and paste a world's settings through the clipboard, roll a random name, rename the save file, make a backup, start in repair mode, start a new world with the same seed, and get asked before unsaved changes are thrown away. Customize Playstyle opens as a dialog on top.</li>
+<li style="margin: 6px 0;"><strong>Settings</strong> uses the same window as in game.</li>
+<li style="margin: 6px 0;"><strong>Everything else on the menu:</strong> confirmations as themed cards (destructive answers marked as such), message screens, the mod download screen (a row per mod with its progress), login and game update screens, the Vintagehosting server dashboard and developer mode's log window. Same questions, texts and buttons as vanilla.</li>
+<li style="margin: 6px 0;"><strong>Loading screens:</strong> loading a world, connecting to a server, leaving a world and the disconnected screen.</li>
+<li style="margin: 6px 0;"><strong>Going home keeps your place:</strong> Worlds keeps its search, selection and scroll, Settings its page, and the title and credits stay dimmed behind the other menu screens.</li>
+<li style="margin: 6px 0;"><strong>Animated background (optional):</strong> put a GIF or WebP into <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere;">ModConfig/betteruix-backgrounds/</code> and its file name into <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">MainMenuBackgroundFile</code>. It fills the window and stays still; <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">MainMenuBackgroundMotion</code> brings back vanilla's pan and parallax, <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere;">MainMenuBackgroundParticles</code> its floating particles. A missing or unreadable file falls back, ending at vanilla's background.</li>
+<li style="margin: 6px 0;">Menu screens rebuild when you resize the window or change the GUI scale; columns collapse instead of overlapping.</li>
+</ul>
+</div>
+</div>
+<div class="spoiler" style="display: contents;">
+<div class="spoiler-toggle" style="border: 1px solid #d7cfbf; border-radius: 6px; background: #fff;">In-game windows and the pause menu</div>
+<div class="spoiler-text" style="grid-area: 2 / 2 / 22; background: #faf7f0; line-height: 1.6;">
+<div style="margin: 4px 0 14px; padding: 8px; border: 1px solid #d7cfbf; border-radius: 10px; text-align: center;"><img style="max-width: 100%; border-radius: 6px;" src="https://raw.githubusercontent.com/Seggr/VS.BetterUIX/main/docs/moddb/screenshots/03-inventory.png" alt="Inventory and character">
+<div style="font-size: 0.85em; color: #7a6f5f;">Inventory and crafting beside the character window, with its stats drawer and environment strip</div>
+</div>
+<ul>
+<li style="margin: 6px 0;"><strong>Inventory and crafting</strong>, and the <strong>creative inventory</strong>: resizable, category tabs inside the window (they shrink and scroll when mods add many), themed search; Ctrl+F and deleting the held stack by clicking the grid still work.</li>
+<li style="margin: 6px 0;"><strong>Character window:</strong> themed frame and tabs (mod tabs keep their own content), the stats as a drawer that slides out of it, and the Environment window's lines (date, temperature, rainfall and any mod lines) as a live strip inside it.</li>
+<li style="margin: 6px 0;"><strong>Containers</strong> (chests, crates, pack animals, saddlebags, carcass harvesting), <strong>machines</strong> (quern, barrel, firepit), the <strong>tool mode</strong> dialog and the knapping, clay forming and smithing <strong>recipe selector</strong>.</li>
+<li style="margin: 6px 0;"><strong>Traders:</strong> tabs inside the window, price tags on the trade slots and a themed auction list, plus the auction purchase and create auction dialogs.</li>
+<li style="margin: 6px 0;"><strong>Handbook</strong> (survival and command): list and pages in one window, category tabs inside, a result count.</li>
+<li style="margin: 6px 0;"><strong>World map</strong> frame with a map layers sidebar, the minimap frame and the waypoint dialogs.</li>
+<li style="margin: 6px 0;"><strong>Chat:</strong> themed group tabs with an unread dot, and a themed input that shows the target group. Keys, history and chat events stay vanilla.</li>
+<li style="margin: 6px 0;"><strong>NPC dialogue:</strong> a portrait column with the NPC rendered live, answers as numbered buttons (keys 1-8 still answer).</li>
+<li style="margin: 6px 0;"><strong>Character creation and the barber:</strong> tabs inside the window, colour swatches, arrow pickers and per-part costs.</li>
+<li style="margin: 6px 0;"><strong>Also:</strong> the death screen, books (reading and writing), the lore journal, sign, label and sign post text, the yes / no confirmation, first launch and other system dialogs, the creative and admin tool dialogs and the generic JSON dialogs (teleporter manager, WorldEdit).</li>
+<li style="margin: 6px 0;"><strong>Title bars:</strong> vanilla's menu icon with its Fixed / Movable list becomes an inline <strong>Movable</strong> switch.</li>
+<li style="margin: 6px 0;"><strong>Escape</strong> with a dropdown open in a BetterUIX window closes just the dropdown, not every window.</li>
+<li style="margin: 6px 0;">Resizable windows remember their size. Mods' own subclasses of these windows stay vanilla.</li>
+</ul>
+<div style="margin: 4px 0 14px; padding: 8px; border: 1px solid #d7cfbf; border-radius: 10px; text-align: center;"><img style="max-width: 100%; border-radius: 6px;" src="https://raw.githubusercontent.com/Seggr/VS.BetterUIX/main/docs/moddb/screenshots/04-settings.png" alt="Settings window">
+<div style="font-size: 0.85em; color: #7a6f5f;">The settings window: a page list, one search box across every setting, grouped rows</div>
+</div>
+<ul>
+<li style="margin: 6px 0;"><strong>Settings</strong> (in game and on the main menu): a page list, one search across every setting and grouped rows instead of vanilla's toggle-button pages.</li>
+</ul>
+<div style="margin: 4px 0 14px; padding: 8px; border: 1px solid #d7cfbf; border-radius: 10px; text-align: center;"><img style="max-width: 100%; border-radius: 6px;" src="https://raw.githubusercontent.com/Seggr/VS.BetterUIX/main/docs/moddb/screenshots/05-pause-menu.png" alt="Pause menu">
+<div style="font-size: 0.85em; color: #7a6f5f;">The pause menu over a dimmed world</div>
+</div>
+<ul>
+<li style="margin: 6px 0;"><strong>Pause menu:</strong> a dimmed world and HUD, a small logo, the buttons in vanilla's order and groups, themed hosting lines, and the open to LAN / internet question in the same panel. It does not need BetterMods.</li>
+</ul>
+</div>
+</div>
+<div class="spoiler" style="display: contents;">
+<div class="spoiler-toggle" style="border: 1px solid #d7cfbf; border-radius: 6px; background: #fff;">HUD and the global restyle</div>
+<div class="spoiler-text" style="grid-area: 2 / 2 / 22; background: #faf7f0; line-height: 1.6;">
+<div style="margin: 4px 0 14px; padding: 8px; border: 1px solid #d7cfbf; border-radius: 10px; text-align: center;"><img style="max-width: 100%; border-radius: 6px;" src="https://raw.githubusercontent.com/Seggr/VS.BetterUIX/main/docs/moddb/screenshots/06-hud.png" alt="HUD">
+<div style="font-size: 0.85em; color: #7a6f5f;">The HUD: themed hotbar and stat bars, the nutrition bar under the satiety bar</div>
+</div>
+<ul>
+<li style="margin: 6px 0;"><strong>Hotbar:</strong> themed, following vanilla's slot positions every frame, so a mod that moves the bar is followed. Mods that restyle the hotbar themselves switch it off (see <strong>Mod compatibility</strong>).</li>
+<li style="margin: 6px 0;"><strong>Stat bars</strong> (health, oxygen, satiety, boss bars, mod bars) in theme colours. Their position and size never change.</li>
+<li style="margin: 6px 0;"><strong>Nutrition bar (new):</strong> a thin bar under the satiety bar with the five food groups - fruit, vegetable, grain, protein, dairy - so a full bar means every group is full. Hidden with the satiety bar.</li>
+<li style="margin: 6px 0;"><strong>Error messages</strong> as a themed toast, and a themed <strong>discovery banner</strong>.</li>
+<li style="margin: 6px 0;"><strong>Block and entity info</strong> (Ctrl+B) in the theme's fonts and colours, on a themed translucent panel, as are the other HUD panels. The <strong>tutorial</strong> and the <strong>boss bar name</strong> follow the theme too.</li>
+<li style="margin: 6px 0;"><strong>Key hints</strong> become themed key chips; the interaction help lines get translucent pills.</li>
+</ul>
+<p style="margin: 8px 0;"><strong>Global restyle</strong> - vanilla's building blocks, wherever they appear, other mods' windows included. Each has its own switch:</p>
+<ul>
+<li style="margin: 6px 0;">Scrollbars as thin themed pills; text buttons, sliders, dropdowns, toggle and icon buttons, switches and text / number inputs in the BetterUIX look, keeping vanilla's size, text and hit area.</li>
+<li style="margin: 6px 0;">Insets as themed wells, coloured slots (bags, gear) as a tinted well, dialog backgrounds as themed cards instead of the dirt pattern, item tooltips as a themed card.</li>
+<li style="margin: 6px 0;">Vanilla's white Tab-focus box is hidden on elements that draw their own focus ring.</li>
+<li style="margin: 6px 0;">The theme also colours vanilla-drawn windows through the game's own GUI style. Font sizes there stay vanilla's.</li>
+</ul>
+</div>
+</div>
+<div class="spoiler" style="display: contents;">
+<div class="spoiler-toggle" style="border: 1px solid #d7cfbf; border-radius: 6px; background: #fff;">Themes</div>
+<div class="spoiler-text" style="grid-area: 2 / 2 / 22; background: #faf7f0; line-height: 1.6;">
+<div style="margin: 4px 0 14px; padding: 8px; border: 1px solid #d7cfbf; border-radius: 10px; text-align: center;"><img style="max-width: 100%; border-radius: 6px;" src="https://raw.githubusercontent.com/Seggr/VS.BetterUIX/main/docs/moddb/screenshots/07-themes.png" alt="Themes">
+<div style="font-size: 0.85em; color: #7a6f5f;">One window in Ash &amp; Blood, Ember &amp; Ash and Default (dark)</div>
+</div>
+<ul>
+<li style="margin: 6px 0;"><strong>Ash &amp; Blood</strong> (the default), <strong>Ember &amp; Ash</strong> and <strong>Default (dark)</strong>.</li>
+<li style="margin: 6px 0;"><strong>Switch live:</strong> <strong>Settings &gt; Interface</strong>, <strong>Theme</strong> in the BetterUIX group, or <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">.uixtheme</code> to list them and <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">.uixtheme ember-ash</code> to switch. It applies at once and is saved.</li>
+<li style="margin: 6px 0;"><strong>One file:</strong> <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere;">ModConfig/betteruix-theme.json</code> holds the <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">"preset"</code> plus any token overrides - colours, spacing, radii, elevation, typography and motion. Overrides stay applied when you switch presets. Edit the file with the game closed; an invalid file is named in the log and the built-in preset is used.</li>
+<li style="margin: 6px 0;"><strong>Make your own</strong> in the design playground's theme editor (see <strong>Style classes and the playground</strong>): it exports a complete <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere;">betteruix-theme.json</code>. The playground has two more presets, Rustbound and Grave Moss, which are not in the mod yet - an exported file brings them in anyway.</li>
+<li style="margin: 6px 0;">BetterUIX's own text uses the bundled <strong>Alegreya Sans</strong> fonts.</li>
+</ul>
+</div>
+</div>
+<div class="spoiler" style="display: contents;">
+<div class="spoiler-toggle" style="border: 1px solid #d7cfbf; border-radius: 6px; background: #fff;">Settings and switches</div>
+<div class="spoiler-text" style="grid-area: 2 / 2 / 22; background: #faf7f0; line-height: 1.6;">
+<p style="margin: 8px 0;">Every replacement and restyle has its own key in <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere;">ModConfig/betteruix-vanilla.json</code>. All are <strong>true</strong> by default except <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">MainMenuBackgroundMotion</code> and <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere;">MainMenuBackgroundParticles</code>. Set one to <strong>false</strong> and that window or element is vanilla again.</p>
+<ul>
+<li style="margin: 6px 0;"><strong>When a change applies:</strong> in-game keys at the next world join; main menu keys after a game restart. Edit the file with the game closed.</li>
+<li style="margin: 6px 0;"><strong>New keys appear by themselves:</strong> after an update, BetterUIX adds missing keys to the file with their defaults.</li>
+<li style="margin: 6px 0;">The three compatibility keys at the end of the file are explained under <strong>Mod compatibility</strong>.</li>
+</ul>
+<div class="spoiler" style="margin: 12px 0; padding: 0 14px; border: 1px solid #d7cfbf; border-radius: 8px;">
+<div class="spoiler-toggle" style="padding: 8px 0; font-weight: bold;">Every switch</div>
+<div class="spoiler-text" style="line-height: 1.6;">
+<table style="border-collapse: collapse; width: 100%; margin: 10px 0;">
+<tbody>
+<tr>
+<td style="vertical-align: top; padding: 7px 10px; border: 1px solid #e1d8c7; background: #e7dece; width: 120px;"><strong>Main menu</strong><br>(needs BetterMods)</td>
+<td style="padding: 7px 10px; border: 1px solid #e1d8c7; background: #fffdf8; overflow-wrap: anywhere;">ReplaceMainMenu (the gate for this group), ReplaceMainMenuWorlds, ReplaceMainMenuWorldEdit, CustomizePlaystyleAsDialog, ReplaceMainMenuSettings, ShowMovieCredits, QuickReturnHome, ShowHomeLayerBehindScreens, ReplaceMainMenuConfirm, ReplaceMainMenuMessage, ReplaceMainMenuModDownloads, ReplaceMainMenuLoginUpdate, ReplaceMainMenuServerDashboard, RestyleMainMenuDevLog, RestyleBetterModsScreen, RestyleLoadingScreens</td>
+</tr>
+<tr>
+<td style="vertical-align: top; padding: 7px 10px; border: 1px solid #e1d8c7; background: #e7dece;"><strong>Menu background</strong></td>
+<td style="padding: 7px 10px; border: 1px solid #e1d8c7; overflow-wrap: anywhere;">AnimatedMainMenuBackground, MainMenuBackgroundMotion (false), MainMenuBackgroundParticles (false), MainMenuBackgroundFile (a file name, empty by default)</td>
+</tr>
+<tr>
+<td style="vertical-align: top; padding: 7px 10px; border: 1px solid #e1d8c7; background: #e7dece;"><strong>In-game windows</strong></td>
+<td style="padding: 7px 10px; border: 1px solid #e1d8c7; overflow-wrap: anywhere;">ReplaceInventoryDialog, ReplaceCreativeInventory, ReplaceCharacterDialog, ReplaceCharacterStatsPanel, MergeEnvironmentPanel, ReplaceContainerDialog, ReplaceMachineDialogs, ReplaceSelectorDialogs, ReplaceTraderDialogs, ReplaceHandbookDialog, ReplaceJournalDialog, ReplaceBookDialogs, ReplaceTextInputDialogs, ReplaceWorldMapFrame, ReplaceWaypointDialogs, ReplaceChatDialog, ReplaceNpcDialogue, ReplaceCharacterCreation, ReplaceDeathScreen, ReplaceSettingsWindow, ReplaceConfirmDialog, ReplaceSystemDialogs, ReplaceCreativeToolDialogs, ReplaceJsonDialogs, ReplaceTitleBarMovableMenu, RouteEscapeToPopups, RestylePauseMenu</td>
+</tr>
+<tr>
+<td style="vertical-align: top; padding: 7px 10px; border: 1px solid #e1d8c7; background: #e7dece;"><strong>HUD</strong></td>
+<td style="padding: 7px 10px; border: 1px solid #e1d8c7; overflow-wrap: anywhere;">ReplaceHotbar, ShowNutritionBar, ReplaceIngameError, ReplaceIngameDiscovery, RestyleStatbars, RestyleGameOverlays, RestyleBlockInfoHud, RestyleTutorialHud, RestyleBossBarLabel, RestyleKeyHints</td>
+</tr>
+<tr>
+<td style="vertical-align: top; padding: 7px 10px; border: 1px solid #e1d8c7; background: #e7dece;"><strong>Global restyle</strong></td>
+<td style="padding: 7px 10px; border: 1px solid #e1d8c7; overflow-wrap: anywhere;">RestyleScrollbars, RestyleTextButtons, RestyleSliders, RestyleDropDowns, RestyleToggleButtons, RestyleTextInputs, RestyleSwitches, RestyleInsets, RestyleSlotTints, RestyleDialogBackgrounds, RestyleItemTooltips, HideVanillaFocusOverlay, RestyleDevToolDialogs</td>
+</tr>
+<tr>
+<td style="vertical-align: top; padding: 7px 10px; border: 1px solid #e1d8c7; background: #e7dece;"><strong>Other mods</strong></td>
+<td style="padding: 7px 10px; border: 1px solid #e1d8c7; overflow-wrap: anywhere;">AllowModToasts (false hides toasts other mods send through BetterUIX), HotbarIncompatibleMods, CompatModes, CompatIgnoreOwners, IncompatibleMods</td>
+</tr>
+</tbody>
+</table>
+<p>Some keys need another one on: the world editing keys need ReplaceMainMenuWorlds, the stats drawer and environment strip need ReplaceCharacterDialog.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="spoiler" style="display: contents;">
+<div class="spoiler-toggle" style="border: 1px solid #d7cfbf; border-radius: 6px; background: #fff;">Mod compatibility (yield mode)</div>
+<div class="spoiler-text" style="grid-area: 2 / 2 / 22; background: #faf7f0; line-height: 1.6;">
+<p style="margin: 8px 0;">BetterUIX changes a lot of windows, and so do other mods. Rather than fight over them, each BetterUIX feature <strong>yields</strong>: when another mod patches the same window, that feature stays vanilla and the other mod gets its way. The rest of BetterUIX carries on.</p>
+<ul>
+<li style="margin: 6px 0;"><strong>What counts:</strong> another mod's prefix or transpiler on a method a feature patches, or its postfix on a window-building method BetterUIX replaces. Postfixes that only draw on top, and finalizers, live side by side.</li>
+<li style="margin: 6px 0;"><strong>Per window:</strong> switches that cover several windows (system dialogs, traders, books, waypoints, creative tools...) decide per window, so one patched dialog yields alone. Dialogs are checked each time they open, HUD and render features at world join.</li>
+<li style="margin: 6px 0;"><strong>Known overlaps</strong> yield by mod id while that mod is enabled: <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">fancyhud</code> (block info, interaction help), <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">betterhandbook</code> (handbook), <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">betterdialogue</code> (NPC dialogue), <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">playerinventorylib</code> (inventory, character), ConfiGUI <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">esconfiggui</code> (slot tints, item tooltips, dialog backgrounds), and for the hotbar <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">hudui</code>, <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">openhand</code> and <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">esconfiggui</code>.</li>
+<li style="margin: 6px 0;"><strong>Theme colours in vanilla's GUI style</strong> are written field by field: a colour another mod changed is left to that mod. When you leave a world, BetterUIX puts back vanilla's values for the fields it still owns, so a mod that restores its own snapshot later (ConfiGUI does) cannot leave the theme on the menu.</li>
+</ul>
+<div style="margin: 4px 0 14px; padding: 8px; border: 1px solid #d7cfbf; border-radius: 10px; text-align: center;"><img style="max-width: 100%; border-radius: 6px;" src="https://raw.githubusercontent.com/Seggr/VS.BetterUIX/main/docs/moddb/screenshots/08-uixcompat.png" alt=".uixcompat report">
+<div style="font-size: 0.85em; color: #7a6f5f;">.uixcompat in chat: one line per feature - applied, yielded to another mod (with the reason), no-op or disabled</div>
+</div>
+<p style="margin: 8px 0;"><strong>See what happened:</strong> type <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">.uixcompat</code> in chat for one line per feature - <em>applied</em>, <em>yielded to &lt;mod&gt;</em> with the reason, <em>no-op</em> (on, but nothing to patch) or <em>disabled</em>. The same report goes to the client log at every world join.</p>
+<p style="margin: 8px 0;"><strong>Change it</strong> with three keys at the end of <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere;">ModConfig/betteruix-vanilla.json</code>:</p>
+<ul>
+<li style="margin: 6px 0;"><code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">CompatModes</code> - per feature: <strong>Auto</strong> (the default: apply, but yield), <strong>Force</strong> (always apply, whatever else patches it) or <strong>Off</strong> (never apply). A mode set on a switch covers the windows under it; a switch set to false is always Off.</li>
+<li style="margin: 6px 0;"><code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">CompatIgnoreOwners</code> - Harmony ids whose patches never make BetterUIX yield, for a mod you know gets along.</li>
+<li style="margin: 6px 0;"><code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">IncompatibleMods</code> - per feature, the mod ids that make it yield while enabled (the known overlaps above are the default; Force ignores them). The hotbar's list is <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">HotbarIncompatibleMods</code>.</li>
+</ul>
+<div class="spoiler" style="margin: 12px 0; padding: 0 14px; border: 1px solid #d7cfbf; border-radius: 8px;">
+<div class="spoiler-toggle" style="padding: 8px 0; font-weight: bold;">Example</div>
+<div class="spoiler-text" style="line-height: 1.6;">
+<pre style="background: #f4efe4; border: 1px solid #e3d7bd; border-radius: 6px; padding: 10px 12px; overflow: auto; line-height: 1.45;">"CompatModes": { "ReplaceChatDialog": "Force", "ReplaceHandbookDialog": "Off" },
+"CompatIgnoreOwners": [ "some.other.mod" ],
+"IncompatibleMods": { "ReplaceNpcDialogue": [ "betterdialogue" ] }</pre>
+<p>Feature ids are the switch names, plus one per window under the shared switches (for example ReplaceTraderDialog and ReplaceCreateAuctionDialog under ReplaceTraderDialogs); <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">.uixcompat</code> lists every id. GuiStyleBridge is the theme-colour feature above.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="spoiler" style="display: contents;">
+<div class="spoiler-toggle" style="border: 1px solid #d7cfbf; border-radius: 6px; background: #fff;">The showcase</div>
+<div class="spoiler-text" style="grid-area: 2 / 2 / 22; background: #faf7f0; line-height: 1.6;">
+<div style="margin: 4px 0 14px; padding: 8px; border: 1px solid #d7cfbf; border-radius: 10px; text-align: center;"><img style="max-width: 100%; border-radius: 6px;" src="https://raw.githubusercontent.com/Seggr/VS.BetterUIX/main/docs/moddb/screenshots/09-showcase.png" alt="Showcase">
+<div style="font-size: 0.85em; color: #7a6f5f;">The in-game showcase: every control in the active theme</div>
+</div>
+<p style="margin: 8px 0;">Press <strong>Ctrl+Shift+U</strong> in game (rebindable under <strong>Settings &gt; Controls</strong>, "BetterUIX: toggle showcase") for a window with every BetterUIX control in the current theme: buttons and ornate buttons, cards, forms, selection, navigation, data, feedback, overlays, inventory slots, the theme tokens and previews of the replaced interfaces. Handy for picking a theme, and for modders to see what is there.</p>
+</div>
+</div>
+<div class="spoiler" style="display: contents;">
+<div class="spoiler-toggle" style="border: 1px solid #d7cfbf; border-radius: 6px; background: #fff;">For modders: the API</div>
+<div class="spoiler-text" style="grid-area: 2 / 2 / 22; background: #faf7f0; line-height: 1.6;">
+<p style="margin: 8px 0;">Client mods can show <strong>themed toasts</strong> and <strong>modals</strong>, read the <strong>active theme</strong> (and hear when it changes) and register their own <strong>style classes</strong>. Full reference: <a href="https://github.com/Seggr/VS.BetterUIX/blob/main/docs/MODDER-API.md">MODDER-API.md</a>.</p>
+<ul>
+<li style="margin: 6px 0;"><strong>Typed facade</strong> <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere;">BetterUIX.Api.BetterUixApi</code>: reference the installed BetterUIX.dll (don't ship it). Keep the calls in one class and BetterUIX can still be optional.</li>
+<li style="margin: 6px 0;"><strong>Event bus, no reference at all:</strong> push <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">betteruix:toast</code>, <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere;">betteruix:toast-dismiss</code>, <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">betteruix:modal</code> or <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">betteruix:theme</code> with a TreeAttribute. Without BetterUIX nobody answers and you fall back - vanilla's in-game error message is the natural one.</li>
+<li style="margin: 6px 0;"><strong>Toasts:</strong> four tones, lang keys, an icon, a click callback, groups that replace in place, a life of 1.5-60 s or until dismissed. Rate limited per mod (8 toasts and 3 modals per 10 s); players can turn mod toasts off with AllowModToasts.</li>
+<li style="margin: 6px 0;"><strong>Modals:</strong> title, body and up to four buttons in the button variants (primary, secondary, outline, ghost, danger).</li>
+<li style="margin: 6px 0;"><strong>Style classes</strong> named <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">yourmodid:name</code> follow the active theme and can be restyled by players like the built-in ones.</li>
+<li style="margin: 6px 0;">API version 1, bumped only for breaking changes. Every call is safe from any thread and never throws for bad input.</li>
+<li style="margin: 6px 0;">BetterUIX's Harmony patches all use the id <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">betteruix.vanilla</code>.</li>
+</ul>
+</div>
+</div>
+<div class="spoiler" style="display: contents;">
+<div class="spoiler-toggle" style="border: 1px solid #d7cfbf; border-radius: 6px; background: #fff;">Style classes and the playground</div>
+<div class="spoiler-text" style="grid-area: 2 / 2 / 22; background: #faf7f0; line-height: 1.6;">
+<p style="margin: 8px 0;">Nothing in BetterUIX hard-codes its colours. Every look - a button variant, a card, the Worlds rows, the pause panel, the boss bar label - resolves through a named <strong>style class</strong> such as <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">button.primary</code>, <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">card.raised</code> or <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">worlds.row</code>, built from the theme.</p>
+<ul>
+<li style="margin: 6px 0;"><strong>Override one without code:</strong> a JSON style document in <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere;">ModConfig/betteruix-styles/</code> that uses a class's name restyles it - fill, border, radius, shadow and text colour per state (normal, hover, pressed, disabled). Colours can be theme expressions such as <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere;">lighten(primary, 0.08)</code>, so they follow theme switches. Look only, never layout.</li>
+<li style="margin: 6px 0;">The full list of classes is in the <a href="https://github.com/Seggr/VS.BetterUIX/blob/main/docs/STYLE-GUIDE.md">style guide</a> (section 13.2).</li>
+</ul>
+<div style="margin: 4px 0 14px; padding: 8px; border: 1px solid #d7cfbf; border-radius: 10px; text-align: center;"><img style="max-width: 100%; border-radius: 6px;" src="https://raw.githubusercontent.com/Seggr/VS.BetterUIX/main/docs/moddb/screenshots/10-playground.png" alt="Design playground">
+<div style="font-size: 0.85em; color: #7a6f5f;">The design playground in a browser: the theme editor and the style exporter's preview of each state</div>
+</div>
+<p style="margin: 8px 0;"><strong>The design playground</strong> is a browser copy of the controls in the source repository (<a href="https://github.com/Seggr/VS.BetterUIX/blob/main/playground/README.md">playground/README.md</a>) - plain HTML, nothing to install beyond PowerShell to serve it.</p>
+<ul>
+<li style="margin: 6px 0;"><strong>Theme editor:</strong> edit every token live, preview at GUI scales 1-2 over a game-like backdrop, and <strong>Export</strong> a <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">betteruix-theme.json</code> for your ModConfig folder.</li>
+<li style="margin: 6px 0;"><strong>Style export:</strong> pick an element, and the exporter captures its look in every state, lists anything it had to drop or approximate, and writes the style JSON for <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere;">ModConfig/betteruix-styles/</code>.</li>
+</ul>
+</div>
+</div>
+<div class="spoiler" style="display: contents;">
+<div class="spoiler-toggle" style="border: 1px solid #d7cfbf; border-radius: 6px; background: #fff;">Known limitations and FAQ</div>
+<div class="spoiler-text" style="grid-area: 2 / 2 / 22; background: #faf7f0; line-height: 1.6;">
+<ul>
+<li style="margin: 6px 0;"><strong>The main menu is still vanilla after launch.</strong> Start through BetterMods' shortcut, or load a world once and go back. Check that BetterMods is enabled and its AllowEarlyLoad is not false, and that ReplaceMainMenu is on.</li>
+<li style="margin: 6px 0;"><strong>One window looks vanilla.</strong> Run <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">.uixcompat</code>: it probably yielded to another mod, or its switch is off. If you are sure the two mods get along, set that feature to Force.</li>
+<li style="margin: 6px 0;"><strong>I changed betteruix-vanilla.json and nothing happened.</strong> In-game keys apply at the next world join, main menu keys after a restart.</li>
+<li style="margin: 6px 0;"><strong>Another mod's window looks only partly themed.</strong> Its vanilla parts (scrollbars, buttons, inputs, backgrounds...) get the global restyle; whatever the mod draws itself stays as the mod made it. Mods' own versions of vanilla windows stay vanilla.</li>
+<li style="margin: 6px 0;"><strong>My hotbar mod and BetterUIX disagree.</strong> Add its mod id to HotbarIncompatibleMods, or set ReplaceHotbar to false.</li>
+<li style="margin: 6px 0;"><strong>Font sizes in vanilla-drawn windows</strong> are vanilla's; only BetterUIX's own windows use its type scale.</li>
+<li style="margin: 6px 0;"><strong>Multiplayer:</strong> client-side only. Servers don't need it and it changes nothing they see.</li>
+</ul>
+</div>
+</div>
+<div class="spoiler" style="display: contents;">
+<div class="spoiler-toggle" style="border: 1px solid #d7cfbf; border-radius: 6px; background: #fff;">Where BetterUIX keeps its data, and uninstalling</div>
+<div class="spoiler-text" style="grid-area: 2 / 2 / 22; background: #faf7f0; line-height: 1.6;">
+<p>Under <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere;">%APPDATA%\VintagestoryData\ModConfig\</code> on Windows (or your <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">--dataPath</code>):</p>
+<ul>
+<li style="margin: 6px 0;"><code style="background: #efe8da; padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere;">betteruix-vanilla.json</code> - every switch and the compatibility settings</li>
+<li style="margin: 6px 0;"><code style="background: #efe8da; padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere;">betteruix-theme.json</code> - the preset and your token overrides</li>
+<li style="margin: 6px 0;"><code style="background: #efe8da; padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere;">betteruix-dialogsizes.json</code> - remembered window sizes</li>
+<li style="margin: 6px 0;"><code style="background: #efe8da; padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere;">betteruix-mainmenu.json</code>, <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere;">betteruix-worlds.json</code> - the hidden greeting, the Worlds window's sort and mode</li>
+<li style="margin: 6px 0;"><code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">betteruix-styles\</code> - your style overrides; <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere;">betteruix-backgrounds\</code> - animated menu backgrounds</li>
+</ul>
+<p><strong>Uninstalling:</strong> remove the zip and the game is vanilla again. Optionally, with the game closed, delete the <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">betteruix-*</code> files and folders above.</p>
+</div>
+</div>
+<div class="spoiler" style="display: contents;">
+<div class="spoiler-toggle" style="border: 1px solid #d7cfbf; border-radius: 6px; background: #fff;">Bug reports</div>
+<div class="spoiler-text" style="grid-area: 2 / 2 / 22; background: #faf7f0; line-height: 1.6;">
+<p style="margin: 8px 0;">Please include your game, BetterUIX and BetterMods versions, your other UI mods, what you did, what you expected, and a screenshot of the window:</p>
+<ul style="padding-left: 22px; margin: 8px 0;">
+<li style="margin: 6px 0;"><code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">Logs\client-main.log</code> - every BetterUIX line starts with <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">[BetterUIX]</code>.</li>
+<li style="margin: 6px 0;">The output of <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">.uixcompat</code>, for anything that looks vanilla or doubled.</li>
+</ul>
+<p style="margin: 8px 0;">Post in the comments, or the Issues tab where linked.</p>
+</div>
+</div>
+<div class="spoiler" style="display: contents;">
+<div class="spoiler-toggle" style="border: 1px solid #d7cfbf; border-radius: 6px; background: #fff;">License</div>
+<div class="spoiler-text" style="grid-area: 2 / 2 / 22; background: #faf7f0;">
+<p style="line-height: 1.6; margin: 8px 0;"><strong>0BSD (Zero-Clause BSD)</strong> - use, copy, modify and distribute BetterUIX's own code and docs for any purpose, no attribution required. That covers BetterUIX only: Vintage Story and its API, the bundled Alegreya Sans fonts (SIL Open Font License 1.1), Harmony, BetterMods and everything else it works with stay under their own licences and terms, which you must follow. Details in <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere;">THIRD-PARTY-NOTICES.md</code>, included in every download.</p></div></div>
+</div>
