@@ -343,7 +343,7 @@ public class UixCompatTests
     public void Features_All_UniqueCaseInsensitive_AndNonBlank()
     {
         IReadOnlyList<string> all = UixCompatFeatures.All;
-        Assert.Equal(26, all.Count);
+        Assert.Equal(60, all.Count);
         Assert.All(all, id => Assert.False(string.IsNullOrWhiteSpace(id)));
         Assert.Equal(all.Count, all.Distinct(StringComparer.OrdinalIgnoreCase).Count());
         Assert.Contains(UixCompatFeatures.GuiStyleBridge, all);
@@ -430,7 +430,7 @@ public class UixCompatTests
     [InlineData("   ")]
     [InlineData("Bogus")]
     [InlineData("ReplaceMachineDialog")]
-    [InlineData("ReplaceSelectorDialogs")] // a switch key that is neither a feature nor a parent of one
+    [InlineData("RestyleSwitches")] // a switch key that is neither a feature nor a parent of one
     [InlineData("Replace MachineDialogs")]
     public void Features_CanonicalModeKey_UnknownOrBlank_IsNull(string? input)
     {
@@ -479,6 +479,165 @@ public class UixCompatTests
             Assert.True(UixVanillaUiConfigJson.IsKnownKey(key), $"{key} is not a known key");
             Assert.Equal(typeof(bool), typeof(UixVanillaUiConfig).GetProperty(key)?.PropertyType);
         }
+    }
+
+    // ---------- UixCompatFeatures: converted dialogs (per-window sub-features and own-switch ids) ----------
+
+    /// <summary>Per-window sub-features of the converted dialogs and the parent switch each one hangs off.</summary>
+    public static TheoryData<string, string> PerWindowSubFeatures => new()
+    {
+        { UixCompatFeatures.ReplaceAddWaypointDialog, UixVanillaUiConfigJson.ReplaceWaypointDialogsKey },
+        { UixCompatFeatures.ReplaceEditWaypointDialog, UixVanillaUiConfigJson.ReplaceWaypointDialogsKey },
+        { UixCompatFeatures.ReplaceToolModeDialog, UixVanillaUiConfigJson.ReplaceSelectorDialogsKey },
+        { UixCompatFeatures.ReplaceRecipeSelectorDialog, UixVanillaUiConfigJson.ReplaceSelectorDialogsKey },
+        { UixCompatFeatures.ReplaceTextInputDialog, UixVanillaUiConfigJson.ReplaceTextInputDialogsKey },
+        { UixCompatFeatures.ReplaceSignPostDialog, UixVanillaUiConfigJson.ReplaceTextInputDialogsKey },
+        { UixCompatFeatures.ReplaceReadonlyBookDialog, UixVanillaUiConfigJson.ReplaceBookDialogsKey },
+        { UixCompatFeatures.ReplaceEditableBookDialog, UixVanillaUiConfigJson.ReplaceBookDialogsKey },
+        { UixCompatFeatures.ReplaceFirstLaunchDialog, UixVanillaUiConfigJson.ReplaceSystemDialogsKey },
+        { UixCompatFeatures.ReplaceStoryGenFailedDialog, UixVanillaUiConfigJson.ReplaceSystemDialogsKey },
+        { UixCompatFeatures.ReplaceConfirmRemappingDialog, UixVanillaUiConfigJson.ReplaceSystemDialogsKey },
+        { UixCompatFeatures.ReplaceLogViewerDialog, UixVanillaUiConfigJson.ReplaceSystemDialogsKey },
+        { UixCompatFeatures.ReplaceDisconnectedHud, UixVanillaUiConfigJson.ReplaceSystemDialogsKey },
+        { UixCompatFeatures.ReplaceTraderDialog, UixVanillaUiConfigJson.ReplaceTraderDialogsKey },
+        { UixCompatFeatures.ReplaceAuctionPurchaseDialog, UixVanillaUiConfigJson.ReplaceTraderDialogsKey },
+        { UixCompatFeatures.ReplaceCreateAuctionDialog, UixVanillaUiConfigJson.ReplaceTraderDialogsKey },
+        { UixCompatFeatures.ReplaceCommandBlockDialog, UixVanillaUiConfigJson.ReplaceCreativeToolDialogsKey },
+        { UixCompatFeatures.ReplaceConditionalBlockDialog, UixVanillaUiConfigJson.ReplaceCreativeToolDialogsKey },
+        { UixCompatFeatures.ReplaceTickerBlockDialog, UixVanillaUiConfigJson.ReplaceCreativeToolDialogsKey },
+        { UixCompatFeatures.ReplaceLootRandomizerDialog, UixVanillaUiConfigJson.ReplaceCreativeToolDialogsKey },
+        { UixCompatFeatures.ReplaceStackRandomizerDialog, UixVanillaUiConfigJson.ReplaceCreativeToolDialogsKey },
+        { UixCompatFeatures.ReplaceTiledDungeonDialog, UixVanillaUiConfigJson.ReplaceCreativeToolDialogsKey },
+        { UixCompatFeatures.ReplaceMacroEditorDialog, UixVanillaUiConfigJson.ReplaceCreativeToolDialogsKey },
+        { UixCompatFeatures.ReplaceScrollToolModeDialog, UixVanillaUiConfigJson.ReplaceCreativeToolDialogsKey },
+        { UixCompatFeatures.ReplaceConfirmAcceptFileDialog, UixVanillaUiConfigJson.ReplaceCreativeToolDialogsKey },
+        { UixCompatFeatures.ReplaceSpawnerDialog, UixVanillaUiConfigJson.ReplaceCreativeToolDialogsKey },
+    };
+
+    /// <summary>Converted-dialog ids that are their own switch.</summary>
+    private static readonly string[] OwnSwitchConvertedIds =
+    {
+        UixCompatFeatures.ReplaceCharacterStatsPanel, UixCompatFeatures.MergeEnvironmentPanel, UixCompatFeatures.ReplaceJournalDialog,
+        UixCompatFeatures.ReplaceConfirmDialog, UixCompatFeatures.ReplaceCharacterCreation, UixCompatFeatures.ReplaceChatDialog,
+        UixCompatFeatures.ReplaceCreativeInventory, UixCompatFeatures.ReplaceJsonDialogs,
+    };
+
+    /// <summary>The parent switch keys of the converted dialogs' per-window sub-features.</summary>
+    private static readonly string[] ConvertedParentKeys =
+    {
+        UixVanillaUiConfigJson.ReplaceCreativeToolDialogsKey, UixVanillaUiConfigJson.ReplaceTextInputDialogsKey,
+        UixVanillaUiConfigJson.ReplaceBookDialogsKey, UixVanillaUiConfigJson.ReplaceTraderDialogsKey,
+        UixVanillaUiConfigJson.ReplaceSystemDialogsKey, UixVanillaUiConfigJson.ReplaceSelectorDialogsKey,
+        UixVanillaUiConfigJson.ReplaceWaypointDialogsKey,
+    };
+
+    public static TheoryData<string> ConvertedParentKeyData => new(ConvertedParentKeys);
+
+    private static IEnumerable<string> NewConvertedIds
+        => PerWindowSubFeatures.Select(row => (string)row[0]).Concat(OwnSwitchConvertedIds);
+
+    [Fact]
+    public void Features_ConvertedDialogIds_AreAll34_InAll_InDeclaredOrder_BeforeGuiStyleBridge()
+    {
+        string[] expected =
+        {
+            "ReplaceAddWaypointDialog", "ReplaceEditWaypointDialog", "ReplaceToolModeDialog", "ReplaceRecipeSelectorDialog",
+            "ReplaceCharacterStatsPanel", "MergeEnvironmentPanel", "ReplaceTextInputDialog", "ReplaceSignPostDialog",
+            "ReplaceReadonlyBookDialog", "ReplaceEditableBookDialog", "ReplaceJournalDialog", "ReplaceConfirmDialog",
+            "ReplaceCharacterCreation", "ReplaceFirstLaunchDialog", "ReplaceStoryGenFailedDialog", "ReplaceConfirmRemappingDialog",
+            "ReplaceLogViewerDialog", "ReplaceDisconnectedHud", "ReplaceTraderDialog", "ReplaceAuctionPurchaseDialog",
+            "ReplaceCreateAuctionDialog", "ReplaceChatDialog", "ReplaceCreativeInventory", "ReplaceCommandBlockDialog",
+            "ReplaceConditionalBlockDialog", "ReplaceTickerBlockDialog", "ReplaceLootRandomizerDialog", "ReplaceStackRandomizerDialog",
+            "ReplaceTiledDungeonDialog", "ReplaceMacroEditorDialog", "ReplaceScrollToolModeDialog", "ReplaceConfirmAcceptFileDialog",
+            "ReplaceSpawnerDialog", "ReplaceJsonDialogs",
+        };
+        Assert.Equal(34, expected.Length);
+        IReadOnlyList<string> all = UixCompatFeatures.All;
+        // The 25 earlier dialog / restyle ids, then the 34 converted-dialog ids in declaration order, then GuiStyleBridge.
+        Assert.Equal(expected, all.Skip(25).Take(34));
+        Assert.Equal(UixCompatFeatures.GuiStyleBridge, all[^1]);
+        foreach (string id in expected)
+        {
+            Assert.Equal(id, UixCompatFeatures.Canonical(id));
+            Assert.True(UixCompatFeatures.IsKnown(id.ToLowerInvariant()), id);
+        }
+        // The test data covers every new id exactly once.
+        Assert.Equal(expected.OrderBy(s => s, StringComparer.Ordinal), NewConvertedIds.OrderBy(s => s, StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [MemberData(nameof(PerWindowSubFeatures))]
+    public void Features_ConfigKeyOf_PerWindowSubFeature_MapsToParentSwitch(string feature, string parentKey)
+    {
+        Assert.Equal(parentKey, UixCompatFeatures.ConfigKeyOf(feature));
+        Assert.NotEqual(feature, parentKey);
+        Assert.Contains(feature, UixCompatFeatures.All);
+    }
+
+    [Fact]
+    public void Features_ConfigKeyOf_OwnSwitchConvertedIds_MapToThemselves()
+    {
+        foreach (string id in OwnSwitchConvertedIds)
+        {
+            Assert.Equal(id, UixCompatFeatures.ConfigKeyOf(id));
+            Assert.True(UixVanillaUiConfigJson.IsKnownKey(id), $"{id} is not a config key");
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(ConvertedParentKeyData))]
+    public void Features_CanonicalModeKey_ConvertedParentKeys_AreModeKeysOnly(string parentKey)
+    {
+        Assert.Equal(parentKey, UixCompatFeatures.CanonicalModeKey(parentKey));
+        Assert.Equal(parentKey, UixCompatFeatures.CanonicalModeKey(parentKey.ToLowerInvariant()));
+        Assert.Equal(parentKey, UixCompatFeatures.CanonicalModeKey("  " + parentKey.ToUpperInvariant() + "\t"));
+        Assert.Null(UixCompatFeatures.Canonical(parentKey));
+        Assert.DoesNotContain(parentKey, UixCompatFeatures.All);
+    }
+
+    [Fact]
+    public void Features_RestyleSwitches_HasNoFeature()
+    {
+        // Guards the "unknown mode key" case above: no feature id is RestyleSwitches and none hangs off it.
+        Assert.DoesNotContain(UixVanillaUiConfigJson.RestyleSwitchesKey, UixCompatFeatures.All, StringComparer.OrdinalIgnoreCase);
+        Assert.DoesNotContain(UixCompatFeatures.All,
+            id => string.Equals(UixCompatFeatures.ConfigKeyOf(id), UixVanillaUiConfigJson.RestyleSwitchesKey, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [MemberData(nameof(PerWindowSubFeatures))]
+    public void CompatModeOf_PerWindowSubFeature_InheritsParentKeyMode(string feature, string parentKey)
+    {
+        foreach (UixCompatMode mode in new[] { UixCompatMode.Force, UixCompatMode.Off, UixCompatMode.Auto })
+        {
+            var config = new UixVanillaUiConfig
+            {
+                CompatModes = new Dictionary<string, UixCompatMode>(StringComparer.OrdinalIgnoreCase) { [parentKey] = mode },
+            };
+            Assert.Equal(mode, config.CompatModeOf(feature, enabled: true));
+            Assert.Equal(UixCompatMode.Off, config.CompatModeOf(feature, enabled: false));
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(PerWindowSubFeatures))]
+    public void CompatModeOf_PerWindowSubFeature_OwnEntryBeatsParent_SiblingsUnaffected(string feature, string parentKey)
+    {
+        var config = new UixVanillaUiConfig
+        {
+            CompatModes = new Dictionary<string, UixCompatMode>(StringComparer.OrdinalIgnoreCase)
+            {
+                [parentKey] = UixCompatMode.Off,
+                [feature] = UixCompatMode.Force,
+            },
+        };
+        Assert.Equal(UixCompatMode.Force, config.CompatModeOf(feature, enabled: true));
+        foreach (string sibling in UixCompatFeatures.All.Where(id => id != feature && UixCompatFeatures.ConfigKeyOf(id) == parentKey))
+        {
+            Assert.Equal(UixCompatMode.Off, config.CompatModeOf(sibling, enabled: true));
+        }
+        // Features of other switches do not inherit it.
+        Assert.Equal(UixCompatMode.Auto, config.CompatModeOf(UixCompatFeatures.ReplaceHotbar, enabled: true));
     }
 
     [Fact]

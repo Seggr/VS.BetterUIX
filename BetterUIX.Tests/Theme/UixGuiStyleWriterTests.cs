@@ -590,4 +590,243 @@ public sealed class UixGuiStyleWriterTests : IDisposable
         Assert.Same(live, GuiStyle.DialogHighlightColor);
         Assert.Equal(0.3, GuiStyle.DialogHighlightColor[3]);
     }
+
+    // ---------- RestoreOursToVanilla (session-end reset of fields still holding a value BetterUIX wrote) ----------
+
+    /// <summary>The fields whose value in <paramref name="themeValues"/> differs from the vanilla snapshot, in field order.</summary>
+    private string[] DifferingFromVanilla(IReadOnlyDictionary<string, object?> themeValues)
+        => FieldNames.Where(n => !UixStaticValueOwnership.SameValue(themeValues[n], vanilla[n])).ToArray();
+
+    /// <summary>Every field (except <paramref name="except"/>) holds the vanilla value; reference types the snapshot's own instance.</summary>
+    private void AssertVanilla(params string[] except)
+    {
+        foreach (string name in FieldNames.Except(except))
+        {
+            object? now = Get(name);
+            if (now is ValueType)
+            {
+                Assert.Equal(vanilla[name], now);
+            }
+            else
+            {
+                Assert.Same(vanilla[name], now);
+            }
+        }
+    }
+
+    [Fact]
+    public void RestoreOursToVanilla_NoWriterConstructed_ReturnsEmpty_ChangesNothing()
+    {
+        Assert.Null(VanillaSnapshotField.GetValue(null));
+        GuiStyleSnapshot themed = UixGuiStyleBridge.Apply(Dark); // non-vanilla values, written without any writer
+        Dictionary<string, object?> before = ReadAll();
+
+        Assert.Empty(UixGuiStyleWriter.RestoreOursToVanilla());
+
+        foreach (string name in FieldNames)
+        {
+            object? now = Get(name);
+            if (now is ValueType)
+            {
+                Assert.Equal(before[name], now);
+            }
+            else
+            {
+                Assert.Same(before[name], now);
+            }
+        }
+        Assert.Null(VanillaSnapshotField.GetValue(null)); // no snapshot taken as a side effect
+        Assert.Empty(WrittenHistory);
+        themed.Restore();
+    }
+
+    [Fact]
+    public void RestoreOursToVanilla_ConfiGuiRestoredCopiesOfOurTheme_ResetsEveryDifferingField()
+    {
+        var writer = new UixGuiStyleWriter();
+        Assert.Empty(writer.Apply(Dark));
+        Dictionary<string, object?> aValues = ReadAll();
+        writer.Restore();
+        WriteCopies(aValues); // ConfiGUI restores the snapshot it took while our theme was live, after our Restore
+        string[] expected = DifferingFromVanilla(aValues);
+        Assert.NotEmpty(expected);
+        Assert.Contains(nameof(GuiStyle.DialogBorderColor), expected);
+        Assert.Contains(nameof(GuiStyle.StandardFontName), expected);
+
+        IReadOnlyList<string> reset = UixGuiStyleWriter.RestoreOursToVanilla();
+
+        Assert.Equal(expected, reset);
+        AssertVanilla(FieldNames.Except(expected).ToArray()); // the reset fields hold the snapshot's own instances
+        foreach (string name in FieldNames)
+        {
+            Assert.True(UixStaticValueOwnership.SameValue(vanilla[name], Get(name)), $"GuiStyle.{name} is not the vanilla value");
+        }
+    }
+
+    [Fact]
+    public void RestoreOursToVanilla_SecondCall_ReturnsEmpty()
+    {
+        var writer = new UixGuiStyleWriter();
+        writer.Apply(Dark);
+        Dictionary<string, object?> aValues = ReadAll();
+        writer.Restore();
+        WriteCopies(aValues);
+        Assert.NotEmpty(UixGuiStyleWriter.RestoreOursToVanilla());
+        Dictionary<string, object?> afterFirst = ReadAll();
+
+        Assert.Empty(UixGuiStyleWriter.RestoreOursToVanilla());
+
+        foreach (string name in FieldNames.Where(n => afterFirst[n] is not ValueType))
+        {
+            Assert.Same(afterFirst[name], Get(name));
+        }
+    }
+
+    [Fact]
+    public void RestoreOursToVanilla_ForeignValue_NotReset_NotReturned_OthersStillReset()
+    {
+        var writer = new UixGuiStyleWriter();
+        writer.Apply(Dark);
+        Dictionary<string, object?> aValues = ReadAll();
+        writer.Restore();
+        WriteCopies(aValues);
+        double[] foreign = { 0.12, 0.34, 0.56, 1 };
+        GuiStyle.DialogBorderColor = foreign; // never written by BetterUIX, not vanilla
+        string foreignFont = "Foreign Font";
+        GuiStyle.StandardFontName = foreignFont;
+
+        IReadOnlyList<string> reset = UixGuiStyleWriter.RestoreOursToVanilla();
+
+        string[] foreignFields = { nameof(GuiStyle.DialogBorderColor), nameof(GuiStyle.StandardFontName) };
+        Assert.Equal(DifferingFromVanilla(aValues).Except(foreignFields), reset);
+        Assert.Same(foreign, GuiStyle.DialogBorderColor);
+        Assert.Equal(new[] { 0.12, 0.34, 0.56, 1 }, GuiStyle.DialogBorderColor);
+        Assert.Same(foreignFont, GuiStyle.StandardFontName);
+        foreach (string name in FieldNames.Except(foreignFields))
+        {
+            Assert.True(UixStaticValueOwnership.SameValue(vanilla[name], Get(name)), $"GuiStyle.{name} not reset");
+        }
+    }
+
+    [Fact]
+    public void RestoreOursToVanilla_FieldsAlreadyVanilla_InstanceOrContentCopy_NotReturned()
+    {
+        var writer = new UixGuiStyleWriter();
+        writer.Apply(Dark);
+        writer.Restore(); // every field holds the vanilla instance again
+        double[] vanillaCopy = (double[])((double[])vanilla[nameof(GuiStyle.TitleBarColor)]!).Clone();
+        GuiStyle.TitleBarColor = vanillaCopy;
+        string fontCopy = new((string)vanilla[nameof(GuiStyle.DecorativeFontName)]!);
+        GuiStyle.DecorativeFontName = fontCopy;
+
+        Assert.Empty(UixGuiStyleWriter.RestoreOursToVanilla());
+        Assert.Same(vanillaCopy, GuiStyle.TitleBarColor); // left as is (already vanilla), not swapped for the snapshot instance
+        Assert.Same(fontCopy, GuiStyle.DecorativeFontName);
+        AssertVanilla(nameof(GuiStyle.TitleBarColor), nameof(GuiStyle.DecorativeFontName));
+    }
+
+    [Fact]
+    public void RestoreOursToVanilla_MixOfOursAndVanilla_ReturnsOnlyOurs()
+    {
+        var writer = new UixGuiStyleWriter();
+        writer.Apply(Dark);
+        Dictionary<string, object?> aValues = ReadAll();
+        writer.Restore();
+        WriteCopies(aValues);
+        GuiStyle.DialogBorderColor = (double[])vanilla[nameof(GuiStyle.DialogBorderColor)]!; // vanilla instance
+        GuiStyle.LinkTextColor = (double[])((double[])vanilla[nameof(GuiStyle.LinkTextColor)]!).Clone(); // vanilla content copy
+
+        IReadOnlyList<string> reset = UixGuiStyleWriter.RestoreOursToVanilla();
+
+        Assert.DoesNotContain(nameof(GuiStyle.DialogBorderColor), reset);
+        Assert.DoesNotContain(nameof(GuiStyle.LinkTextColor), reset);
+        Assert.Equal(DifferingFromVanilla(aValues).Except(new[] { nameof(GuiStyle.DialogBorderColor), nameof(GuiStyle.LinkTextColor) }),
+            reset);
+    }
+
+    [Fact]
+    public void RestoreOursToVanilla_OurHighlightWithListMenuAlpha_IsResetAndReturned()
+    {
+        var writer = new UixGuiStyleWriter();
+        Assert.Empty(writer.Apply(Dark));
+        double[] ours = GuiStyle.DialogHighlightColor;
+        Assert.False(UixStaticValueOwnership.SameValue(ours, vanilla[nameof(GuiStyle.DialogHighlightColor)]));
+        Assert.NotEqual(UixGuiStyleWriter.ListMenuHoverAlpha, ours[3]); // the in-place write below really changes the content
+        ours[3] = UixGuiStyleWriter.ListMenuHoverAlpha; // vanilla's GuiElementListMenu writes into the live array
+
+        IReadOnlyList<string> reset = UixGuiStyleWriter.RestoreOursToVanilla();
+
+        Assert.Contains(nameof(GuiStyle.DialogHighlightColor), reset);
+        Assert.Same(vanilla[nameof(GuiStyle.DialogHighlightColor)], GuiStyle.DialogHighlightColor);
+    }
+
+    [Fact]
+    public void RestoreOursToVanilla_VanillaHighlightWithListMenuAlpha_NotReturned()
+    {
+        var writer = new UixGuiStyleWriter();
+        writer.Apply(Dark);
+        writer.Restore();
+        double[] vanillaInstance = GuiStyle.DialogHighlightColor;
+        Assert.Same(vanilla[nameof(GuiStyle.DialogHighlightColor)], vanillaInstance);
+        vanillaInstance[3] = UixGuiStyleWriter.ListMenuHoverAlpha; // vanilla writes into its own instance
+
+        Assert.Empty(UixGuiStyleWriter.RestoreOursToVanilla());
+        Assert.Same(vanillaInstance, GuiStyle.DialogHighlightColor);
+
+        // A copy of vanilla's original content with the list-menu alpha (another mod snapshotted it after the in-place write).
+        double[] mutatedCopy = (double[])vanillaInstance.Clone();
+        GuiStyle.DialogHighlightColor = mutatedCopy;
+        Assert.Empty(UixGuiStyleWriter.RestoreOursToVanilla());
+        Assert.Same(mutatedCopy, GuiStyle.DialogHighlightColor);
+    }
+
+    [Fact]
+    public void RestoreOursToVanilla_EarlierThemeValues_StillRecognisedAndReset()
+    {
+        var writer = new UixGuiStyleWriter();
+        Assert.Empty(writer.Apply(Dark));
+        Dictionary<string, object?> aValues = ReadAll();
+        Assert.Empty(writer.Apply(Red)); // theme switch: Red is the last written value
+        writer.Restore();
+        WriteCopies(aValues); // the snapshot another mod restores holds the theme before the switch
+        string[] expected = DifferingFromVanilla(aValues);
+        Assert.Contains(nameof(GuiStyle.DialogBorderColor), expected);
+
+        IReadOnlyList<string> reset = UixGuiStyleWriter.RestoreOursToVanilla();
+
+        Assert.Equal(expected, reset);
+        foreach (string name in FieldNames)
+        {
+            Assert.True(UixStaticValueOwnership.SameValue(vanilla[name], Get(name)), $"GuiStyle.{name} not reset");
+        }
+    }
+
+    [Fact]
+    public void RestoreOursToVanilla_ThemeValueEqualToVanilla_NeverReturned()
+    {
+        string vanillaFont = Assert.IsType<string>(vanilla[nameof(GuiStyle.StandardFontName)]);
+        string vanillaDecorative = Assert.IsType<string>(vanilla[nameof(GuiStyle.DecorativeFontName)]);
+        UixTheme sameFonts = Dark with
+        {
+            Typography = Dark.Typography with { FontFamily = new string(vanillaFont.AsSpan()), DecorativeFontFamily = new string(vanillaDecorative.AsSpan()) },
+        };
+        string[] vanillaValued = { nameof(GuiStyle.StandardFontName), nameof(GuiStyle.DecorativeFontName) };
+
+        var writer = new UixGuiStyleWriter();
+        Assert.Empty(writer.Apply(sameFonts));
+        Dictionary<string, object?> values = ReadAll();
+        Assert.NotSame(vanillaFont, GuiStyle.StandardFontName); // a content-equal copy we wrote
+
+        // Live (no Restore): the vanilla-valued fields are not reported, the others are.
+        IReadOnlyList<string> live = UixGuiStyleWriter.RestoreOursToVanilla();
+        Assert.Equal(DifferingFromVanilla(values), live);
+        Assert.All(vanillaValued, name => Assert.DoesNotContain(name, live));
+        Assert.NotEmpty(live);
+
+        // ConfiGUI case: copies of those values written back after our Restore.
+        WriteCopies(values);
+        IReadOnlyList<string> restored = UixGuiStyleWriter.RestoreOursToVanilla();
+        Assert.All(vanillaValued, name => Assert.DoesNotContain(name, restored));
+        Assert.Equal(DifferingFromVanilla(values), restored);
+    }
 }
