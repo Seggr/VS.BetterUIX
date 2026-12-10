@@ -84,10 +84,9 @@ internal static class MainMenuModsFeature
         }
         catch
         {
-            foreach (MethodBase method in patched)
-            {
-                harmony.Unpatch(method, HarmonyPatchType.All, harmony.Id);
-            }
+            // Only the patch methods of this step's classes: other owners of the shared id keep theirs (TODO-0295). The shared draws
+            // (ModsScreenPatch.ApplyShared) are on methods not listed here and stay with their reference count.
+            VanillaUiPatching.RollBack(harmony, patched, PatchClasses);
             Reset();
             throw;
         }
@@ -179,17 +178,8 @@ internal static class MainMenuModsFeature
         }
         catch (Exception ex)
         {
-            foreach (MethodBase method in own)
-            {
-                try
-                {
-                    harmony.Unpatch(method, HarmonyPatchType.All, harmony.Id);
-                }
-                catch (Exception)
-                {
-                    // Best effort: the rest goes with the main-menu patches.
-                }
-            }
+            // Only BetterModsCloseRestyle's own patch methods (best effort): the rest goes with the main-menu patches.
+            VanillaUiPatching.RollBack(harmony, own, typeof(BetterModsCloseRestyle));
             logger.Warning("[BetterUIX] Mods screen restyle: could not restyle BetterMods' close button; it keeps BetterMods' look: {0}", ex.Message);
             return;
         }
@@ -215,9 +205,16 @@ internal static class MainMenuModsFeature
 
     private static HarmonyMethod After(string name, Type owner) => new(AccessTools.DeclaredMethod(owner, name)) { after = new[] { BetterModsHarmonyId } };
 
+    /// <summary>The classes whose methods this feature patches with (the rollback removes exactly theirs).</summary>
+    private static readonly Type[] PatchClasses =
+    {
+        typeof(ModsCardPatch), typeof(ModsScreenPatch), typeof(ModManagerLayout), typeof(BetterModsPopups), typeof(BetterModsCloseRestyle),
+    };
+
+    /// <summary>Patches <paramref name="original"/>, listed first so a failed patch is rolled back too.</summary>
     private static void Patch(Harmony harmony, List<MethodBase> patched, MethodBase original, HarmonyMethod? prefix = null, HarmonyMethod? postfix = null)
     {
-        harmony.Patch(original, prefix: prefix, postfix: postfix);
         patched.Add(original);
+        harmony.Patch(original, prefix: prefix, postfix: postfix);
     }
 }

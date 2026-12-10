@@ -28,8 +28,9 @@ namespace BetterUIX.Vanilla;
 /// listeners keep updating it. Collapsed, there is no <c>"playerstats"</c> composer (vanilla's updates null-check it) and the
 /// toggle tab sits on the character window (<see cref="UixCharacterWindow"/> asks <see cref="ShowsCollapsedToggle"/>).
 /// <para>
-/// Converted only for the exact vanilla type, when the character window was composed by BetterUIX, and when no other Harmony
-/// owner patches <c>ComposeStatsGui</c>; any exception logs once, marks the drawer failed for the session and lets vanilla's
+/// Converted only for the exact vanilla type, when the character window was composed by BetterUIX, and not in yield mode
+/// (<see cref="UixCompatFeatures.ReplaceCharacterStatsPanel"/>, re-evaluated per compose: another mod patching <c>ComposeStatsGui</c>, e.g. adding
+/// its own stats lines, keeps vanilla's window; the prefix runs last and does nothing when another prefix already skipped the original); any exception logs once, marks the drawer failed for the session and lets vanilla's
 /// method run (its <c>CreateCompo</c> disposes anything created under the same name). The environment panel
 /// (<c>ComposeEnvGui</c>) is handled separately (<see cref="CharacterEnvironmentPatch"/>: merged into the window, or vanilla).
 /// </para>
@@ -44,7 +45,6 @@ internal static class CharacterStatsDrawerPatch
     private static bool applied;
     private static bool failed;
     private static bool loggedFailure;
-    private static bool? foreignPatches;
 
     public static MethodBase? Apply(Harmony harmony, ILogger logger)
     {
@@ -56,14 +56,20 @@ internal static class CharacterStatsDrawerPatch
             logger.Warning("[BetterUIX] {0}: {1} was not found; keeping the vanilla stats window.", Name, missing);
             return null;
         }
-        harmony.Patch(targetMethod, prefix: new HarmonyMethod(typeof(CharacterStatsDrawerPatch), nameof(Prefix)));
+        VanillaUiHost.AddCompatTargets(UixCompatFeatures.ReplaceCharacterStatsPanel, UixTargetRole.Compose, targetMethod);
+        harmony.Patch(targetMethod, prefix: VanillaCompat.LastPrefix(typeof(CharacterStatsDrawerPatch), nameof(Prefix)));
         applied = true;
         return targetMethod;
     }
 
     /// <summary>Replaces <c>CharacterExtraDialogs.ComposeStatsGui</c> (see the class summary for the gates).</summary>
-    public static bool Prefix(ModSystem __instance)
+    [HarmonyPriority(Priority.Last)]
+    public static bool Prefix(ModSystem __instance, bool __runOriginal)
     {
+        if (!__runOriginal)
+        {
+            return false;
+        }
         if (!Converts(__instance, out GuiDialogCharacter? dialog) || VanillaUiHost.Current is not { } host)
         {
             return true;
@@ -114,27 +120,8 @@ internal static class CharacterStatsDrawerPatch
         return true;
     }
 
-    /// <summary>
-    /// Whether a Harmony owner other than <see cref="VanillaUiHost.HarmonyId"/> patches <c>ComposeStatsGui</c> (a mod adding its own
-    /// stats lines: keep vanilla's window). Checked on first use and cached for the session; logged once.
-    /// </summary>
-    private static bool HasForeignPatches()
-    {
-        if (foreignPatches is { } known)
-        {
-            return known;
-        }
-        string? owner = targetMethod is not null && Harmony.GetPatchInfo(targetMethod) is { } info
-            ? info.Owners.FirstOrDefault(o => !string.Equals(o, VanillaUiHost.HarmonyId, StringComparison.Ordinal))
-            : null;
-        foreignPatches = owner is not null;
-        if (owner is not null)
-        {
-            VanillaUiHost.Current?.Logger.Notification(
-                "[BetterUIX] {0}: Harmony owner '{1}' also patches CharacterExtraDialogs.ComposeStatsGui; keeping the vanilla stats window.", Name, owner);
-        }
-        return foreignPatches.Value;
-    }
+    /// <summary>Yield mode, re-evaluated now (the character window's compose and the stats compose ask it).</summary>
+    private static bool HasForeignPatches() => VanillaUiHost.ShouldYieldOnOpen(UixCompatFeatures.ReplaceCharacterStatsPanel);
 
     /// <summary>Forgets the session state (host disposal).</summary>
     public static void Reset()
@@ -144,7 +131,6 @@ internal static class CharacterStatsDrawerPatch
         applied = false;
         failed = false;
         loggedFailure = false;
-        foreignPatches = null;
     }
 }
 

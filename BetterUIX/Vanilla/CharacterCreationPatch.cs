@@ -14,8 +14,9 @@ namespace BetterUIX.Vanilla;
 /// REPLACING prefix on the protected <c>GuiDialogCreateCharacter.ComposeGuis</c> (called on open, on a tab click and by Confirm Skin)
 /// builds the BetterUIX composer with <see cref="UixCharacterCreationDialog"/> and returns false. Only the exact types
 /// <see cref="GuiDialogCreateCharacter"/> (first join, <c>.charsel</c>) and <see cref="GuiDialogHairStyling"/> (barber) are converted;
-/// mods' subclasses stay vanilla, and both stay vanilla when another Harmony owner patches <c>ComposeGuis</c>, <c>changeClass</c> or
-/// <c>OnRandomizeSkin</c>. The first-join dialog must never block play: any exception while building is logged (once per dialog kind,
+/// mods' subclasses stay vanilla, and both stay vanilla in yield mode (<see cref="UixCompatFeatures.ReplaceCharacterCreation"/>, re-evaluated per
+/// compose) when another mod patches <c>ComposeGuis</c>, <c>changeClass</c> or <c>OnRandomizeSkin</c> (any patch kind: the latter two read
+/// element keys our composer changes). The prefix runs last and does nothing when another prefix already skipped the original. The first-join dialog must never block play: any exception while building is logged (once per dialog kind,
 /// then as warnings), the instance stays vanilla for the rest of its life and the prefix returns true so vanilla's
 /// <c>ComposeGuis</c> runs (its <c>CreateCompo</c> disposes our partial composer: same name) — see <see cref="UixComposeFallback"/>. A
 /// BetterUIX theme change recomposes an open converted dialog on the next tick. Shared scaffolding:
@@ -27,7 +28,7 @@ internal static class CharacterCreationPatch
 
     private const string CreateFailureKey = "create";
     private const string BarberFailureKey = "barber";
-    private const string ForeignKey = "charcreate";
+    private const string Feature = UixCompatFeatures.ReplaceCharacterCreation;
 
     private static readonly VanillaDialogPatchKit<CharacterCreationState> Kit =
         new("dialog", ThemeRecomposeTiming.NextTickCoalesced, "betteruix-charcreate-theme", RecomposeOpenDialogs);
@@ -45,7 +46,10 @@ internal static class CharacterCreationPatch
             return null;
         }
         MethodInfo target = UixCharacterCreationDialog.TargetMethod!;
-        harmony.Patch(target, prefix: new HarmonyMethod(typeof(CharacterCreationPatch), nameof(ComposePrefix)));
+        // changeClass / OnRandomizeSkin read element keys our composer changes: any foreign patch there (postfix too) yields, like the compose.
+        VanillaUiHost.AddCompatTargets(Feature, UixTargetRole.Compose, target, UixCharacterCreationDialog.ChangeClassMethod,
+            UixCharacterCreationDialog.RandomizeMethod);
+        harmony.Patch(target, prefix: VanillaCompat.LastPrefix(typeof(CharacterCreationPatch), nameof(ComposePrefix)));
         return new MethodBase[] { target };
     }
 
@@ -53,17 +57,17 @@ internal static class CharacterCreationPatch
         => VanillaDialogPatchKit.ActiveConfig is { ReplaceCharacterCreation: true }
             && (VanillaDialogPatchKit.IsExact(dialog, typeof(GuiDialogCreateCharacter)) || VanillaDialogPatchKit.IsExact(dialog, typeof(GuiDialogHairStyling)));
 
-    /// <summary>Another mod patches the methods we replace or whose output keys we change: stay vanilla (checked once, cached).</summary>
-    private static bool HasForeignPatches()
-        => Kit.HasForeignPatches(ForeignKey, Name, "character creation (ComposeGuis / changeClass / OnRandomizeSkin)",
-            UixCharacterCreationDialog.TargetMethod, UixCharacterCreationDialog.ChangeClassMethod, UixCharacterCreationDialog.RandomizeMethod);
-
-    /// <summary>Replaces <c>GuiDialogCreateCharacter.ComposeGuis</c>; returns true (run vanilla) on any problem.</summary>
-    public static bool ComposePrefix(GuiDialogCreateCharacter __instance)
+    /// <summary>Replaces <c>GuiDialogCreateCharacter.ComposeGuis</c>; returns true (run vanilla) on any problem (runs last; nothing when skipped).</summary>
+    [HarmonyPriority(Priority.Last)]
+    public static bool ComposePrefix(GuiDialogCreateCharacter __instance, bool __runOriginal)
     {
+        if (!__runOriginal)
+        {
+            return false;
+        }
         try
         {
-            if (!Enabled(__instance) || HasForeignPatches() || Kit.StateFor(__instance, true) is not { } state
+            if (!Enabled(__instance) || VanillaUiHost.ShouldYieldOnOpen(Feature) || Kit.StateFor(__instance, true) is not { } state
                 || VanillaUiHost.Current?.Api is not { } capi)
             {
                 return true;

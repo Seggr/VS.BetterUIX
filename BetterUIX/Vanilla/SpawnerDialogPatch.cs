@@ -12,13 +12,17 @@ namespace BetterUIX.Vanilla;
 /// <summary>
 /// Converts the spawner config (batch 7c, tier C, under <see cref="UixVanillaUiConfig.ReplaceCreativeToolDialogs"/>), see
 /// <see cref="UixSpawnerDialog"/>: <c>spawner dialog</c> = REPLACING prefix on the private <c>GuiDialogSpawner.Compose</c> (every open). Exact type
-/// only; vanilla when another Harmony owner patches <c>Compose</c>, <c>UpdateFromServer</c> or <c>OnButtonSave</c> (they read the elements).
+/// only; yield mode (<see cref="UixCompatFeatures.ReplaceSpawnerDialog"/>, re-evaluated per compose) keeps it vanilla when another mod patches
+/// <c>Compose</c> (any patch) or puts a prefix / transpiler on <c>UpdateFromServer</c> / <c>OnButtonSave</c> (they read the elements). The prefix
+/// runs last and does nothing when another prefix already skipped the original.
 /// Any exception logs once and runs vanilla's compose (it clears our composers first); that dialog instance then stays vanilla. A theme change
 /// rebuilds the open converted dialog on the next tick keeping the unsaved edits (numbers, switches, dropdowns).
 /// </summary>
 internal static class SpawnerDialogPatch
 {
     public const string Name = "spawner dialog";
+
+    private const string Feature = UixCompatFeatures.ReplaceSpawnerDialog;
 
     private static readonly VanillaDialogPatchKit<SpawnerState> Kit =
         new("dialog", ThemeRecomposeTiming.NextTickCoalesced, "betteruix-spawner-theme", RecomposeOpenDialogs);
@@ -36,21 +40,24 @@ internal static class SpawnerDialogPatch
             logger.Warning("[BetterUIX] {0}: {1} was not found; keeping the vanilla dialog.", Name, missing);
             return null;
         }
-        harmony.Patch(UixSpawnerDialog.ComposeMethod!, prefix: new HarmonyMethod(typeof(SpawnerDialogPatch), nameof(ComposePrefix)));
+        VanillaUiHost.AddCompatTargets(Feature, UixTargetRole.Compose, UixSpawnerDialog.ComposeMethod);
+        VanillaUiHost.AddCompatTargets(Feature, UixTargetRole.Other, UixSpawnerDialog.UpdateMethod, UixSpawnerDialog.SaveMethod);
+        harmony.Patch(UixSpawnerDialog.ComposeMethod!, prefix: VanillaCompat.LastPrefix(typeof(SpawnerDialogPatch), nameof(ComposePrefix)));
         return new MethodBase[] { UixSpawnerDialog.ComposeMethod! };
     }
 
-    private static bool Foreign()
-        => Kit.HasForeignPatches(Name, Name, "the spawner config (Compose / UpdateFromServer / OnButtonSave)", UixSpawnerDialog.ComposeMethod,
-            UixSpawnerDialog.UpdateMethod, UixSpawnerDialog.SaveMethod);
-
-    /// <summary>Replaces <c>GuiDialogSpawner.Compose</c>; returns true (run vanilla) on any problem.</summary>
-    public static bool ComposePrefix(GuiDialogSpawner __instance)
+    /// <summary>Replaces <c>GuiDialogSpawner.Compose</c>; returns true (run vanilla) on any problem (runs last; nothing when skipped).</summary>
+    [HarmonyPriority(Priority.Last)]
+    public static bool ComposePrefix(GuiDialogSpawner __instance, bool __runOriginal)
     {
+        if (!__runOriginal)
+        {
+            return false;
+        }
         try
         {
             if (VanillaDialogPatchKit.ActiveConfig is not { ReplaceCreativeToolDialogs: true } || !VanillaDialogPatchKit.IsExact(__instance, typeof(GuiDialogSpawner))
-                || Foreign() || Kit.StateFor(__instance, true) is not { } state || VanillaUiHost.Current?.Api is not { } capi)
+                || VanillaUiHost.ShouldYieldOnOpen(Feature) || Kit.StateFor(__instance, true) is not { } state || VanillaUiHost.Current?.Api is not { } capi)
             {
                 return true;
             }

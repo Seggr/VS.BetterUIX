@@ -27,15 +27,17 @@ namespace BetterUIX.Vanilla;
 /// </list>
 /// Answers trigger the vanilla link (<see cref="LinkTextComponent.Trigger"/>: vanilla sends the answer packet, clears and jumps).
 /// A changed answer set and a theme change recompose the window on the next tick, carrying the transcript components (detached
-/// from the old element so its disposal keeps them). Exact type only, and vanilla when another Harmony owner patches one of the four
-/// methods. A failed recompose falls back to vanilla's Compose with the transcript and the answers (as clickable links) restored.
+/// from the old element so its disposal keeps them). Exact type only; yield mode (<see cref="UixCompatFeatures.ReplaceNpcDialogue"/>, re-evaluated
+/// per compose) keeps it vanilla when another mod patches <c>Compose</c> or puts a prefix / transpiler on <c>EmitDialogue</c> / <c>ClearDialogue</c>
+/// / <c>OnKeyDown</c> (postfixes there coexist). The skipping prefixes run last and do nothing when another prefix already skipped the
+/// original. A failed recompose falls back to vanilla's Compose with the transcript and the answers (as clickable links) restored.
 /// </summary>
 internal static class NpcDialoguePatch
 {
     public const string Name = "npc dialogue";
 
     private const string ComposeFailureKey = "compose";
-    private const string ForeignKey = "npcdialogue";
+    private const string Feature = UixCompatFeatures.ReplaceNpcDialogue;
 
     private static readonly VanillaDialogPatchKit<NpcDialogueState> Kit =
         new("dialog", ThemeRecomposeTiming.NextTickCoalesced, "betteruix-npcdialogue-theme", RecomposeOpenDialogs);
@@ -87,26 +89,22 @@ internal static class NpcDialoguePatch
             logger.Warning("[BetterUIX] {0}: {1} was not found; keeping the vanilla dialog.", Name, missing);
             return null;
         }
-        var done = new List<MethodBase>();
+        MethodBase[] targets = { UixNpcDialogue.ComposeMethod!, UixNpcDialogue.EmitMethod!, UixNpcDialogue.ClearMethod!, UixNpcDialogue.KeyDownMethod! };
+        VanillaUiHost.AddCompatTargets(Feature, UixTargetRole.Compose, UixNpcDialogue.ComposeMethod);
+        VanillaUiHost.AddCompatTargets(Feature, UixTargetRole.Other, UixNpcDialogue.EmitMethod, UixNpcDialogue.ClearMethod, UixNpcDialogue.KeyDownMethod);
         try
         {
-            harmony.Patch(UixNpcDialogue.ComposeMethod!, prefix: new HarmonyMethod(typeof(NpcDialoguePatch), nameof(ComposePrefix)));
-            done.Add(UixNpcDialogue.ComposeMethod!);
-            harmony.Patch(UixNpcDialogue.EmitMethod!, prefix: new HarmonyMethod(typeof(NpcDialoguePatch), nameof(EmitPrefix)));
-            done.Add(UixNpcDialogue.EmitMethod!);
-            harmony.Patch(UixNpcDialogue.ClearMethod!, prefix: new HarmonyMethod(typeof(NpcDialoguePatch), nameof(ClearPrefix)),
+            harmony.Patch(UixNpcDialogue.ComposeMethod!, prefix: VanillaCompat.LastPrefix(typeof(NpcDialoguePatch), nameof(ComposePrefix)));
+            harmony.Patch(UixNpcDialogue.EmitMethod!, prefix: VanillaCompat.LastPrefix(typeof(NpcDialoguePatch), nameof(EmitPrefix)));
+            harmony.Patch(UixNpcDialogue.ClearMethod!, prefix: VanillaCompat.LastPrefix(typeof(NpcDialoguePatch), nameof(ClearPrefix)),
                 postfix: new HarmonyMethod(typeof(NpcDialoguePatch), nameof(ClearPostfix)));
-            done.Add(UixNpcDialogue.ClearMethod!);
-            harmony.Patch(UixNpcDialogue.KeyDownMethod!, prefix: new HarmonyMethod(typeof(NpcDialoguePatch), nameof(KeyDownPrefix)));
-            done.Add(UixNpcDialogue.KeyDownMethod!);
-            return done;
+            harmony.Patch(UixNpcDialogue.KeyDownMethod!, prefix: VanillaCompat.LastPrefix(typeof(NpcDialoguePatch), nameof(KeyDownPrefix)));
+            return targets;
         }
         catch
         {
-            foreach (MethodBase method in done)
-            {
-                harmony.Unpatch(method, HarmonyPatchType.All, harmony.Id);
-            }
+            // Only this class's own patch methods: other owners of the shared id keep theirs (TODO-0295).
+            VanillaUiPatching.RollBack(harmony, targets, typeof(NpcDialoguePatch));
             throw;
         }
     }
@@ -116,22 +114,23 @@ internal static class NpcDialoguePatch
     private static bool Enabled(GuiDialog dialog)
         => VanillaDialogPatchKit.ActiveConfig is { ReplaceNpcDialogue: true } && VanillaDialogPatchKit.IsExact(dialog, typeof(GuiDialogueDialog));
 
-    private static bool HasForeignPatches()
-        => Kit.HasForeignPatches(ForeignKey, Name, "the NPC dialogue (Compose / EmitDialogue / ClearDialogue / OnKeyDown)",
-            UixNpcDialogue.ComposeMethod, UixNpcDialogue.EmitMethod, UixNpcDialogue.ClearMethod, UixNpcDialogue.KeyDownMethod);
-
     /// <summary>The state of a converted dialog whose composer is ours, or null (vanilla).</summary>
     private static NpcDialogueState? Live(GuiDialog dialog)
         => Enabled(dialog) && Kit.TryGetLive(dialog, out NpcDialogueState? state) && state.Composed ? state : null;
 
     // ---------- compose ----------
 
-    /// <summary>Replaces <c>GuiDialogueDialog.Compose</c>; returns true (run vanilla) on any problem.</summary>
-    public static bool ComposePrefix(GuiDialogueDialog __instance)
+    /// <summary>Replaces <c>GuiDialogueDialog.Compose</c>; returns true (run vanilla) on any problem (runs last; nothing when skipped).</summary>
+    [HarmonyPriority(Priority.Last)]
+    public static bool ComposePrefix(GuiDialogueDialog __instance, bool __runOriginal)
     {
+        if (!__runOriginal)
+        {
+            return false;
+        }
         try
         {
-            if (!Enabled(__instance) || HasForeignPatches() || Kit.StateFor(__instance, true) is not { } state
+            if (!Enabled(__instance) || VanillaUiHost.ShouldYieldOnOpen(Feature) || Kit.StateFor(__instance, true) is not { } state
                 || VanillaUiHost.Current?.Api is not { } capi)
             {
                 return true;
@@ -261,10 +260,14 @@ internal static class NpcDialoguePatch
 
     // ---------- vanilla hooks ----------
 
-    /// <summary>Takes the answers out of an emitted block (see the class summary). Never throws into vanilla.</summary>
-    public static void EmitPrefix(GuiDialogueDialog __instance, ref RichTextComponentBase[] cmps)
+    /// <summary>
+    /// Takes the answers out of an emitted block (see the class summary). Never throws into vanilla. Runs last: nothing when another prefix
+    /// skipped vanilla's EmitDialogue (the block is not shown).
+    /// </summary>
+    [HarmonyPriority(Priority.Last)]
+    public static void EmitPrefix(GuiDialogueDialog __instance, ref RichTextComponentBase[] cmps, bool __runOriginal)
     {
-        if (cmps is null || Live(__instance) is not { } state)
+        if (!__runOriginal || cmps is null || Live(__instance) is not { } state)
         {
             return;
         }
@@ -327,10 +330,11 @@ internal static class NpcDialoguePatch
         }
     }
 
-    /// <summary>Disposes our answers with the transcript vanilla is about to clear.</summary>
-    public static void ClearPrefix(GuiDialogueDialog __instance)
+    /// <summary>Disposes our answers with the transcript vanilla is about to clear (runs last: nothing when another prefix skipped the clear).</summary>
+    [HarmonyPriority(Priority.Last)]
+    public static void ClearPrefix(GuiDialogueDialog __instance, bool __runOriginal)
     {
-        if (Live(__instance) is not { } state || state.Answers.Count == 0)
+        if (!__runOriginal || Live(__instance) is not { } state || state.Answers.Count == 0)
         {
             return;
         }
@@ -372,8 +376,13 @@ internal static class NpcDialoguePatch
     }
 
     /// <summary>Number keys 1 - 8 give our answers; other keys (and numbers without an answer) go to vanilla.</summary>
-    public static bool KeyDownPrefix(GuiDialogueDialog __instance, KeyEvent args)
+    [HarmonyPriority(Priority.Last)]
+    public static bool KeyDownPrefix(GuiDialogueDialog __instance, KeyEvent args, bool __runOriginal)
     {
+        if (!__runOriginal)
+        {
+            return false;
+        }
         if (args is null || Live(__instance) is not { } state)
         {
             return true;

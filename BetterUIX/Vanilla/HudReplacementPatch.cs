@@ -170,20 +170,16 @@ internal static class IngameDiscoveryPatch
         {
             richTextRef = AccessTools.FieldRefAccess<GuiElementHoverText, GuiElementRichtext>("descriptionElement");
         }
-        var patched = new List<MethodBase>();
+        MethodBase[] patched = { compose, render };
         try
         {
             harmony.Patch(compose, postfix: new HarmonyMethod(typeof(IngameDiscoveryPatch), nameof(ComposePostfix)));
-            patched.Add(compose);
             harmony.Patch(render, prefix: new HarmonyMethod(typeof(IngameDiscoveryPatch), nameof(RenderPrefix)));
-            patched.Add(render);
         }
         catch
         {
-            foreach (MethodBase method in patched)
-            {
-                harmony.Unpatch(method, HarmonyPatchType.All, harmony.Id);
-            }
+            // Only this class's own patch methods: other owners of the shared id keep theirs (TODO-0295).
+            VanillaUiPatching.RollBack(harmony, patched, typeof(IngameDiscoveryPatch));
             throw;
         }
         return patched;

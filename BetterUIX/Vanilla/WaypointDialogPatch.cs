@@ -1,6 +1,7 @@
 using System;
 using System.Reflection;
 using BetterUIX.Controls.Core;
+using BetterUIX.Controls.Vanilla;
 using HarmonyLib;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -13,7 +14,9 @@ namespace BetterUIX.Vanilla;
 /// A Harmony postfix on each dialog's <c>ComposeDialog</c> (protected virtual / private, called from the constructor and
 /// <c>TryOpen</c>) rebuilds <c>SingleComposer</c> under the same composer key with the BetterUIX layout
 /// (<see cref="UixWaypointDialogs"/>); the dialog objects, their open / close / focus / Escape handling stay vanilla.
-/// Only the exact vanilla types are restyled (subclasses from other mods keep their own composer). Any exception while
+/// Only the exact vanilla types are restyled (subclasses from other mods keep their own composer); yield mode
+/// (<see cref="UixCompatFeatures.ReplaceAddWaypointDialog"/> / <see cref="UixCompatFeatures.ReplaceEditWaypointDialog"/>, re-evaluated per
+/// compose) keeps a dialog vanilla while another mod patches its <c>ComposeDialog</c>. Any exception while
 /// composing is logged and the vanilla composer is rebuilt by running the original method again with the postfix suppressed.
 /// </summary>
 internal static class WaypointDialogPatch
@@ -30,12 +33,12 @@ internal static class WaypointDialogPatch
     private static bool loggedEditFailure;
 
     public static MethodBase? ApplyAdd(Harmony harmony, ILogger logger)
-        => Apply(harmony, logger, typeof(GuiDialogAddWayPoint), nameof(AddPostfix), AddName);
+        => Apply(harmony, logger, typeof(GuiDialogAddWayPoint), nameof(AddPostfix), AddName, UixCompatFeatures.ReplaceAddWaypointDialog);
 
     public static MethodBase? ApplyEdit(Harmony harmony, ILogger logger)
-        => Apply(harmony, logger, typeof(GuiDialogEditWayPoint), nameof(EditPostfix), EditName);
+        => Apply(harmony, logger, typeof(GuiDialogEditWayPoint), nameof(EditPostfix), EditName, UixCompatFeatures.ReplaceEditWaypointDialog);
 
-    private static MethodBase? Apply(Harmony harmony, ILogger logger, Type dialogType, string postfix, string name)
+    private static MethodBase? Apply(Harmony harmony, ILogger logger, Type dialogType, string postfix, string name, string feature)
     {
         MethodInfo? target = AccessTools.DeclaredMethod(dialogType, ComposeMethodName, Type.EmptyTypes);
         if (target is null)
@@ -43,6 +46,8 @@ internal static class WaypointDialogPatch
             logger.Warning("[BetterUIX] {0}: {1}.{2}() was not found; keeping the vanilla dialog.", name, dialogType.Name, ComposeMethodName);
             return null;
         }
+        // Our postfix rebuilds the composer the method built: another owner's postfix there acts on the composer we replace.
+        VanillaUiHost.AddCompatTargets(feature, UixTargetRole.Compose, target);
         harmony.Patch(target, postfix: new HarmonyMethod(typeof(WaypointDialogPatch), postfix));
         return target;
     }
@@ -52,7 +57,8 @@ internal static class WaypointDialogPatch
 
     public static void AddPostfix(GuiDialogAddWayPoint __instance)
     {
-        if (!Active || __instance.GetType() != typeof(GuiDialogAddWayPoint) || __instance.SingleComposer is null)
+        if (!Active || __instance.GetType() != typeof(GuiDialogAddWayPoint) || __instance.SingleComposer is null
+            || VanillaUiHost.ShouldYieldOnOpen(UixCompatFeatures.ReplaceAddWaypointDialog))
         {
             return;
         }
@@ -68,7 +74,8 @@ internal static class WaypointDialogPatch
 
     public static void EditPostfix(GuiDialogEditWayPoint __instance)
     {
-        if (!Active || __instance.GetType() != typeof(GuiDialogEditWayPoint) || __instance.SingleComposer is null)
+        if (!Active || __instance.GetType() != typeof(GuiDialogEditWayPoint) || __instance.SingleComposer is null
+            || VanillaUiHost.ShouldYieldOnOpen(UixCompatFeatures.ReplaceEditWaypointDialog))
         {
             return;
         }

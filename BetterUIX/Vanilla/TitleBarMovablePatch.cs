@@ -82,31 +82,22 @@ internal static class TitleBarMovablePatch
             return null;
         }
 
-        var patched = new List<MethodBase>();
+        MethodBase[] patched = { menuIcon, compose, render, mouseDown, mouseUpOn, mouseUp, dispose };
         try
         {
             harmony.Patch(menuIcon, prefix: Hm(nameof(MenuIconPrefix)));
-            patched.Add(menuIcon);
             harmony.Patch(compose, prefix: Hm(nameof(ComposePrefix)), finalizer: Hm(nameof(ComposeFinalizer)));
-            patched.Add(compose);
             harmony.Patch(render, postfix: Hm(nameof(RenderPostfix)));
-            patched.Add(render);
             harmony.Patch(mouseDown, prefix: Hm(nameof(MouseDownPrefix)));
-            patched.Add(mouseDown);
             harmony.Patch(mouseUpOn, prefix: Hm(nameof(MouseUpOnElementPrefix)));
-            patched.Add(mouseUpOn);
             harmony.Patch(mouseUp, postfix: Hm(nameof(MouseUpPostfix)));
-            patched.Add(mouseUp);
             harmony.Patch(dispose, postfix: Hm(nameof(DisposePostfix)));
-            patched.Add(dispose);
         }
         catch
         {
-            // All or nothing: a bar without its icon but without the switch would lose the option.
-            foreach (MethodBase method in patched)
-            {
-                harmony.Unpatch(method, HarmonyPatchType.All, harmony.Id);
-            }
+            // All or nothing: a bar without its icon but without the switch would lose the option. Only this class's own patch methods
+            // go: other owners of the shared id (e.g. the Mods screen's shared draws) keep theirs (TODO-0295).
+            VanillaUiPatching.RollBack(harmony, patched, typeof(TitleBarMovablePatch));
             throw;
         }
         return patched;

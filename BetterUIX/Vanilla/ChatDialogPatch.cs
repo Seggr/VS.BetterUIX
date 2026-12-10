@@ -18,13 +18,17 @@ namespace BetterUIX.Vanilla;
 /// <item>The chat composes in its constructor while the client systems start, before any mod: once the level is finalized the existing chat
 /// is recomposed once (ComposeChatGuis + UpdateText via reflection), and again after every theme change (next tick, typed text kept).</item>
 /// </list>
-/// Exact type only (a mod's subclass stays vanilla). This is the most mod-exposed window: when another Harmony owner patches ComposeChatGuis,
-/// UpdateText, OnRenderGUI or OnKeyDown the chat stays vanilla (checked once, logged once). Vanilla's OnKeyDown, the chat event bus
+/// Exact type only (a mod's subclass stays vanilla). This is the most mod-exposed window: yield mode (<see cref="UixCompatFeatures.ReplaceChatDialog"/>,
+/// re-evaluated per compose) keeps the chat vanilla when another mod patches ComposeChatGuis (any patch), UpdateText / OnKeyDown (a prefix or
+/// transpiler) or OnRenderGUI (a prefix or transpiler; postfixes coexist). The compose prefix runs last and does nothing when another prefix
+/// already skipped the original. Vanilla's OnKeyDown, the chat event bus
 /// (<c>chatkeydownpre</c> / <c>chatkeydownpost</c>), link protocols, OnRenderGUI (fade) and OnFinalizeFrame are never patched.
 /// </summary>
 internal static class ChatDialogPatch
 {
     public const string Name = "chat dialog";
+
+    private const string Feature = UixCompatFeatures.ReplaceChatDialog;
 
     private static readonly VanillaDialogPatchKit<ChatDialogState> Kit =
         new("chat", ThemeRecomposeTiming.NextTickCoalesced, "betteruix-chat-theme", RecomposeAll);
@@ -45,13 +49,18 @@ internal static class ChatDialogPatch
             logger.Warning("[BetterUIX] {0}: {1} was not found; keeping the vanilla chat.", Name, missing);
             return null;
         }
-        harmony.Patch(UixChatDialog.ComposeMethod!, prefix: new HarmonyMethod(typeof(ChatDialogPatch), nameof(ComposePrefix)));
+        // Yield-mode targets: the compose we replace; UpdateText / OnKeyDown run on our composer (vanilla keys and element types);
+        // OnRenderGUI fades it.
+        VanillaUiHost.AddCompatTargets(Feature, UixTargetRole.Compose, UixChatDialog.ComposeMethod);
+        VanillaUiHost.AddCompatTargets(Feature, UixTargetRole.Other, UixChatDialog.UpdateTextMethod, UixChatDialog.KeyDownMethod);
+        VanillaUiHost.AddCompatTargets(Feature, UixTargetRole.Render, UixChatDialog.RenderMethod);
+        harmony.Patch(UixChatDialog.ComposeMethod!, prefix: VanillaCompat.LastPrefix(typeof(ChatDialogPatch), nameof(ComposePrefix)));
         return new MethodBase[] { UixChatDialog.ComposeMethod! };
     }
 
     /// <summary>
     /// Converts the chat that already exists (composed before mods started) once the level is finalized: all mods have started then, so the
-    /// foreign-patch check sees them.
+    /// yield-mode check sees them.
     /// </summary>
     public static void ScheduleDeferredConversion(ICoreClientAPI capi)
     {
@@ -81,16 +90,23 @@ internal static class ChatDialogPatch
     private static bool Enabled(HudDialogChat dialog)
         => VanillaDialogPatchKit.ActiveConfig is { ReplaceChatDialog: true } && VanillaDialogPatchKit.IsExact(dialog, typeof(HudDialogChat));
 
-    private static bool Foreign()
-        => Kit.HasForeignPatches(Name, Name, "the chat (ComposeChatGuis / UpdateText / OnRenderGUI / OnKeyDown)", UixChatDialog.ComposeMethod,
-            UixChatDialog.UpdateTextMethod, UixChatDialog.RenderMethod, UixChatDialog.KeyDownMethod);
+    /// <summary>Yield mode, re-evaluated now (once per compose): another mod changes the chat, so it stays vanilla.</summary>
+    private static bool Yields() => VanillaUiHost.ShouldYieldOnOpen(Feature);
 
-    /// <summary>Replaces <c>HudDialogChat.ComposeChatGuis</c>; returns true (run vanilla) on any problem.</summary>
-    public static bool ComposePrefix(HudDialogChat __instance)
+    /// <summary>
+    /// Replaces <c>HudDialogChat.ComposeChatGuis</c>; returns true (run vanilla) on any problem. Runs last among the prefixes: when another
+    /// prefix already skipped the original, it does nothing.
+    /// </summary>
+    [HarmonyPriority(Priority.Last)]
+    public static bool ComposePrefix(HudDialogChat __instance, bool __runOriginal)
     {
+        if (!__runOriginal)
+        {
+            return false;
+        }
         try
         {
-            if (!Enabled(__instance) || Foreign() || Kit.StateFor(__instance, true) is not { } state || VanillaUiHost.Current?.Api is not { } capi)
+            if (!Enabled(__instance) || Yields() || Kit.StateFor(__instance, true) is not { } state || VanillaUiHost.Current?.Api is not { } capi)
             {
                 return true;
             }
@@ -119,7 +135,7 @@ internal static class ChatDialogPatch
     /// </summary>
     private static void RecomposeAll(ICoreClientAPI capi, bool keepText)
     {
-        if (VanillaDialogPatchKit.ActiveConfig is not { ReplaceChatDialog: true } || (!keepText && Foreign()))
+        if (VanillaDialogPatchKit.ActiveConfig is not { ReplaceChatDialog: true } || (!keepText && Yields()))
         {
             // Disabled, or another mod reshapes the chat: do not even trigger a recompose.
             return;

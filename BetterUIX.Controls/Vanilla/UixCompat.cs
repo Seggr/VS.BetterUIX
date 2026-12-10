@@ -234,6 +234,42 @@ public static class UixCompatFeatures
     public const string RestyleInteractionHelp = "RestyleInteractionHelp";
     public const string RestyleBlockInfoHud = UixVanillaUiConfigJson.RestyleBlockInfoHudKey;
 
+    // Converted dialogs (TODO-0345). Sub-features of one switch (one window each) inherit the switch and a mode set for its key.
+    public const string ReplaceAddWaypointDialog = "ReplaceAddWaypointDialog";
+    public const string ReplaceEditWaypointDialog = "ReplaceEditWaypointDialog";
+    public const string ReplaceToolModeDialog = "ReplaceToolModeDialog";
+    public const string ReplaceRecipeSelectorDialog = "ReplaceRecipeSelectorDialog";
+    public const string ReplaceCharacterStatsPanel = UixVanillaUiConfigJson.ReplaceCharacterStatsPanelKey;
+    public const string MergeEnvironmentPanel = UixVanillaUiConfigJson.MergeEnvironmentPanelKey;
+    public const string ReplaceTextInputDialog = "ReplaceTextInputDialog";
+    public const string ReplaceSignPostDialog = "ReplaceSignPostDialog";
+    public const string ReplaceReadonlyBookDialog = "ReplaceReadonlyBookDialog";
+    public const string ReplaceEditableBookDialog = "ReplaceEditableBookDialog";
+    public const string ReplaceJournalDialog = UixVanillaUiConfigJson.ReplaceJournalDialogKey;
+    public const string ReplaceConfirmDialog = UixVanillaUiConfigJson.ReplaceConfirmDialogKey;
+    public const string ReplaceCharacterCreation = UixVanillaUiConfigJson.ReplaceCharacterCreationKey;
+    public const string ReplaceFirstLaunchDialog = "ReplaceFirstLaunchDialog";
+    public const string ReplaceStoryGenFailedDialog = "ReplaceStoryGenFailedDialog";
+    public const string ReplaceConfirmRemappingDialog = "ReplaceConfirmRemappingDialog";
+    public const string ReplaceLogViewerDialog = "ReplaceLogViewerDialog";
+    public const string ReplaceDisconnectedHud = "ReplaceDisconnectedHud";
+    public const string ReplaceTraderDialog = "ReplaceTraderDialog";
+    public const string ReplaceAuctionPurchaseDialog = "ReplaceAuctionPurchaseDialog";
+    public const string ReplaceCreateAuctionDialog = "ReplaceCreateAuctionDialog";
+    public const string ReplaceChatDialog = UixVanillaUiConfigJson.ReplaceChatDialogKey;
+    public const string ReplaceCreativeInventory = UixVanillaUiConfigJson.ReplaceCreativeInventoryKey;
+    public const string ReplaceCommandBlockDialog = "ReplaceCommandBlockDialog";
+    public const string ReplaceConditionalBlockDialog = "ReplaceConditionalBlockDialog";
+    public const string ReplaceTickerBlockDialog = "ReplaceTickerBlockDialog";
+    public const string ReplaceLootRandomizerDialog = "ReplaceLootRandomizerDialog";
+    public const string ReplaceStackRandomizerDialog = "ReplaceStackRandomizerDialog";
+    public const string ReplaceTiledDungeonDialog = "ReplaceTiledDungeonDialog";
+    public const string ReplaceMacroEditorDialog = "ReplaceMacroEditorDialog";
+    public const string ReplaceScrollToolModeDialog = "ReplaceScrollToolModeDialog";
+    public const string ReplaceConfirmAcceptFileDialog = "ReplaceConfirmAcceptFileDialog";
+    public const string ReplaceSpawnerDialog = "ReplaceSpawnerDialog";
+    public const string ReplaceJsonDialogs = UixVanillaUiConfigJson.ReplaceJsonDialogsKey;
+
     /// <summary>The theme written into vanilla's GuiStyle statics (per field: a field another mod changed is left to it).</summary>
     public const string GuiStyleBridge = "GuiStyleBridge";
 
@@ -244,7 +280,14 @@ public static class UixCompatFeatures
         ReplaceWorldMapFrame, ReplaceInventoryDialog, ReplaceCharacterDialog, ReplaceDeathScreen, ReplaceSettingsWindow,
         ReplaceHandbookDialog, ReplaceNpcDialogue, RouteEscapeToPopups, RestyleTutorialHud, RestyleScrollbars, RestyleSlotTints,
         RestyleInsets, RestyleDialogBackgrounds, RestyleGameOverlays, RestyleStatbars, RestyleItemTooltips, RestyleKeyHints,
-        RestyleInteractionHelp, RestyleBlockInfoHud, GuiStyleBridge,
+        RestyleInteractionHelp, RestyleBlockInfoHud, ReplaceAddWaypointDialog, ReplaceEditWaypointDialog, ReplaceToolModeDialog,
+        ReplaceRecipeSelectorDialog, ReplaceCharacterStatsPanel, MergeEnvironmentPanel, ReplaceTextInputDialog, ReplaceSignPostDialog,
+        ReplaceReadonlyBookDialog, ReplaceEditableBookDialog, ReplaceJournalDialog, ReplaceConfirmDialog, ReplaceCharacterCreation,
+        ReplaceFirstLaunchDialog, ReplaceStoryGenFailedDialog, ReplaceConfirmRemappingDialog, ReplaceLogViewerDialog, ReplaceDisconnectedHud,
+        ReplaceTraderDialog, ReplaceAuctionPurchaseDialog, ReplaceCreateAuctionDialog, ReplaceChatDialog, ReplaceCreativeInventory,
+        ReplaceCommandBlockDialog, ReplaceConditionalBlockDialog, ReplaceTickerBlockDialog, ReplaceLootRandomizerDialog,
+        ReplaceStackRandomizerDialog, ReplaceTiledDungeonDialog, ReplaceMacroEditorDialog, ReplaceScrollToolModeDialog,
+        ReplaceConfirmAcceptFileDialog, ReplaceSpawnerDialog, ReplaceJsonDialogs, GuiStyleBridge,
     });
 
     /// <summary>
@@ -303,13 +346,26 @@ public static class UixCompatFeatures
     /// <summary>
     /// The config switch key a feature hangs off: its own id for most, the parent switch for sub-features
     /// (<see cref="ReplaceCreatureContents"/>: <c>ReplaceContainerDialog</c>; quern / barrel / firepit: <c>ReplaceMachineDialogs</c>;
-    /// <see cref="RestyleInteractionHelp"/>: <c>RestyleKeyHints</c>), null for <see cref="GuiStyleBridge"/> (the theme decides).
+    /// <see cref="RestyleInteractionHelp"/>: <c>RestyleKeyHints</c>; the waypoint, selector, text input, book, system, trader and creative
+    /// tool windows: <c>ReplaceWaypointDialogs</c>, <c>ReplaceSelectorDialogs</c>, <c>ReplaceTextInputDialogs</c>, <c>ReplaceBookDialogs</c>,
+    /// <c>ReplaceSystemDialogs</c>, <c>ReplaceTraderDialogs</c>, <c>ReplaceCreativeToolDialogs</c>), null for <see cref="GuiStyleBridge"/>
+    /// (the theme decides).
     /// </summary>
     public static string? ConfigKeyOf(string feature) => feature switch
     {
         ReplaceCreatureContents => UixVanillaUiConfigJson.ReplaceContainerDialogKey,
         ReplaceQuernDialog or ReplaceBarrelDialog or ReplaceFirepitDialog => UixVanillaUiConfigJson.ReplaceMachineDialogsKey,
         RestyleInteractionHelp => UixVanillaUiConfigJson.RestyleKeyHintsKey,
+        ReplaceAddWaypointDialog or ReplaceEditWaypointDialog => UixVanillaUiConfigJson.ReplaceWaypointDialogsKey,
+        ReplaceToolModeDialog or ReplaceRecipeSelectorDialog => UixVanillaUiConfigJson.ReplaceSelectorDialogsKey,
+        ReplaceTextInputDialog or ReplaceSignPostDialog => UixVanillaUiConfigJson.ReplaceTextInputDialogsKey,
+        ReplaceReadonlyBookDialog or ReplaceEditableBookDialog => UixVanillaUiConfigJson.ReplaceBookDialogsKey,
+        ReplaceFirstLaunchDialog or ReplaceStoryGenFailedDialog or ReplaceConfirmRemappingDialog or ReplaceLogViewerDialog
+            or ReplaceDisconnectedHud => UixVanillaUiConfigJson.ReplaceSystemDialogsKey,
+        ReplaceTraderDialog or ReplaceAuctionPurchaseDialog or ReplaceCreateAuctionDialog => UixVanillaUiConfigJson.ReplaceTraderDialogsKey,
+        ReplaceCommandBlockDialog or ReplaceConditionalBlockDialog or ReplaceTickerBlockDialog or ReplaceLootRandomizerDialog
+            or ReplaceStackRandomizerDialog or ReplaceTiledDungeonDialog or ReplaceMacroEditorDialog or ReplaceScrollToolModeDialog
+            or ReplaceConfirmAcceptFileDialog or ReplaceSpawnerDialog => UixVanillaUiConfigJson.ReplaceCreativeToolDialogsKey,
         GuiStyleBridge => null,
         _ => feature,
     };
