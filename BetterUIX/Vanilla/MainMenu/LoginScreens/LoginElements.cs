@@ -11,12 +11,14 @@ using Vintagestory.API.Common;
 namespace BetterUIX.Vanilla.MainMenu.LoginScreens;
 
 /// <summary>
-/// The account screens' background: the login background image (<see cref="LoginBackgroundImage"/>, cover-fitted to the whole
-/// window, user decision 2026-12-09) in front of vanilla's animated menu background, then the card (<c>card.raised</c>,
+/// The account screens' background: the <c>mainmenu.login.background</c> fill (<see cref="UixMainMenuStyles.LoginBackgroundClass"/>,
+/// the art's edge colour) over the whole window, then the login background image (<see cref="LoginBackgroundImage"/>) at the home
+/// screen's logo rect (whole canvas fit to the window, centred, never cropped; user decision 2026-12-09), both in front of vanilla's
+/// animated menu background, then the card (<c>card.raised</c>,
 /// <see cref="UixCardStyles.RaisedClass"/>) at this element's bounds, grown by <see cref="ExtraHeight"/> (the login status line, only
 /// while it has text). Without the image (file missing or unreadable) the <c>mainmenu.home.scrim</c> overlay
 /// (<see cref="UixMainMenuStyles.HomeScrimClass"/>) dims vanilla's background instead, as before. The window size is read at render
-/// time, so a resize and a GUI-scale change keep the background full-window (the image is re-baked at the new window size); the card
+/// time, so a resize and a GUI-scale change keep the background full-window (the image is re-baked at the new art size); the card
 /// bounds are recalculated by vanilla's recompose (<see cref="LoginCardBounds"/>, aligned bounds for the update card). Drawn before
 /// every other element of the composer (Uix text fields draw at -0.01). Not interactive: nothing lies under the screen's composer.
 /// </summary>
@@ -40,18 +42,20 @@ internal sealed class MenuCardBackdrop : UixElement
     {
         UixTheme theme = runtime.Theme;
         float scale = GuiScale;
-        if (!background.Render(api.Render.FrameWidth, api.Render.FrameHeight, ZDepth))
+        var window = new UixRect(0f, 0f, api.Render.FrameWidth, api.Render.FrameHeight);
+        // With the art: its edge-colour fill over the whole window, the art on top at the home logo's rect. Without it: the scrim.
+        UixVisual fill = background.Available
+            ? UixStyleRegistry.Resolve(UixMainMenuStyles.LoginBackgroundClass, theme).Normal
+            : visual;
+        // The fill only (a full-window fill has no corners, border or shadow), like the home layer's scrim.
+        runtime.Shapes.Draw(new UixShapeStyle
         {
-            // The overlay's fill only (a full-window overlay has no corners, border or shadow), like the home layer's scrim.
-            var window = new UixRect(0f, 0f, api.Render.FrameWidth, api.Render.FrameHeight);
-            runtime.Shapes.Draw(new UixShapeStyle
-            {
-                Rect = window,
-                FillFrom = visual.FillFrom,
-                FillTo = visual.FillTo,
-                Opacity = visual.Opacity,
-            }, ZDepth);
-        }
+            Rect = window,
+            FillFrom = fill.FillFrom,
+            FillTo = fill.FillTo,
+            Opacity = fill.Opacity,
+        }, ZDepth);
+        background.Render(api.Render.FrameWidth, api.Render.FrameHeight, ZDepth);
         UixVisual card = UixStyleRegistry.Resolve(UixCardStyles.RaisedClass, theme).Normal;
         float extra = ExtraHeight is { } more ? Math.Max(0f, more()) * scale : 0f;
         var rect = UixPixel.Snap(new UixRect((float)Bounds.renderX, (float)Bounds.renderY, (float)Bounds.OuterWidth,
@@ -70,11 +74,13 @@ internal sealed class MenuCardBackdrop : UixElement
 /// The login background (<c>assets/betteruix/textures/gui/mainmenu/login-background.png</c> next to the mod dll, the user's art
 /// 2026-12-09: like <see cref="MainMenuLogo"/>, read from the unpacked mod folder because mod assets are not in the asset manager before
 /// the first world), decoded once per backdrop with vanilla's PNG path (<c>Platform.CreateBitmapFromPng</c> -> Cairo
-/// <c>ImageSurface</c>, premultiplied per STYLE-GUIDE §5.4) and baked with Cairo into one texture exactly the window's size
-/// (<see cref="UixLoginScreenLayout.CoverRect"/>: uniform scale, centred, the overflow cropped by the bake; user decision: cover, an
-/// exception to §5.4's contain rule for this full-window background). Re-baked when the window size changes; the GUI scale does not
-/// matter (window pixels). <see cref="Dispose"/> frees the texture and the decoded image. A missing / unreadable file logs once per
-/// process and draws nothing (the caller falls back to the scrim).
+/// <c>ImageSurface</c>, premultiplied per STYLE-GUIDE §5.4) and baked with Cairo's best filter at exactly the home screen's logo rect
+/// (<see cref="UixLoginScreenLayout.ArtRect"/> = <see cref="UixMainMenuScreenLayout.LogoRect"/>: the whole canvas uniformly fit to the
+/// window, centred, never cropped; user decision 2026-12-09: the welcome screen's scale), drawn at its whole-pixel position like
+/// <see cref="MainMenuLogoRenderer"/>. The art is opaque; the window around it shows the caller's <c>mainmenu.login.background</c>
+/// fill (the art's edge colour). Re-baked when the art size changes; the GUI scale does not matter (window pixels).
+/// <see cref="Dispose"/> frees the texture and the decoded image. A missing / unreadable file logs once per process and draws nothing
+/// (the caller falls back to the scrim).
 /// </summary>
 internal sealed class LoginBackgroundImage : IDisposable
 {
@@ -105,41 +111,49 @@ internal sealed class LoginBackgroundImage : IDisposable
         }
     }
 
-    /// <summary>Draws the image over the whole window (<paramref name="windowWidth"/> x <paramref name="windowHeight"/> px) at depth
+    /// <summary>True when the image file is (or can be) loaded; loads it on first use.</summary>
+    public bool Available => Source() is not null;
+
+    /// <summary>Draws the image at its art rect in a window <paramref name="windowWidth"/> x <paramref name="windowHeight"/> px at depth
     /// <paramref name="z"/>; false (nothing drawn) without an image or for an empty window.</summary>
     public bool Render(int windowWidth, int windowHeight, float z)
     {
-        if (windowWidth <= 0 || windowHeight <= 0)
+        if (Source() is not { } image)
         {
             return false;
         }
-        if (texture is null || windowWidth != width || windowHeight != height)
+        UixRect art = UixLoginScreenLayout.ArtRect(windowWidth, windowHeight, image.Width, image.Height);
+        int w = (int)UixPixel.RoundHalfUp(art.Width);
+        int h = (int)UixPixel.RoundHalfUp(art.Height);
+        if (w <= 0 || h <= 0)
         {
-            if (Source() is not { } image)
-            {
-                return false;
-            }
-            texture?.Dispose();
-            texture = Bake(image, windowWidth, windowHeight);
-            width = windowWidth;
-            height = windowHeight;
+            return false;
         }
-        api.Render.Render2DTexturePremultipliedAlpha(texture.TextureId, 0, 0, texture.Width, texture.Height, z);
+        if (texture is null || w != width || h != height)
+        {
+            texture?.Dispose();
+            texture = Bake(image, w, h);
+            width = w;
+            height = h;
+        }
+        api.Render.Render2DTexturePremultipliedAlpha(texture.TextureId, UixPixel.RoundHalfUp(art.X), UixPixel.RoundHalfUp(art.Y),
+            texture.Width, texture.Height, z);
         return true;
     }
 
     private LoadedTexture Bake(ImageSurface image, int w, int h)
     {
-        UixRect cover = UixLoginScreenLayout.CoverRect(w, h, image.Width, image.Height);
         using var surface = new ImageSurface(Format.Argb32, w, h);
         using (var ctx = new Context(surface))
         {
-            double k = cover.Width / image.Width;
-            ctx.Translate(cover.X, cover.Y);
+            // One factor for both axes (contain), centred, like MainMenuLogo.CreateTexture: the aspect ratio holds even when the
+            // rounded size differs from it by a fraction of a pixel.
+            double k = Math.Min(w / (double)image.Width, h / (double)image.Height);
+            ctx.Translate((w - image.Width * k) / 2.0, (h - image.Height * k) / 2.0);
             ctx.Scale(k, k);
             using var pattern = new SurfacePattern(image);
-            // Good (not Best): one full-window bake per window size; Good already box-filters a downscale.
-            pattern.Filter = Filter.Good;
+            // Best like the home logo (one bake per art size): the same art at the same scale looks the same on both screens.
+            pattern.Filter = Filter.Best;
             ctx.SetSource(pattern);
             ctx.Paint();
         }

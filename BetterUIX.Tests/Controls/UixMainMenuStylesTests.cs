@@ -28,6 +28,8 @@ public class UixMainMenuStylesTests
         Assert.Equal("mainmenu.worldtab", UixMainMenuStyles.WorldTabClass);
         Assert.Equal("mainmenu.worldtab.active", UixMainMenuStyles.WorldTabActiveClass);
         Assert.Equal("mainmenu.home.scrim", UixMainMenuStyles.HomeScrimClass);
+        Assert.Equal("mainmenu.login.background", UixMainMenuStyles.LoginBackgroundClass);
+        Assert.Equal("#2f2824", UixMainMenuStyles.LoginBackgroundHex);
         Assert.Equal("button.ornate.adventure", UixMainMenuStyles.ButtonClass);
     }
 
@@ -312,6 +314,7 @@ public class UixMainMenuStylesTests
         Assert.Throws<ArgumentNullException>(() => UixMainMenuStyles.WorldTab(null!));
         Assert.Throws<ArgumentNullException>(() => UixMainMenuStyles.WorldTabActive(null!));
         Assert.Throws<ArgumentNullException>(() => UixMainMenuStyles.HomeScrim(null!));
+        Assert.Throws<ArgumentNullException>(() => UixMainMenuStyles.LoginBackground(null!));
     }
 
     // ---------- mainmenu.home.scrim (main menu continuity, user decision 2026-12-08) ----------
@@ -355,6 +358,39 @@ public class UixMainMenuStylesTests
         Assert.NotEqual(UixMainMenuStyles.Greeting(Theme), scrim);
         Assert.NotEqual(UixMainMenuStyles.Bar(Theme), scrim);
     }
+
+    // ---------- mainmenu.login.background (login art at the home logo scale, user decision 2026-12-09) ----------
+
+    [Theory]
+    [MemberData(nameof(PresetIds))]
+    public void LoginBackground_EveryPreset_OpaqueArtEdgeColour_NoRadiusNoBorder_Uniform(string presetId)
+    {
+        UixTheme theme = UixThemePresets.Get(presetId).Theme;
+        UixStateStyles s = UixMainMenuStyles.LoginBackground(theme);
+        UixColor expected = UixColor.FromHex("#2f2824");
+        Assert.Equal(expected, s.Normal.FillFrom);
+        Assert.Equal(expected, s.Normal.FillTo);
+        Assert.Equal(1f, s.Normal.FillFrom.A);
+        Assert.Equal(0f, s.Normal.Radius);
+        Assert.Equal(0f, s.Normal.BorderWidth);
+        Assert.Equal(1f, s.Normal.Opacity);
+        AssertUniform(s);
+    }
+
+    [Fact]
+    public void LoginBackground_ThemeIndependentFill_DistinctFromTheScrim()
+    {
+        UixColor fill = UixMainMenuStyles.LoginBackground(Theme).Normal.FillFrom;
+        Assert.InRange(fill.R, 0x2f / 255f - 1e-4f, 0x2f / 255f + 1e-4f);
+        Assert.InRange(fill.G, 0x28 / 255f - 1e-4f, 0x28 / 255f + 1e-4f);
+        Assert.InRange(fill.B, 0x24 / 255f - 1e-4f, 0x24 / 255f + 1e-4f);
+        foreach (string id in UixThemePresets.Ids)
+        {
+            UixTheme theme = UixThemePresets.Get(id).Theme;
+            Assert.Equal(fill, UixMainMenuStyles.LoginBackground(theme).Normal.FillFrom);
+        }
+        Assert.NotEqual(UixMainMenuStyles.HomeScrim(Theme), UixMainMenuStyles.LoginBackground(Theme));
+    }
 }
 
 
@@ -377,6 +413,7 @@ public sealed class UixMainMenuStyleRegistryTests : IDisposable
         "mainmenu.worldtab" => UixMainMenuStyles.WorldTab(theme),
         "mainmenu.worldtab.active" => UixMainMenuStyles.WorldTabActive(theme),
         "mainmenu.home.scrim" => UixMainMenuStyles.HomeScrim(theme),
+        "mainmenu.login.background" => UixMainMenuStyles.LoginBackground(theme),
         _ => throw new ArgumentOutOfRangeException(nameof(name)),
     };
 
@@ -384,6 +421,7 @@ public sealed class UixMainMenuStyleRegistryTests : IDisposable
     {
         "mainmenu.credits.name", "mainmenu.credits.heading", "mainmenu.footer", "mainmenu.greeting", "mainmenu.greeting.close",
         "mainmenu.bar", "mainmenu.worldtabs", "mainmenu.worldtab", "mainmenu.worldtab.active", "mainmenu.home.scrim",
+        "mainmenu.login.background",
     };
 
     public static IEnumerable<object[]> NamesByPreset()
@@ -409,6 +447,7 @@ public sealed class UixMainMenuStyleRegistryTests : IDisposable
     [InlineData("MainMenu.WorldTab")]
     [InlineData("MAINMENU.WORLDTAB.ACTIVE")]
     [InlineData("MainMenu.Home.Scrim")]
+    [InlineData("MainMenu.Login.Background")]
     public void CaseInsensitive(string name)
     {
         UixTheme theme = UixDefaultTheme.Dark;
@@ -546,6 +585,31 @@ public sealed class UixMainMenuStyleRegistryTests : IDisposable
 
         UixStyleRegistry.ResetToBuiltIns();
         Assert.Equal(UixMainMenuStyles.HomeScrim(theme), UixStyleRegistry.Resolve(UixMainMenuStyles.HomeScrimClass, theme));
+    }
+
+    [Fact]
+    public void LoginBackground_RegisteredUnderItsClass_ResolvesToFactory()
+    {
+        UixTheme theme = UixDefaultTheme.Dark;
+        Assert.True(UixStyleRegistry.TryGet(UixMainMenuStyles.LoginBackgroundClass, out _));
+        Assert.Equal(UixMainMenuStyles.LoginBackground(theme), UixStyleRegistry.Resolve(UixMainMenuStyles.LoginBackgroundClass, theme));
+    }
+
+    [Fact]
+    public void StyleDocument_OverridesLoginBackground_OtherClassesUntouched()
+    {
+        UixTheme theme = UixDefaultTheme.Dark;
+        UixStyleRegistry.Register(UixVisualJson.Parse("""
+            { "name": "mainmenu.login.background", "base": "mainmenu.login.background", "states": { "normal": { "fill": "#123456" } } }
+            """));
+        UixStateStyles s = UixStyleRegistry.Resolve(UixMainMenuStyles.LoginBackgroundClass, theme);
+        Assert.Equal(UixColor.FromHex("#123456"), s.Normal.FillFrom);
+        Assert.NotEqual(UixMainMenuStyles.LoginBackground(theme), s);
+        Assert.Equal(0f, s.Normal.BorderWidth);
+        Assert.Equal(UixMainMenuStyles.HomeScrim(theme), UixStyleRegistry.Resolve(UixMainMenuStyles.HomeScrimClass, theme));
+
+        UixStyleRegistry.ResetToBuiltIns();
+        Assert.Equal(UixMainMenuStyles.LoginBackground(theme), UixStyleRegistry.Resolve(UixMainMenuStyles.LoginBackgroundClass, theme));
     }
 
     [Fact]

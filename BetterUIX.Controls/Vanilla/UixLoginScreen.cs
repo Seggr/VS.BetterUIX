@@ -40,9 +40,11 @@ public sealed record UixUpdateScreenRects(float Width, float Height, UixRect Tit
 
 /// <summary>
 /// The account screens on the main menu (playground <c>LOGIN_SCREEN</c>): vanilla's login form (GuiScreenLogin) and the game update
-/// download (GuiScreenGetUpdate) as a <c>card.raised</c> card over the login background image (cover-fitted to the window,
-/// <see cref="CoverRect"/>). The login card sits left (<see cref="LeftInset"/>) and a little below the window's vertical centre
-/// (<see cref="DownShift"/>, under the image's title band; <see cref="LoginCardPosition"/>); the update card stays centred. Field
+/// download (GuiScreenGetUpdate) as a <c>card.raised</c> card over the login background art, drawn at the home screen's logo rect
+/// (<see cref="ArtRect"/> = <see cref="UixMainMenuScreenLayout.LogoRect"/>: the whole canvas fit to the window, centred, never
+/// cropped; user decision 2026-12-09) on the <c>mainmenu.login.background</c> fill. The login card sits at the art's lower left
+/// (<see cref="ArtLeft"/> / <see cref="ArtTop"/> of the art rect, the user's placement mockup; <see cref="LoginCardPosition"/>); the
+/// update card stays centred. Field
 /// labels sit above their fields like vanilla's form; the buttons are the home screen's ornate buttons (Md height, the home column's
 /// <see cref="ButtonGap"/>). Non-finite / negative inputs count as 0.
 /// </summary>
@@ -78,13 +80,25 @@ public static class UixLoginScreenLayout
     /// <summary>Height kept for the update status text (progress, a failure with the exception message): three lines.</summary>
     public const float UpdateStatusHeight = 66f;
 
-    /// <summary>Left edge of the login card (GUI units from the window's left edge) while the window is wide enough.</summary>
-    public const float LeftInset = 64f;
+    /// <summary>Width of the shipped login background canvas (px; <c>login-background.png</c>, the home logo's 2322 x 1187 canvas).</summary>
+    public const float ArtWidth = 2322f;
 
-    /// <summary>How far the login card sits below the window's vertical centre (GUI units): clear of the background's title band.</summary>
-    public const float DownShift = 40f;
+    /// <summary>Height of the shipped login background canvas (px).</summary>
+    public const float ArtHeight = 1187f;
 
-    /// <summary>Least space kept between the login card and the window's top / bottom edge (<see cref="UixModalLayout.ScreenMargin"/>).</summary>
+    /// <summary>
+    /// The login card's left edge as a fraction of the art rect's width, from the art's left edge (user mockup 2026-12-09: 42.5 px in
+    /// a 1191 px wide art).
+    /// </summary>
+    public const float ArtLeft = 0.035f;
+
+    /// <summary>
+    /// The login card's top edge as a fraction of the art rect's height, from the art's top edge (user mockup 2026-12-09: 300.5 px in
+    /// a 609 px high art): below the title band, over the lower left of the tree.
+    /// </summary>
+    public const float ArtTop = 0.493f;
+
+    /// <summary>Least space kept between the login card and the window's edges (<see cref="UixModalLayout.ScreenMargin"/>).</summary>
     public const float EdgeMargin = UixModalLayout.ScreenMargin;
 
     /// <summary>
@@ -180,43 +194,42 @@ public static class UixLoginScreenLayout
     }
 
     /// <summary>
-    /// Top-left of the login card in a window <paramref name="windowWidth"/> x <paramref name="windowHeight"/> (all GUI units).
-    /// X: <see cref="LeftInset"/> while the window holds the card with that inset on both sides, else centred (never negative).
-    /// Y: <see cref="DownShift"/> below the vertical centre, then kept <see cref="EdgeMargin"/> above the bottom edge and below the
-    /// top edge where the window allows; a window shorter than the card shows its top (y 0).
+    /// Top-left of the login card in a window <paramref name="windowWidth"/> x <paramref name="windowHeight"/> (all GUI units), for
+    /// background art of aspect <paramref name="artAspect"/> (width / height; default the shipped canvas, <see cref="ArtWidth"/> /
+    /// <see cref="ArtHeight"/>). Relative to the art rect (<see cref="ArtRect"/>, the home logo's rect): X = art left +
+    /// <see cref="ArtLeft"/> x art width, kept <see cref="EdgeMargin"/> inside the window's left and right edges; a window narrower
+    /// than the card plus both margins centres it (never negative). Y = art top + <see cref="ArtTop"/> x art height, then kept
+    /// <see cref="EdgeMargin"/> above the bottom edge and below the top edge where the window allows; a window shorter than the card
+    /// shows its top (y 0).
     /// </summary>
-    public static (float X, float Y) LoginCardPosition(float windowWidth, float windowHeight, float cardWidth, float cardHeight)
+    public static (float X, float Y) LoginCardPosition(float windowWidth, float windowHeight, float cardWidth, float cardHeight,
+        float artAspect = ArtWidth / ArtHeight)
     {
         float w = Fin(windowWidth);
         float h = Fin(windowHeight);
         float cw = Fin(cardWidth);
         float ch = Fin(cardHeight);
-        float x = w >= cw + 2f * LeftInset ? LeftInset : Math.Max(0f, (w - cw) / 2f);
-        float y = (h - ch) / 2f + DownShift;
+        UixRect art = UixMainMenuScreenLayout.LogoRect(w, h, artAspect);
+        float x = w >= cw + 2f * EdgeMargin
+            ? Math.Clamp(art.X + ArtLeft * art.Width, EdgeMargin, w - cw - EdgeMargin)
+            : Math.Max(0f, (w - cw) / 2f);
+        float y = art.Y + ArtTop * art.Height;
         y = Math.Min(y, h - ch - EdgeMargin);
         y = Math.Max(y, Math.Min(EdgeMargin, Math.Max(0f, h - ch)));
         return (x, y);
     }
 
     /// <summary>
-    /// The background image cover-fitted to an area <paramref name="areaWidth"/> x <paramref name="areaHeight"/>: one scale for both
-    /// axes (aspect ratio kept), large enough to cover the whole area, centred; the part outside the area is cropped. Empty when either
-    /// size is 0.
+    /// The background art's rect in a window <paramref name="windowWidth"/> x <paramref name="windowHeight"/> for an image
+    /// <paramref name="imageWidth"/> x <paramref name="imageHeight"/>: exactly the home screen's logo rect
+    /// (<see cref="UixMainMenuScreenLayout.LogoRect"/>: uniform scale, the whole image fit to the window, centred, never cropped). The
+    /// window outside it shows the <c>mainmenu.login.background</c> fill. Empty when any size is 0 / not finite.
     /// </summary>
-    public static UixRect CoverRect(float areaWidth, float areaHeight, float imageWidth, float imageHeight)
+    public static UixRect ArtRect(float windowWidth, float windowHeight, float imageWidth, float imageHeight)
     {
-        float aw = Fin(areaWidth);
-        float ah = Fin(areaHeight);
         float iw = Fin(imageWidth);
         float ih = Fin(imageHeight);
-        if (aw <= 0f || ah <= 0f || iw <= 0f || ih <= 0f)
-        {
-            return default;
-        }
-        float k = Math.Max(aw / iw, ah / ih);
-        float w = iw * k;
-        float h = ih * k;
-        return new UixRect((aw - w) / 2f, (ah - h) / 2f, w, h);
+        return iw > 0f && ih > 0f ? UixMainMenuScreenLayout.LogoRect(windowWidth, windowHeight, iw / ih) : default;
     }
 
     private static float Fin(float v) => float.IsFinite(v) && v > 0f ? v : 0f;

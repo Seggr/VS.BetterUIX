@@ -74,7 +74,7 @@ public sealed class UixVariant
 /// <c>dropdown.option</c>, <c>slider.track</c>, <c>slider.fill</c>, <c>slider.value</c>, <c>slider.alarm</c> (castable vanilla controls, <see cref="UixVanillaControlStyles"/>),
 /// <c>nutrition.fruit</c>, <c>nutrition.vegetable</c>, <c>nutrition.grain</c>, <c>nutrition.protein</c>, <c>nutrition.dairy</c>, <c>nutrition.track</c>,
 /// <c>nutrition.tooltip</c> (HUD nutrition bar, <see cref="UixNutritionBarStyles"/>), <c>mainmenu.credits.name</c>,
-/// <c>mainmenu.credits.heading</c>, <c>mainmenu.credits.title</c>, <c>mainmenu.credits.subtitle</c>, <c>mainmenu.credits.subheading</c>, <c>mainmenu.credits.role</c>, <c>mainmenu.footer</c>, <c>mainmenu.greeting</c>, <c>mainmenu.greeting.close</c>, <c>mainmenu.bar</c>, <c>mainmenu.worldtabs</c>, <c>mainmenu.worldtab</c>, <c>mainmenu.worldtab.active</c>, <c>mainmenu.home.scrim</c> (main menu welcome screen, <see cref="UixMainMenuStyles"/>),
+/// <c>mainmenu.credits.heading</c>, <c>mainmenu.credits.title</c>, <c>mainmenu.credits.subtitle</c>, <c>mainmenu.credits.subheading</c>, <c>mainmenu.credits.role</c>, <c>mainmenu.footer</c>, <c>mainmenu.greeting</c>, <c>mainmenu.greeting.close</c>, <c>mainmenu.bar</c>, <c>mainmenu.worldtabs</c>, <c>mainmenu.worldtab</c>, <c>mainmenu.worldtab.active</c>, <c>mainmenu.home.scrim</c>, <c>mainmenu.login.background</c> (main menu welcome screen and account screens, <see cref="UixMainMenuStyles"/>),
 /// <c>scrollbar.track</c>, <c>scrollbar.thumb</c> (every themed scrollbar, <see cref="UixScrollbarStyles"/>).
 /// Main menu round 2 (registered from their own files): the Worlds window's classes (<see cref="UixWorldsStyles"/>: <c>worlds.list</c>,
 /// <c>worlds.row</c>, <c>worlds.row.selected</c>, <c>worlds.row.error</c>, <c>worlds.row.icon</c>, <c>worlds.tooltip</c>, <c>worlds.empty</c>,
@@ -358,6 +358,7 @@ public static class UixStyleRegistry
         Register(UixMainMenuStyles.WorldTabClass, UixMainMenuStyles.WorldTab);
         Register(UixMainMenuStyles.WorldTabActiveClass, UixMainMenuStyles.WorldTabActive);
         Register(UixMainMenuStyles.HomeScrimClass, UixMainMenuStyles.HomeScrim);
+        Register(UixMainMenuStyles.LoginBackgroundClass, UixMainMenuStyles.LoginBackground);
         Register(UixScrollbarStyles.TrackClass, UixScrollbarStyles.Track);
         Register(UixScrollbarStyles.ThumbClass, UixScrollbarStyles.Thumb);
 
