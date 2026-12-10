@@ -8,7 +8,8 @@
   "side": "Client",
   "requiredOnServer": false,
   "dependencies": {
-    "game": "1.22.0"
+    "game": "1.22.0",
+    "bettermods": "1.2.7"
   },
   "betterMods": {
     "earlyLoad": "BetterUIX.Vanilla.MainMenu.MainMenuEarlyEntry.Load",

@@ -41,8 +41,8 @@ change; the linked source is authoritative, not this summary.
 
 ## BetterMods
 
-BetterUIX integrates with **BetterMods** (by Seggr, Zero-Clause BSD licence, SPDX `0BSD`): it declares BetterMods'
-early-load entry points in `modinfo.json` and restyles BetterMods' screens when BetterMods is installed. No
+BetterUIX integrates with **BetterMods** (by Seggr, Zero-Clause BSD licence, SPDX `0BSD`): it lists BetterMods as a
+required dependency and declares its early-load entry points in `modinfo.json`, and restyles BetterMods' screens. No
 BetterMods code or binary is shipped. Some UI strings and layout values are reproduced from BetterMods so the
 restyled screens match its own; 0BSD permits this without attribution, and this note is given as a courtesy.
 
