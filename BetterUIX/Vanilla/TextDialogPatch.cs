@@ -25,7 +25,8 @@ namespace BetterUIX.Vanilla;
 /// private Compose.</item>
 /// </list>
 /// The dialog objects stay vanilla: their own private handlers run every button, save, packet and page turn. Only the exact
-/// vanilla types are converted (mods' subclasses stay vanilla). The composer vanilla just built is detached from the global
+/// vanilla types are converted (mods' subclasses stay vanilla). Yield mode, one feature per dialog (<see cref="FeatureOf"/>, re-evaluated per
+/// compose): another mod patching a dialog's compose method / constructor keeps that dialog vanilla. The composer vanilla just built is detached from the global
 /// composer registry while ours is built under the same name, so a failure (logged once per kind, then as warnings) restores
 /// vanilla's composer untouched and leaves that dialog instance vanilla for the rest of its life. While dialogs are open, a
 /// BetterUIX theme change recomposes them (queued to the next tick).
@@ -67,7 +68,7 @@ internal static class TextDialogPatch
                 TextInputName);
             return null;
         }
-        return PatchAll(harmony, (plain, nameof(TextInputPostfix)), (blockEntity, nameof(BlockEntityTextInputPostfix)));
+        return PatchAll(harmony, TextDialogKind.TextInput, (plain, nameof(TextInputPostfix)), (blockEntity, nameof(BlockEntityTextInputPostfix)));
     }
 
     public static IReadOnlyList<MethodBase>? ApplySignPost(Harmony harmony, ILogger logger)
@@ -83,7 +84,7 @@ internal static class TextDialogPatch
             logger.Warning("[BetterUIX] {0}: the GuiDialogSignPost constructor was not found; keeping the vanilla dialog.", SignPostName);
             return null;
         }
-        return PatchAll(harmony, (ctor, nameof(SignPostPostfix)));
+        return PatchAll(harmony, TextDialogKind.SignPost, (ctor, nameof(SignPostPostfix)));
     }
 
     public static IReadOnlyList<MethodBase>? ApplyReadonlyBook(Harmony harmony, ILogger logger)
@@ -105,7 +106,7 @@ internal static class TextDialogPatch
             logger.Warning("[BetterUIX] {0}: GuiDialogJournal.ComposeDialog / onClickItem was not found; keeping the vanilla dialog.", JournalName);
             return null;
         }
-        return PatchAll(harmony, (list, nameof(JournalListPostfix)), (item, nameof(JournalReaderPostfix)));
+        return PatchAll(harmony, TextDialogKind.JournalList, (list, nameof(JournalListPostfix)), (item, nameof(JournalReaderPostfix)));
     }
 
     public static IReadOnlyList<MethodBase>? ApplyConfirm(Harmony harmony, ILogger logger)
@@ -124,7 +125,7 @@ internal static class TextDialogPatch
             logger.Warning("[BetterUIX] {0}: {1}.{2}() was not found; keeping the vanilla dialog.", name, type.Name, method);
             return null;
         }
-        return PatchAll(harmony, (target, postfix));
+        return PatchAll(harmony, kind, (target, postfix));
     }
 
     private static bool Ready(ILogger logger, TextDialogKind kind, string name)
@@ -138,28 +139,44 @@ internal static class TextDialogPatch
         return true;
     }
 
-    /// <summary>Patches every target (all or nothing: undoes its own patches when one fails, then rethrows).</summary>
-    private static IReadOnlyList<MethodBase> PatchAll(Harmony harmony, params (MethodBase Target, string Postfix)[] targets)
+    /// <summary>
+    /// Patches every target (all or nothing: undoes its own patches when one fails, then rethrows) and registers them as the yield-mode
+    /// targets of <paramref name="kind"/>'s feature (compose role: our postfix rebuilds the composer they built).
+    /// </summary>
+    private static IReadOnlyList<MethodBase> PatchAll(Harmony harmony, TextDialogKind kind, params (MethodBase Target, string Postfix)[] targets)
     {
         var done = new List<MethodBase>();
+        foreach ((MethodBase target, string _) in targets)
+        {
+            VanillaUiHost.AddCompatTargets(FeatureOf(kind), UixTargetRole.Compose, target);
+        }
         try
         {
             foreach ((MethodBase target, string postfix) in targets)
             {
-                harmony.Patch(target, postfix: new HarmonyMethod(typeof(TextDialogPatch), postfix));
                 done.Add(target);
+                harmony.Patch(target, postfix: new HarmonyMethod(typeof(TextDialogPatch), postfix));
             }
             return done;
         }
         catch
         {
-            foreach (MethodBase method in done)
-            {
-                harmony.Unpatch(method, HarmonyPatchType.All, harmony.Id);
-            }
+            // Only this class's own patch methods: other owners of the shared id keep theirs (TODO-0295).
+            VanillaUiPatching.RollBack(harmony, done, typeof(TextDialogPatch));
             throw;
         }
     }
+
+    /// <summary>The yield-mode feature id of a dialog kind (<see cref="UixCompatFeatures"/>; the journal's two windows share one).</summary>
+    public static string FeatureOf(TextDialogKind kind) => kind switch
+    {
+        TextDialogKind.TextInput => UixCompatFeatures.ReplaceTextInputDialog,
+        TextDialogKind.SignPost => UixCompatFeatures.ReplaceSignPostDialog,
+        TextDialogKind.ReadonlyBook => UixCompatFeatures.ReplaceReadonlyBookDialog,
+        TextDialogKind.EditableBook => UixCompatFeatures.ReplaceEditableBookDialog,
+        TextDialogKind.JournalList or TextDialogKind.JournalReader => UixCompatFeatures.ReplaceJournalDialog,
+        _ => UixCompatFeatures.ReplaceConfirmDialog,
+    };
 
     public static string NameOf(TextDialogKind kind) => kind switch
     {
@@ -205,9 +222,10 @@ internal static class TextDialogPatch
         };
     }
 
-    /// <summary>The state of an exact-type dialog that should be converted now, or null.</summary>
+    /// <summary>The state of an exact-type dialog that should be converted now, or null (yield mode re-evaluated per compose).</summary>
     private static DialogState? StateFor(GuiDialog dialog, TextDialogKind kind)
-        => Kit.StateFor(dialog, Enabled(kind) && IsExact(dialog, kind) && dialog.Composers[UixTextDialogs.SlotOf(kind)] is not null);
+        => Kit.StateFor(dialog, Enabled(kind) && IsExact(dialog, kind) && dialog.Composers[UixTextDialogs.SlotOf(kind)] is not null
+            && !VanillaUiHost.ShouldYieldOnOpen(FeatureOf(kind)));
 
     // ---------- postfixes ----------
 

@@ -12,7 +12,9 @@ namespace BetterUIX.Vanilla;
 /// Converts the generic JSON dialogs (batch 7c, tier C, <see cref="UixVanillaUiConfig.ReplaceJsonDialogs"/>), see <see cref="UixJsonDialogs"/>:
 /// <c>json dialog</c> = REPLACING prefix on the public <c>GuiJsonDialog.ComposeDialog(bool)</c> (both constructors and <c>Recompose</c>). Gated on
 /// the exact <see cref="GuiJsonDialog"/> type, the allow-list of dialog codes (<see cref="UixJsonDialogLayout.IsAllowed"/>: <c>tpManager</c> and
-/// <c>worldedit-*</c>; other mods' JSON dialogs stay vanilla) and no other Harmony owner on <c>ComposeDialog</c>. Any exception logs once and runs
+/// <c>worldedit-*</c>; other mods' JSON dialogs stay vanilla) and yield mode (<see cref="UixCompatFeatures.ReplaceJsonDialogs"/>, re-evaluated per
+/// compose: another mod patching <c>ComposeDialog</c> keeps it vanilla; the prefix runs last and does nothing when another prefix already
+/// skipped the original). Any exception logs once and runs
 /// vanilla's compose (its <c>CreateCompo</c> replaces our partial composer); that dialog instance then stays vanilla. A theme change recomposes
 /// the open converted dialogs on the next tick with <c>OnSet</c> held back (vanilla's compose would echo every value to it) and the number fields'
 /// <see cref="GuiElementNumberInput.DisableButtonFocus"/> kept (WorldEdit sets it on <c>numberinput-5</c> after opening).
@@ -37,20 +39,24 @@ internal static class JsonDialogPatch
             logger.Warning("[BetterUIX] {0}: {1} was not found; keeping the vanilla JSON dialogs.", Name, missing);
             return null;
         }
-        harmony.Patch(UixJsonDialogs.ComposeMethod!, prefix: new HarmonyMethod(typeof(JsonDialogPatch), nameof(ComposePrefix)));
+        VanillaUiHost.AddCompatTargets(UixCompatFeatures.ReplaceJsonDialogs, UixTargetRole.Compose, UixJsonDialogs.ComposeMethod);
+        harmony.Patch(UixJsonDialogs.ComposeMethod!, prefix: VanillaCompat.LastPrefix(typeof(JsonDialogPatch), nameof(ComposePrefix)));
         return UixJsonDialogs.ComposeMethod;
     }
 
-    private static bool Foreign()
-        => Kit.HasForeignPatches(Name, Name, "GuiJsonDialog.ComposeDialog", UixJsonDialogs.ComposeMethod);
-
-    /// <summary>Replaces <c>GuiJsonDialog.ComposeDialog</c>; returns true (run vanilla) on any problem.</summary>
-    public static bool ComposePrefix(GuiJsonDialog __instance, bool focusFirstElement)
+    /// <summary>Replaces <c>GuiJsonDialog.ComposeDialog</c>; returns true (run vanilla) on any problem (runs last; nothing when skipped).</summary>
+    [HarmonyPriority(Priority.Last)]
+    public static bool ComposePrefix(GuiJsonDialog __instance, bool focusFirstElement, bool __runOriginal)
     {
+        if (!__runOriginal)
+        {
+            return false;
+        }
         try
         {
             if (VanillaDialogPatchKit.ActiveConfig is not { ReplaceJsonDialogs: true } || !VanillaDialogPatchKit.IsExact(__instance, typeof(GuiJsonDialog))
-                || UixJsonDialogs.SettingsOf(__instance) is not { } settings || !UixJsonDialogLayout.IsAllowed(settings.Code) || Foreign()
+                || UixJsonDialogs.SettingsOf(__instance) is not { } settings || !UixJsonDialogLayout.IsAllowed(settings.Code)
+                || VanillaUiHost.ShouldYieldOnOpen(UixCompatFeatures.ReplaceJsonDialogs)
                 || Kit.StateFor(__instance, true) is not { } state || VanillaUiHost.Current?.Api is not { } capi)
             {
                 return true;

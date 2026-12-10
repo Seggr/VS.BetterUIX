@@ -29,8 +29,8 @@ namespace BetterUIX.Vanilla;
 /// extra GUIs were composed) removes and disposes it again, so it is never rendered.</item>
 /// </list>
 /// Merged only for the exact vanilla type, when its dialog is the exact <see cref="GuiDialogCharacter"/> composed by BetterUIX,
-/// and when no other Harmony owner patches <c>ComposeEnvGui</c> (a mod reshaping the environment window: vanilla window kept,
-/// logged once). Any exception while building the strip logs once and marks the merge failed for the session (vanilla window).
+/// and not in yield mode (<see cref="UixCompatFeatures.MergeEnvironmentPanel"/>, re-evaluated per compose: another mod patching
+/// <c>ComposeEnvGui</c> keeps the vanilla window; the prefix runs last and does nothing when another prefix already skipped the original). Any exception while building the strip logs once and marks the merge failed for the session (vanilla window).
 /// </summary>
 internal static class CharacterEnvironmentPatch
 {
@@ -45,7 +45,6 @@ internal static class CharacterEnvironmentPatch
     private static bool applied;
     private static bool failed;
     private static bool loggedFailure;
-    private static bool? foreignPatches;
     private static GuiComposer? placeholder;
 
     public static MethodBase? Apply(Harmony harmony, ILogger logger)
@@ -63,7 +62,8 @@ internal static class CharacterEnvironmentPatch
             logger.Warning("[BetterUIX] {0}: {1} was not found; keeping the vanilla environment window.", Name, missing);
             return null;
         }
-        harmony.Patch(targetMethod, prefix: new HarmonyMethod(typeof(CharacterEnvironmentPatch), nameof(Prefix)));
+        VanillaUiHost.AddCompatTargets(UixCompatFeatures.MergeEnvironmentPanel, UixTargetRole.Compose, targetMethod);
+        harmony.Patch(targetMethod, prefix: VanillaCompat.LastPrefix(typeof(CharacterEnvironmentPatch), nameof(Prefix)));
         applied = true;
         return targetMethod;
     }
@@ -92,8 +92,13 @@ internal static class CharacterEnvironmentPatch
     }
 
     /// <summary>Replaces <c>CharacterExtraDialogs.ComposeEnvGui</c> when the BetterUIX character window carries the strip.</summary>
-    public static bool Prefix(ModSystem __instance)
+    [HarmonyPriority(Priority.Last)]
+    public static bool Prefix(ModSystem __instance, bool __runOriginal)
     {
+        if (!__runOriginal)
+        {
+            return false;
+        }
         if (!Enabled() || __instance.GetType() != extraType || dialogField!.GetValue(__instance) is not GuiDialogCharacter dialog
             || dialog.GetType() != typeof(GuiDialogCharacter) || !UixCharacterWindow.IsComposedByBetterUix(dialog)
             || !UixCharacterEnvironment.HasStrip(dialog) || VanillaUiHost.Current is not { } host)
@@ -135,27 +140,8 @@ internal static class CharacterEnvironmentPatch
     private static bool Enabled()
         => applied && !failed && UixRuntime.Current is not null && VanillaUiHost.Current is { Config.MergeEnvironmentPanel: true };
 
-    /// <summary>
-    /// Whether a Harmony owner other than <see cref="VanillaUiHost.HarmonyId"/> patches <c>ComposeEnvGui</c> (keep vanilla's
-    /// window). Checked on first use and cached for the session; logged once.
-    /// </summary>
-    private static bool HasForeignPatches()
-    {
-        if (foreignPatches is { } known)
-        {
-            return known;
-        }
-        string? owner = targetMethod is not null && Harmony.GetPatchInfo(targetMethod) is { } info
-            ? info.Owners.FirstOrDefault(o => !string.Equals(o, VanillaUiHost.HarmonyId, StringComparison.Ordinal))
-            : null;
-        foreignPatches = owner is not null;
-        if (owner is not null)
-        {
-            VanillaUiHost.Current?.Logger.Notification(
-                "[BetterUIX] {0}: Harmony owner '{1}' also patches CharacterExtraDialogs.ComposeEnvGui; keeping the vanilla environment window.", Name, owner);
-        }
-        return foreignPatches.Value;
-    }
+    /// <summary>Yield mode, re-evaluated now (asked while the character window composes).</summary>
+    private static bool HasForeignPatches() => VanillaUiHost.ShouldYieldOnOpen(UixCompatFeatures.MergeEnvironmentPanel);
 
     /// <summary>Forgets the session state (host disposal).</summary>
     public static void Reset()
@@ -167,7 +153,6 @@ internal static class CharacterEnvironmentPatch
         applied = false;
         failed = false;
         loggedFailure = false;
-        foreignPatches = null;
         placeholder?.Dispose();
         placeholder = null;
     }

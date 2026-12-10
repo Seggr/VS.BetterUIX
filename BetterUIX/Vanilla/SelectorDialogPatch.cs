@@ -24,7 +24,8 @@ internal enum SelectorDialogKind
 /// constructor) rebuilds <c>SingleComposer</c> under the same key with <see cref="UixSelectorDialogs"/>, keeping every vanilla
 /// element key and binding the dialogs' own private click / hover handlers.
 /// <para>
-/// Only the exact vanilla types are restyled. Any exception while composing is logged (once per kind, then as warnings), the
+/// Only the exact vanilla types are restyled; yield mode, one feature per dialog (<see cref="FeatureOf"/>, re-evaluated per compose): another
+/// mod patching the compose method keeps that dialog vanilla. Any exception while composing is logged (once per kind, then as warnings), the
 /// instance stays vanilla for the rest of its life and the vanilla compose method is run again with the postfix suppressed.
 /// While dialogs are open, a BetterUIX theme change recomposes them.
 /// </para>
@@ -71,6 +72,8 @@ internal static class SelectorDialogPatch
             logger.Warning("[BetterUIX] {0}: {1} was not found; keeping the vanilla dialog.", NameOf(kind), missing);
             return null;
         }
+        // Our postfix rebuilds the composer the method built: another owner's postfix there acts on the composer we replace.
+        VanillaUiHost.AddCompatTargets(FeatureOf(kind), UixTargetRole.Compose, target);
         harmony.Patch(target, postfix: new HarmonyMethod(typeof(SelectorDialogPatch), postfix));
         return target;
     }
@@ -85,6 +88,10 @@ internal static class SelectorDialogPatch
         => kind == SelectorDialogKind.ToolMode ? typeof(GuiDialogToolMode) : typeof(GuiDialogBlockEntityRecipeSelector);
 
     public static string NameOf(SelectorDialogKind kind) => kind == SelectorDialogKind.ToolMode ? ToolModeName : RecipeSelectorName;
+
+    /// <summary>The yield-mode feature id of a dialog kind (<see cref="UixCompatFeatures"/>).</summary>
+    public static string FeatureOf(SelectorDialogKind kind)
+        => kind == SelectorDialogKind.ToolMode ? UixCompatFeatures.ReplaceToolModeDialog : UixCompatFeatures.ReplaceRecipeSelectorDialog;
 
     /// <summary>The kind of an exact vanilla dialog type, or null (subclasses and other dialogs).</summary>
     private static SelectorDialogKind? KindOf(GuiDialog dialog)
@@ -104,10 +111,11 @@ internal static class SelectorDialogPatch
     private static bool Enabled()
         => !suppress && VanillaDialogPatchKit.ActiveConfig is { ReplaceSelectorDialogs: true };
 
-    /// <summary>The state of an exact-type dialog that should be restyled now, or null.</summary>
+    /// <summary>The state of an exact-type dialog that should be restyled now, or null (yield mode re-evaluated per compose).</summary>
     private static DialogState? StateFor(GuiDialog dialog, SelectorDialogKind kind)
         // ComposeDialog returns without a composer when the held item has no tool modes.
-        => Kit.StateFor(dialog, Enabled() && KindOf(dialog) == kind && dialog.SingleComposer is not null);
+        => Kit.StateFor(dialog, Enabled() && KindOf(dialog) == kind && dialog.SingleComposer is not null
+            && !VanillaUiHost.ShouldYieldOnOpen(FeatureOf(kind)));
 
     public static void ToolModePostfix(GuiDialogToolMode __instance)
     {

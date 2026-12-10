@@ -26,8 +26,9 @@ internal sealed class CreativeInventoryState : VanillaDialogState
 /// <summary>
 /// Converts the creative inventory (batch 7a, tier C, <see cref="UixVanillaUiConfig.ReplaceCreativeInventory"/>): a REPLACING prefix on
 /// vanilla's private <c>GuiDialogInventory.ComposeCreativeInvDialog</c> builds the BetterUIX window (<see cref="UixCreativeInventory"/>)
-/// and returns false. Only the exact type <see cref="GuiDialogInventory"/> is converted, and it stays vanilla when another Harmony owner
-/// patches the creative compose, search (<c>OnTextChanged</c>) or tab (<c>OnTabClicked</c>) methods (search / creative mods) or when the
+/// and returns false. Only the exact type <see cref="GuiDialogInventory"/> is converted, and it stays vanilla in yield mode
+/// (<see cref="UixCompatFeatures.ReplaceCreativeInventory"/>, re-evaluated per compose: another mod patching the creative compose, or a prefix /
+/// transpiler on the search <c>OnTextChanged</c> or tab <c>OnTabClicked</c> methods; search / creative mods) or when the
 /// server sent no creative inventory (vanilla logs that). Any exception while building is logged (once, then as warnings), the instance
 /// stays vanilla for the session and the prefix returns true so vanilla's compose runs (it disposes our partial composer). A BetterUIX
 /// theme change recomposes the open window on the next tick (search text and scroll kept). Shared scaffolding:
@@ -38,7 +39,7 @@ internal static class CreativeInventoryPatch
     public const string Name = "creative inventory";
 
     private const string FailureKey = "creative";
-    private const string ForeignKey = "creative";
+    private const string Feature = UixCompatFeatures.ReplaceCreativeInventory;
 
     private static readonly VanillaDialogPatchKit<CreativeInventoryState> Kit =
         new("window", ThemeRecomposeTiming.NextTick, "betteruix-creative-theme", RecomposeOpenWindows);
@@ -51,22 +52,24 @@ internal static class CreativeInventoryPatch
             return null;
         }
         MethodInfo target = UixCreativeInventory.TargetMethod!;
-        harmony.Patch(target, prefix: new HarmonyMethod(typeof(CreativeInventoryPatch), nameof(Prefix)));
+        VanillaUiHost.AddCompatTargets(Feature, UixTargetRole.Compose, target);
+        VanillaUiHost.AddCompatTargets(Feature, UixTargetRole.Other, UixCreativeInventory.TextChangedMethod, UixCreativeInventory.TabClickedMethod);
+        harmony.Patch(target, prefix: VanillaCompat.LastPrefix(typeof(CreativeInventoryPatch), nameof(Prefix)));
         return target;
     }
 
     private static bool Enabled(GuiDialog dialog)
         => VanillaDialogPatchKit.ActiveConfig is { ReplaceCreativeInventory: true } && VanillaDialogPatchKit.IsExact(dialog, typeof(GuiDialogInventory));
 
-    /// <summary>Another mod patches the creative compose / search / tab methods: the window stays vanilla (checked once, cached).</summary>
-    private static bool HasForeignPatches()
-        => Kit.HasForeignPatches(ForeignKey, Name, "the creative inventory (ComposeCreativeInvDialog / OnTextChanged / OnTabClicked)",
-            UixCreativeInventory.TargetMethod, UixCreativeInventory.TextChangedMethod, UixCreativeInventory.TabClickedMethod);
-
-    /// <summary>Replaces <c>GuiDialogInventory.ComposeCreativeInvDialog</c>.</summary>
-    public static bool Prefix(GuiDialogInventory __instance)
+    /// <summary>Replaces <c>GuiDialogInventory.ComposeCreativeInvDialog</c> (runs last; nothing when another prefix skipped the original).</summary>
+    [HarmonyPriority(Priority.Last)]
+    public static bool Prefix(GuiDialogInventory __instance, bool __runOriginal)
     {
-        if (!Enabled(__instance) || !UixCreativeInventory.HasInventory(__instance) || HasForeignPatches()
+        if (!__runOriginal)
+        {
+            return false;
+        }
+        if (!Enabled(__instance) || !UixCreativeInventory.HasInventory(__instance) || VanillaUiHost.ShouldYieldOnOpen(Feature)
             || Kit.StateFor(__instance, true) is not { } state)
         {
             return true;

@@ -100,10 +100,13 @@ internal sealed class VanillaUiHost : IDisposable
         {
             host.TryPatch(HotbarPatch.Name, HotbarPatch.Apply, UixCompatFeatures.ReplaceHotbar);
         }
-        if (config.ReplaceWaypointDialogs)
+        if (host.Feature(UixCompatFeatures.ReplaceAddWaypointDialog, config.ReplaceWaypointDialogs))
         {
-            host.TryPatch(WaypointDialogPatch.AddName, WaypointDialogPatch.ApplyAdd);
-            host.TryPatch(WaypointDialogPatch.EditName, WaypointDialogPatch.ApplyEdit);
+            host.TryPatch(WaypointDialogPatch.AddName, WaypointDialogPatch.ApplyAdd, UixCompatFeatures.ReplaceAddWaypointDialog);
+        }
+        if (host.Feature(UixCompatFeatures.ReplaceEditWaypointDialog, config.ReplaceWaypointDialogs))
+        {
+            host.TryPatch(WaypointDialogPatch.EditName, WaypointDialogPatch.ApplyEdit, UixCompatFeatures.ReplaceEditWaypointDialog);
         }
         if (host.Feature(UixCompatFeatures.ReplaceWorldMapFrame, config.ReplaceWorldMapFrame))
         {
@@ -132,10 +135,13 @@ internal sealed class VanillaUiHost : IDisposable
         {
             host.TryPatch(MachineDialogPatch.FirepitName, MachineDialogPatch.ApplyFirepit, UixCompatFeatures.ReplaceFirepitDialog);
         }
-        if (config.ReplaceSelectorDialogs)
+        if (host.Feature(UixCompatFeatures.ReplaceToolModeDialog, config.ReplaceSelectorDialogs))
         {
-            host.TryPatch(SelectorDialogPatch.ToolModeName, SelectorDialogPatch.ApplyToolMode);
-            host.TryPatch(SelectorDialogPatch.RecipeSelectorName, SelectorDialogPatch.ApplyRecipeSelector);
+            host.TryPatch(SelectorDialogPatch.ToolModeName, SelectorDialogPatch.ApplyToolMode, UixCompatFeatures.ReplaceToolModeDialog);
+        }
+        if (host.Feature(UixCompatFeatures.ReplaceRecipeSelectorDialog, config.ReplaceSelectorDialogs))
+        {
+            host.TryPatch(SelectorDialogPatch.RecipeSelectorName, SelectorDialogPatch.ApplyRecipeSelector, UixCompatFeatures.ReplaceRecipeSelectorDialog);
         }
         if (host.Feature(UixCompatFeatures.ReplaceInventoryDialog, config.ReplaceInventoryDialog))
         {
@@ -151,107 +157,102 @@ internal sealed class VanillaUiHost : IDisposable
         {
             host.TryPatch(CoreWindowPatch.DeathScreenName, CoreWindowPatch.ApplyDeathScreen, UixCompatFeatures.ReplaceDeathScreen);
         }
-        if (config.ReplaceCharacterStatsPanel && characterWindow)
+        if (characterWindow && host.Feature(UixCompatFeatures.ReplaceCharacterStatsPanel, config.ReplaceCharacterStatsPanel))
         {
             // The drawer attaches to the BetterUIX character window: only with it.
-            host.TryPatch(CharacterStatsDrawerPatch.Name, CharacterStatsDrawerPatch.Apply);
+            host.TryPatch(CharacterStatsDrawerPatch.Name, CharacterStatsDrawerPatch.Apply, UixCompatFeatures.ReplaceCharacterStatsPanel);
         }
         if (host.Feature(UixCompatFeatures.ReplaceSettingsWindow, config.ReplaceSettingsWindow))
         {
             // In-game host only (the escape menu); the main-menu settings screen stays vanilla.
             host.TryPatchMany(SettingsWindowPatch.Name, SettingsWindowPatch.Apply, UixCompatFeatures.ReplaceSettingsWindow);
         }
-        if (config.ReplaceTextInputDialogs)
-        {
-            host.TryPatchMany(TextDialogPatch.TextInputName, TextDialogPatch.ApplyTextInput);
-            host.TryPatchMany(TextDialogPatch.SignPostName, TextDialogPatch.ApplySignPost);
-        }
-        if (config.ReplaceBookDialogs)
-        {
-            host.TryPatchMany(TextDialogPatch.ReadonlyBookName, TextDialogPatch.ApplyReadonlyBook);
-            host.TryPatchMany(TextDialogPatch.EditableBookName, TextDialogPatch.ApplyEditableBook);
-        }
-        if (config.ReplaceJournalDialog)
-        {
-            host.TryPatchMany(TextDialogPatch.JournalName, TextDialogPatch.ApplyJournal);
-        }
-        if (config.ReplaceConfirmDialog)
-        {
-            host.TryPatchMany(TextDialogPatch.ConfirmName, TextDialogPatch.ApplyConfirm);
-        }
+        host.DialogFeature(UixCompatFeatures.ReplaceTextInputDialog, config.ReplaceTextInputDialogs, TextDialogPatch.TextInputName,
+            TextDialogPatch.ApplyTextInput);
+        host.DialogFeature(UixCompatFeatures.ReplaceSignPostDialog, config.ReplaceTextInputDialogs, TextDialogPatch.SignPostName,
+            TextDialogPatch.ApplySignPost);
+        host.DialogFeature(UixCompatFeatures.ReplaceReadonlyBookDialog, config.ReplaceBookDialogs, TextDialogPatch.ReadonlyBookName,
+            TextDialogPatch.ApplyReadonlyBook);
+        host.DialogFeature(UixCompatFeatures.ReplaceEditableBookDialog, config.ReplaceBookDialogs, TextDialogPatch.EditableBookName,
+            TextDialogPatch.ApplyEditableBook);
+        host.DialogFeature(UixCompatFeatures.ReplaceJournalDialog, config.ReplaceJournalDialog, TextDialogPatch.JournalName,
+            TextDialogPatch.ApplyJournal);
+        host.DialogFeature(UixCompatFeatures.ReplaceConfirmDialog, config.ReplaceConfirmDialog, TextDialogPatch.ConfirmName,
+            TextDialogPatch.ApplyConfirm);
         if (host.Feature(UixCompatFeatures.ReplaceHandbookDialog, config.ReplaceHandbookDialog))
         {
             host.TryPatchMany(HandbookDialogPatch.Name, HandbookDialogPatch.Apply, UixCompatFeatures.ReplaceHandbookDialog);
         }
-        if (config.ReplaceCharacterCreation)
-        {
-            host.TryPatchMany(CharacterCreationPatch.Name, CharacterCreationPatch.Apply);
-        }
-        // The NPC dialogue keeps its own foreign-patch check; the feature adds its mode and incompatible mods (betterdialogue).
+        host.DialogFeature(UixCompatFeatures.ReplaceCharacterCreation, config.ReplaceCharacterCreation, CharacterCreationPatch.Name,
+            CharacterCreationPatch.Apply);
         if (host.Feature(UixCompatFeatures.ReplaceNpcDialogue, config.ReplaceNpcDialogue))
         {
             host.TryPatchMany(NpcDialoguePatch.Name, NpcDialoguePatch.Apply, UixCompatFeatures.ReplaceNpcDialogue);
         }
-        if (config.ReplaceSystemDialogs)
+        host.DialogFeature(UixCompatFeatures.ReplaceFirstLaunchDialog, config.ReplaceSystemDialogs, SystemDialogPatch.FirstLaunchName,
+            SystemDialogPatch.ApplyFirstLaunch);
+        host.DialogFeature(UixCompatFeatures.ReplaceStoryGenFailedDialog, config.ReplaceSystemDialogs, SystemDialogPatch.StoryGenFailedName,
+            SystemDialogPatch.ApplyStoryGenFailed);
+        host.DialogFeature(UixCompatFeatures.ReplaceConfirmRemappingDialog, config.ReplaceSystemDialogs, SystemDialogPatch.ConfirmRemappingName,
+            SystemDialogPatch.ApplyConfirmRemapping);
+        host.DialogFeature(UixCompatFeatures.ReplaceLogViewerDialog, config.ReplaceSystemDialogs, SystemDialogPatch.LogViewerName,
+            SystemDialogPatch.ApplyLogViewer);
+        host.DialogFeature(UixCompatFeatures.ReplaceDisconnectedHud, config.ReplaceSystemDialogs, SystemDialogPatch.DisconnectedName,
+            SystemDialogPatch.ApplyDisconnected);
+        host.DialogFeature(UixCompatFeatures.ReplaceTraderDialog, config.ReplaceTraderDialogs, TraderDialogPatch.TraderName,
+            TraderDialogPatch.ApplyTrader);
+        host.DialogFeature(UixCompatFeatures.ReplaceAuctionPurchaseDialog, config.ReplaceTraderDialogs, TraderDialogPatch.ConfirmName,
+            TraderDialogPatch.ApplyConfirm);
+        host.DialogFeature(UixCompatFeatures.ReplaceCreateAuctionDialog, config.ReplaceTraderDialogs, TraderDialogPatch.CreateName,
+            TraderDialogPatch.ApplyCreate);
+        // Composed in the chat's constructor before mods start: converted by a deferred recompose at world join (see ChatDialogPatch).
+        if (host.DialogFeature(UixCompatFeatures.ReplaceChatDialog, config.ReplaceChatDialog, ChatDialogPatch.Name, ChatDialogPatch.Apply))
         {
-            host.TryPatchMany(SystemDialogPatch.FirstLaunchName, SystemDialogPatch.ApplyFirstLaunch);
-            host.TryPatchMany(SystemDialogPatch.StoryGenFailedName, SystemDialogPatch.ApplyStoryGenFailed);
-            host.TryPatchMany(SystemDialogPatch.ConfirmRemappingName, SystemDialogPatch.ApplyConfirmRemapping);
-            host.TryPatchMany(SystemDialogPatch.LogViewerName, SystemDialogPatch.ApplyLogViewer);
-            host.TryPatchMany(SystemDialogPatch.DisconnectedName, SystemDialogPatch.ApplyDisconnected);
+            ChatDialogPatch.ScheduleDeferredConversion(api);
         }
-        if (config.ReplaceTraderDialogs)
+        if (host.Feature(UixCompatFeatures.ReplaceCreativeInventory, config.ReplaceCreativeInventory))
         {
-            host.TryPatchMany(TraderDialogPatch.TraderName, TraderDialogPatch.ApplyTrader);
-            host.TryPatchMany(TraderDialogPatch.ConfirmName, TraderDialogPatch.ApplyConfirm);
-            host.TryPatchMany(TraderDialogPatch.CreateName, TraderDialogPatch.ApplyCreate);
+            host.TryPatch(CreativeInventoryPatch.Name, CreativeInventoryPatch.Apply, UixCompatFeatures.ReplaceCreativeInventory);
         }
-        if (config.ReplaceChatDialog)
-        {
-            // Composed in the chat's constructor before mods start: converted by a deferred recompose (see ChatDialogPatch).
-            if (host.TryPatchMany(ChatDialogPatch.Name, ChatDialogPatch.Apply))
-            {
-                ChatDialogPatch.ScheduleDeferredConversion(api);
-            }
-        }
-        if (config.ReplaceCreativeInventory)
-        {
-            host.TryPatch(CreativeInventoryPatch.Name, CreativeInventoryPatch.Apply);
-        }
-        if (config.ReplaceCreativeToolDialogs)
-        {
-            host.TryPatchMany(CreativeToolDialogPatch.CommandName, CreativeToolDialogPatch.ApplyCommand);
-            host.TryPatchMany(CreativeToolDialogPatch.ConditionalName, CreativeToolDialogPatch.ApplyConditional);
-            host.TryPatchMany(CreativeToolDialogPatch.TickerName, CreativeToolDialogPatch.ApplyTicker);
-            host.TryPatchMany(CreativeToolDialogPatch.LootRandomizerName, CreativeToolDialogPatch.ApplyLootRandomizer);
-            host.TryPatchMany(CreativeToolDialogPatch.StackRandomizerName, CreativeToolDialogPatch.ApplyStackRandomizer);
-            host.TryPatchMany(CreativeToolDialogPatch.TiledDungeonName, CreativeToolDialogPatch.ApplyTiledDungeon);
-            host.TryPatchMany(CreativeToolDialogPatch.MacroEditorName, CreativeToolDialogPatch.ApplyMacroEditor);
-            // VSCreativeMod (WorldEdit): types resolved by name; skipped silently when the mod is not loaded.
-            host.TryPatchMany(CreativeToolDialogPatch.ScrollToolModeName, CreativeToolDialogPatch.ApplyScrollToolMode);
-            host.TryPatchMany(CreativeToolDialogPatch.ConfirmAcceptFileName, CreativeToolDialogPatch.ApplyConfirmAcceptFile);
-            host.TryPatchMany(SpawnerDialogPatch.Name, SpawnerDialogPatch.Apply);
-        }
+        bool tools = config.ReplaceCreativeToolDialogs;
+        host.DialogFeature(UixCompatFeatures.ReplaceCommandBlockDialog, tools, CreativeToolDialogPatch.CommandName, CreativeToolDialogPatch.ApplyCommand);
+        host.DialogFeature(UixCompatFeatures.ReplaceConditionalBlockDialog, tools, CreativeToolDialogPatch.ConditionalName,
+            CreativeToolDialogPatch.ApplyConditional);
+        host.DialogFeature(UixCompatFeatures.ReplaceTickerBlockDialog, tools, CreativeToolDialogPatch.TickerName, CreativeToolDialogPatch.ApplyTicker);
+        host.DialogFeature(UixCompatFeatures.ReplaceLootRandomizerDialog, tools, CreativeToolDialogPatch.LootRandomizerName,
+            CreativeToolDialogPatch.ApplyLootRandomizer);
+        host.DialogFeature(UixCompatFeatures.ReplaceStackRandomizerDialog, tools, CreativeToolDialogPatch.StackRandomizerName,
+            CreativeToolDialogPatch.ApplyStackRandomizer);
+        host.DialogFeature(UixCompatFeatures.ReplaceTiledDungeonDialog, tools, CreativeToolDialogPatch.TiledDungeonName,
+            CreativeToolDialogPatch.ApplyTiledDungeon);
+        host.DialogFeature(UixCompatFeatures.ReplaceMacroEditorDialog, tools, CreativeToolDialogPatch.MacroEditorName,
+            CreativeToolDialogPatch.ApplyMacroEditor);
+        // VSCreativeMod (WorldEdit): types resolved by name; skipped silently when the mod is not loaded (reported as no-op).
+        host.DialogFeature(UixCompatFeatures.ReplaceScrollToolModeDialog, tools, CreativeToolDialogPatch.ScrollToolModeName,
+            CreativeToolDialogPatch.ApplyScrollToolMode);
+        host.DialogFeature(UixCompatFeatures.ReplaceConfirmAcceptFileDialog, tools, CreativeToolDialogPatch.ConfirmAcceptFileName,
+            CreativeToolDialogPatch.ApplyConfirmAcceptFile);
+        host.DialogFeature(UixCompatFeatures.ReplaceSpawnerDialog, tools, SpawnerDialogPatch.Name, SpawnerDialogPatch.Apply);
         if (host.Feature(UixCompatFeatures.RouteEscapeToPopups, config.RouteEscapeToPopups))
         {
             // Escape closes an open BetterUIX popup (dropdown in a converted vanilla dialog) instead of the dialogs (TODO-0150); it only
             // acts while a BetterUIX popup is open.
             host.TryPatch(EscapeRoutingPatch.Name, EscapeRoutingPatch.Apply, UixCompatFeatures.RouteEscapeToPopups);
         }
-        if (config.ReplaceJsonDialogs)
+        if (host.Feature(UixCompatFeatures.ReplaceJsonDialogs, config.ReplaceJsonDialogs))
         {
             // GuiJsonDialog (teleporter manager, WorldEdit panels): replacing prefix on ComposeDialog for allow-listed dialog codes.
-            host.TryPatch(JsonDialogPatch.Name, JsonDialogPatch.Apply);
+            host.TryPatch(JsonDialogPatch.Name, JsonDialogPatch.Apply, UixCompatFeatures.ReplaceJsonDialogs);
         }
         if (config.ShowNutritionBar)
         {
             // Thin stacked food-category bar under the satiety stat bar (postfix on HudStatbar.OnRenderGUI; bounds never move).
             host.TryPatch(NutritionBarPatch.Name, NutritionBarPatch.Apply);
         }
-        if (config.MergeEnvironmentPanel && characterWindow)
+        if (characterWindow && host.Feature(UixCompatFeatures.MergeEnvironmentPanel, config.MergeEnvironmentPanel))
         {
             // The environment strip lives in the BetterUIX character window: only with it.
-            host.TryPatch(CharacterEnvironmentPatch.Name, CharacterEnvironmentPatch.Apply);
+            host.TryPatch(CharacterEnvironmentPatch.Name, CharacterEnvironmentPatch.Apply, UixCompatFeatures.MergeEnvironmentPanel);
         }
         if (config.RestylePauseMenu)
         {
@@ -367,6 +368,13 @@ internal sealed class VanillaUiHost : IDisposable
     /// incompatible mod (do not patch it). <paramref name="renderPath"/>: asked per element / frame (decision cached).
     /// </summary>
     public bool Feature(string feature, bool enabled, bool renderPath = false) => !disposed && Compat.Begin(feature, enabled, renderPath);
+
+    /// <summary>
+    /// A dialog feature in one step: registers <paramref name="feature"/> (<see cref="Feature"/>) and, when it is to be patched, applies
+    /// <paramref name="apply"/> with the outcome recorded for the compat report. Returns whether the patch was applied.
+    /// </summary>
+    private bool DialogFeature(string feature, bool enabled, string name, System.Func<Harmony, ILogger, IReadOnlyList<MethodBase>?> apply)
+        => Feature(feature, enabled) && TryPatchMany(name, apply, feature);
 
     /// <summary>
     /// The compat report: one line per yield-mode feature (applied / yielded to &lt;owner&gt;: reason / no-op / disabled), then the GuiStyle

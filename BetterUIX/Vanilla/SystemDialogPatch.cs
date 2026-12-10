@@ -21,7 +21,8 @@ namespace BetterUIX.Vanilla;
 /// <item><c>host not responding hud</c>: <see cref="HudDisconnected.OnBlockTexturesLoaded"/>; the composer lives in the private field
 /// <c>disconnectedDialog</c> that vanilla renders by hand every frame (it keeps writing <c>countertext</c>).</item>
 /// </list>
-/// Exact types only. Every conversion uses the set-aside fallback (<see cref="VanillaDialogPatchKit.TrySetAside"/>): vanilla's composer
+/// Exact types only. Yield mode, one feature per dialog (<see cref="FeatureOf"/>, re-evaluated per compose): another mod patching a dialog's
+/// compose method / constructor keeps that dialog vanilla. Every conversion uses the set-aside fallback (<see cref="VanillaDialogPatchKit.TrySetAside"/>): vanilla's composer
 /// is detached from the registry while ours is built under its name and restored on any failure (logged once per kind, the
 /// instance then stays vanilla). A BetterUIX theme change recomposes the converted ones on the next tick.
 /// </summary>
@@ -71,6 +72,7 @@ internal static class SystemDialogPatch
             logger.Warning("[BetterUIX] {0}: the GuiDialogLogViewer constructor was not found; keeping the vanilla dialog.", LogViewerName);
             return null;
         }
+        VanillaUiHost.AddCompatTargets(FeatureOf(SystemDialogKind.LogViewer), UixTargetRole.Compose, ctor);
         harmony.Patch(ctor, postfix: new HarmonyMethod(typeof(SystemDialogPatch), nameof(LogViewerPostfix)));
         return new MethodBase[] { ctor };
     }
@@ -87,6 +89,7 @@ internal static class SystemDialogPatch
             logger.Warning("[BetterUIX] {0}: HudDisconnected.OnBlockTexturesLoaded() was not found; keeping the vanilla HUD.", DisconnectedName);
             return null;
         }
+        VanillaUiHost.AddCompatTargets(FeatureOf(SystemDialogKind.Disconnected), UixTargetRole.Compose, target);
         harmony.Patch(target, postfix: new HarmonyMethod(typeof(SystemDialogPatch), nameof(DisconnectedPostfix)));
         return new MethodBase[] { target };
     }
@@ -103,6 +106,8 @@ internal static class SystemDialogPatch
             logger.Warning("[BetterUIX] {0}: {1}.Compose() was not found; keeping the vanilla dialog.", NameOf(kind), type.Name);
             return null;
         }
+        // Our postfix rebuilds the composer the method built: another owner's postfix there acts on the composer we replace.
+        VanillaUiHost.AddCompatTargets(FeatureOf(kind), UixTargetRole.Compose, target);
         harmony.Patch(target, postfix: new HarmonyMethod(typeof(SystemDialogPatch), postfix));
         return new MethodBase[] { target };
     }
@@ -117,6 +122,16 @@ internal static class SystemDialogPatch
         }
         return true;
     }
+
+    /// <summary>The yield-mode feature id of a dialog kind (<see cref="UixCompatFeatures"/>).</summary>
+    public static string FeatureOf(SystemDialogKind kind) => kind switch
+    {
+        SystemDialogKind.FirstLaunch => UixCompatFeatures.ReplaceFirstLaunchDialog,
+        SystemDialogKind.StoryGenFailed => UixCompatFeatures.ReplaceStoryGenFailedDialog,
+        SystemDialogKind.ConfirmRemapping => UixCompatFeatures.ReplaceConfirmRemappingDialog,
+        SystemDialogKind.LogViewer => UixCompatFeatures.ReplaceLogViewerDialog,
+        _ => UixCompatFeatures.ReplaceDisconnectedHud,
+    };
 
     public static string NameOf(SystemDialogKind kind) => kind switch
     {
@@ -186,7 +201,8 @@ internal static class SystemDialogPatch
     {
         try
         {
-            if (!Enabled || KindOf(dialog) != kind || CurrentComposer(dialog, kind) is null || Kit.StateFor(dialog, true) is not { } state)
+            if (!Enabled || KindOf(dialog) != kind || CurrentComposer(dialog, kind) is null
+                || VanillaUiHost.ShouldYieldOnOpen(FeatureOf(kind)) || Kit.StateFor(dialog, true) is not { } state)
             {
                 return;
             }

@@ -20,7 +20,10 @@ namespace BetterUIX.Vanilla;
 /// <c>OnCreateAuctionConfirm</c> that reads the duration from our select (G4: vanilla reads a GuiElementDropDown) while our composer is
 /// installed; otherwise vanilla's method runs.</item>
 /// </list>
-/// Exact types only (mods' subclasses stay vanilla), and vanilla when another Harmony owner patches the replaced methods. A theme change
+/// Exact types only (mods' subclasses stay vanilla). Yield mode, one feature per window (<see cref="UixCompatFeatures.ReplaceTraderDialog"/>,
+/// <see cref="UixCompatFeatures.ReplaceAuctionPurchaseDialog"/>, <see cref="UixCompatFeatures.ReplaceCreateAuctionDialog"/>, re-evaluated per
+/// compose): another mod patching the compose / init methods (or a prefix / transpiler on <c>OnCreateAuctionConfirm</c>) keeps that window
+/// vanilla. The replacing prefixes run last and do nothing when another prefix already skipped the original. A theme change
 /// recomposes the open converted windows on the next tick (trader: tab, search and prices kept by vanilla's fields; create auction: typed
 /// price and duration kept; purchase: delivery switch kept).
 /// </summary>
@@ -53,7 +56,8 @@ internal static class TraderDialogPatch
         {
             return null;
         }
-        harmony.Patch(UixTraderDialogs.TraderComposeMethod!, prefix: new HarmonyMethod(typeof(TraderDialogPatch), nameof(TraderComposePrefix)));
+        VanillaUiHost.AddCompatTargets(UixCompatFeatures.ReplaceTraderDialog, UixTargetRole.Compose, UixTraderDialogs.TraderComposeMethod);
+        harmony.Patch(UixTraderDialogs.TraderComposeMethod!, prefix: VanillaCompat.LastPrefix(typeof(TraderDialogPatch), nameof(TraderComposePrefix)));
         return new MethodBase[] { UixTraderDialogs.TraderComposeMethod! };
     }
 
@@ -63,6 +67,8 @@ internal static class TraderDialogPatch
         {
             return null;
         }
+        // Our postfix rebuilds the composer Init built: another owner's postfix there acts on the composer we replace.
+        VanillaUiHost.AddCompatTargets(UixCompatFeatures.ReplaceAuctionPurchaseDialog, UixTargetRole.Compose, UixTraderDialogs.ConfirmInitMethod);
         harmony.Patch(UixTraderDialogs.ConfirmInitMethod!, postfix: new HarmonyMethod(typeof(TraderDialogPatch), nameof(ConfirmInitPostfix)));
         return new MethodBase[] { UixTraderDialogs.ConfirmInitMethod! };
     }
@@ -73,21 +79,19 @@ internal static class TraderDialogPatch
         {
             return null;
         }
-        var done = new List<MethodBase>();
+        MethodBase[] targets = { UixTraderDialogs.CreateInitMethod!, UixTraderDialogs.CreateConfirmMethod! };
+        VanillaUiHost.AddCompatTargets(UixCompatFeatures.ReplaceCreateAuctionDialog, UixTargetRole.Compose, UixTraderDialogs.CreateInitMethod);
+        VanillaUiHost.AddCompatTargets(UixCompatFeatures.ReplaceCreateAuctionDialog, UixTargetRole.Other, UixTraderDialogs.CreateConfirmMethod);
         try
         {
             harmony.Patch(UixTraderDialogs.CreateInitMethod!, postfix: new HarmonyMethod(typeof(TraderDialogPatch), nameof(CreateInitPostfix)));
-            done.Add(UixTraderDialogs.CreateInitMethod!);
-            harmony.Patch(UixTraderDialogs.CreateConfirmMethod!, prefix: new HarmonyMethod(typeof(TraderDialogPatch), nameof(CreateConfirmPrefix)));
-            done.Add(UixTraderDialogs.CreateConfirmMethod!);
-            return done;
+            harmony.Patch(UixTraderDialogs.CreateConfirmMethod!, prefix: VanillaCompat.LastPrefix(typeof(TraderDialogPatch), nameof(CreateConfirmPrefix)));
+            return targets;
         }
         catch
         {
-            foreach (MethodBase method in done)
-            {
-                harmony.Unpatch(method, HarmonyPatchType.All, harmony.Id);
-            }
+            // Only this class's own patch methods: other owners of the shared id keep theirs (TODO-0295).
+            VanillaUiPatching.RollBack(harmony, targets, typeof(TraderDialogPatch));
             throw;
         }
     }
@@ -107,26 +111,27 @@ internal static class TraderDialogPatch
     private static bool Enabled(GuiDialog dialog, Type type)
         => VanillaDialogPatchKit.ActiveConfig is { ReplaceTraderDialogs: true } && VanillaDialogPatchKit.IsExact(dialog, type);
 
-    private static bool ForeignTrader()
-        => Kit.HasForeignPatches(TraderName, TraderName, "the trader (Compose)", UixTraderDialogs.TraderComposeMethod);
-
-    private static bool ForeignConfirm()
-        => Kit.HasForeignPatches(ConfirmName, ConfirmName, "the auction purchase dialog (Init)", UixTraderDialogs.ConfirmInitMethod);
-
-    private static bool ForeignCreate()
-        => Kit.HasForeignPatches(CreateName, CreateName, "the create auction dialog (Init / OnCreateAuctionConfirm)", UixTraderDialogs.CreateInitMethod,
-            UixTraderDialogs.CreateConfirmMethod);
+    /// <summary>Yield mode of one window, re-evaluated now (once per compose / init).</summary>
+    private static bool Yields(string feature) => VanillaUiHost.ShouldYieldOnOpen(feature);
 
     private static Action<Exception> ElementLog(string name) => ex => VanillaDialogPatchKit.LogElementFailure(name, ex);
 
     // ---------- trader ----------
 
-    /// <summary>Replaces <c>GuiDialogTrader.Compose</c>; returns true (run vanilla) on any problem.</summary>
-    public static bool TraderComposePrefix(GuiDialogTrader __instance)
+    /// <summary>
+    /// Replaces <c>GuiDialogTrader.Compose</c>; returns true (run vanilla) on any problem. Runs last among the prefixes: when another prefix
+    /// already skipped the original, it does nothing.
+    /// </summary>
+    [HarmonyPriority(Priority.Last)]
+    public static bool TraderComposePrefix(GuiDialogTrader __instance, bool __runOriginal)
     {
+        if (!__runOriginal)
+        {
+            return false;
+        }
         try
         {
-            if (!Enabled(__instance, typeof(GuiDialogTrader)) || ForeignTrader() || Kit.StateFor(__instance, true) is not { } state
+            if (!Enabled(__instance, typeof(GuiDialogTrader)) || Yields(UixCompatFeatures.ReplaceTraderDialog) || Kit.StateFor(__instance, true) is not { } state
                 || VanillaUiHost.Current?.Api is not { } capi)
             {
                 return true;
@@ -153,7 +158,8 @@ internal static class TraderDialogPatch
     {
         try
         {
-            if (!Enabled(__instance, typeof(GuiDialogConfirmPurchase)) || ForeignConfirm() || Kit.StateFor(__instance, true) is not { } state)
+            if (!Enabled(__instance, typeof(GuiDialogConfirmPurchase)) || Yields(UixCompatFeatures.ReplaceAuctionPurchaseDialog)
+                || Kit.StateFor(__instance, true) is not { } state)
             {
                 return;
             }
@@ -189,7 +195,8 @@ internal static class TraderDialogPatch
     {
         try
         {
-            if (!Enabled(__instance, typeof(GuiDialogCreateAuction)) || ForeignCreate() || Kit.StateFor(__instance, true) is not { } state)
+            if (!Enabled(__instance, typeof(GuiDialogCreateAuction)) || Yields(UixCompatFeatures.ReplaceCreateAuctionDialog)
+                || Kit.StateFor(__instance, true) is not { } state)
             {
                 return;
             }
@@ -229,9 +236,17 @@ internal static class TraderDialogPatch
         }
     }
 
-    /// <summary>Create Auction while our composer is installed: vanilla's checks and packet with our duration (vanilla otherwise).</summary>
-    public static bool CreateConfirmPrefix(GuiDialogCreateAuction __instance, ref bool __result)
+    /// <summary>
+    /// Create Auction while our composer is installed: vanilla's checks and packet with our duration (vanilla otherwise). Runs last among the
+    /// prefixes: when another prefix already skipped the original, it does nothing.
+    /// </summary>
+    [HarmonyPriority(Priority.Last)]
+    public static bool CreateConfirmPrefix(GuiDialogCreateAuction __instance, ref bool __result, bool __runOriginal)
     {
+        if (!__runOriginal)
+        {
+            return false;
+        }
         if (!Kit.TryGetLive(__instance, out TraderDialogState? state) || state.Composer is not { } composer
             || !ReferenceEquals(__instance.Composers[UixTraderDialogs.CreateComposerKey], composer) || VanillaUiHost.Current?.Api is not { } capi)
         {

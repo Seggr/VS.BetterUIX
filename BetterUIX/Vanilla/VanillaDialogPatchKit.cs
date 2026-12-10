@@ -124,8 +124,8 @@ internal static class VanillaDialogPatchKit
 /// <item>log once: the first failure of a kind is an error with the stack trace, later ones are warnings (<see cref="Fail"/>);</item>
 /// <item>theme change: subscribes to the current runtime's <see cref="UixRuntime.ThemeChanged"/> once per runtime and calls the
 /// patch's recompose callback (<see cref="ThemeRecomposeTiming"/>);</item>
-/// <item>foreign Harmony owners: <see cref="HasForeignPatches"/> (another mod patches the methods we replace: leave vanilla),
-/// checked once per key and cached for the session;</item>
+/// <item>foreign Harmony owners are not the kit's concern: each patch asks the yield policy
+/// (<see cref="VanillaUiHost.ShouldYieldOnOpen"/>) for its feature (<see cref="BetterUIX.Controls.Vanilla.UixCompatFeatures"/>);</item>
 /// <item><see cref="Reset"/> for the host's disposal.</item>
 /// </list>
 /// </summary>
@@ -133,7 +133,6 @@ internal sealed class VanillaDialogPatchKit<TState> where TState : VanillaDialog
 {
     private readonly ConditionalWeakTable<GuiDialog, TState> states = new();
     private readonly HashSet<object> loggedFailures = new();
-    private readonly Dictionary<object, bool> foreignPatches = new();
     private readonly string noun;
     private readonly ThemeRecomposeTiming timing;
     private readonly string themeTaskCode;
@@ -199,35 +198,6 @@ internal sealed class VanillaDialogPatchKit<TState> where TState : VanillaDialog
         }
     }
 
-    /// <summary>
-    /// Whether a Harmony owner other than <see cref="VanillaUiHost.HarmonyId"/> patches any of <paramref name="methods"/> (another
-    /// mod reshaping the dialog: leave it vanilla). Checked on the first call per <paramref name="key"/> (all mods have started by
-    /// the first compose) and cached for the session; logged once as "{name}: Harmony owner '…' also patches {what}".
-    /// </summary>
-    public bool HasForeignPatches(object key, string name, string what, params MethodBase?[] methods)
-    {
-        if (foreignPatches.TryGetValue(key, out bool known))
-        {
-            return known;
-        }
-        string? owner = null;
-        foreach (MethodBase? method in methods)
-        {
-            if (method is null || Harmony.GetPatchInfo(method) is not { } info)
-            {
-                continue;
-            }
-            owner ??= info.Owners.FirstOrDefault(o => !string.Equals(o, VanillaUiHost.HarmonyId, StringComparison.Ordinal));
-        }
-        foreignPatches[key] = owner is not null;
-        if (owner is not null)
-        {
-            VanillaUiHost.Current?.Logger.Notification("[BetterUIX] {0}: Harmony owner '{1}' also patches {2}; keeping the vanilla {3}.",
-                name, owner, what, noun);
-        }
-        return owner is not null;
-    }
-
     /// <summary>Subscribes the theme-change handler to the current runtime (once per runtime). Call after a successful build.</summary>
     public void EnsureThemeSubscription()
     {
@@ -287,7 +257,6 @@ internal sealed class VanillaDialogPatchKit<TState> where TState : VanillaDialog
         }
         states.Clear();
         loggedFailures.Clear();
-        foreignPatches.Clear();
         recomposeQueued = false;
     }
 }

@@ -32,7 +32,9 @@ namespace BetterUIX.Vanilla;
 /// <item><c>worldedit scroll tool mode</c> / <c>worldedit file confirmation</c> (VSCreativeMod, resolved by name; skipped silently without the
 /// mod): <c>WorldEditScrollToolMode.ComposeDialog</c> and <c>GuiDialogConfirmAcceptFile.Compose</c>.</item>
 /// </list>
-/// Exact types only, vanilla when another Harmony owner patches the patched methods. The composers are never disposed on close (the randomizer
+/// Exact types only. Yield mode, one feature per dialog (<see cref="FeatureOf"/>, re-evaluated per compose): another mod patching a dialog's
+/// compose method / constructor (any patch), or a prefix / transpiler on the macro editor's save / hotkey methods, keeps that dialog vanilla.
+/// The composers are never disposed on close (the randomizer
 /// and tile constraint block entities read <c>Attributes</c> from them after closing). A BetterUIX theme change rebuilds the open converted
 /// dialogs on the next tick from their current values (unsaved text, switches, the macro slot).
 /// </summary>
@@ -50,8 +52,6 @@ internal static class CreativeToolDialogPatch
 
     private static readonly VanillaDialogPatchKit<ToolDialogState> Kit =
         new("dialog", ThemeRecomposeTiming.NextTickCoalesced, "betteruix-creativetools-theme", RecomposeOpenDialogs);
-
-    private static readonly Dictionary<CreativeToolKind, MethodBase[]> Patched = new();
 
     private sealed class ToolDialogState : VanillaDialogState
     {
@@ -108,28 +108,24 @@ internal static class CreativeToolDialogPatch
                 MacroEditorName);
             return null;
         }
-        var done = new List<MethodBase>();
+        MethodBase[] targets = { compose, save, mouseDown, keyUp };
+        string feature = FeatureOf(CreativeToolKind.MacroEditor);
+        VanillaUiHost.AddCompatTargets(feature, UixTargetRole.Compose, compose);
+        VanillaUiHost.AddCompatTargets(feature, UixTargetRole.Other, save, mouseDown, keyUp);
         try
         {
             harmony.Patch(compose, postfix: new HarmonyMethod(typeof(CreativeToolDialogPatch), nameof(MacroComposePostfix)));
-            done.Add(compose);
             harmony.Patch(save, postfix: new HarmonyMethod(typeof(CreativeToolDialogPatch), nameof(MacroSavePostfix)));
-            done.Add(save);
             harmony.Patch(mouseDown, postfix: new HarmonyMethod(typeof(CreativeToolDialogPatch), nameof(MacroHotkeyPostfix)));
-            done.Add(mouseDown);
             harmony.Patch(keyUp, postfix: new HarmonyMethod(typeof(CreativeToolDialogPatch), nameof(MacroHotkeyPostfix)));
-            done.Add(keyUp);
         }
         catch
         {
-            foreach (MethodBase method in done)
-            {
-                harmony.Unpatch(method, HarmonyPatchType.All, harmony.Id);
-            }
+            // Only this class's own patch methods: other owners of the shared id keep theirs (TODO-0295).
+            VanillaUiPatching.RollBack(harmony, targets, typeof(CreativeToolDialogPatch));
             throw;
         }
-        Patched[CreativeToolKind.MacroEditor] = done.ToArray();
-        return done;
+        return targets;
     }
 
     public static IReadOnlyList<MethodBase>? ApplyScrollToolMode(Harmony harmony, ILogger logger)
@@ -153,9 +149,10 @@ internal static class CreativeToolDialogPatch
             logger.Warning("[BetterUIX] {0}: the {1} constructor was not found; keeping the vanilla dialog.", NameOf(kind), type.Name);
             return null;
         }
+        // Our postfix rebuilds the composer the constructor built: another owner's postfix there acts on the composer we replace.
+        VanillaUiHost.AddCompatTargets(FeatureOf(kind), UixTargetRole.Compose, ctor);
         harmony.Patch(ctor, postfix: new HarmonyMethod(typeof(CreativeToolDialogPatch), postfix));
-        Patched[kind] = new MethodBase[] { ctor };
-        return Patched[kind];
+        return new MethodBase[] { ctor };
     }
 
     private static IReadOnlyList<MethodBase>? ApplyMethod(Harmony harmony, ILogger logger, CreativeToolKind kind, Type type, string name, Type[] parameters,
@@ -171,9 +168,9 @@ internal static class CreativeToolDialogPatch
             logger.Warning("[BetterUIX] {0}: {1}.{2} was not found; keeping the vanilla dialog.", NameOf(kind), type.Name, name);
             return null;
         }
+        VanillaUiHost.AddCompatTargets(FeatureOf(kind), UixTargetRole.Compose, target);
         harmony.Patch(target, postfix: new HarmonyMethod(typeof(CreativeToolDialogPatch), postfix));
-        Patched[kind] = new MethodBase[] { target };
-        return Patched[kind];
+        return new MethodBase[] { target };
     }
 
     private static bool Missing(ILogger logger, CreativeToolKind kind)
@@ -186,6 +183,20 @@ internal static class CreativeToolDialogPatch
         logger.Warning("[BetterUIX] {0}: {1} was not found; keeping the vanilla dialog.", NameOf(kind), missing);
         return true;
     }
+
+    /// <summary>The yield-mode feature id of a dialog kind (<see cref="UixCompatFeatures"/>).</summary>
+    public static string FeatureOf(CreativeToolKind kind) => kind switch
+    {
+        CreativeToolKind.Command => UixCompatFeatures.ReplaceCommandBlockDialog,
+        CreativeToolKind.Conditional => UixCompatFeatures.ReplaceConditionalBlockDialog,
+        CreativeToolKind.Ticker => UixCompatFeatures.ReplaceTickerBlockDialog,
+        CreativeToolKind.LootRandomizer => UixCompatFeatures.ReplaceLootRandomizerDialog,
+        CreativeToolKind.StackRandomizer => UixCompatFeatures.ReplaceStackRandomizerDialog,
+        CreativeToolKind.TiledDungeon => UixCompatFeatures.ReplaceTiledDungeonDialog,
+        CreativeToolKind.MacroEditor => UixCompatFeatures.ReplaceMacroEditorDialog,
+        CreativeToolKind.ScrollToolMode => UixCompatFeatures.ReplaceScrollToolModeDialog,
+        _ => UixCompatFeatures.ReplaceConfirmAcceptFileDialog,
+    };
 
     public static string NameOf(CreativeToolKind kind) => kind switch
     {
@@ -243,9 +254,8 @@ internal static class CreativeToolDialogPatch
 
     private static bool Enabled => VanillaDialogPatchKit.ActiveConfig is { ReplaceCreativeToolDialogs: true };
 
-    private static bool Foreign(CreativeToolKind kind)
-        => Patched.TryGetValue(kind, out MethodBase[]? methods)
-            && Kit.HasForeignPatches(kind, NameOf(kind), "the " + NameOf(kind), methods);
+    /// <summary>Yield mode of one dialog kind, re-evaluated now (once per compose).</summary>
+    private static bool Yields(CreativeToolKind kind) => VanillaUiHost.ShouldYieldOnOpen(FeatureOf(kind));
 
     // ---------- postfixes ----------
 
@@ -273,7 +283,7 @@ internal static class CreativeToolDialogPatch
     {
         try
         {
-            if (!Enabled || KindOf(dialog) != kind || dialog.SingleComposer is null || Foreign(kind) || Kit.StateFor(dialog, true) is not { } state)
+            if (!Enabled || KindOf(dialog) != kind || dialog.SingleComposer is null || Yields(kind) || Kit.StateFor(dialog, true) is not { } state)
             {
                 return;
             }
@@ -408,6 +418,5 @@ internal static class CreativeToolDialogPatch
     public static void Reset()
     {
         Kit.Reset();
-        Patched.Clear();
     }
 }

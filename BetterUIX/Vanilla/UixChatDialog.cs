@@ -152,7 +152,9 @@ internal static class UixChatDialog
 
     /// <summary>
     /// Vanilla's post-compose steps: alarm tabs on (notify font), scrollbar heights (the history height, as vanilla's visible = total); then the
-    /// composer drops focus (<paramref name="unfocus"/>; not in the showcase, whose composer holds other elements).
+    /// composer drops focus (<paramref name="unfocus"/>; not in the showcase, whose composer holds other elements). <c>SetHeights</c> fires the
+    /// scrollbar's handler: in game that is vanilla's <c>OnNewScrollbarValue</c>, which reads the current group's history composer
+    /// (<c>Composers["chat-group-&lt;id&gt;"].GetRichtext</c>), so call this only once those composers exist.
     /// </summary>
     public static void AfterCompose(GuiComposer composer, UixChatTabs tabs, string scrollbarKey, UixChatGeometry g, UixTheme theme, bool unfocus = true)
     {
@@ -197,7 +199,6 @@ internal static class UixChatDialog
         (UixChatInput _, UixChatTabs tabsElement) = AddChatContent(composer, capi, theme, g, UixFixedBounds.Of, content);
         composer.Compose();
         dialog.Composers[ChatKey] = composer;
-        AfterCompose(composer, tabsElement, ScrollbarKey, g, theme);
 
         // History composers exactly as vanilla (names, keys, the Uid-keyed loop that recreates "chat-group-0" for the built-in groups),
         // placed over the history area.
@@ -211,6 +212,10 @@ internal static class UixChatDialog
             dialog.Composers[key]?.Dispose();
             AddHistory(dialog, capi, key, key, g);
         }
+
+        // After the history composers: SetHeights triggers vanilla's OnNewScrollbarValue, which dereferences the current group's history composer
+        // (ClearComposers removed the old ones: an NRE that failed every conversion back to vanilla's chat).
+        AfterCompose(composer, tabsElement, ScrollbarKey, g, theme);
 
         // Trivially safe additions (vanilla loses both on recompose): keep the unread markers per group and highlight the current group's tab.
         RestoreAlarms(tabsElement, alarms);
