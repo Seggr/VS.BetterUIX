@@ -40,35 +40,48 @@ the minimum, CI builds and tests against **1.22.7**, and the build refuses any n
 
 ## Screenshots
 
-**None exist yet.** `description.html` already links each one at its final address on `main`:
+The ten files in `docs/moddb/screenshots/` are built by `make-screenshots.ps1` from the raw captures in
+`screenshots-src/` (git-ignored; keep them locally to rebuild). Each entry in the script names the
+capture, the output file, the crop (the window plus a few pixels of world around its corners), the
+longest side (1920 px, never upscaled) and the format: JPG (quality 86-90) for everything with the
+world behind it - the translucent windows make PNG three to four times bigger - and PNG for the small
+flat theme-setting crop. Rerun it after changing a capture or a crop:
+
+```powershell
+pwsh -File docs/moddb/make-screenshots.ps1            # add -Compare to see what the other format would weigh
+```
+
+`description.html` links each one at its final address on `main`:
 
 `https://raw.githubusercontent.com/Seggr/VS.BetterUIX/main/docs/moddb/screenshots/<file>`
 
-so once the files below are committed to `docs/moddb/screenshots/` and pushed, the page shows them with
-no editing. Until then the figures show as broken images - **push the screenshots before pasting**.
-Uploading them to the DB as well is still worthwhile: they fill the gallery at the top of the page, and
-the logo has to be one of the uploads. The DB takes up to 12; keep each under 2 MB and 1920x1080 px.
-**Keep the files at these paths on `main`** - renaming or deleting one breaks its image on the mod page.
+so once `docs/moddb/screenshots/` is committed and pushed, the page shows them with no editing. Until
+then the figures show as broken images - **push the screenshots before pasting**. Uploading them to the
+DB as well is still worthwhile: they fill the gallery at the top of the page, and the logo has to be one
+of the uploads. The DB takes up to 12; keep each under 2 MB and 1920x1080 px (all of these are; the
+largest is 434 KB, the ten together about 1.5 MB). **Keep the files at these paths on `main`** -
+renaming or deleting one breaks its image on the mod page.
 
-| File | Where in `description.html` | What to capture (the caption in quotes) |
-|---|---|---|
-| `../logo-480x320.png` | - (select as **logo**) | Already made: `docs/moddb/logo-480x320.png` (not in `screenshots/`; the DB wants 480x480 or 480x320). Not linked from the description. |
-| `01-main-menu.png` | default pane, under "Pick a section" (hero) | The home screen in Ash & Blood: new title, grouped buttons, the movie credits rolling on the right. "The themed main menu: new title, grouped menu buttons and the game's credits rolling on the right" |
-| `02-worlds.png` | Main menu | The Worlds window with several singleplayer worlds, one selected, a status badge or two visible, the search box and sort. "The Worlds window: singleplayer and multiplayer in one place, with search, sort and status badges" |
-| `03-inventory.png` | In-game windows and the pause menu, first | Inventory and crafting open beside the character window, the stats drawer out and the environment strip showing. "Inventory and crafting beside the character window, with its stats drawer and environment strip" |
-| `04-settings.png` | In-game windows and the pause menu, before the Settings bullet | The settings window with a word typed into the search box, so the page list and matching grouped rows show. "The settings window: a page list, one search box across every setting, grouped rows" |
-| `05-pause-menu.png` | In-game windows and the pause menu, last | The pause menu over a world. "The pause menu over a dimmed world" |
-| `06-hud.png` | HUD and the global restyle, first | Bottom of the screen in survival: hotbar, health and satiety bars, the nutrition bar under satiety with several food groups partly filled. "The HUD: themed hotbar and stat bars, the nutrition bar under the satiety bar" |
-| `07-themes.png` | Themes | One window (e.g. a chest or the handbook) in Ash & Blood, Ember & Ash and Default (dark), side by side or stacked as three crops of one size. "One window in Ash & Blood, Ember & Ash and Default (dark)" |
-| `08-uixcompat.png` | Mod compatibility (yield mode) | The chat after `.uixcompat`, ideally with another UI mod installed so at least one line reads "yielded to ...". "`.uixcompat` in chat: one line per feature - applied, yielded to another mod (with the reason), no-op or disabled" |
-| `09-showcase.png` | The showcase | The showcase (Ctrl+Shift+U) on a busy view such as Forms or Buttons. "The in-game showcase: every control in the active theme" |
-| `10-playground.png` | Style classes and the playground | The design playground in a browser with the theme editor open, or the Style export panel showing an element's state previews. "The design playground in a browser: the theme editor and the style exporter's preview of each state" |
+| Upload | File | Size | Where in `description.html` | Caption |
+|---|---|---|---|---|
+| 1 | `../logo-480x320.png` | 480x320 | - (select as **logo**) | Not in `screenshots/` (from `make-logo.ps1`; the DB wants 480x480 or 480x320). Not linked from the description. |
+| 2 | `01-main-menu.jpg` | 1920x951, 434 KB | default pane, under "Pick a section" (hero) | "The themed main menu: grouped menu buttons on the left, the game's credits rolling on the right" |
+| 3 | `02-worlds.jpg` | 1249x945, 111 KB | Main menu, before the Worlds bullet | "The Worlds window: singleplayer and multiplayer tabs, search, sort and a badge on every world" |
+| 4 | `03-loading.jpg` | 1560x687, 190 KB | Main menu, last | "The themed loading screen while a world loads" |
+| 5 | `04-creative-inventory.jpg` | 1347x769, 230 KB | In-game windows and the pause menu, first | "The creative inventory: category tabs inside the window, themed search with a result count" |
+| 6 | `05-handbook.jpg` | 1019x885, 104 KB | In-game windows and the pause menu, before the Handbook bullet | "The survival handbook: category tabs, search with a filter and the result count" |
+| 7 | `06-commands-handbook.jpg` | 1025x891, 70 KB | In-game windows and the pause menu, after `05` | "The command handbook, built the same way: server and client commands as tabs" |
+| 8 | `07-settings.jpg` | 1321x1033, 120 KB | In-game windows and the pause menu, before the Settings bullet | "The settings window: a page list, one search box across every setting, grouped rows with themed sliders and switches" |
+| 9 | `08-hud.jpg` | 1367x357, 96 KB | HUD and the global restyle, first | "The HUD: themed hotbar and stat bars, with the nutrition bar's food groups on hover" |
+| 10 | `09-theme-setting.png` | 1012x120, 33 KB | Themes, first | "The theme picker under Settings > Interface, in the BetterUIX group" |
+| 11 | `10-showcase.jpg` | 1249x891, 154 KB | The showcase | "The in-game showcase on its Feedback page: callouts, toasts, the modder API demos and progress bars" |
 
-**Upload order** - 11 files: the logo first (then select it as the logo), then `01` to `10`,
-so the gallery opens on the hero shot. One slot stays free.
+**Upload order** - 11 files as numbered above: the logo first (then select it as the logo), then `01`
+to `10`, so the gallery opens on the hero shot. One slot stays free.
 
-Take them at a GUI scale where text is easy to read, crop to the feature with a little room around it
-(no upscaling), and use the default theme (Ash & Blood) everywhere except `07`.
+New captures: a GUI scale where text is easy to read, the default theme (Ash & Blood), windows
+captured whole with a little world around them; add an entry to `make-screenshots.ps1` and a figure to
+`description.html` (copy an existing one).
 
 **BetterUIX has no `modicon.png` yet** (`package.sh` includes one only when present), so its row in the
 Mods screen shows the game's generic icon. A proper `modicon.png` would also make a better logo.
@@ -76,15 +89,23 @@ Mods screen shows the game's generic icon. A proper `modicon.png` would also mak
 ### Optional - add later
 
 Each new figure costs about 550 bytes (copy an existing one); the file has plenty of room (see below).
+The gallery has one upload slot left, but a figure in the description only needs its file pushed to
+`screenshots/`, not uploaded.
 
-| Shot | What to capture | Section in `description.html` |
+The first five had figures in the description before the captures existed; those figures were removed
+rather than left as broken images.
+
+| Shot | What to capture (suggested caption in quotes) | Section in `description.html` |
 |---|---|---|
+| Inventory and character | Inventory and crafting beside the character window, the stats drawer out and the environment strip showing. "Inventory and crafting beside the character window, with its stats drawer and environment strip" | "In-game windows and the pause menu", first |
+| Pause menu | The pause menu over a world. "The pause menu over a dimmed world" | "In-game windows and the pause menu", last |
+| Themes side by side | One window (e.g. a chest or the handbook) in Ash & Blood, Ember & Ash and Default (dark), as three crops of one size. "One window in Ash & Blood, Ember & Ash and Default (dark)" | "Themes" |
+| `.uixcompat` | The chat after `.uixcompat`, ideally with another UI mod installed so a line reads "yielded to ...". "`.uixcompat` in chat: one line per feature - applied, yielded to another mod (with the reason), no-op or disabled" | "Mod compatibility (yield mode)", after the Known overlaps list |
+| Playground | The design playground in a browser with the theme editor open, or the Style export panel's state previews. "The design playground in a browser: the theme editor and the style exporter's preview of each state" | "Style classes and the playground" |
 | World editing | Create New World inside the Worlds window, settings search in use; or Customize Playstyle as a dialog over it | "Main menu" |
 | Multiplayer | The Worlds window's server side: your servers, Direct connect and the public list with details | "Main menu" |
 | Trader | The trader window: tabs inside, price tags on the trade slots | "In-game windows and the pause menu" |
 | NPC dialogue | The portrait column and numbered answers | "In-game windows and the pause menu" |
-| Handbook | Handbook search with the result count and category tabs | "In-game windows and the pause menu" |
-| Loading screen | A world loading in the themed loading screen | "Main menu" |
 | BetterMods' Mods screen | The Mods screen with BetterUIX's restyle | "Main menu" or "Features" |
 | Global restyle | Another mod's window with themed scrollbars, buttons and inputs | "HUD and the global restyle" |
 | Toast and modal | A toast and a modal shown through the modder API (the showcase has demos) | "For modders: the API" |
@@ -124,7 +145,7 @@ Notes for later edits:
 - The editor strips `<script>`, `<style>` blocks, `<link>`, forms, `on*` attributes and most embeds.
   Keep styling inline, as the file does, and use only the markup it already uses.
 - **Do not add HTML comments** - the site turns them into visible text.
-- **Size:** the file is **45,032 bytes with LF** and **45,342 bytes with CRLF** line endings (the
+- **Size:** the file is **45,096 bytes with LF** and **45,406 bytes with CRLF** line endings (the
   working tree is CRLF per `.gitattributes`). The hard limit is 65,535 bytes, so about 20 KB is left;
   stay under 62 KB. Measure the byte count (not characters) after every edit, in both line endings.
 - Inline `<code>` of 20 characters or fewer leaves out `overflow-wrap: anywhere;`; keep it on longer
