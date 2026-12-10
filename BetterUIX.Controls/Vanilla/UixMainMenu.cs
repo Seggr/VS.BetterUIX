@@ -605,10 +605,7 @@ public static class UixMainMenuScreenLayout
 
         // The logo: the whole image, uniformly scaled to fit the whole window ("contain", never cropped), centred on it; the
         // buttons, credits, greeting box and bar draw over it.
-        float aspect = logoAspect > 0f && float.IsFinite(logoAspect) ? logoAspect : 0f;
-        float logoH = aspect > 0f ? Math.Min(w / aspect, h) : 0f;
-        float logoW = logoH * aspect;
-        UixRect logo = logoW > 0f && logoH > 0f ? new UixRect((w - logoW) / 2f, (h - logoH) / 2f, logoW, logoH) : default;
+        UixRect logo = LogoRect(w, h, logoAspect);
 
         // The greeting box: centred between the window centre and the credits' left edge (the window's right edge without
         // credits), GreetingBarGap above the bar; shifted left to stay CenterGap clear of the credits, never into the button
@@ -629,6 +626,23 @@ public static class UixMainMenuScreenLayout
         float ci = GreetingCloseInset * s;
         UixRect close = greeting.Width > 0f ? new UixRect(greeting.Right - ci - cs, greeting.Y + ci, cs, cs) : default;
         return new UixMainMenuScreen(bar, buttons, credits, logo, greeting, close, mode);
+    }
+
+    /// <summary>
+    /// The logo rect of <see cref="Compute"/> (<see cref="UixMainMenuScreen.Logo"/>): an image of aspect <paramref name="logoAspect"/>
+    /// (width / height) scaled uniformly to fit a window <paramref name="windowWidth"/> x <paramref name="windowHeight"/> ("contain",
+    /// never cropped, no cap), centred on it. Any unit (it is linear: screen pixels in, screen pixels out; GUI units in, GUI units
+    /// out). Empty for a non-positive / non-finite size or aspect. Also the login screens' background art rect
+    /// (<see cref="UixLoginScreenLayout.ArtRect"/>, user decision 2026-12-09: the home screen's scale).
+    /// </summary>
+    public static UixRect LogoRect(float windowWidth, float windowHeight, float logoAspect)
+    {
+        float w = Finite(windowWidth);
+        float h = Finite(windowHeight);
+        float aspect = logoAspect > 0f && float.IsFinite(logoAspect) ? logoAspect : 0f;
+        float logoH = aspect > 0f ? Math.Min(w / aspect, h) : 0f;
+        float logoW = logoH * aspect;
+        return logoW > 0f && logoH > 0f ? new UixRect((w - logoW) / 2f, (h - logoH) / 2f, logoW, logoH) : default;
     }
 
     private static float Finite(float value) => float.IsFinite(value) && value > 0f ? value : 0f;
@@ -664,7 +678,8 @@ public enum UixStripKey
 /// over the logo), <c>mainmenu.greeting.close</c> (its "hide until the message changes" close button), <c>mainmenu.bar</c> (the edge-to-edge bottom bar; its text colour draws the quote and the version),
 /// <c>mainmenu.worldtabs</c> (the Worlds tab strip panel) and
 /// <c>mainmenu.worldtab</c> / <c>mainmenu.worldtab.active</c> (its Singleplayer / Multiplayer tabs, the underline look of the other
-/// tab strips) and <c>mainmenu.home.scrim</c> (the dim overlay over the logo and credits behind the other menu screens). The menu
+/// tab strips), <c>mainmenu.home.scrim</c> (the dim overlay over the logo and credits behind the other menu screens) and
+/// <c>mainmenu.login.background</c> (the account screens' fill around the login background art). The menu
 /// buttons reuse the ornate button class <see cref="ButtonClass"/> (<c>button.ornate.adventure</c>).
 /// </summary>
 public static class UixMainMenuStyles
@@ -688,6 +703,18 @@ public static class UixMainMenuStyles
     /// (<see cref="UixVanillaUiConfig.ShowHomeLayerBehindScreens"/>, user decision 2026-12-08): its fill covers the whole window.
     /// </summary>
     public const string HomeScrimClass = "mainmenu.home.scrim";
+
+    /// <summary>
+    /// The account screens' (login, game update) fill behind the login background art: the whole window, so the part outside the
+    /// art rect (<see cref="UixLoginScreenLayout.ArtRect"/>, the home logo's rect) matches the art's own opaque background.
+    /// </summary>
+    public const string LoginBackgroundClass = "mainmenu.login.background";
+
+    /// <summary>
+    /// Default fill of <see cref="LoginBackgroundClass"/>: the login background art's edge colour (<c>login-background.png</c>, opaque
+    /// <c>#2f2824</c> on every edge), so the window around the art reads as one seamless image. Theme-independent like the art.
+    /// </summary>
+    public const string LoginBackgroundHex = "#2f2824";
 
     /// <summary>
     /// The movie-credits column's classes in <see cref="UixCreditsMoviePart"/> order (playground <c>MAIN_MENU_CREDITS_STYLE_CLASSES</c>):
@@ -763,6 +790,16 @@ public static class UixMainMenuStyles
         ArgumentNullException.ThrowIfNull(theme);
         UixColorTokens c = theme.Colors;
         return UixStateStyles.Uniform(new UixVisual { TextColor = c.Text }.WithFill(c.Overlay.MultiplyAlpha(HomeScrimAlpha)));
+    }
+
+    /// <summary>
+    /// Login background fill (<see cref="LoginBackgroundClass"/>): opaque <see cref="LoginBackgroundHex"/> (the art's edge colour,
+    /// theme-independent) over the whole window, no radius, no border; drawn under the login background art and the card.
+    /// </summary>
+    public static UixStateStyles LoginBackground(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return UixStateStyles.Uniform(new UixVisual { TextColor = theme.Colors.Text }.WithFill(UixColor.FromHex(LoginBackgroundHex)));
     }
 
     /// <summary>

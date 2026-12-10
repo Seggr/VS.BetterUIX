@@ -13,7 +13,8 @@ namespace BetterUIX.Tests.Vanilla;
 /// (GuiScreenLogin, e-mail / password or TOTP mode) and the update download (GuiScreenGetUpdate) as a card with the home screen's
 /// ornate buttons: Login across the inner width, then Forgot (left half) and Quit (right half) one <see cref="UixLoginScreenLayout.ButtonGap"/>
 /// below (TOTP: Quit across the row), the status box below the buttons. Also the card's place in the window
-/// (<see cref="UixLoginScreenLayout.LoginCardPosition"/>) and the background cover fit (<see cref="UixLoginScreenLayout.CoverRect"/>).
+/// (<see cref="UixLoginScreenLayout.LoginCardPosition"/>, relative to the art rect) and the background art rect
+/// (<see cref="UixLoginScreenLayout.ArtRect"/> = the home logo rect <see cref="UixMainMenuScreenLayout.LogoRect"/>, user decision 2026-12-09).
 /// </summary>
 public class UixLoginScreenLayoutTests
 {
@@ -24,7 +25,7 @@ public class UixLoginScreenLayoutTests
     private const float LabelH = 18f;
     private const float ButtonH = 36f;
 
-    // The login background image size used for the cover-fit cases.
+    // The login background image size (the shipped canvas, UixLoginScreenLayout.ArtWidth x ArtHeight).
     private const float ImageW = 2322f;
     private const float ImageH = 1187f;
 
@@ -53,9 +54,21 @@ public class UixLoginScreenLayoutTests
         Assert.Equal(10f, UixLoginScreenLayout.ButtonGap);
         Assert.Equal(100f, UixLoginScreenLayout.StatusMaxHeight);
         Assert.Equal(66f, UixLoginScreenLayout.UpdateStatusHeight);
-        Assert.Equal(64f, UixLoginScreenLayout.LeftInset);
-        Assert.Equal(40f, UixLoginScreenLayout.DownShift);
+        Assert.Equal(2322f, UixLoginScreenLayout.ArtWidth);
+        Assert.Equal(1187f, UixLoginScreenLayout.ArtHeight);
+        Assert.Equal(0.035f, UixLoginScreenLayout.ArtLeft);
+        Assert.Equal(0.493f, UixLoginScreenLayout.ArtTop);
         Assert.Equal(16f, UixLoginScreenLayout.EdgeMargin);
+    }
+
+    [Fact]
+    public void Constants_ArtSize_IsTheShippedCanvas()
+    {
+        Assert.Equal(ImageW, UixLoginScreenLayout.ArtWidth);
+        Assert.Equal(ImageH, UixLoginScreenLayout.ArtHeight);
+        // The placement fractions sit inside the art (left half, lower half).
+        Assert.InRange(UixLoginScreenLayout.ArtLeft, 0f, 0.5f);
+        Assert.InRange(UixLoginScreenLayout.ArtTop, 0.25f, 1f);
     }
 
     [Fact]
@@ -244,49 +257,132 @@ public class UixLoginScreenLayoutTests
     public void HeightWithStatus_NullRects_Throws()
         => Assert.Throws<ArgumentNullException>(() => UixLoginScreenLayout.HeightWithStatus(null!, 20f));
 
-    // ---------- Login card position ----------
+    // ---------- Login card position (relative to the art rect, user mockup 2026-12-09) ----------
 
     [Theory]
-    [InlineData(1920f, 1080f, 64f, 425f)]
-    [InlineData(1280f, 720f, 64f, 245f)]
-    public void LoginCardPosition_WideWindow_LeftInset_BelowCentre(float windowW, float windowH, float x, float y)
+    // 1920 x 1080: art 1920 x 981.4987 at y 49.2507; X = 0.035 * 1920, Y = 49.2507 + 0.493 * 981.4987.
+    [InlineData(1920f, 1080f, 67.2f, 533.1295f)]
+    // 1280 x 720: art 1280 x 654.3325 at y 32.8338.
+    [InlineData(1280f, 720f, 44.8f, 355.4197f)]
+    // 2560 x 1080 (ultrawide): art 2112.6875 x 1080 at x 223.6562; X = 223.6562 + 0.035 * 2112.6875, Y = 0.493 * 1080.
+    [InlineData(2560f, 1080f, 297.6003f, 532.44f)]
+    // 1024 x 768 (4:3): art 1024 x 523.4664 at y 122.2668.
+    [InlineData(1024f, 768f, 35.84f, 380.3357f)]
+    public void LoginCardPosition_WideWindow_ArtRelative(float windowW, float windowH, float x, float y)
     {
         (float X, float Y) p = UixLoginScreenLayout.LoginCardPosition(windowW, windowH, 480f, 310f);
         Near(x, p.X, "X");
         Near(y, p.Y, "Y");
     }
 
-    [Fact]
-    public void LoginCardPosition_NarrowWindow_Centred()
+    [Theory]
+    [InlineData(1920f, 1080f)]
+    [InlineData(1280f, 720f)]
+    [InlineData(2560f, 1080f)]
+    [InlineData(1024f, 768f)]
+    public void LoginCardPosition_IsArtLeftAndArtTopOfTheArtRect(float windowW, float windowH)
     {
-        // 560 < 480 + 2 * 64: centred, (560 - 480) / 2 = 40.
-        Near(40f, UixLoginScreenLayout.LoginCardPosition(560f, 720f, 480f, 310f).X, "X");
+        UixRect art = UixLoginScreenLayout.ArtRect(windowW, windowH, ImageW, ImageH);
+        (float X, float Y) p = UixLoginScreenLayout.LoginCardPosition(windowW, windowH, 480f, 310f);
+        Near(art.X + UixLoginScreenLayout.ArtLeft * art.Width, p.X, "X");
+        Near(art.Y + UixLoginScreenLayout.ArtTop * art.Height, p.Y, "Y");
+    }
+
+    [Fact]
+    public void LoginCardPosition_DefaultAspect_IsTheShippedCanvas()
+    {
+        (float X, float Y) implicitAspect = UixLoginScreenLayout.LoginCardPosition(1920f, 1080f, 480f, 310f);
+        (float X, float Y) explicitAspect = UixLoginScreenLayout.LoginCardPosition(1920f, 1080f, 480f, 310f, ImageW / ImageH);
+        Near(explicitAspect.X, implicitAspect.X, "X");
+        Near(explicitAspect.Y, implicitAspect.Y, "Y");
+    }
+
+    [Fact]
+    public void LoginCardPosition_NarrowWindow_InsideTheEdgeMargins()
+    {
+        // 560 >= 480 + 2 * 16: art 560 wide at x 0, 0.035 * 560 = 19.6, inside [16, 560 - 480 - 16 = 64].
+        Near(19.6f, UixLoginScreenLayout.LoginCardPosition(560f, 720f, 480f, 310f).X, "X");
+    }
+
+    [Fact]
+    public void LoginCardPosition_TooNarrowForBothMargins_Centred()
+    {
+        // 500 < 480 + 2 * 16: centred, (500 - 480) / 2 = 10.
+        Near(10f, UixLoginScreenLayout.LoginCardPosition(500f, 720f, 480f, 310f).X, "X");
     }
 
     [Fact]
     public void LoginCardPosition_ShortWindow_KeepsEdgeMarginAtTheTop()
     {
-        // (330 - 310) / 2 + 40 = 50 -> bottom clamp 330 - 310 - 16 = 4 -> top clamp min(16, 20) = 16.
-        Near(16f, UixLoginScreenLayout.LoginCardPosition(1920f, 330f, 480f, 310f).Y, "Y");
+        // Art 645.5434 x 330 at x 637.2283: X = 637.2283 + 0.035 * 645.5434 = 659.8223.
+        // Y = 0.493 * 330 = 162.69 -> bottom clamp 330 - 310 - 16 = 4 -> top clamp min(16, 20) = 16.
+        (float X, float Y) p = UixLoginScreenLayout.LoginCardPosition(1920f, 330f, 480f, 310f);
+        Near(659.8223f, p.X, "X");
+        Near(16f, p.Y, "Y");
     }
 
     [Fact]
     public void LoginCardPosition_WindowShorterThanCard_ShowsTheTop()
-        => Near(0f, UixLoginScreenLayout.LoginCardPosition(1920f, 300f, 480f, 310f).Y, "Y");
+    {
+        // Art 586.8577 x 300 at x 666.5711: X = 666.5711 + 0.035 * 586.8577 = 687.1112; Y clamps to 0.
+        (float X, float Y) p = UixLoginScreenLayout.LoginCardPosition(1920f, 300f, 480f, 310f);
+        Near(687.1112f, p.X, "X");
+        Near(0f, p.Y, "Y");
+    }
 
-    // ---------- Background cover fit ----------
+    [Fact]
+    public void LoginCardPosition_UserMockup_1193x609_Card346x243()
+    {
+        // The user's mockup: art 1191.3209 x 609 at x 0.8395; the card at (42.5, 300.5) in the art.
+        (float X, float Y) p = UixLoginScreenLayout.LoginCardPosition(1193f, 609f, 346f, 243f);
+        Near(42.5357f, p.X, "X");
+        Near(300.237f, p.Y, "Y");
+    }
+
+    [Fact]
+    public void LoginCardPosition_Mockup_1193x609_FullCard_BottomClamped()
+    {
+        // 300.237 > 609 - 310 - 16 = 283: kept EdgeMargin above the bottom edge.
+        Near(283f, UixLoginScreenLayout.LoginCardPosition(1193f, 609f, 480f, 310f).Y, "Y");
+    }
 
     [Theory]
-    [InlineData(1920f, 1080f, -96.3437f, 0f, 2112.6874f, 1080f)]
-    [InlineData(2560f, 1080f, 0f, -114.3325f, 2560f, 1308.6649f)]
-    [InlineData(1280f, 720f, -64.2291f, 0f, 1408.4583f, 720f)]
-    public void CoverRect_CoversTheArea_Centred_AspectKept(float areaW, float areaH, float x, float y, float w, float h)
+    [InlineData(float.NaN)]
+    [InlineData(0f)]
+    [InlineData(-1f)]
+    [InlineData(float.PositiveInfinity)]
+    public void LoginCardPosition_BadAspect_EmptyArt_TopLeftEdgeMargin(float aspect)
     {
-        UixRect r = UixLoginScreenLayout.CoverRect(areaW, areaH, ImageW, ImageH);
-        NearRect(new UixRect(x, y, w, h), r, $"CoverRect({areaW}x{areaH})");
-        Assert.True(Math.Abs(r.Width / r.Height - ImageW / ImageH) <= 1e-4f, "aspect ratio kept");
-        Assert.True(r.Width >= areaW - Eps && r.Height >= areaH - Eps, "covers the area");
+        // No art rect (LogoRect empty): X = clamp(0, 16, 1424) = 16; Y = 0 -> top clamp min(16, 770) = 16.
+        (float X, float Y) p = UixLoginScreenLayout.LoginCardPosition(1920f, 1080f, 480f, 310f, aspect);
+        Near(UixLoginScreenLayout.EdgeMargin, p.X, "X");
+        Near(UixLoginScreenLayout.EdgeMargin, p.Y, "Y");
     }
+
+    // ---------- Background art rect (the home logo rect) ----------
+
+    [Theory]
+    [InlineData(1920f, 1080f, 0f, 49.2507f, 1920f, 981.4987f)]
+    [InlineData(2560f, 1080f, 223.6562f, 0f, 2112.6875f, 1080f)]
+    [InlineData(1280f, 720f, 0f, 32.8338f, 1280f, 654.3325f)]
+    public void ArtRect_ContainFit_Centred_AspectKept_InsideTheWindow(float windowW, float windowH, float x, float y, float w, float h)
+    {
+        UixRect r = UixLoginScreenLayout.ArtRect(windowW, windowH, ImageW, ImageH);
+        NearRect(new UixRect(x, y, w, h), r, $"ArtRect({windowW}x{windowH})");
+        Assert.True(Math.Abs(r.Width / r.Height - ImageW / ImageH) <= 1e-4f, "aspect ratio kept");
+        Assert.True(r.X >= -Eps && r.Y >= -Eps && r.Right <= windowW + Eps && r.Bottom <= windowH + Eps, "inside the window");
+        Assert.True(Math.Abs(r.Width - windowW) <= Eps || Math.Abs(r.Height - windowH) <= Eps, "fills one axis");
+    }
+
+    [Theory]
+    [InlineData(1920f, 1080f)]
+    [InlineData(2560f, 1080f)]
+    [InlineData(1280f, 720f)]
+    [InlineData(1193f, 609f)]
+    [InlineData(800f, 1200f)]
+    public void ArtRect_EqualsTheHomeLogoRect(float windowW, float windowH)
+        => Assert.Equal(UixMainMenuScreenLayout.LogoRect(windowW, windowH, ImageW / ImageH),
+            UixLoginScreenLayout.ArtRect(windowW, windowH, ImageW, ImageH));
 
     [Theory]
     [InlineData(0f, 1080f, 2322f, 1187f)]
@@ -296,8 +392,53 @@ public class UixLoginScreenLayoutTests
     [InlineData(float.NaN, 1080f, 2322f, 1187f)]
     [InlineData(1920f, float.NaN, 2322f, 1187f)]
     [InlineData(1920f, 1080f, float.NaN, float.NaN)]
-    public void CoverRect_ZeroOrBadSize_Empty(float areaW, float areaH, float imageW, float imageH)
-        => Assert.Equal(default, UixLoginScreenLayout.CoverRect(areaW, areaH, imageW, imageH));
+    [InlineData(1920f, 1080f, -2322f, 1187f)]
+    [InlineData(1920f, 1080f, float.PositiveInfinity, 1187f)]
+    public void ArtRect_ZeroOrBadSize_Empty(float windowW, float windowH, float imageW, float imageH)
+        => Assert.Equal(default, UixLoginScreenLayout.ArtRect(windowW, windowH, imageW, imageH));
+}
+
+/// <summary>
+/// <see cref="UixMainMenuScreenLayout.LogoRect"/>: the home screen's logo rect, factored out of <see cref="UixMainMenuScreenLayout.Compute"/>
+/// and shared with the login screens' art rect (<see cref="UixLoginScreenLayout.ArtRect"/>).
+/// </summary>
+public class UixMainMenuLogoRectTests
+{
+    private const float Aspect = 2322f / 1187f;
+
+    [Theory]
+    [InlineData(1920f, 1080f, 1f)]
+    [InlineData(2560f, 1080f, 1f)]
+    [InlineData(1280f, 720f, 1f)]
+    [InlineData(1193f, 609f, 1f)]
+    [InlineData(800f, 1200f, 1f)]
+    [InlineData(3840f, 2160f, 2f)]
+    public void EqualsComputeLogo_SameWindowAndAspect(float windowW, float windowH, float guiScale)
+    {
+        UixMainMenuScreen screen = UixMainMenuScreenLayout.Compute(windowW, windowH, guiScale, 303f * guiScale, 4, 44f, Aspect);
+        Assert.Equal(screen.Logo, UixMainMenuScreenLayout.LogoRect(windowW, windowH, Aspect));
+    }
+
+    [Theory]
+    [InlineData(1920f, 1080f, 1f)]
+    [InlineData(1080f, 1920f, 0.5f)]
+    [InlineData(1000f, 1000f, 3f)]
+    public void EqualsComputeLogo_OtherAspects(float windowW, float windowH, float aspect)
+        => Assert.Equal(UixMainMenuScreenLayout.Compute(windowW, windowH, 1f, 303f, 4, 44f, aspect).Logo,
+            UixMainMenuScreenLayout.LogoRect(windowW, windowH, aspect));
+
+    [Theory]
+    [InlineData(0f, 1080f, Aspect)]
+    [InlineData(1920f, 0f, Aspect)]
+    [InlineData(float.NaN, 1080f, Aspect)]
+    [InlineData(1920f, float.NaN, Aspect)]
+    [InlineData(-1920f, 1080f, Aspect)]
+    [InlineData(1920f, 1080f, 0f)]
+    [InlineData(1920f, 1080f, float.NaN)]
+    [InlineData(1920f, 1080f, -1f)]
+    [InlineData(1920f, 1080f, float.PositiveInfinity)]
+    public void ZeroOrBadInput_Empty(float windowW, float windowH, float aspect)
+        => Assert.Equal(default, UixMainMenuScreenLayout.LogoRect(windowW, windowH, aspect));
 }
 
 /// <summary>

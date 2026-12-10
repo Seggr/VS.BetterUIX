@@ -12,8 +12,8 @@ namespace BetterUIX.Vanilla.MainMenu.LoginScreens;
 
 /// <summary>
 /// Composes the account screens (<see cref="UixLoginScreenLayout"/>) under vanilla's composer codes, full window: the backdrop (login
-/// background image, <see cref="MenuCardBackdrop"/>) and card, then the card's content. The login card is placed left and a little
-/// below the vertical centre (<see cref="LoginCardBounds"/>), the update card centred (aligned bounds); both are recalculated by
+/// background art at the home logo's rect, <see cref="MenuCardBackdrop"/>) and card, then the card's content. The login card sits at the
+/// art's lower left (<see cref="LoginCardBounds"/>), the update card centred (aligned bounds); both are recalculated by
 /// vanilla's recompose after a window resize or a GUI-scale change, so nothing is rebuilt and typed text survives. The buttons are the
 /// home screen's ornate menu buttons (<see cref="MainMenuOrnateButton"/>). Every element vanilla reads back keeps its key and a castable
 /// type:
