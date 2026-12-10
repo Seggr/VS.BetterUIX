@@ -20,7 +20,7 @@ Namespace `BetterUIX.Api` and the event names are stable.
 ## Path A: typed facade
 
 Reference the game's copy of the mod (do not ship it): add `BetterUIX.dll` from the installed mod with
-`<Private>false</Private>`, and list `"betteruix": "0.1.0"` under `dependencies` in your `modinfo.json` when BetterUIX is
+`<Private>false</Private>`, and list `"betteruix": "1.0.0"` under `dependencies` in your `modinfo.json` when BetterUIX is
 required.
 
 ```csharp
