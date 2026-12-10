@@ -88,22 +88,17 @@ internal static class LoadingScreensFeature
         }
         currentScreenRef = AccessTools.FieldRefAccess<ScreenManager, GuiScreen>(current!);
 
-        var patched = new List<MethodBase>();
+        MethodBase[] patched = { composeLog!, connectingCtor!, disconnectedCtor! };
         try
         {
             harmony.Patch(composeLog, postfix: new HarmonyMethod(typeof(LoadingScreensFeature), nameof(ComposeLogPostfix)));
-            patched.Add(composeLog!);
             harmony.Patch(connectingCtor, postfix: new HarmonyMethod(typeof(LoadingScreensFeature), nameof(ConnectingPostfix)));
-            patched.Add(connectingCtor!);
             harmony.Patch(disconnectedCtor, postfix: new HarmonyMethod(typeof(LoadingScreensFeature), nameof(DisconnectedPostfix)));
-            patched.Add(disconnectedCtor!);
         }
         catch
         {
-            foreach (MethodBase method in patched)
-            {
-                harmony.Unpatch(method, HarmonyPatchType.All, harmony.Id);
-            }
+            // Only this class's own patch methods: other owners of the shared id keep theirs (TODO-0295).
+            VanillaUiPatching.RollBack(harmony, patched, typeof(LoadingScreensFeature));
             throw;
         }
         return patched;

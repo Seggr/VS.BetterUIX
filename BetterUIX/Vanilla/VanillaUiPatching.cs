@@ -111,15 +111,25 @@ internal static class VanillaUiPatching
     /// </summary>
     public static void RollBack(Harmony harmony, IEnumerable<MethodBase> originals, Type patchClass)
     {
+        ArgumentNullException.ThrowIfNull(patchClass);
+        RollBack(harmony, originals, new[] { patchClass });
+    }
+
+    /// <summary>
+    /// <see cref="RollBack(Harmony, IEnumerable{MethodBase}, Type)"/> for a step whose patch methods live in several classes: removes from
+    /// <paramref name="originals"/> every patch of the harmony's id declared by one of <paramref name="patchClasses"/>. Best effort; never throws.
+    /// </summary>
+    public static void RollBack(Harmony harmony, IEnumerable<MethodBase> originals, IReadOnlyCollection<Type> patchClasses)
+    {
         ArgumentNullException.ThrowIfNull(harmony);
         ArgumentNullException.ThrowIfNull(originals);
-        ArgumentNullException.ThrowIfNull(patchClass);
+        ArgumentNullException.ThrowIfNull(patchClasses);
         foreach (MethodBase original in originals.Distinct().ToArray())
         {
             try
             {
                 foreach (MethodInfo patch in PatchesOf(harmony.Id, new[] { original })
-                    .Where(p => p.Patch.DeclaringType == patchClass).Select(p => p.Patch).Distinct())
+                    .Where(p => p.Patch.DeclaringType is { } owner && patchClasses.Contains(owner)).Select(p => p.Patch).Distinct())
                 {
                     harmony.Unpatch(original, patch);
                 }
