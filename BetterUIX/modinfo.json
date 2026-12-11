@@ -2,7 +2,7 @@
   "type": "code",
   "modid": "betteruix",
   "name": "BetterUIX",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Modern, themeable UI controls for Vintage Story: SDF-rendered shapes, design tokens and animated states.",
   "authors": [ "BetterUIX contributors" ],
   "side": "Client",

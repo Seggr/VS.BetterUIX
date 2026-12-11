@@ -23,7 +23,7 @@ Recommendation: **2** - it says what the player gets and answers the first quest
 |---|---|
 | Name | BetterUIX |
 | Mod id | `betteruix` (must match `BetterUIX/modinfo.json`) |
-| Version | 1.0.1 |
+| Version | 1.0.2 |
 | Side | Client |
 | Dependencies | BetterMods 1.2.9 or newer (`"bettermods": "1.2.9"` in `modinfo.json`; 1.2.9 is the first that reads the early-load declaration from `custom.betterMods`, the only place the DB's modinfo validator accepts it). Mention it in the first line of any changelog too: the game does not load BetterUIX without it. |
 | Tags | see below |
