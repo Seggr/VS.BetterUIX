@@ -92,6 +92,12 @@ public class UixScrollView : UixElement
     /// <summary>Whether the content is taller than the viewport (as of the last frame).</summary>
     public bool CanScroll => UixScrollLogic.CanScroll(lastContent, lastViewport);
 
+    /// <summary>
+    /// Whether moving the composer's keyboard focus to a child scrolls the child into view (default true). Turn it off when the child
+    /// reveals its own parts instead (a nav list taller than the view: the whole list cannot be shown, its focused item can).
+    /// </summary>
+    public bool FollowsFocus { get; set; } = true;
+
     /// <summary>Raised when the target offset changes (unscaled).</summary>
     public Action<float>? OnScrolled { get; set; }
 
@@ -223,7 +229,7 @@ public class UixScrollView : UixElement
     /// <summary>When the composer's focus moves to one of this view's children, scrolls it into view.</summary>
     private void FollowFocus()
     {
-        GuiElement? focused = composer?.CurrentTabIndexElement;
+        GuiElement? focused = FollowsFocus ? composer?.CurrentTabIndexElement : null;
         if (ReferenceEquals(focused, lastFocused))
         {
             return;

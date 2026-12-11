@@ -116,6 +116,8 @@ internal sealed partial class UixSettingsWindow
         float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         UixSettingsWindowGeometry g = host.Geometry();
         string name = page.DialogName + host.ComposerSuffix;
+        // A rebuild while shown keeps the page list where it was scrolled (only when the pages overflow it); a fresh open starts at 0.
+        float navScroll = IsShowing && composer!.GetElement(UixSettingsPanel.NavScrollKey) is UixScrollView nav ? nav.TargetOffset : 0f;
         if (!host.OnMainMenu)
         {
             CarryPosition(name, g, scale);
@@ -141,6 +143,7 @@ internal sealed partial class UixSettingsWindow
             BackText = Lang.Get("general-back"),
             NoResultsText = L("settings-noresults", "No settings match \"{0}\"."),
             CapturePrompt = L("settings-pressakey", "Press a key..."),
+            NavScroll = navScroll,
         };
         var callbacks = new UixSettingsPanelCallbacks
         {

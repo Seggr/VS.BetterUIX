@@ -37,6 +37,12 @@ internal sealed class UixSettingsPanelState
 
     /// <summary>Text for a capture field's prompt.</summary>
     public string CapturePrompt { get; init; } = "Press a key...";
+
+    /// <summary>
+    /// Page list scroll offset to start from (unscaled) when the pages do not fit the column (scrolling panel only); the selected
+    /// page is brought into view from there.
+    /// </summary>
+    public float NavScroll { get; init; }
 }
 
 /// <summary>What the panel's controls call back into.</summary>
@@ -69,6 +75,7 @@ internal static class UixSettingsPanel
     public const string BackKey = "betteruix-settings-back";
     public const string BannerKey = "betteruix-settings-banner";
     public const string ScrollKey = "betteruix-settings-scroll";
+    public const string NavScrollKey = "betteruix-settings-nav-scroll";
 
     /// <summary>
     /// Adds the panel at window coordinates (the composer's current parent = the window). Returns the rows shown (for value
@@ -86,7 +93,7 @@ internal static class UixSettingsPanel
             text => callbacks.SearchChanged?.Invoke(text), key: SearchKey + keySuffix);
         UixTabItem[] items = state.Pages.Select(p => new UixTabItem(p.Title, p.Icon)).ToArray();
         int selected = Math.Clamp(state.PageIndex, 0, Math.Max(0, items.Length - 1));
-        composer.AddUixNavList(items, selected, i => callbacks.SelectPage?.Invoke(i), Bounds(g.Nav, originX, originY), key: NavKey + keySuffix);
+        ComposeNav(composer, g, items, selected, state, callbacks, scroll, originX, originY, keySuffix, theme);
         composer.AddUixButton(state.BackText, () =>
         {
             callbacks.Back?.Invoke();
@@ -185,6 +192,41 @@ internal static class UixSettingsPanel
             composer.EndUixScroll();
         }
         return shown;
+    }
+
+    /// <summary>
+    /// The page list in <see cref="UixSettingsWindowGeometry.Nav"/>. Pages that fit: the list fills the column (as always). More pages
+    /// than the column holds (any number: developer mode, Komet, later pages): with <paramref name="scroll"/> the list goes in its own
+    /// scroll view over the column (<see cref="UixNavColumnLayout"/>), clipped there (never over Back), the selected page scrolled into
+    /// view from <see cref="UixSettingsPanelState.NavScroll"/> and the keyboard-focused page followed. Without <paramref name="scroll"/>
+    /// (showcase preview, itself inside a scroll view: no nesting) the list is unchanged.
+    /// </summary>
+    private static void ComposeNav(GuiComposer composer, UixSettingsWindowGeometry g, UixTabItem[] items, int selected,
+        UixSettingsPanelState state, UixSettingsPanelCallbacks callbacks, bool scroll, double originX, double originY, string keySuffix,
+        UixTheme theme)
+    {
+        float itemHeight = UixNavigationStyles.TabHeight(UixTabsVariant.Vertical, theme);
+        float gap = UixNavigationStyles.TabGap(UixTabsVariant.Vertical, theme);
+        UixNavColumnFit fit = UixNavColumnLayout.Fit(g.Nav, items.Length, itemHeight, gap, UixScrollView.Gutter);
+        if (!scroll || !fit.Scrolls)
+        {
+            composer.AddUixNavList(items, selected, i => callbacks.SelectPage?.Invoke(i), Bounds(g.Nav, originX, originY), key: NavKey + keySuffix);
+            return;
+        }
+
+        composer.BeginUixScroll(Bounds(g.Nav, originX, originY), Math.Max(fit.ContentHeight, 1f), NavScrollKey + keySuffix);
+        var nav = new UixNavList(composer.Api, Bounds(new UixRect(0f, 0f, fit.ListWidth, fit.ContentHeight), 0, 0), items, selected,
+            i => callbacks.SelectPage?.Invoke(i));
+        composer.AddInteractiveElement(nav, NavKey + keySuffix);
+        composer.EndUixScroll();
+
+        if (composer.GetElement(NavScrollKey + keySuffix) is UixScrollView view)
+        {
+            // The list is taller than the view: follow its focused page (below), not the whole list's top.
+            view.FollowsFocus = false;
+            view.ScrollTo(UixNavColumnLayout.Reveal(fit, state.NavScroll, selected, itemHeight, gap), animate: false);
+            nav.OnFocusMoved = i => view.ScrollTo(UixNavColumnLayout.Reveal(fit, view.TargetOffset, i, itemHeight, gap));
+        }
     }
 
     /// <summary>Height of a row's label + description at <paramref name="width"/> (unscaled).</summary>

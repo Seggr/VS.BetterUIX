@@ -105,6 +105,12 @@ public class UixTabs : UixElement
     /// <summary>Raised with the new index when the user selects a tab.</summary>
     public Action<int>? OnChanged { get; set; }
 
+    /// <summary>
+    /// Raised with the newly focused tab when the arrow keys / Home / End move the keyboard focus between tabs (not on clicks), e.g.
+    /// so a scroll view holding a long list can bring that tab into view.
+    /// </summary>
+    public Action<int>? OnFocusMoved { get; set; }
+
     public IReadOnlyList<UixTabItem> Items => items;
 
     /// <summary>The selected tab. Setting it does not raise <see cref="OnChanged"/> (the indicator still slides).</summary>
@@ -377,6 +383,7 @@ public class UixTabs : UixElement
                 if (next >= 0)
                 {
                     focusIndex = next;
+                    OnFocusMoved?.Invoke(next);
                     if (Activation == UixTabActivation.Automatic)
                     {
                         Select(next, notify: true);
