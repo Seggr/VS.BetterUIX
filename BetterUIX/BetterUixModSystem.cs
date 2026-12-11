@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using BetterUIX.Api;
+using BetterUIX.Compat;
 using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Theme;
@@ -40,6 +41,9 @@ public sealed class BetterUixModSystem : ModSystem
     {
         capi = api;
         ILogger logger = Mod.Logger;
+
+        // Workarounds for other mods' mistakes ask ModCompat whether the offending mod is loaded: bind this session first.
+        ModCompat.Init(api, logger);
 
         // The main menu's BetterUIX runtime and theme host step aside for this session (restarted on the next menu frame after Dispose).
         MainMenuUi.OnSessionStarting();

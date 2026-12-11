@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using BetterUIX.Compat;
 using BetterUIX.Controls.Theme;
 using BetterUIX.Controls.Vanilla;
 using HarmonyLib;
@@ -27,18 +28,36 @@ namespace BetterUIX.Vanilla;
 /// <see cref="VanillaUiHost.HarmonyId"/>, re-applied when someone else removed it, never recorded in a host's owned patches and never
 /// removed. Only values BetterUIX itself wrote are ever reset, whatever the session's <c>GuiStyleBridge</c> compat mode (Auto, Force
 /// and Off alike: a field another mod set stays that mod's; with Off and nothing written in this process nothing is reset). Skipped
-/// while a GuiStyle-writing <see cref="ThemeHost"/> is still current. Logs one line per session end; never throws.
+/// while a GuiStyle-writing <see cref="ThemeHost"/> is still current. Logs one line per gated session end; never throws.
+/// </para>
+/// <para>
+/// Other-mod workaround rules (<see cref="ModCompat"/>): the reset runs only for a session in which ConfiGUI (<see cref="ConfiGuiModId"/>)
+/// was loaded (decided at <see cref="Install"/>; without it the postfix does nothing, as vanilla), and reports <see cref="Workaround"/>
+/// whenever it actually reset a field. Found in: ConfiGUI version not recorded (seen 2026-12-09, TODO-0348).
 /// </para>
 /// </summary>
 internal static class GuiStyleSessionEndReset
 {
     public const string Name = "GuiStyle reset after a world (values BetterUIX wrote, left behind by other mods)";
 
+    /// <summary>ConfiGUI's modinfo id.</summary>
+    public const string ConfiGuiModId = "esconfiggui";
+
+    /// <summary>Found in ConfiGUI, version not recorded (seen 2026-12-09, TODO-0348).</summary>
+    private static readonly UixWorkaround Workaround = new(
+        Id: "configui-guistyle-snapshot-restore",
+        OffendingModId: ConfiGuiModId,
+        FoundInVersion: "(version not recorded, seen 2026-12-09)",
+        TheirMistake: "ConfiGUI snapshots GuiStyle after other mods have written their values and restores the whole snapshot when it "
+            + "disposes, after those mods already put vanilla back, so other mods' theme values leak into the vanilla main menu",
+        OurWorkaround: "after the world closed, reset the GuiStyle fields that still held values BetterUIX wrote back to vanilla");
+
     private static readonly object Gate = new();
     private static readonly MethodInfo PostfixMethod = AccessTools.DeclaredMethod(typeof(GuiStyleSessionEndReset), nameof(Postfix))!;
     private static Harmony? harmony;
     private static ILogger? fallbackLogger;
     private static UixCompatMode mode = UixCompatMode.Auto;
+    private static volatile bool configUiLoaded;
 
     /// <summary>
     /// Patches <c>ClientMain.Dispose</c> unless the postfix is already on it (BetterUIX's <c>StartClientSide</c>, every session) and
@@ -51,6 +70,8 @@ internal static class GuiStyleSessionEndReset
         {
             fallbackLogger = logger;
             mode = sessionMode;
+            // Decided while the session's mod loader is up; read by the postfix after every mod disposed.
+            configUiLoaded = ModCompat.IsActive(ConfiGuiModId);
             harmony ??= new Harmony(VanillaUiHost.HarmonyId);
             if (IsPatched())
             {
@@ -90,6 +111,11 @@ internal static class GuiStyleSessionEndReset
         ILogger? logger = null;
         try
         {
+            if (!configUiLoaded)
+            {
+                // No ConfiGUI this session: nothing restores our values after ThemeHost's own restore (vanilla behaviour).
+                return;
+            }
             logger = ScreenManager.Platform?.Logger ?? fallbackLogger;
             if (ThemeHost.Current is { WritesGuiStyle: true })
             {
@@ -99,6 +125,10 @@ internal static class GuiStyleSessionEndReset
             IReadOnlyList<string> reset = UixGuiStyleWriter.RestoreOursToVanilla();
             logger?.Notification("[BetterUIX] {0} ({1}): {2} GuiStyle field(s) still held BetterUIX values after the world and were reset to vanilla{3}",
                 UixCompatFeatures.GuiStyleBridge, mode, reset.Count, reset.Count == 0 ? "." : ": " + string.Join(", ", reset) + ".");
+            if (reset.Count > 0)
+            {
+                ModCompat.Used(Workaround, logger);
+            }
         }
         catch (Exception ex)
         {
