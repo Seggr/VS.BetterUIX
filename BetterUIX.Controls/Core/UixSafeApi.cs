@@ -20,7 +20,8 @@ namespace BetterUIX.Controls.Core;
 /// unimplemented from <c>RenderAPIBase</c> (<see cref="GlScale"/>, <see cref="GlRotate"/>, <see cref="GlLoadMatrix"/>,
 /// <see cref="GlMatrixModeModelView"/>), per render API type and member: they return false when the call was skipped, so the caller can
 /// draw without the transform (the menu resets its model-view matrix on every draw anyway, so the menu loses nothing). The same rule
-/// guards <see cref="ICoreClientAPI.OpenedGuis"/> (<see cref="OpenedGuis"/>: the main menu's API has no dialogs and throws there).
+/// guards <see cref="ICoreClientAPI.OpenedGuis"/> (<see cref="OpenedGuis"/>: the main menu's API has no dialogs and throws there),
+/// <see cref="ICoreClientAPI.World"/> (<see cref="World"/>) and <see cref="ICoreAPI.ChatCommands"/> (<see cref="ChatCommands"/>).
 /// Never throws. Main thread only (like every GUI call).
 /// </summary>
 public static class UixSafeApi
@@ -143,6 +144,41 @@ public static class UixSafeApi
         {
             UnsupportedMembers.Add(key);
             return Array.Empty<GuiDialog>();
+        }
+    }
+
+    /// <summary>
+    /// <c>api.World</c>; null when <paramref name="api"/> is null, has no world or its type does not implement the member (the main
+    /// menu's API: the first <see cref="NotImplementedException"/> / <see cref="NotSupportedException"/> marks the type, which is never
+    /// asked again). Never throws for those; other exceptions propagate like the member's own.
+    /// </summary>
+    public static IClientWorldAccessor? World(ICoreClientAPI? api) => TryGet(api, nameof(ICoreClientAPI.World), a => a.World);
+
+    /// <summary><c>api.ChatCommands</c>; null like <see cref="World"/> (the main menu's API throws there).</summary>
+    public static IChatCommandApi? ChatCommands(ICoreAPI? api) => TryGet(api, nameof(ICoreAPI.ChatCommands), a => a.ChatCommands);
+
+    /// <summary>Reads <paramref name="member"/> of <paramref name="api"/> under the "throws once -> never asked again" rule.</summary>
+    private static TResult? TryGet<TApi, TResult>(TApi? api, string member, System.Func<TApi, TResult?> read)
+        where TApi : class
+        where TResult : class
+    {
+        if (api is null)
+        {
+            return null;
+        }
+        (Type, string) key = (api.GetType(), member);
+        if (UnsupportedMembers.Contains(key))
+        {
+            return null;
+        }
+        try
+        {
+            return read(api);
+        }
+        catch (Exception ex) when (ex is NotImplementedException or NotSupportedException)
+        {
+            UnsupportedMembers.Add(key);
+            return null;
         }
     }
 

@@ -55,6 +55,11 @@ internal sealed class UixSettingsPages
         {
             pages.Add(Developer());
         }
+        if (KometSettingsLink.Available(handler))
+        {
+            // Komet's options page hooks vanilla's graphics tab, which this window never calls: link to Komet's own screen instead.
+            pages.Add(KometSettingsLink.Page(handler));
+        }
         // Restart baselines (first build only counts): the values the game started with.
         window.Restart.Baseline(LanguageId, Lang.Get("setting-name-language"), window.StartupLanguage);
         return pages;

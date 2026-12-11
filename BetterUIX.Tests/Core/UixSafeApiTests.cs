@@ -791,4 +791,273 @@ public sealed class UixSafeApiTests : IDisposable
         Assert.Same(dialog, Assert.Single(UixSafeApi.OpenedGuis(api)));
         Assert.Equal(2, fake.OpenedGuisReads);
     }
+
+    // ---- World / ChatCommands ----------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// A fake <see cref="ICoreClientAPI"/>: <c>World</c> / <c>ChatCommands</c> return <see cref="World"/> / <see cref="ChatCommands"/> or
+    /// throw <see cref="WorldThrow"/> / <see cref="ChatCommandsThrow"/>; counts reads of each.
+    /// </summary>
+    public class FakeWorldApi : DispatchProxy
+    {
+        public IClientWorldAccessor? World;
+        public IChatCommandApi? ChatCommands;
+        public Exception? WorldThrow;
+        public Exception? ChatCommandsThrow;
+        public int WorldReads;
+        public int ChatCommandsReads;
+
+        public static (ICoreClientAPI Api, FakeWorldApi Fake) Create()
+        {
+            ICoreClientAPI api = Create<ICoreClientAPI, FakeWorldApi>();
+            return (api, (FakeWorldApi)(object)api);
+        }
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            switch (targetMethod?.Name)
+            {
+                case "get_World":
+                    WorldReads++;
+                    if (WorldThrow is not null)
+                    {
+                        throw WorldThrow;
+                    }
+                    return World;
+                case "get_ChatCommands":
+                    ChatCommandsReads++;
+                    if (ChatCommandsThrow is not null)
+                    {
+                        throw ChatCommandsThrow;
+                    }
+                    return ChatCommands;
+            }
+            Type? type = targetMethod?.ReturnType;
+            return type is null || type == typeof(void) || !type.IsValueType ? null : Activator.CreateInstance(type);
+        }
+    }
+
+    /// <summary>A second fake client API type, to prove the per-type bookkeeping.</summary>
+    public class OtherFakeWorldApi : FakeWorldApi
+    {
+        public static new (ICoreClientAPI Api, OtherFakeWorldApi Fake) Create()
+        {
+            ICoreClientAPI api = Create<ICoreClientAPI, OtherFakeWorldApi>();
+            return (api, (OtherFakeWorldApi)(object)api);
+        }
+    }
+
+    /// <summary>An inert interface implementation (every member returns the default), for values passed through untouched.</summary>
+    public class InertProxy : DispatchProxy
+    {
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            Type? type = targetMethod?.ReturnType;
+            return type is null || type == typeof(void) || !type.IsValueType ? null : Activator.CreateInstance(type);
+        }
+    }
+
+    private const string WorldMember = nameof(ICoreClientAPI.World);
+    private const string ChatCommandsMember = nameof(ICoreAPI.ChatCommands);
+
+    [Fact]
+    public void World_NullApi_IsNull() => Assert.Null(UixSafeApi.World(null));
+
+    [Fact]
+    public void ChatCommands_NullApi_IsNull() => Assert.Null(UixSafeApi.ChatCommands(null));
+
+    [Fact]
+    public void World_WorkingApi_PassesTheValueThrough_EveryCall()
+    {
+        (ICoreClientAPI api, FakeWorldApi fake) = FakeWorldApi.Create();
+        IClientWorldAccessor world = DispatchProxy.Create<IClientWorldAccessor, InertProxy>();
+        fake.World = world;
+
+        Assert.Same(world, UixSafeApi.World(api));
+        Assert.Same(world, UixSafeApi.World(api));
+        Assert.Equal(2, fake.WorldReads);
+        Assert.False(UixSafeApi.IsKnownUnsupported(api.GetType(), WorldMember));
+    }
+
+    [Fact]
+    public void World_NullWorld_IsNull_AndNotMarked()
+    {
+        (ICoreClientAPI api, FakeWorldApi fake) = FakeWorldApi.Create();
+
+        Assert.Null(UixSafeApi.World(api));
+        Assert.Null(UixSafeApi.World(api));
+        Assert.Equal(2, fake.WorldReads);
+        Assert.False(UixSafeApi.IsKnownUnsupported(api.GetType(), WorldMember));
+    }
+
+    [Fact]
+    public void ChatCommands_WorkingApi_PassesTheValueThrough_EveryCall()
+    {
+        (ICoreClientAPI api, FakeWorldApi fake) = FakeWorldApi.Create();
+        IChatCommandApi commands = DispatchProxy.Create<IChatCommandApi, InertProxy>();
+        fake.ChatCommands = commands;
+
+        Assert.Same(commands, UixSafeApi.ChatCommands(api));
+        Assert.Same(commands, UixSafeApi.ChatCommands(api));
+        Assert.Equal(2, fake.ChatCommandsReads);
+        Assert.False(UixSafeApi.IsKnownUnsupported(api.GetType(), ChatCommandsMember));
+    }
+
+    [Fact]
+    public void ChatCommands_NullValue_IsNull_AndNotMarked()
+    {
+        (ICoreClientAPI api, FakeWorldApi fake) = FakeWorldApi.Create();
+
+        Assert.Null(UixSafeApi.ChatCommands(api));
+        Assert.Null(UixSafeApi.ChatCommands(api));
+        Assert.Equal(2, fake.ChatCommandsReads);
+        Assert.False(UixSafeApi.IsKnownUnsupported(api.GetType(), ChatCommandsMember));
+    }
+
+    [Theory]
+    [MemberData(nameof(UnsupportedExceptions))]
+    public void World_Throwing_IsNull_MarksTheType_AndIsNeverReadAgain(Exception thrown)
+    {
+        (ICoreClientAPI api, FakeWorldApi fake) = FakeWorldApi.Create();
+        fake.WorldThrow = thrown;
+
+        Assert.Null(UixSafeApi.World(api));
+        Assert.True(UixSafeApi.IsKnownUnsupported(api.GetType(), WorldMember));
+        Assert.Equal(1, fake.WorldReads);
+
+        // No retry, even once the member would work.
+        fake.WorldThrow = null;
+        fake.World = DispatchProxy.Create<IClientWorldAccessor, InertProxy>();
+        Assert.Null(UixSafeApi.World(api));
+        Assert.Null(UixSafeApi.World(api));
+        Assert.Equal(1, fake.WorldReads);
+    }
+
+    [Theory]
+    [MemberData(nameof(UnsupportedExceptions))]
+    public void ChatCommands_Throwing_IsNull_MarksTheType_AndIsNeverReadAgain(Exception thrown)
+    {
+        (ICoreClientAPI api, FakeWorldApi fake) = FakeWorldApi.Create();
+        fake.ChatCommandsThrow = thrown;
+
+        Assert.Null(UixSafeApi.ChatCommands(api));
+        Assert.True(UixSafeApi.IsKnownUnsupported(api.GetType(), ChatCommandsMember));
+        Assert.Equal(1, fake.ChatCommandsReads);
+
+        fake.ChatCommandsThrow = null;
+        fake.ChatCommands = DispatchProxy.Create<IChatCommandApi, InertProxy>();
+        Assert.Null(UixSafeApi.ChatCommands(api));
+        Assert.Null(UixSafeApi.ChatCommands(api));
+        Assert.Equal(1, fake.ChatCommandsReads);
+    }
+
+    [Fact]
+    public void World_Unsupported_MarksOnlyThatMember()
+    {
+        (ICoreClientAPI api, FakeWorldApi fake) = FakeWorldApi.Create();
+        fake.WorldThrow = new NotImplementedException();
+        IChatCommandApi commands = DispatchProxy.Create<IChatCommandApi, InertProxy>();
+        fake.ChatCommands = commands;
+
+        Assert.Null(UixSafeApi.World(api));
+
+        Assert.True(UixSafeApi.IsKnownUnsupported(api.GetType(), WorldMember));
+        Assert.False(UixSafeApi.IsKnownUnsupported(api.GetType(), ChatCommandsMember));
+        Assert.False(UixSafeApi.IsKnownUnsupported(api.GetType(), OpenedGuisMember));
+        Assert.False(UixSafeApi.IsKnownUnsupported(api.GetType()));
+        Assert.Same(commands, UixSafeApi.ChatCommands(api));
+        Assert.Equal(1, fake.ChatCommandsReads);
+    }
+
+    [Fact]
+    public void ChatCommands_Unsupported_MarksOnlyThatMember()
+    {
+        (ICoreClientAPI api, FakeWorldApi fake) = FakeWorldApi.Create();
+        fake.ChatCommandsThrow = new NotSupportedException();
+        IClientWorldAccessor world = DispatchProxy.Create<IClientWorldAccessor, InertProxy>();
+        fake.World = world;
+
+        Assert.Null(UixSafeApi.ChatCommands(api));
+
+        Assert.True(UixSafeApi.IsKnownUnsupported(api.GetType(), ChatCommandsMember));
+        Assert.False(UixSafeApi.IsKnownUnsupported(api.GetType(), WorldMember));
+        Assert.Same(world, UixSafeApi.World(api));
+        Assert.Equal(1, fake.WorldReads);
+    }
+
+    [Fact]
+    public void World_Unsupported_AppliesToEveryInstanceOfThatType_ButNotToOtherTypes()
+    {
+        (ICoreClientAPI first, FakeWorldApi firstFake) = FakeWorldApi.Create();
+        (ICoreClientAPI second, FakeWorldApi secondFake) = FakeWorldApi.Create();
+        (ICoreClientAPI other, OtherFakeWorldApi otherFake) = OtherFakeWorldApi.Create();
+        IClientWorldAccessor world = DispatchProxy.Create<IClientWorldAccessor, InertProxy>();
+        firstFake.WorldThrow = new NotImplementedException();
+        secondFake.World = world;
+        otherFake.World = world;
+
+        Assert.Null(UixSafeApi.World(first));
+        Assert.Null(UixSafeApi.World(second));
+        Assert.Equal(0, secondFake.WorldReads);
+
+        Assert.Same(world, UixSafeApi.World(other));
+        Assert.False(UixSafeApi.IsKnownUnsupported(other.GetType(), WorldMember));
+    }
+
+    [Fact]
+    public void World_OtherExceptionTypes_Propagate_AndAreNotMarked()
+    {
+        (ICoreClientAPI api, FakeWorldApi fake) = FakeWorldApi.Create();
+        fake.WorldThrow = new InvalidOperationException("boom");
+
+        Assert.Throws<InvalidOperationException>(() => UixSafeApi.World(api));
+        Assert.False(UixSafeApi.IsKnownUnsupported(api.GetType(), WorldMember));
+
+        fake.WorldThrow = null;
+        IClientWorldAccessor world = DispatchProxy.Create<IClientWorldAccessor, InertProxy>();
+        fake.World = world;
+        Assert.Same(world, UixSafeApi.World(api));
+        Assert.Equal(2, fake.WorldReads);
+    }
+
+    [Fact]
+    public void ChatCommands_OtherExceptionTypes_Propagate_AndAreNotMarked()
+    {
+        (ICoreClientAPI api, FakeWorldApi fake) = FakeWorldApi.Create();
+        fake.ChatCommandsThrow = new NullReferenceException();
+
+        Assert.Throws<NullReferenceException>(() => UixSafeApi.ChatCommands(api));
+        Assert.False(UixSafeApi.IsKnownUnsupported(api.GetType(), ChatCommandsMember));
+
+        fake.ChatCommandsThrow = null;
+        Assert.Null(UixSafeApi.ChatCommands(api));
+        Assert.Equal(2, fake.ChatCommandsReads);
+    }
+
+    [Fact]
+    public void Reset_ForgetsUnsupportedWorldAndChatCommands()
+    {
+        (ICoreClientAPI api, FakeWorldApi fake) = FakeWorldApi.Create();
+        fake.WorldThrow = new NotImplementedException();
+        fake.ChatCommandsThrow = new NotSupportedException();
+        UixSafeApi.World(api);
+        UixSafeApi.ChatCommands(api);
+        Assert.True(UixSafeApi.IsKnownUnsupported(api.GetType(), WorldMember));
+        Assert.True(UixSafeApi.IsKnownUnsupported(api.GetType(), ChatCommandsMember));
+
+        UixSafeApi.Reset();
+
+        Assert.False(UixSafeApi.IsKnownUnsupported(api.GetType(), WorldMember));
+        Assert.False(UixSafeApi.IsKnownUnsupported(api.GetType(), ChatCommandsMember));
+        fake.WorldThrow = null;
+        fake.ChatCommandsThrow = null;
+        IClientWorldAccessor world = DispatchProxy.Create<IClientWorldAccessor, InertProxy>();
+        IChatCommandApi commands = DispatchProxy.Create<IChatCommandApi, InertProxy>();
+        fake.World = world;
+        fake.ChatCommands = commands;
+        Assert.Same(world, UixSafeApi.World(api));
+        Assert.Same(commands, UixSafeApi.ChatCommands(api));
+        Assert.Equal(2, fake.WorldReads);
+        Assert.Equal(2, fake.ChatCommandsReads);
+    }
 }

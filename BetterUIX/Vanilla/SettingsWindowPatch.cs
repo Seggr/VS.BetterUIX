@@ -30,10 +30,23 @@ internal static class SettingsWindowPatch
 
     private const string EscapeMenuTypeName = "Vintagestory.Client.NoObf.GuiDialogEscapeMenu";
 
+    /// <summary>
+    /// The vanilla tab builders <c>OpenSettingsMenu</c> (via <c>OnGraphicsOptions(true)</c>) and the vanilla tab buttons would call;
+    /// the BetterUIX window calls none of them, so other mods' patches on them never run (logged, <see cref="ReportBypassedHooks"/>).
+    /// </summary>
+    private static readonly string[] SkippedTabMethods =
+    {
+        "OnGraphicsOptions", "OnMouseOptions", "OnAccessibilityOptions", "OnSoundOptions", "OnInterfaceOptions", "OnDeveloperOptions",
+    };
+
+    private static readonly UixBypassedHookLog BypassLog = new();
+
     private static ConditionalWeakTable<GuiCompositeSettings, UixSettingsWindow> windows = new();
     private static Type? escapeMenuType;
     private static AccessTools.FieldRef<GuiCompositeSettings, IGameSettingsHandler>? handlerField;
     private static AccessTools.FieldRef<GuiCompositeSettings, string>? startupLanguageField;
+    private static MethodBase[] skippedTabs = Array.Empty<MethodBase>();
+    private static bool bypassCheckFailed;
     private static bool failed;
 
     public static IReadOnlyList<MethodBase>? Apply(Harmony harmony, ILogger logger)
@@ -48,6 +61,16 @@ internal static class SettingsWindowPatch
         handlerField = AccessTools.FieldRefAccess<GuiCompositeSettings, IGameSettingsHandler>("handler");
         startupLanguageField = AccessTools.FieldRefAccess<GuiCompositeSettings, string>("startupLanguage");
         escapeMenuType = menu;
+        var tabs = new List<MethodBase>();
+        foreach (string tab in SkippedTabMethods)
+        {
+            // Missing on this game version: nothing of it to report (the replacement itself does not depend on these).
+            if (AccessTools.Method(typeof(GuiCompositeSettings), tab, new[] { typeof(bool) }) is { } method)
+            {
+                tabs.Add(method);
+            }
+        }
+        skippedTabs = tabs.ToArray();
 
         VanillaUiHost.AddCompatTargets(UixCompatFeatures.ReplaceSettingsWindow, UixTargetRole.Compose, open);
         VanillaUiHost.AddCompatTargets(UixCompatFeatures.ReplaceSettingsWindow, UixTargetRole.Other, escape);
@@ -88,6 +111,7 @@ internal static class SettingsWindowPatch
             {
                 return true;
             }
+            ReportBypassedHooks();
             string startupLanguage = startupLanguageField?.Invoke(__instance) ?? ClientSettings.Language;
             UixSettingsWindow window = windows.GetValue(__instance,
                 s => new UixSettingsWindow(new EscapeMenuSettingsHost(s, handler), handler, startupLanguage));
@@ -115,6 +139,62 @@ internal static class SettingsWindowPatch
         }
         __result = false;
         return false;
+    }
+
+    /// <summary>
+    /// About to replace vanilla's settings window: one Notification per foreign Harmony owner per session that patches one of the
+    /// <see cref="SkippedTabMethods"/> (they never run under the BetterUIX window). Logging only, behaviour unchanged; never throws.
+    /// </summary>
+    private static void ReportBypassedHooks()
+    {
+        ILogger? logger = VanillaUiHost.Current?.Logger;
+        if (logger is null || skippedTabs.Length == 0)
+        {
+            return;
+        }
+        try
+        {
+            var hooks = new List<UixBypassedHook>();
+            foreach (MethodBase method in skippedTabs)
+            {
+                if (Harmony.GetPatchInfo(method) is not { } info)
+                {
+                    continue;
+                }
+                string name = nameof(GuiCompositeSettings) + "." + method.Name;
+                foreach (IEnumerable<Patch>? patches in new[]
+                {
+                    info.Prefixes, info.Postfixes, info.Transpilers, info.Finalizers, info.InnerPrefixes, info.InnerPostfixes,
+                })
+                {
+                    foreach (Patch patch in patches ?? Array.Empty<Patch>())
+                    {
+                        hooks.Add(new UixBypassedHook(patch.owner, name));
+                    }
+                }
+            }
+            foreach (UixBypassedHookGroup group in UixBypassedHooks.ByForeignOwner(hooks))
+            {
+                if (!BypassLog.TryReport(group.Owner))
+                {
+                    continue;
+                }
+                string? hint = UixBypassedHooks.IsOwnedBy(group.Owner, KometSettingsLink.ModId)
+                    ? "Komet's options are reachable through the \"Komet\" page of BetterUIX's settings window (or the .komet chat command)"
+                    : null;
+                logger.Notification("{0}", UixBypassedHooks.Message("BetterUIX's settings window", group,
+                    $"Set \"{UixVanillaUiConfigJson.ReplaceSettingsWindowKey}\": false in ModConfig/betteruix-vanilla.json for the vanilla settings window",
+                    hint));
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!bypassCheckFailed)
+            {
+                bypassCheckFailed = true;
+                logger.Warning("[BetterUIX] Settings window: checking other mods' patches on the vanilla settings pages failed: {0}", ex.Message);
+            }
+        }
     }
 
     /// <summary>
@@ -149,5 +229,9 @@ internal static class SettingsWindowPatch
         escapeMenuType = null;
         handlerField = null;
         startupLanguageField = null;
+        skippedTabs = Array.Empty<MethodBase>();
+        bypassCheckFailed = false;
+        BypassLog.Reset();
+        KometSettingsLink.Reset();
     }
 }
