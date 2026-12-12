@@ -42,6 +42,11 @@ public sealed class BetterUixModSystem : ModSystem
         capi = api;
         ILogger logger = Mod.Logger;
 
+        // Which build is loaded: version + git stamp (branch@hash[-dirty], see BetterUIX.csproj BetterUixBuildStamp). Builds from
+        // different checkouts share one zip name, so this line is the only way to tell them apart in client-main.log.
+        logger.Notification("[BetterUIX] Starting {0}",
+            UixBuildStamp.Describe("BetterUIX", Mod.Info?.Version, UixBuildStamp.Read(typeof(BetterUixModSystem).Assembly)));
+
         // Workarounds for other mods' mistakes ask ModCompat whether the offending mod is loaded: bind this session first.
         ModCompat.Init(api, logger);
 

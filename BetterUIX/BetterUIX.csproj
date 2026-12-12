@@ -97,4 +97,44 @@
     <Error Condition="!$(_VintagestoryLibVersion.StartsWith('1.22.'))" Text="VINTAGE_STORY='$(VINTAGE_STORY)' is Vintage Story $(_VintagestoryLibVersion); this branch only builds against 1.22.x. Point VINTAGE_STORY at a 1.22 install." />
   </Target>
 
+  <!--
+    Build stamp: [assembly: AssemblyMetadata("BetterUIX.BuildStamp", "<branch>@<shorthash>[-dirty]")], logged at mod startup
+    (UixBuildStamp) and printed by deploy.ps1, so a client-main.log tells which checkout/commit was loaded: builds from a worktree
+    and from main share the zip name betteruix_<version>.zip. -dirty = uncommitted or untracked (non-ignored) files at build time.
+    Detached HEAD (CI) falls back to GITHUB_HEAD_REF / GITHUB_REF_NAME, then "detached". No git or no repository: "unknown",
+    never a build failure. /p:BetterUixBuildStamp=... overrides it. Runs before GetAssemblyAttributes, so the generated
+    AssemblyInfo inputs hash changes with the stamp and an incremental build picks up a new commit.
+  -->
+  <Target Name="BetterUixBuildStamp" BeforeTargets="GetAssemblyAttributes">
+    <Exec Condition="'$(BetterUixBuildStamp)' == ''" Command="git -C &quot;$(MSBuildProjectDirectory)&quot; rev-parse --short HEAD" ConsoleToMSBuild="true" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" EchoOff="true" StandardOutputImportance="low" StandardErrorImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_UixGitHash" />
+      <Output TaskParameter="ExitCode" PropertyName="_UixGitHashExit" />
+    </Exec>
+    <Exec Condition="'$(BetterUixBuildStamp)' == '' and '$(_UixGitHashExit)' == '0'" Command="git -C &quot;$(MSBuildProjectDirectory)&quot; branch --show-current" ConsoleToMSBuild="true" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" EchoOff="true" StandardOutputImportance="low" StandardErrorImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_UixGitBranch" />
+      <Output TaskParameter="ExitCode" PropertyName="_UixGitBranchExit" />
+    </Exec>
+    <Exec Condition="'$(BetterUixBuildStamp)' == '' and '$(_UixGitHashExit)' == '0'" Command="git -C &quot;$(MSBuildProjectDirectory)&quot; status --porcelain" ConsoleToMSBuild="true" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" EchoOff="true" StandardOutputImportance="low" StandardErrorImportance="low">
+      <Output TaskParameter="ConsoleOutput" ItemName="_UixGitStatusLines" />
+      <Output TaskParameter="ExitCode" PropertyName="_UixGitStatusExit" />
+    </Exec>
+    <PropertyGroup Condition="'$(BetterUixBuildStamp)' == ''">
+      <_UixGitHash Condition="'$(_UixGitHashExit)' != '0'"></_UixGitHash>
+      <_UixGitBranch Condition="'$(_UixGitBranchExit)' != '0'"></_UixGitBranch>
+      <_UixGitBranch Condition="'$(_UixGitBranch)' == '' and '$(GITHUB_HEAD_REF)' != ''">$(GITHUB_HEAD_REF)</_UixGitBranch>
+      <_UixGitBranch Condition="'$(_UixGitBranch)' == '' and '$(GITHUB_REF_NAME)' != ''">$(GITHUB_REF_NAME)</_UixGitBranch>
+      <_UixGitBranch Condition="'$(_UixGitBranch)' == ''">detached</_UixGitBranch>
+      <_UixGitDirty Condition="'$(_UixGitStatusExit)' == '0' and '@(_UixGitStatusLines->Count())' != '0'">-dirty</_UixGitDirty>
+      <BetterUixBuildStamp Condition="'$(_UixGitHash)' != ''">$(_UixGitBranch)@$(_UixGitHash)$(_UixGitDirty)</BetterUixBuildStamp>
+      <BetterUixBuildStamp Condition="'$(BetterUixBuildStamp)' == ''">unknown</BetterUixBuildStamp>
+    </PropertyGroup>
+    <ItemGroup>
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+        <_Parameter1>BetterUIX.BuildStamp</_Parameter1>
+        <_Parameter2>$(BetterUixBuildStamp)</_Parameter2>
+      </AssemblyAttribute>
+    </ItemGroup>
+    <Message Importance="low" Text="BetterUIX build stamp: $(BetterUixBuildStamp)" />
+  </Target>
+
 </Project>
