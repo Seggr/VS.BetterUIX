@@ -19,6 +19,12 @@ public static class UixZ
     /// <summary>HUD overlays: the discovery banner rules (<c>HudReplacementPatch</c>).</summary>
     public const float Discovery = 59f;
 
+    /// <summary>
+    /// HUD overlays: the cinematic title cards (<c>UixTitleCardHud</c>; drawn without depth writes from a HUD dialog whose draw order puts
+    /// it after the other HUDs), just under the error toast.
+    /// </summary>
+    public const float TitleCard = 95f;
+
     /// <summary>HUD overlays: the in-game error toast (<c>HudReplacementPatch</c>), the top of the 59-99 band.</summary>
     public const float ErrorToast = 99f;
 

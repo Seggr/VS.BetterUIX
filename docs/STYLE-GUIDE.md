@@ -360,6 +360,7 @@ floors (§4.2) hold at maximum tint. Anchor: hotbar stability gauge (`UixHotbarH
 | Ornate button labels (`UixOrnateButtonStyles.Metrics`) | Sm 13 / Md 17 / Lg 21 | Approved art: label ~38 % of the ornate heights 33 / 44 / 55 | Md 17 and Lg 21 allowed as art metrics (App. A D25); **Sm 13 is a deviation for essential labels**: essential actions use ornate Md+ until Sm is raised to 15 |
 | Worlds badges / tab count (`WorldsBadge`, `WorldsPanels`) | xs 13 | Token since wave 4 (TY-02); was 11 | Resolved (CSS badges / counts on `--uix-text-xs` too) |
 | Loading / pause / main-menu literals 14/16/20/24, chat 16 | | | **Deviation**: map to nearest token on touch |
+| Cinematic title card title (`UixTitleCardStyles.TitleSizeFactor`) | `2xl` x 1.6 (48) | Display text of a full-screen card, above the token ramp; derived from the token, so presets scale it | Allowed (FEAT-0078); the subtitle is the `lg` token |
 
 - Floors: essential text >= `sm` (15); `xs` (13) only for non-essential meta (and the firepit long-output exception); nothing
   below 12.
@@ -977,7 +978,7 @@ in new code. Add new bands here. Shared band constants live in `UixZ` (`Core/Uix
 | Dialog content | composer `zDepth` (50 default) | 0 | `UixElement.ZDepth` (default `UixZ.Base`) |
 | HUD / menu base | 50 | | `UixZ.Base`: machine gauge parts, Mods screen / mod manager draws, the default z of `SdfShapeRenderer.Draw`, `UixTextTexture.Render`, `UixIconTexture.RenderCentered`; named locals: hotbar panel `UixHotbarHud.PanelZ`, nutrition bar `NutritionBarPatch` `Z`, main-menu credits (`MainMenuCredits`) |
 | Scroll view | owner | 5 | `UixScrollView`; popups and tooltips (10, 11) render outside its clip |
-| HUD overlays | 59-99 | | discovery 59 (`UixZ.Discovery`), hotbar popup 60 (`UixHotbarHud.PopupZ`), toasts 60 (`UixToasts`), map sidebar 80 / 90 (`WorldMapSidebarPatch.PanelZ` / `ExtrasZ`), error toast 99 (`UixZ.ErrorToast`) |
+| HUD overlays | 59-99 | | discovery 59 (`UixZ.Discovery`), hotbar popup 60 (`UixHotbarHud.PopupZ`), toasts 60 (`UixToasts`), map sidebar 80 / 90 (`WorldMapSidebarPatch.PanelZ` / `ExtrasZ`), title cards 95 (`UixZ.TitleCard`; own HUD dialog at draw order 0.11, after the default-order HUDs and dialogs, depth writes off), error toast 99 (`UixZ.ErrorToast`) |
 | Vanilla scrollbars (tier B) | 200 + `zOffset` | | kept vanilla (DES-0012) |
 | Vanilla text buttons / sliders (tier B) | 50 (`UixLegacyTextButtonStyle.Z`, `UixZ.Base`) | | kept vanilla's 50; slider value bubble in the popup band (`UixZ.Popup`, 300) |
 | Slot tags | owner + 200 (250 at the base 50) | | `UixZ.Tag(ownerZ)` = grid `ZDepth` + `UixZ.SlotTagOffset` (`UixSlotGridRenderer`): tags and vanilla's "unavailable" cross; `UixItemSlotGrid(Excl).ZDepth` (default `UixZ.Base`) |
@@ -1007,7 +1008,9 @@ Modal stacking: one modal at a time, popups above it, hover suppressed beneath (
 |---|---|
 | Functional transitions (hover, press, focus, open/close, expand, toast in/out) | Theme tokens only (`UixMotion.Seconds`, `UixEasing.Resolve`); 0 s when `motion.enabled = false` |
 | Fixed functional constants | Popup .96 / .98 scale, modal 8 px rise, slider drag 1.08: allowed as named consts; their duration is a token |
-| Literal seconds | Banned in new code; existing ones are deviations: hotbar popup .15 / .35 s (show 3.5 s timing is allowed), machine gauge smoothing .5 s (snap on jumps > 25 %), ingame error fade 250 ms (vanilla-matched), cinematic HUD / chat fade 150 ms in / 600 ms out (user-specified, `UixCinematicHudSettings.DefaultFadeInSeconds` / `DefaultFadeOutSeconds`, snapped by `WithMotion(false)`; the hotbar slide follows the same eased progress, so it snaps too) |
+| Literal seconds | Banned in new code; existing ones are deviations: hotbar popup .15 / .35 s (show 3.5 s timing is allowed), machine gauge smoothing .5 s (snap on jumps > 25 %), ingame error fade 250 ms (vanilla-matched), cinematic HUD / chat fade 150 ms in / 600 ms out (user-specified, `UixCinematicHudSettings.DefaultFadeInSeconds` / `DefaultFadeOutSeconds`, snapped by `WithMotion(false)`; the hotbar slide follows the same eased progress, so it snaps too), cinematic title cards 1.2 s in
+(rising 10 units) / 5 s hold / 2.5 s out / .4 s gap (user-specified after the in-game test, `UixTitleCardTiming`; at most 5 queued; `WithMotion(false)` snaps the fades and drops
+the rise, the hold and the gap stay) |
 | Decorative motion | Banned (§5.2) |
 
 **Continuous-motion exceptions** (functional "working / listening" signals). Each MUST stop when `motion.enabled = false`.
@@ -1053,7 +1056,7 @@ entry points `.uixtheme`, Settings > Interface > Theme, showcase Tokens view.
 Naming: lowercase dot path `area.part[.state]`. Registration: `UixStyleRegistry.RegisterBuiltIns` (`Core/UixStyles.cs`)
 or a feature hook called from it (`UixWorldsStyles`, `UixMainMenuSettingsStyles`, `UixModsScreenStyles`,
 `UixBetterModsStyles`, `UixLoadingScreenStyles`, `UixPauseMenuStyles`, `UixWindowPartStyles`, `UixTutorialHudStyles`,
-`UixBossBarLabelStyles`, `UixHudToolModeStyles`; `UixWorldEditStyles` via `UixWorldsStyles`).
+`UixBossBarLabelStyles`, `UixHudToolModeStyles`, `UixTitleCardStyles`; `UixWorldEditStyles` via `UixWorldsStyles`).
 Overrides: `ModConfig/betteruix-styles/*.json` (`UixVisualJson`, `StyleConfig`); a document using a built-in name
 restyles that class. Mod classes `{modid}:{name}` via `BetterUixApi.RegisterStyle`, tracked per mod and re-applied after
 `ResetToBuiltIns`. Paths below are under `BetterUIX.Controls/`.
@@ -1091,6 +1094,7 @@ restyles that class. Mod classes `{modid}:{name}` via `BetterUixApi.RegisterStyl
 | `UixWindowPartStyles` (`Vanilla/UixWindowPartStyles.cs`) | `gauge.flame` (Normal low / Active full / Disabled out), `gauge.fuel`, `gauge.liquid` (well under the liquid: the `panel` look), `gauge.liquid.rim` (border-colour rim over the liquid), `gauge.liquid.level`, `gauge.liquid.empty`, `window.grip`, `system.signal`, `system.signal.lit`, `drawer.toggle` (stats-drawer tab: hover / pressed) |
 | `UixTutorialHudStyles` (`Vanilla/UixTutorialHud.cs`) | `tutorial.step` (current step text), `tutorial.step.done` (finished step text, text x `DoneAlpha` 0.7), `tutorial.check` (checkmark before a finished step, success x 0.7); text classes: Normal TextColor with the class opacity folded in (`UixTutorialHudStyles.TextOf`) |
 | `UixBossBarLabelStyles` (`Vanilla/UixBossBarLabel.cs`) | `bossbar.label` (HudBosshealthBars name label, `RestyleBossBarLabel`: TextColor = glyphs, BorderColor / BorderWidth = outline under the fill, theme shadow x 0.7, 1.5 rounded per scale; font = theme medium face at the Sm size; playground `BOSS_BAR_LABEL`, demo `.uix-iface-hud-boss__name`) |
+| `UixTitleCardStyles` (`Vanilla/UixTitleCards.cs`) | `titlecard.title` (welcome / custom card title: TextColor = glyphs, theme text; BorderColor / BorderWidth = the drop shadow straight down, theme shadow x 0.8, 2 rounded per scale), `titlecard.title.storm` (storm cards; same default until the `instability` token exists, TODO-0224), `titlecard.subtitle` (theme text x 0.85, same shadow fields), `titlecard.rule` (colour-only: the thin rule under the title, theme text-muted x 0.7, fading out to both ends), `titlecard.scrim` (colour-only: the soft full-width band behind the card, theme shadow x 0.55 on its centre line, fading out above and below); fonts: heading face at `2xl` x 1.6, subtitle the medium face at `lg` (FEAT-0078, `CinematicTitleCards`; playground `TITLE_CARD_STYLE` / `TITLE_CARD_CLASSES`, demo `.uix-iface-hud-titlecard` in the Interfaces HUD section) |
 | `UixHudToolModeStyles` (`Vanilla/UixHudPlacement.cs`) | `hud.toolmode` (box behind the tool-mode icon at the crosshair, `MoveToolModeIcon`: the HUD overlay panel look of `UixHudPanelStyles.Panel` (default kind) at radius sm; the mode texture is drawn on top, inset `UixHudPlacement.ToolModeGlyphInset`; playground `HUD_TOOL_MODE_CLASS`, demo `.bil-mode` in `views/mockups/hud-layout.js`) |
 
 Colour-only classes (`divider`, `skeleton.shimmer`, `tabs.indicator`, `modal.scrim`, `gauge.liquid.*`, `system.signal*`,
@@ -1199,8 +1203,8 @@ checks stay as guards.
   `HideVanillaFocusOverlay`, `RestyleBlockInfoHud`, `RestyleTutorialHud`, `RestyleBossBarLabel`, `RestyleDevToolDialogs`,
   `RestyleTextButtons`, `RestyleSliders`, `RestyleDropDowns`, `RestyleToggleButtons`, `RestyleTextInputs`), `HudKeys`
   (`ReplaceIngameError`, `ReplaceIngameDiscovery`, `MoveBlockInfoHud`, `MoveToolModeIcon`, `MoveHeldItemName`),
-  `ModApiKeys`, `ModWorkaroundKeys`, `CinematicKeys` (`CinematicHudFade`, `CinematicChatFade`, `CinematicHudIdleSeconds`,
-  `CinematicHudHealthCritical`, `CinematicHudSatietyCritical`), `HotbarIncompatibleMods`, then `MainMenuBackgroundKeys` (`AnimatedMainMenuBackground`,
+  `ModApiKeys`, `ModWorkaroundKeys`, `CinematicKeys` (`CinematicHudFade`, `CinematicChatFade`, `CinematicTitleCards`,
+  `CinematicWelcomeText`, `CinematicHudIdleSeconds`, `CinematicHudHealthCritical`, `CinematicHudSatietyCritical`), `HotbarIncompatibleMods`, then `MainMenuBackgroundKeys` (`AnimatedMainMenuBackground`,
   `MainMenuBackgroundMotion`, `MainMenuBackgroundParticles`), the string `MainMenuBackgroundFile`, then `FontKeys`
   (`UiFontWeight`: `"Thin"` / `"Light"` / `"Regular"` / `"Medium"` / `"Bold"` / `"ExtraBold"` / `"Black"`, `UiFontItalic`), then
   `CompatKeys` (`CompatModes`, `CompatIgnoreOwners`, `IncompatibleMods`) (`UixVanillaUiConfigJson`).
@@ -1233,7 +1237,13 @@ checks stay as guards.
   follow it into its place; the temporal gear slides with it but never fades (needs the `ReplaceHotbar` transpiler, otherwise nothing
   slides); crosshair, minimap and the tool-mode icon are never faded or moved), `CinematicChatFade` (switch, default true: the chat
   fades out into vanilla's 15 s AutoChat close instead of a hard cut and fades in when it opens or a message arrives; focused = fully
-  shown; `CinematicChatFadePatch`, pure side `UixChatFade`) and the HUD fade's numeric tunables, the first numbers in this file (out of
+  shown; `CinematicChatFadePatch`, pure side `UixChatFade`), `CinematicTitleCards` (switch, default true, FEAT-0078: the join welcome
+  and the temporal storm messages (approaching, imminent, waning, the first-storm countdown, and a "has begun" card from the storm state)
+  as large fading title text in the upper third, queued one after another; the cards are shown in addition, every chat line
+  (welcome and storm lines included) stays in the chat as the server sent it; `CinematicTitleCardPatch` + overlay `UixTitleCardHud`, pure side `UixTitleCardQueue` / `UixWelcomeText` /
+  `UixStormMessages`), `CinematicWelcomeText` (switch, default true; only with title cards: vanilla's default welcome
+  `survive-and-star-trek` shows as lang `betteruix:titlecard-welcome` "Survive and then Prosper, {0}" (player name in the title, no subtitle); a
+  custom server welcome is always shown as sent) and the HUD fade's numeric tunables, the first numbers in this file (out of
   range = clamped with a warning, not a number = default with a warning): `CinematicHudIdleSeconds` (4, 0.5 to 600),
   `CinematicHudHealthCritical` (0.30), `CinematicHudSatietyCritical` (0.20), fractions 0 to 1. Fade durations are not configurable
   (§12). Retired keys (`UixVanillaUiConfigJson.RetiredKeys`: `CinematicHudStabilityCritical`, dropped 2026-12-12 with the gear fade)
@@ -1399,7 +1409,12 @@ checks stay as guards.
   `HotbarPatch.RenderComposers`), peek hotkey), cinematic chat fade `CinematicChatFadePatch` (`BetterUIX/Vanilla/CinematicChatFadePatch.cs`:
   transpiler on the one `Color.W` store + prefix + finalizer on `HudDialogChat.OnRenderGUI`, postfix on `OnGuiOpened`, `ChatRenderAlpha`
   read by `LegacyScrollbarPatch`), pure side `UixCinematicHudFade` / `UixHudFadeTrack` / `UixHudFadeRules` / `UixCinematicHudSettings` /
-  `UixChatFade` (`BetterUIX.Controls/Vanilla/UixCinematicHud.cs`).
+  `UixChatFade` (`BetterUIX.Controls/Vanilla/UixCinematicHud.cs`); cinematic title cards `CinematicTitleCardPatch`
+  (`BetterUIX/Vanilla/CinematicTitleCardPatch.cs`: observing prefix on `ClientEventManager.TriggerNewServerChatLine` only (the chat
+  keeps every line unchanged; no replacing prefix), tick listener for the storm state)
+  and the overlay `UixTitleCardHud` (`BetterUIX/Vanilla/UixTitleCardHud.cs`: focus-less HUD dialog, draw order 0.11), pure side
+  `UixTitleCardQueue` / `UixTitleCardTiming` / `UixTitleCardRules` / `UixTitleCardLayout` / `UixTitleCardStyles` / `UixTitleCardText` /
+  `UixWelcomeText` / `UixWelcomeWatch` / `UixStormMessages` / `UixStormStateWatch` (`BetterUIX.Controls/Vanilla/UixTitleCards.cs`).
 - Main menu (`BetterUIX/Vanilla/MainMenu/`): `MainMenuApiFixes` (white-vertex quad, mouse state), `MainMenuUixRuntime`,
   `MainMenuUi.Font` (theme fonts for mod-drawn menu text, §6),
   `MainMenuScreen`, `MainMenuLeftPatch`, `MainMenuHomeLayer` (`MainMenuHomeLayerFeature`), `MainMenuHomeReturn` (pure side

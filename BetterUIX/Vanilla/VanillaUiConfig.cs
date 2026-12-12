@@ -92,8 +92,10 @@ internal static class VanillaUiConfig
             logger.Notification("[BetterUIX] UI font: weight={0}, italic={1}", UixUiFontWeights.Name(c.UiFontWeight), c.UiFontItalic);
             logger.Notification("[BetterUIX] Other-mod compat switches (each only while that mod is loaded): Gourmand summary alignment={0}, "
                 + "HydrateOrDiedrate stats bridge={1}", c.FixGourmandSummaryAlignment, c.BridgeHydrateOrDiedrateStats);
-            logger.Notification("[BetterUIX] Cinematic mode: HUD fade={0}, chat fade={1}, idle={2} s, critical health={3}, satiety={4}",
-                c.CinematicHudFade, c.CinematicChatFade, c.CinematicHudIdleSeconds, c.CinematicHudHealthCritical, c.CinematicHudSatietyCritical);
+            logger.Notification("[BetterUIX] Cinematic mode: HUD fade={0}, chat fade={1}, title cards={5}, welcome text={6}, idle={2} s, "
+                + "critical health={3}, satiety={4}",
+                c.CinematicHudFade, c.CinematicChatFade, c.CinematicHudIdleSeconds, c.CinematicHudHealthCritical, c.CinematicHudSatietyCritical,
+                c.CinematicTitleCards, c.CinematicWelcomeText);
             return c;
         }
         catch (Exception ex)

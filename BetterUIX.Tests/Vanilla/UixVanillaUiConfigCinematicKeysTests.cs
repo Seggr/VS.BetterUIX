@@ -10,7 +10,8 @@ namespace BetterUIX.Tests.Vanilla;
 
 /// <summary>
 /// The cinematic mode settings of the vanilla-UI config (<see cref="UixVanillaUiConfigJson.CinematicKeys"/>: the
-/// <c>CinematicHudFade</c> and <c>CinematicChatFade</c> switches, then the idle seconds and the two critical fractions), written after the
+/// <c>CinematicHudFade</c>, <c>CinematicChatFade</c>, <c>CinematicTitleCards</c> and <c>CinematicWelcomeText</c> switches, then the idle
+/// seconds and the two critical fractions), written after the
 /// mod-workaround keys and before <c>HotbarIncompatibleMods</c>, with their own <see cref="UixVanillaUiConfigResult.MissingCinematicKeys"/>
 /// rewrite flag, plus <see cref="UixVanillaUiConfig.CinematicHudSettings"/> and the retired <c>CinematicHudStabilityCritical</c> key
 /// (<see cref="UixVanillaUiConfigJson.RetiredKeys"/>, <see cref="UixVanillaUiConfigResult.HasRetiredKeys"/>).
@@ -19,12 +20,14 @@ public class UixVanillaUiConfigCinematicKeysTests
 {
     private const string FadeKey = "CinematicHudFade";
     private const string ChatKey = "CinematicChatFade";
+    private const string TitleCardsKey = "CinematicTitleCards";
+    private const string WelcomeKey = "CinematicWelcomeText";
     private const string IdleKey = "CinematicHudIdleSeconds";
     private const string HealthKey = "CinematicHudHealthCritical";
     private const string SatietyKey = "CinematicHudSatietyCritical";
     private const string RetiredStabilityKey = "CinematicHudStabilityCritical";
 
-    private static readonly string[] AllKeys = { FadeKey, ChatKey, IdleKey, HealthKey, SatietyKey };
+    private static readonly string[] AllKeys = { FadeKey, ChatKey, TitleCardsKey, WelcomeKey, IdleKey, HealthKey, SatietyKey };
 
     /// <summary>A complete document (the serialized defaults) with <paramref name="overrides"/> replacing raw JSON values (null removes the key).</summary>
     private static string CompleteJson(params (string Key, string? Raw)[] overrides)
@@ -80,6 +83,8 @@ public class UixVanillaUiConfigCinematicKeysTests
     {
         FadeKey => c.CinematicHudFade,
         ChatKey => c.CinematicChatFade,
+        TitleCardsKey => c.CinematicTitleCards,
+        WelcomeKey => c.CinematicWelcomeText,
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, null),
     };
 
@@ -94,6 +99,8 @@ public class UixVanillaUiConfigCinematicKeysTests
         {
             Assert.True(c.CinematicHudFade);
             Assert.True(c.CinematicChatFade);
+            Assert.True(c.CinematicTitleCards);
+            Assert.True(c.CinematicWelcomeText);
             Assert.Equal(UixCinematicHudSettings.DefaultIdleDelaySeconds, c.CinematicHudIdleSeconds);
             Assert.Equal(UixCinematicHudSettings.DefaultHealthCriticalFraction, c.CinematicHudHealthCritical);
             Assert.Equal(UixCinematicHudSettings.DefaultSatietyCriticalFraction, c.CinematicHudSatietyCritical);
@@ -108,9 +115,12 @@ public class UixVanillaUiConfigCinematicKeysTests
     {
         Assert.Equal(FadeKey, UixVanillaUiConfigJson.CinematicHudFadeKey);
         Assert.Equal(ChatKey, UixVanillaUiConfigJson.CinematicChatFadeKey);
+        Assert.Equal(TitleCardsKey, UixVanillaUiConfigJson.CinematicTitleCardsKey);
+        Assert.Equal(WelcomeKey, UixVanillaUiConfigJson.CinematicWelcomeTextKey);
         Assert.Equal(IdleKey, UixVanillaUiConfigJson.CinematicHudIdleSecondsKey);
         Assert.Equal(HealthKey, UixVanillaUiConfigJson.CinematicHudHealthCriticalKey);
         Assert.Equal(SatietyKey, UixVanillaUiConfigJson.CinematicHudSatietyCriticalKey);
+        Assert.Equal(7, UixVanillaUiConfigJson.CinematicKeys.Count);
         Assert.Equal(AllKeys, UixVanillaUiConfigJson.CinematicKeys);
         Assert.DoesNotContain(RetiredStabilityKey, UixVanillaUiConfigJson.CinematicKeys, StringComparer.OrdinalIgnoreCase);
         foreach (string key in AllKeys)
@@ -139,6 +149,8 @@ public class UixVanillaUiConfigCinematicKeysTests
         }
         Assert.False(UixVanillaUiConfigJson.IsKnownKey("CinematicHud"));
         Assert.False(UixVanillaUiConfigJson.IsKnownKey("CinematicChat"));
+        Assert.False(UixVanillaUiConfigJson.IsKnownKey("CinematicTitleCard"));
+        Assert.False(UixVanillaUiConfigJson.IsKnownKey("CinematicWelcome"));
     }
 
     [Fact]
@@ -151,6 +163,8 @@ public class UixVanillaUiConfigCinematicKeysTests
             UixVanillaUiConfig.Default with { CinematicHudHealthCritical = 0.5f },
             UixVanillaUiConfig.Default with { CinematicHudSatietyCritical = 0.5f },
             UixVanillaUiConfig.Default with { CinematicChatFade = false },
+            UixVanillaUiConfig.Default with { CinematicTitleCards = false },
+            UixVanillaUiConfig.Default with { CinematicWelcomeText = false },
         };
         foreach (UixVanillaUiConfig v in variants)
         {
@@ -163,6 +177,11 @@ public class UixVanillaUiConfigCinematicKeysTests
         Assert.Equal(UixVanillaUiConfig.Default, variants[1] with { CinematicHudIdleSeconds = 4f });
         Assert.Equal(UixVanillaUiConfig.Default, variants[4] with { CinematicChatFade = true });
         Assert.NotEqual(variants[0], variants[4]); // the two switches are distinct values
+        Assert.Equal(UixVanillaUiConfig.Default, variants[5] with { CinematicTitleCards = true });
+        Assert.Equal(UixVanillaUiConfig.Default, variants[6] with { CinematicWelcomeText = true });
+        Assert.NotEqual(variants[5], variants[6]);
+        Assert.NotEqual(variants[5].GetHashCode(), variants[6].GetHashCode());
+        Assert.NotEqual(variants[4], variants[5]);
     }
 
     // ---------- Round trip and order ----------
@@ -172,11 +191,15 @@ public class UixVanillaUiConfigCinematicKeysTests
         new object[] { UixVanillaUiConfig.Default },
         new object[] { new UixVanillaUiConfig { CinematicHudFade = false } },
         new object[] { new UixVanillaUiConfig { CinematicChatFade = false } },
+        new object[] { new UixVanillaUiConfig { CinematicTitleCards = false } },
+        new object[] { new UixVanillaUiConfig { CinematicWelcomeText = false } },
+        new object[] { new UixVanillaUiConfig { CinematicTitleCards = false, CinematicWelcomeText = false } },
         new object[]
         {
             new UixVanillaUiConfig
             {
-                CinematicHudFade = false, CinematicChatFade = false, CinematicHudIdleSeconds = 12.5f, CinematicHudHealthCritical = 0.45f,
+                CinematicHudFade = false, CinematicChatFade = false, CinematicTitleCards = false, CinematicWelcomeText = false,
+                CinematicHudIdleSeconds = 12.5f, CinematicHudHealthCritical = 0.45f,
                 CinematicHudSatietyCritical = 0.1f,
             },
         },
@@ -200,6 +223,8 @@ public class UixVanillaUiConfigCinematicKeysTests
         Assert.Equal(config, r.Config);
         Assert.Equal(config.CinematicHudFade, r.Config.CinematicHudFade);
         Assert.Equal(config.CinematicChatFade, r.Config.CinematicChatFade);
+        Assert.Equal(config.CinematicTitleCards, r.Config.CinematicTitleCards);
+        Assert.Equal(config.CinematicWelcomeText, r.Config.CinematicWelcomeText);
         Assert.Equal(config.CinematicHudIdleSeconds, r.Config.CinematicHudIdleSeconds);
         Assert.Equal(config.CinematicHudHealthCritical, r.Config.CinematicHudHealthCritical);
         Assert.Equal(config.CinematicHudSatietyCritical, r.Config.CinematicHudSatietyCritical);
@@ -228,12 +253,14 @@ public class UixVanillaUiConfigCinematicKeysTests
     public void Serialize_WritesNumbersAsJsonNumbers_SwitchesAsBools()
     {
         JsonObject root = JsonNode.Parse(UixVanillaUiConfigJson.Serialize(
-            new UixVanillaUiConfig { CinematicHudIdleSeconds = 7.5f, CinematicChatFade = false }))!.AsObject();
+            new UixVanillaUiConfig { CinematicHudIdleSeconds = 7.5f, CinematicChatFade = false, CinematicWelcomeText = false }))!.AsObject();
         Assert.Equal(7.5, root[IdleKey]!.GetValue<double>(), 5);
         Assert.Equal(0.30, root[HealthKey]!.GetValue<double>(), 5);
         Assert.Equal(0.20, root[SatietyKey]!.GetValue<double>(), 5);
         Assert.True(root[FadeKey]!.GetValue<bool>());
         Assert.False(root[ChatKey]!.GetValue<bool>());
+        Assert.True(root[TitleCardsKey]!.GetValue<bool>());
+        Assert.False(root[WelcomeKey]!.GetValue<bool>());
     }
 
     [Fact]
@@ -265,6 +292,8 @@ public class UixVanillaUiConfigCinematicKeysTests
     [Theory]
     [InlineData(FadeKey)]
     [InlineData(ChatKey)]
+    [InlineData(TitleCardsKey)]
+    [InlineData(WelcomeKey)]
     [InlineData(IdleKey)]
     [InlineData(HealthKey)]
     [InlineData(SatietyKey)]
@@ -288,12 +317,46 @@ public class UixVanillaUiConfigCinematicKeysTests
     }
 
     [Fact]
+    public void Parse_TitleCardKeysMissing_KeepTheOthers_DefaultOn()
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson(
+            (FadeKey, "false"), (ChatKey, "false"), (TitleCardsKey, null), (WelcomeKey, null), (IdleKey, "9")));
+        Assert.True(r.Config.CinematicTitleCards);
+        Assert.True(r.Config.CinematicWelcomeText);
+        Assert.False(r.Config.CinematicHudFade);
+        Assert.False(r.Config.CinematicChatFade);
+        Assert.Equal(9f, r.Config.CinematicHudIdleSeconds);
+        AssertOnlyCinematicFlag(r, true);
+        Assert.Empty(r.Warnings);
+        Assert.Empty(r.Errors);
+    }
+
+    [Fact]
+    public void Parse_FileFromBeforeTitleCards_SetsMissingCinematicKeys_RewriteAddsThem()
+    {
+        // A file written by the previous cinematic build: every key but the two title-card switches.
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson((TitleCardsKey, null), (WelcomeKey, null)));
+        Assert.Equal(UixVanillaUiConfig.Default, r.Config);
+        AssertOnlyCinematicFlag(r, true);
+
+        string rewritten = UixVanillaUiConfigJson.Serialize(r.Config);
+        Assert.Contains($"\"{TitleCardsKey}\"", rewritten);
+        Assert.Contains($"\"{WelcomeKey}\"", rewritten);
+        UixVanillaUiConfigResult again = UixVanillaUiConfigJson.Parse(rewritten);
+        Assert.Equal(r.Config, again.Config);
+        AssertOnlyCinematicFlag(again, false);
+    }
+
+    [Fact]
     public void Parse_MissingKeyKeepsTheOthers()
     {
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson(
-            (FadeKey, "false"), (ChatKey, "false"), (IdleKey, null), (HealthKey, "0.5"), (SatietyKey, "0.4")));
+            (FadeKey, "false"), (ChatKey, "false"), (TitleCardsKey, "false"), (WelcomeKey, "false"), (IdleKey, null), (HealthKey, "0.5"),
+            (SatietyKey, "0.4")));
         Assert.False(r.Config.CinematicHudFade);
         Assert.False(r.Config.CinematicChatFade);
+        Assert.False(r.Config.CinematicTitleCards);
+        Assert.False(r.Config.CinematicWelcomeText);
         Assert.Equal(UixCinematicHudSettings.DefaultIdleDelaySeconds, r.Config.CinematicHudIdleSeconds);
         Assert.Equal(0.5f, r.Config.CinematicHudHealthCritical);
         Assert.Equal(0.4f, r.Config.CinematicHudSatietyCritical);
@@ -333,10 +396,11 @@ public class UixVanillaUiConfigCinematicKeysTests
     public void Parse_AllCinematicKeysOnly_CaseInsensitive_GroupNotMissing()
     {
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(
-            """{ "cinematichudfade": false, "CINEMATICCHATFADE": false, "CINEMATICHUDIDLESECONDS": 6, "cinematicHudHealthCritical": 0.4, "CinematicHudSatietyCritical": 0.15 }""");
+            """{ "cinematichudfade": false, "CINEMATICCHATFADE": false, "cinematictitlecards": false, "CINEMATICWELCOMETEXT": false, "CINEMATICHUDIDLESECONDS": 6, "cinematicHudHealthCritical": 0.4, "CinematicHudSatietyCritical": 0.15 }""");
         Assert.Equal(new UixVanillaUiConfig
         {
-            CinematicHudFade = false, CinematicChatFade = false, CinematicHudIdleSeconds = 6f, CinematicHudHealthCritical = 0.4f,
+            CinematicHudFade = false, CinematicChatFade = false, CinematicTitleCards = false, CinematicWelcomeText = false,
+            CinematicHudIdleSeconds = 6f, CinematicHudHealthCritical = 0.4f,
             CinematicHudSatietyCritical = 0.15f,
         }, r.Config);
         Assert.False(r.MissingCinematicKeys);
@@ -577,6 +641,10 @@ public class UixVanillaUiConfigCinematicKeysTests
     [InlineData(FadeKey, "false", false)]
     [InlineData(ChatKey, "true", true)]
     [InlineData(ChatKey, "false", false)]
+    [InlineData(TitleCardsKey, "true", true)]
+    [InlineData(TitleCardsKey, "false", false)]
+    [InlineData(WelcomeKey, "true", true)]
+    [InlineData(WelcomeKey, "false", false)]
     public void Parse_Switch(string key, string raw, bool expected)
     {
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson((key, raw)));
@@ -598,6 +666,19 @@ public class UixVanillaUiConfigCinematicKeysTests
     }
 
     [Theory]
+    [InlineData(TitleCardsKey)]
+    [InlineData(WelcomeKey)]
+    public void Parse_TitleCardSwitches_IndependentOfEveryOtherSwitch(string key)
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson((key, "false")));
+        foreach (string other in new[] { FadeKey, ChatKey, TitleCardsKey, WelcomeKey })
+        {
+            Assert.Equal(other != key, SwitchOf(r.Config, other));
+        }
+        Assert.Equal(UixVanillaUiConfig.Default.CinematicHudSettings(), r.Config.CinematicHudSettings());
+    }
+
+    [Theory]
     [InlineData(FadeKey, "0")]
     [InlineData(FadeKey, "null")]
     [InlineData(FadeKey, "\"nope\"")]
@@ -606,6 +687,12 @@ public class UixVanillaUiConfigCinematicKeysTests
     [InlineData(ChatKey, "null")]
     [InlineData(ChatKey, "\"nope\"")]
     [InlineData(ChatKey, "[]")]
+    [InlineData(TitleCardsKey, "1")]
+    [InlineData(TitleCardsKey, "null")]
+    [InlineData(TitleCardsKey, "\"yes\"")]
+    [InlineData(WelcomeKey, "0")]
+    [InlineData(WelcomeKey, "{}")]
+    [InlineData(WelcomeKey, "\"nope\"")]
     public void Parse_Switch_Invalid_ErrorAndDefaultsOn(string key, string raw)
     {
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson((key, raw)));
@@ -618,6 +705,8 @@ public class UixVanillaUiConfigCinematicKeysTests
     [Theory]
     [InlineData(FadeKey)]
     [InlineData(ChatKey)]
+    [InlineData(TitleCardsKey)]
+    [InlineData(WelcomeKey)]
     public void Parse_Switch_QuotedBool_Warning(string key)
     {
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson((key, "\"false\"")));
@@ -633,6 +722,8 @@ public class UixVanillaUiConfigCinematicKeysTests
     {
         Assert.Equal(UixCinematicHudSettings.Default, UixVanillaUiConfig.Default.CinematicHudSettings());
         Assert.Equal(UixCinematicHudSettings.Default, (UixVanillaUiConfig.Default with { CinematicChatFade = false }).CinematicHudSettings());
+        Assert.Equal(UixCinematicHudSettings.Default,
+            (UixVanillaUiConfig.Default with { CinematicTitleCards = false, CinematicWelcomeText = false }).CinematicHudSettings());
     }
 
     [Fact]

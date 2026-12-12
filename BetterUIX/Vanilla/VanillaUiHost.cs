@@ -409,6 +409,15 @@ internal sealed class VanillaUiHost : IDisposable
             host.TryPatchMany(CinematicChatFadePatch.Name, (h, log) => CinematicChatFadePatch.Apply(h, log, api, chatFade));
         }
 
+        if (config.CinematicTitleCards)
+        {
+            // Cinematic mode, title cards (FEAT-0078): the welcome and the temporal storm messages as large fading title text (observing
+            // prefix on ClientEventManager.TriggerNewServerChatLine only; every line still reaches the chat unchanged; the overlay is a
+            // focus-less HUD dialog).
+            bool welcomeText = config.CinematicWelcomeText;
+            host.TryPatchMany(CinematicTitleCardPatch.Name, (h, log) => CinematicTitleCardPatch.Apply(h, log, api, welcomeText));
+        }
+
         // Workarounds for other mods' bugs: each patched only while the offending mod is loaded (ModCompat rules).
         if (config.FixGourmandSummaryAlignment && ModCompat.IsActive(GourmandSummaryAlignmentPatch.GourmandModId))
         {
@@ -558,6 +567,7 @@ internal sealed class VanillaUiHost : IDisposable
         NutritionBarPatch.Reset();
         CinematicHudFadePatch.Reset();
         CinematicChatFadePatch.Reset();
+        CinematicTitleCardPatch.Reset();
         SettingsWindowPatch.Reset();
         PauseMenuPatch.Reset();
         TextDialogPatch.Reset();

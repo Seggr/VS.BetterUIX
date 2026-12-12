@@ -817,6 +817,45 @@ function hudBossBar(theme) {
     + '</div>';
 }
 
+/** Title card demo frame (unscaled px, 16:9; smaller than a real viewport, so the block sits a little tighter than in game). */
+const HUD_TITLE_CARD = { w: 720, h: 405, title: 'The Resonance Archives', subtitle: 'a library of lost voices' };
+
+/** Alegreya Sans line box of a single-line Cairo text texture: font extents ~1.47 x the size (UixFonts.Create comment). */
+const titleCardLineHeight = (size) => Math.ceil(size * 1.47);
+
+/**
+ * CinematicTitleCards (FEAT-0078): the showcase sample card (title + subtitle; the welcome card is title-only, "Survive and then
+ * Prosper, <name>", and the chat keeps the welcome line) over a bright mock scene. Scrim (titlecard.scrim, two gradient halves), title
+ * (titlecard.title, heading face at 2xl x titleSizeFactor, drop shadow), rule (titlecard.rule, fading to both ends), subtitle
+ * (titlecard.subtitle, medium face at lg). Positions from I.titleCardGeometry; the timeline (fade in + rise, hold, fade out, gap) runs in
+ * the HUD loop (data-title-card); click to replay. Motion off snaps the fades and drops the rise, the hold stays.
+ */
+function hudTitleCard(theme) {
+  const v = themeToCssVars(theme);
+  const T = HUD_TITLE_CARD;
+  const p = I.titleCardPaint(theme);
+  const titleFont = `${v['--uix-weight-heading']} ${p.titleSize}px ${v['--uix-font-heading']}`;
+  const subtitleSize = Number.parseFloat(v['--uix-text-lg']) || 20;
+  const titleWidth = Math.ceil(measure(T.title, titleFont));
+  const titleHeight = titleCardLineHeight(p.titleSize);
+  const subtitleHeight = titleCardLineHeight(subtitleSize);
+  const g = I.titleCardGeometry(T.w, T.h, titleWidth, titleHeight, subtitleHeight, 1, 0);
+  const S = I.TITLE_CARD_CLASSES[4]; // titlecard.scrim
+  const shadow = `0 ${p.shadowOffset}px 0 ${p.shadow}`;
+  const clear = 'transparent';
+  return `<div class="uix-iface-hud-lane uix-iface-hud-titlecard" data-title-card style="width:${T.w}px;height:${T.h}px">`
+    + `<i class="uix-iface-hud-titlecard__scene"></i>`
+    + `<div class="uix-iface-hud-titlecard__card">`
+    + `<i data-uix-style="${S}" style="${px(g.scrimTop)};background:linear-gradient(180deg, ${clear}, ${p.scrim})"></i>`
+    + `<i data-uix-style="${S}" style="${px(g.scrimBottom)};background:linear-gradient(180deg, ${p.scrim}, ${clear})"></i>`
+    + `<div class="uix-iface-hud-titlecard__rise">`
+    + `<p class="uix-iface-hud-titlecard__title" data-uix-style="${I.TITLE_CARD_CLASSES[0]}" style="left:0;right:0;top:${g.titleTop}px;line-height:${titleHeight}px;font-size:${p.titleSize}px;color:${p.title};text-shadow:${shadow}">${esc(T.title)}</p>`
+    + `<i data-uix-style="${I.TITLE_CARD_CLASSES[3]}" style="${px(g.ruleLeft)};background:linear-gradient(90deg, ${clear}, ${p.rule})"></i>`
+    + `<i data-uix-style="${I.TITLE_CARD_CLASSES[3]}" style="${px(g.ruleRight)};background:linear-gradient(90deg, ${p.rule}, ${clear})"></i>`
+    + `<p class="uix-iface-hud-titlecard__subtitle" data-uix-style="${I.TITLE_CARD_CLASSES[2]}" style="left:0;right:0;top:${g.subtitleTop}px;line-height:${subtitleHeight}px;color:${p.subtitle};text-shadow:${shadow}">${esc(T.subtitle)}</p>`
+    + '</div></div></div>';
+}
+
 function hudElements(theme) {
   const bars = HUD_BARS.map(([caption, tone, value, max, interval, opts]) => item(caption, hudStatbar(theme, caption, tone, value, max, interval, opts))).join('');
   const panel = (w, h, kind) => `<div class="uix-iface-hud-host" style="width:${w}px;height:${h}px"><div class="uix-iface-hud-panel" style="left:0;top:0;width:${w}px;height:${h}px;background:${I.hudPanelFill(theme, kind)};border-color:${I.hudPanelBorder(theme)}"></div></div>`;
@@ -831,6 +870,7 @@ function hudElements(theme) {
     + item('GuiElementItemstackInfo (item tooltip, itemtooltip.card)', hudTooltip(theme))
     + item('In-game error (ReplaceIngameError; click to replay)', hudErrorLane(theme))
     + item('Discovery banner (ReplaceIngameDiscovery)', hudDiscovery(theme))
+    + item('Title card (CinematicTitleCards; click to replay)', hudTitleCard(theme))
     + '</div>';
 }
 
@@ -2493,7 +2533,7 @@ export default {
       + section('Hotbar (UixHotbarStyles / UixHotbarLayout)', `Themed panel, offhand, skill-item gap, 10 slots, slot ${HOTBAR_ACTIVE + 1} active (backpack slots omitted); ${SLOT_GRID.pitch}px pitch.`, hotbar())
       + section('Restyled vanilla elements (global restyle, tier B)', `In game these are REAL vanilla elements (AddShadedDialogBG / AddDialogBG, AddInset, AddVerticalScrollbar, AddCompactVerticalScrollbar, AddSwitch, AddButton / AddSmallButton, AddSlider, AddDropDown, AddToggleButton / AddIconButton, AddTextInput / AddNumberInput / AddTextArea, AddItemSlotGrid) drawn by the RestyleX switches of betteruix-vanilla.json in every unconverted vanilla or mod window; a switch set to false shows vanilla's look. Shaded BG: stroke 5, alpha 0.75. Scrollbars: drag or hover the thumb (it widens; compact ${I.LEGACY_SCROLLBAR.compactThumbWidth} → ${I.LEGACY_SCROLLBAR.compactThumbHoverWidth}px). Switches: off, on, disabled off, disabled on (click to toggle), in vanilla's ${VANILLA_SWITCH.size}px square. Text buttons (RestyleTextButtons): AddButton, AddSmallButton, SetActive(true) and disabled in the button.secondary look over vanilla's bounds, font and text placement; text-only buttons (EnumButtonStyle.None) stay vanilla. Sliders (RestyleSliders): the G13 look (slider.track, slider.fill, slider, slider.value, slider.alarm) over vanilla's mouse range. Dropdowns, toggle / icon buttons and text / number inputs take the UixDropDown, UixToggleButton and UixNumberEditor looks (dropdown, toggle, toggle.on, input, input.stepper; TODO-0208). Slots: plain, mining bag, sturdy mining bag, quiver and gear colours mixed ${SLOT_STYLE.backgroundTintAmount * 100}% into the themed well.`,
         legacyElements(theme))
-      + section('HUD (batch 2: global restyle + HUD replacements)', `In game these are REAL vanilla HUD elements drawn through RestyleStatbars / RestyleGameOverlays / RestyleKeyHints / RestyleItemTooltips (UixStatbar is the themed bar for converted windows), and the in-game error / discovery HUDs replaced by ReplaceIngameError / ReplaceIngameDiscovery. Bars keep vanilla bounds: ticks every line interval (max ${I.HUD_STATBAR.maxTicks}), the health bar flashes every ${HUD_REARM_MS / 1000} s with a previous-value ghost, oxygen shows a future value, satiety fills right to left (with the stacked nutrition strip flush under it: ShowNutritionBar, one nutrition.* class per food category), the blue bar keeps a mod's own colour (hover for the value). Key chips keep vanilla's exact advance; help lines get a pill. The error toast hides after ${I.INGAME_ERROR.visibleMs / 1000} s (vanilla) and fades over the last ${I.INGAME_ERROR.fadeMs} ms; the discovery text box is re-centred (fixed x ${I.discoveryCenteredX()}).`,
+      + section('HUD (batch 2: global restyle + HUD replacements)', `In game these are REAL vanilla HUD elements drawn through RestyleStatbars / RestyleGameOverlays / RestyleKeyHints / RestyleItemTooltips (UixStatbar is the themed bar for converted windows), and the in-game error / discovery HUDs replaced by ReplaceIngameError / ReplaceIngameDiscovery. Bars keep vanilla bounds: ticks every line interval (max ${I.HUD_STATBAR.maxTicks}), the health bar flashes every ${HUD_REARM_MS / 1000} s with a previous-value ghost, oxygen shows a future value, satiety fills right to left (with the stacked nutrition strip flush under it: ShowNutritionBar, one nutrition.* class per food category), the blue bar keeps a mod's own colour (hover for the value). Key chips keep vanilla's exact advance; help lines get a pill. The error toast hides after ${I.INGAME_ERROR.visibleMs / 1000} s (vanilla) and fades over the last ${I.INGAME_ERROR.fadeMs} ms; the discovery text box is re-centred (fixed x ${I.discoveryCenteredX()}). Title cards (CinematicTitleCards, FEAT-0078: the welcome and temporal storm messages) fade in over ${I.TITLE_CARD_TIMING.defaultFadeInSeconds} s rising ${I.TITLE_CARD_TIMING.defaultRiseUnits} px, hold ${I.TITLE_CARD_TIMING.defaultHoldSeconds} s and fade out over ${I.TITLE_CARD_TIMING.defaultFadeOutSeconds} s (queued cards follow after ${I.TITLE_CARD_TIMING.defaultGapSeconds} s); the block is centred at ${Math.round(I.TITLE_CARD_LAYOUT.centerYFraction * 100)} % of the frame height over a soft full-width scrim.`,
         hudElements(theme))
       + section('Main menu welcome screen (UixMainMenuScreenLayout / UixCreditsRoll / UixMainMenuStyles)', `FEAT-0057, only with BetterMods installed and enabled (ReplaceMainMenu = false keeps vanilla). Vanilla GuiElements and Cairo only. Vanilla's brown sidebar panel is gone: the left column (vanilla's ${MM_SIDEBAR} px sidebar width, ${I.MAIN_MENU_SCREEN.padding} px padding) holds only the floating ornate buttons (button.ornate.adventure, Md, ${I.MAIN_MENU_SCREEN.buttonGap} px apart, vertically centred in the window at every size; a click on a button reaches it even inside vanilla's invisible ${I.MAIN_MENU_SCREEN.homeClickBottom} px home-click zone). A ${I.MAIN_MENU_SCREEN.barHeight} px bar (mainmenu.bar) runs edge to edge along the bottom: vanilla's account text inline on the left (mainmenu.footer), vanilla's quote in the middle (home screen only) and the version on the right. Home screen: the transparent logo fills the whole window behind everything (uniform scale, centred, never cropped; static, no motion), vanilla's greeting box sits over it, centred between the window centre and the credits column, ${I.MAIN_MENU_SCREEN.greetingBarGap} px above the bar, with a close button (mainmenu.greeting.close: hides it until the message text changes), translucent (mainmenu.greeting: the theme surface at ${Math.round(I.MAIN_MENU_STYLE.greetingFillAlpha * 100)} %; hidden when it is wider than that space, e.g. 1920 x 1080 at GUI scale 2), and the credits scroll up at ${I.CREDITS_ROLL.scrollSpeed} px/s in a column on the right from the window top down to the bar. <b>Movie credits (FEAT-0057 c6; C# UixCreditsMovieLayout, key ShowMovieCredits, off = the plain list of the game's names):</b> the curated data file the mod ships (BetterUIX/assets/betteruix/config/mainmenu-credits.json, every name of the game's credits screen; missing or invalid in game: the game's own credits in this look; check: node playground/dev/credits-check.mjs) in a ${I.MAIN_MENU_SCREEN.creditsWidth} px column (a ${I.MAIN_MENU_SCREEN.creditsNarrowWidth} px column with each role stacked over its centred names when the wide one would reach the buttons, e.g. 1280 x 720 at GUI scale 2; the review button forces it): title card (mainmenu.credits.title / .subtitle), department headings (mainmenu.credits.heading), rows with the role right-aligned left of a ${CREDITS_MOVIE.gutter} px centred gutter (mainmenu.credits.role) and the name left-aligned right of it (mainmenu.credits.name; names sharing a role stack under it), name-only sections centred, a sub-heading per translator language (mainmenu.credits.subheading), and a linear fade band ${CREDITS_MOVIE.fadeBandRows} name rows tall at both edges, from 100 % to ${Math.round(CREDITS_MOVIE.fadeEdgeAlpha * 100)} % at the edge (CREDITS_MOVIE.fadeBandRows; tune it, scrub the roll or pause it with the controls above the mock). Other screens (Worlds, Settings, Mods; user decision 2026-12-08, key ShowHomeLayerBehindScreens, reverses the earlier "no logo, no credits"): the logo and the scrolling credits keep drawing behind the screen, dimmed by mainmenu.home.scrim (the theme overlay at ${Math.round(I.MAIN_MENU_STYLE.homeScrimAlpha * 100)} %), so its window reads as drawn on top of the home screen (in game a plain draw: no hover, no clicks); the greeting box and the quote stay home-only. Going home (a window's close button, Escape) switches back to the home screen like vanilla's logo click instead of rebuilding the menu (key QuickReturnHome: the background, the sidebar and the Worlds / Settings / Mods state stay); a language, font, mod or mod-profile change still rebuilds it. Worlds opens vanilla's Singleplayer screen with a tab strip (mainmenu.worldtabs panel, mainmenu.worldtab / .active underline tabs) that switches to Multiplayer. Pick a button, credit line, the greeting, the bar, the account text or a tab with the Style exporter.`,
         mainMenuScreens(theme))
@@ -2726,6 +2766,15 @@ export default {
       toast.classList.add('is-shaking');
       report('In-game error replayed');
     });
+    // Title card (CinematicTitleCards): the one-card timeline (I.titleCardTimeline), looping, restarted on click; motion off snaps.
+    const titleCard = root.querySelector('[data-title-card]');
+    const titleCardBody = titleCard?.querySelector('.uix-iface-hud-titlecard__card');
+    const titleCardRise = titleCard?.querySelector('.uix-iface-hud-titlecard__rise');
+    let titleCardStart = performance.now();
+    titleCard?.addEventListener('click', () => {
+      titleCardStart = performance.now();
+      report('Title card replayed');
+    });
     let lastArm = performance.now();
     let lastFrame = performance.now();
     const hudTick = (now) => {
@@ -2746,6 +2795,12 @@ export default {
         // Replays every 6 s so the fade is visible without clicking.
         if (now - errorStart > I.INGAME_ERROR.visibleMs + 1000) errorStart = now;
         toast.style.opacity = I.ingameErrorAlpha(now - errorStart).toFixed(3);
+      }
+      if (titleCardBody && titleCardRise) {
+        const t = ((now - titleCardStart) / 1000) % I.titleCardCycleSeconds();
+        const f = I.titleCardTimeline(t, document.body.dataset.motion !== 'off');
+        titleCardBody.style.opacity = f.alpha.toFixed(3);
+        titleCardRise.style.translate = `0 ${roundHalfUp(f.rise)}px`;
       }
     };
 

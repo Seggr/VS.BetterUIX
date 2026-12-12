@@ -59,7 +59,7 @@ public sealed partial class InterfacesView
         y = t.Header(composer, "HUD (batch 2: global restyle + HUD replacements)", 0, y, width);
         y = t.Hint(composer, "REAL vanilla HUD elements drawn through RestyleStatbars / RestyleGameOverlays / RestyleKeyHints / RestyleItemTooltips / RestyleTutorialHud (tutorial step text, 10 px off the right edge in game); UixStatbar is the themed bar for converted windows. Health flashes every 4 s after a hit (previous-value ghost), oxygen shows a future value, satiety fills right to left, the blue bar keeps a mod's own colour. Hover a bar for its value.", 0, y, width);
         y = t.Hint(composer, "The boss bar shows HudBosshealthBars' name label in the RestyleBossBarLabel font (style class bossbar.label: theme medium face, outline) above a real boss stat bar.", 0, y, width);
-        y = t.Hint(composer, "The two buttons raise the real in-game error (ReplaceIngameError: danger toast, hides after 5 s) and discovery banner (ReplaceIngameDiscovery) HUDs at their in-game place.", 0, y, width)
+        y = t.Hint(composer, "The buttons raise the real in-game error (ReplaceIngameError: danger toast, hides after 5 s), discovery banner (ReplaceIngameDiscovery) and cinematic title cards (CinematicTitleCards: titlecard.* classes; a sample card, then a storm card queued behind it) at their in-game place.", 0, y, width)
             + ShowcaseText.HeaderGap;
         var row = new Flow(composer, t, width, y);
 
@@ -155,7 +155,7 @@ public sealed partial class InterfacesView
         }
 
         // The real error / discovery HUDs.
-        (x, by) = row.Place("HUD replacements", 200, 76);
+        (x, by) = row.Place("HUD replacements", 200, 118);
         composer.AddUixButton("Trigger in-game error", () =>
         {
             capi.TriggerIngameError(context, "showcase", L("ingameerror-noprivilege-buildbreak-tobias", "I cannot build or destroy here. It belongs to Tobias."));
@@ -171,6 +171,17 @@ public sealed partial class InterfacesView
             context.ReportClick("Discovery raised");
             return true;
         }, ElementBounds.Fixed(x, by + 42, 200, 34), UixButtonVariant.Secondary);
+        // The real cinematic title card overlay (CinematicTitleCards): a sample card, then a storm card behind it (they queue).
+        composer.AddUixButton("Trigger title cards", () =>
+        {
+            bool shown = CinematicTitleCardPatch.Show(new UixTitleCard(
+                L("betteruix:titlecard-showcase-title", "The Resonance Archives"),
+                L("betteruix:titlecard-showcase-subtitle", "a library of lost voices")));
+            CinematicTitleCardPatch.Show(new UixTitleCard(
+                L("game:A heavy temporal storm is approaching", "A heavy temporal storm is approaching"), null, UixTitleCardKind.Storm));
+            context.ReportClick(shown || CinematicTitleCardPatch.IsActive ? "Title cards queued" : "Title cards are off (CinematicTitleCards)");
+            return true;
+        }, ElementBounds.Fixed(x, by + 84, 200, 34), UixButtonVariant.Secondary);
 
         // Values (needs calculated bounds) and the periodic flash: after the bars, at the health bar's place so it renders with it.
         composer.AddInteractiveElement(new ShowcaseHudFeeder(capi, composer, healthBounds.FlatCopy(), bars, tooltipSlot));

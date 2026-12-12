@@ -503,6 +503,23 @@ public sealed record UixVanillaUiConfig
     /// </summary>
     public bool CinematicChatFade { get; init; } = true;
 
+    /// <summary>
+    /// Cinematic mode, title cards (FEAT-0078, <see cref="UixTitleCardQueue"/>): the join welcome message and the temporal storm messages
+    /// (approaching, imminent, waning, the first-storm countdown on a new world, and a storm-has-begun card from the storm state) show as
+    /// large title text in the upper third of the screen that fades in, holds and fades out; several queue one after another. The cards
+    /// are shown in addition: every chat line, the welcome and the storm lines included, stays in the chat as the server sent it. Never
+    /// takes input or focus. False: chat lines only.
+    /// </summary>
+    public bool CinematicTitleCards { get; init; } = true;
+
+    /// <summary>
+    /// With <see cref="CinematicTitleCards"/>: the vanilla default welcome message (lang <c>survive-and-star-trek</c>) shows as the BetterUIX
+    /// welcome card (lang <c>betteruix:titlecard-welcome</c>, "Survive and then Prosper, {0}" with the player name, no subtitle); a custom
+    /// server welcome is always shown as-is. False: the default welcome card shows vanilla's text. The chat line is never changed. No effect
+    /// without title cards.
+    /// </summary>
+    public bool CinematicWelcomeText { get; init; } = true;
+
     /// <summary>The cinematic HUD fade tunables from this config (sanitized).</summary>
     public UixCinematicHudSettings CinematicHudSettings() => new UixCinematicHudSettings
     {
@@ -736,6 +753,8 @@ public sealed record UixVanillaUiConfig
             && CinematicHudHealthCritical.Equals(other.CinematicHudHealthCritical)
             && CinematicHudSatietyCritical.Equals(other.CinematicHudSatietyCritical)
             && CinematicChatFade == other.CinematicChatFade
+            && CinematicTitleCards == other.CinematicTitleCards
+            && CinematicWelcomeText == other.CinematicWelcomeText
             && AnimatedMainMenuBackground == other.AnimatedMainMenuBackground
             && MainMenuBackgroundMotion == other.MainMenuBackgroundMotion
             && MainMenuBackgroundParticles == other.MainMenuBackgroundParticles
@@ -828,6 +847,8 @@ public sealed record UixVanillaUiConfig
         hash.Add(CinematicHudHealthCritical);
         hash.Add(CinematicHudSatietyCritical);
         hash.Add(CinematicChatFade);
+        hash.Add(CinematicTitleCards);
+        hash.Add(CinematicWelcomeText);
         hash.Add(AnimatedMainMenuBackground);
         hash.Add(MainMenuBackgroundMotion);
         hash.Add(MainMenuBackgroundParticles);
@@ -1080,6 +1101,8 @@ public static class UixVanillaUiConfigJson
     public const string CinematicHudHealthCriticalKey = nameof(UixVanillaUiConfig.CinematicHudHealthCritical);
     public const string CinematicHudSatietyCriticalKey = nameof(UixVanillaUiConfig.CinematicHudSatietyCritical);
     public const string CinematicChatFadeKey = nameof(UixVanillaUiConfig.CinematicChatFade);
+    public const string CinematicTitleCardsKey = nameof(UixVanillaUiConfig.CinematicTitleCards);
+    public const string CinematicWelcomeTextKey = nameof(UixVanillaUiConfig.CinematicWelcomeText);
 
     /// <summary>
     /// Retired setting (cinematic HUD fade preview, dropped 2026-12-12): the temporal gear no longer fades, so stability no longer holds the
@@ -1182,13 +1205,15 @@ public static class UixVanillaUiConfigJson
 
     /// <summary>
     /// The cinematic mode settings, in file order after <see cref="ModWorkaroundKeys"/> and before <see cref="HotbarIncompatibleModsKey"/>:
-    /// the switches <see cref="CinematicHudFadeKey"/> and <see cref="CinematicChatFadeKey"/>, then the HUD fade's numeric tunables (idle
-    /// seconds, critical fractions; out-of-range numbers are clamped with a warning, non-numbers keep the default with a warning). A missing
-    /// one sets <see cref="UixVanillaUiConfigResult.MissingCinematicKeys"/> only.
+    /// the switches <see cref="CinematicHudFadeKey"/>, <see cref="CinematicChatFadeKey"/>, <see cref="CinematicTitleCardsKey"/> and
+    /// <see cref="CinematicWelcomeTextKey"/>, then the HUD fade's numeric tunables (idle seconds, critical fractions; out-of-range numbers are
+    /// clamped with a warning, non-numbers keep the default with a warning). A missing one sets
+    /// <see cref="UixVanillaUiConfigResult.MissingCinematicKeys"/> only.
     /// </summary>
     public static IReadOnlyList<string> CinematicKeys { get; } = new[]
     {
-        CinematicHudFadeKey, CinematicChatFadeKey, CinematicHudIdleSecondsKey, CinematicHudHealthCriticalKey, CinematicHudSatietyCriticalKey,
+        CinematicHudFadeKey, CinematicChatFadeKey, CinematicTitleCardsKey, CinematicWelcomeTextKey, CinematicHudIdleSecondsKey,
+        CinematicHudHealthCriticalKey, CinematicHudSatietyCriticalKey,
     };
 
     /// <summary>
@@ -1742,6 +1767,8 @@ public static class UixVanillaUiConfigJson
                 BridgeHydrateOrDiedrateStats = ReadModWorkaround(BridgeHydrateOrDiedrateStatsKey, defaults.BridgeHydrateOrDiedrateStats),
                 CinematicHudFade = ReadCinematic(CinematicHudFadeKey, defaults.CinematicHudFade),
                 CinematicChatFade = ReadCinematic(CinematicChatFadeKey, defaults.CinematicChatFade),
+                CinematicTitleCards = ReadCinematic(CinematicTitleCardsKey, defaults.CinematicTitleCards),
+                CinematicWelcomeText = ReadCinematic(CinematicWelcomeTextKey, defaults.CinematicWelcomeText),
                 CinematicHudIdleSeconds = ReadCinematicNumber(CinematicHudIdleSecondsKey, defaults.CinematicHudIdleSeconds,
                     UixCinematicHudSettings.MinIdleDelaySeconds, UixCinematicHudSettings.MaxIdleDelaySeconds),
                 CinematicHudHealthCritical = ReadCinematicNumber(CinematicHudHealthCriticalKey, defaults.CinematicHudHealthCritical, 0f, 1f),
@@ -1937,6 +1964,8 @@ public static class UixVanillaUiConfigJson
             [BridgeHydrateOrDiedrateStatsKey] = config.BridgeHydrateOrDiedrateStats,
             [CinematicHudFadeKey] = config.CinematicHudFade,
             [CinematicChatFadeKey] = config.CinematicChatFade,
+            [CinematicTitleCardsKey] = config.CinematicTitleCards,
+            [CinematicWelcomeTextKey] = config.CinematicWelcomeText,
             [CinematicHudIdleSecondsKey] = SanitizeNumber(config.CinematicHudIdleSeconds, UixCinematicHudSettings.DefaultIdleDelaySeconds,
                 UixCinematicHudSettings.MinIdleDelaySeconds, UixCinematicHudSettings.MaxIdleDelaySeconds),
             [CinematicHudHealthCriticalKey] = SanitizeNumber(config.CinematicHudHealthCritical,
