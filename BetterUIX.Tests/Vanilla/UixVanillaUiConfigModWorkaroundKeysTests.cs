@@ -8,24 +8,31 @@ using Xunit;
 namespace BetterUIX.Tests.Vanilla;
 
 /// <summary>
-/// The other-mod workaround switch group (<see cref="UixVanillaUiConfigJson.ModWorkaroundKeys"/>: <c>FixGourmandSummaryAlignment</c>,
-/// serialized right after <c>AllowModToasts</c>) with its own <see cref="UixVanillaUiConfigResult.MissingModWorkaroundKeys"/> rewrite flag.
+/// The other-mod compatibility switch group (<see cref="UixVanillaUiConfigJson.ModWorkaroundKeys"/>: <c>FixGourmandSummaryAlignment</c>
+/// then <c>BridgeHydrateOrDiedrateStats</c>, serialized right after <c>AllowModToasts</c>) with its own
+/// <see cref="UixVanillaUiConfigResult.MissingModWorkaroundKeys"/> rewrite flag.
 /// </summary>
 public class UixVanillaUiConfigModWorkaroundKeysTests
 {
     private const string Key = "FixGourmandSummaryAlignment";
+    private const string HodKey = "BridgeHydrateOrDiedrateStats";
 
-    private static readonly Regex KeyLine = new($"^\\s*\"{Key}\"\\s*:\\s*(true|false)\\s*,?\\s*\\r?$", RegexOptions.Multiline);
+    private static Regex KeyLineOf(string key) =>
+        new($"^\\s*\"{key}\"\\s*:\\s*(true|false)\\s*,?\\s*\\r?$", RegexOptions.Multiline);
 
     /// <summary>The complete default document with the workaround key set to <paramref name="raw"/>, or removed when null.</summary>
-    private static string CompleteJson(string? raw)
+    private static string CompleteJson(string? raw) => CompleteJson(Key, raw);
+
+    /// <summary>The complete default document with <paramref name="key"/> set to <paramref name="raw"/>, or removed when null.</summary>
+    private static string CompleteJson(string key, string? raw)
     {
+        Regex keyLine = KeyLineOf(key);
         string text = UixVanillaUiConfigJson.Serialize(UixVanillaUiConfig.Default);
-        Assert.Single(KeyLine.Matches(text));
+        Assert.Single(keyLine.Matches(text));
         string replaced = raw is null
-            ? KeyLine.Replace(text, "")
-            : KeyLine.Replace(text, $"  \"{Key}\": {raw},");
-        Assert.Equal(raw is not null, replaced.Contains($"\"{Key}\"", StringComparison.Ordinal));
+            ? keyLine.Replace(text, "")
+            : keyLine.Replace(text, $"  \"{key}\": {raw},");
+        Assert.Equal(raw is not null, replaced.Contains($"\"{key}\"", StringComparison.Ordinal));
         return replaced;
     }
 
@@ -51,7 +58,7 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
     public void Key_NameAndGroup()
     {
         Assert.Equal(Key, UixVanillaUiConfigJson.FixGourmandSummaryAlignmentKey);
-        Assert.Equal(new[] { Key }, UixVanillaUiConfigJson.ModWorkaroundKeys);
+        Assert.Equal(new[] { Key, HodKey }, UixVanillaUiConfigJson.ModWorkaroundKeys);
         Assert.DoesNotContain(Key, UixVanillaUiConfigJson.Keys);
         Assert.DoesNotContain(Key, UixVanillaUiConfigJson.RestyleKeys);
         Assert.DoesNotContain(Key, UixVanillaUiConfigJson.HudKeys);
@@ -148,7 +155,7 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
     {
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse("""{ "fixgourmandsummaryalignment": false }""");
         Assert.Equal(new UixVanillaUiConfig { FixGourmandSummaryAlignment = false }, r.Config);
-        Assert.False(r.MissingModWorkaroundKeys);
+        Assert.True(r.MissingModWorkaroundKeys); // the group's other key (BridgeHydrateOrDiedrateStats) is missing
         Assert.True(r.NeedsRewrite);
         Assert.Empty(r.Warnings);
     }
@@ -177,11 +184,12 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
         int mods = text.IndexOf($"\"{UixVanillaUiConfigJson.HotbarIncompatibleModsKey}\"", StringComparison.Ordinal);
         Assert.True(toasts >= 0 && toasts < at, text);
         Assert.True(mods > at, text);
-        // Nothing in between: the next line after AllowModToasts is the workaround key.
+        // Nothing in between: the lines after AllowModToasts are the group's keys in order, then the mod list.
         string[] lines = text.Split('\n').Select(l => l.Trim()).ToArray();
         int toastsLine = Array.FindIndex(lines, l => l.StartsWith($"\"{UixVanillaUiConfigJson.AllowModToastsKey}\"", StringComparison.Ordinal));
         Assert.StartsWith($"\"{Key}\"", lines[toastsLine + 1]);
-        Assert.StartsWith($"\"{UixVanillaUiConfigJson.HotbarIncompatibleModsKey}\"", lines[toastsLine + 2]);
+        Assert.StartsWith($"\"{HodKey}\"", lines[toastsLine + 2]);
+        Assert.StartsWith($"\"{UixVanillaUiConfigJson.HotbarIncompatibleModsKey}\"", lines[toastsLine + 3]);
     }
 
     public static IEnumerable<object[]> RoundTripConfigs() => new[]
@@ -210,6 +218,203 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
         Assert.True(partial.MissingModWorkaroundKeys);
         string rewritten = UixVanillaUiConfigJson.Serialize(partial.Config);
         Assert.Contains($"\"{Key}\": true", rewritten);
+        UixVanillaUiConfigResult again = UixVanillaUiConfigJson.Parse(rewritten);
+        Assert.Equal(partial.Config, again.Config);
+        Assert.False(again.MissingModWorkaroundKeys);
+    }
+
+    // ---------- BridgeHydrateOrDiedrateStats (compat bridge, same group) ----------
+
+    [Fact]
+    public void Hod_Default_True()
+    {
+        Assert.True(UixVanillaUiConfig.Default.BridgeHydrateOrDiedrateStats);
+        Assert.True(new UixVanillaUiConfig().BridgeHydrateOrDiedrateStats);
+    }
+
+    [Fact]
+    public void Hod_Key_NameAndGroup()
+    {
+        Assert.Equal(HodKey, UixVanillaUiConfigJson.BridgeHydrateOrDiedrateStatsKey);
+        Assert.Equal(1, UixVanillaUiConfigJson.ModWorkaroundKeys.Count(k => k == HodKey));
+        Assert.Equal(HodKey, UixVanillaUiConfigJson.ModWorkaroundKeys[UixVanillaUiConfigJson.ModWorkaroundKeys.Count - 1]);
+        Assert.DoesNotContain(HodKey, UixVanillaUiConfigJson.Keys);
+        Assert.DoesNotContain(HodKey, UixVanillaUiConfigJson.RestyleKeys);
+        Assert.DoesNotContain(HodKey, UixVanillaUiConfigJson.HudKeys);
+        Assert.DoesNotContain(HodKey, UixVanillaUiConfigJson.ModApiKeys);
+        Assert.DoesNotContain(HodKey, UixVanillaUiConfigJson.MainMenuBackgroundKeys);
+    }
+
+    [Theory]
+    [InlineData("BridgeHydrateOrDiedrateStats")]
+    [InlineData("bridgehydrateordiedratestats")]
+    [InlineData("BRIDGEHYDRATEORDIEDRATESTATS")]
+    public void Hod_IsKnownKey_CaseInsensitive(string key)
+    {
+        Assert.True(UixVanillaUiConfigJson.IsKnownKey(key));
+    }
+
+    [Theory]
+    [InlineData("BridgeHydrateOrDiedrateStat")]
+    [InlineData("BridgeHydrateOrDiedrate")]
+    [InlineData(" BridgeHydrateOrDiedrateStats")]
+    public void Hod_IsKnownKey_NearMiss_False(string key)
+    {
+        Assert.False(UixVanillaUiConfigJson.IsKnownKey(key));
+    }
+
+    [Fact]
+    public void Hod_EqualityAndHash_IncludeTheSwitch()
+    {
+        var off = UixVanillaUiConfig.Default with { BridgeHydrateOrDiedrateStats = false };
+        var offAgain = new UixVanillaUiConfig { BridgeHydrateOrDiedrateStats = false };
+        Assert.NotEqual(UixVanillaUiConfig.Default, off);
+        Assert.NotEqual(UixVanillaUiConfig.Default.GetHashCode(), off.GetHashCode());
+        Assert.Equal(off, offAgain);
+        Assert.Equal(off.GetHashCode(), offAgain.GetHashCode());
+        Assert.Equal(UixVanillaUiConfig.Default, off with { BridgeHydrateOrDiedrateStats = true });
+        // Independent of the Gourmand switch.
+        Assert.NotEqual(off, UixVanillaUiConfig.Default with { FixGourmandSummaryAlignment = false });
+    }
+
+    [Theory]
+    [InlineData("true", true)]
+    [InlineData("false", false)]
+    public void Hod_Parse_Complete_NoFlags(string raw, bool expected)
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson(HodKey, raw));
+        Assert.Equal(expected, r.Config.BridgeHydrateOrDiedrateStats);
+        Assert.Equal(UixVanillaUiConfig.Default with { BridgeHydrateOrDiedrateStats = expected }, r.Config);
+        Assert.True(r.Config.FixGourmandSummaryAlignment);
+        Assert.False(r.MissingModWorkaroundKeys);
+        AssertNoOtherFlag(r);
+        Assert.Empty(r.Warnings);
+        Assert.Empty(r.Errors);
+    }
+
+    [Fact]
+    public void Hod_Parse_Missing_SetsOnlyMissingModWorkaroundKeys_DefaultsOn()
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson(HodKey, null));
+        Assert.True(r.Config.BridgeHydrateOrDiedrateStats);
+        Assert.Equal(UixVanillaUiConfig.Default, r.Config);
+        Assert.True(r.MissingModWorkaroundKeys);
+        AssertNoOtherFlag(r);
+        Assert.Empty(r.Warnings);
+        Assert.Empty(r.Errors);
+    }
+
+    [Fact]
+    public void Hod_Parse_MissingWhileGourmandOff_KeepsGourmand_DefaultsBridgeOn()
+    {
+        string json = KeyLineOf(HodKey).Replace(CompleteJson("false"), "");
+        Assert.DoesNotContain(HodKey, json);
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
+        Assert.False(r.Config.FixGourmandSummaryAlignment);
+        Assert.True(r.Config.BridgeHydrateOrDiedrateStats);
+        Assert.True(r.MissingModWorkaroundKeys);
+    }
+
+    [Fact]
+    public void Hod_Parse_EmptyObject_DefaultsOn()
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse("{}");
+        Assert.True(r.MissingModWorkaroundKeys);
+        Assert.True(r.Config.BridgeHydrateOrDiedrateStats);
+    }
+
+    [Fact]
+    public void Hod_Parse_OnlyTheKey_CaseInsensitive_ReadsIt()
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse("""{ "bridgehydrateordiedratestats": false }""");
+        Assert.Equal(new UixVanillaUiConfig { BridgeHydrateOrDiedrateStats = false }, r.Config);
+        Assert.True(r.MissingModWorkaroundKeys); // FixGourmandSummaryAlignment is missing
+        Assert.True(r.NeedsRewrite);
+        Assert.Empty(r.Warnings);
+    }
+
+    [Fact]
+    public void Hod_Parse_BothGroupKeysOnly_GroupNotMissing()
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(
+            """{ "FixGourmandSummaryAlignment": true, "BridgeHydrateOrDiedrateStats": false }""");
+        Assert.False(r.Config.BridgeHydrateOrDiedrateStats);
+        Assert.True(r.Config.FixGourmandSummaryAlignment);
+        Assert.False(r.MissingModWorkaroundKeys);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("1")]
+    [InlineData("null")]
+    [InlineData("\"nope\"")]
+    [InlineData("\"off\"")]
+    [InlineData("{}")]
+    [InlineData("[]")]
+    public void Hod_Parse_InvalidValue_ErrorAndDefaultsOn(string raw)
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson(HodKey, raw));
+        Assert.True(r.Config.BridgeHydrateOrDiedrateStats);
+        Assert.Equal(UixVanillaUiConfig.Default, r.Config);
+        Assert.False(r.MissingModWorkaroundKeys); // present but invalid is not missing
+        Assert.Contains(HodKey, Assert.Single(r.Errors));
+        Assert.Empty(r.Warnings);
+    }
+
+    [Theory]
+    [InlineData("\"false\"", false)]
+    [InlineData("\" TRUE \"", true)]
+    public void Hod_Parse_QuotedBool_LenientWarning_NoError(string raw, bool expected)
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson(HodKey, raw));
+        Assert.Equal(expected, r.Config.BridgeHydrateOrDiedrateStats);
+        Assert.False(r.MissingModWorkaroundKeys);
+        Assert.Empty(r.Errors);
+        Assert.Contains(HodKey, Assert.Single(r.Warnings));
+    }
+
+    [Fact]
+    public void Hod_Serialize_RightAfterGourmand_BeforeModList()
+    {
+        string text = UixVanillaUiConfigJson.Serialize(new UixVanillaUiConfig { BridgeHydrateOrDiedrateStats = false });
+        Assert.Contains($"\"{HodKey}\": false", text);
+        Assert.Contains($"\"{Key}\": true", text);
+        string[] lines = text.Split('\n').Select(l => l.Trim()).ToArray();
+        int gourmandLine = Array.FindIndex(lines, l => l.StartsWith($"\"{Key}\"", StringComparison.Ordinal));
+        Assert.True(gourmandLine >= 0, text);
+        Assert.Equal(1, lines.Count(l => l.StartsWith($"\"{HodKey}\"", StringComparison.Ordinal)));
+        Assert.StartsWith($"\"{HodKey}\": false", lines[gourmandLine + 1]);
+        Assert.StartsWith($"\"{UixVanillaUiConfigJson.HotbarIncompatibleModsKey}\"", lines[gourmandLine + 2]);
+    }
+
+    public static IEnumerable<object[]> HodRoundTripConfigs() => new[]
+    {
+        new object[] { new UixVanillaUiConfig { BridgeHydrateOrDiedrateStats = false } },
+        new object[] { new UixVanillaUiConfig { BridgeHydrateOrDiedrateStats = false, FixGourmandSummaryAlignment = false } },
+        new object[] { new UixVanillaUiConfig { BridgeHydrateOrDiedrateStats = true, FixGourmandSummaryAlignment = false } },
+        new object[] { new UixVanillaUiConfig { BridgeHydrateOrDiedrateStats = false, ReplaceCharacterStatsPanel = false } },
+    };
+
+    [Theory]
+    [MemberData(nameof(HodRoundTripConfigs))]
+    public void Hod_Serialize_RoundTrips(UixVanillaUiConfig config)
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(UixVanillaUiConfigJson.Serialize(config));
+        Assert.Equal(config, r.Config);
+        Assert.Equal(config.BridgeHydrateOrDiedrateStats, r.Config.BridgeHydrateOrDiedrateStats);
+        Assert.False(r.MissingModWorkaroundKeys);
+        AssertNoOtherFlag(r);
+        Assert.Empty(r.Warnings);
+        Assert.Empty(r.Errors);
+    }
+
+    [Fact]
+    public void Hod_Rewrite_FileMissingKey_AddsItAndClearsFlag()
+    {
+        UixVanillaUiConfigResult partial = UixVanillaUiConfigJson.Parse(CompleteJson(HodKey, null));
+        Assert.True(partial.MissingModWorkaroundKeys);
+        string rewritten = UixVanillaUiConfigJson.Serialize(partial.Config);
+        Assert.Contains($"\"{HodKey}\": true", rewritten);
         UixVanillaUiConfigResult again = UixVanillaUiConfigJson.Parse(rewritten);
         Assert.Equal(partial.Config, again.Config);
         Assert.False(again.MissingModWorkaroundKeys);

@@ -60,6 +60,9 @@ internal sealed class VanillaCompat
 
         /// <summary>Extra foreign hooks that are not Harmony patches (event handlers), asked on every evaluation.</summary>
         public readonly List<Func<IEnumerable<UixForeignPatch>>> HookSources = new();
+
+        /// <summary>Foreign hooks BetterUIX reproduces for this feature (compat bridges), asked on every evaluation: never a yield reason.</summary>
+        public readonly List<Func<IEnumerable<UixHonouredHook>>> HonouredSources = new();
         public bool Attempted;
         public bool Patched;
         public string? NoOpReason;
@@ -125,6 +128,32 @@ internal sealed class VanillaCompat
         Feature feature = GetOrAdd(id);
         feature.HookSources.Add(source);
         feature.Decision = null;
+    }
+
+    /// <summary>
+    /// Adds a source of foreign hooks the feature reproduces itself (a compat bridge, e.g. the stats drawer calling HydrateOrDiedrate's
+    /// row builder that its transpiler on <c>ComposeStatsGui</c> would call): asked on every evaluation and passed to
+    /// <see cref="UixCompatClassifier.Decide"/> as honoured hooks, so they are no yield reason. The source must not throw (an evaluation
+    /// failure keeps the feature applied).
+    /// </summary>
+    public void AddHonouredSource(string id, Func<IEnumerable<UixHonouredHook>> source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        Feature feature = GetOrAdd(id);
+        feature.HonouredSources.Add(source);
+        feature.Decision = null;
+    }
+
+    /// <summary>
+    /// Drops <paramref name="id"/>'s cached runtime decision (e.g. a compat bridge failed and its honoured hooks are gone): the next ask, the
+    /// report and the world-join evaluation re-evaluate it. Unknown ids are ignored.
+    /// </summary>
+    public void Invalidate(string id)
+    {
+        if (features.TryGetValue(id, out Feature? feature))
+        {
+            feature.Decision = null;
+        }
     }
 
     /// <summary>Records one apply step of <paramref name="id"/> (the host's TryPatch): any applied step makes the feature patched.</summary>
@@ -222,7 +251,7 @@ internal sealed class VanillaCompat
         UixCompatDecision decision;
         try
         {
-            decision = UixCompatClassifier.Decide(feature.Mode, ForeignPatches(feature), config.CompatIgnoreOwners);
+            decision = UixCompatClassifier.Decide(feature.Mode, ForeignPatches(feature), config.CompatIgnoreOwners, null, Honoured(feature));
         }
         catch (Exception ex)
         {
@@ -271,6 +300,20 @@ internal sealed class VanillaCompat
             foreign.AddRange(source());
         }
         return foreign;
+    }
+
+    private static List<UixHonouredHook>? Honoured(Feature feature)
+    {
+        if (feature.HonouredSources.Count == 0)
+        {
+            return null;
+        }
+        var honoured = new List<UixHonouredHook>();
+        foreach (Func<IEnumerable<UixHonouredHook>> source in feature.HonouredSources)
+        {
+            honoured.AddRange(source());
+        }
+        return honoured;
     }
 
     private static void Collect(List<UixForeignPatch> into, IEnumerable<Patch>? patches, UixPatchKind kind, UixTargetRole role, string target)

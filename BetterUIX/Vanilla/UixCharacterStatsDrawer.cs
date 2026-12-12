@@ -30,7 +30,9 @@ namespace BetterUIX.Vanilla;
 /// see <see cref="UixCharacterStatsDrawer"/>). So vanilla's watched-attribute listeners keep updating it, and another mod's handler on
 /// the dialog's public <c>ComposeExtraGuis</c> event (Gourmand 1.9.7 appends a "gourmandBar" row by reflection over the composer's
 /// static elements, sibling bounds and <c>Compose()</c>) works on the drawer; its elements are adopted into the drawer's look and scroll
-/// range afterwards (<see cref="UixCharacterStatsDrawer.AfterExtraGuis"/>). Such handlers are no yield reason.
+/// range afterwards (<see cref="UixCharacterStatsDrawer.AfterExtraGuis"/>). Such handlers are no yield reason. HydrateOrDiedrate's transpiler
+/// on <c>ComposeStatsGui</c> is reproduced by the drawer (<see cref="HydrateOrDiedrateStatsBridge"/>: its rows on the drawer's columns) and is
+/// no yield reason either while that bridge is active.
 /// <para>
 /// Converted only for the exact vanilla type, when the character window was composed by BetterUIX, and not in yield mode
 /// (<see cref="UixCompatFeatures.ReplaceCharacterStatsPanel"/>, re-evaluated per compose: another mod patching <c>ComposeStatsGui</c>
@@ -52,6 +54,7 @@ internal static class CharacterStatsDrawerPatch
     private static bool applied;
     private static bool failed;
     private static bool loggedFailure;
+    private static bool loggedBridgeFailure;
 
     public static MethodBase? Apply(Harmony harmony, ILogger logger)
     {
@@ -68,6 +71,8 @@ internal static class CharacterStatsDrawerPatch
         // run against it and are adopted (TODO-0370), so they are no yield reason and no hook source is registered for them.
         VanillaUiHost.AddCompatTargets(UixCompatFeatures.ReplaceCharacterStatsPanel, UixTargetRole.Compose, targetMethod);
         harmony.Patch(targetMethod, prefix: VanillaCompat.LastPrefix(typeof(CharacterStatsDrawerPatch), nameof(Prefix)));
+        // HydrateOrDiedrate's transpiler on ComposeStatsGui: reproduced by the drawer (honoured, no yield reason) when the bridge is on.
+        HydrateOrDiedrateStatsBridge.Register(targetMethod!, extraType!);
         applied = true;
         return targetMethod;
     }
@@ -88,6 +93,23 @@ internal static class CharacterStatsDrawerPatch
         {
             UixCharacterStatsDrawer.Compose(__instance, dialog!, host.Api);
             return false;
+        }
+        catch (StatsBridgeFailedException ex)
+        {
+            // A bridged mod's row builder threw on the drawer: like a failing ComposeExtraGuis handler, vanilla's stats window (with that
+            // mod's own hook) from now on and one queued recompose of the window without the drawer's tab (queued before `failed` is set:
+            // it only queues while the drawer is in use).
+            UixCharacterWindow.QueueStatsFallback(dialog!, host.Api);
+            HydrateOrDiedrateStatsBridge.Fail();
+            failed = true;
+            UixCharacterStatsDrawer.Forget();
+            if (!loggedBridgeFailure)
+            {
+                loggedBridgeFailure = true;
+                host.Logger.Warning("[BetterUIX] {0}: {1}; using the vanilla stats window for this session: {2}", Name, ex.Message,
+                    ex.InnerException ?? ex);
+            }
+            return true;
         }
         catch (Exception ex)
         {
@@ -173,6 +195,8 @@ internal static class CharacterStatsDrawerPatch
         applied = false;
         failed = false;
         loggedFailure = false;
+        loggedBridgeFailure = false;
+        HydrateOrDiedrateStatsBridge.Reset();
         UixCharacterStatsDrawer.Reset();
     }
 }
@@ -265,6 +289,9 @@ internal static class UixCharacterStatsDrawer
     // elements already reported.
     private static DrawerState? current;
     private static float foreignExtra;
+    // Whether foreignExtra was measured at least once this session (AfterExtraGuis). Until then a bridged mod's known rows seed it.
+    private static bool foreignMeasured;
+    private static bool loggedBridgeMissing;
     private static float scrollValue;
     private static bool relayoutPending;
     private static bool relayoutComposing;
@@ -379,7 +406,7 @@ internal static class UixCharacterStatsDrawer
         ElementBounds wb = window.Bounds;
         List<RowSpec> specs = Rows(extra, capi);
         UixStatsDrawerRowKind[] kinds = specs.Select(s => s.Kind).ToArray();
-        UixCharacterStatsDrawerGeometry g = UixCharacterStatsDrawerLayout.Compute((float)(wb.OuterHeight / scale), kinds, foreignExtra);
+        UixCharacterStatsDrawerGeometry g = UixCharacterStatsDrawerLayout.Compute((float)(wb.OuterHeight / scale), kinds, ExtraHint());
         float x;
         float y;
         UixDrawerSide side = UixDrawerSide.Right;
@@ -456,8 +483,166 @@ internal static class UixCharacterStatsDrawer
             SetScrollRange(state, g.ContentHeight);
         }
         current = state;
+        BridgeForeignRows(extra, dialog, capi, state, valueFont, textOffset);
         // Vanilla ends its compose with UpdateStatBars (bar values, line interval, satiety text).
         updateBarsMethod!.Invoke(extra, null);
+    }
+
+    /// <summary>
+    /// Room below our rows for foreign rows: what the last compose measured (<see cref="foreignExtra"/>); before the first measurement of the
+    /// session, at least the height of a bridged mod's known rows (<see cref="UixForeignStatRowLayout.Height"/> of
+    /// <see cref="UixHydrateOrDiedrateStats.LayoutRows"/>) while that bridge is active, so the first open already has the scrollbar it needs
+    /// instead of a relayout. If the mod then adds nothing (e.g. its thirst is off), the measurement corrects it with one relayout.
+    /// </summary>
+    private static float ExtraHint()
+    {
+        if (foreignMeasured || !HydrateOrDiedrateStatsBridge.Active)
+        {
+            return foreignExtra;
+        }
+        return Math.Max(foreignExtra, UixForeignStatRowLayout.Height(0f, UixHydrateOrDiedrateStats.LayoutRows));
+    }
+
+    /// <summary>
+    /// Compat bridges (<see cref="HydrateOrDiedrateStatsBridge"/>): reproduces the transpiler HydrateOrDiedrate puts on <c>ComposeStatsGui</c>
+    /// by calling its row builder on the drawer's composer (installed as <c>"playerstats"</c>; after the <see cref="DrawerState.Own"/>
+    /// snapshot, so its elements count as foreign and are adopted by <see cref="AfterExtraGuis"/> like any vanilla-contract addition). The
+    /// composer is marked uncomposed for the call (vanilla's <c>AddStaticText</c> / <c>AddDynamicText</c> / <c>AddRichtext</c> add nothing to
+    /// a composed composer; vanilla calls the builder before its <c>Compose</c>), its rows are then moved onto the drawer's columns below our
+    /// last row (<see cref="PlaceBridgedRows"/>) and the composer is composed again right away (draw order, fresh text textures). Nothing
+    /// added: the composer is left as it was. A throwing builder throws <see cref="StatsBridgeFailedException"/>: the compose prefix queues
+    /// the stats fallback (one window recompose), turns the bridge off (the feature then yields to the transpiler), logs one Warning and
+    /// lets vanilla's (transpiled) stats window compose instead, for the rest of the session.
+    /// </summary>
+    private static void BridgeForeignRows(ModSystem extra, GuiDialogCharacter dialog, ICoreClientAPI capi, DrawerState state, CairoFont valueFont,
+        float textOffset)
+    {
+        if (!HydrateOrDiedrateStatsBridge.Active)
+        {
+            return;
+        }
+        GuiComposer composer = state.Composer;
+        int before = Elements(composer).Count;
+        composer.Composed = false;
+        try
+        {
+            HydrateOrDiedrateStatsBridge.Run(extra, dialog, capi);
+        }
+        catch (Exception ex)
+        {
+            // The compose prefix turns the bridge off (after queueing the fallback, which asks yield mode with the bridge still on).
+            throw new StatsBridgeFailedException(UixHydrateOrDiedrateStats.ModId, HydrateOrDiedrateStatsBridge.Version, ex);
+        }
+        if (Elements(composer).Count == before)
+        {
+            // Nothing added (e.g. HydrateOrDiedrate's thirst is off): the composer is still exactly as composed.
+            composer.Composed = true;
+            return;
+        }
+        PlaceBridgedRows(state, valueFont, textOffset);
+        composer.Compose(focusFirstElement: false);
+    }
+
+    /// <summary>
+    /// Moves HydrateOrDiedrate's rows (placed for vanilla's 0 / 165 columns under <c>"rangedweaponchargespeed"</c>) onto the drawer's own
+    /// columns, appended below our last row with our row pitch (<see cref="UixForeignStatRowLayout.Append"/> of
+    /// <see cref="UixHydrateOrDiedrateStats.LayoutRows"/>; our last row is <c>"rangedweaponchargespeed"</c>, so this is also where
+    /// HydrateOrDiedrate puts them): labels into the label box of their row, values at our value column and text offset in our value font,
+    /// the cooling bonuses rich text across the content width. Labels get the font of one of our <c>label.muted</c> labels, so
+    /// <see cref="AfterExtraGuis"/> adopts them in exactly that look.
+    /// <para>
+    /// A known key whose element exists but is not where the drawer can place it (another parent than the content box, or not the expected
+    /// element type) would stay at vanilla's 0 / 165 position over our rows: that is a bridge failure (<see cref="StatsBridgeFailedException"/>,
+    /// nothing moved; the compose prefix falls back to vanilla's stats window). A known key that is absent while others were added (a changed
+    /// HydrateOrDiedrate) only logs one Warning per session; its row is skipped and the rows below close up.
+    /// </para>
+    /// </summary>
+    private static void PlaceBridgedRows(DrawerState s, CairoFont valueFont, float textOffset)
+    {
+        Dictionary<string, GuiElement> elements = Elements(s.Composer);
+        var misplaced = new List<string>();
+        var absent = new List<string>();
+        T? InContent<T>(string key) where T : GuiElement
+        {
+            if (!elements.TryGetValue(key, out GuiElement? element))
+            {
+                absent.Add(key);
+                return null;
+            }
+            if (element is T typed && ReferenceEquals(element.Bounds.ParentBounds, s.Content))
+            {
+                return typed;
+            }
+            misplaced.Add(key + " (" + element.GetType().Name + ")");
+            return null;
+        }
+
+        CairoFont? labelFont = null;
+        foreach (GuiElement element in s.Own)
+        {
+            if (element is UixStaticText label && label.Font is { } font
+                && string.Equals(label.StyleClass, UixFormStyles.LabelMutedClass, StringComparison.Ordinal))
+            {
+                labelFont = font;
+                break;
+            }
+        }
+
+        var pairs = new List<(GuiElementStaticText? Label, GuiElementDynamicText? Value)>();
+        foreach ((string labelKey, string valueKey) in UixHydrateOrDiedrateStats.Rows)
+        {
+            GuiElementStaticText? label = InContent<GuiElementStaticText>(labelKey);
+            GuiElementDynamicText? value = InContent<GuiElementDynamicText>(valueKey);
+            if (label is not null || value is not null)
+            {
+                pairs.Add((label, value));
+            }
+        }
+        GuiElementRichtext? note = InContent<GuiElementRichtext>(UixHydrateOrDiedrateStats.CoolingBonusesKey);
+        if (misplaced.Count > 0)
+        {
+            throw new StatsBridgeFailedException(UixHydrateOrDiedrateStats.ModId, HydrateOrDiedrateStatsBridge.Version,
+                new InvalidOperationException("these rows are not in the drawer's content box or not of the expected type, so they would "
+                    + "overlap the drawer's rows: " + string.Join(", ", misplaced)));
+        }
+        if (absent.Count > 0 && !loggedBridgeMissing)
+        {
+            loggedBridgeMissing = true;
+            (VanillaUiHost.Current?.Logger ?? s.Composer.Api.Logger).Warning(
+                "[BetterUIX] {0}: {1} {2} did not add the stats rows {3}; the drawer shows the others (checked against {1} {4}).",
+                CharacterStatsDrawerPatch.Name, UixHydrateOrDiedrateStats.ModId, HydrateOrDiedrateStatsBridge.Version, string.Join(", ", absent),
+                UixHydrateOrDiedrateStats.CheckedVersion);
+        }
+        var kinds = new List<UixForeignStatRow>();
+        kinds.AddRange(pairs.Select(_ => new UixForeignStatRow(UixStatsDrawerRowKind.Value)));
+        if (note is not null)
+        {
+            kinds.Add(new UixForeignStatRow(UixStatsDrawerRowKind.Note, UixHydrateOrDiedrateStats.CoolingBonusesHeight));
+        }
+        IReadOnlyList<UixStatsDrawerRow> rows = UixForeignStatRowLayout.Append(s.RowsHeight, s.Geometry.Viewport.Width, kinds);
+        for (int i = 0; i < pairs.Count; i++)
+        {
+            UixStatsDrawerRow row = rows[i];
+            if (pairs[i].Label is { } label)
+            {
+                UixRect box = UixCharacterStatsDrawerLayout.LabelBox(row);
+                UixBoundsPlacement.PlaceFixed(label.Bounds, box.X, box.Y, box.Width, box.Height);
+                if (labelFont is not null)
+                {
+                    label.Font = labelFont;
+                }
+            }
+            if (pairs[i].Value is { } value)
+            {
+                UixBoundsPlacement.PlaceFixed(value.Bounds, row.Value.X, row.Value.Y + textOffset, row.Value.Width, row.Value.Height);
+                value.Font = valueFont;
+            }
+        }
+        if (note is not null)
+        {
+            UixRect r = rows[^1].Row;
+            UixBoundsPlacement.PlaceFixed(note.Bounds, r.X, r.Y, r.Width, r.Height);
+        }
     }
 
     /// <summary>
@@ -587,6 +772,7 @@ internal static class UixCharacterStatsDrawer
         float extra = UixCharacterStatsDrawerLayout.ExtraContentHeight(s.RowsHeight, boxes);
         float contentHeight = s.RowsHeight + extra;
         foreignExtra = extra;
+        foreignMeasured = true;
         UixCharacterStatsDrawerGeometry g = s.Geometry;
         bool scrolls = UixCharacterStatsDrawerLayout.Scrolls(g.Viewport.Height, contentHeight);
         if (scrolls != g.IsScrollable && s.Expanded)
@@ -628,6 +814,8 @@ internal static class UixCharacterStatsDrawer
     {
         current = null;
         foreignExtra = 0f;
+        foreignMeasured = false;
+        loggedBridgeMissing = false;
         scrollValue = 0f;
         relayoutPending = false;
         relayoutComposing = false;
@@ -860,6 +1048,21 @@ internal static class UixCharacterStatsDrawer
         capi.Event.EnqueueMainThreadTask(() => UixCharacterWindow.RecomposeContained(dialog, capi, "stats drawer toggle"),
             "betteruix-character-stats-drawer");
     }
+}
+
+/// <summary>
+/// A compat bridge's foreign row builder threw while the drawer composed (<see cref="UixCharacterStatsDrawer.Compose"/>): the stats compose
+/// prefix logs one Warning and falls back to vanilla's stats window for the session (the bridge is already off).
+/// </summary>
+internal sealed class StatsBridgeFailedException : Exception
+{
+    public StatsBridgeFailedException(string modId, string version, Exception inner)
+        : base($"{modId} {version}: its stats rows failed in the BetterUIX stats drawer", inner)
+    {
+        ModId = modId;
+    }
+
+    public string ModId { get; }
 }
 
 /// <summary>

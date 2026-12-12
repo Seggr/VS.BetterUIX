@@ -69,6 +69,16 @@ public enum UixCompatOutcome
 /// <param name="Target">Display name of the patched method (<c>Type.Method</c>), for the report.</param>
 public readonly record struct UixForeignPatch(string Owner, UixPatchKind Kind, UixTargetRole Role, string Target);
 
+/// <summary>
+/// A foreign hook BetterUIX reproduces itself on a feature's surface (a compat bridge), so it is no yield reason: a patch matches when
+/// its owner (case-insensitive, trimmed), kind and target (<c>Type.Method</c>, case-insensitive, trimmed) are equal
+/// (<see cref="UixCompatClassifier.IsHonoured"/>). Every other patch of the same owner still counts.
+/// </summary>
+/// <param name="Owner">The Harmony id of the hook's owner.</param>
+/// <param name="Kind">The hook's kind.</param>
+/// <param name="Target">Display name of the patched method (<c>Type.Method</c>), as in <see cref="UixForeignPatch.Target"/>.</param>
+public readonly record struct UixHonouredHook(string Owner, UixPatchKind Kind, string Target);
+
 /// <summary>The compat decision for one feature: apply, yield to an owner (with the reason), no-op or disabled.</summary>
 public sealed record UixCompatDecision(UixCompatOutcome Outcome, string? Owner, string Reason)
 {
@@ -105,7 +115,8 @@ public sealed record UixCompatDecision(UixCompatOutcome Outcome, string? Owner, 
 /// <item>a foreign prefix or transpiler on a target = yield; a foreign postfix on a <see cref="UixTargetRole.Compose"/> target (a
 /// method BetterUIX replaces entirely) = yield, and so does a foreign event handler (<see cref="UixPatchKind.EventHandler"/>) on one;
 /// postfixes on render / other targets and finalizers coexist;</item>
-/// <item>BetterUIX's own id (<see cref="OwnHarmonyId"/>), blank owners and ignored owners are skipped.</item>
+/// <item>BetterUIX's own id (<see cref="OwnHarmonyId"/>), blank owners and ignored owners are skipped, and so are hooks the feature
+/// honours (<paramref name="honoured"/> in <see cref="Decide"/>: a compat bridge reproduces them, <see cref="IsHonoured"/>).</item>
 /// </list>
 /// The first conflict in input order names the owner.
 /// </summary>
@@ -114,8 +125,14 @@ public static class UixCompatClassifier
     /// <summary>BetterUIX's own Harmony id (every BetterUIX patch uses it).</summary>
     public const string OwnHarmonyId = "betteruix.vanilla";
 
+    /// <param name="mode">The feature's mode (Off / Force decide alone).</param>
+    /// <param name="patches">The foreign patches and hooks on the feature's targets.</param>
+    /// <param name="ignoreOwners">Owners never counted (<c>CompatIgnoreOwners</c>).</param>
+    /// <param name="incompatibleModHits">Enabled mods from the feature's <c>IncompatibleMods</c> list (Auto: yield to the first).</param>
+    /// <param name="honoured">Hooks BetterUIX reproduces for this feature (compat bridges): never a conflict. Null / empty: none.</param>
     public static UixCompatDecision Decide(UixCompatMode mode, IEnumerable<UixForeignPatch>? patches,
-        IEnumerable<string>? ignoreOwners = null, IEnumerable<string>? incompatibleModHits = null)
+        IEnumerable<string>? ignoreOwners = null, IEnumerable<string>? incompatibleModHits = null,
+        IEnumerable<UixHonouredHook>? honoured = null)
     {
         if (mode == UixCompatMode.Off)
         {
@@ -151,6 +168,7 @@ public static class UixCompatClassifier
                 }
             }
         }
+        List<UixHonouredHook>? bridged = honoured?.ToList();
         foreach (UixForeignPatch patch in patches)
         {
             if (string.IsNullOrWhiteSpace(patch.Owner))
@@ -158,7 +176,8 @@ public static class UixCompatClassifier
                 continue;
             }
             string owner = patch.Owner.Trim();
-            if (string.Equals(owner, OwnHarmonyId, StringComparison.OrdinalIgnoreCase) || ignored.Contains(owner))
+            if (string.Equals(owner, OwnHarmonyId, StringComparison.OrdinalIgnoreCase) || ignored.Contains(owner)
+                || (bridged is { Count: > 0 } && IsHonoured(patch, bridged)))
             {
                 continue;
             }
@@ -177,6 +196,30 @@ public static class UixCompatClassifier
         UixPatchKind.Postfix or UixPatchKind.EventHandler => patch.Role == UixTargetRole.Compose,
         _ => false,
     };
+
+    /// <summary>
+    /// Whether <paramref name="patch"/> is one of the <paramref name="honoured"/> hooks: same owner (case-insensitive, trimmed; a blank
+    /// owner never matches), same kind and same target (case-insensitive, trimmed). Null / empty <paramref name="honoured"/>: false.
+    /// </summary>
+    public static bool IsHonoured(UixForeignPatch patch, IEnumerable<UixHonouredHook>? honoured)
+    {
+        if (honoured is null || string.IsNullOrWhiteSpace(patch.Owner))
+        {
+            return false;
+        }
+        string owner = patch.Owner.Trim();
+        string target = patch.Target?.Trim() ?? "";
+        foreach (UixHonouredHook hook in honoured)
+        {
+            if (hook.Kind == patch.Kind && !string.IsNullOrWhiteSpace(hook.Owner)
+                && string.Equals(hook.Owner.Trim(), owner, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(hook.Target?.Trim() ?? "", target, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
 
     /// <summary>Parses "auto" / "force" / "off" (case-insensitive, trimmed).</summary>
     public static bool TryParseMode(string? text, out UixCompatMode mode)

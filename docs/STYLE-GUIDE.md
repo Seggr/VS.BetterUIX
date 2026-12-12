@@ -1208,7 +1208,10 @@ checks stay as guards.
   modder API group (`ModApiKeys`): `AllowModToasts` (off = toasts from other mods via the API / event bus are
   suppressed); other-mod workaround group (`ModWorkaroundKeys`, each patched only while that mod is loaded, `ModCompat` rules):
   `FixGourmandSummaryAlignment` (Gourmand 1.9.7's character tab summary value column, misaligned at GUI scale != 1, is realigned by
-  `GourmandSummaryAlignmentPatch`; off = Gourmand's own layout). Groups `HudKeys` / `ModApiKeys` / `ModWorkaroundKeys` report
+  `GourmandSummaryAlignmentPatch`; off = Gourmand's own layout), `BridgeHydrateOrDiedrateStats` (compat bridge, not a
+  workaround: the stats drawer calls HydrateOrDiedrate 2.5.11's row builder itself and lays its thirst rows out on the drawer's
+  columns, so its transpiler on `ComposeStatsGui` is honoured instead of a yield reason, `HydrateOrDiedrateStatsBridge`; off = the
+  drawer yields to that transpiler as before). Groups `HudKeys` / `ModApiKeys` / `ModWorkaroundKeys` report
   missing keys (`MissingRestyleKeys`, `MissingHudKeys`, `MissingModApiKeys`, `MissingModWorkaroundKeys`) and the host rewrites
   the file.
 - **Main menu background** (`MainMenuBackgroundKeys` + `MainMenuBackgroundFile`, user decision 2026-12-09, §9.4; needs
@@ -1255,7 +1258,9 @@ checks stay as guards.
   `RestyleItemTooltips` / `RestyleDialogBackgrounds`; the hotbar keeps `HotbarIncompatibleMods`, an `IncompatibleMods`
   entry for `ReplaceHotbar` is added to it). Rules (`UixCompatClassifier`): a foreign prefix or transpiler on a feature's
   target = yield; a foreign postfix on a compose method BetterUIX replaces = yield; postfixes on render / other targets and
-  finalizers coexist. Host side: `VanillaCompat` (`VanillaUiHost.ShouldYield` / `ShouldYieldOnOpen`); dialog features are
+  finalizers coexist; a hook a compat bridge reproduces is honoured (`UixHonouredHook`, owner + kind + target, read from
+  `Harmony.GetPatchInfo` at each evaluation; `VanillaUiHost.AddCompatHonouredSource`) and is no yield reason, every other
+  patch of that owner still is. Host side: `VanillaCompat` (`VanillaUiHost.ShouldYield` / `ShouldYieldOnOpen`); dialog features are
   re-evaluated per open, render-path features once (re-evaluated at world join, `LevelFinalize`). Skip-original prefixes
   run `Priority.Last` and honour `__runOriginal`; transpilers stay in place and gate at runtime. The GuiStyle bridge writes
   field by field (`UixGuiStyleWriter`): a field another mod changed since startup / our last write is left to it.
@@ -1326,7 +1331,10 @@ checks stay as guards.
   `UixBoundsPlacement`, `UixComposeFallback`, `UixVtmlColors`, `UixJsonDialogLayout` (`LabelTextRect`: dynamic label
   clipping slack, §6), yield mode `UixCompatClassifier` / `UixCompatFeatures` / `UixStaticValueOwnership`
   (`Vanilla/UixCompat.cs`, §13.3; other mods' handlers on a vanilla event count as foreign hooks: `UixEventSubscribers`,
-  `UixPatchKind.EventHandler`, `VanillaUiHost.AddCompatHookSource`) and its user hints `UixCompatHints`
+  `UixPatchKind.EventHandler`, `VanillaUiHost.AddCompatHookSource`; hooks a compat bridge reproduces: `UixHonouredHook`,
+  `UixCompatClassifier.IsHonoured`, `VanillaUiHost.AddCompatHonouredSource`), foreign stats rows on the drawer's columns
+  `UixForeignStatRowLayout` / `UixForeignStatRow` and the HydrateOrDiedrate bridge's keys `UixHydrateOrDiedrateStats`
+  (`Vanilla/UixForeignStatRows.cs`) and its user hints `UixCompatHints`
   (`Vanilla/UixCompatHints.cs`) with `UixGuiStyleWriter` (`Theme/UixGuiStyleBridge.cs`, per-field GuiStyle writes, §15;
   `RestoreOursToVanilla`: session-end reset of fields still holding our values, §13.3),
   `UixDialogSizeMemory`, `UixLegacyScrollbarLayout`, `UixNavItemLayout`, `UixScrollLogic`, `UixResizeGripLayout` (the grip
@@ -1467,7 +1475,7 @@ Design within these or fix the tool.
 | Tier B restyle | Drawing only; skip without runtime or for overriding subclasses (`LegacyRestyle.DrawsLikeVanilla`); keep vanilla z; render-time SDF preferred; no per-frame allocations; failure latch per patch |
 | Tier C conversion | Exact dialog type only; keep composer key and read element keys; set-aside fallback for constructor-composed dialogs (`VanillaDialogPatchKit.TrySetAside`, `UixComposeFallback.TryCompose`); recompose on `ThemeChanged` |
 | Static elements under a Uix surface | `GuiComposer.Render` draws the static texture first, interactive elements after; a per-frame surface (`UixCard`, panels drawn each frame) covers every `AddStaticText` / `AddStaticCustomDraw` on it. Use `AddDynamicText` / `AddUixLabel`, sized for clipping (§6, `UixJsonDialogLayout.LabelTextRect`) |
-| Panels mods extend | A converted composer that mods extend through public API (e.g. `ComposeExtraGuis` handlers on `"playerstats"`) keeps vanilla's contract instead of yielding: the composer exists in every state (collapsed = built, disabled, off-screen), labels are `UixStaticText` with vanilla's lang text in vanilla-sized boxes, rows share one content parent left open on the composer's parent stack (late adds land in the scrolling clip), chrome sits at `fixedY` 0 or in the fixed offset (mods shift by `fixedY`), the clip end and tabs draw after order 0, the composer is `OnlyDynamic` and foreign static texts get an `UixAdoptedStaticText`; the scroll range grows by what foreign rows need (`UixCharacterStatsDrawer.AfterExtraGuis`, TODO-0370) |
+| Panels mods extend | A converted composer that mods extend through public API (e.g. `ComposeExtraGuis` handlers on `"playerstats"`) keeps vanilla's contract instead of yielding: the composer exists in every state (collapsed = built, disabled, off-screen), labels are `UixStaticText` with vanilla's lang text in vanilla-sized boxes, rows share one content parent left open on the composer's parent stack (late adds land in the scrolling clip), chrome sits at `fixedY` 0 or in the fixed offset (mods shift by `fixedY`), the clip end and tabs draw after order 0, the composer is `OnlyDynamic` and foreign static texts get an `UixAdoptedStaticText`; the scroll range grows by what foreign rows need (`UixCharacterStatsDrawer.AfterExtraGuis`, TODO-0370). A mod that adds rows by patching the replaced compose (HydrateOrDiedrate's transpiler) gets a compat bridge: the drawer calls its row builder (composer marked uncomposed for the call, vanilla's add helpers skip composed composers) and moves its rows onto the drawer's columns below the last row (`UixForeignStatRowLayout`) |
 | Chat and command text | VTML, not plain text: escape with `UixVtml.Escape` / `EscapeLines`; no raw `<` `>` `&` in chat lang strings (§6) |
 | Lang templates | Fallback helpers return `UixLang.Template` (unformatted); callers format with the real arguments, never `Lang.Get` of a placeholder template without arguments (§6) |
 | Tracking GuiStyle values | Vanilla mutates some `GuiStyle` arrays in place (`GuiElementListMenu` writes `GuiStyle.DialogHighlightColor[3]` when it composes a dropdown's hover texture). Code that tracks GuiStyle values compares against copies taken at write / capture time (`UixStaticValueOwnership.Snapshot` / `SameValue`, `UixGuiStyleWriter`), never against the instance it wrote |

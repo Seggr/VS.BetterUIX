@@ -73,6 +73,13 @@ internal sealed class VanillaUiHost : IDisposable
     public static void AddCompatHookSource(string feature, Func<IEnumerable<UixForeignPatch>> source)
         => Current?.Compat.AddHookSource(feature, source);
 
+    /// <summary>Adds a source of foreign hooks <paramref name="feature"/> reproduces itself (see <see cref="VanillaCompat.AddHonouredSource"/>).</summary>
+    public static void AddCompatHonouredSource(string feature, Func<IEnumerable<UixHonouredHook>> source)
+        => Current?.Compat.AddHonouredSource(feature, source);
+
+    /// <summary>Drops the feature's cached compat decision (see <see cref="VanillaCompat.Invalidate"/>).</summary>
+    public static void InvalidateCompat(string feature) => Current?.Compat.Invalidate(feature);
+
     /// <summary>The feature's patch is in place but does nothing (a transpiler found no matching IL): reported as no-op.</summary>
     public static void MarkCompatNoOp(string feature, string reason) => Current?.Compat.MarkNoOp(feature, reason);
 

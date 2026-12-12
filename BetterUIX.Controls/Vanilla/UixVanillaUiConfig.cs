@@ -446,6 +446,14 @@ public sealed record UixVanillaUiConfig
     public bool FixGourmandSummaryAlignment { get; init; } = true;
 
     /// <summary>
+    /// Compat bridge (only while HydrateOrDiedrate is loaded; without it nothing changes): HydrateOrDiedrate (2.5.11) adds its thirst rows to
+    /// vanilla's stats window with a transpiler on <c>CharacterExtraDialogs.ComposeStatsGui</c>, which BetterUIX's stats drawer
+    /// (<see cref="ReplaceCharacterStatsPanel"/>) replaces. True: the drawer calls HydrateOrDiedrate's row builder itself, lays its rows
+    /// out on the drawer's columns and does not yield the drawer to that transpiler. False: the drawer yields to it (vanilla stats window).
+    /// </summary>
+    public bool BridgeHydrateOrDiedrateStats { get; init; } = true;
+
+    /// <summary>
     /// Main menu (user decision 2026-12-09): vanilla's static menu background (<c>mainmenu1-7.png</c>) is replaced by an animated
     /// GIF or WebP: <see cref="MainMenuBackgroundFile"/> in <c>ModConfig/betteruix-backgrounds/</c>, else the bundled default
     /// (<see cref="UixMainMenuBackground.BundledRelativePaths"/>). No file, an unreadable file or a decode failure logs once and keeps
@@ -661,6 +669,7 @@ public sealed record UixVanillaUiConfig
             && ReplaceIngameDiscovery == other.ReplaceIngameDiscovery
             && AllowModToasts == other.AllowModToasts
             && FixGourmandSummaryAlignment == other.FixGourmandSummaryAlignment
+            && BridgeHydrateOrDiedrateStats == other.BridgeHydrateOrDiedrateStats
             && AnimatedMainMenuBackground == other.AnimatedMainMenuBackground
             && MainMenuBackgroundMotion == other.MainMenuBackgroundMotion
             && MainMenuBackgroundParticles == other.MainMenuBackgroundParticles
@@ -744,6 +753,7 @@ public sealed record UixVanillaUiConfig
         hash.Add(ReplaceIngameDiscovery);
         hash.Add(AllowModToasts);
         hash.Add(FixGourmandSummaryAlignment);
+        hash.Add(BridgeHydrateOrDiedrateStats);
         hash.Add(AnimatedMainMenuBackground);
         hash.Add(MainMenuBackgroundMotion);
         hash.Add(MainMenuBackgroundParticles);
@@ -975,6 +985,7 @@ public static class UixVanillaUiConfigJson
     public const string ReplaceIngameDiscoveryKey = nameof(UixVanillaUiConfig.ReplaceIngameDiscovery);
     public const string AllowModToastsKey = nameof(UixVanillaUiConfig.AllowModToasts);
     public const string FixGourmandSummaryAlignmentKey = nameof(UixVanillaUiConfig.FixGourmandSummaryAlignment);
+    public const string BridgeHydrateOrDiedrateStatsKey = nameof(UixVanillaUiConfig.BridgeHydrateOrDiedrateStats);
     public const string AnimatedMainMenuBackgroundKey = nameof(UixVanillaUiConfig.AnimatedMainMenuBackground);
     public const string MainMenuBackgroundMotionKey = nameof(UixVanillaUiConfig.MainMenuBackgroundMotion);
     public const string MainMenuBackgroundParticlesKey = nameof(UixVanillaUiConfig.MainMenuBackgroundParticles);
@@ -1060,13 +1071,13 @@ public static class UixVanillaUiConfigJson
     };
 
     /// <summary>
-    /// The switches of workarounds for other mods' bugs (each only acts while that mod is loaded), in file order after
-    /// <see cref="ModApiKeys"/>. Read and written like the other switches; a missing one sets
-    /// <see cref="UixVanillaUiConfigResult.MissingModWorkaroundKeys"/> only.
+    /// The other-mod compatibility switches (each only acts while that mod is loaded): workarounds for other mods' bugs and compat
+    /// bridges that reproduce another mod's hook on a surface BetterUIX replaces, in file order after <see cref="ModApiKeys"/>. Read
+    /// and written like the other switches; a missing one sets <see cref="UixVanillaUiConfigResult.MissingModWorkaroundKeys"/> only.
     /// </summary>
     public static IReadOnlyList<string> ModWorkaroundKeys { get; } = new[]
     {
-        FixGourmandSummaryAlignmentKey,
+        FixGourmandSummaryAlignmentKey, BridgeHydrateOrDiedrateStatsKey,
     };
 
     /// <summary>
@@ -1554,6 +1565,7 @@ public static class UixVanillaUiConfigJson
                 ReplaceIngameDiscovery = ReadHud(ReplaceIngameDiscoveryKey, defaults.ReplaceIngameDiscovery),
                 AllowModToasts = ReadModApi(AllowModToastsKey, defaults.AllowModToasts),
                 FixGourmandSummaryAlignment = ReadModWorkaround(FixGourmandSummaryAlignmentKey, defaults.FixGourmandSummaryAlignment),
+                BridgeHydrateOrDiedrateStats = ReadModWorkaround(BridgeHydrateOrDiedrateStatsKey, defaults.BridgeHydrateOrDiedrateStats),
                 HotbarIncompatibleMods = ReadModList(HotbarIncompatibleModsKey, defaults.HotbarIncompatibleMods),
                 AnimatedMainMenuBackground = ReadBackground(AnimatedMainMenuBackgroundKey, defaults.AnimatedMainMenuBackground),
                 MainMenuBackgroundMotion = ReadBackground(MainMenuBackgroundMotionKey, defaults.MainMenuBackgroundMotion),
@@ -1732,6 +1744,7 @@ public static class UixVanillaUiConfigJson
             [ReplaceIngameDiscoveryKey] = config.ReplaceIngameDiscovery,
             [AllowModToastsKey] = config.AllowModToasts,
             [FixGourmandSummaryAlignmentKey] = config.FixGourmandSummaryAlignment,
+            [BridgeHydrateOrDiedrateStatsKey] = config.BridgeHydrateOrDiedrateStats,
             [HotbarIncompatibleModsKey] = mods,
             [AnimatedMainMenuBackgroundKey] = config.AnimatedMainMenuBackground,
             [MainMenuBackgroundMotionKey] = config.MainMenuBackgroundMotion,
