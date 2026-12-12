@@ -697,15 +697,18 @@ internal static class UixCreativeToolDialogs
         return (name, area, hotkey);
     }
 
-    /// <summary>Scroll tool mode (no title bar): the heading, the modes (<c>skillitemgrid-1</c>, vanilla's click / hover), the hovered name (<c>name</c>).</summary>
+    /// <summary>
+    /// Scroll tool mode (no title bar): the heading, the modes (<c>skillitemgrid-1</c>, vanilla's click / hover; centred when narrower than
+    /// the content), the hovered name (<c>name</c>, centred under them: <see cref="UixCenteredDynamicText"/>).
+    /// </summary>
     internal static void AddScrollToolContent(GuiComposer composer, ICoreClientAPI capi, UixScrollToolModeGeometry g, ToolDialogOrigin o, List<SkillItem> items,
         Action<int> onClick, Action<int>? onOver, string name, UixTheme theme)
     {
         composer.AddDynamicText(ScrollToolHeading, HeadingFont(theme), o.Bounds(g.Heading), o.Key(HeadingKey));
         var grid = new UixSkillItemGrid(capi, items, Math.Max(1, items.Count), 1, onClick, o.Bounds(g.Grid)) { OnSlotOver = onOver };
         composer.AddInteractiveElement(grid, o.Key(ScrollToolGridKey));
-        composer.AddDynamicText(name, UixMachineDialogs.BodyFont(theme, theme.Typography.Sizes.Base, theme.Colors.TextMuted), o.Bounds(g.Name),
-            o.Key(ScrollToolNameKey));
+        composer.AddInteractiveElement(new UixCenteredDynamicText(capi, name,
+            UixMachineDialogs.BodyFont(theme, theme.Typography.Sizes.Base, theme.Colors.TextMuted), o.Bounds(g.Name)), o.Key(ScrollToolNameKey));
     }
 
     /// <summary>File confirmation: the question, Ignore all files | Accept next 10 files + Accept file.</summary>

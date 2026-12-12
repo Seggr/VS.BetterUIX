@@ -759,7 +759,7 @@ public sealed partial class InterfacesView : IShowcaseView
                     Glyph: ToolModes[k][n].Glyph, Name: ToolModes[k][n].Name));
             }
         }
-        parts.Add(new HoverNamePart(l.Name, ToolModes[0][0].Name));
+        parts.Add(new HoverNamePart(l.Name, ToolModes[0][0].Name, Centered: true));
         (double x, double y) = row.Place("Tool mode", l.Width, l.Height);
         composer.AddInteractiveElement(new ShowcaseWindowPreview(context.Capi, ElementBounds.Fixed(x, y, l.Width, l.Height), null, l.Width, l.Height,
             parts, context.ReportClick));

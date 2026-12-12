@@ -901,7 +901,17 @@ export function flameGauge(r) {
 
 const SD = SELECTOR_DIALOG;
 
-/** UixSelectorDialogLayout.ToolMode: { width, height, columns, lines, name, line(k, n) }. */
+/**
+ * UixSelectorDialogLayout.RowOffset (STYLE-GUIDE §7.6): left offset of a slot row rowWidth wide (last pitch ends in slotPadding
+ * undrawn padding) in a content column; 0 when the row sets the width, else its visible slots centred.
+ */
+export function rowOffset(contentWidth, rowWidth, slotPadding) {
+  if (!(rowWidth > 0) || !(contentWidth > rowWidth) || !Number.isFinite(contentWidth)) return 0;
+  const visible = rowWidth - (slotPadding > 0 ? Math.min(slotPadding, rowWidth) : 0);
+  return Math.max(0, centerUnscaled(contentWidth, visible));
+}
+
+/** UixSelectorDialogLayout.ToolMode: { width, height, columns, lines, name, gridOffsetX, line(k, n) }. */
 export function toolModeLayout(lineItemCounts, maxNameWidth) {
   const counts = lineItemCounts ?? [];
   let columns = 1;
@@ -911,13 +921,15 @@ export function toolModeLayout(lineItemCounts, maxNameWidth) {
   const contentWidth = Math.max(columns * SD.pitch, nameWidth + 1);
   const linesHeight = lines * SD.pitch + (lines - 1) * SD.toolModeLineGap;
   const name = rect(SD.toolModePadding, SD.toolModePadding + linesHeight + SD.toolModeNameGap, contentWidth, SD.toolModeNameHeight);
+  const gridOffsetX = rowOffset(contentWidth, columns * SD.pitch, SD.pitch - 48);
   return {
     width: contentWidth + 2 * SD.toolModePadding,
     height: bottom(name) + SD.toolModePadding,
     columns,
     lines,
     name,
-    line: (k, n) => rect(SD.toolModePadding, SD.toolModePadding + Math.max(0, k) * SD.toolModeLinePitch, Math.max(0, n) * SD.pitch, SD.pitch),
+    gridOffsetX,
+    line: (k, n) => rect(SD.toolModePadding + gridOffsetX, SD.toolModePadding + Math.max(0, k) * SD.toolModeLinePitch, Math.max(0, n) * SD.pitch, SD.pitch),
   };
 }
 
@@ -2769,7 +2781,7 @@ export function scrollToolModeLayout(modeCount, headingWidth, headingHeight, max
   const gridWidth = count * T.slotPitch;
   const content = Math.max(Math.max(T.scrollToolMinSlots * T.slotPitch, gridWidth), Math.max(tdSize(headingWidth), tdSize(maxNameWidth)));
   const heading = rect(P, P, content, tdSize(headingHeight));
-  const grid = rect(P, bottom(heading) + T.scrollToolGap, gridWidth, count > 0 ? T.slotPitch : 0);
+  const grid = rect(P + rowOffset(content, gridWidth, T.slotPadding), bottom(heading) + T.scrollToolGap, gridWidth, count > 0 ? T.slotPitch : 0);
   const name = rect(P, bottom(grid) + T.scrollToolGap, content, tdSize(nameHeight));
   return { width: content + 2 * P, height: bottom(name) + P, heading, grid, name };
 }

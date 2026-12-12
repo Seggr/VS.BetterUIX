@@ -110,7 +110,7 @@ internal static class UixSelectorDialogs
             composer.AddInteractiveElement(grid, ToolModeGridKeyPrefix + k);
             firstIndex += items.Count;
         }
-        composer.AddDynamicText(name, nameFont, UixMachineDialogs.Bounds(layout.Name), NameKey);
+        composer.AddInteractiveElement(new UixCenteredDynamicText(capi, name, nameFont, UixMachineDialogs.Bounds(layout.Name)), NameKey);
         dialog.SingleComposer = composer.Compose();
     }
 
@@ -152,4 +152,54 @@ internal static class UixSelectorDialogs
     /// <summary>The hovered entry's name: theme Base size, medium weight, text colour.</summary>
     internal static CairoFont NameFont(UixTheme theme)
         => UixFonts.Create(theme.Typography, theme.Typography.Sizes.Base, UixFontWeight.Medium, theme.Colors.Text);
+}
+
+/// <summary>
+/// A vanilla <see cref="GuiElementDynamicText"/> (vanilla keeps reading and writing it with <c>GetDynamicText(key)</c>) whose one-line
+/// caption is drawn centred in its bounds on a whole device pixel (STYLE-GUIDE §7.6, R6:
+/// <see cref="UixSelectorDialogLayout.CaptionOffset"/>). The text is composed left-aligned, as vanilla does, and the texture is
+/// drawn shifted by the offset (vanilla's centre orientation lands on half pixels). A caption as wide as the bounds, or one that
+/// wraps, stays where vanilla puts it. The bounds are unchanged, so a click on the text area behaves as before.
+/// </summary>
+internal sealed class UixCenteredDynamicText : GuiElementDynamicText
+{
+    private string? measuredText;
+    private float measuredWidth;
+
+    public UixCenteredDynamicText(ICoreClientAPI capi, string text, CairoFont font, ElementBounds bounds)
+        : base(capi, text, font, bounds)
+    {
+    }
+
+    public override void RenderInteractiveElements(float deltaTime)
+    {
+        float offset = UixSelectorDialogLayout.CaptionOffset((float)Bounds.InnerWidth, TextWidth());
+        if (offset <= 0f)
+        {
+            base.RenderInteractiveElements(deltaTime);
+            return;
+        }
+        double ox = Bounds.renderOffsetX;
+        Bounds.renderOffsetX = ox + offset;
+        try
+        {
+            base.RenderInteractiveElements(deltaTime);
+        }
+        finally
+        {
+            Bounds.renderOffsetX = ox;
+        }
+    }
+
+    /// <summary>The current text's width in device px (vanilla's measure), re-measured only when the text changes.</summary>
+    private float TextWidth()
+    {
+        string current = GetText() ?? "";
+        if (!string.Equals(current, measuredText, StringComparison.Ordinal))
+        {
+            measuredText = current;
+            measuredWidth = current.Length == 0 || Font is null ? 0f : (float)Font.GetTextExtents(current).Width;
+        }
+        return measuredWidth;
+    }
 }

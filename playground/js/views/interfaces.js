@@ -282,7 +282,7 @@ function toolMode(f) {
     const r = l.line(k, line.length);
     return line.map(([name, glyph], n) => glyphCell({ x: r.x + n * I.SELECTOR_DIALOG.pitch, y: r.y }, name, glyph));
   });
-  const name = `<span class="uix-iface-name" style="${px(l.name)}" data-hover-name data-fallback="${esc(TOOL_MODES[0][0][0])}">${esc(TOOL_MODES[0][0][0])}</span>`;
+  const name = `<span class="uix-iface-name uix-iface-text--center" style="${px(l.name)}" data-hover-name data-fallback="${esc(TOOL_MODES[0][0][0])}">${esc(TOOL_MODES[0][0][0])}</span>`;
   return item('Tool mode', windowHtml('toolmode', l.width, l.height, null, cells.join('') + name));
 }
 
@@ -2064,7 +2064,7 @@ function scrollToolModeDialog(theme) {
   const g = I.scrollToolModeLayout(CT_SCROLL_MODES.length, Math.ceil(measure(heading, fonts.name)) + 1, line, maxName, line);
   const cells = CT_SCROLL_MODES.map(([n, glyph], i) => glyphCell({ x: g.grid.x + i * I.CREATIVE_TOOLS.slotPitch, y: g.grid.y }, n, glyph)).join('');
   const body = `<span class="uix-iface-name" style="${px(g.heading)}">${heading}</span>` + cells
-    + `<span class="uix-iface-name uix-iface-text--muted" style="${px(g.name)}" data-hover-name data-fallback="${CT_SCROLL_MODES[1][0]}">${CT_SCROLL_MODES[1][0]}</span>`;
+    + `<span class="uix-iface-name uix-iface-text--muted uix-iface-text--center" style="${px(g.name)}" data-hover-name data-fallback="${CT_SCROLL_MODES[1][0]}">${CT_SCROLL_MODES[1][0]}</span>`;
   return item(`WorldEdit scroll tool mode (${g.width} x ${g.height}, no title bar; VSCreativeMod)`, windowHtml('we-scrolltool', g.width, g.height, null, body));
 }
 

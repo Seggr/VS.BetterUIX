@@ -6,26 +6,35 @@ namespace BetterUIX.Controls.Vanilla;
 
 /// <summary>
 /// Layout of the BetterUIX tool mode dialog (vanilla <c>GuiDialogToolMode</c>); dialog-relative, unscaled. One skill
-/// item grid per line (<see cref="Line"/>), the hovered mode's name below them.
+/// item grid per line (<see cref="Line"/>), the hovered mode's name below them. When the content is wider than the
+/// longest line (a wider name), the lines are centred as one block (<see cref="GridOffsetX"/>, STYLE-GUIDE §7.6) and the
+/// name is drawn centred in <see cref="Name"/>.
 /// </summary>
 /// <param name="Width">Dialog width.</param>
 /// <param name="Height">Dialog height.</param>
 /// <param name="Columns">Cells of the longest line (at least 1, like vanilla).</param>
 /// <param name="Lines">Number of lines (grids).</param>
-/// <param name="Name">The hovered mode's name text (vanilla key <c>"name"</c>).</param>
+/// <param name="Name">The hovered mode's name text (vanilla key <c>"name"</c>), spanning the content width.</param>
 public readonly record struct UixToolModeLayout(float Width, float Height, int Columns, int Lines, UixRect Name)
 {
     /// <summary>
+    /// Offset of every line from the content's left edge (<see cref="UixSelectorDialogLayout.RowOffset"/>): 0 when the
+    /// longest line sets the content width, else the block of lines centred in the content.
+    /// </summary>
+    public float GridOffsetX { get; init; }
+
+    /// <summary>
     /// The grid of line <paramref name="line"/> holding <paramref name="itemCount"/> modes: one pitch high, one pitch
-    /// per item wide (vanilla grid bounds), lines <see cref="UixSelectorDialogLayout.ToolModeLinePitch"/> apart.
-    /// Negative arguments count as 0.
+    /// per item wide (vanilla grid bounds), lines <see cref="UixSelectorDialogLayout.ToolModeLinePitch"/> apart, all starting
+    /// at <see cref="GridOffsetX"/>. Negative arguments count as 0.
     /// </summary>
     public UixRect Line(int line, int itemCount)
     {
         const float p = UixSelectorDialogLayout.ToolModePadding;
         int l = Math.Clamp(line, 0, UixSelectorDialogLayout.MaxCount);
         int n = Math.Clamp(itemCount, 0, UixSelectorDialogLayout.MaxCount);
-        return new UixRect(p, p + l * UixSelectorDialogLayout.ToolModeLinePitch, n * UixSelectorDialogLayout.Pitch, UixSelectorDialogLayout.Pitch);
+        return new UixRect(p + GridOffsetX, p + l * UixSelectorDialogLayout.ToolModeLinePitch, n * UixSelectorDialogLayout.Pitch,
+            UixSelectorDialogLayout.Pitch);
     }
 }
 
@@ -109,7 +118,8 @@ public static class UixSelectorDialogLayout
     /// <summary>
     /// The tool mode dialog for lines of <paramref name="lineItemCounts"/> modes (vanilla splits the modes at
     /// <c>SkillItem.Linebreak</c>). Content width = max(longest line × <see cref="Pitch"/>, widest name + 1) like vanilla
-    /// (<paramref name="maxNameWidth"/> unscaled; negative / non-finite counts as 0). Null or empty → one empty line.
+    /// (<paramref name="maxNameWidth"/> unscaled; negative / non-finite counts as 0). Null or empty → one empty line. Lines
+    /// narrower than the content are centred as one block (<see cref="UixToolModeLayout.GridOffsetX"/>).
     /// </summary>
     public static UixToolModeLayout ToolMode(IReadOnlyList<int>? lineItemCounts, float maxNameWidth)
     {
@@ -124,7 +134,41 @@ public static class UixSelectorDialogLayout
         float contentWidth = Math.Max(columns * Pitch, nameWidth + 1f);
         float linesHeight = lines * Pitch + (lines - 1) * ToolModeLineGap;
         var name = new UixRect(ToolModePadding, ToolModePadding + linesHeight + ToolModeNameGap, contentWidth, ToolModeNameHeight);
-        return new UixToolModeLayout(contentWidth + 2 * ToolModePadding, name.Bottom + ToolModePadding, columns, lines, name);
+        return new UixToolModeLayout(contentWidth + 2 * ToolModePadding, name.Bottom + ToolModePadding, columns, lines, name)
+        {
+            GridOffsetX = RowOffset(contentWidth, columns * Pitch, Pitch - 48f),
+        };
+    }
+
+    /// <summary>
+    /// STYLE-GUIDE §7.6: the left offset (unscaled, whole units, R9) of a slot row or grid block <paramref name="rowWidth"/>
+    /// wide (grid bounds, whose last pitch ends in <paramref name="slotPadding"/> undrawn trailing padding) inside a content
+    /// column <paramref name="contentWidth"/> wide. A row narrower than the column (a wider caption or heading, a minimum
+    /// width) has its visible slots centred (<see cref="UixPixel.CenterUnscaled(float, float)"/>); a row at least as wide
+    /// as the column sets its width and stays at 0. Non-positive or non-finite input gives 0.
+    /// </summary>
+    public static float RowOffset(float contentWidth, float rowWidth, float slotPadding)
+    {
+        if (!(rowWidth > 0f) || !(contentWidth > rowWidth) || !float.IsFinite(contentWidth))
+        {
+            return 0f;
+        }
+        float visible = rowWidth - (slotPadding > 0f ? Math.Min(slotPadding, rowWidth) : 0f);
+        return Math.Max(0f, UixPixel.CenterUnscaled(contentWidth, visible));
+    }
+
+    /// <summary>
+    /// STYLE-GUIDE §7.6 / R6: the left offset (device px, whole) that centres a caption <paramref name="textWidth"/> px wide
+    /// in its text box <paramref name="boxWidth"/> px wide (<see cref="UixPixel.Center(float, float, float)"/>). A caption at
+    /// least as wide as the box (or unmeasured, or non-finite) stays left-aligned (0), like vanilla.
+    /// </summary>
+    public static float CaptionOffset(float boxWidth, float textWidth)
+    {
+        if (!(textWidth > 0f) || !(boxWidth > textWidth) || !float.IsFinite(boxWidth))
+        {
+            return 0f;
+        }
+        return Math.Max(0f, UixPixel.Center(boxWidth * 0.5f, textWidth));
     }
 
     /// <summary>

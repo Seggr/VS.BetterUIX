@@ -38,8 +38,11 @@ internal sealed record ScrollbarPart(UixRect Rect, float VisibleFraction) : Prev
 /// <summary>The resize grip's dots in the window's bottom-right corner.</summary>
 internal sealed record GripPart(UixRect Rect) : PreviewPart(Rect);
 
-/// <summary>Text showing the hovered <see cref="SlotPart"/>'s name (vanilla's <c>"name"</c> text), else <paramref name="Fallback"/>.</summary>
-internal sealed record HoverNamePart(UixRect Rect, string Fallback) : PreviewPart(Rect);
+/// <summary>
+/// Text showing the hovered <see cref="SlotPart"/>'s name (vanilla's <c>"name"</c> text), else <paramref name="Fallback"/>;
+/// <paramref name="Centered"/>: drawn centred in <paramref name="Rect"/> like <c>UixCenteredDynamicText</c>.
+/// </summary>
+internal sealed record HoverNamePart(UixRect Rect, string Fallback, bool Centered = false) : PreviewPart(Rect);
 
 /// <summary>
 /// A display-only preview of a BetterUIX replacement window: the themed card (elevation 4), optionally the compact themed
@@ -357,7 +360,8 @@ internal class ShowcaseWindowPreview : UixElement
                 if (!nameText.IsEmpty)
                 {
                     UixRect r = Place(name.Rect);
-                    nameText.Render(r.X, r.Y, c.Text, z);
+                    float offset = name.Centered ? UixSelectorDialogLayout.CaptionOffset(r.Width, nameText.Width) : 0f;
+                    nameText.Render(r.X + offset, r.Y, c.Text, z);
                 }
                 break;
             }

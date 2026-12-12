@@ -227,6 +227,25 @@ public class UixCreativeToolDialogLayoutTests
         AssertRect(new UixRect(10, 42, 102, 20), g.Name);
     }
 
+    [Fact]
+    public void ScrollToolMode_HeadingWiderThanRow_RowCentred()
+    {
+        // Content 150 (heading), row 2 x 51 = 102 (visible 99): floor((150 - 99) / 2) = 25.
+        UixScrollToolModeGeometry g = UixCreativeToolDialogLayout.ScrollToolMode(2, 150, 20, 60, 20);
+        AssertRect(new UixRect(10, 10, 150, 20), g.Heading);
+        AssertRect(new UixRect(35, 36, 102, 51), g.Grid);
+        AssertRect(new UixRect(10, 93, 150, 20), g.Name);
+    }
+
+    [Fact]
+    public void ScrollToolMode_OneMode_CentredInTheTwoSlotMinimum()
+    {
+        // Content 102 (two-slot minimum), row 51 (visible 48): floor(54 / 2) = 27.
+        UixScrollToolModeGeometry g = UixCreativeToolDialogLayout.ScrollToolMode(1, 0, 20, 0, 20);
+        Assert.Equal(10f + 27f, g.Grid.X);
+        Assert.Equal(51f, g.Grid.Width);
+    }
+
     [Theory]
     [InlineData(-1)]
     [InlineData(-50)]

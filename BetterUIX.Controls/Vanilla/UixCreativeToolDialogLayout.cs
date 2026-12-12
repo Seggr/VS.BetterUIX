@@ -440,7 +440,8 @@ public static class UixCreativeToolDialogLayout
 
     /// <summary>
     /// WorldEdit scroll tool mode (no title bar): the heading, one row of <paramref name="modeCount"/> mode slots, the hovered mode's name.
-    /// The width fits the heading, the widest name and at least <see cref="ScrollToolMinSlots"/> slots.
+    /// The width fits the heading, the widest name and at least <see cref="ScrollToolMinSlots"/> slots; a row narrower than that is
+    /// centred (<see cref="UixSelectorDialogLayout.RowOffset"/>, STYLE-GUIDE §7.6) and the name is drawn centred under it.
     /// </summary>
     public static UixScrollToolModeGeometry ScrollToolMode(int modeCount, float headingWidth, float headingHeight, float maxNameWidth, float nameHeight)
     {
@@ -448,7 +449,8 @@ public static class UixCreativeToolDialogLayout
         float gridWidth = count * SlotPitch;
         float content = Math.Max(Math.Max(ScrollToolMinSlots * SlotPitch, gridWidth), Math.Max(Size(headingWidth), Size(maxNameWidth)));
         var heading = new UixRect(P, P, content, Size(headingHeight));
-        var grid = new UixRect(P, heading.Bottom + ScrollToolGap, gridWidth, count > 0 ? SlotPitch : 0f);
+        var grid = new UixRect(P + UixSelectorDialogLayout.RowOffset(content, gridWidth, SlotPadding), heading.Bottom + ScrollToolGap, gridWidth,
+            count > 0 ? SlotPitch : 0f);
         var name = new UixRect(P, grid.Bottom + ScrollToolGap, content, Size(nameHeight));
         return new UixScrollToolModeGeometry(content + 2f * P, name.Bottom + P, heading, grid, name);
     }

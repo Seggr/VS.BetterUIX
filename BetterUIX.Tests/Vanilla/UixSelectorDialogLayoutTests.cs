@@ -263,6 +263,109 @@ public class UixSelectorDialogLayoutTests
         Assert.Equal(l.Height - TP, l.Name.Bottom, 4);
     }
 
+    // ---------- Row / caption centring (STYLE-GUIDE §7.6) ----------
+
+    [Fact]
+    public void ToolMode_NameWiderThanLine_LineCentred()
+    {
+        // Prospecting pick: two modes under a long caption. Content 301, row 102 (visible slots 99): floor((301 - 99) / 2) = 101.
+        UixToolModeLayout l = UixSelectorDialogLayout.ToolMode(new[] { 2 }, 300f);
+        Assert.Equal(101f, l.GridOffsetX);
+        AssertRect(new UixRect(TP + 101f, TP, 102, 51), l.Line(0, 2));
+        float visibleRight = l.Line(0, 2).X + 2 * 51f - 3f;
+        Assert.Equal(l.Line(0, 2).X - TP, TP + 301f - visibleRight, 4);
+        // The caption keeps spanning the content (it is centred when drawn).
+        AssertRect(new UixRect(TP, TP + 51f + 6f, 301, 25), l.Name);
+    }
+
+    [Theory]
+    [InlineData(4, 0f)]
+    [InlineData(4, 100f)]
+    [InlineData(4, 203f)]
+    [InlineData(12, 100f)]
+    public void ToolMode_LineAtLeastAsWideAsName_OffsetZero(int count, float nameWidth)
+    {
+        UixToolModeLayout l = UixSelectorDialogLayout.ToolMode(new[] { count }, nameWidth);
+        Assert.Equal(0f, l.GridOffsetX);
+        Assert.Equal(TP, l.Line(0, count).X);
+    }
+
+    [Fact]
+    public void ToolMode_NameOneUnitWider_CentresVisibleSlots()
+    {
+        // Content 205, row 204 (visible 201): floor(4 / 2) = 2.
+        UixToolModeLayout l = UixSelectorDialogLayout.ToolMode(new[] { 4 }, 204f);
+        Assert.Equal(2f, l.GridOffsetX);
+    }
+
+    [Fact]
+    public void ToolMode_MultipleLines_CentredAsOneBlock()
+    {
+        // Content 401, block 5 x 51 = 255 (visible 252): floor(149 / 2) = 74 for every line, short ones included.
+        UixToolModeLayout l = UixSelectorDialogLayout.ToolMode(new[] { 3, 5, 2 }, 400f);
+        Assert.Equal(74f, l.GridOffsetX);
+        Assert.Equal(TP + 74f, l.Line(0, 3).X);
+        Assert.Equal(TP + 74f, l.Line(1, 5).X);
+        Assert.Equal(TP + 74f, l.Line(2, 2).X);
+    }
+
+    [Theory]
+    [InlineData(301f, 102f, 3f, 101f)]
+    [InlineData(205f, 204f, 3f, 2f)]
+    [InlineData(204f, 204f, 3f, 0f)]
+    [InlineData(100f, 204f, 3f, 0f)]
+    [InlineData(300f, 102f, 0f, 99f)]
+    [InlineData(300f, 102f, -3f, 99f)]
+    [InlineData(300f, 2f, 3f, 150f)]
+    [InlineData(300f, 0f, 3f, 0f)]
+    [InlineData(300f, -51f, 3f, 0f)]
+    [InlineData(float.NaN, 102f, 3f, 0f)]
+    [InlineData(float.PositiveInfinity, 102f, 3f, 0f)]
+    [InlineData(300f, float.NaN, 3f, 0f)]
+    public void RowOffset_CentresNarrowRows_ZeroOtherwise(float content, float row, float padding, float expected)
+    {
+        float offset = UixSelectorDialogLayout.RowOffset(content, row, padding);
+        Assert.Equal(expected, offset);
+        Assert.Equal(MathF.Floor(offset), offset);
+    }
+
+    [Theory]
+    [InlineData(300f, 100f, 100f)]
+    [InlineData(301f, 100f, 101f)]
+    [InlineData(101f, 100f, 1f)]
+    [InlineData(300.75f, 99.5f, 101f)]
+    [InlineData(100f, 100f, 0f)]
+    [InlineData(100f, 150f, 0f)]
+    [InlineData(100f, 0f, 0f)]
+    [InlineData(100f, -5f, 0f)]
+    [InlineData(100f, float.NaN, 0f)]
+    [InlineData(float.NaN, 10f, 0f)]
+    [InlineData(float.PositiveInfinity, 10f, 0f)]
+    public void CaptionOffset_CentresNarrowCaptions_ZeroOtherwise(float box, float text, float expected)
+    {
+        Assert.Equal(expected, UixSelectorDialogLayout.CaptionOffset(box, text));
+    }
+
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(1.125f)]
+    [InlineData(1.25f)]
+    [InlineData(1.375f)]
+    [InlineData(1.5f)]
+    [InlineData(2f)]
+    public void CaptionOffset_WholeDevicePixel_AtEveryGuiScale(float scale)
+    {
+        // The box is the tool mode name (content 301 unscaled); captions of every width land on a whole pixel and stay inside.
+        float box = 301f * scale;
+        for (float text = 1f; text < box; text += 7.3f)
+        {
+            float offset = UixSelectorDialogLayout.CaptionOffset(box, text);
+            Assert.Equal(MathF.Floor(offset), offset);
+            Assert.True(offset >= 0f && offset + text <= box + 1f, $"text {text} at {offset} in {box}");
+            Assert.True(MathF.Abs(offset + text / 2f - box / 2f) <= 0.5f, $"text {text} at {offset} is off centre in {box}");
+        }
+    }
+
     // ---------- Recipe selector ----------
 
     [Fact]

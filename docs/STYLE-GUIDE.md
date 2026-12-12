@@ -536,6 +536,12 @@ vertical tab 36, chip / badge 22, count badge 18, close button 28, table header 
 - Anchor in-game windows with `EnumDialogArea` + offsets, never absolute screen coordinates. Exception: main-menu
   screens and the in-game pause menu (§9.4).
 - Backgrounds draw at `DrawOrder -0.1` so text-field chrome (`-0.01`) and content sit above.
+- Icon / slot rows (skill item grids, mode pickers) narrower than their dialog's content width (a wider caption or
+  heading, or a minimum width) MUST be centred horizontally as one block, multi-line grids included, with their caption
+  centred under them: the row via `UixSelectorDialogLayout.RowOffset` (visible slots centred with
+  `UixPixel.CenterUnscaled`, R9; 0 when the row sets the width), the caption via `CaptionOffset` (`UixPixel.Center`, whole
+  device px, R6; vanilla dynamic texts use `UixCenteredDynamicText`). Move the grid's bounds, not only its drawing, so hit
+  tests follow. Applied: tool mode, WorldEdit scroll tool mode; the recipe selector centres its grid in a full-width well.
 
 ## 8. Pixel precision
 
