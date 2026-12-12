@@ -1,5 +1,6 @@
 using System;
 using BetterUIX.Controls.Core;
+using Vintagestory.API.Client;
 
 namespace BetterUIX.Controls.Controls;
 
@@ -52,6 +53,13 @@ public sealed record UixMenuItem
     /// <summary>Radio group name.</summary>
     public string? Group { get; init; }
 
+    /// <summary>
+    /// Optional face of this row's label (not headers): receives a copy of the list's label font (size, colour, line height) and returns
+    /// the font to draw the label with; null keeps the list's font. Applied through <see cref="UixFonts.WithOverride"/>, so a hook that
+    /// throws or returns null falls back to the list's font. Used by select options (<see cref="UixSelectOption.LabelFont"/>).
+    /// </summary>
+    public Func<CairoFont, CairoFont>? LabelFont { get; init; }
+
     public static UixMenuItem Action(string label, UixIcon? icon = null, string? shortcut = null, bool enabled = true, bool danger = false)
         => new() { Kind = UixMenuItemKind.Action, Label = label ?? "", Icon = icon, Shortcut = shortcut, Enabled = enabled, Danger = danger };
 
@@ -83,8 +91,16 @@ public readonly record struct UixMenuActivation(int Index, UixMenuItem Item, boo
 /// <param name="Enabled">Disabled options are shown faded and cannot be picked.</param>
 public sealed record UixSelectOption(string Label, UixIcon? Icon = null, string? Hint = null, bool Enabled = true)
 {
+    /// <summary>
+    /// Optional face of this option's label: its list row and, in a single select (<see cref="UixSelect"/>), the field while it is the
+    /// selected option. Receives a copy of the control's label font and returns the font to use; null (the default) keeps the control's
+    /// font, so options without it draw exactly as before. A hook that throws or returns null also keeps it
+    /// (<see cref="UixFonts.WithOverride"/>). Multi-select chips keep the control's font.
+    /// </summary>
+    public Func<CairoFont, CairoFont>? LabelFont { get; init; }
+
     /// <summary>The option as a list item.</summary>
-    public UixMenuItem ToMenuItem() => UixMenuItem.Action(Label, Icon, Hint, Enabled);
+    public UixMenuItem ToMenuItem() => UixMenuItem.Action(Label, Icon, Hint, Enabled) with { LabelFont = LabelFont };
 
     /// <summary>Plain text options.</summary>
     public static UixSelectOption[] From(params string[] labels)

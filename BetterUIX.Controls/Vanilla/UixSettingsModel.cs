@@ -78,6 +78,13 @@ public sealed class UixSettingRow
     /// <summary><see cref="UixSettingKind.Select"/> option labels.</summary>
     public IReadOnlyList<string>? Options { get; init; }
 
+    /// <summary>
+    /// <see cref="UixSettingKind.Select"/>: the face each option's label is drawn in (its list row and the closed field while selected,
+    /// <see cref="Controls.UixSelectOption.LabelFont"/>): called with the option index and a copy of the control's label font, returns the
+    /// font to use. Null (the default) = the control's font for every option.
+    /// </summary>
+    public Func<int, CairoFont, CairoFont>? OptionFont { get; init; }
+
     /// <summary><see cref="UixSettingKind.Hotkey"/>: the hotkey code (<c>HotkeyManager.HotKeys</c> key).</summary>
     public string? HotkeyCode { get; init; }
 

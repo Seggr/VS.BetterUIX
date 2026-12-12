@@ -201,7 +201,7 @@ public sealed class UixMenuPanel : IDisposable
                     widest = Math.Max(widest, 2f * padX + labels[i].Width / scale);
                     break;
                 default:
-                    labels[i].Generate(item.Label, labelFont);
+                    labels[i].Generate(item.Label, UixFonts.WithOverride(labelFont, item.LabelFont));
                     if (!string.IsNullOrEmpty(item.Shortcut))
                     {
                         shortcuts[i].Generate(item.Shortcut, smallFont);

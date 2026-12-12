@@ -112,6 +112,10 @@ public class UixSelect : UixPopupElement
     private static CairoFont ValueFont(UixTheme theme)
         => UixFonts.Create(theme.Typography, UixFormMetrics.Input(UixInputSize.Md, theme).FontSize, theme.Typography.BodyWeight);
 
+    /// <summary><paramref name="font"/> with option <paramref name="index"/>'s own face (<see cref="UixSelectOption.LabelFont"/>); the placeholder (-1) keeps it.</summary>
+    private CairoFont OptionFont(int index, CairoFont font)
+        => index >= 0 && index < options.Length ? UixFonts.WithOverride(font, options[index].LabelFont) : font;
+
     /// <summary>Space taken by the chevron and its gap, unscaled.</summary>
     private static float ChevronSpace(UixTheme theme) => UixMenuMetrics.IconSize + theme.Spacing.Get(2);
 
@@ -126,8 +130,9 @@ public class UixSelect : UixPopupElement
         if (Bounds.fixedWidth <= 0)
         {
             CairoFont font = ValueFont(theme);
-            double widest = options.Select(o => o.Label).Append(PlaceholderText)
-                .Max(l => UixTextTexture.Measure(l, font).Width) / UixPixel.SafeScale(RuntimeEnv.GUIScale);
+            double widest = options.Select((o, i) => UixTextTexture.Measure(o.Label, OptionFont(i, font)).Width)
+                .Append(UixTextTexture.Measure(PlaceholderText, font).Width)
+                .Max() / UixPixel.SafeScale(RuntimeEnv.GUIScale);
             Bounds.fixedWidth = Math.Ceiling(widest + 2 * m.PaddingX + ChevronSpace(theme));
         }
     }
@@ -150,7 +155,7 @@ public class UixSelect : UixPopupElement
         }
         UixTheme theme = CurrentTheme;
         UixInputMetrics m = UixFormMetrics.Input(UixInputSize.Md, theme);
-        CairoFont font = ValueFont(theme);
+        CairoFont font = OptionFont(selectedIndex, ValueFont(theme));
         float available = (float)Bounds.OuterWidth - (2f * m.PaddingX + ChevronSpace(theme)) * GuiScale;
         string text = selectedIndex >= 0 ? options[selectedIndex].Label : PlaceholderText;
         valueFull = text ?? "";

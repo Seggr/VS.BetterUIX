@@ -808,6 +808,39 @@ internal sealed class UixSettingsPages
             }, "betteruix-settings-font");
         }
 
+        // Each option is a fixed preview of its own cut, upright, whatever the chosen weight and italic toggle (PreviewFaceOf, exempt from
+        // the remap through FontWeightPatch.MarkFixed). Only while the picker is enabled: vanilla's fonts (CJK / Thai / Arabic) or another
+        // theme family keep the list's font. A family Cairo does not resolve keeps it too (checked once per family per page build, at
+        // compose on the main thread).
+        var resolvedFamilies = new Dictionary<string, bool>(StringComparer.Ordinal);
+        CairoFont OptionFace(int index, CairoFont font)
+        {
+            if (index < 0 || index >= weights.Count)
+            {
+                return font;
+            }
+            UixToyFace face = UixUiFontWeights.PreviewFaceOf(weights[index]);
+            if (!resolvedFamilies.TryGetValue(face.Family, out bool resolves))
+            {
+                try
+                {
+                    resolves = Fonts.FontRegistrar.CairoResolvesFamily(face.Family);
+                }
+                catch (Exception)
+                {
+                    resolves = false;
+                }
+                resolvedFamilies[face.Family] = resolves;
+            }
+            if (!resolves)
+            {
+                return font;
+            }
+            return FontWeightPatch.MarkFixed(font.WithFont(face.Family)
+                .WithWeight(face.Bold ? Cairo.FontWeight.Bold : Cairo.FontWeight.Normal)
+                .WithSlant(Cairo.FontSlant.Normal));
+        }
+
         string? weightHelp = Help("betteruix:setting-hover-fontweight");
         yield return new UixSettingRow
         {
@@ -818,6 +851,7 @@ internal sealed class UixSettingsPages
             Description = UixSettingsText.ShortDescription(weightHelp),
             Keywords = new[] { FontWeightId, "font", "weight", "bold", "light", "thin", "alegreya", "betteruix" },
             Options = weights.Select(w => L("setting-fontweight-" + UixUiFontWeights.Name(w).ToLowerInvariant(), UixUiFontWeights.Name(w))).ToArray(),
+            OptionFont = enabled ? OptionFace : null,
             IsEnabled = () => enabled,
             Int = new UixSettingValue<int>(
                 () => pendingWeight ?? Math.Max(0, IndexOf(weights, CurrentWeight())),

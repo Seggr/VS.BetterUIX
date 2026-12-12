@@ -39,6 +39,28 @@ public static class UixFonts
             typography.LineHeight, GuiElement.scaled(unscaledSize), font.GetFontExtents().Height);
         return font;
     }
+
+    /// <summary>
+    /// <paramref name="font"/> as changed by <paramref name="custom"/> (a per-item face hook such as <see cref="Controls.UixSelectOption.LabelFont"/>):
+    /// the hook gets a <see cref="CairoFont.Clone"/>, so it may change and return that copy without touching a font shared by other
+    /// rows. <paramref name="font"/> itself when there is no hook, the hook returns null or it throws (text drawing never breaks).
+    /// </summary>
+    public static CairoFont WithOverride(CairoFont font, Func<CairoFont, CairoFont>? custom)
+    {
+        ArgumentNullException.ThrowIfNull(font);
+        if (custom is null)
+        {
+            return font;
+        }
+        try
+        {
+            return custom(font.Clone()) ?? font;
+        }
+        catch (Exception)
+        {
+            return font;
+        }
+    }
 }
 
 /// <summary>

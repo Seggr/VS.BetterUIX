@@ -311,7 +311,8 @@ internal static class UixSettingsPanel
                 composer.AddInteractiveElement(slider, row.ControlKey);
                 break;
             case UixSettingKind.Select when row.Int is { } value && row.Options is { } options:
-                composer.AddUixSelect(bounds, options.Select(o => new UixSelectOption(o)).ToArray(), Math.Clamp(value.Get(), -1, options.Count - 1),
+                composer.AddUixSelect(bounds, options.Select((o, i) => new UixSelectOption(o) { LabelFont = OptionLabelFont(row, i) }).ToArray(),
+                    Math.Clamp(value.Get(), -1, options.Count - 1),
                     i => write(row, () => value.Set(i)), enabled: enabled, key: row.ControlKey);
                 break;
             case UixSettingKind.Hotkey:
@@ -375,6 +376,10 @@ internal static class UixSettingsPanel
             }
         }
     }
+
+    /// <summary>Option <paramref name="index"/>'s face hook from <see cref="UixSettingRow.OptionFont"/>, or null (the control's font).</summary>
+    private static Func<CairoFont, CairoFont>? OptionLabelFont(UixSettingRow row, int index)
+        => row.OptionFont is { } face ? font => face(index, font) : null;
 
     private static ElementBounds Bounds(UixRect r, double ox, double oy) => UixFixedBounds.Of(ox, oy, r); // whole units (R9)
 }

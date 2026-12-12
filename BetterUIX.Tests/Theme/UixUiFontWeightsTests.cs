@@ -142,6 +142,43 @@ public class UixUiFontWeightsTests
         }
     }
 
+    // ---------- PreviewFaceOf (the Font weight picker's per-option face) ----------
+
+    [Theory]
+    [InlineData(UixUiFontWeight.Thin, "Alegreya Sans Thin", false)]
+    [InlineData(UixUiFontWeight.Light, "Alegreya Sans Light", false)]
+    [InlineData(UixUiFontWeight.Regular, "Alegreya Sans", false)]
+    [InlineData(UixUiFontWeight.Medium, "Alegreya Sans Medium", false)]
+    [InlineData(UixUiFontWeight.Bold, "Alegreya Sans", true)]
+    [InlineData(UixUiFontWeight.ExtraBold, "Alegreya Sans ExtraBold", false)]
+    [InlineData(UixUiFontWeight.Black, "Alegreya Sans Black", false)]
+    public void PreviewFaceOf_Table(UixUiFontWeight weight, string family, bool bold)
+    {
+        UixToyFace preview = UixUiFontWeights.PreviewFaceOf(weight);
+        Assert.Equal(Face(family, bold, false), preview);
+        Assert.Equal(UixUiFontWeights.FaceOf(weight, false), preview);
+    }
+
+    [Fact]
+    public void PreviewFaceOf_Medium_IsMediumFamilyName()
+    {
+        UixToyFace preview = UixUiFontWeights.PreviewFaceOf(UixUiFontWeight.Medium);
+        Assert.Equal(UixUiFontWeights.MediumFamilyName, preview.Family);
+        Assert.False(preview.Bold);
+    }
+
+    [Fact]
+    public void PreviewFaceOf_EveryWeight_UprightBundledAndDistinct()
+    {
+        var faces = UixUiFontWeights.All.Select(UixUiFontWeights.PreviewFaceOf).ToList();
+        foreach (UixToyFace face in faces)
+        {
+            Assert.False(face.Italic, face.ToString());
+            Assert.True(UixUiFontWeights.IsBundledFamily(face.Family), face.ToString());
+        }
+        Assert.Equal(UixUiFontWeights.All.Count, faces.Distinct().Count());
+    }
+
     // ---------- BoldWeightOf / BoldFaceOf ----------
 
     [Theory]

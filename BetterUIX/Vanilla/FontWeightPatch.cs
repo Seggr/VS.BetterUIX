@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using BetterUIX.Controls.Theme;
 using Cairo;
 using HarmonyLib;
@@ -27,6 +28,9 @@ namespace BetterUIX.Vanilla;
 /// else removed it (<see cref="EnsurePatched"/>), removed by its own patch method on the last release. Never in either host's recorded
 /// patches. <see cref="Plan"/> is null for the default choice, so the postfix then does nothing.
 /// </para>
+/// <para>
+/// Font objects marked with <see cref="MarkFixed"/> are never remapped (the picker's own options draw each weight in its own cut).
+/// </para>
 /// </summary>
 internal static class FontWeightPatch
 {
@@ -40,11 +44,28 @@ internal static class FontWeightPatch
     private static int holders;
     private static volatile UixUiFontPlan? plan;
 
+    /// <summary>Font objects the postfix leaves alone (<see cref="MarkFixed"/>); weak keys, so a marked font is collected as usual.</summary>
+    private static readonly ConditionalWeakTable<CairoFont, object> FixedFonts = new();
+    private static readonly object FixedMarker = new();
+
     /// <summary>The active choice (set by the current <see cref="ThemeHost"/>), or null: no remapping. Read on any thread that draws text.</summary>
     public static UixUiFontPlan? Plan
     {
         get => plan;
         set => plan = value;
+    }
+
+    /// <summary>
+    /// Exempts <paramref name="font"/> (this instance only: a <see cref="CairoFont.Clone"/> of it is not exempt) from the remap, so the face
+    /// <c>SetupContext</c> selects from the font's own family, slant and weight stands whatever the player's choice: the Font weight
+    /// picker's options, each a fixed preview of its cut. Needs no hold and works with or without the patch installed. Returns
+    /// <paramref name="font"/>.
+    /// </summary>
+    public static CairoFont MarkFixed(CairoFont font)
+    {
+        ArgumentNullException.ThrowIfNull(font);
+        FixedFonts.AddOrUpdate(font, FixedMarker);
+        return font;
     }
 
     /// <summary>
@@ -150,6 +171,10 @@ internal static class FontWeightPatch
         }
         try
         {
+            if (FixedFonts.TryGetValue(__instance, out _))
+            {
+                return;
+            }
             if (UixUiFontWeights.Remap(__instance.Fontname, __instance.FontWeight == FontWeight.Bold, __instance.Slant != FontSlant.Normal,
                     active.Weight, active.Italic) is { } face)
             {

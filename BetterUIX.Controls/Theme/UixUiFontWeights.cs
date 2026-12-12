@@ -120,6 +120,14 @@ public static class UixUiFontWeights
         _ => new UixToyFace(FamilyName + " " + Name(weight), false, italic),
     };
 
+    /// <summary>
+    /// The face the Font weight picker draws <paramref name="weight"/>'s option in: that weight's own cut, upright (<see cref="FaceOf"/>
+    /// without italic), whatever the player's choice and italic toggle, a fixed preview. Regular is <c>Alegreya Sans</c> normal, Bold
+    /// <c>Alegreya Sans</c> + bold, every other weight its legacy family normal (Medium: <see cref="MediumFamilyName"/>, which only the
+    /// remap shifts, so the option font must be exempt from it).
+    /// </summary>
+    public static UixToyFace PreviewFaceOf(UixUiFontWeight weight) => FaceOf(weight, false);
+
     /// <summary>The legacy family of <paramref name="weight"/>'s cut: <c>Alegreya Sans</c> for Regular and Bold.</summary>
     public static string FamilyOf(UixUiFontWeight weight) => FaceOf(weight, false).Family;
 
