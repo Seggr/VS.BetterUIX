@@ -34,16 +34,22 @@ public enum UixHudFadeTrigger
     /// <summary>Health fraction moved more than <see cref="UixCinematicHudSettings.HealthEpsilonFraction"/> (damage or heal). Wakes Vitals.</summary>
     Health = 1 << 1,
 
-    /// <summary>Satiety fraction moved more than <see cref="UixCinematicHudSettings.SatietyEpsilonFraction"/> (hunger or eating). Wakes Vitals.</summary>
+    /// <summary>
+    /// Satiety crossed one of the satiety bar's segment lines (<see cref="UixCinematicHudSettings.SatietyLineInterval"/>, hunger drain or
+    /// eating) or moved more than <see cref="UixCinematicHudSettings.SatietyEpsilonFraction"/>. Wakes Vitals.
+    /// </summary>
     Satiety = 1 << 2,
 
     /// <summary>Oxygen fraction moved more than <see cref="UixCinematicHudSettings.OxygenEpsilonFraction"/> (under water). Wakes Vitals.</summary>
     Oxygen = 1 << 3,
 
-    /// <summary>The active hotbar slot changed. Wakes Hotbar.</summary>
+    /// <summary>The active hotbar slot changed. Wakes Hotbar, and with it Vitals (<see cref="UixCinematicHudFade.WakeHotbar"/>).</summary>
     HotbarSlot = 1 << 5,
 
-    /// <summary>The hotbar contents version changed (a slot was modified). Wakes Hotbar.</summary>
+    /// <summary>
+    /// The hotbar contents version changed (a slot was modified). Wakes Hotbar, and with it Vitals
+    /// (<see cref="UixCinematicHudFade.WakeHotbar"/>).
+    /// </summary>
     HotbarContents = 1 << 6,
 }
 
@@ -104,18 +110,58 @@ public sealed record UixCinematicHudSettings
     /// <summary>Health change (fraction of max) that wakes Vitals.</summary>
     public const float DefaultHealthEpsilonFraction = 0.01f;
 
-    /// <summary>Satiety change (fraction of max) that wakes Vitals; larger than health so the slow hunger drain wakes rarely.</summary>
-    public const float DefaultSatietyEpsilonFraction = 0.05f;
+    /// <summary>
+    /// Satiety change (fraction of max) that wakes Vitals even without crossing a segment line (<see cref="SatietyLineInterval"/>): a
+    /// guard for large jumps only. Above one vanilla segment (100 / 1500 = 6.7 %), so with vanilla's max the hunger drain always reaches a
+    /// line first and the two rules never interleave.
+    /// </summary>
+    public const float DefaultSatietyEpsilonFraction = 0.10f;
 
     /// <summary>Oxygen change (fraction of max) that wakes Vitals.</summary>
     public const float DefaultOxygenEpsilonFraction = 0.05f;
 
     /// <summary>
-    /// How far the hidden hotbar slides down, in unscaled GUI units (multiply by the GUI scale): vanilla's hotbar dialog height
-    /// (<see cref="UixHotbarLayout.VanillaBarHeight"/>), which takes the whole hotbar below the screen's bottom edge. The gear and the vitals
-    /// bars move by the same offset. Not configurable.
+    /// Height of the temporal gear's cut line above the screen bottom, unscaled GUI units: vanilla <c>HudHotbar.renderGear</c> (1.22.7)
+    /// puts its shade line at frame height - hotbar dialog height (<see cref="UixHudPlacement.VanillaHotbarHeight"/>, 80) +
+    /// <see cref="UixHudPlacement.VanillaHotbarShadeOffset"/> (15), i.e. 65 above the bottom. The gear shader darkens everything below
+    /// that line (to black within 15 render pixels; vanilla hides it behind the hotbar), so the line is the gear's visible bottom. The
+    /// disc itself reaches further down, but its part below the line is always dark; keeping the line on screen instead of the whole disc
+    /// keeps the gear looking like vanilla's (it sinks into darkness rather than showing a black lower half).
     /// </summary>
-    public const float HotbarSlideUnits = UixHotbarLayout.VanillaBarHeight;
+    public const float GearCutLineAboveBottomUnits = UixHudPlacement.VanillaHotbarHeight - UixHudPlacement.VanillaHotbarShadeOffset;
+
+    /// <summary>
+    /// Bottom of the lowest vitals bar (health, and satiety on the same row; oxygen sits 20 higher) above the screen bottom, unscaled GUI
+    /// units: vanilla <c>HudStatbar.ComposeGuis</c> (1.22.7) puts an 850 x 100 box CenterBottom (+5 down) inside its 850 x 120 composer,
+    /// itself CenterBottom (+5 down) on the screen, so the box top is 90 above the bottom; the bars are 10 tall at +5 from the box top, so
+    /// their bottom is 75 above the screen bottom. The BetterUIX nutrition strip adds 3 below the satiety bar (72). The restyled bars
+    /// (<see cref="UixVanillaUiConfig.RestyleStatbars"/>) draw inside the same bounds.
+    /// </summary>
+    public const float VitalsBottomAboveBottomUnits = 75f;
+
+    /// <summary>
+    /// Spacing step of the margin kept between the lowest slid element and the screen bottom (step 2 = sm, STYLE-GUIDE 3.3): the caller
+    /// resolves it with the theme's <c>spacing.base</c> (<c>theme.Spacing.Get(step)</c>) and passes it to <see cref="HotbarSlideDistance"/>.
+    /// </summary>
+    public const float HotbarSlideBottomPaddingStep = 2f;
+
+    /// <summary><see cref="HotbarSlideBottomPaddingStep"/> at the shipped spacing base 4: 8 unscaled GUI units.</summary>
+    public const float HotbarSlideBottomPaddingUnits = 8f;
+
+    /// <summary>
+    /// How far the hidden hotbar slides down at the default padding, in unscaled GUI units (multiply by the GUI scale):
+    /// <see cref="HotbarSlideDistance"/>(<see cref="HotbarSlideBottomPaddingUnits"/>) = 65 - 8 = 57. The gear and the vitals bars move by
+    /// the same offset; the gear's cut line is the lowest of them, so it ends <see cref="HotbarSlideBottomPaddingUnits"/> above the screen
+    /// bottom and the vitals bars 18 above it. The hotbar itself (80 tall, fully faded by then) ends just above the edge instead of below
+    /// it. Not configurable.
+    /// </summary>
+    public const float HotbarSlideUnits = GearCutLineAboveBottomUnits - HotbarSlideBottomPaddingUnits;
+
+    /// <summary>
+    /// Vanilla's satiety bar segment interval (<c>HudStatbar.UpdateSaturation</c>: <c>SetLineInterval(100)</c>, raw saturation units; max
+    /// 1500 = 15 segments). Satiety crossing one of these lines wakes the vitals (<see cref="UixHudFadeRules.CrossedLine"/>).
+    /// </summary>
+    public const float SatietyLineInterval = 100f;
 
     /// <summary>How often the mod samples the game state for <see cref="UixCinematicHudFade.Observe"/> (seconds); the fade runs every frame.</summary>
     public const float SampleIntervalSeconds = 0.05f;
@@ -161,6 +207,17 @@ public sealed record UixCinematicHudSettings
     /// </summary>
     public UixCinematicHudSettings WithMotion(bool motionEnabled)
         => motionEnabled || (FadeInSeconds == 0f && FadeOutSeconds == 0f) ? this : this with { FadeInSeconds = 0f, FadeOutSeconds = 0f };
+
+    /// <summary>
+    /// The hotbar slide distance (unscaled GUI units) that leaves <paramref name="bottomPaddingUnits"/> (unscaled) between the lowest slid
+    /// element and the screen bottom: min(<see cref="GearCutLineAboveBottomUnits"/>, <see cref="VitalsBottomAboveBottomUnits"/>) - padding,
+    /// never below 0. A non-finite padding takes <see cref="HotbarSlideBottomPaddingUnits"/>; a negative one counts as 0.
+    /// </summary>
+    public static float HotbarSlideDistance(float bottomPaddingUnits)
+    {
+        float padding = float.IsFinite(bottomPaddingUnits) ? Math.Max(0f, bottomPaddingUnits) : HotbarSlideBottomPaddingUnits;
+        return Math.Max(0f, Math.Min(GearCutLineAboveBottomUnits, VitalsBottomAboveBottomUnits) - padding);
+    }
 
     private static float Clamp(float value, float fallback, float min, float max)
         => float.IsFinite(value) ? Math.Clamp(value, min, max) : fallback;
@@ -210,6 +267,39 @@ public static class UixHudFadeRules
             return reference.HasValue != current.HasValue;
         }
         return Math.Abs(current.Value - reference.Value) > epsilon;
+    }
+
+    /// <summary>
+    /// Which bar segment <paramref name="value"/> ends in, for segment lines every <paramref name="interval"/> (raw units, lines at
+    /// interval, 2 x interval, ...): ceil(value / interval) - 1, so a fill ending exactly on a line counts as below it (0 for (0, interval],
+    /// 1 for (interval, 2 x interval], ..., -1 for 0 or less). 0 when the interval is not positive or either value is not finite.
+    /// </summary>
+    public static int LineSegment(float value, float interval)
+    {
+        if (!float.IsFinite(value) || !float.IsFinite(interval) || interval <= 0f)
+        {
+            return 0;
+        }
+        double segment = Math.Ceiling((double)value / interval) - 1d;
+        return (int)Math.Clamp(segment, -1d, int.MaxValue);
+    }
+
+    /// <summary>
+    /// Whether a bar's fill end crossed (or reached) one of its segment lines every <paramref name="interval"/> raw units between
+    /// <paramref name="reference"/> and <paramref name="current"/> (<see cref="LineSegment"/> differs), in either direction. A value that
+    /// appears or disappears (one side null) counts as a crossing; both null does not; a non-positive or non-finite interval never crosses.
+    /// </summary>
+    public static bool CrossedLine(float? reference, float? current, float interval)
+    {
+        if (!float.IsFinite(interval) || interval <= 0f)
+        {
+            return false;
+        }
+        if (reference is null || current is null)
+        {
+            return reference.HasValue != current.HasValue;
+        }
+        return LineSegment(reference.Value, interval) != LineSegment(current.Value, interval);
     }
 
     /// <summary>
@@ -344,10 +434,14 @@ public sealed class UixHudFadeTrack
 /// (wakes on changes, sets the holds) every <see cref="UixCinematicHudSettings.SampleIntervalSeconds"/>, and <see cref="Advance"/> every
 /// frame with the frame delta, then draws each group at <see cref="AlphaOf"/> (the hotbar also slides down by <see cref="HotbarSlide"/>).
 /// <list type="bullet">
-/// <item>Vitals wake on a health / satiety / oxygen fraction change beyond its epsilon (measured from the value at the last wake, so a
-/// slow drift wakes in steps) and are held while health or satiety is critical.</item>
+/// <item>Vitals wake on a health / satiety / oxygen fraction change beyond its epsilon (measured from the value at that value's last
+/// trigger, so a slow drift wakes in steps), on satiety crossing one of the satiety bar's segment lines
+/// (<see cref="UixCinematicHudSettings.SatietyLineInterval"/>: the hunger drain wakes them each time the bar visibly ticks past a line,
+/// not on every drain step) and are held while health or satiety is critical.</item>
 /// <item>Hotbar wakes on a slot switch or a contents change. Temporal stability neither wakes nor holds it: the gear never fades, so it
 /// always shows the stability.</item>
+/// <item>The wake is one-way (<see cref="WakeHotbar"/>): whenever the hotbar wakes, the vitals wake with it (their idle timers restart
+/// together, so they fade out together), but a vitals-only wake (damage, satiety, oxygen) never brings the hotbar back.</item>
 /// <item>Both are held while a dialog is open, the peek key is held or the cursor is free; both wake on the first observation and on
 /// <see cref="WakeAll"/>.</item>
 /// </list>
@@ -361,6 +455,7 @@ public sealed class UixCinematicHudFade
     private bool hasBaseline;
     private float? refHealth;
     private float? refSatiety;
+    private float? refSatietyValue;
     private float? refOxygen;
     private int refSlot;
     private int refHotbarVersion;
@@ -397,8 +492,9 @@ public sealed class UixCinematicHudFade
 
     /// <summary>
     /// How far the hotbar is slid down now, in the unit of <paramref name="distance"/> (default
-    /// <see cref="UixCinematicHudSettings.HotbarSlideUnits"/>, unscaled GUI units): <see cref="UixHudFadeRules.SlideOffset"/> of the hotbar's
-    /// alpha. The gear and the vitals bars move by the same offset.
+    /// <see cref="UixCinematicHudSettings.HotbarSlideUnits"/>, unscaled GUI units; the mod passes
+    /// <see cref="UixCinematicHudSettings.HotbarSlideDistance"/> of the theme's padding): <see cref="UixHudFadeRules.SlideOffset"/> of the
+    /// hotbar's alpha. The gear and the vitals bars move by the same offset.
     /// </summary>
     public float HotbarSlide(float distance = UixCinematicHudSettings.HotbarSlideUnits) => UixHudFadeRules.SlideOffset(Hotbar.Alpha, distance);
 
@@ -412,6 +508,8 @@ public sealed class UixCinematicHudFade
         float? health = UixHudFadeRules.Fraction(v.Health, v.MaxHealth);
         float? satiety = UixHudFadeRules.Fraction(v.Satiety, v.MaxSatiety);
         float? oxygen = UixHudFadeRules.Fraction(v.Oxygen, v.MaxOxygen);
+        // Raw satiety (clamped to 0..max) for the segment lines, which vanilla draws in raw units; present exactly when the fraction is.
+        float? satietyValue = satiety.HasValue ? Math.Clamp(v.Satiety, 0f, v.MaxSatiety) : null;
 
         UixHudFadeTrigger triggers = UixHudFadeTrigger.None;
         if (!hasBaseline)
@@ -419,6 +517,7 @@ public sealed class UixCinematicHudFade
             hasBaseline = true;
             refHealth = health;
             refSatiety = satiety;
+            refSatietyValue = satietyValue;
             refOxygen = oxygen;
             refSlot = signals.ActiveSlot;
             refHotbarVersion = signals.HotbarVersion;
@@ -432,10 +531,14 @@ public sealed class UixCinematicHudFade
                 triggers |= UixHudFadeTrigger.Health;
                 refHealth = health;
             }
-            if (UixHudFadeRules.ChangedBeyond(refSatiety, satiety, settings.SatietyEpsilonFraction))
+            // Satiety: crossing a bar segment line (what the player sees tick down) or a large jump. The references move only when this
+            // fires, so a slow drain accumulates until it reaches the next line.
+            if (UixHudFadeRules.CrossedLine(refSatietyValue, satietyValue, UixCinematicHudSettings.SatietyLineInterval)
+                || UixHudFadeRules.ChangedBeyond(refSatiety, satiety, settings.SatietyEpsilonFraction))
             {
                 triggers |= UixHudFadeTrigger.Satiety;
                 refSatiety = satiety;
+                refSatietyValue = satietyValue;
             }
             if (UixHudFadeRules.ChangedBeyond(refOxygen, oxygen, settings.OxygenEpsilonFraction))
             {
@@ -458,7 +561,7 @@ public sealed class UixCinematicHudFade
             }
             if ((triggers & (UixHudFadeTrigger.HotbarSlot | UixHudFadeTrigger.HotbarContents)) != 0)
             {
-                Hotbar.Wake();
+                WakeHotbar();
             }
         }
 
@@ -484,8 +587,32 @@ public sealed class UixCinematicHudFade
         }
     }
 
-    /// <summary>Wakes one track (e.g. a peek key tap).</summary>
-    public void Wake(UixHudFadeElement element) => Track(element).Wake();
+    /// <summary>
+    /// Wakes one track (e.g. a peek key tap). <see cref="UixHudFadeElement.Hotbar"/> goes through <see cref="WakeHotbar"/> and wakes the
+    /// vitals too; <see cref="UixHudFadeElement.Vitals"/> wakes only the vitals.
+    /// </summary>
+    public void Wake(UixHudFadeElement element)
+    {
+        if (element == UixHudFadeElement.Hotbar)
+        {
+            WakeHotbar();
+        }
+        else
+        {
+            Track(element).Wake();
+        }
+    }
+
+    /// <summary>
+    /// The one-way wake rule: wakes the hotbar and the vitals together, so whenever the hotbar reappears the vitals reappear too and both
+    /// idle timers restart at the same moment (they fade out together). The reverse never happens: a vitals wake leaves the hotbar alone.
+    /// A hold on the vitals (critical health / satiety) is unaffected; the wake only restarts their idle timer.
+    /// </summary>
+    public void WakeHotbar()
+    {
+        Hotbar.Wake();
+        Vitals.Wake();
+    }
 
     /// <summary>Wakes every track.</summary>
     public void WakeAll()
@@ -500,7 +627,7 @@ public sealed class UixCinematicHudFade
     public void Reset()
     {
         hasBaseline = false;
-        refHealth = refSatiety = refOxygen = null;
+        refHealth = refSatiety = refSatietyValue = refOxygen = null;
         refSlot = 0;
         refHotbarVersion = 0;
         LastTriggers = UixHudFadeTrigger.None;

@@ -100,8 +100,10 @@ internal static class CinematicHudFadePatch
     public static float RenderAlpha => renderAlpha;
 
     /// <summary>
-    /// How far the hotbar group is slid down now, in render pixels (the eased hotbar progress times
-    /// <see cref="UixCinematicHudSettings.HotbarSlideUnits"/> times the GUI scale, rounded to whole pixels); 0 when the fade is off, failed,
+    /// How far the hotbar group is slid down now, in render pixels ((1 - eased hotbar alpha) times
+    /// <see cref="UixCinematicHudSettings.HotbarSlideDistance"/> of the theme's bottom padding (spacing step
+    /// <see cref="UixCinematicHudSettings.HotbarSlideBottomPaddingStep"/>; 57 units at base 4) times the GUI scale, rounded to whole
+    /// pixels, so the gear's cut line ends that padding above the screen bottom); 0 when the fade is off, failed,
     /// or the hotbar's slide hook (<see cref="HotbarComposerSlide"/>) has not run (nothing slides then, so the vitals and the gear stay put).
     /// </summary>
     public static float HotbarSlidePixels => slideHooked && fade is not null && !failed ? slidePixels : 0f;
@@ -343,7 +345,11 @@ internal static class CinematicHudFadePatch
             }
             fade.Advance(deltaSeconds);
             float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
-            slidePixels = UixPixel.RoundHalfUp(fade.HotbarSlide() * scale);
+            // Slide so the lowest slid element (the gear's cut line) keeps a spacing-step margin above the screen bottom (D21: follows
+            // the theme's spacing.base).
+            float padding = UixRuntime.Current?.Theme.Spacing.Get(UixCinematicHudSettings.HotbarSlideBottomPaddingStep)
+                ?? UixCinematicHudSettings.HotbarSlideBottomPaddingUnits;
+            slidePixels = UixPixel.RoundHalfUp(fade.HotbarSlide(UixCinematicHudSettings.HotbarSlideDistance(padding)) * scale);
         }
         catch (Exception ex)
         {

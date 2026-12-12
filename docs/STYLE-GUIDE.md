@@ -1231,9 +1231,13 @@ checks stay as guards.
 - **Cinematic mode** (`CinematicKeys`, written after `ModWorkaroundKeys`; a missing one sets `MissingCinematicKeys` and the host
   rewrites the file): `CinematicHudFade` (switch, default true: the contextual HUD fade, `CinematicHudFadePatch`, pure side
   `UixCinematicHudFade`; vitals (`HudStatbar`) and hotbar (`HudHotbar`) fade per group after the idle delay and come back on a vitals
-  change, a hotbar slot switch or contents change, an open dialog, a free cursor or the held peek key `betteruix-cinematic-peek`
-  (default Z); a critical vital holds the vitals. The hotbar slides down as it fades (`UixHudFadeRules.SlideOffset`, up to
-  `UixCinematicHudSettings.HotbarSlideUnits` = 80 unscaled units x GUI scale, a model-view translate, no recompose) and the vitals bars
+  change (vitals only; satiety wakes them when it crosses one of the bar's segment lines, every 100 raw units =
+  `UixCinematicHudSettings.SatietyLineInterval`, or jumps more than 10 %), a hotbar slot switch or contents change (hotbar and vitals together, one-way: a hotbar wake always brings the
+  vitals back and restarts both idle timers, a vitals wake never brings the hotbar back; `UixCinematicHudFade.WakeHotbar`), an open
+  dialog, a free cursor or the held peek key `betteruix-cinematic-peek` (default Z); a critical vital holds the vitals. The hotbar slides down as it fades (`UixHudFadeRules.SlideOffset`, up to
+  `UixCinematicHudSettings.HotbarSlideDistance(spacing step 2)` = 65 - 8 = 57 unscaled units x GUI scale at base 4, rounded to whole
+  pixels, a model-view translate, no recompose: the lowest slid element, the gear's cut line 65 above the bottom (vanilla shade line),
+  ends one sm step above the screen bottom, the vitals bars 18 above it; the faded hotbar ends just above the edge) and the vitals bars
   follow it into its place; the temporal gear slides with it but never fades (needs the `ReplaceHotbar` transpiler, otherwise nothing
   slides); crosshair, minimap and the tool-mode icon are never faded or moved), `CinematicChatFade` (switch, default true: the chat
   fades out into vanilla's 15 s AutoChat close instead of a hard cut and fades in when it opens or a message arrives; focused = fully

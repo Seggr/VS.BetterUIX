@@ -478,7 +478,7 @@ public sealed record UixVanillaUiConfig
     /// Cinematic mode, contextual HUD fade (<see cref="UixCinematicHudFade"/>): vanilla's status HUDs (the vitals bars of
     /// <c>HudStatbar</c>; the hotbar of <c>HudHotbar</c>) fade out after <see cref="CinematicHudIdleSeconds"/> without a relevant change
     /// and fade back in on damage / healing / hunger / oxygen changes, a hotbar slot switch or contents change, an open dialog, a free
-    /// cursor or the held peek key; a critical vital keeps the vitals visible. The hotbar slides down as it fades and the vitals bars follow
+    /// cursor or the held peek key; a hotbar wake also wakes the vitals, never the reverse; a critical vital keeps the vitals visible. The hotbar slides down as it fades and the vitals bars follow
     /// it into its place; the temporal stability gear slides with the hotbar but never fades. False: the HUD never fades.
     /// </summary>
     public bool CinematicHudFade { get; init; } = true;

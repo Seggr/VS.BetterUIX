@@ -15,6 +15,9 @@ public class UixCinematicHudFadeTests
     private const float Eps = 1e-5f;
     private const float Dt = 0.01f;
 
+    /// <summary>The default hotbar slide distance (<see cref="UixCinematicHudFade.HotbarSlide"/> without an argument).</summary>
+    private const float Slide = UixCinematicHudSettings.HotbarSlideUnits;
+
     private static void AssertNear(float expected, float actual, float eps = Eps, string what = "")
         => Assert.True(Math.Abs(expected - actual) <= eps, $"{what}: expected {expected}, got {actual}");
 
@@ -57,7 +60,7 @@ public class UixCinematicHudFadeTests
         Assert.Equal(0.30f, d.HealthCriticalFraction);
         Assert.Equal(0.20f, d.SatietyCriticalFraction);
         Assert.Equal(0.01f, d.HealthEpsilonFraction);
-        Assert.Equal(0.05f, d.SatietyEpsilonFraction);
+        Assert.Equal(0.10f, d.SatietyEpsilonFraction);
         Assert.Equal(0.05f, d.OxygenEpsilonFraction);
         Assert.Equal(d, new UixCinematicHudSettings());
         Assert.Equal(d, d.Sanitized());
@@ -365,7 +368,7 @@ public class UixCinematicHudFadeTests
 
         Run(fade, 0.07f);
         Assert.InRange(fade.AlphaOf(UixHudFadeElement.Vitals), 0.2f, 0.8f);
-        Assert.Equal(0f, fade.AlphaOf(UixHudFadeElement.Hotbar)); // Wake(element) wakes that element only
+        Assert.Equal(0f, fade.AlphaOf(UixHudFadeElement.Hotbar)); // Wake(Vitals) wakes the vitals only
 
         Run(fade, 0.1f); // 0.17 s after the wake
         Assert.Equal(1f, fade.AlphaOf(UixHudFadeElement.Vitals));
@@ -644,18 +647,19 @@ public class UixCinematicHudFadeTests
         new object[] { Healthy(health: 15f), UixHudFadeTrigger.Health, true, false },
         new object[] { Healthy(health: 19.9f), UixHudFadeTrigger.None, false, false }, // 0.5 % < 1 % epsilon
         new object[] { Healthy(satiety: 1000f), UixHudFadeTrigger.Satiety, true, false },
-        new object[] { Healthy(satiety: 1150f), UixHudFadeTrigger.None, false, false }, // 3.3 % < 5 % epsilon
+        new object[] { Healthy(satiety: 1150f), UixHudFadeTrigger.None, false, false }, // same segment (11), 3.3 % < 10 % guard
         new object[] { Healthy(oxygen: 0.5f), UixHudFadeTrigger.Oxygen, true, false },
         new object[] { Healthy(oxygen: 0.97f), UixHudFadeTrigger.None, false, false }, // 3 % < 5 % epsilon
-        new object[] { Healthy(slot: 3), UixHudFadeTrigger.HotbarSlot, false, true },
-        new object[] { Healthy(version: 1), UixHudFadeTrigger.HotbarContents, false, true },
-        new object[] { Healthy(version: -1), UixHudFadeTrigger.HotbarContents, false, true },
+        // A hotbar wake is one-way: it wakes the vitals too (WakeHotbar).
+        new object[] { Healthy(slot: 3), UixHudFadeTrigger.HotbarSlot, true, true },
+        new object[] { Healthy(version: 1), UixHudFadeTrigger.HotbarContents, true, true },
+        new object[] { Healthy(version: -1), UixHudFadeTrigger.HotbarContents, true, true },
         new object[] { Healthy(health: 10f, slot: 1), UixHudFadeTrigger.Health | UixHudFadeTrigger.HotbarSlot, true, true },
     };
 
     [Theory]
     [MemberData(nameof(TriggerCases))]
-    public void Trigger_WakesOnlyItsElement(UixHudSignals changed, UixHudFadeTrigger expected, bool vitals, bool hotbar)
+    public void Trigger_WakesItsElements(UixHudSignals changed, UixHudFadeTrigger expected, bool vitals, bool hotbar)
     {
         UixCinematicHudFade fade = HiddenAfter(Healthy());
         UixHudFadeTrigger t = fade.Observe(changed);
@@ -681,16 +685,185 @@ public class UixCinematicHudFadeTests
     }
 
     [Fact]
-    public void SlotSwitch_WakesHotbar_NotVitals_WhileBothVisible()
+    public void SlotSwitch_WakesHotbarAndVitals_WhileBothVisible()
     {
         var fade = new UixCinematicHudFade();
         fade.Observe(Healthy());
         Run(fade, 3f);
         fade.Observe(Healthy(slot: 5));
         Assert.Equal(0f, fade.Hotbar.IdleSeconds);
+        Assert.Equal(0f, fade.Vitals.IdleSeconds);
         Run(fade, 1.7f);
-        Assert.True(fade.Vitals.IsHidden);
+        Assert.Equal(1f, fade.AlphaOf(UixHudFadeElement.Vitals));
         Assert.Equal(1f, fade.AlphaOf(UixHudFadeElement.Hotbar));
+    }
+
+    // ---------- One-way wake: a hotbar wake wakes the vitals, never the reverse ----------
+
+    public static IEnumerable<object[]> HotbarWakeSamples() => new[]
+    {
+        new object[] { Healthy(slot: 3), UixHudFadeTrigger.HotbarSlot },
+        new object[] { Healthy(version: 1), UixHudFadeTrigger.HotbarContents },
+        new object[] { Healthy(slot: 2, version: 4), UixHudFadeTrigger.HotbarSlot | UixHudFadeTrigger.HotbarContents },
+    };
+
+    [Theory]
+    [MemberData(nameof(HotbarWakeSamples))]
+    public void HotbarTrigger_ResetsBothIdleTimers_BothHideTogether(UixHudSignals changed, UixHudFadeTrigger expected)
+    {
+        // Desynchronised idle timers first: the vitals were woken 2 s after the hotbar.
+        var fade = new UixCinematicHudFade();
+        fade.Observe(Healthy());
+        Run(fade, 2f);
+        fade.Observe(Healthy(health: 15f));
+        Run(fade, 1f);
+        AssertNear(3f, fade.Hotbar.IdleSeconds, 0.05f, "hotbar idle before");
+        AssertNear(1f, fade.Vitals.IdleSeconds, 0.05f, "vitals idle before");
+
+        Assert.Equal(expected, fade.Observe(changed with { Vitals = new UixHudVitals(15f, 20f, 1200f, 1500f, 1f, 1f) }));
+        Assert.Equal(0f, fade.Hotbar.IdleSeconds);
+        Assert.Equal(0f, fade.Vitals.IdleSeconds);
+
+        // No further triggers: in lockstep frame by frame, both hidden on the same frame.
+        bool hiddenSeen = false;
+        for (int i = 0; i < 500; i++)
+        {
+            fade.Advance(Dt);
+            Assert.Equal(fade.Hotbar.IdleSeconds, fade.Vitals.IdleSeconds);
+            Assert.Equal(fade.Hotbar.Progress, fade.Vitals.Progress);
+            Assert.Equal(fade.Hotbar.IsHidden, fade.Vitals.IsHidden);
+            hiddenSeen |= fade.Hotbar.IsHidden;
+        }
+        Assert.True(hiddenSeen);
+    }
+
+    [Theory]
+    [MemberData(nameof(HotbarWakeSamples))]
+    public void HotbarTrigger_OnHiddenHud_FadesBothIn(UixHudSignals changed, UixHudFadeTrigger expected)
+    {
+        UixCinematicHudFade fade = HiddenAfter(Healthy());
+        Assert.Equal(expected, fade.Observe(changed));
+        Assert.Equal(0f, fade.Hotbar.IdleSeconds);
+        Assert.Equal(0f, fade.Vitals.IdleSeconds);
+        Run(fade, 0.2f);
+        Assert.True(fade.Hotbar.IsShown);
+        Assert.True(fade.Vitals.IsShown);
+        Run(fade, 4.6f);
+        Assert.True(fade.Hotbar.IsHidden);
+        Assert.True(fade.Vitals.IsHidden);
+    }
+
+    public static IEnumerable<object[]> VitalsOnlySamples() => new[]
+    {
+        new object[] { Healthy(health: 15f), UixHudFadeTrigger.Health },
+        new object[] { Healthy(satiety: 1000f), UixHudFadeTrigger.Satiety },
+        new object[] { Healthy(oxygen: 0.5f), UixHudFadeTrigger.Oxygen },
+    };
+
+    [Theory]
+    [MemberData(nameof(VitalsOnlySamples))]
+    public void VitalsTrigger_WakesOnlyVitals_HotbarIdleKeepsRunning(UixHudSignals changed, UixHudFadeTrigger expected)
+    {
+        var fade = new UixCinematicHudFade();
+        fade.Observe(Healthy());
+        Run(fade, 3f);
+        Assert.Equal(expected, fade.Observe(changed));
+        Assert.Equal(0f, fade.Vitals.IdleSeconds);
+        AssertNear(3f, fade.Hotbar.IdleSeconds, 0.05f, "hotbar idle not reset");
+        Run(fade, 1f);
+        AssertNear(4f, fade.Hotbar.IdleSeconds, 0.05f, "hotbar idle keeps running");
+        Run(fade, 0.7f);
+        Assert.True(fade.Hotbar.IsHidden);
+        Assert.True(fade.Vitals.IsShown);
+    }
+
+    [Theory]
+    [MemberData(nameof(VitalsOnlySamples))]
+    public void VitalsTrigger_HiddenHotbarStaysHidden(UixHudSignals changed, UixHudFadeTrigger expected)
+    {
+        UixCinematicHudFade fade = HiddenAfter(Healthy());
+        float hotbarIdle = fade.Hotbar.IdleSeconds;
+        Assert.Equal(expected, fade.Observe(changed));
+        Assert.Equal(hotbarIdle, fade.Hotbar.IdleSeconds);
+        Run(fade, 0.2f);
+        Assert.True(fade.Vitals.IsShown);
+        Assert.True(fade.Hotbar.IsHidden);
+        Assert.Equal(UixCinematicHudSettings.HotbarSlideUnits, fade.HotbarSlide());
+    }
+
+    [Fact]
+    public void WakeHotbarElement_And_WakeHotbar_ResetBothTracks()
+    {
+        foreach (Action<UixCinematicHudFade> wake in new Action<UixCinematicHudFade>[]
+            { f => f.Wake(UixHudFadeElement.Hotbar), f => f.WakeHotbar() })
+        {
+            var fade = new UixCinematicHudFade();
+            fade.Observe(Healthy());
+            Run(fade, 3f);
+            wake(fade);
+            Assert.Equal(0f, fade.Hotbar.IdleSeconds);
+            Assert.Equal(0f, fade.Vitals.IdleSeconds);
+
+            UixCinematicHudFade hidden = HiddenAfter(Healthy());
+            wake(hidden);
+            Assert.Equal(0f, hidden.Hotbar.IdleSeconds);
+            Assert.Equal(0f, hidden.Vitals.IdleSeconds);
+            Run(hidden, 0.2f);
+            Assert.True(hidden.Hotbar.IsShown);
+            Assert.True(hidden.Vitals.IsShown);
+        }
+    }
+
+    [Fact]
+    public void WakeVitalsElement_ResetsOnlyVitals()
+    {
+        var fade = new UixCinematicHudFade();
+        fade.Observe(Healthy());
+        Run(fade, 3f);
+        fade.Wake(UixHudFadeElement.Vitals);
+        Assert.Equal(0f, fade.Vitals.IdleSeconds);
+        AssertNear(3f, fade.Hotbar.IdleSeconds, 0.05f, "hotbar idle not reset");
+
+        UixCinematicHudFade hidden = HiddenAfter(Healthy());
+        float hotbarIdle = hidden.Hotbar.IdleSeconds;
+        hidden.Wake(UixHudFadeElement.Vitals);
+        Assert.Equal(0f, hidden.Vitals.IdleSeconds);
+        Assert.Equal(hotbarIdle, hidden.Hotbar.IdleSeconds);
+        Run(hidden, 0.2f);
+        Assert.True(hidden.Vitals.IsShown);
+        Assert.True(hidden.Hotbar.IsHidden);
+    }
+
+    [Fact]
+    public void HotbarWake_WithCriticalHealth_VitalsStayHeldAndVisible()
+    {
+        var fade = new UixCinematicHudFade();
+        fade.Observe(Healthy(health: 2f));
+        Assert.True(fade.Vitals.HeldBy.HasFlag(UixHudFadeHold.HealthCritical));
+        Run(fade, 6f);
+        Assert.True(fade.Hotbar.IsHidden);
+        Assert.True(fade.Vitals.IsShown);
+
+        // Observed hotbar wake (slot switch) while critical.
+        fade.Observe(Healthy(health: 2f, slot: 4));
+        Assert.True(fade.Vitals.HeldBy.HasFlag(UixHudFadeHold.HealthCritical));
+        Assert.Equal(UixHudFadeHold.None, fade.Hotbar.HeldBy);
+
+        // Manual hotbar wakes too.
+        fade.Wake(UixHudFadeElement.Hotbar);
+        fade.WakeHotbar();
+        Assert.True(fade.Vitals.HeldBy.HasFlag(UixHudFadeHold.HealthCritical));
+
+        // Well past the idle delay: the hotbar fades out again, the held vitals stay fully visible with idle pinned at 0.
+        for (int i = 0; i < 20; i++)
+        {
+            Run(fade, 0.5f);
+            fade.Observe(Healthy(health: 2f, slot: 4));
+            Assert.True(fade.Vitals.IsHeld);
+            Assert.Equal(1f, fade.AlphaOf(UixHudFadeElement.Vitals));
+            Assert.Equal(0f, fade.Vitals.IdleSeconds);
+        }
+        Assert.True(fade.Hotbar.IsHidden);
     }
 
     [Fact]
@@ -722,20 +895,221 @@ public class UixCinematicHudFadeTests
     }
 
     [Fact]
-    public void SatietyDrift_SlowDrain_WakesRarely()
+    public void SatietyDrift_SlowDrain_WakesOnlyAtTheSegmentLines()
     {
         var fade = new UixCinematicHudFade();
         fade.Observe(Healthy(satiety: 1500f));
-        int wakes = 0;
+        var wakesAt = new List<float>();
         for (float s = 1499f; s >= 1200f; s -= 1f)
         {
             if (fade.Observe(Healthy(satiety: s)) == UixHudFadeTrigger.Satiety)
             {
-                wakes++;
+                wakesAt.Add(s);
             }
         }
-        // 300 / 1500 = 20 % in 1-point steps with a 5 % epsilon: a wake roughly every 75 points.
-        Assert.InRange(wakes, 3, 4);
+        // 1-point steps, max 1500, lines every 100: one wake per line reached, the 10 % guard (150) never fires in between.
+        Assert.Equal(new[] { 1400f, 1300f, 1200f }, wakesAt);
+    }
+
+    // ---------- Satiety segment lines ----------
+
+    [Theory]
+    [InlineData(100f, 100f, 0)] // exactly on a line counts as below it
+    [InlineData(100.01f, 100f, 1)]
+    [InlineData(1f, 100f, 0)]
+    [InlineData(0f, 100f, -1)]
+    [InlineData(-50f, 100f, -1)]
+    [InlineData(-150f, 100f, -1)] // any finite value <= 0 clamps to -1 (never -2)
+    [InlineData(-0.001f, 100f, -1)]
+    [InlineData(1500f, 100f, 14)]
+    [InlineData(1499f, 100f, 14)]
+    [InlineData(1401f, 100f, 14)]
+    [InlineData(1400f, 100f, 13)]
+    [InlineData(1000f, 100f, 9)]
+    [InlineData(1050f, 100f, 10)]
+    [InlineData(1050f, 0f, 0)] // bad interval
+    [InlineData(1050f, -100f, 0)]
+    [InlineData(1050f, float.NaN, 0)]
+    [InlineData(1050f, float.PositiveInfinity, 0)]
+    [InlineData(float.NaN, 100f, 0)] // non-finite value
+    [InlineData(float.PositiveInfinity, 100f, 0)]
+    [InlineData(float.NegativeInfinity, 100f, 0)]
+    public void LineSegment_Boundaries(float value, float interval, int expected)
+    {
+        Assert.Equal(expected, UixHudFadeRules.LineSegment(value, interval));
+    }
+
+    [Fact]
+    public void CrossedLine_DirectionsSegmentsNullsAndBadInterval()
+    {
+        // Down and up across the 1000 line.
+        Assert.True(UixHudFadeRules.CrossedLine(1050f, 1000f, 100f));
+        Assert.True(UixHudFadeRules.CrossedLine(1000f, 1050f, 100f));
+        Assert.True(UixHudFadeRules.CrossedLine(950f, 1010f, 100f));
+        Assert.True(UixHudFadeRules.CrossedLine(1500f, 0f, 100f));
+        // Staying within one segment (incl. reaching the line from below: still the same segment).
+        Assert.False(UixHudFadeRules.CrossedLine(1050f, 1001f, 100f));
+        Assert.False(UixHudFadeRules.CrossedLine(1500f, 1401f, 100f));
+        Assert.False(UixHudFadeRules.CrossedLine(950f, 1000f, 100f));
+        Assert.False(UixHudFadeRules.CrossedLine(1000f, 1000f, 100f));
+        // Nulls.
+        Assert.False(UixHudFadeRules.CrossedLine(null, null, 100f));
+        Assert.True(UixHudFadeRules.CrossedLine(null, 500f, 100f));
+        Assert.True(UixHudFadeRules.CrossedLine(500f, null, 100f));
+        // A bad interval never crosses.
+        foreach (float bad in new[] { 0f, -100f, float.NaN, float.PositiveInfinity, float.NegativeInfinity })
+        {
+            Assert.False(UixHudFadeRules.CrossedLine(1050f, 950f, bad), $"interval {bad}");
+            Assert.False(UixHudFadeRules.CrossedLine(1500f, 0f, bad), $"interval {bad}");
+        }
+        // The bad-interval check comes before the null check: an appearing/disappearing value never crosses a bad interval.
+        Assert.False(UixHudFadeRules.CrossedLine(null, 5f, 0f));
+        Assert.False(UixHudFadeRules.CrossedLine(5f, null, float.NaN));
+        Assert.False(UixHudFadeRules.CrossedLine(null, 5f, -1f));
+        // With a valid interval: one side null crosses, both null does not.
+        Assert.True(UixHudFadeRules.CrossedLine(null, 5f, 100f));
+        Assert.False(UixHudFadeRules.CrossedLine(null, null, 100f));
+    }
+
+    [Fact]
+    public void Satiety_SlowDrainFrom1050_WakesAt1000_ThenNotUntil900()
+    {
+        var fade = new UixCinematicHudFade();
+        fade.Observe(Healthy(satiety: 1050f));
+        var wakesAt = new List<float>();
+        for (float s = 1049f; s >= 900f; s -= 1f)
+        {
+            UixHudFadeTrigger t = fade.Observe(Healthy(satiety: s));
+            if (t != UixHudFadeTrigger.None)
+            {
+                Assert.Equal(UixHudFadeTrigger.Satiety, t);
+                wakesAt.Add(s);
+            }
+        }
+        Assert.Equal(new[] { 1000f, 900f }, wakesAt);
+    }
+
+    [Fact]
+    public void Satiety_SlowDrainFrom1050_WakesHiddenVitalsAtTheLine()
+    {
+        UixCinematicHudFade fade = HiddenAfter(Healthy(satiety: 1050f));
+        for (float s = 1049f; s > 1000f; s -= 1f)
+        {
+            Assert.Equal(UixHudFadeTrigger.None, fade.Observe(Healthy(satiety: s)));
+        }
+        Run(fade, 0.2f);
+        Assert.True(fade.Vitals.IsHidden);
+        Assert.Equal(UixHudFadeTrigger.Satiety, fade.Observe(Healthy(satiety: 1000f)));
+        Run(fade, 0.2f);
+        Assert.True(fade.Vitals.IsShown);
+    }
+
+    [Fact]
+    public void Satiety_DrainFrom1500To1401_DoesNotWake()
+    {
+        UixCinematicHudFade fade = HiddenAfter(Healthy(satiety: 1500f));
+        for (float s = 1499f; s >= 1401f; s -= 1f)
+        {
+            Assert.Equal(UixHudFadeTrigger.None, fade.Observe(Healthy(satiety: s)));
+        }
+        Run(fade, 0.2f);
+        Assert.True(fade.Vitals.IsHidden);
+        Assert.Equal(UixHudFadeTrigger.Satiety, fade.Observe(Healthy(satiety: 1400f)));
+    }
+
+    [Fact]
+    public void Satiety_FirstDrainStepFrom1500_InOneJumpTo1401_DoesNotWake()
+    {
+        UixCinematicHudFade fade = HiddenAfter(Healthy(satiety: 1500f));
+        Assert.Equal(UixHudFadeTrigger.None, fade.Observe(Healthy(satiety: 1401f)));
+    }
+
+    [Fact]
+    public void Satiety_EatingUpAcrossALine_Wakes()
+    {
+        UixCinematicHudFade fade = HiddenAfter(Healthy(satiety: 950f));
+        Assert.Equal(UixHudFadeTrigger.None, fade.Observe(Healthy(satiety: 990f))); // same segment, 2.7 %
+        Assert.Equal(UixHudFadeTrigger.Satiety, fade.Observe(Healthy(satiety: 1010f)));
+        Run(fade, 0.2f);
+        Assert.True(fade.Vitals.IsShown);
+        Assert.True(fade.Hotbar.IsHidden);
+    }
+
+    [Fact]
+    public void Satiety_JumpBeyondGuard_WithoutCrossingALine_Wakes()
+    {
+        // With vanilla's max 1500 the 10 % guard (150) cannot fire without a line crossing; with max 500 it is 50 < one segment.
+        UixCinematicHudFade fade = HiddenAfter(Healthy(satiety: 190f, maxSatiety: 500f));
+        Assert.False(UixHudFadeRules.CrossedLine(190f, 130f, UixCinematicHudSettings.SatietyLineInterval));
+        Assert.Equal(UixHudFadeTrigger.None, fade.Observe(Healthy(satiety: 145f, maxSatiety: 500f))); // 9 %
+        Assert.Equal(UixHudFadeTrigger.Satiety, fade.Observe(Healthy(satiety: 130f, maxSatiety: 500f))); // 12 %
+        Run(fade, 0.2f);
+        Assert.True(fade.Vitals.IsShown);
+    }
+
+    [Fact]
+    public void Satiety_ConfiguredGuardAtMax1500_FiresWithinASegment()
+    {
+        var fade = new UixCinematicHudFade(UixCinematicHudSettings.Default with { SatietyEpsilonFraction = 0.02f });
+        fade.Observe(Healthy(satiety: 1490f));
+        Assert.Equal(UixHudFadeTrigger.None, fade.Observe(Healthy(satiety: 1465f))); // 1.7 %, same segment
+        Assert.Equal(UixHudFadeTrigger.Satiety, fade.Observe(Healthy(satiety: 1450f))); // 2.7 %, same segment
+    }
+
+    [Fact]
+    public void Satiety_ReferenceMovesOnlyOnAWake()
+    {
+        var fade = new UixCinematicHudFade();
+        fade.Observe(Healthy(satiety: 1050f));
+        Assert.Equal(UixHudFadeTrigger.None, fade.Observe(Healthy(satiety: 1001f)));
+        // Back up within the same segment: no wake, and the reference is still 1050 (segment 10), so 1000 crosses.
+        Assert.Equal(UixHudFadeTrigger.None, fade.Observe(Healthy(satiety: 1099f)));
+        Assert.Equal(UixHudFadeTrigger.Satiety, fade.Observe(Healthy(satiety: 1000f)));
+        // Now the reference is 1000 (segment 9): 1000 -> 901 stays.
+        Assert.Equal(UixHudFadeTrigger.None, fade.Observe(Healthy(satiety: 901f)));
+    }
+
+    [Fact]
+    public void Satiety_RawValueClampedToMax_BeforeTheLines()
+    {
+        var fade = new UixCinematicHudFade();
+        fade.Observe(Healthy(satiety: 1700f)); // clamps to 1500 (segment 14)
+        Assert.Equal(UixHudFadeTrigger.None, fade.Observe(Healthy(satiety: 1500f)));
+        Assert.Equal(UixHudFadeTrigger.None, fade.Observe(Healthy(satiety: 1450f)));
+        Assert.Equal(UixHudFadeTrigger.Satiety, fade.Observe(Healthy(satiety: 1400f)));
+        // And below 0: clamps to 0 (segment -1); -50 is the same as 0.
+        fade.Observe(Healthy(satiety: 0f));
+        Assert.Equal(UixHudFadeTrigger.None, fade.Observe(Healthy(satiety: -50f)));
+        Assert.Equal(UixHudFadeTrigger.None, fade.Observe(Healthy(satiety: -500f)));
+    }
+
+    [Fact]
+    public void Satiety_AfterReset_FirstObservationIsTheNewBaseline()
+    {
+        var fade = new UixCinematicHudFade();
+        fade.Observe(Healthy(satiety: 1050f));
+        fade.Reset();
+        Assert.Equal(UixHudFadeTrigger.FirstObservation, fade.Observe(Healthy(satiety: 950f)));
+        Assert.Equal(UixHudFadeTrigger.None, fade.Observe(Healthy(satiety: 901f))); // same segment as 950, not 1050's
+        Assert.Equal(UixHudFadeTrigger.Satiety, fade.Observe(Healthy(satiety: 900f)));
+    }
+
+    [Fact]
+    public void Satiety_Wake_NeverWakesTheHotbar()
+    {
+        UixCinematicHudFade fade = HiddenAfter(Healthy(satiety: 1050f));
+        float hotbarIdle = fade.Hotbar.IdleSeconds;
+        foreach (float s in new[] { 1000f, 900f, 1010f, 500f })
+        {
+            Assert.Equal(UixHudFadeTrigger.Satiety, fade.Observe(Healthy(satiety: s)));
+            Assert.Equal(0f, fade.Vitals.IdleSeconds);
+            Assert.True(fade.Hotbar.IdleSeconds >= hotbarIdle);
+            hotbarIdle = fade.Hotbar.IdleSeconds;
+            Run(fade, 0.2f);
+            Assert.True(fade.Vitals.IsShown);
+            Assert.True(fade.Hotbar.IsHidden);
+            Assert.Equal(Slide, fade.HotbarSlide());
+        }
     }
 
     [Fact]
@@ -881,10 +1255,39 @@ public class UixCinematicHudFadeTests
     // ---------- HotbarSlide ----------
 
     [Fact]
-    public void HotbarSlideUnits_IsVanillaBarHeight()
+    public void HotbarSlideUnits_IsSlideDistanceAtDefaultPadding()
     {
-        Assert.Equal(80f, UixCinematicHudSettings.HotbarSlideUnits);
-        Assert.Equal(global::BetterUIX.Controls.Controls.UixHotbarLayout.VanillaBarHeight, UixCinematicHudSettings.HotbarSlideUnits);
+        Assert.Equal(57f, UixCinematicHudSettings.HotbarSlideUnits);
+        Assert.Equal(UixCinematicHudSettings.HotbarSlideUnits,
+            UixCinematicHudSettings.HotbarSlideDistance(UixCinematicHudSettings.HotbarSlideBottomPaddingUnits));
+        Assert.Equal(UixCinematicHudSettings.HotbarSlideUnits, UixCinematicHudSettings.HotbarSlideDistance(8f));
+    }
+
+    [Fact]
+    public void SlideGeometry_Constants()
+    {
+        Assert.Equal(65f, UixCinematicHudSettings.GearCutLineAboveBottomUnits);
+        Assert.Equal(UixHudPlacement.VanillaHotbarHeight - UixHudPlacement.VanillaHotbarShadeOffset,
+            UixCinematicHudSettings.GearCutLineAboveBottomUnits);
+        Assert.Equal(75f, UixCinematicHudSettings.VitalsBottomAboveBottomUnits);
+        Assert.Equal(2f, UixCinematicHudSettings.HotbarSlideBottomPaddingStep);
+        Assert.Equal(8f, UixCinematicHudSettings.HotbarSlideBottomPaddingUnits);
+        Assert.Equal(100f, UixCinematicHudSettings.SatietyLineInterval);
+    }
+
+    [Theory]
+    [InlineData(8f, 57f)]
+    [InlineData(0f, 65f)]
+    [InlineData(float.NaN, 57f)] // non-finite takes the default padding 8
+    [InlineData(float.PositiveInfinity, 57f)]
+    [InlineData(float.NegativeInfinity, 57f)]
+    [InlineData(-5f, 65f)] // negative counts as 0
+    [InlineData(100f, 0f)] // never below 0
+    [InlineData(65f, 0f)]
+    [InlineData(64f, 1f)]
+    public void HotbarSlideDistance_Cases(float padding, float expected)
+    {
+        Assert.Equal(expected, UixCinematicHudSettings.HotbarSlideDistance(padding));
     }
 
     [Fact]
@@ -902,12 +1305,12 @@ public class UixCinematicHudFadeTests
             fade.Advance(Dt);
             float slide = fade.HotbarSlide();
             Assert.True(slide >= previous, $"fade out step {i}: {slide} < {previous}");
-            AssertNear(UixHudFadeRules.SlideOffset(fade.Hotbar.Alpha, 80f), slide, Eps, $"step {i}");
-            AssertNear((1f - fade.Hotbar.Alpha) * 80f, slide, 1e-4f, $"step {i}");
+            AssertNear(UixHudFadeRules.SlideOffset(fade.Hotbar.Alpha, Slide), slide, Eps, $"step {i}");
+            AssertNear((1f - fade.Hotbar.Alpha) * Slide, slide, 1e-4f, $"step {i}");
             previous = slide;
         }
         Assert.True(fade.Hotbar.IsHidden);
-        Assert.Equal(80f, fade.HotbarSlide());
+        Assert.Equal(Slide, fade.HotbarSlide());
         Assert.Equal(40f, fade.HotbarSlide(40f));
 
         fade.Wake(UixHudFadeElement.Hotbar);
@@ -928,9 +1331,9 @@ public class UixCinematicHudFadeTests
         fade.Observe(Healthy());
         Run(fade, 4.3f);
         float slide = fade.HotbarSlide();
-        Assert.InRange(slide, 10f, 70f);
-        AssertNear(slide / 2f, fade.HotbarSlide(40f), 1e-4f);
-        AssertNear(slide * 3f, fade.HotbarSlide(240f), 1e-3f);
+        Assert.InRange(slide, 0.1f * Slide, 0.9f * Slide);
+        AssertNear(slide / 2f, fade.HotbarSlide(Slide / 2f), 1e-4f);
+        AssertNear(slide * 3f, fade.HotbarSlide(Slide * 3f), 1e-3f);
         Assert.Equal(0f, fade.HotbarSlide(0f));
         Assert.Equal(0f, fade.HotbarSlide(-5f));
         Assert.Equal(0f, fade.HotbarSlide(float.NaN));
@@ -943,16 +1346,18 @@ public class UixCinematicHudFadeTests
         var fade = new UixCinematicHudFade();
         fade.Observe(Healthy());
         Run(fade, 3f);
-        fade.Observe(Healthy(slot: 5)); // hotbar woken, vitals not
+        fade.Observe(Healthy(slot: 5)); // hotbar woken (and the vitals with it)
         Run(fade, 1.7f);
+        fade.Vitals.HideNow(); // a hotbar wake can no longer leave the vitals hidden: force it
         Assert.True(fade.Vitals.IsHidden);
+        Assert.True(fade.Hotbar.IsShown);
         Assert.Equal(0f, fade.HotbarSlide());
 
         UixCinematicHudFade other = HiddenAfter(Healthy());
         other.Observe(Healthy(health: 10f)); // vitals woken, hotbar not
         Run(other, 0.2f);
         Assert.True(other.Vitals.IsShown);
-        Assert.Equal(80f, other.HotbarSlide());
+        Assert.Equal(Slide, other.HotbarSlide());
     }
 
     [Fact]
@@ -963,7 +1368,7 @@ public class UixCinematicHudFadeTests
         Run(fade, 3.9f);
         Assert.Equal(0f, fade.HotbarSlide());
         Run(fade, 0.15f);
-        Assert.Equal(80f, fade.HotbarSlide());
+        Assert.Equal(Slide, fade.HotbarSlide());
 
         fade.Wake(UixHudFadeElement.Hotbar);
         fade.Advance(Dt);
@@ -974,7 +1379,7 @@ public class UixCinematicHudFadeTests
     public void HotbarSlide_AfterReset_Zero()
     {
         UixCinematicHudFade fade = HiddenAfter(Healthy());
-        Assert.Equal(80f, fade.HotbarSlide());
+        Assert.Equal(Slide, fade.HotbarSlide());
         fade.Reset();
         Assert.Equal(0f, fade.HotbarSlide());
     }
