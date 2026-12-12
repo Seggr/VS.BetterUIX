@@ -136,9 +136,33 @@ internal static class HotbarPatch
     }
 
     /// <summary>
-    /// Called by the patched <c>HudHotbar.OnRenderGUI</c> instead of <c>base.OnRenderGUI(deltaTime)</c>.
+    /// Called by the patched <c>HudHotbar.OnRenderGUI</c> instead of <c>base.OnRenderGUI(deltaTime)</c>. Cinematic HUD fade: the composers
+    /// (BetterUIX or vanilla hotbar, held-item help) draw under a model-view translate down by
+    /// <see cref="CinematicHudFadePatch.HotbarComposerSlide"/> (0 = none); the gear, tool-mode icon and skill item vanilla draws outside this
+    /// call are not translated here.
     /// </summary>
     public static void RenderComposers(HudElement self, float deltaTime)
+    {
+        float slide = CinematicHudFadePatch.HotbarComposerSlide();
+        IRenderAPI? slideRender = slide > 0f ? UixRuntime.Current?.Api.Render ?? VanillaUiHost.Current?.Api.Render : null;
+        if (slideRender is null)
+        {
+            RenderComposersCore(self, deltaTime);
+            return;
+        }
+        slideRender.GlPushMatrix();
+        try
+        {
+            slideRender.GlTranslate(0f, slide, 0f);
+            RenderComposersCore(self, deltaTime);
+        }
+        finally
+        {
+            slideRender.GlPopMatrix();
+        }
+    }
+
+    private static void RenderComposersCore(HudElement self, float deltaTime)
     {
         UixRuntime? runtime = UixRuntime.Current;
         if (overlayFailed || runtime is null || VanillaUiHost.Current is not { Config.ReplaceHotbar: true }
@@ -191,7 +215,8 @@ internal static class HotbarPatch
             try
             {
                 hud ??= new UixHotbarHud(runtime.Api);
-                drawn = hud.Render(self, composer, deltaTime);
+                // Cinematic HUD fade: the hotbar's alpha while HudHotbar renders (1 when the fade is off).
+                drawn = hud.Render(self, composer, deltaTime, CinematicHudFadePatch.RenderAlpha, CinematicHudFadePatch.HotbarSlidePixels > 0f);
             }
             catch (Exception ex)
             {

@@ -1007,7 +1007,7 @@ Modal stacking: one modal at a time, popups above it, hover suppressed beneath (
 |---|---|
 | Functional transitions (hover, press, focus, open/close, expand, toast in/out) | Theme tokens only (`UixMotion.Seconds`, `UixEasing.Resolve`); 0 s when `motion.enabled = false` |
 | Fixed functional constants | Popup .96 / .98 scale, modal 8 px rise, slider drag 1.08: allowed as named consts; their duration is a token |
-| Literal seconds | Banned in new code; existing ones are deviations: hotbar popup .15 / .35 s (show 3.5 s timing is allowed), machine gauge smoothing .5 s (snap on jumps > 25 %), ingame error fade 250 ms (vanilla-matched) |
+| Literal seconds | Banned in new code; existing ones are deviations: hotbar popup .15 / .35 s (show 3.5 s timing is allowed), machine gauge smoothing .5 s (snap on jumps > 25 %), ingame error fade 250 ms (vanilla-matched), cinematic HUD / chat fade 150 ms in / 600 ms out (user-specified, `UixCinematicHudSettings.DefaultFadeInSeconds` / `DefaultFadeOutSeconds`, snapped by `WithMotion(false)`; the hotbar slide follows the same eased progress, so it snaps too) |
 | Decorative motion | Banned (§5.2) |
 
 **Continuous-motion exceptions** (functional "working / listening" signals). Each MUST stop when `motion.enabled = false`.
@@ -1199,7 +1199,8 @@ checks stay as guards.
   `HideVanillaFocusOverlay`, `RestyleBlockInfoHud`, `RestyleTutorialHud`, `RestyleBossBarLabel`, `RestyleDevToolDialogs`,
   `RestyleTextButtons`, `RestyleSliders`, `RestyleDropDowns`, `RestyleToggleButtons`, `RestyleTextInputs`), `HudKeys`
   (`ReplaceIngameError`, `ReplaceIngameDiscovery`, `MoveBlockInfoHud`, `MoveToolModeIcon`, `MoveHeldItemName`),
-  `ModApiKeys`, `HotbarIncompatibleMods`, then `MainMenuBackgroundKeys` (`AnimatedMainMenuBackground`,
+  `ModApiKeys`, `ModWorkaroundKeys`, `CinematicKeys` (`CinematicHudFade`, `CinematicChatFade`, `CinematicHudIdleSeconds`,
+  `CinematicHudHealthCritical`, `CinematicHudSatietyCritical`), `HotbarIncompatibleMods`, then `MainMenuBackgroundKeys` (`AnimatedMainMenuBackground`,
   `MainMenuBackgroundMotion`, `MainMenuBackgroundParticles`), the string `MainMenuBackgroundFile`, then `FontKeys`
   (`UiFontWeight`: `"Thin"` / `"Light"` / `"Regular"` / `"Medium"` / `"Bold"` / `"ExtraBold"` / `"Black"`, `UiFontItalic`), then
   `CompatKeys` (`CompatModes`, `CompatIgnoreOwners`, `IncompatibleMods`) (`UixVanillaUiConfigJson`).
@@ -1223,6 +1224,20 @@ checks stay as guards.
   drawer yields to that transpiler as before). Groups `HudKeys` / `ModApiKeys` / `ModWorkaroundKeys` report
   missing keys (`MissingRestyleKeys`, `MissingHudKeys`, `MissingModApiKeys`, `MissingModWorkaroundKeys`) and the host rewrites
   the file.
+- **Cinematic mode** (`CinematicKeys`, written after `ModWorkaroundKeys`; a missing one sets `MissingCinematicKeys` and the host
+  rewrites the file): `CinematicHudFade` (switch, default true: the contextual HUD fade, `CinematicHudFadePatch`, pure side
+  `UixCinematicHudFade`; vitals (`HudStatbar`) and hotbar (`HudHotbar`) fade per group after the idle delay and come back on a vitals
+  change, a hotbar slot switch or contents change, an open dialog, a free cursor or the held peek key `betteruix-cinematic-peek`
+  (default Z); a critical vital holds the vitals. The hotbar slides down as it fades (`UixHudFadeRules.SlideOffset`, up to
+  `UixCinematicHudSettings.HotbarSlideUnits` = 80 unscaled units x GUI scale, a model-view translate, no recompose) and the vitals bars
+  follow it into its place; the temporal gear slides with it but never fades (needs the `ReplaceHotbar` transpiler, otherwise nothing
+  slides); crosshair, minimap and the tool-mode icon are never faded or moved), `CinematicChatFade` (switch, default true: the chat
+  fades out into vanilla's 15 s AutoChat close instead of a hard cut and fades in when it opens or a message arrives; focused = fully
+  shown; `CinematicChatFadePatch`, pure side `UixChatFade`) and the HUD fade's numeric tunables, the first numbers in this file (out of
+  range = clamped with a warning, not a number = default with a warning): `CinematicHudIdleSeconds` (4, 0.5 to 600),
+  `CinematicHudHealthCritical` (0.30), `CinematicHudSatietyCritical` (0.20), fractions 0 to 1. Fade durations are not configurable
+  (§12). Retired keys (`UixVanillaUiConfigJson.RetiredKeys`: `CinematicHudStabilityCritical`, dropped 2026-12-12 with the gear fade)
+  are ignored without a warning and dropped by a rewrite (`HasRetiredKeys`).
 - **Main menu background** (`MainMenuBackgroundKeys` + `MainMenuBackgroundFile`, user decision 2026-12-09, §9.4; needs
   `ReplaceMainMenu`): `AnimatedMainMenuBackground` (true: an animated GIF / WebP replaces vanilla's still menu background; no
   file or a bad file = vanilla's background), `MainMenuBackgroundMotion` (false: the animation is still and cover-fit; true:
@@ -1327,7 +1342,8 @@ checks stay as guards.
   RadioGroup, RangeSlider, Scrollbar, SearchInput, Segmented, Select, Skeleton, SkillItemGrid, Slider, SliderControl,
   Spinner, Statbar, Stepper, Swatch, Switch, Table, Tabs, TextArea, TextButton, TextInput, TitleBar, ToggleButton,
   Tooltip, TooltipForLast.
-- Rendering (`BetterUIX.Controls/Rendering/`): `SdfShapeRenderer`, `UixShapeStyle`, `Tween`, `AnimatedValue`, `UixEasing`,
+- Rendering (`BetterUIX.Controls/Rendering/`): `SdfShapeRenderer` (`AmbientOpacity`: a group opacity multiplied into every draw,
+  set and restored by whoever fades drawers it does not own, e.g. the cinematic HUD fade), `UixShapeStyle`, `Tween`, `AnimatedValue`, `UixEasing`,
   `UixGlStateGuard`, `UixPixelAlpha`, `UixPixel` (pixel snapping, §8.2), `UixFrameTimeline` (animated image clock: browser
   short-delay rule, Skia loop count, elapsed -> frame); shaders `BetterUIX/assets/betteruix/shaders/uixshape.{vsh,fsh}`.
 - Core: `UixSafeApi`, `UixEscapeRouting`, `UixOverlays`, `UixPopups` (+ `UixScissor.PixelCover`), `UixTextTexture` /
@@ -1377,7 +1393,13 @@ checks stay as guards.
   `AddVerticalTabs`; pure side `UixDevToolTabsLayout` in `BetterUIX.Controls/Vanilla/UixDevToolDialogs.cs`); HUD placement:
   `BlockInfoHudPatch.Placement` (transpiled `Compose` call + postfixes, bounds only), `ToolModeIconPatch` (transpiler gate on
   `HudHotbar.OnRenderGUI`), `HudPlacementProbe` (live gear / status bar / tool-mode reads), pure side `UixHudPlacement`
-  (`BetterUIX.Controls/Vanilla/UixHudPlacement.cs`).
+  (`BetterUIX.Controls/Vanilla/UixHudPlacement.cs`); cinematic HUD fade `CinematicHudFadePatch` (`BetterUIX/Vanilla/CinematicHudFadePatch.cs`:
+  prefix + finalizer on `HudStatbar` / `HudHotbar.OnRenderGUI` (alpha; vitals model-view slide) and `HudHotbar.renderGear` (gear slide via
+  a scoped `dialogBounds.absInnerHeight` change), `RenderAlpha`, `HotbarSlidePixels` / `HotbarComposerSlide` (the hotbar's translate in
+  `HotbarPatch.RenderComposers`), peek hotkey), cinematic chat fade `CinematicChatFadePatch` (`BetterUIX/Vanilla/CinematicChatFadePatch.cs`:
+  transpiler on the one `Color.W` store + prefix + finalizer on `HudDialogChat.OnRenderGUI`, postfix on `OnGuiOpened`, `ChatRenderAlpha`
+  read by `LegacyScrollbarPatch`), pure side `UixCinematicHudFade` / `UixHudFadeTrack` / `UixHudFadeRules` / `UixCinematicHudSettings` /
+  `UixChatFade` (`BetterUIX.Controls/Vanilla/UixCinematicHud.cs`).
 - Main menu (`BetterUIX/Vanilla/MainMenu/`): `MainMenuApiFixes` (white-vertex quad, mouse state), `MainMenuUixRuntime`,
   `MainMenuUi.Font` (theme fonts for mod-drawn menu text, §6),
   `MainMenuScreen`, `MainMenuLeftPatch`, `MainMenuHomeLayer` (`MainMenuHomeLayerFeature`), `MainMenuHomeReturn` (pure side

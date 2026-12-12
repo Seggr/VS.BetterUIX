@@ -392,6 +392,23 @@ internal sealed class VanillaUiHost : IDisposable
                 hudHotbar is null ? null : AccessTools.DeclaredMethod(hudHotbar, nameof(HudElement.OnRenderGUI), new[] { typeof(float) }));
         }
 
+        if (config.CinematicHudFade)
+        {
+            // Cinematic mode, contextual HUD fade: the vitals and hotbar HUDs fade out when idle and the hotbar slides down with the vitals
+            // following (prefix + finalizer on their OnRenderGUI and on HudHotbar.renderGear; the hotbar's translate sits in
+            // HotbarPatch.RenderComposers; no replacing prefix), a per-frame ticker samples the triggers, peek hotkey betteruix-cinematic-peek.
+            UixCinematicHudSettings cinematic = config.CinematicHudSettings();
+            host.TryPatchMany(CinematicHudFadePatch.Name, (h, log) => CinematicHudFadePatch.Apply(h, log, api, cinematic));
+        }
+
+        if (config.CinematicChatFade)
+        {
+            // Cinematic mode, chat fade: the unfocused chat fades out into vanilla's timeout close instead of a hard cut (transpiler on the one
+            // Color.W store + prefix + finalizer on HudDialogChat.OnRenderGUI, postfix on OnGuiOpened; no replacing prefix).
+            UixCinematicHudSettings chatFade = config.CinematicHudSettings();
+            host.TryPatchMany(CinematicChatFadePatch.Name, (h, log) => CinematicChatFadePatch.Apply(h, log, api, chatFade));
+        }
+
         // Workarounds for other mods' bugs: each patched only while the offending mod is loaded (ModCompat rules).
         if (config.FixGourmandSummaryAlignment && ModCompat.IsActive(GourmandSummaryAlignmentPatch.GourmandModId))
         {
@@ -539,6 +556,8 @@ internal sealed class VanillaUiHost : IDisposable
         CharacterEnvironmentPatch.Reset();
         UixCharacterWindow.Reset();
         NutritionBarPatch.Reset();
+        CinematicHudFadePatch.Reset();
+        CinematicChatFadePatch.Reset();
         SettingsWindowPatch.Reset();
         PauseMenuPatch.Reset();
         TextDialogPatch.Reset();

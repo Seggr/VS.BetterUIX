@@ -98,10 +98,12 @@ public static class UixStatbarRenderer
 
         int count = UixStatbarLayout.TickCount(frame.Min, frame.Max, frame.LineInterval);
         UixRect[] rects = ticks.Get(count, g.Inner.Width, g.Inner.Height, scale);
-        if (rects.Length > 0)
+        // The ticks are flat rectangles, not shapes: they follow the shape renderer's ambient opacity (cinematic HUD fade) by hand.
+        float ambient = float.IsNaN(shapes.AmbientOpacity) ? 1f : Math.Clamp(shapes.AmbientOpacity, 0f, 1f);
+        if (rects.Length > 0 && ambient > 0f)
         {
             UixColor c = UixStatbarStyles.Tick(theme);
-            int argb = ColorUtil.ToRgba((int)(c.A * 255f), (int)(c.R * 255f), (int)(c.G * 255f), (int)(c.B * 255f));
+            int argb = ColorUtil.ToRgba((int)(c.A * ambient * 255f), (int)(c.R * 255f), (int)(c.G * 255f), (int)(c.B * 255f));
             IRenderAPI render = runtime.Api.Render;
             float ox = UixPixel.RoundHalfUp(g.Inner.X);
             float oy = g.Inner.Y;

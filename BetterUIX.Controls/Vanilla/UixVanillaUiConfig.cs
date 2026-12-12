@@ -475,6 +475,43 @@ public sealed record UixVanillaUiConfig
     public bool BridgeHydrateOrDiedrateStats { get; init; } = true;
 
     /// <summary>
+    /// Cinematic mode, contextual HUD fade (<see cref="UixCinematicHudFade"/>): vanilla's status HUDs (the vitals bars of
+    /// <c>HudStatbar</c>; the hotbar of <c>HudHotbar</c>) fade out after <see cref="CinematicHudIdleSeconds"/> without a relevant change
+    /// and fade back in on damage / healing / hunger / oxygen changes, a hotbar slot switch or contents change, an open dialog, a free
+    /// cursor or the held peek key; a critical vital keeps the vitals visible. The hotbar slides down as it fades and the vitals bars follow
+    /// it into its place; the temporal stability gear slides with the hotbar but never fades. False: the HUD never fades.
+    /// </summary>
+    public bool CinematicHudFade { get; init; } = true;
+
+    /// <summary>
+    /// Seconds without a trigger before a HUD group fades out (<see cref="CinematicHudFade"/>); clamped to
+    /// [<see cref="UixCinematicHudSettings.MinIdleDelaySeconds"/>, <see cref="UixCinematicHudSettings.MaxIdleDelaySeconds"/>].
+    /// </summary>
+    public float CinematicHudIdleSeconds { get; init; } = UixCinematicHudSettings.DefaultIdleDelaySeconds;
+
+    /// <summary>Health fraction (0..1) below which the vitals stay visible (<see cref="CinematicHudFade"/>).</summary>
+    public float CinematicHudHealthCritical { get; init; } = UixCinematicHudSettings.DefaultHealthCriticalFraction;
+
+    /// <summary>Satiety fraction (0..1) below which the vitals stay visible (<see cref="CinematicHudFade"/>).</summary>
+    public float CinematicHudSatietyCritical { get; init; } = UixCinematicHudSettings.DefaultSatietyCriticalFraction;
+
+    /// <summary>
+    /// Cinematic mode, chat fade (<see cref="UixChatFade"/>): vanilla hides the unfocused chat with a hard cut after its inactivity
+    /// timeout (client setting AutoChat); this fades it out over the slow fade-out so it is gone when vanilla closes it, and fades it in
+    /// quickly when it opens or a new message arrives. Focused (typing): fully visible. False: vanilla's hard cut. Independent of
+    /// <see cref="CinematicHudFade"/>.
+    /// </summary>
+    public bool CinematicChatFade { get; init; } = true;
+
+    /// <summary>The cinematic HUD fade tunables from this config (sanitized).</summary>
+    public UixCinematicHudSettings CinematicHudSettings() => new UixCinematicHudSettings
+    {
+        IdleDelaySeconds = CinematicHudIdleSeconds,
+        HealthCriticalFraction = CinematicHudHealthCritical,
+        SatietyCriticalFraction = CinematicHudSatietyCritical,
+    }.Sanitized();
+
+    /// <summary>
     /// Main menu (user decision 2026-12-09): vanilla's static menu background (<c>mainmenu1-7.png</c>) is replaced by an animated
     /// GIF or WebP: <see cref="MainMenuBackgroundFile"/> in <c>ModConfig/betteruix-backgrounds/</c>, else the bundled default
     /// (<see cref="UixMainMenuBackground.BundledRelativePaths"/>). No file, an unreadable file or a decode failure logs once and keeps
@@ -694,6 +731,11 @@ public sealed record UixVanillaUiConfig
             && AllowModToasts == other.AllowModToasts
             && FixGourmandSummaryAlignment == other.FixGourmandSummaryAlignment
             && BridgeHydrateOrDiedrateStats == other.BridgeHydrateOrDiedrateStats
+            && CinematicHudFade == other.CinematicHudFade
+            && CinematicHudIdleSeconds.Equals(other.CinematicHudIdleSeconds)
+            && CinematicHudHealthCritical.Equals(other.CinematicHudHealthCritical)
+            && CinematicHudSatietyCritical.Equals(other.CinematicHudSatietyCritical)
+            && CinematicChatFade == other.CinematicChatFade
             && AnimatedMainMenuBackground == other.AnimatedMainMenuBackground
             && MainMenuBackgroundMotion == other.MainMenuBackgroundMotion
             && MainMenuBackgroundParticles == other.MainMenuBackgroundParticles
@@ -781,6 +823,11 @@ public sealed record UixVanillaUiConfig
         hash.Add(AllowModToasts);
         hash.Add(FixGourmandSummaryAlignment);
         hash.Add(BridgeHydrateOrDiedrateStats);
+        hash.Add(CinematicHudFade);
+        hash.Add(CinematicHudIdleSeconds);
+        hash.Add(CinematicHudHealthCritical);
+        hash.Add(CinematicHudSatietyCritical);
+        hash.Add(CinematicChatFade);
         hash.Add(AnimatedMainMenuBackground);
         hash.Add(MainMenuBackgroundMotion);
         hash.Add(MainMenuBackgroundParticles);
@@ -933,6 +980,18 @@ public sealed record UixVanillaUiConfigResult(UixVanillaUiConfig Config, bool Ne
     /// existed). Independent of the other flags; the host rewrites the file when any flag is set.
     /// </summary>
     public bool MissingFontKeys { get; init; }
+
+    /// <summary>
+    /// True when the file parsed but lacks some <see cref="UixVanillaUiConfigJson.CinematicKeys"/> (written before the cinematic HUD fade
+    /// existed). Independent of the other flags; the host rewrites the file when any flag is set.
+    /// </summary>
+    public bool MissingCinematicKeys { get; init; }
+
+    /// <summary>
+    /// True when the file holds a <see cref="UixVanillaUiConfigJson.RetiredKeys"/> key (a setting a newer version dropped). It is ignored
+    /// without a warning; the host rewrites the file, which drops it.
+    /// </summary>
+    public bool HasRetiredKeys { get; init; }
 }
 
 /// <summary>
@@ -1016,6 +1075,17 @@ public static class UixVanillaUiConfigJson
     public const string AllowModToastsKey = nameof(UixVanillaUiConfig.AllowModToasts);
     public const string FixGourmandSummaryAlignmentKey = nameof(UixVanillaUiConfig.FixGourmandSummaryAlignment);
     public const string BridgeHydrateOrDiedrateStatsKey = nameof(UixVanillaUiConfig.BridgeHydrateOrDiedrateStats);
+    public const string CinematicHudFadeKey = nameof(UixVanillaUiConfig.CinematicHudFade);
+    public const string CinematicHudIdleSecondsKey = nameof(UixVanillaUiConfig.CinematicHudIdleSeconds);
+    public const string CinematicHudHealthCriticalKey = nameof(UixVanillaUiConfig.CinematicHudHealthCritical);
+    public const string CinematicHudSatietyCriticalKey = nameof(UixVanillaUiConfig.CinematicHudSatietyCritical);
+    public const string CinematicChatFadeKey = nameof(UixVanillaUiConfig.CinematicChatFade);
+
+    /// <summary>
+    /// Retired setting (cinematic HUD fade preview, dropped 2026-12-12): the temporal gear no longer fades, so stability no longer holds the
+    /// hotbar. Listed in <see cref="RetiredKeys"/>.
+    /// </summary>
+    public const string RetiredCinematicHudStabilityCriticalKey = "CinematicHudStabilityCritical";
     public const string AnimatedMainMenuBackgroundKey = nameof(UixVanillaUiConfig.AnimatedMainMenuBackground);
     public const string MainMenuBackgroundMotionKey = nameof(UixVanillaUiConfig.MainMenuBackgroundMotion);
     public const string MainMenuBackgroundParticlesKey = nameof(UixVanillaUiConfig.MainMenuBackgroundParticles);
@@ -1111,6 +1181,23 @@ public static class UixVanillaUiConfigJson
     };
 
     /// <summary>
+    /// The cinematic mode settings, in file order after <see cref="ModWorkaroundKeys"/> and before <see cref="HotbarIncompatibleModsKey"/>:
+    /// the switches <see cref="CinematicHudFadeKey"/> and <see cref="CinematicChatFadeKey"/>, then the HUD fade's numeric tunables (idle
+    /// seconds, critical fractions; out-of-range numbers are clamped with a warning, non-numbers keep the default with a warning). A missing
+    /// one sets <see cref="UixVanillaUiConfigResult.MissingCinematicKeys"/> only.
+    /// </summary>
+    public static IReadOnlyList<string> CinematicKeys { get; } = new[]
+    {
+        CinematicHudFadeKey, CinematicChatFadeKey, CinematicHudIdleSecondsKey, CinematicHudHealthCriticalKey, CinematicHudSatietyCriticalKey,
+    };
+
+    /// <summary>
+    /// Settings an earlier version wrote that no longer exist. Parse ignores them without the unknown-setting warning and sets
+    /// <see cref="UixVanillaUiConfigResult.HasRetiredKeys"/> (the host rewrites the file without them); <see cref="IsKnownKey"/> stays false.
+    /// </summary>
+    public static IReadOnlyList<string> RetiredKeys { get; } = new[] { RetiredCinematicHudStabilityCriticalKey };
+
+    /// <summary>
     /// The animated main menu background switches (user decision 2026-12-09), written after <see cref="HotbarIncompatibleModsKey"/>
     /// and followed by <see cref="MainMenuBackgroundFileKey"/>. Unlike <see cref="Keys"/> they do not all default to true (motion and
     /// particles default to false). A missing one (or a missing file key) sets
@@ -1179,6 +1266,7 @@ public static class UixVanillaUiConfigJson
             bool missingBackground = false;
             bool missingCompat = false;
             bool missingFont = false;
+            bool missingCinematic = false;
 
             bool Find(string key, out JsonElement value)
             {
@@ -1280,6 +1368,59 @@ public static class UixVanillaUiConfigJson
                 }
                 missing = before;
                 return value;
+            }
+
+            bool ReadCinematic(string key, bool fallback)
+            {
+                // A missing cinematic key sets missingCinematic only.
+                bool before = missing;
+                missing = false;
+                bool value = Read(key, fallback);
+                if (missing)
+                {
+                    missingCinematic = true;
+                }
+                missing = before;
+                return value;
+            }
+
+            float ReadCinematicNumber(string key, float fallback, float min, float max)
+            {
+                if (!Find(key, out JsonElement node))
+                {
+                    missingCinematic = true;
+                    return fallback;
+                }
+                double raw;
+                if (node.ValueKind == JsonValueKind.Number && node.TryGetDouble(out double number))
+                {
+                    raw = number;
+                }
+                else if (node.ValueKind == JsonValueKind.String
+                    && double.TryParse(node.GetString()?.Trim(), System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out double parsed))
+                {
+                    warnings.Add($"\"{key}\" should be a number without quotes; read it as {parsed.ToString(System.Globalization.CultureInfo.InvariantCulture)}.");
+                    raw = parsed;
+                }
+                else
+                {
+                    warnings.Add($"\"{key}\" must be a number; using {fallback.ToString(System.Globalization.CultureInfo.InvariantCulture)}.");
+                    return fallback;
+                }
+                if (!double.IsFinite(raw))
+                {
+                    warnings.Add($"\"{key}\" must be a finite number; using {fallback.ToString(System.Globalization.CultureInfo.InvariantCulture)}.");
+                    return fallback;
+                }
+                if (raw < min || raw > max)
+                {
+                    float clamped = (float)Math.Clamp(raw, min, max);
+                    warnings.Add($"\"{key}\" must be between {min.ToString(System.Globalization.CultureInfo.InvariantCulture)} and "
+                        + $"{max.ToString(System.Globalization.CultureInfo.InvariantCulture)}; using {clamped.ToString(System.Globalization.CultureInfo.InvariantCulture)}.");
+                    return clamped;
+                }
+                return (float)raw;
             }
 
             bool ReadBackground(string key, bool fallback)
@@ -1599,6 +1740,12 @@ public static class UixVanillaUiConfigJson
                 AllowModToasts = ReadModApi(AllowModToastsKey, defaults.AllowModToasts),
                 FixGourmandSummaryAlignment = ReadModWorkaround(FixGourmandSummaryAlignmentKey, defaults.FixGourmandSummaryAlignment),
                 BridgeHydrateOrDiedrateStats = ReadModWorkaround(BridgeHydrateOrDiedrateStatsKey, defaults.BridgeHydrateOrDiedrateStats),
+                CinematicHudFade = ReadCinematic(CinematicHudFadeKey, defaults.CinematicHudFade),
+                CinematicChatFade = ReadCinematic(CinematicChatFadeKey, defaults.CinematicChatFade),
+                CinematicHudIdleSeconds = ReadCinematicNumber(CinematicHudIdleSecondsKey, defaults.CinematicHudIdleSeconds,
+                    UixCinematicHudSettings.MinIdleDelaySeconds, UixCinematicHudSettings.MaxIdleDelaySeconds),
+                CinematicHudHealthCritical = ReadCinematicNumber(CinematicHudHealthCriticalKey, defaults.CinematicHudHealthCritical, 0f, 1f),
+                CinematicHudSatietyCritical = ReadCinematicNumber(CinematicHudSatietyCriticalKey, defaults.CinematicHudSatietyCritical, 0f, 1f),
                 HotbarIncompatibleMods = ReadModList(HotbarIncompatibleModsKey, defaults.HotbarIncompatibleMods),
                 AnimatedMainMenuBackground = ReadBackground(AnimatedMainMenuBackgroundKey, defaults.AnimatedMainMenuBackground),
                 MainMenuBackgroundMotion = ReadBackground(MainMenuBackgroundMotionKey, defaults.MainMenuBackgroundMotion),
@@ -1611,9 +1758,14 @@ public static class UixVanillaUiConfigJson
                 IncompatibleMods = ReadIncompatible(IncompatibleModsKey, defaults.IncompatibleMods),
             };
 
+            bool retired = false;
             foreach (JsonProperty property in obj.EnumerateObject())
             {
-                if (!IsKnownKey(property.Name))
+                if (IsRetiredKey(property.Name))
+                {
+                    retired = true;
+                }
+                else if (!IsKnownKey(property.Name))
                 {
                     warnings.Add($"Unknown setting \"{property.Name}\" is ignored.");
                 }
@@ -1627,6 +1779,8 @@ public static class UixVanillaUiConfigJson
                 MissingMainMenuBackgroundKeys = missingBackground,
                 MissingCompatKeys = missingCompat,
                 MissingFontKeys = missingFont,
+                MissingCinematicKeys = missingCinematic,
+                HasRetiredKeys = retired,
             };
         }
     }
@@ -1781,6 +1935,14 @@ public static class UixVanillaUiConfigJson
             [AllowModToastsKey] = config.AllowModToasts,
             [FixGourmandSummaryAlignmentKey] = config.FixGourmandSummaryAlignment,
             [BridgeHydrateOrDiedrateStatsKey] = config.BridgeHydrateOrDiedrateStats,
+            [CinematicHudFadeKey] = config.CinematicHudFade,
+            [CinematicChatFadeKey] = config.CinematicChatFade,
+            [CinematicHudIdleSecondsKey] = SanitizeNumber(config.CinematicHudIdleSeconds, UixCinematicHudSettings.DefaultIdleDelaySeconds,
+                UixCinematicHudSettings.MinIdleDelaySeconds, UixCinematicHudSettings.MaxIdleDelaySeconds),
+            [CinematicHudHealthCriticalKey] = SanitizeNumber(config.CinematicHudHealthCritical,
+                UixCinematicHudSettings.DefaultHealthCriticalFraction, 0f, 1f),
+            [CinematicHudSatietyCriticalKey] = SanitizeNumber(config.CinematicHudSatietyCritical,
+                UixCinematicHudSettings.DefaultSatietyCriticalFraction, 0f, 1f),
             [HotbarIncompatibleModsKey] = mods,
             [AnimatedMainMenuBackgroundKey] = config.AnimatedMainMenuBackground,
             [MainMenuBackgroundMotionKey] = config.MainMenuBackgroundMotion,
@@ -1858,9 +2020,37 @@ public static class UixVanillaUiConfigJson
                 return true;
             }
         }
+        foreach (string known in CinematicKeys)
+        {
+            if (string.Equals(known, key, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
         return string.Equals(HotbarIncompatibleModsKey, key, StringComparison.OrdinalIgnoreCase)
             || string.Equals(MainMenuBackgroundFileKey, key, StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>Whether <paramref name="key"/> is a <see cref="RetiredKeys"/> entry (case-insensitive).</summary>
+    public static bool IsRetiredKey(string? key)
+    {
+        if (key is null)
+        {
+            return false;
+        }
+        foreach (string retired in RetiredKeys)
+        {
+            if (string.Equals(retired, key, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>A numeric setting as written: <paramref name="fallback"/> when not finite, else clamped to [min, max].</summary>
+    public static float SanitizeNumber(float value, float fallback, float min, float max)
+        => float.IsFinite(value) ? Math.Clamp(value, min, max) : fallback;
 
     /// <summary>A Harmony id trimmed (case kept); null when blank.</summary>
     public static string? SanitizeOwner(string? owner) => string.IsNullOrWhiteSpace(owner) ? null : owner.Trim();

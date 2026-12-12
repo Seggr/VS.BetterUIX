@@ -26,6 +26,11 @@ namespace BetterUIX.Vanilla;
 /// mirrored from vanilla's <c>"iteminfoHover"</c> (fading, <see cref="UixHotbarPopupTimer"/>) and the
 /// temporal-stability tooltip when the pointer is over vanilla's <c>"tempStabHoverText"</c> area.
 /// <see cref="Render"/> returns false when the vanilla grids cannot be read (the caller then renders vanilla).
+/// <para>
+/// Cinematic HUD fade (<see cref="CinematicHudFadePatch"/>): <see cref="Render"/>'s alpha fades the textures, items and text drawn here;
+/// the SDF shapes (panel, slot frames, popup) already follow the shape renderer's ambient opacity, which the fade sets around the
+/// whole HUD render. Item stack-size numbers are vanilla textures without a colour: they show only at alpha 0.5 and above.
+/// </para>
 /// </summary>
 internal sealed class UixHotbarHud : IDisposable
 {
@@ -42,6 +47,9 @@ internal sealed class UixHotbarHud : IDisposable
     private const float PopupZ = 60f;
     private const float TooltipZ = 300f;
 
+    /// <summary>Fade alpha from which vanilla's item stack-size numbers (drawn without a colour) are shown.</summary>
+    private const float StackSizeMinAlpha = 0.5f;
+
     /// <summary>Unscaled maximum width of the item-name popup text (vanilla: 400; playground <c>HOTBAR_LAYOUT.popupMaxWidth</c>).</summary>
     private const float PopupMaxWidth = UixHotbarLayout.PopupMaxWidth;
 
@@ -56,6 +64,9 @@ internal sealed class UixHotbarHud : IDisposable
     private readonly UixTextTexture popupText;
     private readonly UixTextTexture stabilityText;
     private readonly UixHotbarPopupTimer popup = new();
+    private readonly Vintagestory.API.MathTools.Vec4f fadeColor = new(1f, 1f, 1f, 1f);
+    private float fadeAlpha = 1f;
+    private bool skipSlotScissors;
     private UixVisual panelVisual;
     private UixVisual popupVisual;
     private UixTheme? visualsTheme;
@@ -77,13 +88,20 @@ internal sealed class UixHotbarHud : IDisposable
         stabilityText = new UixTextTexture(capi);
     }
 
-    /// <summary>Draws the hotbar for <paramref name="composer"/> (vanilla's <c>"hotbar"</c>); false = could not, render vanilla.</summary>
-    public bool Render(HudElement hud, GuiComposer composer, float deltaTime)
+    /// <summary>
+    /// Draws the hotbar for <paramref name="composer"/> (vanilla's <c>"hotbar"</c>) at <paramref name="alpha"/> (the cinematic HUD fade,
+    /// 1 = opaque); false = could not, render vanilla. <paramref name="sliding"/>: the caller draws this under a model-view translate (the
+    /// cinematic slide), so the per-slot item scissors (screen coordinates, not translated) are skipped while it lasts.
+    /// </summary>
+    public bool Render(HudElement hud, GuiComposer composer, float deltaTime, float alpha = 1f, bool sliding = false)
     {
         if (disposed)
         {
             return false;
         }
+        fadeAlpha = float.IsNaN(alpha) ? 1f : Math.Clamp(alpha, 0f, 1f);
+        skipSlotScissors = sliding;
+        fadeColor.X = fadeColor.Y = fadeColor.Z = fadeColor.W = fadeAlpha;
         UixRuntime? runtime = UixRuntime.Current;
         IClientPlayer? player = capi.World?.Player;
         if (runtime is null || player?.InventoryManager is null)
@@ -251,7 +269,7 @@ internal sealed class UixHotbarHud : IDisposable
                 int iconTexture = IconTexture(grid, gridKey, icon, slotPx, padPx);
                 if (iconTexture != 0)
                 {
-                    render.Render2DTexturePremultipliedAlpha(iconTexture, bounds);
+                    render.Render2DTexturePremultipliedAlpha(iconTexture, bounds, PanelZ, FadeColor);
                 }
             }
 
@@ -260,14 +278,17 @@ internal sealed class UixHotbarHud : IDisposable
                 continue;
             }
 
-            ElementBounds? scissor = scissors is not null && index < scissors.Length ? scissors[index] : null;
+            // While slid (cinematic HUD fade) the scissor would clip the moved item at the unmoved slot: skip it (an oversized item may
+            // overhang its slot during the slide).
+            ElementBounds? scissor = !skipSlotScissors && scissors is not null && index < scissors.Length ? scissors[index] : null;
             if (scissor is not null)
             {
                 render.PushScissor(scissor, stacking: true);
             }
             try
             {
-                render.RenderItemstackToGui(slot, bounds.renderX + half, bounds.renderY + half, 90.0, itemPx, -1, deltaTime);
+                render.RenderItemstackToGui(slot, bounds.renderX + half, bounds.renderY + half, 90.0, itemPx, ItemColor, deltaTime,
+                    showStackSize: fadeAlpha >= StackSizeMinAlpha);
             }
             finally
             {
@@ -279,14 +300,21 @@ internal sealed class UixHotbarHud : IDisposable
 
             if (slot.DrawUnavailable && grid.crossedOutTexture is { TextureId: not 0 } cross)
             {
-                render.Render2DTexturePremultipliedAlpha(cross.TextureId, (int)bounds.renderX, (int)bounds.renderY, cross.Width, cross.Height, 250f);
+                render.Render2DTexturePremultipliedAlpha(cross.TextureId, (int)bounds.renderX, (int)bounds.renderY, cross.Width, cross.Height, 250f,
+                    FadeColor);
             }
             if (durability is not null && index < durability.Length && durability[index] is { TextureId: not 0 } bar)
             {
-                render.Render2DTexturePremultipliedAlpha(bar.TextureId, bounds);
+                render.Render2DTexturePremultipliedAlpha(bar.TextureId, bounds, PanelZ, FadeColor);
             }
         }
     }
+
+    /// <summary>The premultiplied tint of faded textures (null = vanilla's white when not fading).</summary>
+    private Vintagestory.API.MathTools.Vec4f? FadeColor => fadeAlpha >= 1f ? null : fadeColor;
+
+    /// <summary>The item render colour: opaque white (vanilla's -1), or white with the fade alpha.</summary>
+    private int ItemColor => fadeAlpha >= 1f ? -1 : Vintagestory.API.MathTools.ColorUtil.ToRgba((int)(fadeAlpha * 255f), 255, 255, 255);
 
     /// <summary>The cached texture of a slot icon / key label, drawn with the grid's own icon handler in the muted colour.</summary>
     private int IconTexture(GuiElementItemSlotGridBase grid, string gridKey, string icon, double slotPx, double padPx)
@@ -349,7 +377,7 @@ internal sealed class UixHotbarHud : IDisposable
         UixTheme theme = runtime.Theme;
         runtime.Shapes.Draw((popupVisual with { Opacity = alpha }).ToShapeStyle(box, theme, scale), PopupZ);
         popupText.Render(box.X + UixHotbarLayout.PopupPaddingX * scale, box.Y + UixHotbarLayout.PopupPaddingY * scale,
-            theme.Colors.Text.MultiplyAlpha(alpha), PopupZ);
+            theme.Colors.Text.MultiplyAlpha(alpha * fadeAlpha), PopupZ);
     }
 
     /// <summary>
@@ -418,7 +446,7 @@ internal sealed class UixHotbarHud : IDisposable
             capi.Render.FrameWidth, capi.Render.FrameHeight);
         runtime.Shapes.Draw(popupVisual.ToShapeStyle(box, theme, scale), TooltipZ);
         stabilityText.Render(box.X + UixHotbarLayout.TooltipPaddingX * scale, box.Y + UixHotbarLayout.TooltipPaddingY * scale,
-            theme.Colors.Text, TooltipZ);
+            theme.Colors.Text.MultiplyAlpha(fadeAlpha), TooltipZ);
     }
 
     private void DisposeIconTextures()

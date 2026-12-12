@@ -39,6 +39,7 @@
   "command-uixcompat-desc": "Shows which BetterUIX UI changes are applied and which yield to vanilla and another mod (.uixcompat)",
   "command-uixcompat-title": "BetterUIX compatibility (applied / yielded to another mod / no-op / disabled):",
   "command-uixcompat-none": "BetterUIX vanilla UI replacement is not running.",
+  "hotkey-cinematic-peek": "BetterUIX: show the faded HUD while held (cinematic mode)",
   "api-modal-ok": "OK",
   "api-demo-toast-title": "Facade toast #{0}",
   "api-demo-toast-body": "Sent through BetterUixApi.ShowToast with a lang key; click me to fire OnClick.",
