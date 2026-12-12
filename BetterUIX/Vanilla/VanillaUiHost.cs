@@ -360,6 +360,24 @@ internal sealed class VanillaUiHost : IDisposable
         {
             host.TryPatchMany(IngameDiscoveryPatch.Name, IngameDiscoveryPatch.Apply);
         }
+        // HUD placement (approved HUD layout mockup): block info above the gear, tool-mode icon at the crosshair, held-item name beside
+        // the gear. Yield to FancyHUD / HUD UI (UixCompatFeatures.DefaultIncompatibleMods).
+        if (host.Feature(UixCompatFeatures.MoveBlockInfoHud, config.MoveBlockInfoHud, renderPath: true))
+        {
+            host.TryPatchMany(BlockInfoHudPatch.Placement.Name, BlockInfoHudPatch.Placement.Apply, UixCompatFeatures.MoveBlockInfoHud);
+        }
+        if (host.Feature(UixCompatFeatures.MoveToolModeIcon, config.MoveToolModeIcon, renderPath: true))
+        {
+            host.TryPatch(ToolModeIconPatch.Name, ToolModeIconPatch.Apply, UixCompatFeatures.MoveToolModeIcon);
+        }
+        if (host.Feature(UixCompatFeatures.MoveHeldItemName, config.MoveHeldItemName, renderPath: true))
+        {
+            // No patch of its own: the BetterUIX hotbar (HotbarPatch, ReplaceHotbar) draws the popup; foreign patches on
+            // HudHotbar.OnRenderGUI decide it like the hotbar's.
+            Type? hudHotbar = AccessTools.TypeByName(HotbarPatch.HudHotbarTypeName);
+            AddCompatTargets(UixCompatFeatures.MoveHeldItemName, UixTargetRole.Render,
+                hudHotbar is null ? null : AccessTools.DeclaredMethod(hudHotbar, nameof(HudElement.OnRenderGUI), new[] { typeof(float) }));
+        }
         return host;
     }
 
@@ -518,6 +536,9 @@ internal sealed class VanillaUiHost : IDisposable
         LegacySwitchPatch.Reset();
         LegacyStatbarPatch.Reset();
         BossBarLabelPatch.Reset();
+        BlockInfoHudPatch.Placement.Reset();
+        ToolModeIconPatch.Reset();
+        HudPlacementProbe.Reset();
         LegacyTextButtonPatch.Reset();
         LegacySliderPatch.Reset();
         LegacyDropDownPatch.Reset();

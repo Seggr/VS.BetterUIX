@@ -13,6 +13,7 @@ import * as batch7 from './mockups/batch7-admin.js';
 import * as minor from './mockups/minor.js';
 import * as proposals from './mockups/proposals.js';
 import * as modmanager from './mockups/modmanager.js';
+import * as hudlayout from './mockups/hud-layout.js';
 import { sectionFromHash } from '../section-nav.js';
 
 const BATCHES = [
@@ -26,6 +27,8 @@ const BATCHES = [
   { id: 'minor', label: 'Minor', title: 'Minor system dialogs', mod: minor, note: 'Disconnected, first launch info, story generation failed, confirm remapping, log viewer.' },
   { id: 'proposals', label: 'Proposals', title: 'Design proposals', mod: proposals,
     note: 'Ideas that change what vanilla shows (not 1:1 conversions): each card says what the vanilla window contains and what the proposal moves where. Same 1280 x 720 HUD frame at GUI scale 1 as batch 2.' },
+  { id: 'hudlayout', label: 'HUD layout', title: 'Block info above the gear, tool mode at the crosshair', mod: hudlayout,
+    note: 'Interactive layout proposal: vanilla top-centre block info + tool-mode icon vs. the icon beside the crosshair and the info panel above the temporal gear (fixed name line, height cap, held-item name lane). Pick the layout, panel content, screen and GUI scale; drag the sliders. Deep links: #/mockups/hudlayout, #/mockups/pr-blockinfo-crosshair.' },
   { id: 'modmanager', label: 'Mod manager', title: 'Installed mods: alternative layouts', mod: modmanager,
     note: 'Three alternative arrangements of the main-menu Mods window (vanilla GuiScreenMods as extended by BetterMods; the approved paint-only restyle is in Interfaces > Main menu Mods window). Every variant keeps all of its functions: update status + Update all, Find New Mods, profile tabs (applied dot, + copies, right-click rename), filter, Sort, count + bulk switch, per-mod version / switch / actions, Export / Import / Apply Profile, Open Mods Folder, Reload Mods. Design only: existing controls and registered style classes; highlighted labels are gaps. Window 920 x 640 (same footprint as the restyle), GUI scale 1, sample data; nothing is saved. Deep links: #/mockups/modmanager, #/mockups/mm-a, mm-b, mm-c.' },
 ];

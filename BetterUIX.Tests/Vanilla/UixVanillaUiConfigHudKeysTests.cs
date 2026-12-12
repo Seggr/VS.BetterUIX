@@ -14,7 +14,10 @@ namespace BetterUIX.Tests.Vanilla;
 /// </summary>
 public class UixVanillaUiConfigHudKeysTests
 {
-    private static readonly string[] HudNames = { "ReplaceIngameError", "ReplaceIngameDiscovery" };
+    private static readonly string[] HudNames =
+    {
+        "ReplaceIngameError", "ReplaceIngameDiscovery", "MoveBlockInfoHud", "MoveToolModeIcon", "MoveHeldItemName",
+    };
 
     private static readonly string[] NewRestyleNames = { "RestyleGameOverlays", "RestyleStatbars", "RestyleItemTooltips", "RestyleKeyHints" };
 
@@ -26,6 +29,9 @@ public class UixVanillaUiConfigHudKeysTests
     {
         "ReplaceIngameError" => c with { ReplaceIngameError = value },
         "ReplaceIngameDiscovery" => c with { ReplaceIngameDiscovery = value },
+        "MoveBlockInfoHud" => c with { MoveBlockInfoHud = value },
+        "MoveToolModeIcon" => c with { MoveToolModeIcon = value },
+        "MoveHeldItemName" => c with { MoveHeldItemName = value },
         "RestyleGameOverlays" => c with { RestyleGameOverlays = value },
         "RestyleStatbars" => c with { RestyleStatbars = value },
         "RestyleItemTooltips" => c with { RestyleItemTooltips = value },
@@ -37,6 +43,9 @@ public class UixVanillaUiConfigHudKeysTests
     {
         "ReplaceIngameError" => c.ReplaceIngameError,
         "ReplaceIngameDiscovery" => c.ReplaceIngameDiscovery,
+        "MoveBlockInfoHud" => c.MoveBlockInfoHud,
+        "MoveToolModeIcon" => c.MoveToolModeIcon,
+        "MoveHeldItemName" => c.MoveHeldItemName,
         "RestyleGameOverlays" => c.RestyleGameOverlays,
         "RestyleStatbars" => c.RestyleStatbars,
         "RestyleItemTooltips" => c.RestyleItemTooltips,
@@ -45,7 +54,11 @@ public class UixVanillaUiConfigHudKeysTests
     };
 
     /// <summary>The config with every HUD key off (everything else default).</summary>
-    private static readonly UixVanillaUiConfig HudOff = new() { ReplaceIngameError = false, ReplaceIngameDiscovery = false };
+    private static readonly UixVanillaUiConfig HudOff = new()
+    {
+        ReplaceIngameError = false, ReplaceIngameDiscovery = false, MoveBlockInfoHud = false, MoveToolModeIcon = false,
+        MoveHeldItemName = false,
+    };
 
     /// <summary>
     /// A complete document: every replacement and restyle key true, every HUD key false, except <paramref name="omit"/> (left
@@ -90,6 +103,9 @@ public class UixVanillaUiConfigHudKeysTests
         Assert.Equal(nameof(UixVanillaUiConfig.RestyleKeyHints), UixVanillaUiConfigJson.RestyleKeyHintsKey);
         Assert.Equal(nameof(UixVanillaUiConfig.ReplaceIngameError), UixVanillaUiConfigJson.ReplaceIngameErrorKey);
         Assert.Equal(nameof(UixVanillaUiConfig.ReplaceIngameDiscovery), UixVanillaUiConfigJson.ReplaceIngameDiscoveryKey);
+        Assert.Equal(nameof(UixVanillaUiConfig.MoveBlockInfoHud), UixVanillaUiConfigJson.MoveBlockInfoHudKey);
+        Assert.Equal(nameof(UixVanillaUiConfig.MoveToolModeIcon), UixVanillaUiConfigJson.MoveToolModeIconKey);
+        Assert.Equal(nameof(UixVanillaUiConfig.MoveHeldItemName), UixVanillaUiConfigJson.MoveHeldItemNameKey);
     }
 
     /// <summary>
@@ -203,9 +219,14 @@ public class UixVanillaUiConfigHudKeysTests
     [Fact]
     public void Equality_HudSwitchesDistinguishedFromEachOther()
     {
-        var a = new UixVanillaUiConfig { ReplaceIngameError = false };
-        var b = new UixVanillaUiConfig { ReplaceIngameDiscovery = false };
-        Assert.NotEqual(a, b);
+        UixVanillaUiConfig[] singleOff = HudNames.Select(k => With(UixVanillaUiConfig.Default, k, false)).ToArray();
+        for (int i = 0; i < singleOff.Length; i++)
+        {
+            for (int j = i + 1; j < singleOff.Length; j++)
+            {
+                Assert.NotEqual(singleOff[i], singleOff[j]);
+            }
+        }
     }
 
     // ---------- Parse ----------
@@ -342,14 +363,20 @@ public class UixVanillaUiConfigHudKeysTests
         Assert.True(r.MissingHudKeys);
         Assert.Empty(r.Warnings);
         Assert.True(r.Config.ReplaceIngameError && r.Config.ReplaceIngameDiscovery);
+        Assert.True(r.Config.MoveBlockInfoHud && r.Config.MoveToolModeIcon && r.Config.MoveHeldItemName);
         Assert.True(r.Config.RestyleGameOverlays && r.Config.RestyleStatbars && r.Config.RestyleItemTooltips && r.Config.RestyleKeyHints);
     }
 
     [Fact]
     public void Parse_FileWithReplaceAndRestyleKeysOnly_MissingHudOnly()
     {
-        string json = CompleteJson(omit: "ReplaceIngameError").Replace(",\n  \"ReplaceIngameDiscovery\": false", "");
+        string json = CompleteJson(omit: "ReplaceIngameError");
+        foreach (string key in HudNames.Skip(1))
+        {
+            json = json.Replace($",\n  \"{key}\": false", "");
+        }
         Assert.DoesNotContain("Ingame", json);
+        Assert.DoesNotContain("\"Move", json);
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
         Assert.False(r.NeedsRewrite);
         Assert.False(r.MissingRestyleKeys);
@@ -426,6 +453,10 @@ public class UixVanillaUiConfigHudKeysTests
                 RestyleItemTooltips = (bits & 16) != 0,
                 RestyleKeyHints = (bits & 32) != 0,
                 ReplaceHotbar = (bits & 1) == 0,
+                // The three placement switches ride on the same 64 combinations with distinct bit patterns.
+                MoveBlockInfoHud = (bits & 3) == 1,
+                MoveToolModeIcon = (bits & 12) != 4,
+                MoveHeldItemName = (bits & 48) == 32,
             },
         });
 

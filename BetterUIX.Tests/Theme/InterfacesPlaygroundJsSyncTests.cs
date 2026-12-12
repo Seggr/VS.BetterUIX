@@ -298,6 +298,35 @@ public class InterfacesPlaygroundJsSyncTests
         AssertConstBlock("BLOCK_INFO_HUD", typeof(UixBlockInfoHudStyles), 2);
     }
 
+    /// <summary>
+    /// HUD_PLACEMENT mirrors <see cref="UixHudPlacement"/> (block info above the gear, tool-mode icon at the crosshair, held-item
+    /// name beside the gear); the HUD layout mockup (views/mockups/hud-layout.js) reads its geometry from it.
+    /// </summary>
+    [Fact]
+    public void HudPlacement_MatchesUixHudPlacement()
+    {
+        AssertConstBlock("HUD_PLACEMENT", typeof(UixHudPlacement), 23);
+    }
+
+    /// <summary>HUD_TOOL_MODE_CLASS (a string scalar) = <see cref="UixHudToolModeStyles.IconClass"/>.</summary>
+    [Fact]
+    public void HudToolModeClass_MatchesUixHudToolModeStylesIconClass()
+    {
+        Match m = Regex.Match(ReadInterfacesJs(), @"(?m)^export\s+const\s+HUD_TOOL_MODE_CLASS\s*=\s*'(?<v>[^']*)'\s*;");
+        Assert.True(m.Success, $"{InterfacesJsRelativePath}: could not find \"export const HUD_TOOL_MODE_CLASS = '...';\".");
+        Assert.Equal(UixHudToolModeStyles.IconClass, m.Groups["v"].Value);
+        Assert.Equal("hud.toolmode", m.Groups["v"].Value);
+    }
+
+    /// <summary>The HUD layout mockup takes its geometry and the tool-mode class from interfaces.js, not from local copies.</summary>
+    [Fact]
+    public void HudLayoutMockup_ImportsHudPlacementAndToolModeClass()
+    {
+        string mockup = ReadRepoFile("playground", "js", "views", "mockups", "hud-layout.js");
+        Assert.Matches(@"import\s*\{[^}]*\bHUD_PLACEMENT\b[^}]*\bHUD_TOOL_MODE_CLASS\b[^}]*\}\s*from\s*'\.\./\.\./interfaces\.js'", mockup);
+        Assert.Contains("data-uix-style=\"${HUD_TOOL_MODE_CLASS}\"", mockup);
+    }
+
     [Fact]
     public void TutorialHud_MatchesUixTutorialHudLayout()
     {
@@ -889,7 +918,7 @@ public class InterfacesPlaygroundJsSyncTests
             "LEGACY_SCROLLBAR", "LEGACY_STYLES", "INVENTORY_DIALOG", "CHARACTER_DIALOG", "CHARACTER_STATS_DRAWER", "DEATH_SCREEN",
             "HUD_PANEL", "HUD_STATBAR", "HUD_STATBAR_STYLE", "ITEM_TOOLTIP", "KEY_HINT", "INGAME_ERROR", "INGAME_DISCOVERY",
             "BOSS_BAR_LABEL", "BOSS_BAR_LABEL_CLASS",
-            "BLOCK_INFO_HUD", "SETTINGS_WINDOW", "HOTKEY_INPUT", "TEXT_DIALOG", "HANDBOOK", "FLAT_LIST", "FLAT_LIST_STYLE",
+            "BLOCK_INFO_HUD", "HUD_PLACEMENT", "HUD_TOOL_MODE_CLASS", "SETTINGS_WINDOW", "HOTKEY_INPUT", "TEXT_DIALOG", "HANDBOOK", "FLAT_LIST", "FLAT_LIST_STYLE",
             "CHARACTER_CREATION", "VTML_COLORS", "NPC_DIALOGUE", "SYSTEM_DIALOGS", "TRADER", "CHAT",
             "CREATIVE_INVENTORY", "CREATIVE_TOOLS", "JSON_DIALOG", "SPAWNER", "VANILLA_CONTROLS",
             "CHARACTER_ENVIRONMENT", "NUTRITION_BAR", "NUTRITION_BAR_STYLE", "MAIN_MENU", "MAIN_MENU_SCREEN", "CREDITS_ROLL",

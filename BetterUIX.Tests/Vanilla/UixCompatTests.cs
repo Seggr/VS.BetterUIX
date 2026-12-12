@@ -343,7 +343,7 @@ public class UixCompatTests
     public void Features_All_UniqueCaseInsensitive_AndNonBlank()
     {
         IReadOnlyList<string> all = UixCompatFeatures.All;
-        Assert.Equal(60, all.Count);
+        Assert.Equal(63, all.Count);
         Assert.All(all, id => Assert.False(string.IsNullOrWhiteSpace(id)));
         Assert.Equal(all.Count, all.Distinct(StringComparer.OrdinalIgnoreCase).Count());
         Assert.Contains(UixCompatFeatures.GuiStyleBridge, all);
@@ -553,8 +553,8 @@ public class UixCompatTests
         };
         Assert.Equal(34, expected.Length);
         IReadOnlyList<string> all = UixCompatFeatures.All;
-        // The 25 earlier dialog / restyle ids, then the 34 converted-dialog ids in declaration order, then GuiStyleBridge.
-        Assert.Equal(expected, all.Skip(25).Take(34));
+        // The 28 earlier dialog / restyle / HUD placement ids, then the 34 converted-dialog ids in declaration order, then GuiStyleBridge.
+        Assert.Equal(expected, all.Skip(28).Take(34));
         Assert.Equal(UixCompatFeatures.GuiStyleBridge, all[^1]);
         foreach (string id in expected)
         {
@@ -647,6 +647,9 @@ public class UixCompatTests
         {
             [UixCompatFeatures.RestyleBlockInfoHud] = new[] { "fancyhud" },
             [UixCompatFeatures.RestyleInteractionHelp] = new[] { "fancyhud" },
+            [UixCompatFeatures.MoveBlockInfoHud] = new[] { "fancyhud", "hudui" },
+            [UixCompatFeatures.MoveToolModeIcon] = new[] { "fancyhud", "hudui" },
+            [UixCompatFeatures.MoveHeldItemName] = new[] { "fancyhud", "hudui" },
             [UixCompatFeatures.ReplaceHandbookDialog] = new[] { "betterhandbook" },
             [UixCompatFeatures.ReplaceNpcDialogue] = new[] { "betterdialogue" },
             [UixCompatFeatures.ReplaceInventoryDialog] = new[] { "playerinventorylib" },
@@ -663,6 +666,27 @@ public class UixCompatTests
             Assert.Equal(mods, actual);
         }
         Assert.False(defaults.ContainsKey(UixCompatFeatures.ReplaceHotbar)); // the hotbar keeps its own list
+    }
+
+    /// <summary>
+    /// The HUD placement features (MoveBlockInfoHud / MoveToolModeIcon / MoveHeldItemName) are their own config switches, sit right
+    /// after RestyleBlockInfoHud in <see cref="UixCompatFeatures.All"/> and resolve case-insensitively.
+    /// </summary>
+    [Fact]
+    public void Features_HudPlacementIds_OwnSwitches_AfterRestyleBlockInfoHud()
+    {
+        string[] ids = { "MoveBlockInfoHud", "MoveToolModeIcon", "MoveHeldItemName" };
+        Assert.Equal(new[] { UixCompatFeatures.MoveBlockInfoHud, UixCompatFeatures.MoveToolModeIcon, UixCompatFeatures.MoveHeldItemName }, ids);
+        IReadOnlyList<string> all = UixCompatFeatures.All;
+        int at = all.ToList().IndexOf(UixCompatFeatures.RestyleBlockInfoHud);
+        Assert.True(at >= 0);
+        Assert.Equal(ids, all.Skip(at + 1).Take(3));
+        foreach (string id in ids)
+        {
+            Assert.Equal(id, UixCompatFeatures.ConfigKeyOf(id));
+            Assert.Equal(id, UixCompatFeatures.Canonical(id.ToUpperInvariant()));
+            Assert.Contains(id, UixVanillaUiConfigJson.HudKeys);
+        }
     }
 
     [Fact]

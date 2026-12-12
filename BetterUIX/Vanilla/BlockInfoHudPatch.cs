@@ -7,11 +7,14 @@ using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using BetterUIX.Compat;
 using BetterUIX.Controls.Core;
+using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Theme;
 using BetterUIX.Controls.Vanilla;
+using Cairo;
 using HarmonyLib;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.API.Config;
 using Vintagestory.Client.NoObf;
 
 namespace BetterUIX.Vanilla;
@@ -421,6 +424,348 @@ internal static class BlockInfoHudPatch
             public LoadedTexture? StaticReal { get; set; }
             public LoadedTexture? StaticLent { get; set; }
         }
+    }
+
+    /// <summary>
+    /// Moves the panel above the temporal gear (<see cref="UixVanillaUiConfig.MoveBlockInfoHud"/>, approved HUD layout mockup, anchor
+    /// "Bottom fixed"; geometry <see cref="UixHudPlacement.PlaceBlockInfo"/>, live gear / bar positions <see cref="HudPlacementProbe"/>).
+    /// Bounds only, no replacing prefix:
+    /// <list type="bullet">
+    /// <item>a TRANSPILER on <c>ComposeBlockInfoHud</c> routes its one <c>composer.Compose()</c> call through <see cref="ComposeAndPlace"/>.
+    /// Before vanilla's compose it measures the built panel, sets the dialog bounds' top offset (vanilla's <c>CenterTop</c> alignment keeps
+    /// the horizontal centring) and, when the panel is taller than the effective cap, shortens the rich text bounds and caps its texture
+    /// (<see cref="GuiElementRichtext.MaxHeight"/>) so the overlay and the text stop at the cap;</item>
+    /// <item>a POSTFIX (<see cref="Priority.Last"/>, after the text restyle's VTML recompose) re-asserts the capped bounds and re-renders the
+    /// clipped rich text into a fresh texture with its last <see cref="UixHudPlacement.ClipFadeHeight"/> rows faded out;</item>
+    /// <item>a POSTFIX on <c>Every15ms</c> follows the live positions (resize, GUI scale, bars showing / hiding, the tool-mode icon): a
+    /// new top moves the bounds, a new clip amount forces vanilla's rebuild (clears the private <c>title</c> and calls
+    /// <c>ComposeBlockInfoHud</c>).</item>
+    /// </list>
+    /// When not even the name line fits below the crosshair the panel keeps vanilla's top centre. Exact vanilla type only; any failure
+    /// logs once and rebuilds the panel vanilla's way for the rest of the session.
+    /// </summary>
+    internal static class Placement
+    {
+        public const string Name = "block info HUD placement";
+
+        private static readonly MethodInfo? ComposerCompose =
+            AccessTools.DeclaredMethod(typeof(GuiComposer), nameof(GuiComposer.Compose), new[] { typeof(bool) });
+
+        private static readonly MethodInfo? Hook = AccessTools.DeclaredMethod(typeof(Placement), nameof(ComposeAndPlace));
+
+        /// <summary>What each HUD instance was last placed with.</summary>
+        private static readonly ConditionalWeakTable<object, State> States = new();
+
+        private static AccessTools.FieldRef<HudElementBlockAndEntityInfo, string?>? titleRef;
+        private static Action<HudElementBlockAndEntityInfo>? rebuild;
+        private static bool failed;
+
+        [ThreadStatic]
+        private static PendingClip? pending;
+
+        /// <summary>Whether the move applies now: key on, not yielded, not failed.</summary>
+        public static bool Active()
+            => !failed && VanillaUiHost.Current is { Config.MoveBlockInfoHud: true }
+                && !VanillaUiHost.ShouldYield(UixCompatFeatures.MoveBlockInfoHud);
+
+        public static IReadOnlyList<MethodBase>? Apply(Harmony harmony, ILogger logger)
+        {
+            Type type = typeof(HudElementBlockAndEntityInfo);
+            MethodInfo? compose = AccessTools.DeclaredMethod(type, "ComposeBlockInfoHud", Type.EmptyTypes);
+            MethodInfo? tick = AccessTools.DeclaredMethod(type, "Every15ms", new[] { typeof(float) });
+            if (compose is null || tick is null || ComposerCompose is null || Hook is null || AccessTools.DeclaredField(type, "title") is null)
+            {
+                logger.Warning("[BetterUIX] {0}: HudElementBlockAndEntityInfo.ComposeBlockInfoHud / Every15ms (or its title field) was not found; "
+                    + "keeping the block info HUD at the top centre.", Name);
+                return null;
+            }
+            int calls = PatchProcessor.GetOriginalInstructions(compose).Count(ins => ins.Calls(ComposerCompose));
+            if (calls != 1)
+            {
+                logger.Warning("[BetterUIX] {0}: expected one GuiComposer.Compose call in ComposeBlockInfoHud, found {1}; keeping the block info "
+                    + "HUD at the top centre.", Name, calls);
+                return null;
+            }
+            titleRef = AccessTools.FieldRefAccess<HudElementBlockAndEntityInfo, string?>("title");
+            rebuild = AccessTools.MethodDelegate<Action<HudElementBlockAndEntityInfo>>(compose);
+            VanillaUiHost.AddCompatTargets(UixCompatFeatures.MoveBlockInfoHud, UixTargetRole.Other, compose, tick);
+            var patched = new List<MethodBase>();
+            try
+            {
+                harmony.Patch(compose,
+                    postfix: new HarmonyMethod(typeof(Placement), nameof(ComposePostfix)) { priority = Priority.Last },
+                    transpiler: new HarmonyMethod(typeof(Placement), nameof(Transpiler)));
+                patched.Add(compose);
+                harmony.Patch(tick, postfix: new HarmonyMethod(typeof(Placement), nameof(TickPostfix)));
+                patched.Add(tick);
+            }
+            catch
+            {
+                VanillaUiPatching.RollBack(harmony, patched, typeof(Placement));
+                throw;
+            }
+            return patched;
+        }
+
+        /// <summary>
+        /// Replaces the one <c>callvirt GuiComposer.Compose(bool)</c> with <c>ldarg.0; call ComposeAndPlace(GuiComposer, bool, object)</c>
+        /// (same stack plus the HUD). Leaves the IL unchanged (reported as no-op) when that call is not found exactly once.
+        /// </summary>
+        public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            List<CodeInstruction> code = instructions.ToList();
+            int[] calls = code.Select((ins, i) => (ins, i)).Where(t => ComposerCompose is not null && t.ins.Calls(ComposerCompose))
+                .Select(t => t.i).ToArray();
+            if (calls.Length != 1 || Hook is null)
+            {
+                VanillaUiHost.MarkCompatNoOp(UixCompatFeatures.MoveBlockInfoHud,
+                    $"IL did not match (one GuiComposer.Compose call expected in ComposeBlockInfoHud, found {calls.Length})");
+                return code;
+            }
+            int at = calls[0];
+            CodeInstruction call = code[at];
+            var load = new CodeInstruction(OpCodes.Ldarg_0);
+            load.labels.AddRange(call.labels);
+            call.labels.Clear();
+            code[at] = new CodeInstruction(OpCodes.Call, Hook) { blocks = call.blocks };
+            code.Insert(at, load);
+            return code;
+        }
+
+        /// <summary>Vanilla's <c>composer.Compose(focusFirstElement)</c>, with the panel placed (and capped) first while the move is active.</summary>
+        public static GuiComposer ComposeAndPlace(GuiComposer composer, bool focusFirstElement, object hud)
+        {
+            pending = null;
+            if (hud is HudElementBlockAndEntityInfo info && IsVanillaHud(hud) && Active() && VanillaUiHost.Current is { } host)
+            {
+                try
+                {
+                    PlaceBeforeCompose(host.Api, info, composer);
+                }
+                catch (Exception ex)
+                {
+                    pending = null;
+                    Fail(ex);
+                }
+            }
+            else
+            {
+                States.Remove(hud);
+            }
+            return composer.Compose(focusFirstElement);
+        }
+
+        /// <summary>After vanilla's compose (and the text restyle's postfix): keeps the cap and fades the clipped text.</summary>
+        public static void ComposePostfix(object __instance)
+        {
+            PendingClip? clip = pending;
+            pending = null;
+            if (clip is null || !ReferenceEquals(clip.Hud, __instance) || failed)
+            {
+                return;
+            }
+            try
+            {
+                // The restyle's VTML recompose (RecomposeText) recalculates the natural height: put the cap back.
+                clip.Rich.Bounds.fixedHeight = clip.FixedHeight;
+                clip.Rich.MaxHeight = clip.MaxHeight;
+                clip.Composer.Bounds.CalcWorldBounds();
+                RenderFaded(clip.Api, clip.Rich, clip.MaxHeight, clip.Scale);
+            }
+            catch (Exception ex)
+            {
+                Fail(ex);
+            }
+        }
+
+        /// <summary>Follows the live gear / bar / icon positions (vanilla's 15 ms tick, main thread).</summary>
+        public static void TickPostfix(object __instance, GuiComposer? ___composer)
+        {
+            if (!States.TryGetValue(__instance, out State? state) || __instance is not HudElementBlockAndEntityInfo info)
+            {
+                return;
+            }
+            if (!Active())
+            {
+                // Failed or yielded since the last build: back to vanilla's layout.
+                States.Remove(__instance);
+                Rebuild(info);
+                return;
+            }
+            if (!info.IsOpened() || ___composer is null || VanillaUiHost.Current is not { } host)
+            {
+                return;
+            }
+            try
+            {
+                float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
+                if (Math.Abs(scale - state.Scale) > 1e-4f)
+                {
+                    Rebuild(info);
+                    return;
+                }
+                UixBlockInfoPlacement placed = Compute(host.Api, state, scale, fresh: false);
+                if (placed.Fits != state.Applied.Fits || Math.Abs(placed.ClippedHeight - state.Applied.ClippedHeight) > 0.5f)
+                {
+                    Rebuild(info);
+                    return;
+                }
+                if (placed.Fits && Math.Abs(placed.Top - state.Applied.Top) > 0.5f)
+                {
+                    ___composer.Bounds.fixedOffsetY = placed.Top / scale;
+                    ___composer.Bounds.CalcWorldBounds();
+                    state.Applied = placed;
+                }
+            }
+            catch (Exception ex)
+            {
+                Fail(ex);
+            }
+        }
+
+        private static void PlaceBeforeCompose(ICoreClientAPI capi, HudElementBlockAndEntityInfo hud, GuiComposer composer)
+        {
+            if (composer.GetElement(RichtextKey) is not GuiElementRichtext rich)
+            {
+                States.Remove(hud);
+                return;
+            }
+            float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
+            ElementBounds dialog = composer.Bounds;
+            // Measure the freshly built (not yet composed) panel: vanilla sized the title (auto box) and the rich text already.
+            dialog.CalcWorldBounds();
+            var state = new State
+            {
+                Scale = scale,
+                Content = (float)dialog.OuterHeight,
+                Rich = (float)rich.Bounds.OuterHeight,
+                LineHeight = FirstLineHeight(rich),
+            };
+            UixBlockInfoPlacement placed = Compute(capi, state, scale, fresh: true);
+            state.Applied = placed;
+            States.AddOrUpdate(hud, state);
+            if (!placed.Fits)
+            {
+                return; // vanilla's top centre, uncapped
+            }
+            if (placed.ClippedHeight > 0.5f)
+            {
+                float visible = Math.Max(1f, state.Rich - placed.ClippedHeight);
+                double fixedHeight = visible / scale;
+                int maxHeight = Math.Max(1, (int)MathF.Ceiling(visible));
+                rich.Bounds.fixedHeight = fixedHeight;
+                rich.MaxHeight = maxHeight;
+                pending = new PendingClip(hud, composer, rich, capi, fixedHeight, maxHeight, scale);
+            }
+            dialog.fixedOffsetY = placed.Top / scale;
+        }
+
+        private static UixBlockInfoPlacement Compute(ICoreClientAPI capi, State state, float scale, bool fresh)
+        {
+            HudPlacementProbe.Snapshot snapshot = HudPlacementProbe.Get(capi, fresh);
+            var input = new UixHudPlacementInput(snapshot.FrameHeight, scale, snapshot.FrameHeight / 2f,
+                HudPlacementProbe.MovedToolModeIcon(snapshot), snapshot.GearTop, snapshot.BarsTop, state.Content, state.LineHeight);
+            return UixHudPlacement.PlaceBlockInfo(input);
+        }
+
+        /// <summary>
+        /// Re-renders <paramref name="rich"/> into a fresh texture <paramref name="height"/> px high whose last rows fade to transparent
+        /// (Cairo DEST_OUT gradient), and disposes the texture it replaces (a fresh upload also sidesteps Komet's in-place update bug).
+        /// </summary>
+        private static void RenderFaded(ICoreClientAPI capi, GuiElementRichtext rich, int height, float scale)
+        {
+            int width = Math.Max(1, (int)Math.Ceiling(rich.Bounds.InnerWidth));
+            using var surface = new ImageSurface(Format.Argb32, width, height);
+            using var ctx = new Context(surface);
+            ctx.SetSourceRGBA(0, 0, 0, 0);
+            ctx.Paint();
+            ctx.Antialias = Antialias.Best;
+            rich.ComposeFor(rich.Bounds.CopyOnlySize(), ctx, surface);
+            double fade = Math.Min(height, UixPixel.RoundHalfUp(UixHudPlacement.ClipFadeHeight * scale));
+            if (fade > 0)
+            {
+                ctx.Operator = Operator.DestOut;
+                using (var gradient = new LinearGradient(0, height - fade, 0, height))
+                {
+                    gradient.AddColorStop(0, new Color(0, 0, 0, 0));
+                    gradient.AddColorStop(1, new Color(0, 0, 0, 1));
+                    ctx.SetSource(gradient);
+                    ctx.Rectangle(0, height - fade, width, fade);
+                    ctx.Fill();
+                }
+                ctx.Operator = Operator.Over;
+            }
+            var fresh = new LoadedTexture(capi);
+            capi.Gui.LoadOrUpdateCairoTexture(surface, true, ref fresh);
+            LoadedTexture? previous = rich.richtTextTexture;
+            rich.richtTextTexture = fresh;
+            if (previous is not null && !ReferenceEquals(previous, fresh))
+            {
+                previous.Dispose();
+            }
+        }
+
+        /// <summary>Height of the rich text's first line (for the clipped line count); 0 when it has none.</summary>
+        private static float FirstLineHeight(GuiElementRichtext rich)
+        {
+            foreach (RichTextComponentBase component in rich.Components ?? Array.Empty<RichTextComponentBase>())
+            {
+                if (component?.BoundsPerLine is { Length: > 0 } lines && lines[0] is { } line)
+                {
+                    return (float)line.Height;
+                }
+            }
+            return 0f;
+        }
+
+        /// <summary>Forces vanilla's rebuild now (title cleared: vanilla rebuilds when it differs); main thread.</summary>
+        private static void Rebuild(HudElementBlockAndEntityInfo hud)
+        {
+            if (titleRef is null || rebuild is null)
+            {
+                return;
+            }
+            try
+            {
+                titleRef(hud) = null;
+                rebuild(hud);
+            }
+            catch (Exception ex)
+            {
+                Fail(ex);
+            }
+        }
+
+        private static void Fail(Exception ex)
+        {
+            if (!failed)
+            {
+                failed = true;
+                VanillaUiHost.Current?.Logger.Error(
+                    "[BetterUIX] {0} failed and is off for this session (the block info HUD returns to the top centre): {1}", Name, ex);
+            }
+        }
+
+        /// <summary>Session end: clears the failure flag (the per-HUD states die with their HUDs).</summary>
+        public static void Reset()
+        {
+            failed = false;
+            pending = null;
+        }
+
+        /// <summary>One HUD's last placement: natural (uncapped) sizes in render px at <see cref="Scale"/>, and what was applied.</summary>
+        private sealed class State
+        {
+            public float Scale;
+            public float Content;
+            public float Rich;
+            public float LineHeight;
+            public UixBlockInfoPlacement Applied;
+        }
+
+        /// <summary>A capped rebuild waiting for <see cref="ComposePostfix"/>.</summary>
+        private sealed record PendingClip(HudElementBlockAndEntityInfo Hud, GuiComposer Composer, GuiElementRichtext Rich, ICoreClientAPI Api,
+            double FixedHeight, int MaxHeight, float Scale);
     }
 
     /// <summary>What the HUD text was built with: the theme (null = vanilla fonts) and the style registry generation.</summary>
