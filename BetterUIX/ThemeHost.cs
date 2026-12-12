@@ -3,7 +3,12 @@ using System.Collections.Generic;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Theme;
 using BetterUIX.Controls.Vanilla;
+using BetterUIX.Fonts;
+using BetterUIX.Vanilla;
+using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.API.Config;
+using Vintagestory.Client.NoObf;
 
 namespace BetterUIX;
 
@@ -16,15 +21,28 @@ namespace BetterUIX;
 /// </summary>
 internal sealed class ThemeHost : IDisposable
 {
+    /// <summary>
+    /// The player's UI font choice, process-wide: the main menu's host and every session's host apply the same one, so a choice made in
+    /// game shows on the menu after the world and vice versa. Set by <see cref="RememberFontChoice"/> (config read) and
+    /// <see cref="SetFontChoice"/>.
+    /// </summary>
+    private static UixUiFontWeight requestedFontWeight = UixUiFontWeights.Default;
+    private static bool requestedFontItalic;
+
     private readonly ILogger logger;
     private readonly string overridesJson;
     private readonly bool writesGuiStyle;
     private UixGuiStyleWriter? guiStyle;
+    private UixThemeSelection selection;
+    private UixTheme? effectiveTheme;
+    private string? loggedFontState;
+    private bool holdsFontPatch;
+    private bool disposed;
 
     private ThemeHost(ILogger logger, UixThemeSelection selection, string overridesJson, bool writesGuiStyle)
     {
         this.logger = logger;
-        Selection = selection;
+        this.selection = selection;
         this.overridesJson = overridesJson;
         this.writesGuiStyle = writesGuiStyle;
     }
@@ -32,12 +50,73 @@ internal sealed class ThemeHost : IDisposable
     /// <summary>The running session's host, null before load / after dispose.</summary>
     public static ThemeHost? Current { get; private set; }
 
-    /// <summary>Raised after the active preset changed (any source), so open views such as the showcase can rebuild.</summary>
+    /// <summary>
+    /// Raised after the active preset or the UI font choice changed (any source), so open views such as the showcase can rebuild.
+    /// </summary>
     public event Action<UixThemePreset>? PresetChanged;
 
-    public UixThemeSelection Selection { get; private set; }
+    public UixThemeSelection Selection
+    {
+        get => selection;
+        private set
+        {
+            selection = value;
+            effectiveTheme = null;
+        }
+    }
 
-    public UixTheme Theme => Selection.Theme;
+    /// <summary>
+    /// The host's theme: the selected preset with the UI font applied (<see cref="SetFontChoice"/>). The typography keeps the Alegreya
+    /// Sans role families whatever the weight (<see cref="UixUiFontWeights"/>: <see cref="FontWeightPatch"/> picks the cut when text is
+    /// drawn); a non-default choice gives a NEW theme instance, so every view that re-bakes text when the theme instance changes redraws.
+    /// The in-game host swaps in vanilla's fonts for a CJK / Thai / Arabic language (<see cref="KeepsVanillaFont"/>; the main menu's host
+    /// keeps its theme fonts there, as before). The selected preset's own instance for the default choice. Same instance until the preset
+    /// or the font choice changes.
+    /// </summary>
+    public UixTheme Theme => effectiveTheme ??= Effective(selection.Theme);
+
+    /// <summary>The UI font weight in effect (the requested one, or Regular when Cairo cannot resolve it / vanilla's font is kept).</summary>
+    public UixUiFontWeight FontWeight { get; private set; } = UixUiFontWeights.Default;
+
+    /// <summary>Whether the UI font's italic cut is in effect.</summary>
+    public bool FontItalic { get; private set; }
+
+    /// <summary>The weight the player chose (betteruix-vanilla.json / settings window), whether or not it is in effect.</summary>
+    public UixUiFontWeight RequestedFontWeight => requestedFontWeight;
+
+    /// <summary>The italic switch the player chose, whether or not it is in effect.</summary>
+    public bool RequestedFontItalic => requestedFontItalic;
+
+    /// <summary>
+    /// True while vanilla's base font is kept (<see cref="UixUiFontWeights.KeepsVanillaFont"/>: a CJK / Thai / Arabic language or a
+    /// non-default ClientSettings font): no weight mapping (and, in game, no Alegreya Sans override). Valid once <see cref="Theme"/> was read.
+    /// </summary>
+    public bool KeepsVanillaFont { get; private set; }
+
+    /// <summary>
+    /// Whether the UI font choice can apply: vanilla's font not kept, the theme's base family Alegreya Sans (a theme file that sets another
+    /// family turns the picker off) and the font patch available. Valid once <see cref="Theme"/> was read.
+    /// </summary>
+    public bool FontWeightApplies { get; private set; }
+
+    /// <summary>True when the last non-default choice could not apply because <see cref="FontWeightPatch"/> could not be installed.</summary>
+    public bool FontPatchUnavailable { get; private set; }
+
+    /// <summary>The process-wide UI font weight the player chose (what <see cref="RequestedFontWeight"/> returns), host or not.</summary>
+    public static UixUiFontWeight ChosenFontWeight => requestedFontWeight;
+
+    /// <summary>The process-wide italic switch the player chose.</summary>
+    public static bool ChosenFontItalic => requestedFontItalic;
+
+    /// <summary>
+    /// Sets the process-wide UI font choice without applying it (a config read: the main menu's activation). The next host, or the next
+    /// <see cref="Theme"/> computation, uses it.
+    /// </summary>
+    public static void RememberFontChoice(UixUiFontWeight weight, bool italic)
+    {
+        requestedFontWeight = Enum.IsDefined(weight) ? weight : UixUiFontWeights.Default;
+        requestedFontItalic = italic;
+    }
 
     public UixThemePreset Preset => Selection.Preset;
 
@@ -134,26 +213,192 @@ internal sealed class ThemeHost : IDisposable
         {
             return false;
         }
-        UixThemeSelection? selection = ThemeConfig.Select(logger, overridesJson, target.Id, source);
-        if (selection is null)
+        UixThemeSelection? next = ThemeConfig.Select(logger, overridesJson, target.Id, source);
+        if (next is null)
         {
             return false;
         }
-        Selection = selection;
+        Selection = next;
         UixRuntime.Current?.SetTheme(Theme);
         ApplyToGuiStyle();
         PresetChanged?.Invoke(Preset);
         return true;
     }
 
+    /// <summary>
+    /// Sets the player's UI font choice (betteruix-vanilla.json <c>UiFontWeight</c> / <c>UiFontItalic</c>; process-wide, see
+    /// <see cref="RememberFontChoice"/>) and recomputes <see cref="Theme"/> and <see cref="FontWeightPatch.Plan"/>. Call after the bundled
+    /// fonts are registered (a weight Cairo cannot resolve falls back to Regular, logged). <paramref name="live"/>: the running UI follows at
+    /// once like a preset switch (in game: the runtime theme and GuiStyle; both hosts: <see cref="PresetChanged"/>); the caller then
+    /// redraws what bakes text (<see cref="Vanilla.UiFontLive"/>). The main menu's host leaves its runtime to
+    /// <c>MainMenuUixRuntime.SyncTheme</c> (that runtime draws a font-checked copy of this theme). False at session start, before the
+    /// runtime exists.
+    /// </summary>
+    public void SetFontChoice(UixUiFontWeight weight, bool italic, bool live)
+    {
+        RememberFontChoice(weight, italic);
+        effectiveTheme = null;
+        UixTheme theme = Theme;
+        if (!live)
+        {
+            return;
+        }
+        if (writesGuiStyle)
+        {
+            UixRuntime.Current?.SetTheme(theme);
+            ApplyToGuiStyle();
+        }
+        PresetChanged?.Invoke(Preset);
+    }
+
+    /// <summary>
+    /// The selected theme with the UI font applied, <see cref="FontWeightPatch.Plan"/> updated (while this host is <see cref="Current"/>)
+    /// and the font patch held once the choice needs it.
+    /// </summary>
+    private UixTheme Effective(UixTheme theme)
+    {
+        string? vanillaStandard;
+        string? vanillaDecorative;
+        if (writesGuiStyle)
+        {
+            UixGuiStyleWriter.CaptureVanilla();
+            vanillaStandard = UixGuiStyleWriter.VanillaStandardFontName;
+            vanillaDecorative = UixGuiStyleWriter.VanillaDecorativeFontName;
+        }
+        else
+        {
+            // The main menu never writes GuiStyle (and must not take the process snapshot): vanilla's values are the live ones there.
+            vanillaStandard = UixGuiStyleWriter.VanillaStandardFontName ?? GuiStyle.StandardFontName;
+            vanillaDecorative = UixGuiStyleWriter.VanillaDecorativeFontName ?? GuiStyle.DecorativeFontName;
+        }
+        string language = Lang.CurrentLocale ?? "";
+        string configured = ClientSettings.DefaultFontName;
+        KeepsVanillaFont = UixUiFontWeights.KeepsVanillaFont(language, vanillaStandard, configured);
+        UixTypography typography = theme.Typography;
+        UixUiFontPlan? plan = null;
+        string state;
+        FontWeightApplies = false;
+        FontPatchUnavailable = false;
+        FontWeight = UixUiFontWeights.Default;
+        FontItalic = false;
+        if (KeepsVanillaFont)
+        {
+            if (writesGuiStyle)
+            {
+                typography = UixUiFontWeights.WithVanillaFonts(typography, vanillaStandard ?? configured,
+                    vanillaDecorative ?? ClientSettings.DecorativeFontName);
+            }
+            state = $"language '{language}' with vanilla's font '{vanillaStandard ?? configured}' (ClientSettings: '{configured}'): keeping "
+                + "vanilla's base and decorative font; no Alegreya Sans override, UI font weight off";
+        }
+        else if (!UixUiFontWeights.AppliesTo(typography))
+        {
+            state = $"theme font family '{typography.FontFamily}' is not {UixUiFontWeights.FamilyName}; UI font weight off";
+        }
+        else
+        {
+            UixUiFontWeight weight = requestedFontWeight;
+            bool italic = requestedFontItalic;
+            if (weight != UixUiFontWeights.Default && UnresolvedFamily(weight) is { } missing)
+            {
+                logger.Warning("[BetterUIX] Cairo does not resolve the UI font family '{0}' (needed for {1}); using {2} {3}.", missing,
+                    UixUiFontWeights.Name(weight), UixUiFontWeights.FamilyName, UixUiFontWeights.Name(UixUiFontWeights.Default));
+                weight = UixUiFontWeights.Default;
+            }
+            if ((weight != UixUiFontWeights.Default || italic) && !HoldFontPatch())
+            {
+                FontPatchUnavailable = true;
+                state = $"weight {UixUiFontWeights.Name(weight)}{(italic ? " italic" : "")} needs the font patch, which is not available; "
+                    + "UI font weight off";
+            }
+            else
+            {
+                FontWeightApplies = true;
+                FontWeight = weight;
+                FontItalic = italic;
+                plan = weight == UixUiFontWeights.Default && !italic ? null : new UixUiFontPlan(weight, italic);
+                string slant = italic ? " Italic" : "";
+                state = $"weight {UixUiFontWeights.Name(weight)}{(italic ? " italic" : "")}{(plan is null ? " (default)" : "")}: "
+                    + $"body {UixUiFontWeights.Name(weight)}{slant}, bold text {UixUiFontWeights.Name(UixUiFontWeights.BoldWeightOf(weight))}{slant}, "
+                    + $"buttons / labels {UixUiFontWeights.Name(UixUiFontWeights.MediumWeightOf(weight))}{slant} "
+                    + $"(bold {UixUiFontWeights.Name(UixUiFontWeights.MediumBoldWeightOf(weight))}{slant})";
+            }
+        }
+        if (!disposed && ReferenceEquals(Current, this))
+        {
+            FontWeightPatch.Plan = plan;
+        }
+        if (state != loggedFontState)
+        {
+            loggedFontState = state;
+            logger.Notification("[BetterUIX] UI font{0}: {1}.", writesGuiStyle ? "" : " (main menu)", state);
+        }
+        if (ReferenceEquals(typography, theme.Typography))
+        {
+            // The role families stay as they are (FontWeightPatch picks the cut at draw time): a new instance for any non-default
+            // choice, so views that re-bake text when the theme instance changes follow. The default keeps the preset's own instance.
+            return plan is null ? theme : theme with { };
+        }
+        return theme with { Typography = typography };
+    }
+
+    /// <summary>Takes this host's hold on <see cref="FontWeightPatch"/> (once), or re-applies it if someone removed it. False when unavailable.</summary>
+    private bool HoldFontPatch()
+    {
+        if (holdsFontPatch)
+        {
+            return FontWeightPatch.EnsurePatched(logger);
+        }
+        if (disposed)
+        {
+            return false;
+        }
+        holdsFontPatch = FontWeightPatch.Acquire(logger);
+        return holdsFontPatch;
+    }
+
+    /// <summary>
+    /// The first family <paramref name="weight"/> needs (<see cref="UixUiFontWeights.RequiredFamilies"/>) that Cairo does not resolve, or
+    /// null. Not cached: fonts are registered and unregistered per session and per main-menu activation, and the check only runs when the
+    /// theme is recomputed (a preset or font choice change).
+    /// </summary>
+    private static string? UnresolvedFamily(UixUiFontWeight weight)
+    {
+        foreach (string family in UixUiFontWeights.RequiredFamilies(weight))
+        {
+            bool ok;
+            try
+            {
+                ok = FontRegistrar.CairoResolvesFamily(family);
+            }
+            catch (Exception)
+            {
+                ok = false;
+            }
+            if (!ok)
+            {
+                return family;
+            }
+        }
+        return null;
+    }
+
     public void Dispose()
     {
+        bool current = ReferenceEquals(Current, this);
+        disposed = true;
         guiStyle?.Restore();
         guiStyle = null;
         PresetChanged = null;
-        if (ReferenceEquals(Current, this))
+        if (current)
         {
+            FontWeightPatch.Plan = null;
             Current = null;
+        }
+        if (holdsFontPatch)
+        {
+            holdsFontPatch = false;
+            FontWeightPatch.Release(logger);
         }
     }
 }

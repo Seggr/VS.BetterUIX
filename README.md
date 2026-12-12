@@ -11,6 +11,10 @@ stable API.
   tooltips, toasts and modals, all drawn from one set of theme tokens.
 - **Themes**: built-in presets (Ember & Ash, Ash & Blood), switchable in game; colours, spacing, radii, typography
   and motion come from a theme JSON file.
+- **UI font weight**: the bundled Alegreya Sans in any of its seven weights (Thin to Black), upright or italic, picked
+  in the settings window next to the theme and applied live, in game and on the main menu; buttons and labels sit one
+  step heavier and text drawn bold uses a heavier cut. Languages with their
+  own game font (Chinese, Japanese, Korean, Thai, Arabic) keep it.
 - **Vanilla UI replacement**: main menu, worlds and world-edit screens, settings, pause menu, loading screens,
   inventory, character, container, machine, trader, handbook, map, chat, death screen and more, plus a restyle of
   scrollbars, slots, stat bars, item tooltips and key hints. Each one sits behind its own key in

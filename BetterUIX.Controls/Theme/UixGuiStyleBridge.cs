@@ -95,6 +95,15 @@ public sealed class UixGuiStyleWriter
 
     public UixGuiStyleWriter()
     {
+        CaptureVanilla();
+    }
+
+    /// <summary>
+    /// Takes the process's vanilla snapshot now unless a writer already did (a no-op afterwards). Lets the theme host read vanilla's
+    /// fonts (<see cref="VanillaStandardFontName"/>) before the first write.
+    /// </summary>
+    public static void CaptureVanilla()
+    {
         if (vanilla is null)
         {
             vanilla = Capture();
@@ -106,6 +115,12 @@ public sealed class UixGuiStyleWriter
             writtenInProcess.Clear();
         }
     }
+
+    /// <summary>GuiStyle.StandardFontName as vanilla set it (the process snapshot), null before <see cref="CaptureVanilla"/>.</summary>
+    public static string? VanillaStandardFontName => vanilla?[nameof(GuiStyle.StandardFontName)] as string;
+
+    /// <summary>GuiStyle.DecorativeFontName as vanilla set it (the process snapshot), null before <see cref="CaptureVanilla"/>.</summary>
+    public static string? VanillaDecorativeFontName => vanilla?[nameof(GuiStyle.DecorativeFontName)] as string;
 
     /// <summary>The GuiStyle field names this writer leaves to another mod, in field order of first detection.</summary>
     public IReadOnlyList<string> YieldedFields => yielded;

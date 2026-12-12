@@ -28,6 +28,8 @@ internal sealed class UixSettingsPages
     public const string ErrorReporterId = "errorReporterSwitch";
     public const string FasterStartupId = "fasterStartupSwitch";
     public const string ThemeId = "betteruixTheme";
+    public const string FontWeightId = "betteruixFontWeight";
+    public const string FontItalicId = "betteruixFontItalic";
 
     private readonly UixSettingsWindow window;
     private readonly IGameSettingsHandler handler;
@@ -682,7 +684,9 @@ internal sealed class UixSettingsPages
         var sections = new List<UixSettingSection> { new(T("setting-interface-header"), general) };
         if (ThemeRow() is { } themeRow)
         {
-            sections.Add(new UixSettingSection(L("settings-section-betteruix", "BetterUIX"), new[] { themeRow }));
+            var betterUix = new List<UixSettingRow> { themeRow };
+            betterUix.AddRange(FontRows());
+            sections.Add(new UixSettingSection(L("settings-section-betteruix", "BetterUIX"), betterUix));
         }
         sections.AddRange(new[]
         {
@@ -752,6 +756,130 @@ internal sealed class UixSettingsPages
             Options = UixThemePresets.Labels,
             Int = value,
         };
+    }
+
+    /// <summary>
+    /// The UI font weight (Alegreya Sans Thin .. Black) and italic rows under the Theme row: saved to betteruix-vanilla.json
+    /// (<see cref="VanillaUiConfig.SaveFontChoice"/>) and applied live on the next tick, in game and on the main menu alike
+    /// (<see cref="UiFontLive.Apply"/>: the theme host's theme and the font plan, then every BetterUIX view and vanilla composer that baked
+    /// text redraws, this window included through its theme check). Disabled, with a note, while vanilla's own font is kept (a CJK / Thai /
+    /// Arabic language), the theme's font is not Alegreya Sans, or the font patch could not be installed.
+    /// </summary>
+    private IEnumerable<UixSettingRow> FontRows()
+    {
+        bool menu = !handler.IsIngame;
+        ThemeHost? host = menu ? MainMenu.MainMenuHost.ActiveThemeHost : ThemeHost.Current;
+        if (!menu && host is null)
+        {
+            yield break;
+        }
+        // Reading the theme computes the host's font state (KeepsVanillaFont, FontWeightApplies).
+        _ = host?.Theme;
+        bool keepsVanilla = host?.KeepsVanillaFont
+            ?? UixUiFontWeights.KeepsVanillaFont(Lang.CurrentLocale, UixGuiStyleWriter.VanillaStandardFontName ?? GuiStyle.StandardFontName,
+                ClientSettings.DefaultFontName);
+        bool patchMissing = !keepsVanilla && host is { FontPatchUnavailable: true };
+        bool otherFamily = !keepsVanilla && !patchMissing && host is { FontWeightApplies: false };
+        bool enabled = !keepsVanilla && !otherFamily;
+        IReadOnlyList<UixUiFontWeight> weights = UixUiFontWeights.All;
+        int? pendingWeight = null;
+        bool? pendingItalic = null;
+        UixUiFontWeight CurrentWeight() => ThemeHost.ChosenFontWeight;
+        bool CurrentItalic() => ThemeHost.ChosenFontItalic;
+
+        void Apply(UixUiFontWeight weight, bool italic)
+        {
+            capi.Event.EnqueueMainThreadTask(() =>
+            {
+                try
+                {
+                    VanillaUiConfig.SaveFontChoice(capi.Logger, weight, italic);
+                    UiFontLive.Apply(capi, capi.Logger, weight, italic, menu);
+                }
+                catch (Exception ex)
+                {
+                    capi.Logger.Error("[BetterUIX] Changing the UI font to {0}{1} failed: {2}", UixUiFontWeights.Name(weight), italic ? " italic" : "", ex);
+                }
+                finally
+                {
+                    pendingWeight = null;
+                    pendingItalic = null;
+                }
+            }, "betteruix-settings-font");
+        }
+
+        string? weightHelp = Help("betteruix:setting-hover-fontweight");
+        yield return new UixSettingRow
+        {
+            Id = FontWeightId,
+            Kind = UixSettingKind.Select,
+            Label = L("setting-name-fontweight", "Font weight"),
+            Help = weightHelp,
+            Description = UixSettingsText.ShortDescription(weightHelp),
+            Keywords = new[] { FontWeightId, "font", "weight", "bold", "light", "thin", "alegreya", "betteruix" },
+            Options = weights.Select(w => L("setting-fontweight-" + UixUiFontWeights.Name(w).ToLowerInvariant(), UixUiFontWeights.Name(w))).ToArray(),
+            IsEnabled = () => enabled,
+            Int = new UixSettingValue<int>(
+                () => pendingWeight ?? Math.Max(0, IndexOf(weights, CurrentWeight())),
+                v =>
+                {
+                    if (!enabled || v < 0 || v >= weights.Count)
+                    {
+                        return;
+                    }
+                    pendingWeight = v;
+                    Apply(weights[v], pendingItalic ?? CurrentItalic());
+                }),
+        };
+        string? italicHelp = Help("betteruix:setting-hover-fontitalic");
+        yield return new UixSettingRow
+        {
+            Id = FontItalicId,
+            Kind = UixSettingKind.Switch,
+            Label = L("setting-name-fontitalic", "Italic"),
+            Help = italicHelp,
+            Description = UixSettingsText.ShortDescription(italicHelp),
+            Keywords = new[] { FontItalicId, "font", "italic", "slant", "alegreya", "betteruix" },
+            IsEnabled = () => enabled,
+            Bool = new UixSettingValue<bool>(
+                () => pendingItalic ?? CurrentItalic(),
+                on =>
+                {
+                    if (!enabled)
+                    {
+                        return;
+                    }
+                    pendingItalic = on;
+                    Apply(pendingWeight is { } w ? weights[w] : CurrentWeight(), on);
+                }),
+        };
+        if (keepsVanilla)
+        {
+            yield return Note("betteruixFontNote", L("setting-note-fontweight-language",
+                "Your language uses the game's own font, so BetterUIX keeps it and the font weight cannot be changed."));
+        }
+        else if (otherFamily)
+        {
+            yield return Note("betteruixFontNote", L("setting-note-fontweight-family",
+                "The theme sets a font other than Alegreya Sans, so the font weight cannot be changed."));
+        }
+        else if (patchMissing)
+        {
+            yield return Note("betteruixFontNote", L("setting-note-fontweight-unavailable",
+                "The font weight could not be applied in this game version (see the client log); the UI keeps Regular."));
+        }
+    }
+
+    private static int IndexOf(IReadOnlyList<UixUiFontWeight> weights, UixUiFontWeight weight)
+    {
+        for (int i = 0; i < weights.Count; i++)
+        {
+            if (weights[i] == weight)
+            {
+                return i;
+            }
+        }
+        return -1;
     }
 
     /// <summary>Vanilla <c>onLanguageChanged</c>: language, CJK / Thai / Arabic fonts, forced save; the restart banner instead of the rich text.</summary>

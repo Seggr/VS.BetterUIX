@@ -16,7 +16,7 @@ BetterUIX's own work except the fonts below.
 
 | Component | Files | Owner | Licence |
 |---|---|---|---|
-| **Alegreya Sans** - Regular, Italic, Medium, Bold, BoldItalic | `assets/betteruix/fonts/AlegreyaSans-*.ttf` | Copyright 2013 The Alegreya Sans Project Authors (<https://github.com/huertatipografica/Alegreya-Sans>) | SIL Open Font License, Version 1.1. The full licence text ships beside the fonts in `assets/betteruix/fonts/OFL.txt`. |
+| **Alegreya Sans** (version 2.004) - Thin, Light, Regular, Medium, Bold, ExtraBold, Black, each with its Italic (14 static cuts) | `assets/betteruix/fonts/AlegreyaSans-*.ttf` | Copyright 2013 The Alegreya Sans Project Authors (<https://github.com/huertatipografica/Alegreya-Sans>) | SIL Open Font License, Version 1.1. The full licence text ships beside the fonts in `assets/betteruix/fonts/OFL.txt`. |
 
 The fonts are redistributed unmodified and are not sold on their own.
 

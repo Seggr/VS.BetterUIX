@@ -173,6 +173,32 @@ internal static class MainMenuUi
     }
 
     /// <summary>
+    /// Applies the UI font choice live on the menu (the settings window's Font weight / Italic rows; the caller saved it): the theme host's
+    /// theme and the font plan (<see cref="ThemeHost.SetFontChoice"/>), then the menu runtime (<see cref="MainMenuUixRuntime.SyncTheme"/>),
+    /// which bumps <see cref="Version"/> so screens recompose through <see cref="Poll"/>. With no theme host (gate closed) only the
+    /// process-wide choice is remembered for the next host. Never throws.
+    /// </summary>
+    public static void SetFontChoice(UixUiFontWeight weight, bool italic)
+    {
+        try
+        {
+            if (MainMenuHost.ActiveThemeHost is { } host)
+            {
+                host.SetFontChoice(weight, italic, live: true);
+                MainMenuUixRuntime.SyncTheme();
+            }
+            else
+            {
+                ThemeHost.RememberFontChoice(weight, italic);
+            }
+        }
+        catch (Exception ex)
+        {
+            MainMenuHost.Logger.Warning("[BetterUIX] Main menu: changing the UI font failed: {0}", ex.Message);
+        }
+    }
+
+    /// <summary>
     /// Goes to the home screen (a menu window's close button, Escape's home route, the Settings window's leave). With
     /// <see cref="UixVanillaUiConfig.QuickReturnHome"/> on it switches back like vanilla's logo click (<see cref="MainMenuHomeReturn"/>:
     /// the menu and the cached screens stay) unless the menu needs a full rebuild; otherwise, and with the switch off, it rebuilds the

@@ -49,7 +49,6 @@ public sealed class BetterUixModSystem : ModSystem
         MainMenuUi.OnSessionStarting();
 
         themeHost = ThemeHost.Load(logger);
-        UixTheme theme = themeHost.Theme;
 
         // Data-defined style classes (ModConfig/betteruix-styles/*.json), registered before any element resolves a class.
         StyleConfig.Load(logger);
@@ -63,6 +62,13 @@ public sealed class BetterUixModSystem : ModSystem
         {
             logger.Error("[BetterUIX] Font registration failed: {0}", ex);
         }
+
+        // Read before the runtime starts and the GuiStyle write: the UI font choice shapes the session theme, and the GuiStyle yield mode
+        // (CompatModes "GuiStyleBridge") lives in the vanilla UI config too.
+        UixVanillaUiConfig vanillaConfig = VanillaUiConfig.Load(logger);
+        // After the font registration: a weight Cairo cannot resolve falls back to Regular.
+        themeHost.SetFontChoice(vanillaConfig.UiFontWeight, vanillaConfig.UiFontItalic, live: false);
+        UixTheme theme = themeHost.Theme;
         VerifyFont(logger, theme.Typography.FontFamily);
         VerifyFont(logger, theme.Typography.MediumFontFamily);
 
@@ -72,8 +78,6 @@ public sealed class BetterUixModSystem : ModSystem
             logger.Warning("[BetterUIX] SDF shape shader is not ready; shapes will use the flat fallback.");
         }
 
-        // Read before the GuiStyle write: its yield mode (CompatModes "GuiStyleBridge") lives in the vanilla UI config.
-        UixVanillaUiConfig vanillaConfig = VanillaUiConfig.Load(logger);
         themeHost.GuiStyleMode = vanillaConfig.CompatModeOf(UixCompatFeatures.GuiStyleBridge, true);
         themeHost.ApplyToGuiStyle();
         // After this world (TODO-0348): GuiStyle fields still holding our values once every mod disposed go back to vanilla.

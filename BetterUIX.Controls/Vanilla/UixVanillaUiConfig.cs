@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using BetterUIX.Controls.Theme;
 
 namespace BetterUIX.Controls.Vanilla;
 
@@ -467,6 +468,20 @@ public sealed record UixVanillaUiConfig
     public string MainMenuBackgroundFile { get; init; } = "";
 
     /// <summary>
+    /// The Alegreya Sans weight of the UI font (settings window, Interface page, BetterUIX section; applies live in game and on the main
+    /// menu): body text draws in this cut, the medium role (buttons, labels) one step heavier (<see cref="UixUiFontWeights.MediumWeightOf"/>)
+    /// and text drawn bold in a heavier real cut (<see cref="UixUiFontWeights.BoldWeightOf"/>); picked when Cairo selects the face
+    /// (<see cref="UixUiFontWeights.Remap"/>), the theme and GuiStyle keep the family names. Default
+    /// <see cref="UixUiFontWeight.Regular"/> (the look before the picker existed). Ignored while vanilla's font is kept (a CJK / Thai /
+    /// Arabic language, <see cref="UixUiFontWeights.KeepsVanillaFont"/>). Stored as its name (<c>"Light"</c>); an unknown name reads as
+    /// Regular, with a warning.
+    /// </summary>
+    public UixUiFontWeight UiFontWeight { get; init; } = UixUiFontWeights.Default;
+
+    /// <summary>With <see cref="UiFontWeight"/>: the UI font's italic cut (text already italic stays italic). Default false.</summary>
+    public bool UiFontItalic { get; init; }
+
+    /// <summary>
     /// Mod ids (lower case, trimmed, no duplicates) that disable the hotbar replacement while any of them is enabled.
     /// Compared by content in <see cref="Equals(UixVanillaUiConfig?)"/>.
     /// </summary>
@@ -642,6 +657,8 @@ public sealed record UixVanillaUiConfig
             && MainMenuBackgroundMotion == other.MainMenuBackgroundMotion
             && MainMenuBackgroundParticles == other.MainMenuBackgroundParticles
             && string.Equals(MainMenuBackgroundFile, other.MainMenuBackgroundFile, StringComparison.Ordinal)
+            && UiFontWeight == other.UiFontWeight
+            && UiFontItalic == other.UiFontItalic
             && SameList(HotbarIncompatibleMods, other.HotbarIncompatibleMods)
             && SameModes(CompatModes, other.CompatModes)
             && SameList(CompatIgnoreOwners, other.CompatIgnoreOwners)
@@ -722,6 +739,8 @@ public sealed record UixVanillaUiConfig
         hash.Add(MainMenuBackgroundMotion);
         hash.Add(MainMenuBackgroundParticles);
         hash.Add(MainMenuBackgroundFile, StringComparer.Ordinal);
+        hash.Add(UiFontWeight);
+        hash.Add(UiFontItalic);
         if (HotbarIncompatibleMods is not null)
         {
             foreach (string id in HotbarIncompatibleMods)
@@ -847,6 +866,12 @@ public sealed record UixVanillaUiConfigResult(UixVanillaUiConfig Config, bool Ne
     /// Independent of the other flags; the host rewrites the file when any flag is set.
     /// </summary>
     public bool MissingCompatKeys { get; init; }
+
+    /// <summary>
+    /// True when the file parsed but lacks some <see cref="UixVanillaUiConfigJson.FontKeys"/> (written before the UI font weight picker
+    /// existed). Independent of the other flags; the host rewrites the file when any flag is set.
+    /// </summary>
+    public bool MissingFontKeys { get; init; }
 }
 
 /// <summary>
@@ -943,6 +968,21 @@ public static class UixVanillaUiConfigJson
     /// <summary>Per-feature incompatible mods: an object of feature id to a list of mod ids (<see cref="CompatKeys"/>).</summary>
     public const string IncompatibleModsKey = nameof(UixVanillaUiConfig.IncompatibleMods);
 
+    /// <summary>The UI font weight: a weight name (<see cref="UixUiFontWeights.Name"/>), not a switch (<see cref="FontKeys"/>).</summary>
+    public const string UiFontWeightKey = nameof(UixVanillaUiConfig.UiFontWeight);
+
+    /// <summary>The UI font's italic switch (<see cref="FontKeys"/>).</summary>
+    public const string UiFontItalicKey = nameof(UixVanillaUiConfig.UiFontItalic);
+
+    /// <summary>
+    /// The UI font settings, written after <see cref="MainMenuBackgroundFileKey"/> and before <see cref="CompatKeys"/>. A missing one sets
+    /// <see cref="UixVanillaUiConfigResult.MissingFontKeys"/> only.
+    /// </summary>
+    public static IReadOnlyList<string> FontKeys { get; } = new[]
+    {
+        UiFontWeightKey, UiFontItalicKey,
+    };
+
     /// <summary>The known switch keys, in file order.</summary>
     public static IReadOnlyList<string> Keys { get; } = new[]
     {
@@ -1005,7 +1045,7 @@ public static class UixVanillaUiConfigJson
     };
 
     /// <summary>
-    /// The yield-mode settings (not switches), written last, after <see cref="MainMenuBackgroundFileKey"/>. A missing one sets
+    /// The yield-mode settings (not switches), written last, after <see cref="FontKeys"/>. A missing one sets
     /// <see cref="UixVanillaUiConfigResult.MissingCompatKeys"/> only.
     /// </summary>
     public static IReadOnlyList<string> CompatKeys { get; } = new[]
@@ -1059,6 +1099,7 @@ public static class UixVanillaUiConfigJson
             bool missingModApi = false;
             bool missingBackground = false;
             bool missingCompat = false;
+            bool missingFont = false;
 
             bool Find(string key, out JsonElement value)
             {
@@ -1190,6 +1231,36 @@ public static class UixVanillaUiConfigJson
                     return "";
                 }
                 return name;
+            }
+
+            UixUiFontWeight ReadFontWeight(string key, UixUiFontWeight fallback)
+            {
+                if (!Find(key, out JsonElement node))
+                {
+                    missingFont = true;
+                    return fallback;
+                }
+                if (node.ValueKind == JsonValueKind.String && UixUiFontWeights.TryParse(node.GetString(), out UixUiFontWeight weight))
+                {
+                    return weight;
+                }
+                warnings.Add($"\"{key}\" must be one of {string.Join(", ", UixUiFontWeights.All.Select(w => "\"" + UixUiFontWeights.Name(w) + "\""))}; "
+                    + $"using {UixUiFontWeights.Name(fallback)}.");
+                return fallback;
+            }
+
+            bool ReadFont(string key, bool fallback)
+            {
+                // A missing UI font key sets missingFont only.
+                bool before = missing;
+                missing = false;
+                bool value = Read(key, fallback);
+                if (missing)
+                {
+                    missingFont = true;
+                }
+                missing = before;
+                return value;
             }
 
             IReadOnlyList<string> ReadModList(string key, IReadOnlyList<string> fallback)
@@ -1434,6 +1505,8 @@ public static class UixVanillaUiConfigJson
                 MainMenuBackgroundMotion = ReadBackground(MainMenuBackgroundMotionKey, defaults.MainMenuBackgroundMotion),
                 MainMenuBackgroundParticles = ReadBackground(MainMenuBackgroundParticlesKey, defaults.MainMenuBackgroundParticles),
                 MainMenuBackgroundFile = ReadBackgroundFile(MainMenuBackgroundFileKey, defaults.MainMenuBackgroundFile),
+                UiFontWeight = ReadFontWeight(UiFontWeightKey, defaults.UiFontWeight),
+                UiFontItalic = ReadFont(UiFontItalicKey, defaults.UiFontItalic),
                 CompatModes = ReadModes(CompatModesKey),
                 CompatIgnoreOwners = ReadOwners(CompatIgnoreOwnersKey),
                 IncompatibleMods = ReadIncompatible(IncompatibleModsKey, defaults.IncompatibleMods),
@@ -1452,8 +1525,36 @@ public static class UixVanillaUiConfigJson
                 MissingModApiKeys = missingModApi,
                 MissingMainMenuBackgroundKeys = missingBackground,
                 MissingCompatKeys = missingCompat,
+                MissingFontKeys = missingFont,
             };
         }
+    }
+
+    /// <summary>
+    /// The file text with the UI font choice set (settings window): <paramref name="json"/> parsed (<see cref="Parse"/>), its
+    /// <see cref="UixVanillaUiConfig.UiFontWeight"/> / <see cref="UixVanillaUiConfig.UiFontItalic"/> replaced and serialized again. A
+    /// missing or blank file gives the defaults with the choice. Null when <paramref name="json"/> is not a JSON object (a malformed file
+    /// is left for the user to fix; the choice then applies to the running session only).
+    /// </summary>
+    public static string? WithFontChoice(string? json, UixUiFontWeight weight, bool italic)
+    {
+        if (!string.IsNullOrWhiteSpace(json))
+        {
+            try
+            {
+                using JsonDocument document = JsonDocument.Parse(json, DocumentOptions);
+                if (document.RootElement.ValueKind != JsonValueKind.Object)
+                {
+                    return null;
+                }
+            }
+            catch (Exception ex) when (ex is JsonException or ArgumentException)
+            {
+                return null;
+            }
+        }
+        UixVanillaUiConfig config = Parse(json).Config;
+        return Serialize(config with { UiFontWeight = Enum.IsDefined(weight) ? weight : UixUiFontWeights.Default, UiFontItalic = italic });
     }
 
     /// <summary>The file text for <paramref name="config"/> (indented, every key).</summary>
@@ -1579,6 +1680,8 @@ public static class UixVanillaUiConfigJson
             [MainMenuBackgroundMotionKey] = config.MainMenuBackgroundMotion,
             [MainMenuBackgroundParticlesKey] = config.MainMenuBackgroundParticles,
             [MainMenuBackgroundFileKey] = UixMainMenuBackground.SanitizeFileName(config.MainMenuBackgroundFile) ?? "",
+            [UiFontWeightKey] = UixUiFontWeights.Name(Enum.IsDefined(config.UiFontWeight) ? config.UiFontWeight : UixUiFontWeights.Default),
+            [UiFontItalicKey] = config.UiFontItalic,
             [CompatModesKey] = modes,
             [CompatIgnoreOwnersKey] = owners,
             [IncompatibleModsKey] = incompatible,
@@ -1629,6 +1732,13 @@ public static class UixVanillaUiConfigJson
             }
         }
         foreach (string known in CompatKeys)
+        {
+            if (string.Equals(known, key, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+        foreach (string known in FontKeys)
         {
             if (string.Equals(known, key, StringComparison.OrdinalIgnoreCase))
             {

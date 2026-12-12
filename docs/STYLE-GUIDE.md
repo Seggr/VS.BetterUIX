@@ -326,8 +326,24 @@ floors (§4.2) hold at maximum tint. Anchor: hotbar stability gauge (`UixHotbarH
 | Body | Everything interactive or informational | Alegreya Sans Regular / Medium | Always plain |
 | Ink / hand | Lore only | None shipped | Needs a decision first |
 
-- Fonts: `BetterUIX/assets/betteruix/fonts/` (Alegreya Sans, OFL) via `FontRegistrar`; playground `css/fonts.css`. New
-  fonts MUST be OFL-equivalent and added to all three plus §13.
+- Fonts: Alegreya Sans; weight selectable by the player. `BetterUIX/assets/betteruix/fonts/` ships all 14 static cuts of one
+  release (Thin, Light, Regular, Medium, Bold, ExtraBold, Black, each + Italic; v2.004, OFL) via `FontRegistrar`; playground
+  `css/fonts.css`. New fonts MUST be OFL-equivalent and added to all three plus §13.
+- UI font weight (`UiFontWeight` / `UiFontItalic` in `betteruix-vanilla.json`, settings window Interface > BetterUIX, applied
+  live in game and on the main menu): pure rules `UixUiFontWeights` (Controls). Cairo's toy API only knows normal / bold, so
+  a weight is selected by its legacy family (`Alegreya Sans Thin` / `Light` / `Medium` / `ExtraBold` / `Black`; Regular and
+  Bold are `Alegreya Sans` normal / bold). The theme and `GuiStyle.StandardFontName` keep the two ROLE families whatever the
+  weight (body `Alegreya Sans`, medium role `Alegreya Sans Medium`); one postfix on `CairoFont.SetupContext`
+  (`FontWeightPatch`, held by `ThemeHost` while a non-default choice is active, shared by the in-game and main-menu hosts)
+  turns a role into the chosen cut when text is drawn or measured (`UixUiFontWeights.Remap`), so fonts created before a change
+  follow it. Body -> the chosen weight; medium role (`MediumFontFamily`: buttons, labels) one step heavier (Thin -> Light,
+  Light -> Regular, Regular -> Medium, Medium -> Bold, Bold -> ExtraBold, ExtraBold / Black -> Black); body bold -> Thin ->
+  Regular, Light -> Medium, Regular -> Bold, Medium -> ExtraBold, Bold / ExtraBold / Black -> Black; medium bold -> the bold
+  rule applied to the medium weight. Italic applies to both roles. Other families are never touched. Default Regular upright =
+  the look before the picker (no patch installed). A CJK / Thai / Arabic language (or a non-default
+  `ClientSettings.DefaultFontName`) keeps vanilla's base and decorative font: no Alegreya Sans override, picker disabled. A
+  change redraws at once (`UiFontLive`): a new theme instance (BetterUIX views re-bake), `MarkAllDialogsForRecompose` on the
+  vanilla composers, vanilla's stack-size number cache, and on the menu the sidebar.
 - Font objects MUST come from `UixFonts.Create(theme.Typography, size, weight)`; game fonts (`CairoFont.WhiteDetailText`
   etc.) only where the element stays vanilla-drawn (tier A/B). Main-menu, loading and Mods screen text uses
   `MainMenuUi.Font(size, weight)` (`UixFonts.Create` on `MainMenuUi.Theme`, whose families fall back to the game font only
@@ -1089,7 +1105,7 @@ Hover fill), `picker.cell`, `drawer.toggle`.
 
 | File | Owner | Content |
 |---|---|---|
-| `betteruix-vanilla.json` | `UixVanillaUiConfig` + `UixVanillaUiConfigJson` (Controls), loader `BetterUIX/Vanilla/VanillaUiConfig.cs` | Keys below, default true except `MainMenuBackgroundMotion` / `MainMenuBackgroundParticles` (false) and `MainMenuBackgroundFile` (string, `""`); yield-mode objects / lists `CompatModes`, `CompatIgnoreOwners`, `IncompatibleMods` |
+| `betteruix-vanilla.json` | `UixVanillaUiConfig` + `UixVanillaUiConfigJson` (Controls), loader `BetterUIX/Vanilla/VanillaUiConfig.cs` | Keys below, default true except `MainMenuBackgroundMotion` / `MainMenuBackgroundParticles` (false), `MainMenuBackgroundFile` (string, `""`), `UiFontWeight` (weight name, `"Regular"`) and `UiFontItalic` (false); yield-mode objects / lists `CompatModes`, `CompatIgnoreOwners`, `IncompatibleMods` |
 | `betteruix-theme.json` | `BetterUIX/ThemeConfig.cs` | `preset` + token overrides |
 | `betteruix-dialogsizes.json` | `BetterUIX/Vanilla/DialogSizeStore.cs` | Remembered window sizes |
 | `betteruix-mainmenu.json` | `UixMainMenuPrefs`, `UixGreetingDismissal`; store `MainMenuPrefsStore` | `dismissedGreetingHash`: SHA-256 of the greeting text the player closed (shown again when the text changes) |
@@ -1150,11 +1166,14 @@ checks stay as guards.
   `HideVanillaFocusOverlay`, `RestyleBlockInfoHud`, `RestyleTutorialHud`, `RestyleBossBarLabel`, `RestyleDevToolDialogs`,
   `RestyleTextButtons`, `RestyleSliders`, `RestyleDropDowns`, `RestyleToggleButtons`, `RestyleTextInputs`), `HudKeys`,
   `ModApiKeys`, `HotbarIncompatibleMods`, then `MainMenuBackgroundKeys` (`AnimatedMainMenuBackground`,
-  `MainMenuBackgroundMotion`, `MainMenuBackgroundParticles`), the string `MainMenuBackgroundFile`, then `CompatKeys`
-  (`CompatModes`, `CompatIgnoreOwners`, `IncompatibleMods`) (`UixVanillaUiConfigJson`).
+  `MainMenuBackgroundMotion`, `MainMenuBackgroundParticles`), the string `MainMenuBackgroundFile`, then `FontKeys`
+  (`UiFontWeight`: `"Thin"` / `"Light"` / `"Regular"` / `"Medium"` / `"Bold"` / `"ExtraBold"` / `"Black"`, `UiFontItalic`), then
+  `CompatKeys` (`CompatModes`, `CompatIgnoreOwners`, `IncompatibleMods`) (`UixVanillaUiConfigJson`).
 - When keys apply: like every key, the file is read when a host starts: the in-game host at client session start (a change applies
   on the next world join) and the main-menu host when it activates (once per game run: a change applies after a game restart).
-  There is no live re-read; `HideVanillaFocusOverlay` follows the same rule.
+  There is no live re-read; `HideVanillaFocusOverlay` follows the same rule. Exception: `UiFontWeight` / `UiFontItalic` are written
+  by the settings window (`VanillaUiConfig.SaveFontChoice`) and applied live, in game and on the main menu (`UiFontLive`,
+  `ThemeHost.SetFontChoice`; the choice is process-wide, so the menu and the next world share it).
 - **Feature toggles**: `RouteEscapeToPopups`, `ShowNutritionBar`, `MergeEnvironmentPanel`, `CustomizePlaystyleAsDialog` (needs `ReplaceMainMenuWorldEdit`),
   `ShowMovieCredits` (main-menu movie credits from `assets/betteruix/config/mainmenu-credits.json`, falling back to the game's
   credits in the same look; off = the plain list of the game's names; needs `ReplaceMainMenu`),
@@ -1437,7 +1456,7 @@ Design within these or fix the tool.
   tooltip), divider colour (`UixFeedbackStyles.Divider`), bounds re-placement (`UixBoundsPlacement`), chat / command text
   escaping (`UixVtml`), lang fallback templates (`UixLang.Template`).
 - Lang keys kebab-case in `en.json`; element/composer keys prefixed `betteruix-`.
-- Fonts: Alegreya Sans only; shader `uixshape` only.
+- Fonts: Alegreya Sans; weight selectable by the player (`UixUiFontWeights`, §6). Shader `uixshape` only.
 - A feature change touches together: pure logic + tests + sync rows + playground mirror + showcase demo + scribe.
 - Build only via `build.ps1`, tests only via `test.ps1`, deploy only via `deploy.ps1` when asked.
 

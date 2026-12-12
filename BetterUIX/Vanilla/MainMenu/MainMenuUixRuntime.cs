@@ -80,12 +80,13 @@ internal static class MainMenuUixRuntime
     {
         get
         {
+            // Fonts first: the theme host checks that Cairo resolves the UI font weight's families when it computes its theme.
+            EnsureFonts();
             UixTheme source = MainMenuHost.Theme;
             if (effectiveTheme is not null && ReferenceEquals(source, themeSource))
             {
                 return effectiveTheme;
             }
-            EnsureFonts();
             themeSource = source;
             effectiveTheme = WithResolvableFonts(source);
             version++;
@@ -252,8 +253,11 @@ internal static class MainMenuUixRuntime
         }
     }
 
-    /// <summary>Registers the bundled fonts once per activation (from the folder of BetterUIX.dll). Never throws.</summary>
-    private static void EnsureFonts()
+    /// <summary>
+    /// Registers the bundled fonts once per activation (from the folder of BetterUIX.dll). Never throws. Also called by
+    /// <see cref="MainMenuHost"/> before it loads the menu's theme host (its UI font weight check needs the fonts).
+    /// </summary>
+    internal static void EnsureFonts()
     {
         if (fontsTried)
         {

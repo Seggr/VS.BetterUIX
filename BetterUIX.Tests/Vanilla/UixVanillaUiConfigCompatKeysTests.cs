@@ -358,7 +358,8 @@ public class UixVanillaUiConfigCompatKeysTests
         List<string> names = root.Select(p => p.Key).ToList();
         int file = names.IndexOf(UixVanillaUiConfigJson.MainMenuBackgroundFileKey);
         Assert.True(file >= 0);
-        Assert.Equal(new[] { ModesKey, OwnersKey, IncompatibleKey }, names.Skip(file + 1));
+        // The UI font keys (UiFontWeight, UiFontItalic) sit between MainMenuBackgroundFile and the compat keys, which stay last.
+        Assert.Equal(UixVanillaUiConfigJson.FontKeys.Concat(new[] { ModesKey, OwnersKey, IncompatibleKey }), names.Skip(file + 1));
     }
 
     [Fact]

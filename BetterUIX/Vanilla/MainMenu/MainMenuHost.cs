@@ -187,6 +187,8 @@ internal static class MainMenuHost
         try
         {
             ReleaseMenuTheme();
+            // The UI font weight check (does Cairo resolve the chosen cut?) runs when the host computes its theme: fonts first.
+            MainMenuUixRuntime.EnsureFonts();
             menuThemeHost = ThemeHost.Load(Logger, writesGuiStyle: false);
             theme = menuThemeHost.Theme;
         }
@@ -243,7 +245,9 @@ internal static class MainMenuHost
                 return;
             }
 
-            // The theme early (before any menu piece resolves a class): the main menu's ThemeHost unless an in-game one is current.
+            // The theme early (before any menu piece resolves a class): the main menu's ThemeHost unless an in-game one is current. The
+            // UI font choice comes from the same file (the settings window keeps it current afterwards).
+            ThemeHost.RememberFontChoice(config.UiFontWeight, config.UiFontItalic);
             menuThemeFailed = false;
             if (ThemeHost.Current is null || ReferenceEquals(ThemeHost.Current, menuThemeHost))
             {
