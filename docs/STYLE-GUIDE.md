@@ -656,6 +656,14 @@ bytes, cache keys, numeric fields, percentages). Remaining:
   Known deviation (App. A D10): ~40 in-game raw `RuntimeEnv.GUIScale` reads that only multiply (no division) still
   bypass `SafeScale` (follow-up). `UixSettingsWindow.cs:201` keeps its own guard on purpose: its fallback is the current
   scale, not 1.
+- **cairo-sharp blur is unchecked native code.** `ImageSurface.BlurPartial(range, edge, x1, y1, x2, y2)`: the last four
+  arguments are corners (x1, y1, x2, y2), **not** a width and height, and cairo-sharp (VS 1.22.7, `SurfaceTransformBlur` ->
+  `GaussianBlur`) never clamps them: it indexes the raw pixel pointer `row * width + column`, so x2 > surface width or
+  y2 > surface height writes past the native buffer (heap corruption, crash to desktop with no log). Each box pass also writes
+  `2r + 1` pixels per row/column even when the rectangle is smaller, so a rectangle narrower or shorter than the kernel
+  overruns too - vanilla's own `GuiElementDialogBackground` call does this on a tiny dialog (62x33: two rows below the title
+  bar). `BlurFull` clamps its range to `min(w, h) / 2 - 1.5` only. Every blur call goes through
+  `UixBlurRect.TryClamp` / `CanBlurFull` (`BetterUIX.Controls/Rendering/UixBlurRect.cs`) and skips the blur when they say no.
 
 ### 9.2 Rules (MUST)
 

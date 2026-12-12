@@ -141,15 +141,21 @@ internal static class LegacyDialogBackgroundPatch
                 __0.SetSourceRGBA(paint.ShadowColor.R, paint.ShadowColor.G, paint.ShadowColor.B, paint.ShadowColor.A);
                 __0.LineWidth = UixPixel.Line(paint.ShadowWidth, scale); // unscaled shade width, rounded per scale (R3)
                 __0.Stroke();
-                // Vanilla's blur of the shade (same radius and region).
+                // Vanilla's blur of the shade (same radius and region). BlurPartial's last four arguments are corners (x1, y1, x2,
+                // y2) that cairo-sharp never clamps: x2 = w is one column wider than the (int)OuterWidth surface for a width
+                // fraction >= .5, which wrote one int past the native pixel buffer (heap corruption, crash to desktop). UixBlurRect
+                // clamps to the surface and skips a rect smaller than the kernel (tiny dialogs overrun even in vanilla's call).
                 double blur = GuiElement.scaled(9.0);
                 if (__instance.FullBlur)
                 {
-                    __1.BlurFull(blur);
+                    if (UixBlurRect.CanBlurFull(__1.Width, __1.Height, blur))
+                    {
+                        __1.BlurFull(blur);
+                    }
                 }
-                else
+                else if (UixBlurRect.TryClamp(__1.Width, __1.Height, blur, (int)x, (int)y, (int)w, (int)b.OuterHeight, out UixBlurRect rect))
                 {
-                    __1.BlurPartial(blur, (int)(2.0 * blur + 1.0), (int)x, (int)y, (int)w, (int)b.OuterHeight);
+                    __1.BlurPartial(blur, (int)(2.0 * blur + 1.0), rect.X1, rect.Y1, rect.X2, rect.Y2);
                 }
             }
             LegacyRestyle.FillVisual(__0, paint.Surface, x, y, w, h, scale);
