@@ -239,17 +239,21 @@
 <p style="margin: 8px 0;"><strong>See what happened:</strong> type <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">.uixcompat</code> in chat for one line per feature - <em>applied</em>, <em>yielded to &lt;mod&gt;</em> with the reason, <em>no-op</em> (on, but nothing to patch) or <em>disabled</em>. The same report goes to the client log at every world join.</p>
 <p style="margin: 8px 0;"><strong>Change it</strong> with three keys at the end of <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere;">ModConfig/betteruix-vanilla.json</code>:</p>
 <ul>
-<li style="margin: 6px 0;"><code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">CompatModes</code> - per feature: <strong>Auto</strong> (the default: apply, but yield), <strong>Force</strong> (always apply, whatever else patches it) or <strong>Off</strong> (never apply). A mode set on a switch covers the windows under it; a switch set to false is always Off.</li>
+<li style="margin: 6px 0;"><code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">CompatModes</code> - per feature: <strong>Auto</strong> (the default: apply, but yield), <strong>Force</strong> (always apply, whatever else patches it) or <strong>Off</strong> (never apply). Its keys are feature ids; a CompatModes entry named after a shared switch (for example ReplaceSelectorDialogs) covers the windows under it. A switch set to false is always Off.</li>
 <li style="margin: 6px 0;"><code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">CompatIgnoreOwners</code> - Harmony ids whose patches never make BetterUIX yield, for a mod you know gets along.</li>
 <li style="margin: 6px 0;"><code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">IncompatibleMods</code> - per feature, the mod ids that make it yield while enabled (the known overlaps above are the default; Force ignores them). The hotbar's list is <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">HotbarIncompatibleMods</code>.</li>
 </ul>
+<p style="margin: 8px 0;"><strong>Modes go inside CompatModes, never on a switch.</strong> The switches only take true or false; any other value is an error in the client log and the switch keeps its default. To force the inventory, write:</p>
+<pre style="background: #f4efe4; border: 1px solid #e3d7bd; border-radius: 6px; padding: 10px 12px; overflow: auto; line-height: 1.45;">"ReplaceInventoryDialog": true,
+"CompatModes": { "ReplaceInventoryDialog": "Force" }</pre>
+<p style="margin: 8px 0;">Not <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere;">"ReplaceInventoryDialog": "Force"</code> - that is an error and changes nothing.</p>
 <div class="spoiler" style="margin: 12px 0; padding: 0 14px; border: 1px solid #d7cfbf; border-radius: 8px;">
 <div class="spoiler-toggle" style="padding: 8px 0; font-weight: bold;">Example</div>
 <div class="spoiler-text" style="line-height: 1.6;">
 <pre style="background: #f4efe4; border: 1px solid #e3d7bd; border-radius: 6px; padding: 10px 12px; overflow: auto; line-height: 1.45;">"CompatModes": { "ReplaceChatDialog": "Force", "ReplaceHandbookDialog": "Off" },
 "CompatIgnoreOwners": [ "some.other.mod" ],
 "IncompatibleMods": { "ReplaceNpcDialogue": [ "betterdialogue" ] }</pre>
-<p>Feature ids are the switch names, plus one per window under the shared switches (for example ReplaceTraderDialog and ReplaceCreateAuctionDialog under ReplaceTraderDialogs); <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">.uixcompat</code> lists every id. GuiStyleBridge is the theme-colour feature above.</p>
+<p>Feature ids are the switch names, plus one per window under the shared switches (for example ReplaceTraderDialog and ReplaceCreateAuctionDialog under ReplaceTraderDialogs); <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">.uixcompat</code> lists every id. They are keys inside CompatModes and IncompatibleMods, never values on a switch. GuiStyleBridge is the theme-colour feature above.</p>
 </div>
 </div>
 </div>
@@ -290,7 +294,7 @@
 <p style="margin: 0 0 6px; font-size: 0.85em;"><a href="#uix-overview">&larr; Back to overview</a></p>
 <ul>
 <li style="margin: 6px 0;"><strong>The main menu is still vanilla after launch.</strong> Start through BetterMods' shortcut, or load a world once and go back. Check that BetterMods is enabled and its AllowEarlyLoad is not false, and that ReplaceMainMenu is on.</li>
-<li style="margin: 6px 0;"><strong>One window looks vanilla.</strong> Run <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">.uixcompat</code>: it probably yielded to another mod, or its switch is off. If you are sure the two mods get along, set that feature to Force.</li>
+<li style="margin: 6px 0;"><strong>One window looks vanilla.</strong> Run <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">.uixcompat</code>: it probably yielded to another mod, or its switch is off. If you are sure the two mods get along, force that feature inside CompatModes, keyed by the id <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">.uixcompat</code> shows, and leave its switch true: <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere;">"CompatModes": { "ReplaceInventoryDialog": "Force" }</code>.</li>
 <li style="margin: 6px 0;"><strong>I changed betteruix-vanilla.json and nothing happened.</strong> In-game keys apply at the next world join, main menu keys after a restart.</li>
 <li style="margin: 6px 0;"><strong>Another mod's window looks only partly themed.</strong> Its vanilla parts (scrollbars, buttons, inputs, backgrounds...) get the global restyle; whatever the mod draws itself stays as the mod made it. Mods' own versions of vanilla windows stay vanilla.</li>
 <li style="margin: 6px 0;"><strong>My hotbar mod and BetterUIX disagree.</strong> Add its mod id to HotbarIncompatibleMods, or set ReplaceHotbar to false.</li>

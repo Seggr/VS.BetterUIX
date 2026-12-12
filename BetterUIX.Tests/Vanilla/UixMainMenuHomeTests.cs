@@ -462,7 +462,7 @@ public class UixVanillaUiConfigMainMenuContinuityKeysTests
 
     [Theory]
     [MemberData(nameof(KeyNames))]
-    public void Parse_InvalidValue_DefaultOnWithOneWarning_NoRewrite(string key)
+    public void Parse_InvalidValue_DefaultOnWithOneError_NoRewrite(string key)
     {
         string text = UixVanillaUiConfigJson.Serialize(With(UixVanillaUiConfig.Default, key, false))
             .Replace($"\"{key}\": false", $"\"{key}\": \"home\"");
@@ -471,7 +471,8 @@ public class UixVanillaUiConfigMainMenuContinuityKeysTests
         Assert.True(Get(r.Config, key));
         Assert.Equal(UixVanillaUiConfig.Default, r.Config);
         Assert.False(r.NeedsRewrite);
-        Assert.Contains(key, Assert.Single(r.Warnings));
+        Assert.Contains(key, Assert.Single(r.Errors));
+        Assert.Empty(r.Warnings);
     }
 
     [Theory]

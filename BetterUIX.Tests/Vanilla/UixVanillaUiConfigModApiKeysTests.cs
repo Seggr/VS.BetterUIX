@@ -144,12 +144,13 @@ public class UixVanillaUiConfigModApiKeysTests
     [InlineData("null")]
     [InlineData("\"nope\"")]
     [InlineData("{}")]
-    public void Parse_InvalidValue_WarnsAndDefaultsOn(string raw)
+    public void Parse_InvalidValue_ErrorAndDefaultsOn(string raw)
     {
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson(raw));
         Assert.True(r.Config.AllowModToasts);
         Assert.False(r.MissingModApiKeys); // present but invalid is not missing
-        Assert.Contains("AllowModToasts", Assert.Single(r.Warnings));
+        Assert.Contains("AllowModToasts", Assert.Single(r.Errors));
+        Assert.Empty(r.Warnings);
     }
 
     [Fact]

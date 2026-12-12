@@ -370,14 +370,15 @@ public class UixVanillaUiConfigModDownloadsKeyTests
     }
 
     [Fact]
-    public void Parse_InvalidValue_DefaultOnWithOneWarning()
+    public void Parse_InvalidValue_DefaultOnWithOneError()
     {
         string text = UixVanillaUiConfigJson.Serialize(UixVanillaUiConfig.Default)
             .Replace($"\"{Key}\": true", $"\"{Key}\": \"download\"");
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(text);
         Assert.True(r.Config.ReplaceMainMenuModDownloads);
         Assert.False(r.NeedsRewrite);
-        Assert.Contains(Key, Assert.Single(r.Warnings));
+        Assert.Contains(Key, Assert.Single(r.Errors));
+        Assert.Empty(r.Warnings);
     }
 
     [Fact]

@@ -303,7 +303,7 @@ public class UixVanillaUiConfigMainMenuConfirmKeyTests
     }
 
     [Fact]
-    public void Parse_InvalidValue_DefaultOnWithOneWarning_NoRewrite()
+    public void Parse_InvalidValue_DefaultOnWithOneError_NoRewrite()
     {
         string text = UixVanillaUiConfigJson.Serialize(UixVanillaUiConfig.Default with { ReplaceMainMenuConfirm = false })
             .Replace("\"ReplaceMainMenuConfirm\": false", "\"ReplaceMainMenuConfirm\": \"ask\"");
@@ -311,7 +311,8 @@ public class UixVanillaUiConfigMainMenuConfirmKeyTests
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(text);
         Assert.Equal(UixVanillaUiConfig.Default, r.Config);
         Assert.False(r.NeedsRewrite);
-        Assert.Contains("ReplaceMainMenuConfirm", Assert.Single(r.Warnings));
+        Assert.Contains("ReplaceMainMenuConfirm", Assert.Single(r.Errors));
+        Assert.Empty(r.Warnings);
     }
 
     [Fact]

@@ -245,7 +245,7 @@ public class UixVanillaUiConfigMainMenuBackgroundKeysTests
     [InlineData("AnimatedMainMenuBackground", true)]
     [InlineData("MainMenuBackgroundMotion", false)]
     [InlineData("MainMenuBackgroundParticles", false)]
-    public void Parse_InvalidSwitch_WarnsAndUsesDefault_NotMissing(string key, bool defaultValue)
+    public void Parse_InvalidSwitch_ErrorAndUsesDefault_NotMissing(string key, bool defaultValue)
     {
         foreach (string raw in new[] { "0", "null", "\"nope\"", "{}" })
         {
@@ -254,7 +254,8 @@ public class UixVanillaUiConfigMainMenuBackgroundKeysTests
             Assert.Equal(defaultValue, key == Animated ? r.Config.AnimatedMainMenuBackground
                 : key == Motion ? r.Config.MainMenuBackgroundMotion : r.Config.MainMenuBackgroundParticles);
             AssertOnlyBackgroundFlag(r, false);
-            Assert.Contains(key, Assert.Single(r.Warnings));
+            Assert.Contains(key, Assert.Single(r.Errors));
+            Assert.Empty(r.Warnings);
         }
     }
 

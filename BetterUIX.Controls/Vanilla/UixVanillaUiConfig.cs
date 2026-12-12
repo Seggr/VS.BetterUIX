@@ -832,9 +832,18 @@ public sealed record UixVanillaUiConfig
 /// for the user to fix) and for a complete one. The optional <see cref="UixVanillaUiConfigJson.HotbarIncompatibleModsKey"/>
 /// does not count as missing.
 /// </param>
-/// <param name="Warnings">Non-fatal problems: malformed JSON, invalid values, unknown or duplicate keys.</param>
+/// <param name="Warnings">
+/// Non-fatal problems: malformed JSON, invalid non-switch values, quoted "true" / "false" switches, unknown or duplicate keys.
+/// Invalid switch values are in <see cref="Errors"/> instead.
+/// </param>
 public sealed record UixVanillaUiConfigResult(UixVanillaUiConfig Config, bool NeedsRewrite, IReadOnlyList<string> Warnings)
 {
+    /// <summary>
+    /// Errors: a switch key holding anything but true / false (<see cref="UixCompatHints.SwitchValueError"/>). The key still falls
+    /// back to its default (parsing never fails); the host logs these at error level. Empty when there are none.
+    /// </summary>
+    public IReadOnlyList<string> Errors { get; init; } = Array.Empty<string>();
+
     /// <summary>
     /// True when the file parsed but lacks some <see cref="UixVanillaUiConfigJson.RestyleKeys"/> (written before the global
     /// restyle existed). Kept apart from <see cref="NeedsRewrite"/> (which covers the replacement switches only); the host
@@ -877,8 +886,9 @@ public sealed record UixVanillaUiConfigResult(UixVanillaUiConfig Config, bool Ne
 /// <summary>
 /// Reads and writes <see cref="UixVanillaUiConfig"/>. Lenient: comments and trailing commas are allowed, key names
 /// are matched case-insensitively (a key given more than once keeps its first value, with a warning),
-/// <c>"true"</c> / <c>"false"</c> strings are accepted (with a warning), and any other invalid value keeps that
-/// setting's default (with a warning). It never throws for bad input.
+/// <c>"true"</c> / <c>"false"</c> strings are accepted (with a warning), any other value on a switch key keeps its default (with an
+/// error, <see cref="UixVanillaUiConfigResult.Errors"/>) and any other invalid value keeps that setting's default (with a warning).
+/// It never throws for bad input.
 /// </summary>
 public static class UixVanillaUiConfigJson
 {
@@ -1093,6 +1103,7 @@ public static class UixVanillaUiConfigJson
             }
 
             UixVanillaUiConfig defaults = UixVanillaUiConfig.Default;
+            var errors = new List<string>();
             bool missing = false;
             bool missingRestyle = false;
             bool missingHud = false;
@@ -1142,7 +1153,8 @@ public static class UixVanillaUiConfigJson
                     }
                     return value;
                 }
-                warnings.Add($"\"{key}\" must be true or false; using the default ({(fallback ? "true" : "false")}).");
+                errors.Add(UixCompatHints.SwitchValueError(key,
+                    node.ValueKind == JsonValueKind.String ? node.GetString() : null, node.GetRawText(), fallback));
                 return fallback;
             }
 
@@ -1520,6 +1532,7 @@ public static class UixVanillaUiConfigJson
                 }
             }
             return new UixVanillaUiConfigResult(config, missing, warnings) {
+                Errors = errors,
                 MissingRestyleKeys = missingRestyle,
                 MissingHudKeys = missingHud,
                 MissingModApiKeys = missingModApi,

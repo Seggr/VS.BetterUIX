@@ -89,8 +89,8 @@ internal sealed class VanillaCompat
         if (start.Outcome == UixCompatOutcome.Yielded)
         {
             feature.Fixed = start;
-            logger.Notification("[BetterUIX] Compat: {0} (not patched; set \"{1}\" to \"Force\" in {2}, or edit {3}, to apply it anyway).",
-                start.Line(id), UixVanillaUiConfigJson.CompatModesKey, VanillaUiConfig.FileName, UixVanillaUiConfigJson.IncompatibleModsKey);
+            logger.Notification("[BetterUIX] Compat: {0} (not patched; {1}, or remove the mod from \"{2}\").",
+                start.Line(id), UixCompatHints.YieldHint(id, VanillaUiConfig.FileName), UixVanillaUiConfigJson.IncompatibleModsKey);
             return false;
         }
         feature.Fixed = null;
@@ -218,7 +218,15 @@ internal sealed class VanillaCompat
         feature.Decision = decision;
         if (previous is null ? decision.KeepsVanilla : !Equals(previous, decision))
         {
-            logger.Notification("[BetterUIX] Compat: {0}", decision.Line(feature.Id));
+            if (decision.Outcome == UixCompatOutcome.Yielded)
+            {
+                logger.Notification("[BetterUIX] Compat: {0} ({1}).", decision.Line(feature.Id),
+                    UixCompatHints.YieldHint(feature.Id, VanillaUiConfig.FileName));
+            }
+            else
+            {
+                logger.Notification("[BetterUIX] Compat: {0}", decision.Line(feature.Id));
+            }
         }
         return decision;
     }

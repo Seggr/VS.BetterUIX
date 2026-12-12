@@ -68,11 +68,12 @@ public class UixVanillaUiConfigNewKeysTests
     }
 
     [Fact]
-    public void Parse_InvalidValue_DefaultWithWarning()
+    public void Parse_InvalidValue_DefaultWithError()
     {
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse("""{ "ReplaceSettingsWindow": 3 }""");
         Assert.True(r.Config.ReplaceSettingsWindow);
-        Assert.Contains(r.Warnings, w => w.Contains("ReplaceSettingsWindow"));
+        Assert.Equal("\"ReplaceSettingsWindow\" must be true or false (got 3); using the default (true).", Assert.Single(r.Errors));
+        Assert.Empty(r.Warnings);
     }
 
     [Fact]

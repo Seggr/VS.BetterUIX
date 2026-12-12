@@ -176,13 +176,14 @@ public class UixVanillaUiConfigMainMenuRound2KeysTests
 
     [Theory]
     [MemberData(nameof(KeyNames))]
-    public void Parse_InvalidValue_DefaultOnWithOneWarning(string key)
+    public void Parse_InvalidValue_DefaultOnWithOneError(string key)
     {
         string text = UixVanillaUiConfigJson.Serialize(UixVanillaUiConfig.Default).Replace($"\"{key}\": true", $"\"{key}\": 1");
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(text);
         Assert.True(Get(r.Config, key));
         Assert.False(r.NeedsRewrite);
-        Assert.Contains(key, Assert.Single(r.Warnings));
+        Assert.Equal($"\"{key}\" must be true or false (got 1); using the default (true).", Assert.Single(r.Errors));
+        Assert.Empty(r.Warnings);
     }
 
     [Theory]
