@@ -57,6 +57,9 @@ internal sealed class VanillaCompat
         public UixCompatDecision? Fixed;
 
         public readonly List<CompatTarget> Targets = new();
+
+        /// <summary>Extra foreign hooks that are not Harmony patches (event handlers), asked on every evaluation.</summary>
+        public readonly List<Func<IEnumerable<UixForeignPatch>>> HookSources = new();
         public bool Attempted;
         public bool Patched;
         public string? NoOpReason;
@@ -108,6 +111,19 @@ internal sealed class VanillaCompat
                 feature.Targets.Add(new CompatTarget(method, role));
             }
         }
+        feature.Decision = null;
+    }
+
+    /// <summary>
+    /// Adds a source of foreign hooks that are not Harmony patches (e.g. other mods' handlers on a vanilla event that works on the
+    /// composer the feature replaces, <see cref="UixEventSubscribers.ForeignHandlers"/>); it is asked on every evaluation, like the
+    /// targets' patch tables, and its entries go through the same <see cref="UixCompatClassifier.Decide"/> (mode, ignored owners).
+    /// </summary>
+    public void AddHookSource(string id, Func<IEnumerable<UixForeignPatch>> source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        Feature feature = GetOrAdd(id);
+        feature.HookSources.Add(source);
         feature.Decision = null;
     }
 
@@ -241,6 +257,10 @@ internal sealed class VanillaCompat
             // Inner prefixes / postfixes rewrite calls inside the body: treated like a transpiler.
             Collect(foreign, info.InnerPrefixes, UixPatchKind.Transpiler, target.Role, name);
             Collect(foreign, info.InnerPostfixes, UixPatchKind.Transpiler, target.Role, name);
+        }
+        foreach (Func<IEnumerable<UixForeignPatch>> source in feature.HookSources)
+        {
+            foreign.AddRange(source());
         }
         return foreign;
     }

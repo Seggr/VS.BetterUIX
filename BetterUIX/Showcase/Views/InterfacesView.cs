@@ -346,7 +346,7 @@ public sealed partial class InterfacesView : IShowcaseView
         composer.AddInteractiveElement(new ShowcaseWindowPreview(context.Capi, ElementBounds.Fixed(x, y, d.Width, d.Height), null, d.Width, d.Height,
             Array.Empty<PreviewPart>(), context.ReportClick));
         float lineHeight = (float)UixLabel.LineHeight(UixTextSize.Sm, null, theme);
-        float textOffset = MathF.Max(0f, MathF.Floor((UixCharacterStatsDrawerLayout.RowHeight - lineHeight) / 2f));
+        float textOffset = UixCharacterStatsDrawerLayout.LabelTextOffset(UixCharacterStatsDrawerLayout.RowHeight, lineHeight);
         double cx = x + d.Viewport.X;
         double cy = y + d.Viewport.Y;
         var bars = new List<(UixStatbar Bar, float Value)>();
@@ -355,12 +355,11 @@ public sealed partial class InterfacesView : IShowcaseView
             (UixStatsDrawerRowKind kind, string langKey, string fallback, string value) = DrawerRows[i];
             UixStatsDrawerRow r = d.Rows[i];
             string label = L(langKey, fallback);
-            float labelY = kind == UixStatsDrawerRowKind.Header
-                ? r.Label.Y + MathF.Max(0f, r.Label.Height - UixCharacterStatsDrawerLayout.RowHeight) + textOffset
-                : r.Label.Y + textOffset;
-            composer.AddUixLabel(label, ElementBounds.Fixed(cx + r.Label.X, cy + labelY, r.Label.Width, 0), UixTextSize.Sm,
+            // The drawer's labels: vanilla static texts (UixStaticText) in one-row label boxes.
+            UixRect box = UixCharacterStatsDrawerLayout.LabelBox(r);
+            composer.AddUixStaticText(label, ElementBounds.Fixed(cx + box.X, cy + box.Y, box.Width, box.Height), UixTextSize.Sm,
                 kind == UixStatsDrawerRowKind.Header ? theme.Typography.ButtonWeight : null,
-                kind == UixStatsDrawerRowKind.Header ? UixLabelTone.Default : UixLabelTone.Muted);
+                kind == UixStatsDrawerRowKind.Bar || kind == UixStatsDrawerRowKind.Value ? UixFormStyles.LabelMutedClass : UixFormStyles.LabelClass);
             if (kind == UixStatsDrawerRowKind.Bar)
             {
                 var bar = new UixStatbar(context.Capi, ElementBounds.Fixed(cx + r.Value.X, cy + r.Value.Y, r.Value.Width, r.Value.Height), GuiStyle.FoodBarColor);

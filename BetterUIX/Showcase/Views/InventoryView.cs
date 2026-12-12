@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using BetterUIX.Compat;
 using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Theme;
@@ -163,7 +164,7 @@ public sealed class InventoryView : IShowcaseView
         foreach ((string key, bool? on, string[] patches) in Switches(config))
         {
             t.Label(composer, key, 0, y, keyWidth);
-            y = t.Label(composer, Describe(on, patches, host), keyWidth + ColumnGap, y, width - keyWidth - ColumnGap);
+            y = t.Label(composer, Describe(key, on, patches, host), keyWidth + ColumnGap, y, width - keyWidth - ColumnGap);
         }
     }
 
@@ -228,9 +229,16 @@ public sealed class InventoryView : IShowcaseView
         (UixVanillaUiConfigJson.RestyleTextInputsKey, c?.RestyleTextInputs, new[] { LegacyTextInputPatch.Name }),
         (UixVanillaUiConfigJson.ReplaceIngameErrorKey, c?.ReplaceIngameError, new[] { IngameErrorPatch.Name }),
         (UixVanillaUiConfigJson.ReplaceIngameDiscoveryKey, c?.ReplaceIngameDiscovery, new[] { IngameDiscoveryPatch.Name }),
+        (UixVanillaUiConfigJson.FixGourmandSummaryAlignmentKey, c?.FixGourmandSummaryAlignment, new[] { GourmandSummaryAlignmentPatch.Name }),
     };
 
-    private static string Describe(bool? on, string[] patches, VanillaUiHost? host)
+    /// <summary>Switches that only patch while another mod is loaded (workarounds for that mod's bugs): key to (mod id, mod name).</summary>
+    private static readonly Dictionary<string, (string ModId, string ModName)> RequiredMods = new(StringComparer.Ordinal)
+    {
+        [UixVanillaUiConfigJson.FixGourmandSummaryAlignmentKey] = (GourmandSummaryAlignmentPatch.GourmandModId, "Gourmand"),
+    };
+
+    private static string Describe(string key, bool? on, string[] patches, VanillaUiHost? host)
     {
         if (on is null || host is null)
         {
@@ -239,6 +247,10 @@ public sealed class InventoryView : IShowcaseView
         if (on == false)
         {
             return "false (vanilla UI)";
+        }
+        if (RequiredMods.TryGetValue(key, out (string ModId, string ModName) required) && !ModCompat.IsActive(required.ModId))
+        {
+            return $"not applied ({required.ModName} not loaded)";
         }
         int applied = patches.Count(p => host.AppliedPatches.Contains(p));
         return applied == patches.Length ? "true (patched)"

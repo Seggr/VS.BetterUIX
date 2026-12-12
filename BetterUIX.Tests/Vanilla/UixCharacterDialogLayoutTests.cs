@@ -32,6 +32,7 @@ public class UixCharacterDialogLayoutTests
         Assert.Equal(102f, UixCharacterDialogLayout.ArmorRowStep);
         Assert.Equal(385f, UixCharacterDialogLayout.ModTabContentWidth);
         Assert.Equal(25f, UixCharacterDialogLayout.VanillaTabContentTop);
+        Assert.Equal(3f, UixCharacterDialogLayout.VanillaTabBleed);
         Assert.Equal(28f, UixCharacterDialogLayout.TabHeight);
         Assert.Equal(29f, UixCharacterDialogLayout.TabStripHeight);
         Assert.Equal(4f, UixCharacterDialogLayout.TabsContentGap);
@@ -82,18 +83,19 @@ public class UixCharacterDialogLayoutTests
     {
         UixCharacterDialogGeometry g = UixCharacterDialogLayout.Compute(UixCharacterDialogLayout.TabStripHeight, true);
 
-        Near(405f, g.Width);
+        // Content 385 + 2 x bleed 3 = 391 wide (6 wider than before the bleed inset); block x = 10 + floor((391 - 364) / 2) = 23.
+        Near(411f, g.Width);
         Near(378f, g.Height);
         Assert.True(g.ShowArmorSlots);
-        NearRect(new UixRect(10, 32, 385, 29), g.Tabs);
-        NearRect(new UixRect(10, 65, 385, 303), g.Content);
-        NearRect(new UixRect(10, 40, 385, 328), g.ModTabArea);
-        NearRect(new UixRect(20, 65, 51, 51), g.ArmorHead);
-        NearRect(new UixRect(20, 167, 51, 51), g.ArmorBody);
-        NearRect(new UixRect(20, 269, 51, 51), g.ArmorLegs);
-        NearRect(new UixRect(78, 65, 51, 306), g.LeftSlots);
-        NearRect(new UixRect(136, 65, 190, 303), g.Inset);
-        NearRect(new UixRect(336, 65, 51, 306), g.RightSlots);
+        NearRect(new UixRect(10, 32, 391, 29), g.Tabs);
+        NearRect(new UixRect(10, 65, 391, 303), g.Content);
+        NearRect(new UixRect(13, 40, 385, 325), g.ModTabArea);
+        NearRect(new UixRect(23, 65, 51, 51), g.ArmorHead);
+        NearRect(new UixRect(23, 167, 51, 51), g.ArmorBody);
+        NearRect(new UixRect(23, 269, 51, 51), g.ArmorLegs);
+        NearRect(new UixRect(81, 65, 51, 306), g.LeftSlots);
+        NearRect(new UixRect(139, 65, 190, 303), g.Inset);
+        NearRect(new UixRect(339, 65, 51, 306), g.RightSlots);
     }
 
     [Fact]
@@ -105,12 +107,14 @@ public class UixCharacterDialogLayoutTests
         Assert.Equal(default, g.ArmorHead);
         Assert.Equal(default, g.ArmorBody);
         Assert.Equal(default, g.ArmorLegs);
-        Near(405f, g.Width);
+        Near(411f, g.Width);
         Near(378f, g.Height);
-        // x = 10 + floor((385 - 306) / 2) = 49
-        NearRect(new UixRect(49, 65, 51, 306), g.LeftSlots);
-        NearRect(new UixRect(107, 65, 190, 303), g.Inset);
-        NearRect(new UixRect(307, 65, 51, 306), g.RightSlots);
+        NearRect(new UixRect(10, 65, 391, 303), g.Content);
+        NearRect(new UixRect(13, 40, 385, 325), g.ModTabArea);
+        // x = 10 + floor((391 - 306) / 2) = 52
+        NearRect(new UixRect(52, 65, 51, 306), g.LeftSlots);
+        NearRect(new UixRect(110, 65, 190, 303), g.Inset);
+        NearRect(new UixRect(310, 65, 51, 306), g.RightSlots);
     }
 
     [Theory]
@@ -144,12 +148,17 @@ public class UixCharacterDialogLayoutTests
         UixCharacterDialogGeometry g = UixCharacterDialogLayout.Compute(tabsHeight, armor);
         var window = new UixRect(pad, pad, g.Width - 2f * pad, g.Height - 2f * pad);
 
-        // Tabs above the content, mod area ends with the content and starts 25 above it.
+        // Tabs above the content; mod area starts 25 above the content, inset by the bleed on the left, right and bottom.
+        const float bleed = UixCharacterDialogLayout.VanillaTabBleed;
         Assert.True(g.Tabs.Bottom <= g.Content.Y);
+        Assert.Equal(UixCharacterDialogLayout.ModTabArea(g.Content), g.ModTabArea);
         Near(g.Content.Y - UixCharacterDialogLayout.VanillaTabContentTop, g.ModTabArea.Y);
-        Near(g.Content.Bottom, g.ModTabArea.Bottom);
-        Near(g.Content.Width, g.ModTabArea.Width);
-        Assert.True(g.Content.Width >= UixCharacterDialogLayout.ModTabContentWidth);
+        Near(g.Content.X + bleed, g.ModTabArea.X);
+        Near(g.Content.Right - bleed, g.ModTabArea.Right);
+        Near(g.Content.Bottom - bleed, g.ModTabArea.Bottom);
+        Near(g.Content.Width - 2f * bleed, g.ModTabArea.Width);
+        Assert.True(g.ModTabArea.Width >= UixCharacterDialogLayout.ModTabContentWidth);
+        Assert.True(g.Content.Width >= UixCharacterDialogLayout.ModTabContentWidth + 2f * bleed);
         Assert.True(window.Contains(g.Content));
         Assert.True(window.Contains(g.Tabs));
 
@@ -180,6 +189,110 @@ public class UixCharacterDialogLayoutTests
             Near(UixCharacterDialogLayout.ArmorRowStep, g.ArmorBody.Y - g.ArmorHead.Y);
             Near(UixCharacterDialogLayout.ArmorRowStep, g.ArmorLegs.Y - g.ArmorBody.Y);
         }
+    }
+
+    // ---------- Mod tab area (vanilla bleed) ----------
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Compute_ContentWidth391_ModTabAreaWidth385(bool armor)
+    {
+        UixCharacterDialogGeometry g = UixCharacterDialogLayout.Compute(UixCharacterDialogLayout.TabStripHeight, armor);
+        Near(391f, g.Content.Width);
+        Near(391f, g.Tabs.Width);
+        Near(385f, g.ModTabArea.Width);
+        Assert.True(g.ModTabArea.Width >= UixCharacterDialogLayout.ModTabContentWidth);
+        Near(UixCharacterDialogLayout.ModTabContentWidth + 2f * UixCharacterDialogLayout.VanillaTabBleed, g.Content.Width);
+    }
+
+    [Fact]
+    public void Compute_WithArmor_ModTabArea_13_40_385_325()
+    {
+        UixCharacterDialogGeometry g = UixCharacterDialogLayout.Compute(UixCharacterDialogLayout.TabStripHeight, true);
+        NearRect(new UixRect(13, 40, 385, 325), g.ModTabArea);
+    }
+
+    /// <summary>
+    /// Gourmand's clip in its mod tab: x from -3 to fixedWidth + 3, y from 28 (3 below vanilla's content top 25) to fixedHeight + 3,
+    /// relative to the area it is handed (fixedWidth / fixedHeight = the area's size). That bleed must land inside the content.
+    /// </summary>
+    [Theory]
+    [InlineData(29f, true)]
+    [InlineData(29f, false)]
+    [InlineData(0f, true)]
+    [InlineData(41f, false)]
+    [InlineData(120.5f, true)]
+    public void Compute_GourmandStyleClip_StaysInsideContent(float tabsHeight, bool armor)
+    {
+        UixCharacterDialogGeometry g = UixCharacterDialogLayout.Compute(tabsHeight, armor);
+        UixRect area = g.ModTabArea;
+        const float bleed = 3f;
+        const float clipTop = 28f;
+        float fixedWidth = area.Width, fixedHeight = area.Height;
+        var clip = new UixRect(area.X - bleed, area.Y + clipTop, fixedWidth + 2f * bleed, fixedHeight + bleed - clipTop);
+
+        Near(g.Content.Y - UixCharacterDialogLayout.VanillaTabContentTop, area.Y);
+        Assert.True(g.Content.Contains(clip), $"clip {clip} not inside content {g.Content}");
+        // The bleed reaches the content's left, right and bottom edge exactly (nothing outside).
+        Near(g.Content.X, clip.X);
+        Near(g.Content.Right, clip.Right);
+        Near(g.Content.Bottom, clip.Bottom);
+    }
+
+    [Theory]
+    [InlineData(10f, 65f, 391f, 303f)]
+    [InlineData(0f, 0f, 100f, 50f)]
+    [InlineData(-20f, 7.5f, 6.5f, 1f)]
+    [InlineData(12.25f, 30f, 600f, 400f)]
+    public void ModTabArea_InsetByBleed_Top25AboveContent(float x, float y, float w, float h)
+    {
+        var content = new UixRect(x, y, w, h);
+        UixRect area = UixCharacterDialogLayout.ModTabArea(content);
+
+        Near(x + UixCharacterDialogLayout.VanillaTabBleed, area.X);
+        Near(y - UixCharacterDialogLayout.VanillaTabContentTop, area.Y);
+        Near(Math.Max(0f, w - 2f * UixCharacterDialogLayout.VanillaTabBleed), area.Width);
+        Near(content.Bottom - UixCharacterDialogLayout.VanillaTabBleed, area.Bottom);
+        Near(content.Height + UixCharacterDialogLayout.VanillaTabContentTop - UixCharacterDialogLayout.VanillaTabBleed, area.Height);
+    }
+
+    [Fact]
+    public void ModTabArea_CharacterContent_Exact()
+    {
+        NearRect(new UixRect(13, 40, 385, 325), UixCharacterDialogLayout.ModTabArea(new UixRect(10, 65, 391, 303)));
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(3f)]
+    [InlineData(5.99f)]
+    [InlineData(6f)]
+    public void ModTabArea_ContentNarrowerThanTwoBleeds_WidthClampsToZero(float width)
+    {
+        UixRect area = UixCharacterDialogLayout.ModTabArea(new UixRect(10, 65, width, 100));
+        Near(0f, area.Width);
+        Near(13f, area.X);
+    }
+
+    [Fact]
+    public void ModTabArea_ZeroContent_WidthZero_AreaStillSpansTheTopBand()
+    {
+        // Zero-size content: no width; the height is the 25 above the content minus the bottom bleed (bottom = content.Bottom - 3).
+        UixRect area = UixCharacterDialogLayout.ModTabArea(new UixRect(10, 65, 0, 0));
+        NearRect(new UixRect(13, 40, 0, 22), area);
+    }
+
+    [Theory]
+    [InlineData(-22f)]
+    [InlineData(-30f)]
+    [InlineData(-1000f)]
+    public void ModTabArea_ContentHeightAtOrBelowMinus22_HeightClampsToZero(float height)
+    {
+        UixRect area = UixCharacterDialogLayout.ModTabArea(new UixRect(10, 65, 2, height));
+        Near(0f, area.Width);
+        Near(0f, area.Height);
+        Near(40f, area.Y);
     }
 
     // ---------- TabIndexForData ----------

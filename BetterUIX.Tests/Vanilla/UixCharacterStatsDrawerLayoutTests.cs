@@ -50,6 +50,7 @@ public class UixCharacterStatsDrawerLayoutTests
         Assert.Equal(48f, UixCharacterStatsDrawerLayout.ToggleHeight);
         Assert.True(UixCharacterStatsDrawerLayout.DefaultExpanded);
         Assert.Equal("betteruix-character-stats-drawer", UixCharacterStatsDrawerLayout.StoreKey);
+        Assert.Equal(10000f, UixCharacterStatsDrawerLayout.HiddenOffset);
     }
 
     // ---------- ToggleRect ----------
@@ -336,5 +337,319 @@ public class UixCharacterStatsDrawerLayoutTests
     public void MaxScroll_NullThrows()
     {
         Assert.Throws<ArgumentNullException>(() => UixCharacterStatsDrawerLayout.MaxScroll(null!));
+    }
+
+    // ---------- Compute: extraContentHeight (room for rows other mods add) ----------
+
+    [Fact]
+    public void Compute_ExtraContentHeight_DefaultIsZero_SameAsExplicitZero()
+    {
+        UixCharacterStatsDrawerGeometry implicitZero = UixCharacterStatsDrawerLayout.Compute(378f, DefaultRows);
+        UixCharacterStatsDrawerGeometry explicitZero = UixCharacterStatsDrawerLayout.Compute(378f, DefaultRows, 0f);
+
+        Near(314f, implicitZero.ContentHeight);
+        Near(implicitZero.ContentHeight, explicitZero.ContentHeight);
+        Assert.Equal(implicitZero.IsScrollable, explicitZero.IsScrollable);
+        NearRect(implicitZero.Viewport, explicitZero.Viewport);
+        Assert.Equal(implicitZero.Rows, explicitZero.Rows);
+    }
+
+    [Fact]
+    public void Compute_ExtraContentHeight_AddsToContentHeight_RowsDoNotMove()
+    {
+        UixCharacterStatsDrawerGeometry plain = UixCharacterStatsDrawerLayout.Compute(378f, DefaultRows);
+        UixCharacterStatsDrawerGeometry extra = UixCharacterStatsDrawerLayout.Compute(378f, DefaultRows, 20f);
+
+        Near(334f, extra.ContentHeight);
+        Assert.False(extra.IsScrollable); // 334 <= viewport 358
+        Assert.Equal(plain.Rows, extra.Rows);
+        // The last own row still ends at the rows' height; the extra room is below it.
+        Near(314f, extra.Rows[^1].Row.Bottom);
+        Near(0f, UixCharacterStatsDrawerLayout.MaxScroll(extra));
+    }
+
+    [Fact]
+    public void Compute_ExtraContentHeight_FillingTheViewportExactly_DoesNotScroll()
+    {
+        // Viewport 358 = rows 314 + extra 44.
+        UixCharacterStatsDrawerGeometry g = UixCharacterStatsDrawerLayout.Compute(378f, DefaultRows, 44f);
+        Near(358f, g.ContentHeight);
+        Assert.False(g.IsScrollable);
+        Assert.Equal(default(UixRect), g.Scrollbar);
+    }
+
+    [Fact]
+    public void Compute_ExtraContentHeight_FlipsIsScrollable_RowsGetNarrowerButKeepTheirY()
+    {
+        UixCharacterStatsDrawerGeometry plain = UixCharacterStatsDrawerLayout.Compute(378f, DefaultRows);
+        UixCharacterStatsDrawerGeometry g = UixCharacterStatsDrawerLayout.Compute(378f, DefaultRows, 45f);
+
+        Assert.False(plain.IsScrollable);
+        Assert.True(g.IsScrollable);
+        Near(359f, g.ContentHeight);
+        Near(1f, UixCharacterStatsDrawerLayout.MaxScroll(g));
+        NearRect(new UixRect(10f, 10f, 222f, 358f), g.Viewport);
+        NearRect(new UixRect(236f, 10f, 14f, 358f), g.Scrollbar);
+        for (int i = 0; i < DefaultRows.Length; i++)
+        {
+            Near(plain.Rows[i].Row.Y, g.Rows[i].Row.Y);
+            Near(plain.Rows[i].Row.Height, g.Rows[i].Row.Height);
+            Near(222f, g.Rows[i].Row.Width);
+        }
+    }
+
+    [Theory]
+    [InlineData(-20f)]
+    [InlineData(-0.5f)]
+    [InlineData(float.NaN)]
+    [InlineData(float.NegativeInfinity)]
+    [InlineData(float.PositiveInfinity)]
+    public void Compute_ExtraContentHeight_NegativeOrNonFinite_CountsAsZero(float extraHeight)
+    {
+        UixCharacterStatsDrawerGeometry plain = UixCharacterStatsDrawerLayout.Compute(378f, DefaultRows);
+        UixCharacterStatsDrawerGeometry g = UixCharacterStatsDrawerLayout.Compute(378f, DefaultRows, extraHeight);
+
+        Near(314f, g.ContentHeight);
+        Assert.False(g.IsScrollable);
+        Assert.Equal(plain.Rows, g.Rows);
+    }
+
+    [Fact]
+    public void Compute_ExtraContentHeight_WithoutRows_StillCounts()
+    {
+        UixCharacterStatsDrawerGeometry g = UixCharacterStatsDrawerLayout.Compute(100f, null, 120f);
+        Assert.Empty(g.Rows);
+        Near(120f, g.ContentHeight);
+        Assert.True(g.IsScrollable); // viewport 80
+        Near(40f, UixCharacterStatsDrawerLayout.MaxScroll(g));
+    }
+
+    // ---------- MaxScroll(viewport, content) / Scrolls ----------
+
+    [Theory]
+    [InlineData(358f, 314f, 0f)]
+    [InlineData(358f, 358f, 0f)]
+    [InlineData(358f, 359f, 1f)]
+    [InlineData(180f, 314f, 134f)]
+    [InlineData(0f, 314f, 314f)]
+    [InlineData(-50f, 314f, 314f)]          // negative viewport -> 0
+    [InlineData(float.NaN, 314f, 314f)]     // non-finite viewport -> 0
+    [InlineData(180f, float.NaN, 0f)]       // non-finite content -> 0
+    [InlineData(180f, float.PositiveInfinity, 0f)]
+    [InlineData(180f, -10f, 0f)]
+    public void MaxScroll_ViewportAndContent(float viewport, float content, float expected)
+    {
+        Near(expected, UixCharacterStatsDrawerLayout.MaxScroll(viewport, content));
+    }
+
+    [Fact]
+    public void MaxScroll_Geometry_EqualsViewportContentOverload()
+    {
+        UixCharacterStatsDrawerGeometry g = UixCharacterStatsDrawerLayout.Compute(200f, DefaultRows, 30f);
+        Near(UixCharacterStatsDrawerLayout.MaxScroll(g.Viewport.Height, g.ContentHeight), UixCharacterStatsDrawerLayout.MaxScroll(g));
+        Near(164f, UixCharacterStatsDrawerLayout.MaxScroll(g)); // 344 - 180
+    }
+
+    [Theory]
+    [InlineData(358f, 314f, false)]
+    [InlineData(358f, 358f, false)]         // exact fit: strictly taller only
+    [InlineData(358f, 358.01f, true)]
+    [InlineData(0f, 0f, false)]
+    [InlineData(0f, 1f, true)]
+    [InlineData(-10f, 1f, true)]            // negative viewport -> 0
+    [InlineData(float.NaN, 1f, true)]
+    [InlineData(358f, float.NaN, false)]    // non-finite content -> 0
+    [InlineData(358f, float.PositiveInfinity, false)]
+    [InlineData(358f, -400f, false)]
+    public void Scrolls_StrictlyTallerContent(float viewport, float content, bool expected)
+    {
+        Assert.Equal(expected, UixCharacterStatsDrawerLayout.Scrolls(viewport, content));
+    }
+
+    [Fact]
+    public void Scrolls_AgreesWithCompute()
+    {
+        foreach (float height in new[] { 30f, 200f, 333f, 334f, 378f, 500f })
+        {
+            UixCharacterStatsDrawerGeometry g = UixCharacterStatsDrawerLayout.Compute(height, DefaultRows);
+            Assert.Equal(g.IsScrollable, UixCharacterStatsDrawerLayout.Scrolls(g.Viewport.Height, g.ContentHeight));
+        }
+    }
+
+    // ---------- LabelBox ----------
+
+    [Fact]
+    public void LabelBox_Header_BottomRowOfItsTallerRow()
+    {
+        UixCharacterStatsDrawerGeometry g = UixCharacterStatsDrawerLayout.Compute(378f, DefaultRows);
+        // First heading: row 0..22 -> box y 2, height 20, full width.
+        NearRect(new UixRect(0f, 2f, 240f, 20f), UixCharacterStatsDrawerLayout.LabelBox(g.Rows[0]));
+        // Second heading (Physical): row 132..154 -> box y 134.
+        NearRect(new UixRect(0f, 134f, 240f, 20f), UixCharacterStatsDrawerLayout.LabelBox(g.Rows[6]));
+    }
+
+    [Fact]
+    public void LabelBox_Bar_RowTop_BarLabelWidth()
+    {
+        UixCharacterStatsDrawerGeometry g = UixCharacterStatsDrawerLayout.Compute(378f, DefaultRows);
+        for (int i = 1; i <= 5; i++)
+        {
+            UixStatsDrawerRow row = g.Rows[i];
+            NearRect(new UixRect(0f, row.Row.Y, 90f, 20f), UixCharacterStatsDrawerLayout.LabelBox(row));
+        }
+        // The Dairy label (last bar): y 102.
+        Near(102f, UixCharacterStatsDrawerLayout.LabelBox(g.Rows[5]).Y);
+    }
+
+    [Fact]
+    public void LabelBox_Value_RowTop_ValueLabelWidth()
+    {
+        UixCharacterStatsDrawerGeometry g = UixCharacterStatsDrawerLayout.Compute(378f, DefaultRows);
+        NearRect(new UixRect(0f, 154f, 150f, 20f), UixCharacterStatsDrawerLayout.LabelBox(g.Rows[7]));
+        NearRect(new UixRect(0f, 294f, 150f, 20f), UixCharacterStatsDrawerLayout.LabelBox(g.Rows[^1]));
+    }
+
+    [Fact]
+    public void LabelBox_Note_WholeRow()
+    {
+        UixCharacterStatsDrawerGeometry g = UixCharacterStatsDrawerLayout.Compute(378f, new[] { V, N });
+        NearRect(new UixRect(0f, 20f, 240f, 20f), UixCharacterStatsDrawerLayout.LabelBox(g.Rows[1]));
+    }
+
+    [Fact]
+    public void LabelBox_ScrollingDrawer_KeepsLabelColumnWidths()
+    {
+        // Scrolling narrows the rows (222) but not the label columns; headings take the narrower row width.
+        UixCharacterStatsDrawerGeometry g = UixCharacterStatsDrawerLayout.Compute(200f, DefaultRows);
+        Assert.True(g.IsScrollable);
+        NearRect(new UixRect(0f, 2f, 222f, 20f), UixCharacterStatsDrawerLayout.LabelBox(g.Rows[0]));
+        NearRect(new UixRect(0f, 22f, 90f, 20f), UixCharacterStatsDrawerLayout.LabelBox(g.Rows[1]));
+        NearRect(new UixRect(0f, 154f, 150f, 20f), UixCharacterStatsDrawerLayout.LabelBox(g.Rows[7]));
+    }
+
+    [Fact]
+    public void LabelBox_EveryBoxIsOneRowPitchHigh_AndEndsAtItsRowBottom()
+    {
+        UixCharacterStatsDrawerGeometry g = UixCharacterStatsDrawerLayout.Compute(378f, DefaultRows.Concat(new[] { N }).ToArray());
+        Assert.All(g.Rows, row =>
+        {
+            UixRect box = UixCharacterStatsDrawerLayout.LabelBox(row);
+            Near(UixCharacterStatsDrawerLayout.RowHeight, box.Height);
+            Near(row.Row.Bottom, box.Bottom);
+        });
+    }
+
+    [Fact]
+    public void LabelBox_HandMadeHeaderShorterThanARow_StartsAtItsTop()
+    {
+        // A heading label lower than RowHeight never moves up (Math.Max(0, ...)).
+        var row = new UixStatsDrawerRow(H, new UixRect(0f, 40f, 100f, 12f), new UixRect(5f, 40f, 100f, 12f), default);
+        NearRect(new UixRect(5f, 40f, 100f, 20f), UixCharacterStatsDrawerLayout.LabelBox(row));
+    }
+
+    // ---------- LabelTextOffset ----------
+
+    [Theory]
+    [InlineData(20f, 14f, 3f)]      // centred: (20 - 14) / 2
+    [InlineData(20f, 15f, 2f)]      // floored: 2.5 -> 2
+    [InlineData(20f, 20f, 0f)]      // the line fills the box
+    [InlineData(20f, 25f, 0f)]      // taller line: never negative
+    [InlineData(20f, 10f, 0f)]      // the box holds two lines: top-aligned
+    [InlineData(40f, 17f, 0f)]      // two lines and more: top-aligned
+    [InlineData(33f, 17f, 8f)]      // just under two lines: still centred, floor(16 / 2)
+    public void LabelTextOffset_CentredInOneLine_TopInTwoLines(float box, float line, float expected)
+    {
+        Near(expected, UixCharacterStatsDrawerLayout.LabelTextOffset(box, line));
+    }
+
+    [Theory]
+    [InlineData(20f, 0f)]
+    [InlineData(20f, -5f)]
+    [InlineData(20f, float.NaN)]
+    [InlineData(20f, float.PositiveInfinity)]
+    [InlineData(20f, float.NegativeInfinity)]
+    [InlineData(float.NaN, 14f)]
+    [InlineData(float.PositiveInfinity, 14f)]
+    [InlineData(-20f, 14f)]
+    [InlineData(0f, 14f)]
+    public void LabelTextOffset_ZeroOrNonFinite_IsZero(float box, float line)
+    {
+        Assert.Equal(0f, UixCharacterStatsDrawerLayout.LabelTextOffset(box, line));
+    }
+
+    // ---------- ExtraContentHeight ----------
+
+    [Fact]
+    public void ExtraContentHeight_NullOrEmpty_Zero()
+    {
+        Assert.Equal(0f, UixCharacterStatsDrawerLayout.ExtraContentHeight(314f, null));
+        Assert.Equal(0f, UixCharacterStatsDrawerLayout.ExtraContentHeight(314f, Array.Empty<(float, float)>()));
+    }
+
+    [Fact]
+    public void ExtraContentHeight_BoxesWithinTheRows_Zero()
+    {
+        var boxes = new (float, float)[] { (0f, 22f), (122f, 20f), (294f, 20f) };
+        Assert.Equal(0f, UixCharacterStatsDrawerLayout.ExtraContentHeight(314f, boxes));
+    }
+
+    [Fact]
+    public void ExtraContentHeight_LowestBottomBelowTheRows_IsTheOverhang()
+    {
+        // A foreign row shifted ours down 20: our last row now ends at 334, the foreign label ends at 142.
+        var boxes = new (float, float)[] { (122f, 20f), (128f, 8f), (334f, 0f) };
+        Near(20f, UixCharacterStatsDrawerLayout.ExtraContentHeight(314f, boxes));
+    }
+
+    [Fact]
+    public void ExtraContentHeight_FractionalOverhang_RoundsUpToWholeUnits()
+    {
+        Near(1f, UixCharacterStatsDrawerLayout.ExtraContentHeight(314f, new (float, float)[] { (300f, 14.5f) }));
+        Near(6f, UixCharacterStatsDrawerLayout.ExtraContentHeight(314f, new (float, float)[] { (310f, 9.02f) }));
+    }
+
+    [Fact]
+    public void ExtraContentHeight_FloatNoiseWithinTolerance_DoesNotRoundUpAWholeUnit()
+    {
+        // 20.005 over: within the 0.01 tolerance -> 20, not 21.
+        Near(20f, UixCharacterStatsDrawerLayout.ExtraContentHeight(314f, new (float, float)[] { (314f, 20.005f) }));
+        // Just past the tolerance -> rounds up.
+        Near(21f, UixCharacterStatsDrawerLayout.ExtraContentHeight(314f, new (float, float)[] { (314f, 20.02f) }));
+        // A bottom barely past the rows (noise) adds nothing.
+        Near(0f, UixCharacterStatsDrawerLayout.ExtraContentHeight(314f, new (float, float)[] { (314.005f, 0f) }));
+    }
+
+    [Fact]
+    public void ExtraContentHeight_NonFiniteBoxes_AreSkipped()
+    {
+        var boxes = new (float, float)[]
+        {
+            (float.NaN, 20f), (400f, float.NaN), (float.PositiveInfinity, 1f), (320f, float.PositiveInfinity), (float.NegativeInfinity, 5f),
+            (314f, 10f),
+        };
+        Near(10f, UixCharacterStatsDrawerLayout.ExtraContentHeight(314f, boxes));
+    }
+
+    [Fact]
+    public void ExtraContentHeight_NegativeHeights_CountAsZero()
+    {
+        // A negative height never lifts the bottom above the box top.
+        Near(6f, UixCharacterStatsDrawerLayout.ExtraContentHeight(314f, new (float, float)[] { (320f, -50f) }));
+        Near(0f, UixCharacterStatsDrawerLayout.ExtraContentHeight(314f, new (float, float)[] { (300f, -50f) }));
+    }
+
+    [Fact]
+    public void ExtraContentHeight_NegativeOrNonFiniteRowsHeight_CountsAsZero()
+    {
+        Near(20f, UixCharacterStatsDrawerLayout.ExtraContentHeight(-10f, new (float, float)[] { (0f, 20f) }));
+        Near(20f, UixCharacterStatsDrawerLayout.ExtraContentHeight(float.NaN, new (float, float)[] { (0f, 20f) }));
+    }
+
+    [Fact]
+    public void ExtraContentHeight_FeedsCompute_RoundTrip()
+    {
+        float extra = UixCharacterStatsDrawerLayout.ExtraContentHeight(314f, new (float, float)[] { (334f, 0f) });
+        UixCharacterStatsDrawerGeometry g = UixCharacterStatsDrawerLayout.Compute(378f, DefaultRows, extra);
+        Near(334f, g.ContentHeight);
     }
 }

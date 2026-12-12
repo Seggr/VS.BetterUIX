@@ -197,6 +197,28 @@ public static partial class UixComposerExtensions
     }
 
     /// <summary>
+    /// Adds a <see cref="UixStaticText"/>: a themed label that is a vanilla <see cref="GuiElementStaticText"/> (for converted windows whose
+    /// mods look static texts up), added as an interactive element so it draws per frame on top of Uix cards; the composer also lists it
+    /// among its static elements. Give the bounds a fixed width and height (the label box); <paramref name="wrap"/> wraps long text (default) instead of ellipsizing it.
+    /// </summary>
+    public static GuiComposer AddUixStaticText(
+        this GuiComposer composer,
+        string text,
+        ElementBounds bounds,
+        UixTextSize size = UixTextSize.Sm,
+        UixFontWeight? weight = null,
+        string? styleClass = null,
+        string? key = null,
+        bool wrap = true)
+    {
+        if (!composer.Composed)
+        {
+            composer.AddInteractiveElement(new UixStaticText(composer.Api, text, bounds, size, weight, styleClass, wrap), key);
+        }
+        return composer;
+    }
+
+    /// <summary>
     /// Adds a <see cref="UixCheckbox"/>. Leave the bounds' fixed width/height at 0 to size from the label.
     /// <paramref name="onChanged"/> receives the new value after a user toggle.
     /// </summary>

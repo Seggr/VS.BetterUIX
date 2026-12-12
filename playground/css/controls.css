@@ -3911,7 +3911,8 @@ body.is-picking .uix-iface-grip { pointer-events: auto; }
   text-shadow: 0 1px 2px color-mix(in srgb, var(--uix-color-shadow) 60%, transparent);
 }
 
-/* GuiElementItemstackInfo: raised card (radius md, elevation 3) + preview well (slot well, radius md). */
+/* GuiElementItemstackInfo: raised card (radius md, elevation 3; class itemtooltip.card, its fill set inline from
+   itemTooltipCardFill: forced opaque like the C# default) + preview well (slot well, radius md). */
 .uix-iface-hud-tip {
   position: relative;
   flex: none;

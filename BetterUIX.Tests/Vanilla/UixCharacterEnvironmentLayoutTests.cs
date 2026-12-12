@@ -138,11 +138,12 @@ public class UixCharacterEnvironmentLayoutTests
         Near(378f, window.Height); // vanilla character window without the strip
         UixCharacterEnvironmentGeometry g = UixCharacterEnvironmentLayout.Compute(window, 3);
         Near(482f, g.WindowHeight);
-        NearRect(new UixRect(10f, 376f, 385f, 96f), g.Panel);
-        NearRect(new UixRect(18f, 384f, 369f, 20f), g.Header);
+        // The panel spans the content: 391 wide (385 + 2 x VanillaTabBleed).
+        NearRect(new UixRect(10f, 376f, 391f, 96f), g.Panel);
+        NearRect(new UixRect(18f, 384f, 375f, 20f), g.Header);
         Assert.Equal(3, g.Rows.Length);
         NearRect(new UixRect(18f, 404f, 150f, 20f), g.Rows[0].Label);
-        NearRect(new UixRect(176f, 404f, 211f, 20f), g.Rows[0].Value);
+        NearRect(new UixRect(176f, 404f, 217f, 20f), g.Rows[0].Value);
         Near(424f, g.Rows[1].Label.Y);
         Near(444f, g.Rows[2].Label.Y);
         Near(444f, g.Rows[2].Value.Y);
@@ -166,7 +167,7 @@ public class UixCharacterEnvironmentLayoutTests
         UixCharacterEnvironmentGeometry g = UixCharacterEnvironmentLayout.Compute(Window, 4, new[] { false, false, false, true });
         Near(502f, g.WindowHeight);
         NearRect(new UixRect(18f, 464f, 0f, 20f), g.Rows[3].Label);
-        NearRect(new UixRect(18f, 464f, 369f, 20f), g.Rows[3].Value);
+        NearRect(new UixRect(18f, 464f, 375f, 20f), g.Rows[3].Value);
         NearRect(new UixRect(18f, 404f, 150f, 20f), g.Rows[0].Label);
     }
 
@@ -174,10 +175,10 @@ public class UixCharacterEnvironmentLayoutTests
     public void Compute_ShortNotesList_MissingAreLabelRows()
     {
         UixCharacterEnvironmentGeometry g = UixCharacterEnvironmentLayout.Compute(Window, 3, new[] { true });
-        NearRect(new UixRect(18f, 404f, 369f, 20f), g.Rows[0].Value);
+        NearRect(new UixRect(18f, 404f, 375f, 20f), g.Rows[0].Value);
         Near(0f, g.Rows[0].Label.Width);
         NearRect(new UixRect(18f, 424f, 150f, 20f), g.Rows[1].Label);
-        NearRect(new UixRect(176f, 444f, 211f, 20f), g.Rows[2].Value);
+        NearRect(new UixRect(176f, 444f, 217f, 20f), g.Rows[2].Value);
     }
 
     [Fact]

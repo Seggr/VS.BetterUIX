@@ -37,7 +37,7 @@ internal static class VanillaUiConfig
                 logger.Warning("[BetterUIX] {0}: {1}", path, warning);
             }
             if (result.NeedsRewrite || result.MissingRestyleKeys || result.MissingHudKeys || result.MissingModApiKeys
-                || result.MissingMainMenuBackgroundKeys || result.MissingCompatKeys || result.MissingFontKeys)
+                || result.MissingModWorkaroundKeys || result.MissingMainMenuBackgroundKeys || result.MissingCompatKeys || result.MissingFontKeys)
             {
                 Write(path, result.Config);
                 logger.Notification("[BetterUIX] Added missing settings to {0}", path);
@@ -79,6 +79,8 @@ internal static class VanillaUiConfig
                 string.Join(", ", c.CompatModes.Select(p => p.Key + "=" + p.Value)), string.Join(", ", c.CompatIgnoreOwners),
                 string.Join("; ", c.IncompatibleMods.Select(p => p.Key + ": " + string.Join(", ", p.Value))));
             logger.Notification("[BetterUIX] UI font: weight={0}, italic={1}", UixUiFontWeights.Name(c.UiFontWeight), c.UiFontItalic);
+            logger.Notification("[BetterUIX] Other-mod workarounds (each only while that mod is loaded): Gourmand summary alignment={0}",
+                c.FixGourmandSummaryAlignment);
             return c;
         }
         catch (Exception ex)

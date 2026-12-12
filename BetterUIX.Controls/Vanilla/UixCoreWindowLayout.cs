@@ -223,7 +223,9 @@ public static class UixInventoryDialogLayout
 /// <param name="Content">The tab content area below the tabs (same size for every tab, so the window does not jump).</param>
 /// <param name="ModTabArea">
 /// The parent bounds handed to tab handlers that are not the character tab (mods): vanilla handlers place their content at
-/// y <see cref="UixCharacterDialogLayout.VanillaTabContentTop"/>, so this area starts that far above <see cref="Content"/>.
+/// y <see cref="UixCharacterDialogLayout.VanillaTabContentTop"/>, so this area starts that far above <see cref="Content"/>; it
+/// is inset by <see cref="UixCharacterDialogLayout.VanillaTabBleed"/> from the content's sides and bottom
+/// (<see cref="UixCharacterDialogLayout.ModTabArea"/>).
 /// </param>
 /// <param name="ShowArmorSlots">Whether the armour column is shown.</param>
 /// <param name="ArmorHead">Head armour slot (pitch cell; empty rect without armour slots).</param>
@@ -267,11 +269,23 @@ public static class UixCharacterDialogLayout
     /// <summary>Vertical step between the armour slots (vanilla 102: rows 0, 2 and 4 of the gear columns).</summary>
     public const float ArmorRowStep = 102f;
 
-    /// <summary>Minimum content width (vanilla's traits tab puts its rich text 385 wide).</summary>
+    /// <summary>
+    /// Minimum width of the mod tab area (<see cref="UixCharacterDialogGeometry.ModTabArea"/>; vanilla's traits tab puts its rich
+    /// text 385 wide at x 0). The content is this plus <see cref="VanillaTabBleed"/> on both sides.
+    /// </summary>
     public const float ModTabContentWidth = 385f;
 
     /// <summary>The y where vanilla tab handlers start their content inside the padded area (below vanilla's title bar).</summary>
     public const float VanillaTabContentTop = 25f;
+
+    /// <summary>
+    /// How far content laid out by vanilla's conventions reaches past the mod tab area's left, right and bottom edge. Vanilla hands
+    /// tab handlers its padded area (20 units of dialog padding around it) and mods draw a little into that padding: Gourmand's
+    /// clip starts 3 left of x 0 and ends 3 past <c>fixedWidth</c> / <c>fixedHeight</c>, the slot padding vanilla's own character tab
+    /// grows its grids by. The area is inset by this much inside the content, so that bleed stays inside the content (not in the
+    /// shell padding or the merged environment strip).
+    /// </summary>
+    public const float VanillaTabBleed = 3f;
 
     /// <summary>
     /// Height of the compact tabs (the <c>UixTabs</c> tab height override; the theme's 40-high underline tabs left a tall gap
@@ -305,8 +319,10 @@ public static class UixCharacterDialogLayout
     /// <summary>
     /// The window geometry; <paramref name="tabsHeight"/> is the height of the tab strip (normally <see cref="TabStripHeight"/>;
     /// negative / NaN → 0). The tabs start at <see cref="UixDialogShellLayout.ContentTop"/>, the content
-    /// <see cref="TabsContentGap"/> below them; the mod tab area starts <see cref="VanillaTabContentTop"/> above the content,
-    /// so a vanilla tab handler's y 25 lands right under the tabs.
+    /// <see cref="TabsContentGap"/> below them. The mod tab area starts <see cref="VanillaTabContentTop"/> above the content, so a
+    /// vanilla tab handler's y 25 lands right under the tabs, and is inset by <see cref="VanillaTabBleed"/> from the content's left,
+    /// right and bottom edge (at least <see cref="ModTabContentWidth"/> wide), so content that bleeds past <c>fixedWidth</c> /
+    /// <c>fixedHeight</c> like in vanilla's padded area stays inside the content.
     /// </summary>
     public static UixCharacterDialogGeometry Compute(float tabsHeight, bool showArmorSlots)
     {
@@ -316,11 +332,11 @@ public static class UixCharacterDialogLayout
         float tabsH = float.IsFinite(tabsHeight) ? Math.Max(0f, tabsHeight) : 0f;
 
         float columns = ColumnsWidth(showArmorSlots);
-        float contentWidth = Math.Max(ModTabContentWidth, columns);
+        float contentWidth = Math.Max(ModTabContentWidth + 2f * VanillaTabBleed, columns);
         float contentHeight = SlotRows * pitch - UixSlotGridDialogLayout.SlotPadding;
         var tabs = new UixRect(p, UixDialogShellLayout.ContentTop, contentWidth, tabsH);
         var content = new UixRect(p, tabs.Bottom + TabsContentGap, contentWidth, contentHeight);
-        var modArea = new UixRect(p, content.Y - VanillaTabContentTop, contentWidth, contentHeight + VanillaTabContentTop);
+        var modArea = ModTabArea(content);
 
         float x = content.X + MathF.Floor((contentWidth - columns) / 2f);
         float y = content.Y;
@@ -339,6 +355,22 @@ public static class UixCharacterDialogLayout
         var right = new UixRect(inset.Right + ColumnGap, y, pitch, SlotRows * pitch);
         return new UixCharacterDialogGeometry(contentWidth + 2f * p, content.Bottom + p, tabs, content, modArea, showArmorSlots,
             head, body, legs, left, inset, right);
+    }
+
+    /// <summary>
+    /// The parent area handed to mod tab handlers for <paramref name="content"/> (dialog-relative, unscaled): x inset by
+    /// <see cref="VanillaTabBleed"/>, y <see cref="VanillaTabContentTop"/> above the content, width the content's minus the bleed on
+    /// both sides, bottom the bleed above the content's bottom (sizes never negative): content width − 6 by content height + 22
+    /// (385 x 325 in the window, armour slots or not). Vanilla's 1.22.7 equivalent is the padded area of
+    /// <c>GuiDialogCharacter.ComposeGuis</c>: fixed sizing, <c>fixedWidth</c> / <c>fixedHeight</c> = the character tab's inner size
+    /// (373 x 326 with armour slots, 312 x 326 without), 20 units of padding around it. The size differs; what is kept is vanilla's
+    /// convention: content from y 25, laid out from <c>fixedWidth</c> / <c>fixedHeight</c>, with room for a small bleed past them.
+    /// </summary>
+    public static UixRect ModTabArea(UixRect content)
+    {
+        float top = content.Y - VanillaTabContentTop;
+        return new UixRect(content.X + VanillaTabBleed, top, Math.Max(0f, content.Width - 2f * VanillaTabBleed),
+            Math.Max(0f, content.Bottom - VanillaTabBleed - top));
     }
 
     /// <summary>
@@ -512,19 +544,30 @@ public static class UixCharacterStatsDrawerLayout
     public static bool IsExpanded(UixGridSize? stored) => stored is { } size ? size.Columns >= 2 : DefaultExpanded;
 
     /// <summary>
+    /// How far off-screen (unscaled, to the left of the screen's origin) the collapsed drawer's hidden composer sits: collapsed, the
+    /// <c>"playerstats"</c> composer still exists for mods (vanilla contract) but is disabled and moved out of reach, because a dialog
+    /// counts a press inside any of its composers' bounds as handled, disabled or not.
+    /// </summary>
+    public const float HiddenOffset = 10000f;
+
+    /// <summary>
     /// The drawer geometry for a character window <paramref name="windowHeight"/> high (negative / non-finite → 0; the drawer is
     /// at least 2 x <see cref="Padding"/> high) with the given rows (null → none). A heading gets <see cref="SectionGap"/> above
     /// it unless it is the first row. When the rows are taller than the viewport the drawer scrolls: the scrollbar
     /// (<see cref="UixSlotGridDialogLayout.ScrollbarWidth"/>) sits at the right padding edge and the rows get narrower.
+    /// <paramref name="extraContentHeight"/> (negative / non-finite → 0) is room below the rows for rows other mods add through the
+    /// vanilla contract (<see cref="ExtraContentHeight"/> of the last compose): it counts for the content height and the scroll
+    /// decision, the rows themselves do not move.
     /// </summary>
-    public static UixCharacterStatsDrawerGeometry Compute(float windowHeight, IReadOnlyList<UixStatsDrawerRowKind>? rows)
+    public static UixCharacterStatsDrawerGeometry Compute(float windowHeight, IReadOnlyList<UixStatsDrawerRowKind>? rows,
+        float extraContentHeight = 0f)
     {
         const float p = Padding;
         float height = Math.Max(Finite(windowHeight), 2f * p);
         float viewportHeight = height - 2f * p;
         IReadOnlyList<UixStatsDrawerRowKind> kinds = rows ?? Array.Empty<UixStatsDrawerRowKind>();
-        float contentHeight = ContentHeight(kinds);
-        bool scrolls = contentHeight > viewportHeight;
+        float contentHeight = ContentHeight(kinds) + Finite(extraContentHeight);
+        bool scrolls = Scrolls(viewportHeight, contentHeight);
         float fullWidth = Width - 2f * p;
         float contentWidth = scrolls ? fullWidth - UixSlotGridDialogLayout.ScrollbarWidth - UixSlotGridDialogLayout.ScrollbarGap : fullWidth;
         UixRect scrollbar = scrolls
@@ -576,7 +619,65 @@ public static class UixCharacterStatsDrawerLayout
     public static float MaxScroll(UixCharacterStatsDrawerGeometry geometry)
     {
         ArgumentNullException.ThrowIfNull(geometry);
-        return Math.Max(0f, geometry.ContentHeight - geometry.Viewport.Height);
+        return MaxScroll(geometry.Viewport.Height, geometry.ContentHeight);
+    }
+
+    /// <summary>The scroll range for a content height in a viewport: their difference, at least 0 (non-finite → 0).</summary>
+    public static float MaxScroll(float viewportHeight, float contentHeight) => Math.Max(0f, Finite(contentHeight) - Finite(viewportHeight));
+
+    /// <summary>Whether content <paramref name="contentHeight"/> high scrolls in a viewport <paramref name="viewportHeight"/> high (strictly taller; non-finite → 0).</summary>
+    public static bool Scrolls(float viewportHeight, float contentHeight) => Finite(contentHeight) > Finite(viewportHeight);
+
+    /// <summary>
+    /// The label box of a row, content coordinates: the label column at the row's top, <see cref="RowHeight"/> high; a heading's box
+    /// is the bottom <see cref="RowHeight"/> of its taller row. Every label box is one row pitch high, like vanilla's 20-unit label
+    /// bounds, so a mod that lays out from them (<c>BelowCopy</c>, <c>CopyOffsetedSibling</c>, shifting <c>fixedY</c> by the bar
+    /// spacing) lands on the next row.
+    /// </summary>
+    public static UixRect LabelBox(UixStatsDrawerRow row)
+    {
+        UixRect label = row.Label;
+        float top = row.Kind == UixStatsDrawerRowKind.Header ? label.Y + Math.Max(0f, label.Height - RowHeight) : label.Y;
+        return new UixRect(label.X, top, label.Width, RowHeight);
+    }
+
+    /// <summary>
+    /// The vertical offset (unscaled, floored) of a text line <paramref name="lineHeight"/> high inside a label box
+    /// <paramref name="boxHeight"/> high: centred in a one-line box, top-aligned (0) when the box holds two lines or more, never
+    /// negative. Non-finite values → 0.
+    /// </summary>
+    public static float LabelTextOffset(float boxHeight, float lineHeight)
+    {
+        float box = Finite(boxHeight);
+        float line = Finite(lineHeight);
+        if (line <= 0f || box >= 2f * line)
+        {
+            return 0f;
+        }
+        return Math.Max(0f, MathF.Floor((box - line) / 2f));
+    }
+
+    /// <summary>
+    /// The content height below the drawer's own rows (<paramref name="rowsHeight"/>) that other mods' elements need: the lowest
+    /// bottom (top + height, content coordinates, unscaled) of <paramref name="boxes"/> minus the rows' height, rounded up to whole
+    /// units, at least 0. Non-finite boxes are skipped; null / empty → 0.
+    /// </summary>
+    public static float ExtraContentHeight(float rowsHeight, IEnumerable<(float Top, float Height)>? boxes)
+    {
+        float rows = Finite(rowsHeight);
+        float bottom = rows;
+        if (boxes is not null)
+        {
+            foreach ((float top, float h) in boxes)
+            {
+                if (float.IsFinite(top) && float.IsFinite(h))
+                {
+                    bottom = Math.Max(bottom, top + Math.Max(0f, h));
+                }
+            }
+        }
+        // 0.01 tolerance: a bottom that is a whole unit plus float noise must not round up a whole extra unit.
+        return Math.Max(0f, MathF.Ceiling(bottom - rows - 0.01f));
     }
 
     private static float Finite(float value) => float.IsFinite(value) ? Math.Max(0f, value) : 0f;

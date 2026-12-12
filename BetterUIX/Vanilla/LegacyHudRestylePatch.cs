@@ -191,7 +191,7 @@ internal static class LegacyStatbarPatch
 /// <summary>
 /// Global restyle (tier B) of vanilla item tooltips (<see cref="GuiElementItemstackInfo"/>: the slot hover info of
 /// HudMouseTools everywhere, the handbook's item stacks and every other user): a PREFIX on <c>RenderInteractiveElements</c>
-/// draws the themed card (<see cref="UixItemTooltipStyles.Card"/>, z 1000) and preview well (<see cref="UixItemTooltipLayout.Well"/>)
+/// draws the themed card (class <see cref="UixItemTooltipStyles.CardClass"/>, default <see cref="UixItemTooltipStyles.Card"/>, z 1000) and preview well (<see cref="UixItemTooltipLayout.Well"/>)
 /// with SDF shapes instead of vanilla's baked texture, then vanilla's own title / description rich text (z 1001) and the
 /// scissored item render exactly like vanilla (same gate: a stack, not Dirty, Render on). Baking, bounds, double buffering and
 /// edge flipping stay vanilla. Also keeps vanilla's private static <c>backTint</c> (captured once from
@@ -252,7 +252,12 @@ internal static class LegacyItemTooltipPatch
             float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
             ElementBounds b = __instance.Bounds;
             var card = new UixRect((float)b.renderX, (float)b.renderY, (float)b.OuterWidth, (float)b.OuterHeight);
-            runtime.Shapes.Draw(UixItemTooltipStyles.Card(theme).ToShapeStyle(card, theme, scale), UixZ.TopHudTooltip);
+            // The card writes depth at TopHudTooltip like vanilla's tooltip texture, and is drawn mid composer loop (inside the hovered
+            // dialog's render): a composer rendered after it, at a lower z, fails the depth test under the card. The class default is
+            // opaque like vanilla's texture (UixItemTooltipStyles.Card); a style document may override it, and a translucent override
+            // brings the see-through hole back (Gourmand 1.9.7 report). Its shadow writes no depth (SdfShapeRenderer's shadow pass).
+            UixVisual cardVisual = UixStyleRegistry.Resolve(UixItemTooltipStyles.CardClass, theme).Normal;
+            runtime.Shapes.Draw(cardVisual.ToShapeStyle(card, theme, scale), UixZ.TopHudTooltip);
             UixRect well = UixItemTooltipLayout.Well((float)(b.renderX + b.absPaddingX), (float)(b.renderY + b.absPaddingY),
                 GuiElementItemstackInfo.MarginTop, (float)GuiElementItemstackInfo.ItemStackSize, scale);
             runtime.Shapes.Draw(UixSlotStyles.ToShape(UixItemTooltipStyles.Well(theme), well, scale), UixZ.TopHudTooltipInner);

@@ -439,6 +439,13 @@ public sealed record UixVanillaUiConfig
     public bool AllowModToasts { get; init; } = true;
 
     /// <summary>
+    /// Workaround for another mod's bug (only while Gourmand is loaded; without it nothing is patched): Gourmand 1.9.7's character tab
+    /// summary mixes device-pixel text widths into the unscaled <c>PaddingRight</c> of its description column, so the value column is
+    /// misaligned at GUI scale other than 1. True: BetterUIX rescales those paddings (<c>GourmandSummaryAlignmentPatch</c>).
+    /// </summary>
+    public bool FixGourmandSummaryAlignment { get; init; } = true;
+
+    /// <summary>
     /// Main menu (user decision 2026-12-09): vanilla's static menu background (<c>mainmenu1-7.png</c>) is replaced by an animated
     /// GIF or WebP: <see cref="MainMenuBackgroundFile"/> in <c>ModConfig/betteruix-backgrounds/</c>, else the bundled default
     /// (<see cref="UixMainMenuBackground.BundledRelativePaths"/>). No file, an unreadable file or a decode failure logs once and keeps
@@ -653,6 +660,7 @@ public sealed record UixVanillaUiConfig
             && ReplaceIngameError == other.ReplaceIngameError
             && ReplaceIngameDiscovery == other.ReplaceIngameDiscovery
             && AllowModToasts == other.AllowModToasts
+            && FixGourmandSummaryAlignment == other.FixGourmandSummaryAlignment
             && AnimatedMainMenuBackground == other.AnimatedMainMenuBackground
             && MainMenuBackgroundMotion == other.MainMenuBackgroundMotion
             && MainMenuBackgroundParticles == other.MainMenuBackgroundParticles
@@ -735,6 +743,7 @@ public sealed record UixVanillaUiConfig
         hash.Add(ReplaceIngameError);
         hash.Add(ReplaceIngameDiscovery);
         hash.Add(AllowModToasts);
+        hash.Add(FixGourmandSummaryAlignment);
         hash.Add(AnimatedMainMenuBackground);
         hash.Add(MainMenuBackgroundMotion);
         hash.Add(MainMenuBackgroundParticles);
@@ -855,6 +864,12 @@ public sealed record UixVanillaUiConfigResult(UixVanillaUiConfig Config, bool Ne
     public bool MissingModApiKeys { get; init; }
 
     /// <summary>
+    /// True when the file parsed but lacks some <see cref="UixVanillaUiConfigJson.ModWorkaroundKeys"/> (written before that workaround
+    /// existed). Independent of the other flags; the host rewrites the file when any flag is set.
+    /// </summary>
+    public bool MissingModWorkaroundKeys { get; init; }
+
+    /// <summary>
     /// True when the file parsed but lacks some <see cref="UixVanillaUiConfigJson.MainMenuBackgroundKeys"/> or
     /// <see cref="UixVanillaUiConfigJson.MainMenuBackgroundFileKey"/> (written before the animated main menu background existed).
     /// Independent of the other flags; the host rewrites the file when any flag is set.
@@ -949,6 +964,7 @@ public static class UixVanillaUiConfigJson
     public const string ReplaceIngameErrorKey = nameof(UixVanillaUiConfig.ReplaceIngameError);
     public const string ReplaceIngameDiscoveryKey = nameof(UixVanillaUiConfig.ReplaceIngameDiscovery);
     public const string AllowModToastsKey = nameof(UixVanillaUiConfig.AllowModToasts);
+    public const string FixGourmandSummaryAlignmentKey = nameof(UixVanillaUiConfig.FixGourmandSummaryAlignment);
     public const string AnimatedMainMenuBackgroundKey = nameof(UixVanillaUiConfig.AnimatedMainMenuBackground);
     public const string MainMenuBackgroundMotionKey = nameof(UixVanillaUiConfig.MainMenuBackgroundMotion);
     public const string MainMenuBackgroundParticlesKey = nameof(UixVanillaUiConfig.MainMenuBackgroundParticles);
@@ -1034,6 +1050,16 @@ public static class UixVanillaUiConfigJson
     };
 
     /// <summary>
+    /// The switches of workarounds for other mods' bugs (each only acts while that mod is loaded), in file order after
+    /// <see cref="ModApiKeys"/>. Read and written like the other switches; a missing one sets
+    /// <see cref="UixVanillaUiConfigResult.MissingModWorkaroundKeys"/> only.
+    /// </summary>
+    public static IReadOnlyList<string> ModWorkaroundKeys { get; } = new[]
+    {
+        FixGourmandSummaryAlignmentKey,
+    };
+
+    /// <summary>
     /// The animated main menu background switches (user decision 2026-12-09), written after <see cref="HotbarIncompatibleModsKey"/>
     /// and followed by <see cref="MainMenuBackgroundFileKey"/>. Unlike <see cref="Keys"/> they do not all default to true (motion and
     /// particles default to false). A missing one (or a missing file key) sets
@@ -1097,6 +1123,7 @@ public static class UixVanillaUiConfigJson
             bool missingRestyle = false;
             bool missingHud = false;
             bool missingModApi = false;
+            bool missingModWorkaround = false;
             bool missingBackground = false;
             bool missingCompat = false;
             bool missingFont = false;
@@ -1183,6 +1210,20 @@ public static class UixVanillaUiConfigJson
                 if (missing)
                 {
                     missingModApi = true;
+                }
+                missing = before;
+                return value;
+            }
+
+            bool ReadModWorkaround(string key, bool fallback)
+            {
+                // A missing mod workaround key sets missingModWorkaround only.
+                bool before = missing;
+                missing = false;
+                bool value = Read(key, fallback);
+                if (missing)
+                {
+                    missingModWorkaround = true;
                 }
                 missing = before;
                 return value;
@@ -1500,6 +1541,7 @@ public static class UixVanillaUiConfigJson
                 ReplaceIngameError = ReadHud(ReplaceIngameErrorKey, defaults.ReplaceIngameError),
                 ReplaceIngameDiscovery = ReadHud(ReplaceIngameDiscoveryKey, defaults.ReplaceIngameDiscovery),
                 AllowModToasts = ReadModApi(AllowModToastsKey, defaults.AllowModToasts),
+                FixGourmandSummaryAlignment = ReadModWorkaround(FixGourmandSummaryAlignmentKey, defaults.FixGourmandSummaryAlignment),
                 HotbarIncompatibleMods = ReadModList(HotbarIncompatibleModsKey, defaults.HotbarIncompatibleMods),
                 AnimatedMainMenuBackground = ReadBackground(AnimatedMainMenuBackgroundKey, defaults.AnimatedMainMenuBackground),
                 MainMenuBackgroundMotion = ReadBackground(MainMenuBackgroundMotionKey, defaults.MainMenuBackgroundMotion),
@@ -1523,6 +1565,7 @@ public static class UixVanillaUiConfigJson
                 MissingRestyleKeys = missingRestyle,
                 MissingHudKeys = missingHud,
                 MissingModApiKeys = missingModApi,
+                MissingModWorkaroundKeys = missingModWorkaround,
                 MissingMainMenuBackgroundKeys = missingBackground,
                 MissingCompatKeys = missingCompat,
                 MissingFontKeys = missingFont,
@@ -1675,6 +1718,7 @@ public static class UixVanillaUiConfigJson
             [ReplaceIngameErrorKey] = config.ReplaceIngameError,
             [ReplaceIngameDiscoveryKey] = config.ReplaceIngameDiscovery,
             [AllowModToastsKey] = config.AllowModToasts,
+            [FixGourmandSummaryAlignmentKey] = config.FixGourmandSummaryAlignment,
             [HotbarIncompatibleModsKey] = mods,
             [AnimatedMainMenuBackgroundKey] = config.AnimatedMainMenuBackground,
             [MainMenuBackgroundMotionKey] = config.MainMenuBackgroundMotion,
@@ -1718,6 +1762,13 @@ public static class UixVanillaUiConfigJson
             }
         }
         foreach (string known in ModApiKeys)
+        {
+            if (string.Equals(known, key, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+        foreach (string known in ModWorkaroundKeys)
         {
             if (string.Equals(known, key, StringComparison.OrdinalIgnoreCase))
             {

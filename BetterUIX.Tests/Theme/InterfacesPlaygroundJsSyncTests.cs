@@ -270,6 +270,37 @@ public class InterfacesPlaygroundJsSyncTests
         AssertConstBlock("ITEM_TOOLTIP", typeof(UixItemTooltipLayout), 2);
     }
 
+    /// <summary>ITEM_TOOLTIP_CARD_CLASS (a string scalar) = <see cref="UixItemTooltipStyles.CardClass"/>.</summary>
+    [Fact]
+    public void ItemTooltipCardClass_MatchesUixItemTooltipStylesCardClass()
+    {
+        Match m = Regex.Match(ReadInterfacesJs(), @"(?m)^export\s+const\s+ITEM_TOOLTIP_CARD_CLASS\s*=\s*'(?<v>[^']*)'\s*;");
+        Assert.True(m.Success, $"{InterfacesJsRelativePath}: could not find \"export const ITEM_TOOLTIP_CARD_CLASS = '...';\".");
+        Assert.Equal(UixItemTooltipStyles.CardClass, m.Groups["v"].Value);
+        Assert.Equal("itemtooltip.card", m.Groups["v"].Value);
+    }
+
+    /// <summary>
+    /// The playground's tooltip demo carries the card class (so a Style export targets <c>itemtooltip.card</c>) and paints the class
+    /// default like <see cref="UixItemTooltipStyles.Card"/>: the card.raised gradient (surface-raised lightened 0.02 to surface-raised)
+    /// with both stops forced opaque.
+    /// </summary>
+    [Fact]
+    public void ItemTooltipCard_PlaygroundDemoCarriesTheClass_AndPaintsItOpaque()
+    {
+        string view = ReadRepoFile("playground", "js", "views", "interfaces.js");
+        Assert.Contains("data-uix-style=\"${I.ITEM_TOOLTIP_CARD_CLASS}\"", view);
+        Assert.Contains("I.itemTooltipCardFill(theme)", view);
+
+        Match fn = Regex.Match(ReadInterfacesJs(), @"export\s+function\s+itemTooltipCardFill\s*\(\s*theme\s*\)\s*\{(?<body>.*?)\r?\n\}",
+            RegexOptions.Singleline);
+        Assert.True(fn.Success, $"{InterfacesJsRelativePath}: could not find 'export function itemTooltipCardFill(theme) {{ ... }}'.");
+        string body = fn.Groups["body"].Value;
+        Assert.Contains("'surface-raised'", body);
+        Assert.Contains("C.withAlpha(c, 1)", body);
+        Assert.Contains("C.lighten(fill, 0.02)", body);
+    }
+
     [Fact]
     public void KeyHint_MatchesUixKeyHintLayout()
     {
@@ -409,13 +440,66 @@ public class InterfacesPlaygroundJsSyncTests
     [Fact]
     public void CharacterDialog_MatchesUixCharacterDialogLayout()
     {
-        AssertConstBlock("CHARACTER_DIALOG", typeof(UixCharacterDialogLayout), 9);
+        AssertConstBlock("CHARACTER_DIALOG", typeof(UixCharacterDialogLayout), 10);
+    }
+
+    /// <summary>
+    /// characterModTabArea mirrors <see cref="UixCharacterDialogLayout.ModTabArea"/> (bleed inset, top 25 above the content, sizes
+    /// clamped at 0) and characterDialogLayout mirrors <see cref="UixCharacterDialogLayout.Compute"/>'s content width
+    /// (385 + 2 x bleed) and uses it for modTabArea.
+    /// </summary>
+    [Fact]
+    public void CharacterDialog_JsPorts_ModTabAreaInsetByBleed()
+    {
+        AssertJsContains("characterModTabArea", JsFunctionBody("characterModTabArea"),
+            "const top = content.y - C2.vanillaTabContentTop;",
+            "return rect(content.x + C2.vanillaTabBleed, top, Math.max(0, content.w - 2 * C2.vanillaTabBleed), Math.max(0, bottom(content) - C2.vanillaTabBleed - top));");
+        AssertJsContains("characterDialogLayout", JsFunctionBody("characterDialogLayout"),
+            "const contentWidth = Math.max(C2.modTabContentWidth + 2 * C2.vanillaTabBleed, columns);",
+            "modTabArea: characterModTabArea(content),");
     }
 
     [Fact]
     public void CharacterStatsDrawer_MatchesUixCharacterStatsDrawerLayout()
     {
-        AssertConstBlock("CHARACTER_STATS_DRAWER", typeof(UixCharacterStatsDrawerLayout), 12);
+        AssertConstBlock("CHARACTER_STATS_DRAWER", typeof(UixCharacterStatsDrawerLayout), 13);
+    }
+
+    /// <summary>
+    /// statsDrawerLayout takes <see cref="UixCharacterStatsDrawerLayout.Compute"/>'s extraContentHeight (default 0, negative /
+    /// non-finite → 0) and adds it to the content height before the scroll decision; statsDrawerLabelBox mirrors
+    /// <see cref="UixCharacterStatsDrawerLayout.LabelBox"/> (one row high, a heading's at the bottom of its taller row) and
+    /// statsDrawerLabelTextOffset mirrors <see cref="UixCharacterStatsDrawerLayout.LabelTextOffset"/> (centred and floored in a
+    /// one-line box, 0 from two lines up or for a non-positive line); the drawer demo lays its labels out with both.
+    /// </summary>
+    [Fact]
+    public void CharacterStatsDrawer_JsPorts_ExtraContentHeight_LabelBox_LabelTextOffset()
+    {
+        Assert.Matches(@"(?m)^export\s+function\s+statsDrawerLayout\s*\(\s*windowHeight\s*,\s*kinds\s*,\s*extraContentHeight\s*=\s*0\s*\)",
+            ReadInterfacesJs());
+        string layout = JsFunctionBody("statsDrawerLayout");
+        AssertJsContains("statsDrawerLayout", layout,
+            "contentHeight += Number.isFinite(extraContentHeight) ? Math.max(0, extraContentHeight) : 0;",
+            "const scrollable = contentHeight > viewportHeight;");
+        Assert.True(layout.IndexOf("contentHeight += Number.isFinite(extraContentHeight)", StringComparison.Ordinal)
+            < layout.IndexOf("const scrollable = contentHeight > viewportHeight;", StringComparison.Ordinal),
+            $"{InterfacesJsRelativePath}: statsDrawerLayout must add extraContentHeight before the scroll decision; body: {layout}");
+
+        AssertJsContains("statsDrawerLabelBox", JsFunctionBody("statsDrawerLabelBox"),
+            "const S = CHARACTER_STATS_DRAWER;",
+            "const top = row.kind === 'header' ? row.label.y + Math.max(0, row.label.h - S.rowHeight) : row.label.y;",
+            "return rect(row.label.x, top, row.label.w, S.rowHeight);");
+
+        AssertJsContains("statsDrawerLabelTextOffset", JsFunctionBody("statsDrawerLabelTextOffset"),
+            "const fin0 = (v) => (Number.isFinite(v) ? Math.max(0, v) : 0);",
+            "const box = fin0(boxHeight);",
+            "const line = fin0(lineHeight);",
+            "if (line <= 0 || box >= 2 * line) return 0;",
+            "return Math.max(0, Math.floor((box - line) / 2));");
+
+        string view = ReadRepoFile("playground", "js", "views", "interfaces.js");
+        Assert.Contains("I.statsDrawerLabelTextOffset(S.rowHeight, lineH)", view);
+        Assert.Contains("I.statsDrawerLabelBox(r)", view);
     }
 
     /// <summary>CLOSE_BUTTON = the 4 public float consts of <see cref="UixCloseButtonStyles"/> (size 28, compact 20, icon 14, min hit 24).</summary>
@@ -887,7 +971,7 @@ public class InterfacesPlaygroundJsSyncTests
             "DIALOG_SHELL", "GAP_ROLES", "TITLE_BAR", "TITLE_BAR_SWITCH", "FORM_SWITCH", "SCROLLBAR", "RESIZE_GRIP", "SLOT_GRID_DIALOG",
             "MACHINE_DIALOG", "SELECTOR_DIALOG", "WAYPOINT_DIALOG", "MAP_SIZING", "MAP_FRAME", "MAP_SIDEBAR",
             "LEGACY_SCROLLBAR", "LEGACY_STYLES", "INVENTORY_DIALOG", "CHARACTER_DIALOG", "CHARACTER_STATS_DRAWER", "DEATH_SCREEN",
-            "HUD_PANEL", "HUD_STATBAR", "HUD_STATBAR_STYLE", "ITEM_TOOLTIP", "KEY_HINT", "INGAME_ERROR", "INGAME_DISCOVERY",
+            "HUD_PANEL", "HUD_STATBAR", "HUD_STATBAR_STYLE", "ITEM_TOOLTIP", "ITEM_TOOLTIP_CARD_CLASS", "KEY_HINT", "INGAME_ERROR", "INGAME_DISCOVERY",
             "BOSS_BAR_LABEL", "BOSS_BAR_LABEL_CLASS",
             "BLOCK_INFO_HUD", "SETTINGS_WINDOW", "HOTKEY_INPUT", "TEXT_DIALOG", "HANDBOOK", "FLAT_LIST", "FLAT_LIST_STYLE",
             "CHARACTER_CREATION", "VTML_COLORS", "NPC_DIALOGUE", "SYSTEM_DIALOGS", "TRADER", "CHAT",

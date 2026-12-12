@@ -29,6 +29,13 @@ public enum UixPatchKind
     /// <summary>A transpiler (inner prefixes / postfixes rewrite the body too and are reported as this kind).</summary>
     Transpiler,
     Finalizer,
+
+    /// <summary>
+    /// Not a Harmony patch: another mod's handler on a vanilla event (public API) that runs right after a compose BetterUIX replaces
+    /// and works on its result (e.g. <c>GuiDialogCharacterBase.ComposeExtraGuis</c> reading the vanilla <c>"playerstats"</c>
+    /// composer). Conflicts like a postfix: only on a <see cref="UixTargetRole.Compose"/> target. See <see cref="UixEventSubscribers"/>.
+    /// </summary>
+    EventHandler,
 }
 
 /// <summary>What a patched method is to the BetterUIX feature.</summary>
@@ -96,7 +103,8 @@ public sealed record UixCompatDecision(UixCompatOutcome Outcome, string? Owner, 
 /// <item><see cref="UixCompatMode.Off"/> = disabled; <see cref="UixCompatMode.Force"/> = always applied;</item>
 /// <item>an enabled mod from the feature's <c>IncompatibleMods</c> list = yield to that mod;</item>
 /// <item>a foreign prefix or transpiler on a target = yield; a foreign postfix on a <see cref="UixTargetRole.Compose"/> target (a
-/// method BetterUIX replaces entirely) = yield; postfixes on render / other targets and finalizers coexist;</item>
+/// method BetterUIX replaces entirely) = yield, and so does a foreign event handler (<see cref="UixPatchKind.EventHandler"/>) on one;
+/// postfixes on render / other targets and finalizers coexist;</item>
 /// <item>BetterUIX's own id (<see cref="OwnHarmonyId"/>), blank owners and ignored owners are skipped.</item>
 /// </list>
 /// The first conflict in input order names the owner.
@@ -166,7 +174,7 @@ public static class UixCompatClassifier
     public static bool Conflicts(UixForeignPatch patch) => patch.Kind switch
     {
         UixPatchKind.Prefix or UixPatchKind.Transpiler => true,
-        UixPatchKind.Postfix => patch.Role == UixTargetRole.Compose,
+        UixPatchKind.Postfix or UixPatchKind.EventHandler => patch.Role == UixTargetRole.Compose,
         _ => false,
     };
 
@@ -194,9 +202,12 @@ public static class UixCompatClassifier
     {
         string target = string.IsNullOrWhiteSpace(patch.Target) ? "the target" : patch.Target;
         string kind = patch.Kind.ToString().ToLowerInvariant();
-        return patch.Kind == UixPatchKind.Postfix
-            ? $"{kind} on {target} (a method BetterUIX replaces)"
-            : $"{kind} on {target}";
+        return patch.Kind switch
+        {
+            UixPatchKind.Postfix => $"{kind} on {target} (a method BetterUIX replaces)",
+            UixPatchKind.EventHandler => $"event handler on {target} (expects the vanilla result BetterUIX replaces)",
+            _ => $"{kind} on {target}",
+        };
     }
 }
 

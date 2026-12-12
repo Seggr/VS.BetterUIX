@@ -344,6 +344,7 @@ public static class UixStyleRegistry
         }
         Register(UixNutritionBarStyles.TrackClass, UixNutritionBarStyles.Track);
         Register(UixNutritionBarStyles.TooltipClass, UixNutritionBarStyles.Tooltip);
+        Register(UixItemTooltipStyles.CardClass, UixItemTooltipStyles.CardStyles);
         Register(UixMainMenuStyles.CreditsNameClass, UixMainMenuStyles.CreditsName);
         Register(UixMainMenuStyles.CreditsHeadingClass, UixMainMenuStyles.CreditsHeading);
         Register(UixMainMenuStyles.CreditsTitleClass, UixMainMenuStyles.CreditsTitle);

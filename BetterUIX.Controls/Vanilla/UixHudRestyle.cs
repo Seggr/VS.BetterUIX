@@ -481,15 +481,32 @@ public static class UixItemTooltipLayout
     }
 }
 
-/// <summary>Paint of a restyled item tooltip: the raised card and the preview well.</summary>
+/// <summary>Paint of a restyled item tooltip: the raised card (style class <see cref="CardClass"/>) and the preview well.</summary>
 public static class UixItemTooltipStyles
 {
-    /// <summary>The card: the raised card look (surface-raised gradient, border) with radius md at <see cref="UixItemTooltipLayout.CardElevation"/>.</summary>
+    /// <summary>Style class of the tooltip card (Normal is drawn); a style document (<c>ModConfig/betteruix-styles</c>) can override it.</summary>
+    public const string CardClass = "itemtooltip.card";
+
+    /// <summary>
+    /// The card's default: the raised card look (surface-raised gradient, border) with radius md at
+    /// <see cref="UixItemTooltipLayout.CardElevation"/>, its fill forced OPAQUE (both stops alpha 1) at opacity 1.
+    /// <para>
+    /// Why opaque: the card writes depth at <c>UixZ.TopHudTooltip</c> like vanilla's tooltip texture and is drawn mid composer loop
+    /// (inside the hovered dialog's render), so a composer rendered after it at a lower z fails the depth test under the card.
+    /// Vanilla's texture is opaque there; a translucent card would show the world through that hole (found with Gourmand 1.9.7's
+    /// character tab). Trade-off: a style document that overrides <see cref="CardClass"/> with a translucent fill or opacity below 1
+    /// brings that see-through hole back wherever another composer lies under the tooltip.
+    /// </para>
+    /// </summary>
     public static UixVisual Card(UixTheme theme)
     {
         ArgumentNullException.ThrowIfNull(theme);
-        return UixCardStyles.Card(theme, raised: true).Normal with { Radius = theme.Radii.Md, Elevation = UixItemTooltipLayout.CardElevation };
+        UixVisual card = UixCardStyles.Card(theme, raised: true).Normal with { Radius = theme.Radii.Md, Elevation = UixItemTooltipLayout.CardElevation };
+        return card with { FillFrom = card.FillFrom.WithAlpha(1f), FillTo = card.FillTo.WithAlpha(1f), Opacity = 1f };
     }
+
+    /// <summary>The built-in <see cref="CardClass"/> styles (every state the <see cref="Card"/> visual).</summary>
+    public static UixStateStyles CardStyles(UixTheme theme) => UixStateStyles.Uniform(Card(theme));
 
     /// <summary>The preview well: a normal BetterUIX slot well with radius md.</summary>
     public static UixVisual Well(UixTheme theme)

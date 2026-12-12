@@ -342,15 +342,17 @@ function statsDrawer(theme, left, windowHeight) {
   const d = I.statsDrawerLayout(windowHeight, DRAWER_ROWS.map(([kind]) => kind));
   const S = I.CHARACTER_STATS_DRAWER;
   const lineH = Math.ceil(theme.typography.sizes.sm * theme.typography['line-height']);
-  const textOffset = Math.max(0, Math.floor((S.rowHeight - lineH) / 2));
+  const textOffset = I.statsDrawerLabelTextOffset(S.rowHeight, lineH);
   const v = d.viewport;
   const abs = (r, dy = 0) => ({ x: v.x + r.x, y: v.y + r.y + dy, w: r.w, h: r.h });
   const body = d.rows.map((r, i) => {
     const [kind, label, value] = DRAWER_ROWS[i];
+    // Labels sit in one-row label boxes (UixStaticText, vanilla's 20-unit label bounds), the line centred in the box.
+    const box = I.statsDrawerLabelBox(r);
     if (kind === 'header') {
-      return text(abs(r.label, Math.max(0, r.label.h - S.rowHeight) + textOffset), label, { style: 'font-weight:var(--uix-weight-button)' });
+      return text(abs(box, textOffset), label, { style: 'font-weight:var(--uix-weight-button)' });
     }
-    const labelHtml = text(abs(r.label, textOffset), label, { muted: true });
+    const labelHtml = text(abs(box, textOffset), label, { muted: true });
     if (kind === 'bar') return labelHtml + hudStatbar(theme, label, 'food', value, DRAWER_BAR_MAX, DRAWER_BAR_MAX / 10, { size: { w: r.value.w, h: r.value.h }, at: abs(r.value) });
     return labelHtml + text(abs(r.value, textOffset), value);
   }).join('');
@@ -765,11 +767,13 @@ function hudHelpLine(theme, keys, action, hasWell) {
   return `<div class="uix-iface-hud-help" style="width:${Math.ceil(pill.w)}px;height:${pill.h}px"><i class="uix-iface-hud-pill" style="${px(pill)};background:${k.pill}"></i>${html}</div>`;
 }
 
-function hudTooltip() {
+/** RestyleItemTooltips: the item tooltip card (itemtooltip.card: card.raised look, radius md, elevation 3, fill opaque by default). */
+function hudTooltip(theme) {
   const well = I.itemTooltipWell(10, 10);
+  const fill = I.itemTooltipCardFill(theme);
   const lines = ['Durability: 187 / 250', 'Tool Tier: 2', 'Mining Speed: Stone 3.2x, Ore 3.2x', 'Attack power: 1.6 damage', '', '<span style="color:var(--uix-color-text-muted)">Breaks rock with ease</span>'];
   const descX = 10 + 64 + 50;
-  return `<div class="uix-iface-hud-tip" style="width:380px;height:${well.y + well.h + 10}px">`
+  return `<div class="uix-iface-hud-tip" data-uix-style="${I.ITEM_TOOLTIP_CARD_CLASS}" style="width:380px;height:${well.y + well.h + 10}px;background:linear-gradient(180deg, ${fill.from}, ${fill.to}) border-box">`
     + `<p class="uix-iface-hud-tip__name" style="left:10px;top:10px">Copper pickaxe</p>`
     + `<div class="uix-iface-hud-tip__well" style="${px(well)}">${icon('pickaxe', { size: 64, stroke: 1.4 })}</div>`
     + `<div class="uix-iface-hud-tip__lines" style="left:${descX}px;top:34px;width:${380 - descX - 10}px">${lines.map((l) => `<p>${l || '&nbsp;'}</p>`).join('')}</div></div>`;
@@ -824,7 +828,7 @@ function hudElements(theme) {
     + item('HotkeyComponent.DrawHotkey', hudChips(theme, ['Ctrl', 'Shift', 'E']))
     + item('drawHelp: Shift + right mouse', hudHelpLine(theme, ['Shift'], 'Refuel', false))
     + item('drawHelp: item well + right mouse', hudHelpLine(theme, [], 'Ignite', true))
-    + item('GuiElementItemstackInfo (item tooltip)', hudTooltip())
+    + item('GuiElementItemstackInfo (item tooltip, itemtooltip.card)', hudTooltip(theme))
     + item('In-game error (ReplaceIngameError; click to replay)', hudErrorLane(theme))
     + item('Discovery banner (ReplaceIngameDiscovery)', hudDiscovery(theme))
     + '</div>';

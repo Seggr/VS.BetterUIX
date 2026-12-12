@@ -385,7 +385,8 @@ floors (§4.2) hold at maximum tint. Anchor: hotbar stability gauge (`UixHotbarH
 - Static vs dynamic text (MUST): a converted window whose surface is a `UixCard` or any other per-frame Uix element holds
   no static elements (`AddStaticText`, `AddStaticCustomDraw`): `GuiComposer.Render` draws the composer's static texture
   first and the interactive elements after it, so the card paints over them. Text there is `AddDynamicText` /
-  `AddUixLabel` (§15).
+  `AddUixLabel` (§15), or `AddUixStaticText` (`UixStaticText`: a themed `GuiElementStaticText` drawn per frame through its
+  style class, default `label`) where vanilla code or other mods look the window's static texts up (TODO-0370).
 - Dynamic text clips to its bounds (static text does not): a label converted from static text gets width slack and at
   least one line of height, or its last glyph / descenders are cut. The pattern is `UixJsonDialogLayout.LabelTextRect`:
   width + `LabelGap` (8) x size multiplier to the right (the text is left-aligned, the slack is empty), height at least
@@ -989,6 +990,15 @@ in new code. Add new bands here. Shared band constants live in `UixZ` (`Core/Uix
 Private constants (`ListZ`, `TagZ`, `PanelZ`, the nutrition `Z`) count as named; they are listed here so the bands stay
 complete.
 
+Depth writes: GUI draws keep the depth test on, so whatever a shape writes at its z hides LATER draws at a lower z (composers
+render in order; a tooltip drawn inside one dialog's render precedes the next composer). Shadows therefore never write depth:
+`SdfShapeRenderer.Draw` draws an elevated shape's shadow in its own pass with depth writes off (`UixShapeStyle.ShadowOnly`), then
+the body (`BodyOnly`) with the caller's state (identical pixels at opacity 1; below 1 the ~1 px anti-aliased ring differs by
+`o(1 - o) a H`, accepted). A body that writes depth above other UI must be opaque where vanilla's texture is, or the world shows
+through the hole it leaves: make that the style class DEFAULT so documents can still override it (the item tooltip card,
+`itemtooltip.card`, defaults to an opaque fill at opacity 1). Trade-off: a translucent override of such a class brings the
+see-through hole back wherever another composer lies under it.
+
 Modal stacking: one modal at a time, popups above it, hover suppressed beneath (`UixOverlays`); unified host DES-0014.
 
 ## 12. Motion
@@ -1069,6 +1079,7 @@ restyles that class. Mod classes `{modid}:{name}` via `BetterUixApi.RegisterStyl
 | `UixToolDialogStyles` (`Controls/UixToolDialogStyles.cs`) | `hint.info`, `hotkey.well`, `status.ok`, `status.error` |
 | `UixVanillaControlStyles` (`Controls/UixVanillaControlStyles.cs`) | `toggle`, `toggle.on`, `dropdown`, `dropdown.menu`, `dropdown.option`, `slider.track`, `slider.fill`, `slider.value`, `slider.alarm` |
 | `UixNutritionBarStyles` (`Vanilla/UixNutritionBar.cs`) | `nutrition.{fruit,vegetable,grain,protein,dairy}`, `nutrition.track`, `nutrition.tooltip` |
+| `UixItemTooltipStyles` (`Vanilla/UixHudRestyle.cs`) | `itemtooltip.card` (restyled vanilla item tooltip card, `RestyleItemTooltips`; Normal drawn: the `card.raised` look at radius md, elevation 3, its fill forced opaque at opacity 1 by default because the card writes depth over later composers; a translucent override brings the see-through hole back, see "Depth writes" under the z table) |
 | `UixMainMenuStyles` (`Vanilla/UixMainMenu.cs`) | `mainmenu.credits.name`, `mainmenu.credits.heading` (department heading; the movie credits draw it at the theme `xl` size, heading weight), `mainmenu.credits.title`, `mainmenu.credits.subtitle` (title card), `mainmenu.credits.subheading` (translator language), `mainmenu.credits.role` (FEAT-0057 movie credits; list `UixMainMenuStyles.CreditsClasses` = playground `MAIN_MENU_CREDITS_STYLE_CLASSES`, mixes `UixCreditsMovieStyle`; the roll's fade is a per-line draw tint, never part of a class), `mainmenu.footer`, `mainmenu.greeting`, `mainmenu.greeting.close`, `mainmenu.bar`, `mainmenu.worldtabs`, `mainmenu.worldtab`, `mainmenu.worldtab.active`, `mainmenu.home.scrim` (the dim overlay over the logo and credits behind the other menu screens: theme `overlay` x `HomeScrimAlpha` 0.75; playground `MAIN_MENU_STYLE.homeScrimAlpha`, mock element `.uix-mainmenu__homescrim`), `mainmenu.login.background` (the login / update screens' fill around the login background art: opaque `UixMainMenuStyles.LoginBackgroundHex` `#2f2824`, the art's edge colour, theme-independent; no playground mock, D16) |
 | `UixWorldsStyles` (`Vanilla/UixWorldsStyles.cs`) | `worlds.list`, `worlds.row`, `worlds.row.selected`, `worlds.row.error`, `worlds.row.icon`, `worlds.tooltip`, `worlds.empty`, `worlds.scrim`, `worlds.tab.count`, `worlds.modal.error` |
 | `UixWorldEditStyles` (`Vanilla/UixWorldEditStyles.cs`) | `worldedit.header`, `worldedit.section`, `worldedit.row`, `worldedit.row.disabled`, `worldedit.row.mod`, `worldedit.facts`, `worldedit.playstyle`, `worldedit.playstyle.selected`, `worldedit.playstyle.disabled` |
@@ -1195,8 +1206,11 @@ checks stay as guards.
   invalidation hooks; off = every way home runs `StartMainMenu`; needs `ReplaceMainMenu`), `ShowHomeLayerBehindScreens` (the logo and credits behind the other menu
   screens under `mainmenu.home.scrim`, §9.4; off = vanilla's background only; needs `ReplaceMainMenu`);
   modder API group (`ModApiKeys`): `AllowModToasts` (off = toasts from other mods via the API / event bus are
-  suppressed). Groups `HudKeys` / `ModApiKeys` report missing keys
-  (`MissingRestyleKeys`, `MissingHudKeys`, `MissingModApiKeys`) and the host rewrites the file.
+  suppressed); other-mod workaround group (`ModWorkaroundKeys`, each patched only while that mod is loaded, `ModCompat` rules):
+  `FixGourmandSummaryAlignment` (Gourmand 1.9.7's character tab summary value column, misaligned at GUI scale != 1, is realigned by
+  `GourmandSummaryAlignmentPatch`; off = Gourmand's own layout). Groups `HudKeys` / `ModApiKeys` / `ModWorkaroundKeys` report
+  missing keys (`MissingRestyleKeys`, `MissingHudKeys`, `MissingModApiKeys`, `MissingModWorkaroundKeys`) and the host rewrites
+  the file.
 - **Main menu background** (`MainMenuBackgroundKeys` + `MainMenuBackgroundFile`, user decision 2026-12-09, §9.4; needs
   `ReplaceMainMenu`): `AnimatedMainMenuBackground` (true: an animated GIF / WebP replaces vanilla's still menu background; no
   file or a bad file = vanilla's background), `MainMenuBackgroundMotion` (false: the animation is still and cover-fit; true:
@@ -1309,13 +1323,21 @@ checks stay as guards.
 - Vanilla helpers (Controls): `UixDialogShellLayout`, `UixGapRoles` (spacing roles, §7.2 / §7.3; playground `GAP_ROLES`),
   `UixBoundsPlacement`, `UixComposeFallback`, `UixVtmlColors`, `UixJsonDialogLayout` (`LabelTextRect`: dynamic label
   clipping slack, §6), yield mode `UixCompatClassifier` / `UixCompatFeatures` / `UixStaticValueOwnership`
-  (`Vanilla/UixCompat.cs`, §13.3) with `UixGuiStyleWriter` (`Theme/UixGuiStyleBridge.cs`, per-field GuiStyle writes, §15;
+  (`Vanilla/UixCompat.cs`, §13.3; other mods' handlers on a vanilla event count as foreign hooks: `UixEventSubscribers`,
+  `UixPatchKind.EventHandler`, `VanillaUiHost.AddCompatHookSource`) with `UixGuiStyleWriter` (`Theme/UixGuiStyleBridge.cs`, per-field GuiStyle writes, §15;
   `RestoreOursToVanilla`: session-end reset of fields still holding our values, §13.3),
   `UixDialogSizeMemory`, `UixLegacyScrollbarLayout`, `UixNavItemLayout`, `UixScrollLogic`, `UixResizeGripLayout` (the grip
   dots), `UixPatchOwnership` (which Harmony patch entries an apply step added, §16), `UixTutorialHudLayout` /
   `UixTutorialHudStyles` (playground `TUTORIAL_HUD` / `TUTORIAL_HUD_STYLE`), `UixLegacyTextButtonStyle` (the tier B text-button
   look and z), `UixLegacyFormRestyle` (`BetterUIX.Controls/Vanilla`): state mappings and step-column geometry shared by the tier B
   form restyle; `UixListMenu.TryInstall` themes the list of a plain vanilla dropdown.
+- Vanilla API faces of Uix controls (Controls): `UixHorizontalTabsBridge` (`Controls/UixHorizontalTabsBridge.cs`): a draw-less,
+  input-less `GuiElementHorizontalTabs` under vanilla's key next to a `UixTabs` strip (the look stays the strip's `tabs.item` /
+  `tabs.indicator`), so `GetHorizontalTabs(key)`, `SetValue`, `activeElement` and `tabs` work for mods; selection kept in step
+  by the pure `UixTabSelectionSync`. Used by the character window (key `tabs`, `SetValue(i, true)` queued to vanilla's
+  `OnTabClicked`). Mod tab parent area: `UixCharacterDialogLayout.ModTabArea` (`VanillaTabContentTop` 25, `VanillaTabBleed` 3;
+  playground `CHARACTER_DIALOG`, `characterModTabArea`): content width − 6 by content height + 22 (385 x 325), not vanilla's
+  373 x 326; it keeps vanilla's convention (content from y 25, sized from `fixedWidth` / `fixedHeight`, small bleed past them).
 - Modal card: `UixWorldsModalLayout.Card(preferredWidth, contentHeight, area)` / `Footer(...)`: the one modal card layout
   of the Worlds window and the world edit screens (clamped by `UixModalLayout.Width` / `ClampHeight`, §7.5).
   `UixFocusRing.ShrinkFor`: an inset focus ring at a CSS outline-offset.
@@ -1442,6 +1464,7 @@ Design within these or fix the tool.
 | Tier B restyle | Drawing only; skip without runtime or for overriding subclasses (`LegacyRestyle.DrawsLikeVanilla`); keep vanilla z; render-time SDF preferred; no per-frame allocations; failure latch per patch |
 | Tier C conversion | Exact dialog type only; keep composer key and read element keys; set-aside fallback for constructor-composed dialogs (`VanillaDialogPatchKit.TrySetAside`, `UixComposeFallback.TryCompose`); recompose on `ThemeChanged` |
 | Static elements under a Uix surface | `GuiComposer.Render` draws the static texture first, interactive elements after; a per-frame surface (`UixCard`, panels drawn each frame) covers every `AddStaticText` / `AddStaticCustomDraw` on it. Use `AddDynamicText` / `AddUixLabel`, sized for clipping (§6, `UixJsonDialogLayout.LabelTextRect`) |
+| Panels mods extend | A converted composer that mods extend through public API (e.g. `ComposeExtraGuis` handlers on `"playerstats"`) keeps vanilla's contract instead of yielding: the composer exists in every state (collapsed = built, disabled, off-screen), labels are `UixStaticText` with vanilla's lang text in vanilla-sized boxes, rows share one content parent left open on the composer's parent stack (late adds land in the scrolling clip), chrome sits at `fixedY` 0 or in the fixed offset (mods shift by `fixedY`), the clip end and tabs draw after order 0, the composer is `OnlyDynamic` and foreign static texts get an `UixAdoptedStaticText`; the scroll range grows by what foreign rows need (`UixCharacterStatsDrawer.AfterExtraGuis`, TODO-0370) |
 | Chat and command text | VTML, not plain text: escape with `UixVtml.Escape` / `EscapeLines`; no raw `<` `>` `&` in chat lang strings (§6) |
 | Lang templates | Fallback helpers return `UixLang.Template` (unformatted); callers format with the real arguments, never `Lang.Get` of a placeholder template without arguments (§6) |
 | Tracking GuiStyle values | Vanilla mutates some `GuiStyle` arrays in place (`GuiElementListMenu` writes `GuiStyle.DialogHighlightColor[3]` when it composes a dropdown's hover texture). Code that tracks GuiStyle values compares against copies taken at write / capture time (`UixStaticValueOwnership.Snapshot` / `SameValue`, `UixGuiStyleWriter`), never against the instance it wrote |

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using BetterUIX.Compat;
 using BetterUIX.Controls.Vanilla;
 using HarmonyLib;
 using Vintagestory.API.Client;
@@ -67,6 +68,10 @@ internal sealed class VanillaUiHost : IDisposable
     /// <summary>Adds the methods whose foreign patches decide <paramref name="feature"/> (from a patch's Apply, during the host start).</summary>
     public static void AddCompatTargets(string feature, UixTargetRole role, params MethodBase?[] methods)
         => Current?.Compat.AddTargets(feature, role, methods);
+
+    /// <summary>Adds a source of foreign non-Harmony hooks (event handlers) for <paramref name="feature"/> (see <see cref="VanillaCompat.AddHookSource"/>).</summary>
+    public static void AddCompatHookSource(string feature, Func<IEnumerable<UixForeignPatch>> source)
+        => Current?.Compat.AddHookSource(feature, source);
 
     /// <summary>The feature's patch is in place but does nothing (a transpiler found no matching IL): reported as no-op.</summary>
     public static void MarkCompatNoOp(string feature, string reason) => Current?.Compat.MarkNoOp(feature, reason);
@@ -360,6 +365,13 @@ internal sealed class VanillaUiHost : IDisposable
         {
             host.TryPatchMany(IngameDiscoveryPatch.Name, IngameDiscoveryPatch.Apply);
         }
+
+        // Workarounds for other mods' bugs: each patched only while the offending mod is loaded (ModCompat rules).
+        if (config.FixGourmandSummaryAlignment && ModCompat.IsActive(GourmandSummaryAlignmentPatch.GourmandModId))
+        {
+            // Gourmand 1.9.7: the character tab summary's value column misaligned at GUI scale != 1 (postfix on AddGourmandSummary).
+            host.TryPatch(GourmandSummaryAlignmentPatch.Name, (h, log) => GourmandSummaryAlignmentPatch.Apply(h, log, api));
+        }
         return host;
     }
 
@@ -499,6 +511,7 @@ internal sealed class VanillaUiHost : IDisposable
         CoreWindowPatch.Reset();
         CharacterStatsDrawerPatch.Reset();
         CharacterEnvironmentPatch.Reset();
+        UixCharacterWindow.Reset();
         NutritionBarPatch.Reset();
         SettingsWindowPatch.Reset();
         PauseMenuPatch.Reset();

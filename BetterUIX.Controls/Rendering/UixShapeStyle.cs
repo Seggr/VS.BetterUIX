@@ -179,6 +179,32 @@ public readonly record struct UixShapeStyle
             && (BorderWidth <= 0f || BorderColor.A <= 0f)
             && (ShadowColor.A <= 0f));
 
+    /// <summary>True when the style draws a drop shadow (<see cref="ShadowColor"/> has alpha).</summary>
+    public bool HasShadow => ShadowColor.A > 0f;
+
+    /// <summary>True when the shape itself (fill or border) is visible, ignoring the shadow and <see cref="Opacity"/>.</summary>
+    public bool HasBody => FillFrom.A > 0f || FillTo.A > 0f || (BorderWidth > 0f && BorderColor.A > 0f);
+
+    /// <summary>
+    /// This style with only its drop shadow (fill, vignette and border transparent): the shader then outputs exactly the shadow
+    /// term of the full style (outside the shape only, like CSS box-shadow). Drawn without depth writes by <c>SdfShapeRenderer</c>
+    /// so a mostly transparent shadow fringe never hides what later draws put under it.
+    /// </summary>
+    public UixShapeStyle ShadowOnly() => this with
+    {
+        FillFrom = FillFrom.WithAlpha(0f),
+        FillTo = FillTo.WithAlpha(0f),
+        VignetteColor = VignetteColor.WithAlpha(0f),
+        BorderColor = BorderColor.WithAlpha(0f),
+    };
+
+    /// <summary>
+    /// This style without its drop shadow (the fill, vignette and border only; its <see cref="ComputeQuad"/> then covers just the
+    /// shape). Drawing <see cref="ShadowOnly"/> and then this composes the same pixels as the full style in one pass (premultiplied
+    /// "over"; the shadow is zero inside the shape).
+    /// </summary>
+    public UixShapeStyle BodyOnly() => this with { ShadowColor = ShadowColor.WithAlpha(0f) };
+
     /// <summary>
     /// The quad that must be rasterised so the shadow and anti-aliased edge fit: the shape rect
     /// grown by the shadow blur plus offset, plus a small anti-aliasing margin.

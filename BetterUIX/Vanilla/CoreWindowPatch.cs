@@ -192,8 +192,13 @@ internal static class CoreWindowPatch
             Kit.Fail(state, CoreWindowKind.Character, CharacterName, ex);
             return true;
         }
-        // Outside the try: the extra panels (environment / stats) are other code; their exceptions behave as in vanilla.
-        UixCharacterWindow.AfterCompose(__instance);
+        // Outside the try (a failure here is not a failure of our window): the ComposeExtraGuis handlers (the game's own
+        // environment / stats panels, and mods subscribing through public API) run one at a time, each contained, because the game
+        // does not catch exceptions out of ComposeGuis and would close. A failing vanilla or foreign handler is logged once (Warning)
+        // and, if the BetterUIX stats drawer was in use, the drawer is switched off for the session as a precaution and the window
+        // is recomposed once with vanilla's stats window; BetterUIX's own handlers log an Error without the fallback
+        // (UixCharacterWindow.AfterCompose).
+        UixCharacterWindow.AfterCompose(__instance, capi);
         return false;
     }
 

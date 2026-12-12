@@ -123,6 +123,9 @@ public class UixCompatTests
     [InlineData(UixPatchKind.Finalizer, UixTargetRole.Compose, false)]
     [InlineData(UixPatchKind.Finalizer, UixTargetRole.Render, false)]
     [InlineData(UixPatchKind.Finalizer, UixTargetRole.Other, false)]
+    [InlineData(UixPatchKind.EventHandler, UixTargetRole.Compose, true)]
+    [InlineData(UixPatchKind.EventHandler, UixTargetRole.Render, false)]
+    [InlineData(UixPatchKind.EventHandler, UixTargetRole.Other, false)]
     public void Conflicts_Matrix(UixPatchKind kind, UixTargetRole role, bool expected)
     {
         Assert.Equal(expected, UixCompatClassifier.Conflicts(P("x", kind, role)));
@@ -237,6 +240,88 @@ public class UixCompatTests
         Assert.Same(UixCompatDecision.Applied, UixCompatClassifier.Decide(UixCompatMode.Auto, null));
         Assert.Same(UixCompatDecision.Applied, UixCompatClassifier.Decide(UixCompatMode.Auto, Array.Empty<UixForeignPatch>()));
         Assert.Same(UixCompatDecision.Applied, UixCompatClassifier.Decide(UixCompatMode.Auto, null, null, Array.Empty<string>()));
+    }
+
+    // ---------- Decide: event handlers (UixPatchKind.EventHandler, UixEventSubscribers) ----------
+
+    private const string ExtraGuis = "GuiDialogCharacter.ComposeExtraGuis";
+
+    private static UixForeignPatch Handler(string owner, UixTargetRole role = UixTargetRole.Compose, string target = ExtraGuis)
+        => P(owner, UixPatchKind.EventHandler, role, target);
+
+    [Fact]
+    public void PatchKind_ExistingNumericValues_AreUnchanged_EventHandlerAppended()
+    {
+        Assert.Equal(0, (int)UixPatchKind.Prefix);
+        Assert.Equal(1, (int)UixPatchKind.Postfix);
+        Assert.Equal(2, (int)UixPatchKind.Transpiler);
+        Assert.Equal(3, (int)UixPatchKind.Finalizer);
+        Assert.Equal(4, (int)UixPatchKind.EventHandler);
+        Assert.Equal(5, Enum.GetValues<UixPatchKind>().Length);
+    }
+
+    [Fact]
+    public void Decide_EventHandler_OnComposeTarget_Yields_WithReason()
+    {
+        UixCompatDecision d = UixCompatClassifier.Decide(UixCompatMode.Auto, new[] { Handler("gourmand") });
+        Assert.Equal(UixCompatOutcome.Yielded, d.Outcome);
+        Assert.Equal("gourmand", d.Owner);
+        Assert.Equal($"event handler on {ExtraGuis} (expects the vanilla result BetterUIX replaces)", d.Reason);
+        Assert.True(d.KeepsVanilla);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void Decide_EventHandler_Reason_BlankTarget_SaysTheTarget(string? target)
+    {
+        UixCompatDecision d = UixCompatClassifier.Decide(UixCompatMode.Auto, new[] { Handler("gourmand", UixTargetRole.Compose, target!) });
+        Assert.Equal("event handler on the target (expects the vanilla result BetterUIX replaces)", d.Reason);
+    }
+
+    [Theory]
+    [InlineData(UixTargetRole.Render)]
+    [InlineData(UixTargetRole.Other)]
+    public void Decide_EventHandler_OnRenderOrOther_Applies(UixTargetRole role)
+    {
+        Assert.Same(UixCompatDecision.Applied, UixCompatClassifier.Decide(UixCompatMode.Auto, new[] { Handler("gourmand", role) }));
+    }
+
+    [Fact]
+    public void Decide_EventHandler_Force_StillApplies_Off_IsDisabled()
+    {
+        UixForeignPatch[] handlers = { Handler("gourmand") };
+        Assert.Same(UixCompatDecision.Applied, UixCompatClassifier.Decide(UixCompatMode.Force, handlers));
+        Assert.Same(UixCompatDecision.Disabled, UixCompatClassifier.Decide(UixCompatMode.Off, handlers));
+    }
+
+    [Theory]
+    [InlineData("gourmand")]
+    [InlineData("GOURMAND")]
+    [InlineData("  Gourmand ")]
+    public void Decide_EventHandler_IgnoredOwner_IsSkipped(string ignore)
+    {
+        Assert.Same(UixCompatDecision.Applied, UixCompatClassifier.Decide(UixCompatMode.Auto, new[] { Handler("gourmand") }, new[] { ignore }));
+        // A later foreign handler still yields and names its owner.
+        UixCompatDecision d = UixCompatClassifier.Decide(UixCompatMode.Auto, new[] { Handler("gourmand"), Handler("other.mod") }, new[] { ignore });
+        Assert.Equal("other.mod", d.Owner);
+    }
+
+    [Fact]
+    public void Decide_EventHandlerEntries_FromForeignHandlers_YieldToTheFirstForeignOwner()
+    {
+        UixEventSubscriber[] subscribers =
+        {
+            new("VSSurvivalMod", "survival", "Vintagestory.GameContent.CharacterExtraDialogs.Dlg_ComposeExtraGuis"),
+            new("BetterUIX", "betteruix", "BetterUIX.Vanilla.X.Y", UixSubscriberOrigin.Own),
+            new("Gourmand", "gourmand", "Gourmand.Gui.PlayerStatsDialog.Compose"),
+        };
+        IReadOnlyList<UixForeignPatch> entries = UixEventSubscribers.ForeignHandlers(subscribers, ExtraGuis);
+        UixCompatDecision d = UixCompatClassifier.Decide(UixCompatMode.Auto, entries);
+        Assert.Equal(UixCompatOutcome.Yielded, d.Outcome);
+        Assert.Equal("gourmand", d.Owner);
+        Assert.Same(UixCompatDecision.Applied, UixCompatClassifier.Decide(UixCompatMode.Auto, entries, new[] { "gourmand" }));
     }
 
     // ---------- TryParseMode ----------

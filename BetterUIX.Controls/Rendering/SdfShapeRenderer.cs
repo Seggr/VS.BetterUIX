@@ -1,5 +1,6 @@
 using System;
 using BetterUIX.Controls.Theme;
+using OpenTK.Graphics.OpenGL;
 using Vintagestory.API.Client;
 using Vintagestory.API.MathTools;
 
@@ -74,6 +75,19 @@ public sealed class SdfShapeRenderer : IDisposable
 
     /// <summary>
     /// Draws one shape. Saves and restores the active shader and the GL state it touches.
+    /// <para>
+    /// A shape with a drop shadow is drawn in two passes: first the shadow alone (<see cref="UixShapeStyle.ShadowOnly"/>) with depth
+    /// writes OFF, then the body (<see cref="UixShapeStyle.BodyOnly"/>) with the caller's depth-write state. A shadow is a mostly
+    /// transparent decoration around the shape: if it wrote depth (the shader only discards alpha &lt;= 0.0005) everything drawn later
+    /// at a lower z under its fringe would fail the depth test and leave a see-through hole (the item tooltip drawn inside the
+    /// character dialog hid the next composer, Gourmand 1.9.7 report). A shape without a shadow is one pass, exactly as before.
+    /// </para>
+    /// <para>
+    /// At <see cref="UixShapeStyle.Opacity"/> 1 the two passes compose the same pixels as one (premultiplied "over"; the shadow term
+    /// is zero inside the shape). Below 1 they differ on the shape's ~1 px anti-aliased edge only, where body and shadow overlap: one
+    /// pass gives <c>o(S + H(1 - a))</c>, two passes <c>oS + oH(1 - oa)</c> over the destination, i.e. the ring's shadow is stronger
+    /// by <c>o(1 - o) a H</c> (o opacity, S / a body colour / alpha, H shadow, all premultiplied). Negligible, and accepted.
+    /// </para>
     /// </summary>
     /// <param name="style">Geometry and paint, in render pixels.</param>
     /// <param name="z">Ortho depth, same convention as <c>Render2DTexture</c> (GUI elements use 50).</param>
@@ -91,11 +105,6 @@ public sealed class SdfShapeRenderer : IDisposable
 
         IRenderAPI render = capi.Render;
         IShaderProgram prog = program!;
-        UixRect quadRect = style.ComputeQuad();
-        UixCornerRadii radii = style.Radii.ClampTo(style.Rect.Width, style.Rect.Height);
-        UixCornerCuts cuts = style.Cuts.ClampTo(style.Rect.Width, style.Rect.Height);
-        (float gx, float gy) = UixShapeStyle.GradientDirection(style.GradientAngleDegrees);
-        float opacity = Math.Clamp(style.Opacity, 0f, 1f);
 
         using UixGlStateGuard guard = UixGlStateGuard.Capture(render);
         render.GlToggleBlend(true, EnumBlendMode.PremultipliedAlpha);
@@ -104,29 +113,64 @@ public sealed class SdfShapeRenderer : IDisposable
         {
             prog.UniformMatrix("projectionMatrix", render.CurrentProjectionMatrix);
             prog.UniformMatrix("modelViewMatrix", render.CurrentModelviewMatrix);
-            prog.Uniform("quadRect", quadRect.X, quadRect.Y, quadRect.Width, quadRect.Height);
             prog.Uniform("zDepth", z);
-            prog.Uniform("shapeRect", style.Rect.X, style.Rect.Y, style.Rect.Width, style.Rect.Height);
-            prog.Uniform("cornerRadii", radii.TopLeft, radii.TopRight, radii.BottomRight, radii.BottomLeft);
-            prog.Uniform("cornerCuts", cuts.TopLeft, cuts.TopRight, cuts.BottomRight, cuts.BottomLeft);
-            SetColor(prog, "fillFrom", style.FillFrom);
-            SetColor(prog, "fillTo", style.FillTo);
-            prog.Uniform("gradientDir", gx, gy);
-            // Uniforms keep their last value per program, so the defaults (no vignette) are sent every draw.
-            SetColor(prog, "vignetteColor", style.VignetteColor);
-            prog.Uniform("vignetteRange", Math.Clamp(style.VignetteRange, 0f, 1f));
-            SetColor(prog, "borderColor", style.BorderColor);
-            prog.Uniform("borderWidth", Math.Max(0f, style.BorderWidth));
-            SetColor(prog, "shadowColor", style.ShadowColor);
-            prog.Uniform("shadowOffset", style.ShadowOffsetX, style.ShadowOffsetY);
-            prog.Uniform("shadowBlur", Math.Max(0f, style.ShadowBlur));
-            prog.Uniform("opacity", opacity);
-            render.RenderMesh(quad);
+            SetSharedUniforms(prog, style);
+            if (!style.HasShadow)
+            {
+                RenderPass(prog, style);
+                return;
+            }
+            // Shadow pass: never writes depth (restored by the guard, and right below for the body pass).
+            GL.DepthMask(false);
+            RenderPass(prog, style.ShadowOnly());
+            GL.DepthMask(guard.DepthWriteEnabled);
+            if (style.HasBody)
+            {
+                RenderPass(prog, style.BodyOnly());
+            }
         }
         finally
         {
             prog.Stop();
         }
+    }
+
+    /// <summary>
+    /// Uploads the uniforms both passes share (geometry, gradient direction, vignette range, border width, shadow geometry, opacity):
+    /// <see cref="UixShapeStyle.ShadowOnly"/> and <see cref="UixShapeStyle.BodyOnly"/> change colours only.
+    /// </summary>
+    private static void SetSharedUniforms(IShaderProgram prog, in UixShapeStyle style)
+    {
+        UixCornerRadii radii = style.Radii.ClampTo(style.Rect.Width, style.Rect.Height);
+        UixCornerCuts cuts = style.Cuts.ClampTo(style.Rect.Width, style.Rect.Height);
+        (float gx, float gy) = UixShapeStyle.GradientDirection(style.GradientAngleDegrees);
+
+        prog.Uniform("shapeRect", style.Rect.X, style.Rect.Y, style.Rect.Width, style.Rect.Height);
+        prog.Uniform("cornerRadii", radii.TopLeft, radii.TopRight, radii.BottomRight, radii.BottomLeft);
+        prog.Uniform("cornerCuts", cuts.TopLeft, cuts.TopRight, cuts.BottomRight, cuts.BottomLeft);
+        prog.Uniform("gradientDir", gx, gy);
+        // Uniforms keep their last value per program, so the defaults (no vignette) are sent every draw.
+        prog.Uniform("vignetteRange", Math.Clamp(style.VignetteRange, 0f, 1f));
+        prog.Uniform("borderWidth", Math.Max(0f, style.BorderWidth));
+        prog.Uniform("shadowOffset", style.ShadowOffsetX, style.ShadowOffsetY);
+        prog.Uniform("shadowBlur", Math.Max(0f, style.ShadowBlur));
+        prog.Uniform("opacity", Math.Clamp(style.Opacity, 0f, 1f));
+    }
+
+    /// <summary>
+    /// Uploads what differs per pass (the quad <paramref name="pass"/> needs and its fill / vignette / border / shadow colours) and
+    /// renders the quad. The shared uniforms (<see cref="SetSharedUniforms"/>) and the matrices / z are already set.
+    /// </summary>
+    private void RenderPass(IShaderProgram prog, in UixShapeStyle pass)
+    {
+        UixRect quadRect = pass.ComputeQuad();
+        prog.Uniform("quadRect", quadRect.X, quadRect.Y, quadRect.Width, quadRect.Height);
+        SetColor(prog, "fillFrom", pass.FillFrom);
+        SetColor(prog, "fillTo", pass.FillTo);
+        SetColor(prog, "vignetteColor", pass.VignetteColor);
+        SetColor(prog, "borderColor", pass.BorderColor);
+        SetColor(prog, "shadowColor", pass.ShadowColor);
+        capi.Render.RenderMesh(quad);
     }
 
     private static void SetColor(IShaderProgram prog, string name, UixColor c)

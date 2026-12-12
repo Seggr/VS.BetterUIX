@@ -60,6 +60,12 @@ public readonly ref struct UixGlStateGuard
     /// <summary>Captures the current state and stops the active shader program.</summary>
     public static UixGlStateGuard Capture(IRenderAPI render) => new(render);
 
+    /// <summary>
+    /// The captured depth write mask: lets a draw turn depth writes off for one pass (a shadow) and give the next pass the caller's
+    /// state back before <see cref="Dispose"/> restores everything.
+    /// </summary>
+    public bool DepthWriteEnabled => depthMask;
+
     public void Dispose()
     {
         SetCap(EnableCap.Blend, blend);

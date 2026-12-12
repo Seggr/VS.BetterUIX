@@ -35,6 +35,7 @@
 //   CREDITS_ROLL      <- UixCreditsRoll                  (main menu credits: line heights, scroll speed, fade band)
 //   MAIN_MENU_STYLE   <- UixMainMenuStyles               (mainmenu.* style class defaults: alphas / mixes)
 //   ITEM_TOOLTIP      <- UixItemTooltipLayout            (batch 2: restyled GuiElementItemstackInfo well + card elevation)
+//   ITEM_TOOLTIP_CARD_CLASS <- UixItemTooltipStyles.CardClass (class itemtooltip.card: card.raised look, fill opaque by default)
 //   KEY_HINT          <- UixKeyHintLayout                (batch 2: key chips + interaction help pills)
 //   INGAME_ERROR      <- UixIngameErrorLayout            (batch 2: in-game error toast)
 //   INGAME_DISCOVERY  <- UixIngameDiscoveryLayout        (batch 2: discovery banner)
@@ -456,6 +457,7 @@ export const CHARACTER_DIALOG = {
   armorRowStep: 102,
   modTabContentWidth: 385,
   vanillaTabContentTop: 25,
+  vanillaTabBleed: 3,
   tabHeight: 28,
   tabStripHeight: 29,
   tabsContentGap: 4,
@@ -474,6 +476,7 @@ export const CHARACTER_STATS_DRAWER = {
   toggleWidth: 14,
   toggleHeight: 48,
   toggleHitSlop: 10,
+  hiddenOffset: 10000,
 };
 
 export const CHARACTER_ENVIRONMENT = {
@@ -1211,6 +1214,20 @@ export function itemTooltipWell(contentX, contentY, marginTop = 24, itemStackSiz
   return rect(contentX, contentY + marginTop, size, size);
 }
 
+/** Style class of the item tooltip card (UixItemTooltipStyles.CardClass); the demo element carries it as data-uix-style. */
+export const ITEM_TOOLTIP_CARD_CLASS = 'itemtooltip.card';
+
+/**
+ * UixItemTooltipStyles.Card (class default): the card.raised gradient (surface-raised lightened 0.02 -> surface-raised) with both
+ * stops forced OPAQUE (alpha 1) at opacity 1; { from, to } hex. Opaque because in game the card writes depth over later composers
+ * (STYLE-GUIDE "Depth writes"): a translucent override of the class shows the world through wherever another window lies under it.
+ */
+export function itemTooltipCardFill(theme) {
+  const fill = tok(theme, 'surface-raised');
+  const opaque = (c) => C.toHex(C.withAlpha(c, 1));
+  return { from: opaque(C.lighten(fill, 0.02)), to: opaque(fill) };
+}
+
 /** UixKeyHintLayout.HasSeparator: a "+" only once the pen has moved past the line's first symbol position. */
 export const hasSeparator = (penX, lineStart = 0) => penX > (Number.isFinite(lineStart) ? lineStart : 0);
 
@@ -1377,6 +1394,14 @@ export function characterColumnsWidth(showArmorSlots) {
   return showArmorSlots ? width + slot + C2.columnGap : width;
 }
 
+/** UixCharacterDialogLayout.ModTabArea: the mod tab handlers' parent, inset by the vanilla bleed, y 25 above the content. */
+export function characterModTabArea(content) {
+  const C2 = CHARACTER_DIALOG;
+  const top = content.y - C2.vanillaTabContentTop;
+  return rect(content.x + C2.vanillaTabBleed, top, Math.max(0, content.w - 2 * C2.vanillaTabBleed),
+    Math.max(0, bottom(content) - C2.vanillaTabBleed - top));
+}
+
 /** UixCharacterDialogLayout.Compute: { width, height, tabs, content, modTabArea, showArmorSlots, armorHead/Body/Legs, leftSlots, inset, rightSlots }. */
 export function characterDialogLayout(tabsHeight, showArmorSlots) {
   const G = SLOT_GRID_DIALOG;
@@ -1385,7 +1410,7 @@ export function characterDialogLayout(tabsHeight, showArmorSlots) {
   const slot = G.pitch - G.slotPadding;
   const tabsH = Number.isFinite(tabsHeight) ? Math.max(0, tabsHeight) : 0;
   const columns = characterColumnsWidth(showArmorSlots);
-  const contentWidth = Math.max(C2.modTabContentWidth, columns);
+  const contentWidth = Math.max(C2.modTabContentWidth + 2 * C2.vanillaTabBleed, columns);
   const contentHeight = C2.slotRows * G.pitch - G.slotPadding;
   const tabs = rect(D.padding, D.contentTop, contentWidth, tabsH);
   const content = rect(D.padding, bottom(tabs) + C2.tabsContentGap, contentWidth, contentHeight);
@@ -1407,7 +1432,7 @@ export function characterDialogLayout(tabsHeight, showArmorSlots) {
     height: bottom(content) + D.padding,
     tabs,
     content,
-    modTabArea: rect(D.padding, content.y - C2.vanillaTabContentTop, contentWidth, contentHeight + C2.vanillaTabContentTop),
+    modTabArea: characterModTabArea(content),
     showArmorSlots,
     armorHead,
     armorBody,
@@ -1428,8 +1453,10 @@ export function statsDrawerToggleRect(hostWidth, hostHeight) {
 /**
  * UixCharacterStatsDrawerLayout.Compute: { width, height, viewport, contentHeight, scrollable, scrollbar, rows: [{ kind, row, label, value }], toggle }
  * for kinds 'header' | 'bar' | 'value' | 'note' (row rects in content coordinates, i.e. relative to the viewport at scroll 0).
+ * extraContentHeight (default 0; negative / non-finite -> 0): room below the rows for rows other mods add through the vanilla
+ * contract; counts for contentHeight and the scroll decision, the rows do not move.
  */
-export function statsDrawerLayout(windowHeight, kinds) {
+export function statsDrawerLayout(windowHeight, kinds, extraContentHeight = 0) {
   const S = CHARACTER_STATS_DRAWER;
   const G = SLOT_GRID_DIALOG;
   const p = S.padding;
@@ -1438,6 +1465,7 @@ export function statsDrawerLayout(windowHeight, kinds) {
   const list = kinds ?? [];
   let contentHeight = 0;
   list.forEach((k, i) => { contentHeight += (k === 'header' ? S.headerHeight : S.rowHeight) + (k === 'header' && i > 0 ? S.sectionGap : 0); });
+  contentHeight += Number.isFinite(extraContentHeight) ? Math.max(0, extraContentHeight) : 0;
   const scrollable = contentHeight > viewportHeight;
   const fullWidth = S.width - 2 * p;
   const contentWidth = scrollable ? fullWidth - G.scrollbarWidth - G.scrollbarGap : fullWidth;
@@ -1463,6 +1491,25 @@ export function statsDrawerLayout(windowHeight, kinds) {
     rows,
     toggle: statsDrawerToggleRect(S.width, height),
   };
+}
+
+/**
+ * UixCharacterStatsDrawerLayout.LabelBox: a row's label box (content coordinates), one rowHeight high; a heading's is the bottom
+ * rowHeight of its taller row (mods lay out from these 20-unit boxes like vanilla's).
+ */
+export function statsDrawerLabelBox(row) {
+  const S = CHARACTER_STATS_DRAWER;
+  const top = row.kind === 'header' ? row.label.y + Math.max(0, row.label.h - S.rowHeight) : row.label.y;
+  return rect(row.label.x, top, row.label.w, S.rowHeight);
+}
+
+/** UixCharacterStatsDrawerLayout.LabelTextOffset: a text line centred (floored) in a one-line box, top (0) in a box of two lines or more. */
+export function statsDrawerLabelTextOffset(boxHeight, lineHeight) {
+  const fin0 = (v) => (Number.isFinite(v) ? Math.max(0, v) : 0);
+  const box = fin0(boxHeight);
+  const line = fin0(lineHeight);
+  if (line <= 0 || box >= 2 * line) return 0;
+  return Math.max(0, Math.floor((box - line) / 2));
 }
 
 /** UixCharacterEnvironmentLayout.Parse: [{ label, value }] per non-blank line, split at the first ": " (or "\uff1a"); no separator = note (label ''). */
