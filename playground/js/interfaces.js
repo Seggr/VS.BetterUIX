@@ -40,6 +40,8 @@
 //   INGAME_ERROR      <- UixIngameErrorLayout            (batch 2: in-game error toast)
 //   INGAME_DISCOVERY  <- UixIngameDiscoveryLayout        (batch 2: discovery banner)
 //   BLOCK_INFO_HUD    <- UixBlockInfoHudStyles           (run 2 h1: vanilla's block info HUD text sizes, the fallback only)
+//   HUD_PLACEMENT     <- UixHudPlacement                 (MoveBlockInfoHud / MoveToolModeIcon / MoveHeldItemName: approved HUD layout
+//                                                        mockup views/mockups/hud-layout.js; HUD_TOOL_MODE_CLASS = UixHudToolModeStyles.IconClass)
 //   TUTORIAL_HUD      <- UixTutorialHudLayout            (TODO-0139: tutorial HUD box, inset, step font sizes; numeric consts)
 //   TUTORIAL_HUD_STYLE <- UixTutorialHudStyles           (TODO-0139: tutorial.step / .step.done / tutorial.check defaults)
 //   BOSS_BAR_LABEL    <- UixBossBarLabelStyles           (TODO-0140: boss health bar name label, class bossbar.label)
@@ -295,6 +297,37 @@ export const BLOCK_INFO_HUD = {
   vanillaTitleSize: 20,
   vanillaDetailSize: 14,
 };
+
+// Block info above the gear, tool-mode icon at the crosshair, held-item name beside the gear (UixHudPlacement, unscaled units;
+// vanillaGearTexturePadding is render px). The HUD layout mockup (views/mockups/hud-layout.js) reads these.
+export const HUD_PLACEMENT = {
+  gap: 6,
+  liftFactor: 0.5,
+  nameOnlyPanelHeight: 38,
+  crosshairClearance: 24,
+  heightCap: 160,
+  clipFadeHeight: 18,
+  crosshairHalf: 7,
+  toolModeIconOffsetX: 10,
+  toolModeIconOffsetY: 4,
+  toolModeIconSize: 24,
+  toolModeGlyphInset: 2,
+  heldNameGap: 6,
+  infoPanelHalfMaxWidth: 258,
+  vanillaTopPadding: 10,
+  vanillaGearSize: 85,
+  vanillaGearTexturePadding: 5,
+  vanillaHotbarHeight: 80,
+  vanillaHotbarShadeOffset: 15,
+  vanillaGearAboveShade: 0.55,
+  vanillaToolModeOffsetX: 200,
+  vanillaToolModeY: 8,
+  vanillaToolModeSize: 38,
+  statusBarBandHalfWidth: 425,
+};
+
+/** UixHudToolModeStyles.IconClass: the box behind the tool-mode icon at the crosshair. */
+export const HUD_TOOL_MODE_CLASS = 'hud.toolmode';
 
 export const TUTORIAL_HUD = {
   textWidth: 300,

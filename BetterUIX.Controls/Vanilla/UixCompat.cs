@@ -287,6 +287,9 @@ public static class UixCompatFeatures
     public const string RestyleKeyHints = UixVanillaUiConfigJson.RestyleKeyHintsKey;
     public const string RestyleInteractionHelp = "RestyleInteractionHelp";
     public const string RestyleBlockInfoHud = UixVanillaUiConfigJson.RestyleBlockInfoHudKey;
+    public const string MoveBlockInfoHud = UixVanillaUiConfigJson.MoveBlockInfoHudKey;
+    public const string MoveToolModeIcon = UixVanillaUiConfigJson.MoveToolModeIconKey;
+    public const string MoveHeldItemName = UixVanillaUiConfigJson.MoveHeldItemNameKey;
 
     // Converted dialogs (TODO-0345). Sub-features of one switch (one window each) inherit the switch and a mode set for its key.
     public const string ReplaceAddWaypointDialog = "ReplaceAddWaypointDialog";
@@ -334,7 +337,8 @@ public static class UixCompatFeatures
         ReplaceWorldMapFrame, ReplaceInventoryDialog, ReplaceCharacterDialog, ReplaceDeathScreen, ReplaceSettingsWindow,
         ReplaceHandbookDialog, ReplaceNpcDialogue, RouteEscapeToPopups, RestyleTutorialHud, RestyleScrollbars, RestyleSlotTints,
         RestyleInsets, RestyleDialogBackgrounds, RestyleGameOverlays, RestyleStatbars, RestyleItemTooltips, RestyleKeyHints,
-        RestyleInteractionHelp, RestyleBlockInfoHud, ReplaceAddWaypointDialog, ReplaceEditWaypointDialog, ReplaceToolModeDialog,
+        RestyleInteractionHelp, RestyleBlockInfoHud, MoveBlockInfoHud, MoveToolModeIcon, MoveHeldItemName, ReplaceAddWaypointDialog,
+        ReplaceEditWaypointDialog, ReplaceToolModeDialog,
         ReplaceRecipeSelectorDialog, ReplaceCharacterStatsPanel, MergeEnvironmentPanel, ReplaceTextInputDialog, ReplaceSignPostDialog,
         ReplaceReadonlyBookDialog, ReplaceEditableBookDialog, ReplaceJournalDialog, ReplaceConfirmDialog, ReplaceCharacterCreation,
         ReplaceFirstLaunchDialog, ReplaceStoryGenFailedDialog, ReplaceConfirmRemappingDialog, ReplaceLogViewerDialog, ReplaceDisconnectedHud,
@@ -431,6 +435,9 @@ public static class UixCompatFeatures
         {
             [RestyleBlockInfoHud] = L("fancyhud"),
             [RestyleInteractionHelp] = L("fancyhud"),
+            [MoveBlockInfoHud] = L("fancyhud", "hudui"),
+            [MoveToolModeIcon] = L("fancyhud", "hudui"),
+            [MoveHeldItemName] = L("fancyhud", "hudui"),
             [ReplaceHandbookDialog] = L("betterhandbook"),
             [ReplaceNpcDialogue] = L("betterdialogue"),
             [ReplaceInventoryDialog] = L("playerinventorylib"),

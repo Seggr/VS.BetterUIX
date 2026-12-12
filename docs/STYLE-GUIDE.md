@@ -1053,7 +1053,7 @@ entry points `.uixtheme`, Settings > Interface > Theme, showcase Tokens view.
 Naming: lowercase dot path `area.part[.state]`. Registration: `UixStyleRegistry.RegisterBuiltIns` (`Core/UixStyles.cs`)
 or a feature hook called from it (`UixWorldsStyles`, `UixMainMenuSettingsStyles`, `UixModsScreenStyles`,
 `UixBetterModsStyles`, `UixLoadingScreenStyles`, `UixPauseMenuStyles`, `UixWindowPartStyles`, `UixTutorialHudStyles`,
-`UixBossBarLabelStyles`; `UixWorldEditStyles` via `UixWorldsStyles`).
+`UixBossBarLabelStyles`, `UixHudToolModeStyles`; `UixWorldEditStyles` via `UixWorldsStyles`).
 Overrides: `ModConfig/betteruix-styles/*.json` (`UixVisualJson`, `StyleConfig`); a document using a built-in name
 restyles that class. Mod classes `{modid}:{name}` via `BetterUixApi.RegisterStyle`, tracked per mod and re-applied after
 `ResetToBuiltIns`. Paths below are under `BetterUIX.Controls/`.
@@ -1091,6 +1091,7 @@ restyles that class. Mod classes `{modid}:{name}` via `BetterUixApi.RegisterStyl
 | `UixWindowPartStyles` (`Vanilla/UixWindowPartStyles.cs`) | `gauge.flame` (Normal low / Active full / Disabled out), `gauge.fuel`, `gauge.liquid` (well under the liquid: the `panel` look), `gauge.liquid.rim` (border-colour rim over the liquid), `gauge.liquid.level`, `gauge.liquid.empty`, `window.grip`, `system.signal`, `system.signal.lit`, `drawer.toggle` (stats-drawer tab: hover / pressed) |
 | `UixTutorialHudStyles` (`Vanilla/UixTutorialHud.cs`) | `tutorial.step` (current step text), `tutorial.step.done` (finished step text, text x `DoneAlpha` 0.7), `tutorial.check` (checkmark before a finished step, success x 0.7); text classes: Normal TextColor with the class opacity folded in (`UixTutorialHudStyles.TextOf`) |
 | `UixBossBarLabelStyles` (`Vanilla/UixBossBarLabel.cs`) | `bossbar.label` (HudBosshealthBars name label, `RestyleBossBarLabel`: TextColor = glyphs, BorderColor / BorderWidth = outline under the fill, theme shadow x 0.7, 1.5 rounded per scale; font = theme medium face at the Sm size; playground `BOSS_BAR_LABEL`, demo `.uix-iface-hud-boss__name`) |
+| `UixHudToolModeStyles` (`Vanilla/UixHudPlacement.cs`) | `hud.toolmode` (box behind the tool-mode icon at the crosshair, `MoveToolModeIcon`: the HUD overlay panel look of `UixHudPanelStyles.Panel` (default kind) at radius sm; the mode texture is drawn on top, inset `UixHudPlacement.ToolModeGlyphInset`; playground `HUD_TOOL_MODE_CLASS`, demo `.bil-mode` in `views/mockups/hud-layout.js`) |
 
 Colour-only classes (`divider`, `skeleton.shimmer`, `tabs.indicator`, `modal.scrim`, `gauge.liquid.*`, `system.signal*`,
 `bettermods.dropdown.highlight`) draw their Normal fill colour with the class opacity folded in (`UixFeedbackStyles.FillOf`).
@@ -1163,7 +1164,14 @@ checks stay as guards.
   menu patches stays vanilla; needs `ReplaceMainMenu`), `ReplaceMainMenuServerDashboard` (the Vintagehosting server dashboard,
   vanilla `GuiScreenServerDashboard`, repainted in place: frame `card`, text buttons `button.*` per
   `UixServerDashboardStyles.ButtonVariant`, close X `button.close` going home; vanilla's sub-screens, keys and probes unchanged;
-  needs `ReplaceMainMenu`), `ReplaceIngameError`, `ReplaceIngameDiscovery`.
+  needs `ReplaceMainMenu`), `ReplaceIngameError`, `ReplaceIngameDiscovery`, `MoveBlockInfoHud` (the block / entity info HUD above
+  the temporal gear instead of the top centre: bottom at min(gear top, highest status bar) - gap - lift, growing upward, capped at
+  min(height cap, bottom - crosshair clearance line), extra lines clipped with a fade, vanilla's top centre when not even the name
+  line fits; geometry `UixHudPlacement`, live positions `HudPlacementProbe`; approved mockup `views/mockups/hud-layout.js`),
+  `MoveToolModeIcon` (the tool-mode icon next to the crosshair on a `hud.toolmode` box instead of centre + 200 / top 8),
+  `MoveHeldItemName` (the held-item name popup beside the gear, left of the widest info panel and above the highest status bar;
+  BetterUIX hotbar only, needs `ReplaceHotbar`). The three are `HudKeys`; no numeric tunables in the file (gap, lift, clearance,
+  cap and icon offset are `UixHudPlacement` consts).
 - **Restyle** (tier B / screens): `RestyleBetterModsScreen`, `RestyleLoadingScreens`, `RestyleMainMenuDevLog` (developer
   mode's loading dialog as a themed log viewer, §9.4; needs the main-menu gate; independent of `RestyleLoadingScreens`; the key
   lives in the main-menu `Keys` list), `RestylePauseMenu`,
@@ -1189,7 +1197,8 @@ checks stay as guards.
   `ReplaceMainMenuConfirm`, `ReplaceMainMenuMessage`, `ReplaceMainMenuModDownloads`, `ReplaceMainMenuLoginUpdate`,
   `ReplaceMainMenuServerDashboard`, `RestyleMainMenuDevLog`), then `RestyleKeys` (`RestyleScrollbars` ...
   `HideVanillaFocusOverlay`, `RestyleBlockInfoHud`, `RestyleTutorialHud`, `RestyleBossBarLabel`, `RestyleDevToolDialogs`,
-  `RestyleTextButtons`, `RestyleSliders`, `RestyleDropDowns`, `RestyleToggleButtons`, `RestyleTextInputs`), `HudKeys`,
+  `RestyleTextButtons`, `RestyleSliders`, `RestyleDropDowns`, `RestyleToggleButtons`, `RestyleTextInputs`), `HudKeys`
+  (`ReplaceIngameError`, `ReplaceIngameDiscovery`, `MoveBlockInfoHud`, `MoveToolModeIcon`, `MoveHeldItemName`),
   `ModApiKeys`, `HotbarIncompatibleMods`, then `MainMenuBackgroundKeys` (`AnimatedMainMenuBackground`,
   `MainMenuBackgroundMotion`, `MainMenuBackgroundParticles`), the string `MainMenuBackgroundFile`, then `FontKeys`
   (`UiFontWeight`: `"Thin"` / `"Light"` / `"Regular"` / `"Medium"` / `"Bold"` / `"ExtraBold"` / `"Black"`, `UiFontItalic`), then
@@ -1253,7 +1262,7 @@ checks stay as guards.
   `UixCompatHints.SwitchValueError`, which quotes the value and for a mode word shows the nested `CompatModes` form), `CompatIgnoreOwners` (list of Harmony ids whose patches
   never cause a yield; default `[]`), `IncompatibleMods` (object, feature id -> mod ids that make the feature yield while
   enabled, Auto only; default `UixCompatFeatures.DefaultIncompatibleMods`: `fancyhud` for `RestyleBlockInfoHud` /
-  `RestyleInteractionHelp`, `betterhandbook` for `ReplaceHandbookDialog`, `betterdialogue` for `ReplaceNpcDialogue`,
+  `RestyleInteractionHelp`, `fancyhud` and `hudui` for `MoveBlockInfoHud` / `MoveToolModeIcon` / `MoveHeldItemName`, `betterhandbook` for `ReplaceHandbookDialog`, `betterdialogue` for `ReplaceNpcDialogue`,
   `playerinventorylib` for `ReplaceInventoryDialog` / `ReplaceCharacterDialog`, `esconfiggui` for `RestyleSlotTints` /
   `RestyleItemTooltips` / `RestyleDialogBackgrounds`; the hotbar keeps `HotbarIncompatibleMods`, an `IncompatibleMods`
   entry for `ReplaceHotbar` is added to it). Rules (`UixCompatClassifier`): a foreign prefix or transpiler on a feature's
@@ -1301,7 +1310,7 @@ checks stay as guards.
 | `js/mainmenu-login-consts.js` | `LOGIN_SCREEN` <- `UixLoginScreenLayout` (login / update card: M width 480, label-above-field rows, ornate button gap 10, status below the buttons up to 100, art canvas 2322 x 1187, login card at art left 0.035 / art top 0.493 of the art rect, edge margin 16; no demo, D16) |
 | `js/mainmenu-credits-consts.js`, `js/views/mainmenu-credits.js`, `css/mainmenu-credits.css` | FEAT-0057 movie credits (approved; C# `Vanilla/UixMainMenuCredits.cs`): `CREDITS_MOVIE` <- `UixCreditsMovieLayout` (column width 400 = `MAIN_MENU_SCREEN.creditsWidth`; narrow fallback 240 = `MAIN_MENU_SCREEN.creditsNarrowWidth` when the wide column would reach the button column, `mainMenuScreen` `creditsMode` / C# `UixMainMenuCreditsMode`, rows stacked role over names with `stackedRoleGap`; gaps, `fadeBandRows` 9, `fadeEdgeAlpha` 0.1), `CREDITS_MOVIE_SIZE` <- `UixCreditsMovieSize`, `CREDITS_MOVIE_WEIGHT` <- `UixCreditsMovieWeight`, `CREDITS_MOVIE_STYLE` <- `UixCreditsMovieStyle`; reads the shipped data file `BetterUIX/assets/betteruix/config/mainmenu-credits.json` (C# `UixCreditsData`); mounted by the main-menu home mock in `views/interfaces.js` |
 | `playground/fantasy-buttons.html` | Standalone source mock-up of the ornate button art (`UixOrnatePalette`, `button.ornate.*`); playground-only by design, uses web font Cinzel which is not shipped; `ornate-palettes.json` + `OrnatePlaygroundJsSyncTests` carry the synced values |
-| `js/interfaces.js`, `inventory.js`, `ornate.js` | Synced const mirrors (windows + legacy restyle, slots, ornate); `interfaces.js` `GAP_ROLES` <- `UixGapRoles` (§7.3), `BLOCK_INFO_HUD` <- `UixBlockInfoHudStyles`, `TUTORIAL_HUD` / `TUTORIAL_HUD_STYLE` <- `UixTutorialHudLayout` / `UixTutorialHudStyles` (Interfaces > HUD), `BOSS_BAR_LABEL` / `BOSS_BAR_LABEL_CLASS` <- `UixBossBarLabelStyles`, `DEV_TOOL_TABS` <- `UixDevToolTabsLayout` (Interfaces view: Restyled vanilla elements, 'AddVerticalTabs (dev tool dialogs)') |
+| `js/interfaces.js`, `inventory.js`, `ornate.js` | Synced const mirrors (windows + legacy restyle, slots, ornate); `interfaces.js` `GAP_ROLES` <- `UixGapRoles` (§7.3), `BLOCK_INFO_HUD` <- `UixBlockInfoHudStyles`, `TUTORIAL_HUD` / `TUTORIAL_HUD_STYLE` <- `UixTutorialHudLayout` / `UixTutorialHudStyles` (Interfaces > HUD), `BOSS_BAR_LABEL` / `BOSS_BAR_LABEL_CLASS` <- `UixBossBarLabelStyles`, `HUD_PLACEMENT` / `HUD_TOOL_MODE_CLASS` <- `UixHudPlacement` / `UixHudToolModeStyles` (read by the HUD layout mockup `views/mockups/hud-layout.js`), `DEV_TOOL_TABS` <- `UixDevToolTabsLayout` (Interfaces view: Restyled vanilla elements, 'AddVerticalTabs (dev tool dialogs)') |
 | `js/controls-consts.js` | Synced mirrors of the core control metric classes (PG-03, `ControlsPlaygroundJsSyncTests`): `BUTTON_METRICS` <- `UixButtonStyles`, `MENU_METRICS` <- `UixMenuMetrics`, `NAVIGATION_METRICS` <- `UixNavigationStyles`, `FEEDBACK_METRICS` <- `UixFeedbackStyles`, `DATA_METRICS` <- `UixDataMetrics`, `FORM_METRICS` <- `UixFormMetrics` (switch values in `interfaces.js` `FORM_SWITCH`), `ALERT_LAYOUT`, `TOAST_METRICS`, `MODAL_LAYOUT`, `TOOLTIP_PRESENTER`; controls.css still writes the values as tokens / px |
 | `js/theme.js`, `presets.js`, `color.js`, `easing.js`, `icons.js`, `editor.js`, `section-nav.js` | Theme maths (float32 mirror), presets, colour, easing, icons (`ICON_SCALE` const block + `snapIconSize` / `iconStrokePx` / `iconViewBoxStroke`, port of `UixIconScale`), toolbar, section nav |
 | `js/pixel.js` | Port of `UixPixel` (§8.2): `PIXEL` const block + `roundHalfUp`, `snap`, `line`, `strokeInset`, `position`, `center`, `centerUnscaled`, `safeScale`, `isAtRest`, `stack` |
@@ -1365,7 +1374,10 @@ checks stay as guards.
   `ThemeHost.WritesGuiStyle` (false for the main menu's host);
   `UixThemedDialogTitleBar`, `TitleBarTitleTooltip`, `DialogSizeStore`; `TutorialHudPatch` (`AddStep` / `StepFont` reusable for
   the handbook tutorial page); `DevToolTabsPatch` / `UixDevToolTabs` (`BetterUIX/Vanilla/DevToolTabsPatch.cs`, prefix on
-  `AddVerticalTabs`; pure side `UixDevToolTabsLayout` in `BetterUIX.Controls/Vanilla/UixDevToolDialogs.cs`).
+  `AddVerticalTabs`; pure side `UixDevToolTabsLayout` in `BetterUIX.Controls/Vanilla/UixDevToolDialogs.cs`); HUD placement:
+  `BlockInfoHudPatch.Placement` (transpiled `Compose` call + postfixes, bounds only), `ToolModeIconPatch` (transpiler gate on
+  `HudHotbar.OnRenderGUI`), `HudPlacementProbe` (live gear / status bar / tool-mode reads), pure side `UixHudPlacement`
+  (`BetterUIX.Controls/Vanilla/UixHudPlacement.cs`).
 - Main menu (`BetterUIX/Vanilla/MainMenu/`): `MainMenuApiFixes` (white-vertex quad, mouse state), `MainMenuUixRuntime`,
   `MainMenuUi.Font` (theme fonts for mod-drawn menu text, §6),
   `MainMenuScreen`, `MainMenuLeftPatch`, `MainMenuHomeLayer` (`MainMenuHomeLayerFeature`), `MainMenuHomeReturn` (pure side

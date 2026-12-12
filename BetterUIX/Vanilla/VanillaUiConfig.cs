@@ -71,14 +71,14 @@ internal static class VanillaUiConfig
                 + "dialog backgrounds={4}, game overlays={5}, stat bars={6}, item tooltips={7}, key hints={8}, "
                 + "hide vanilla focus overlay={9}, block info HUD={10}, tutorial HUD={11}, boss bar label={12}, dev tool dialogs={13}, "
                 + "text buttons={14}, sliders={15}, dropdowns={16}, toggle buttons={17}, text inputs={18}; HUD: in-game error={19}, "
-                + "discovery={20}; modder API: mod toasts={21}; main menu background: animated={22}, vanilla motion={23}, particles={24}, "
-                + "file=\"{25}\"",
+                + "discovery={20}, move block info={26}, move tool-mode icon={27}, move held-item name={28}; modder API: mod toasts={21}; "
+                + "main menu background: animated={22}, vanilla motion={23}, particles={24}, file=\"{25}\"",
                 c.RestyleScrollbars, c.RestyleSlotTints, c.RestyleInsets, c.RestyleSwitches, c.RestyleDialogBackgrounds,
                 c.RestyleGameOverlays, c.RestyleStatbars, c.RestyleItemTooltips, c.RestyleKeyHints, c.HideVanillaFocusOverlay,
                 c.RestyleBlockInfoHud, c.RestyleTutorialHud, c.RestyleBossBarLabel, c.RestyleDevToolDialogs, c.RestyleTextButtons,
                 c.RestyleSliders, c.RestyleDropDowns, c.RestyleToggleButtons, c.RestyleTextInputs, c.ReplaceIngameError,
                 c.ReplaceIngameDiscovery, c.AllowModToasts, c.AnimatedMainMenuBackground, c.MainMenuBackgroundMotion,
-                c.MainMenuBackgroundParticles, c.MainMenuBackgroundFile);
+                c.MainMenuBackgroundParticles, c.MainMenuBackgroundFile, c.MoveBlockInfoHud, c.MoveToolModeIcon, c.MoveHeldItemName);
             logger.Notification("[BetterUIX] Vanilla UI yield mode: non-Auto modes [{0}]; ignored Harmony owners [{1}]; incompatible mods [{2}]",
                 string.Join(", ", c.CompatModes.Select(p => p.Key + "=" + p.Value)), string.Join(", ", c.CompatIgnoreOwners),
                 string.Join("; ", c.IncompatibleMods.Select(p => p.Key + ": " + string.Join(", ", p.Value))));

@@ -373,5 +373,6 @@ public static class UixStyleRegistry
         UixWindowPartStyles.RegisterBuiltIns();
         UixTutorialHudStyles.RegisterBuiltIns();
         UixBossBarLabelStyles.RegisterBuiltIns();
+        UixHudToolModeStyles.RegisterBuiltIns();
     }
 }

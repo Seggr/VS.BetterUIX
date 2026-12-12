@@ -44,6 +44,7 @@ public sealed class MainMenuApiGuardTests
         ["BetterUIX.Showcase."] = "showcase dialog: opened by an in-game hotkey only",
         ["BetterUIX.Vanilla.ChatDialogPatch"] = "in-game chat dialog patch (theme recompose of the open chat dialog)",
         ["BetterUIX.Vanilla.IngameErrorPatch"] = "in-game HUD patch",
+        ["BetterUIX.Vanilla.HudPlacementProbe"] = "in-game HUD only: read by BlockInfoHudPatch (block info HUD) and UixHotbarHud",
         ["BetterUIX.Vanilla.LegacyRestyle"] = "restyles opened in-game dialogs",
         ["BetterUIX.Vanilla.LegacyStatbarPatch"] = "in-game HUD patch",
         ["BetterUIX.Vanilla.NutritionBarPatch"] = "in-game HUD patch",

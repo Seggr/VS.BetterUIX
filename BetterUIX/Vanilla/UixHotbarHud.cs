@@ -5,6 +5,7 @@ using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Theme;
+using BetterUIX.Controls.Vanilla;
 using Cairo;
 using HarmonyLib;
 using Vintagestory.API.Client;
@@ -342,11 +343,27 @@ internal sealed class UixHotbarHud : IDisposable
         float alpha = popup.Alpha;
         float w = MathF.Ceiling(popupText.Width + 2f * UixHotbarLayout.PopupPaddingX * scale);
         float h = MathF.Ceiling(popupText.Height + 2f * UixHotbarLayout.PopupPaddingY * scale);
-        UixRect box = UixHotbarLayout.PopupRect(panel, w, h, UixHotbarLayout.PopupGap * scale, capi.Render.FrameWidth);
+        UixRect box = MovedPopupAnchor() is { } anchor
+            ? UixHudPlacement.HeldItemNameRect(capi.Render.FrameWidth / 2f, anchor, w, h, scale)
+            : UixHotbarLayout.PopupRect(panel, w, h, UixHotbarLayout.PopupGap * scale, capi.Render.FrameWidth);
         UixTheme theme = runtime.Theme;
         runtime.Shapes.Draw((popupVisual with { Opacity = alpha }).ToShapeStyle(box, theme, scale), PopupZ);
         popupText.Render(box.X + UixHotbarLayout.PopupPaddingX * scale, box.Y + UixHotbarLayout.PopupPaddingY * scale,
             theme.Colors.Text.MultiplyAlpha(alpha), PopupZ);
+    }
+
+    /// <summary>
+    /// With <see cref="UixVanillaUiConfig.MoveHeldItemName"/> active (not yielded): the top the moved popup sits above (the highest status
+    /// bar, else the gear top; <see cref="HudPlacementProbe"/>), or null to keep the lane above the hotbar.
+    /// </summary>
+    private float? MovedPopupAnchor()
+    {
+        if (VanillaUiHost.Current is not { Config.MoveHeldItemName: true } || VanillaUiHost.ShouldYield(UixCompatFeatures.MoveHeldItemName))
+        {
+            return null;
+        }
+        HudPlacementProbe.Snapshot snapshot = HudPlacementProbe.Get(capi);
+        return snapshot.BarsTop ?? snapshot.GearTop;
     }
 
     /// <summary>Vanilla's private show time of the popup (changes every time vanilla re-shows it); 0 when unreadable.</summary>

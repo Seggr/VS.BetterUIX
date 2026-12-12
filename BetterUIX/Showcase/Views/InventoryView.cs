@@ -229,6 +229,9 @@ public sealed class InventoryView : IShowcaseView
         (UixVanillaUiConfigJson.RestyleTextInputsKey, c?.RestyleTextInputs, new[] { LegacyTextInputPatch.Name }),
         (UixVanillaUiConfigJson.ReplaceIngameErrorKey, c?.ReplaceIngameError, new[] { IngameErrorPatch.Name }),
         (UixVanillaUiConfigJson.ReplaceIngameDiscoveryKey, c?.ReplaceIngameDiscovery, new[] { IngameDiscoveryPatch.Name }),
+        (UixVanillaUiConfigJson.MoveBlockInfoHudKey, c?.MoveBlockInfoHud, new[] { BlockInfoHudPatch.Placement.Name }),
+        (UixVanillaUiConfigJson.MoveToolModeIconKey, c?.MoveToolModeIcon, new[] { ToolModeIconPatch.Name }),
+        (UixVanillaUiConfigJson.MoveHeldItemNameKey, c?.MoveHeldItemName, new[] { HotbarPatch.Name }),
         (UixVanillaUiConfigJson.FixGourmandSummaryAlignmentKey, c?.FixGourmandSummaryAlignment, new[] { GourmandSummaryAlignmentPatch.Name }),
     };
 

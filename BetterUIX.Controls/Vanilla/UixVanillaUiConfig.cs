@@ -433,6 +433,27 @@ public sealed record UixVanillaUiConfig
     public bool ReplaceIngameDiscovery { get; init; } = true;
 
     /// <summary>
+    /// The block / entity info HUD (vanilla <c>HudElementBlockAndEntityInfo</c>, Ctrl+B) moves from the top centre to above the
+    /// temporal gear (<see cref="UixHudPlacement"/>): its bottom sits lift above min(gear top, highest status bar) - gap and it grows
+    /// upward, capped below the crosshair clearance line and at the height cap; extra detail lines are clipped with a fade. Falls back
+    /// to vanilla's top centre when not even the name line fits. Content, fonts and timing stay vanilla (fonts: <see cref="RestyleBlockInfoHud"/>).
+    /// </summary>
+    public bool MoveBlockInfoHud { get; init; } = true;
+
+    /// <summary>
+    /// The tool-mode icon (drawn by vanilla <c>HudHotbar</c> at centre + 200, top 8 while the held item has modes) moves next to the
+    /// crosshair (<see cref="UixHudPlacement.ToolModeIconRect"/>) on a themed box (style class <c>hud.toolmode</c>).
+    /// </summary>
+    public bool MoveToolModeIcon { get; init; } = true;
+
+    /// <summary>
+    /// The held-item name popup moves from its lane above the hotbar to beside the gear, left of the widest info panel and above the
+    /// highest status bar (<see cref="UixHudPlacement.HeldItemNameRect"/>). Applies to the BetterUIX hotbar (<see cref="ReplaceHotbar"/>);
+    /// vanilla's own hotbar keeps its lane.
+    /// </summary>
+    public bool MoveHeldItemName { get; init; } = true;
+
+    /// <summary>
     /// Modder API (<c>BetterUIX.Api.BetterUixApi</c> and the <c>betteruix:toast</c> event): whether other mods may show toasts.
     /// Off suppresses every API toast (BetterUIX's own toasts are unaffected).
     /// </summary>
@@ -667,6 +688,9 @@ public sealed record UixVanillaUiConfig
             && RestyleTextInputs == other.RestyleTextInputs
             && ReplaceIngameError == other.ReplaceIngameError
             && ReplaceIngameDiscovery == other.ReplaceIngameDiscovery
+            && MoveBlockInfoHud == other.MoveBlockInfoHud
+            && MoveToolModeIcon == other.MoveToolModeIcon
+            && MoveHeldItemName == other.MoveHeldItemName
             && AllowModToasts == other.AllowModToasts
             && FixGourmandSummaryAlignment == other.FixGourmandSummaryAlignment
             && BridgeHydrateOrDiedrateStats == other.BridgeHydrateOrDiedrateStats
@@ -751,6 +775,9 @@ public sealed record UixVanillaUiConfig
         hash.Add(RestyleTextInputs);
         hash.Add(ReplaceIngameError);
         hash.Add(ReplaceIngameDiscovery);
+        hash.Add(MoveBlockInfoHud);
+        hash.Add(MoveToolModeIcon);
+        hash.Add(MoveHeldItemName);
         hash.Add(AllowModToasts);
         hash.Add(FixGourmandSummaryAlignment);
         hash.Add(BridgeHydrateOrDiedrateStats);
@@ -983,6 +1010,9 @@ public static class UixVanillaUiConfigJson
     public const string RestyleTextInputsKey = nameof(UixVanillaUiConfig.RestyleTextInputs);
     public const string ReplaceIngameErrorKey = nameof(UixVanillaUiConfig.ReplaceIngameError);
     public const string ReplaceIngameDiscoveryKey = nameof(UixVanillaUiConfig.ReplaceIngameDiscovery);
+    public const string MoveBlockInfoHudKey = nameof(UixVanillaUiConfig.MoveBlockInfoHud);
+    public const string MoveToolModeIconKey = nameof(UixVanillaUiConfig.MoveToolModeIcon);
+    public const string MoveHeldItemNameKey = nameof(UixVanillaUiConfig.MoveHeldItemName);
     public const string AllowModToastsKey = nameof(UixVanillaUiConfig.AllowModToasts);
     public const string FixGourmandSummaryAlignmentKey = nameof(UixVanillaUiConfig.FixGourmandSummaryAlignment);
     public const string BridgeHydrateOrDiedrateStatsKey = nameof(UixVanillaUiConfig.BridgeHydrateOrDiedrateStats);
@@ -1058,7 +1088,7 @@ public static class UixVanillaUiConfigJson
     /// </summary>
     public static IReadOnlyList<string> HudKeys { get; } = new[]
     {
-        ReplaceIngameErrorKey, ReplaceIngameDiscoveryKey,
+        ReplaceIngameErrorKey, ReplaceIngameDiscoveryKey, MoveBlockInfoHudKey, MoveToolModeIconKey, MoveHeldItemNameKey,
     };
 
     /// <summary>
@@ -1563,6 +1593,9 @@ public static class UixVanillaUiConfigJson
                 RestyleTextInputs = ReadRestyle(RestyleTextInputsKey, defaults.RestyleTextInputs),
                 ReplaceIngameError = ReadHud(ReplaceIngameErrorKey, defaults.ReplaceIngameError),
                 ReplaceIngameDiscovery = ReadHud(ReplaceIngameDiscoveryKey, defaults.ReplaceIngameDiscovery),
+                MoveBlockInfoHud = ReadHud(MoveBlockInfoHudKey, defaults.MoveBlockInfoHud),
+                MoveToolModeIcon = ReadHud(MoveToolModeIconKey, defaults.MoveToolModeIcon),
+                MoveHeldItemName = ReadHud(MoveHeldItemNameKey, defaults.MoveHeldItemName),
                 AllowModToasts = ReadModApi(AllowModToastsKey, defaults.AllowModToasts),
                 FixGourmandSummaryAlignment = ReadModWorkaround(FixGourmandSummaryAlignmentKey, defaults.FixGourmandSummaryAlignment),
                 BridgeHydrateOrDiedrateStats = ReadModWorkaround(BridgeHydrateOrDiedrateStatsKey, defaults.BridgeHydrateOrDiedrateStats),
@@ -1742,6 +1775,9 @@ public static class UixVanillaUiConfigJson
             [RestyleTextInputsKey] = config.RestyleTextInputs,
             [ReplaceIngameErrorKey] = config.ReplaceIngameError,
             [ReplaceIngameDiscoveryKey] = config.ReplaceIngameDiscovery,
+            [MoveBlockInfoHudKey] = config.MoveBlockInfoHud,
+            [MoveToolModeIconKey] = config.MoveToolModeIcon,
+            [MoveHeldItemNameKey] = config.MoveHeldItemName,
             [AllowModToastsKey] = config.AllowModToasts,
             [FixGourmandSummaryAlignmentKey] = config.FixGourmandSummaryAlignment,
             [BridgeHydrateOrDiedrateStatsKey] = config.BridgeHydrateOrDiedrateStats,
