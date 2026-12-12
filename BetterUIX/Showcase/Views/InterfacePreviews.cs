@@ -449,7 +449,7 @@ internal class ShowcaseWindowPreview : UixElement
 /// Sets preview stat bars' values once their bounds are calculated (added after the bars, so it composes after them): value
 /// out of <c>max</c>, ticks every max / 10 like the character stats drawer's nutrition bars. Draws nothing.
 /// </summary>
-internal sealed class ShowcaseStatbarValues : GuiElement
+internal sealed class ShowcaseStatbarValues : UixPassiveElement
 {
     private readonly IReadOnlyList<(UixStatbar Bar, float Value)> bars;
     private readonly float max;

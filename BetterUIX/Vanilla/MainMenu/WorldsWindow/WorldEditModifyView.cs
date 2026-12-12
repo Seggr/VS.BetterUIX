@@ -98,7 +98,8 @@ internal sealed class WorldEditModifyView : WorldEditView
     {
         UixRect content = Shell.Content;
         // Vanilla's OnDidBackup writes "Ok, backup created" here after rebuilding the screen; read back right after (never shown itself).
-        c.AddDynamicText("", MainMenuUi.Font(MainMenuUi.DetailFontSize, MainMenuUi.Theme.Typography.BodyWeight).WithColor(new double[] { 0, 0, 0, 0 }), ElementBounds.Fixed(0, 0, 1, 1), BackupTextKey);
+        // A sink: never hit, so it cannot take a press at the window's origin like a hidden dynamic text would.
+        c.AddInteractiveElement(new UixDynamicTextSink(c.Api), BackupTextKey);
         if (Corrupt)
         {
             ComposeCorrupt(c, content, theme);

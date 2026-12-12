@@ -15,7 +15,7 @@ namespace BetterUIX.Vanilla.MainMenu.ModsScreen;
 /// slot (read-only, failed shortcut, restart, other-version profile; right of the tabs) keeps its place; its own restart notice already
 /// spans the list's width.
 /// </summary>
-internal sealed class ModsNoticeBanners : GuiElement
+internal sealed class ModsNoticeBanners : UixPassiveElement
 {
     public const string Key = "betteruix-mods-banners";
     public const string Part = "notice banners";

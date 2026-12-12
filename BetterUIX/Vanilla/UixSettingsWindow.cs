@@ -490,7 +490,7 @@ internal sealed partial class UixSettingsWindow
     /// Invisible per-frame hook added to the window composer: runs <see cref="Tick"/> and closes an open confirm modal when the
     /// composer is disposed (escape menu home / closed).
     /// </summary>
-    private sealed class SettingsTicker : GuiElement
+    private sealed class SettingsTicker : UixPassiveElement
     {
         private readonly UixSettingsWindow window;
 

@@ -278,7 +278,7 @@ internal sealed class LoadingDevLogFrame : GuiElement
 /// The screen's window watcher (draws nothing; these screens have no logo): every frame a window or GUI scale change asks
 /// <see cref="LoadingScreensFeature"/> to rebuild the screen (on the next main-thread tick, never inside this render).
 /// </summary>
-internal sealed class LoadingWindowWatcher : GuiElement
+internal sealed class LoadingWindowWatcher : UixPassiveElement
 {
     private readonly WeakReference<GuiScreen> screen;
 
@@ -313,8 +313,9 @@ internal sealed class LoadingWindowWatcher : GuiElement
 /// <summary>
 /// The panel (<c>loading.panel</c>, or <c>loading.panel.error</c> while <see cref="isError"/> says so), baked once per compose; the
 /// error texture can carry an icon (the disconnected title's x-circle, in the error border colour) at <see cref="errorIcon"/>.
+/// Passive: it is added before the log, scrollbar and rich text it frames, which must get the presses (scrollbar thumb, VTML links).
 /// </summary>
-internal sealed class LoadingPanelElement : GuiElement
+internal sealed class LoadingPanelElement : UixPassiveElement
 {
     private readonly Func<bool>? isError;
     private readonly UixRect? errorIcon;
@@ -480,6 +481,19 @@ internal sealed class LoadingText : GuiElementDynamicText
         catch (Exception ex)
         {
             GoVanilla("resolving the loading text colours", ex);
+        }
+    }
+
+    /// <summary>
+    /// Handles a press only when someone set <see cref="GuiElementDynamicText.OnClick"/> (vanilla never does on <c>centertext</c>).
+    /// <see cref="GuiElementDynamicText"/> otherwise marks every press on the text handled, and the log's right edge touches the
+    /// scrollbar (bounds tests include the edges), so that column of the scrollbar would never get the press (<see cref="UixPassiveElement"/>).
+    /// </summary>
+    public override void OnMouseDownOnElement(ICoreClientAPI api, MouseEvent args)
+    {
+        if (OnClick is not null)
+        {
+            base.OnMouseDownOnElement(api, args);
         }
     }
 

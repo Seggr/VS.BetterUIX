@@ -231,7 +231,7 @@ internal sealed class UixCharacterEnvironment
 /// values that changed are re-rendered. A changed row shape queues one recompose of the window (new rows). No allocation per
 /// frame (the 2 s refresh allocates the text like vanilla's).
 /// </summary>
-internal sealed class EnvironmentStripUpdater : GuiElement
+internal sealed class EnvironmentStripUpdater : UixPassiveElement
 {
     private readonly GuiDialogCharacter dialog;
     private readonly Func<string> getText;

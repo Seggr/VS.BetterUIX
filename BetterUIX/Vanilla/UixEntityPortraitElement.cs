@@ -1,4 +1,5 @@
 using System;
+using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Vanilla;
 using Cairo;
@@ -13,7 +14,7 @@ namespace BetterUIX.Vanilla;
 /// tilted by their -14 degree camera pitch; the model itself is drawn straight on so the geometry stays exact), restored afterwards.
 /// No input. Any exception disables the element and is reported once through the log callback.
 /// </summary>
-internal sealed class UixEntityPortraitElement : GuiElement
+internal sealed class UixEntityPortraitElement : UixPassiveElement
 {
     /// <summary>Vanilla's character dialog yaw (facing the viewer, slightly turned).</summary>
     public const float Yaw = -1.2707963f;

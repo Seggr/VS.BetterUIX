@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Vanilla;
-using Cairo;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
@@ -98,16 +97,16 @@ internal sealed class ModDownloadsState
 
     public bool BodyBlanked { get; set; }
 
-    public ModDownloadsTextSink? ErrorSink { get; set; }
+    public UixDynamicTextSink? ErrorSink { get; set; }
 
     public UixLabel? ErrorLabel { get; set; }
 
     // Install list.
-    public ModDownloadsTextSink? TitleSink { get; set; }
+    public UixDynamicTextSink? TitleSink { get; set; }
 
     public UixLabel? TitleLabel { get; set; }
 
-    public ModDownloadsTextSink? WarningSink { get; set; }
+    public UixDynamicTextSink? WarningSink { get; set; }
 
     /// <summary>The retraction note the current alert shows.</summary>
     public string WarningShown { get; set; } = "";
@@ -263,7 +262,7 @@ internal sealed class ModDownloadsRow
 {
     private string? seen;
 
-    public ModDownloadsRow(ModDownloadsEntry entry, ModDownloadsTextSink sink, UixLabel status, UixProgress progress)
+    public ModDownloadsRow(ModDownloadsEntry entry, UixDynamicTextSink sink, UixLabel status, UixProgress progress)
     {
         Entry = entry;
         Sink = sink;
@@ -273,7 +272,7 @@ internal sealed class ModDownloadsRow
 
     public ModDownloadsEntry Entry { get; }
 
-    public ModDownloadsTextSink Sink { get; }
+    public UixDynamicTextSink Sink { get; }
 
     public UixLabel Status { get; }
 
@@ -307,29 +306,6 @@ internal sealed class ModDownloadsRow
         Progress.Indeterminate = state.Indeterminate;
         Progress.Value = state.Fraction;
     }
-}
-
-/// <summary>
-/// A <see cref="GuiElementDynamicText"/> vanilla writes into (it reads the element back by key or holds it as <c>StatusEl</c>) that
-/// draws nothing and takes no input: a label or bar of ours shows the text (<see cref="ModDownloadsState.Sync"/>). Its tiny bounds keep
-/// vanilla's text recompose (it cannot be skipped) cheap.
-/// </summary>
-internal sealed class ModDownloadsTextSink : GuiElementDynamicText
-{
-    public ModDownloadsTextSink(ICoreClientAPI capi, string text)
-        : base(capi, text ?? "", CairoFont.WhiteDetailText(), ElementBounds.Fixed(0, 0, 4, 4))
-    {
-    }
-
-    public override void ComposeTextElements(Context ctx, ImageSurface surface)
-    {
-    }
-
-    public override void RenderInteractiveElements(float deltaTime)
-    {
-    }
-
-    public override bool IsPositionInside(int posX, int posY) => false;
 }
 
 /// <summary>A mod row's <c>card.raised</c> surface at the default draw order (inside the list's clip; cards normally draw at -0.1).</summary>

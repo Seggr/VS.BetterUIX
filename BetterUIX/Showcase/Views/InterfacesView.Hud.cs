@@ -318,7 +318,7 @@ internal sealed class ShowcaseHudFeeder : UixElement
 /// The showcase's nutrition strip: draws <see cref="UixNutritionBarRenderer"/> under the satiety bar <c>barKey</c> with fixed
 /// sample levels (the HUD patch reads the player's hunger tree instead) and its hover tooltip. Rendered after the bar.
 /// </summary>
-internal sealed class ShowcaseNutritionStrip : GuiElement
+internal sealed class ShowcaseNutritionStrip : UixPassiveElement
 {
     private static readonly string[] LangKeys =
     {

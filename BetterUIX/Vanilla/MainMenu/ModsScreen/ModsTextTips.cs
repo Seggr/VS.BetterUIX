@@ -99,7 +99,7 @@ internal static class ModsTooltipHost
 /// The per-frame pass for the <see cref="ModsTextTips"/> of a static element (the mod manager chrome): rects relative to the screen
 /// position <paramref name="origin"/> returns, the same point the element painted from.
 /// </summary>
-internal sealed class ModsTextTipLayer : GuiElement
+internal sealed class ModsTextTipLayer : UixPassiveElement
 {
     private readonly ModsTextTips tips;
     private readonly Func<(double X, double Y)> origin;

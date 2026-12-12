@@ -208,12 +208,16 @@ internal static class CoreWindowPatch
         return false;
     }
 
-    /// <summary>Replaces <c>GuiDialogDead.ComposeDialog</c>.</summary>
+    /// <summary>
+    /// Replaces <c>GuiDialogDead.ComposeDialog</c>. Runs last among the prefixes: when another prefix already skipped the original,
+    /// it does nothing (logged once, <see cref="ReportSkipped"/>).
+    /// </summary>
     [HarmonyPriority(Priority.Last)]
-    public static bool DeathScreenPrefix(GuiDialogDead __instance, bool __runOriginal)
+    public static bool DeathScreenPrefix(GuiDialogDead __instance, bool __runOriginal, MethodBase __originalMethod)
     {
         if (!__runOriginal)
         {
+            ReportSkipped(CoreWindowKind.DeathScreen, __instance, __originalMethod);
             return false;
         }
         if (StateFor(__instance, CoreWindowKind.DeathScreen) is not { } state)

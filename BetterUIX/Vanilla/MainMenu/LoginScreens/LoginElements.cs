@@ -272,7 +272,7 @@ internal sealed class LoginCardBounds : ElementBounds
 /// the next main-thread tick (never inside its own render): the elements re-bake their fonts and every typed text stays, so nothing is
 /// rebuilt from scratch.
 /// </summary>
-internal sealed class MenuScreenWatcher : GuiElement
+internal sealed class MenuScreenWatcher : UixPassiveElement
 {
     private int seenVersion;
     private bool queued;

@@ -315,7 +315,7 @@ internal sealed class ModsLayoutChrome : GuiElement
 /// counts: re-read a few times a second (a row's own switch rebuilds nothing), the text texture and the chip labels re-baked only when
 /// they change.
 /// </summary>
-internal sealed class ModsStatusBar : GuiElement
+internal sealed class ModsStatusBar : UixPassiveElement
 {
     private const float RefreshSeconds = 0.25f;
 

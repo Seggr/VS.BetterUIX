@@ -162,6 +162,15 @@ public class UixStatbar : GuiElementStatbar
     /// <summary>Overrides the bar colour (null = the vanilla colour mapping).</summary>
     public UixColor? ColorOverride { get; set; }
 
+    /// <summary>
+    /// Leaves the press unhandled, so the elements and composers after this one still receive it. Vanilla's
+    /// <see cref="GuiElement.OnMouseDownOnElement"/> marks every press inside the element handled, and a stat bar never acts on one
+    /// (its value-on-hover text reads the mouse position at render time). See <see cref="Core.UixPassiveElement"/>.
+    /// </summary>
+    public override void OnMouseDownOnElement(ICoreClientAPI api, MouseEvent args)
+    {
+    }
+
     private static bool Themed => UixRuntime.Current is not null && CanRead;
 
     public override void ComposeElements(Context ctx, ImageSurface surface)

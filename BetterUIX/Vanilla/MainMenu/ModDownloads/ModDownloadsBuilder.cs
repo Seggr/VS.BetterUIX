@@ -117,7 +117,7 @@ internal static class ModDownloadsBuilder
             ElementBounds.Fixed(card.X, card.Y, card.Width, card.Height));
         state.Building = c;
         AddShell(c, api, card, titleBarH, state.Title, state.Cancel);
-        var errorSink = new ModDownloadsTextSink(api, error);
+        var errorSink = new UixDynamicTextSink(api, error);
         c.AddInteractiveElement(errorSink, ErrorKey);
         c.BeginClip(ElementBounds.Fixed(pad, bodyTop, inner, bodyView));
         // Vanilla blanks the request text when it shows a ModDB error in its place.
@@ -200,12 +200,12 @@ internal static class ModDownloadsBuilder
         var titleLabel = new UixLabel(api, title, ElementBounds.Fixed(titleX, Math.Max(0f, (titleBarH - 1f - titleLine) / 2f), titleW, titleLine),
             UixTextSize.Lg, theme.Typography.HeadingWeight, UixLabelTone.Default, wrap: false);
         c.AddInteractiveElement(titleLabel, "betteruix-md-title");
-        var titleSink = new ModDownloadsTextSink(api, title);
+        var titleSink = new UixDynamicTextSink(api, title);
         c.AddInteractiveElement(titleSink, TitleKey);
-        ModDownloadsTextSink? warningSink = null;
+        UixDynamicTextSink? warningSink = null;
         if (retracted)
         {
-            warningSink = new ModDownloadsTextSink(api, warning);
+            warningSink = new UixDynamicTextSink(api, warning);
             c.AddInteractiveElement(warningSink, WarningKey);
             c.AddUixAlert(ElementBounds.Fixed(pad, alertTop, inner, alertH), forced ? UixFeedbackTone.Danger : UixFeedbackTone.Warning, warning,
                 icon: UixIcon.AlertTriangle, key: "betteruix-md-alert");
@@ -233,7 +233,7 @@ internal static class ModDownloadsBuilder
                     "betteruix-md-row-" + i + "-error");
             }
             string status = entry.Status?.GetText() ?? "";
-            var sink = new ModDownloadsTextSink(api, status);
+            var sink = new UixDynamicTextSink(api, status);
             c.AddInteractiveElement(sink, SinkKey(i));
             var statusLabel = new UixLabel(api, UixModDownloadStatus.StripVtml(status), Fixed(r.Status, top), UixTextSize.Sm, null, UixLabelTone.Muted,
                 wrap: false);

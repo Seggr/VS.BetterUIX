@@ -1110,7 +1110,7 @@ internal sealed class StatsDrawerClipEnd : GuiElement
 /// resizes, screen resizes and GUI scale changes. Expanded it lives in the drawer composer (<c>drawer</c> set); collapsed it
 /// lives in the window composer (<c>drawer</c> null) and only puts the open tab on the side the drawer would open on.
 /// </summary>
-internal sealed class StatsDrawerFollower : GuiElement
+internal sealed class StatsDrawerFollower : UixPassiveElement
 {
     private readonly GuiDialog dialog;
     private readonly GuiComposer? drawer;
