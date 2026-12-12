@@ -284,7 +284,7 @@ public class UixVanillaUiConfigHudKeysTests
     [InlineData("[]")]
     [InlineData("{}")]
     [InlineData("1.5")]
-    public void Parse_InvalidHudValue_WarnsAndDefaultsOn(string raw)
+    public void Parse_InvalidHudValue_ErrorAndDefaultsOn(string raw)
     {
         foreach (string key in HudNames)
         {
@@ -293,7 +293,8 @@ public class UixVanillaUiConfigHudKeysTests
             Assert.Equal(With(HudOff, key, true), r.Config); // neighbours unaffected
             Assert.False(r.MissingHudKeys); // present but invalid is not missing
             Assert.False(r.NeedsRewrite);
-            Assert.Contains(key, Assert.Single(r.Warnings));
+            Assert.Contains(key, Assert.Single(r.Errors));
+            Assert.Empty(r.Warnings);
         }
     }
 

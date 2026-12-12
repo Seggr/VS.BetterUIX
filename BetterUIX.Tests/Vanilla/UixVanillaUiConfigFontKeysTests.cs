@@ -185,12 +185,13 @@ public class UixVanillaUiConfigFontKeysTests
     }
 
     [Fact]
-    public void Parse_BadItalic_WarnsKeepsDefault()
+    public void Parse_BadItalic_ErrorKeepsDefault()
     {
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson((ItalicKey, "\"maybe\"")));
         Assert.False(r.Config.UiFontItalic);
         AssertOnlyFontFlag(r, false);
-        Assert.Contains(r.Warnings, w => w.Contains("\"UiFontItalic\"", StringComparison.Ordinal));
+        Assert.Equal("\"UiFontItalic\" must be true or false (got \"maybe\"); using the default (false).", Assert.Single(r.Errors));
+        Assert.Empty(r.Warnings);
     }
 
     [Theory]

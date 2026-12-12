@@ -1273,13 +1273,14 @@ public class UixVanillaUiConfigMovieCreditsKeyTests
     }
 
     [Fact]
-    public void Parse_InvalidValue_DefaultOnWithOneWarning()
+    public void Parse_InvalidValue_DefaultOnWithOneError()
     {
         string text = UixVanillaUiConfigJson.Serialize(UixVanillaUiConfig.Default).Replace("\"ShowMovieCredits\": true", "\"ShowMovieCredits\": \"film\"");
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(text);
         Assert.True(r.Config.ShowMovieCredits);
         Assert.False(r.NeedsRewrite);
-        Assert.Contains("ShowMovieCredits", Assert.Single(r.Warnings));
+        Assert.Contains("ShowMovieCredits", Assert.Single(r.Errors));
+        Assert.Empty(r.Warnings);
     }
 
     [Fact]

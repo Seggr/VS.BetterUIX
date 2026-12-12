@@ -148,8 +148,8 @@ Notes for later edits:
 - The editor strips `<script>`, `<style>` blocks, `<link>`, forms, `on*` attributes and most embeds.
   Keep styling inline, as the file does, and use only the markup it already uses.
 - **Do not add HTML comments** - the site turns them into visible text.
-- **Size:** the file is **46,618 bytes with LF** and **46,936 bytes with CRLF** line endings (the
-  working tree is CRLF per `.gitattributes`). The hard limit is 65,535 bytes, so about 18 KB is left;
+- **Size:** the file is **54,154 bytes with LF** and **54,485 bytes with CRLF** line endings (the
+  working tree is CRLF per `.gitattributes`). The hard limit is 65,535 bytes, so about 11 KB is left;
   stay under 62 KB. Measure the byte count (not characters) after every edit, in both line endings.
 - Inline `<code>` of 20 characters or fewer leaves out `overflow-wrap: anywhere;`; keep it on longer
   ones. Write styles as `name: value;` with the spaces - the editor re-serialises them that way.

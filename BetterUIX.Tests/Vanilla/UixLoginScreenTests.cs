@@ -547,7 +547,7 @@ public class UixVanillaUiConfigLoginUpdateKeyTests
     }
 
     [Fact]
-    public void Parse_InvalidValue_DefaultOnWithOneWarning_NoRewrite()
+    public void Parse_InvalidValue_DefaultOnWithOneError_NoRewrite()
     {
         string text = UixVanillaUiConfigJson.Serialize(UixVanillaUiConfig.Default with { ReplaceMainMenuLoginUpdate = false })
             .Replace($"\"{Key}\": false", $"\"{Key}\": \"login\"");
@@ -556,7 +556,8 @@ public class UixVanillaUiConfigLoginUpdateKeyTests
         Assert.True(r.Config.ReplaceMainMenuLoginUpdate);
         Assert.Equal(UixVanillaUiConfig.Default, r.Config);
         Assert.False(r.NeedsRewrite);
-        Assert.Contains(Key, Assert.Single(r.Warnings));
+        Assert.Contains(Key, Assert.Single(r.Errors));
+        Assert.Empty(r.Warnings);
     }
 
     [Fact]

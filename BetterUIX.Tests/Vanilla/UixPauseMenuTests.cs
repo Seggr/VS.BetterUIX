@@ -594,11 +594,12 @@ public class UixVanillaUiConfigPauseMenuKeyTests
     }
 
     [Fact]
-    public void Parse_InvalidValue_DefaultOnWithWarning()
+    public void Parse_InvalidValue_DefaultOnWithError()
     {
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse("""{ "RestylePauseMenu": "maybe" }""");
         Assert.True(r.Config.RestylePauseMenu);
-        Assert.Contains(r.Warnings, w => w.Contains("RestylePauseMenu"));
+        Assert.Contains("RestylePauseMenu", Assert.Single(r.Errors));
+        Assert.Empty(r.Warnings);
     }
 
     [Theory]

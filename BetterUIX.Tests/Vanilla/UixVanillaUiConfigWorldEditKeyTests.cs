@@ -110,7 +110,7 @@ public class UixVanillaUiConfigWorldEditKeyTests
     }
 
     [Fact]
-    public void Parse_InvalidValue_DefaultOnWithOneWarning_NoRewrite()
+    public void Parse_InvalidValue_DefaultOnWithOneError_NoRewrite()
     {
         string text = UixVanillaUiConfigJson.Serialize(UixVanillaUiConfig.Default with { ReplaceMainMenuWorldEdit = false })
             .Replace("\"ReplaceMainMenuWorldEdit\": false", "\"ReplaceMainMenuWorldEdit\": \"edit\"");
@@ -119,7 +119,8 @@ public class UixVanillaUiConfigWorldEditKeyTests
         Assert.True(r.Config.ReplaceMainMenuWorldEdit);
         Assert.Equal(UixVanillaUiConfig.Default, r.Config);
         Assert.False(r.NeedsRewrite);
-        Assert.Contains("ReplaceMainMenuWorldEdit", Assert.Single(r.Warnings));
+        Assert.Contains("ReplaceMainMenuWorldEdit", Assert.Single(r.Errors));
+        Assert.Empty(r.Warnings);
     }
 
     [Fact]

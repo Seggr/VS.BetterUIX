@@ -483,11 +483,12 @@ public class UixVanillaUiConfigCustomizeDialogKeyTests
     }
 
     [Fact]
-    public void Parse_InvalidValue_DefaultOnWithWarning()
+    public void Parse_InvalidValue_DefaultOnWithError()
     {
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse("""{ "CustomizePlaystyleAsDialog": "maybe" }""");
         Assert.True(r.Config.CustomizePlaystyleAsDialog);
-        Assert.Contains(r.Warnings, w => w.Contains("CustomizePlaystyleAsDialog"));
+        Assert.Contains("CustomizePlaystyleAsDialog", Assert.Single(r.Errors));
+        Assert.Empty(r.Warnings);
     }
 
     [Theory]

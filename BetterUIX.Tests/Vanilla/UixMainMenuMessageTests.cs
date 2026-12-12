@@ -198,7 +198,7 @@ public class UixVanillaUiConfigMainMenuMessageKeyTests
     }
 
     [Fact]
-    public void Parse_InvalidValue_DefaultOnWithOneWarning_NoRewrite()
+    public void Parse_InvalidValue_DefaultOnWithOneError_NoRewrite()
     {
         string text = UixVanillaUiConfigJson.Serialize(UixVanillaUiConfig.Default with { ReplaceMainMenuMessage = false })
             .Replace($"\"{Key}\": false", $"\"{Key}\": \"note\"");
@@ -206,7 +206,8 @@ public class UixVanillaUiConfigMainMenuMessageKeyTests
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(text);
         Assert.True(r.Config.ReplaceMainMenuMessage);
         Assert.False(r.NeedsRewrite);
-        Assert.Contains(Key, Assert.Single(r.Warnings));
+        Assert.Contains(Key, Assert.Single(r.Errors));
+        Assert.Empty(r.Warnings);
     }
 
     [Fact]

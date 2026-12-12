@@ -1930,12 +1930,13 @@ public class UixVanillaUiConfigMainMenuKeyTests
     [InlineData("1")]
     [InlineData("\"no\"")]
     [InlineData("null")]
-    public void Parse_InvalidValue_DefaultOnWithWarning(string value)
+    public void Parse_InvalidValue_DefaultOnWithError(string value)
     {
         string text = UixVanillaUiConfigJson.Serialize(UixVanillaUiConfig.Default)
             .Replace("\"ReplaceMainMenu\": true", $"\"ReplaceMainMenu\": {value}");
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(text);
         Assert.True(r.Config.ReplaceMainMenu);
-        Assert.Contains("ReplaceMainMenu", Assert.Single(r.Warnings));
+        Assert.StartsWith("\"ReplaceMainMenu\" must be true or false", Assert.Single(r.Errors));
+        Assert.Empty(r.Warnings);
     }
 }

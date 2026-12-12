@@ -306,6 +306,7 @@ public class UixVanillaUiConfigJsonTests
         Assert.Equal(UixVanillaUiConfig.Default, r.Config);
         Assert.True(r.NeedsRewrite);
         Assert.Single(r.Warnings);
+        Assert.Empty(r.Errors);
     }
 
     [Theory]
@@ -321,6 +322,7 @@ public class UixVanillaUiConfigJsonTests
         Assert.False(r.NeedsRewrite);
         string warning = Assert.Single(r.Warnings);
         Assert.Contains("not valid JSON", warning);
+        Assert.Empty(r.Errors);
     }
 
     [Theory]
@@ -337,6 +339,7 @@ public class UixVanillaUiConfigJsonTests
         Assert.False(r.NeedsRewrite);
         string warning = Assert.Single(r.Warnings);
         Assert.Contains("JSON object", warning);
+        Assert.Empty(r.Errors);
     }
 
     // ---------- Parse: valid documents ----------
@@ -348,6 +351,67 @@ public class UixVanillaUiConfigJsonTests
         Assert.Equal(AllOff, r.Config);
         Assert.False(r.NeedsRewrite);
         Assert.Empty(r.Warnings);
+        Assert.Empty(r.Errors);
+    }
+
+    // ---------- Parse: Errors (invalid switch values) ----------
+
+    [Fact]
+    public void Errors_DefaultsToEmpty_WhenNotSet()
+    {
+        var r = new UixVanillaUiConfigResult(UixVanillaUiConfig.Default, NeedsRewrite: false, Array.Empty<string>());
+        Assert.NotNull(r.Errors);
+        Assert.Empty(r.Errors);
+    }
+
+    [Fact]
+    public void Errors_SerializedDefaults_Empty()
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(UixVanillaUiConfigJson.Serialize(UixVanillaUiConfig.Default));
+        Assert.Equal(UixVanillaUiConfig.Default, r.Config);
+        Assert.Empty(r.Errors);
+        Assert.Empty(r.Warnings);
+    }
+
+    [Fact]
+    public void Errors_InvalidSwitchAndUnknownKey_OneErrorOneWarning()
+    {
+        string json = AllFalseJson.Replace("{", """{ "theme": "dark",""").Replace("\"ReplaceHotbar\": false", "\"ReplaceHotbar\": 1");
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
+
+        Assert.Equal(AllOff with { ReplaceHotbar = true }, r.Config);
+        Assert.Equal("\"ReplaceHotbar\" must be true or false (got 1); using the default (true).", Assert.Single(r.Errors));
+        string warning = Assert.Single(r.Warnings);
+        Assert.Contains("theme", warning);
+        Assert.DoesNotContain("ReplaceHotbar", warning);
+    }
+
+    [Theory]
+    [InlineData("\"true\"", true)]
+    [InlineData("\"false\"", false)]
+    public void Errors_QuotedBool_NoErrorOneWarningValueAccepted(string value, bool expected)
+    {
+        string json = AllFalseJson.Replace("\"ReplaceHotbar\": false", $"\"ReplaceHotbar\": {value}");
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
+
+        Assert.Equal(AllOff with { ReplaceHotbar = expected }, r.Config);
+        Assert.Empty(r.Errors);
+        Assert.Contains("should be true or false without quotes", Assert.Single(r.Warnings));
+    }
+
+    [Fact]
+    public void Errors_LongMultilineValue_FlattenedAndCut()
+    {
+        string json = AllFalseJson.Replace("\"ReplaceHotbar\": false",
+            "\"ReplaceHotbar\": [\n  \"aaaaaaaaaa\",\n\t\"bbbbbbbbbb\",\n  \"cccccccccc\"\n]");
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
+
+        Assert.True(r.Config.ReplaceHotbar);
+        string error = Assert.Single(r.Errors);
+        Assert.Equal("\"ReplaceHotbar\" must be true or false (got [   \"aaaaaaaaaa\",  \"bbbbbbbbbb\",   \"cccc...); "
+            + "using the default (true).", error);
+        Assert.DoesNotContain("\n", error);
+        Assert.DoesNotContain("\t", error);
     }
 
     [Fact]
@@ -518,6 +582,7 @@ public class UixVanillaUiConfigJsonTests
         Assert.False(r.NeedsRewrite);
         string warning = Assert.Single(r.Warnings);
         Assert.Contains("ReplaceHotbar", warning);
+        Assert.Empty(r.Errors);
     }
 
     [Theory]
@@ -530,19 +595,83 @@ public class UixVanillaUiConfigJsonTests
     [InlineData("[false]")]
     [InlineData("{}")]
     [InlineData("{ \"value\": false }")]
-    public void Parse_InvalidValue_KeyDefaultWithWarning(string value)
+    public void Parse_InvalidValue_KeyDefaultWithError(string value)
     {
         string json = AllFalseJson.Replace("\"ReplaceWorldMapFrame\": false", $"\"ReplaceWorldMapFrame\": {value}");
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
 
         Assert.Equal(AllOff with { ReplaceWorldMapFrame = true }, r.Config);
         Assert.False(r.NeedsRewrite);
-        string warning = Assert.Single(r.Warnings);
-        Assert.Contains("ReplaceWorldMapFrame", warning);
+        string error = Assert.Single(r.Errors);
+        Assert.Equal($"\"ReplaceWorldMapFrame\" must be true or false (got {value}); using the default (true).", error);
+        Assert.Empty(r.Warnings);
+    }
+
+    // ---------- Parse: a yield-mode word in a switch is explained, never accepted ----------
+
+    [Theory]
+    [InlineData("\"Force\"")]
+    [InlineData("\" force \"")]
+    public void Parse_SwitchForce_DefaultWithCompatModesHint_NoModeEntry(string value)
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse($$"""{ "ReplaceInventoryDialog": {{value}} }""");
+
+        string error = Assert.Single(r.Errors);
+        Assert.Contains("\"CompatModes\": { \"ReplaceInventoryDialog\": \"Force\" }", error);
+        Assert.Contains("using the default (true)", error);
+        Assert.Contains($"(got {value})", error);
+        Assert.Empty(r.Warnings);
+        Assert.True(r.Config.ReplaceInventoryDialog);
+        Assert.Empty(r.Config.CompatModes);
+        Assert.Equal(UixCompatMode.Auto, r.Config.CompatModeOf(UixCompatFeatures.ReplaceInventoryDialog, true));
     }
 
     [Fact]
-    public void Parse_EveryKeyInvalid_OneWarningPerKey()
+    public void Parse_SwitchOff_DefaultWithSetFalseHint_NoModeEntry()
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse("""{ "ReplaceInventoryDialog": "Off" }""");
+
+        string error = Assert.Single(r.Errors);
+        Assert.Contains("(got \"Off\")", error);
+        Assert.Contains("to turn it off, set \"ReplaceInventoryDialog\": false.", error);
+        Assert.DoesNotContain("CompatModes", error);
+        Assert.Empty(r.Warnings);
+        Assert.True(r.Config.ReplaceInventoryDialog);
+        Assert.Empty(r.Config.CompatModes);
+        Assert.Equal(UixCompatMode.Auto, r.Config.CompatModeOf(UixCompatFeatures.ReplaceInventoryDialog, true));
+    }
+
+    [Fact]
+    public void Parse_SwitchForce_InAllFalseFile_OnlyThatKeyDefaults()
+    {
+        string json = AllFalseJson.Replace("\"ReplaceInventoryDialog\": false", "\"ReplaceInventoryDialog\": \"Force\"");
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
+
+        Assert.Equal(AllOff with { ReplaceInventoryDialog = true }, r.Config);
+        Assert.False(r.NeedsRewrite);
+        string error = Assert.Single(r.Errors);
+        Assert.Contains("\"CompatModes\": { \"ReplaceInventoryDialog\": \"Force\" }", error);
+        Assert.Empty(r.Warnings);
+    }
+
+    [Fact]
+    public void Parse_SwitchTrue_WithCompatModesForce_NoWarning_ModeIsForce()
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse("""
+            {
+              "ReplaceInventoryDialog": true,
+              "CompatModes": { "ReplaceInventoryDialog": "Force" }
+            }
+            """);
+
+        Assert.Empty(r.Warnings);
+        Assert.Empty(r.Errors);
+        Assert.True(r.Config.ReplaceInventoryDialog);
+        Assert.Equal(UixCompatMode.Force, r.Config.CompatModeOf(UixCompatFeatures.ReplaceInventoryDialog, true));
+    }
+
+    [Fact]
+    public void Parse_EveryKeyInvalid_OneErrorPerKey()
     {
         const string json = """
             {
@@ -596,12 +725,13 @@ public class UixVanillaUiConfigJsonTests
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
         Assert.Equal(UixVanillaUiConfig.Default, r.Config);
         Assert.False(r.NeedsRewrite);
-        Assert.Equal(45, r.Warnings.Count);
-        Assert.Equal(UixVanillaUiConfigJson.Keys.Count, r.Warnings.Count);
+        Assert.Equal(45, r.Errors.Count);
+        Assert.Equal(UixVanillaUiConfigJson.Keys.Count, r.Errors.Count);
         foreach (string key in UixVanillaUiConfigJson.Keys)
         {
-            Assert.Contains(r.Warnings, w => w.Contains(key));
+            Assert.Contains(r.Errors, e => e.StartsWith($"\"{key}\" must be true or false (got ", StringComparison.Ordinal));
         }
+        Assert.Empty(r.Warnings);
     }
 
     [Fact]
@@ -610,7 +740,8 @@ public class UixVanillaUiConfigJsonTests
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse("""{ "ReplaceHotbar": 5 }""");
         Assert.Equal(UixVanillaUiConfig.Default, r.Config);
         Assert.True(r.NeedsRewrite);
-        Assert.Single(r.Warnings);
+        Assert.Equal("\"ReplaceHotbar\" must be true or false (got 5); using the default (true).", Assert.Single(r.Errors));
+        Assert.Empty(r.Warnings);
     }
 
     [Fact]
@@ -1175,15 +1306,15 @@ public class UixVanillaUiConfigJsonTests
     }
 
     [Theory]
-    [InlineData("\"false\"", false, true)]
-    [InlineData("\" True \"", true, true)]
-    [InlineData("0", true, true)]
-    [InlineData("null", true, true)]
-    [InlineData("\"no\"", true, true)]
-    [InlineData("[]", true, true)]
-    [InlineData("{}", true, true)]
-    [InlineData("false", false, false)]
-    public void Parse_RestyleValue_LenientOrDefault(string raw, bool expected, bool warns)
+    [InlineData("\"false\"", false, true, false)]
+    [InlineData("\" True \"", true, true, false)]
+    [InlineData("0", true, false, true)]
+    [InlineData("null", true, false, true)]
+    [InlineData("\"no\"", true, false, true)]
+    [InlineData("[]", true, false, true)]
+    [InlineData("{}", true, false, true)]
+    [InlineData("false", false, false, false)]
+    public void Parse_RestyleValue_LenientOrDefault(string raw, bool expected, bool warns, bool errs)
     {
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(RestyleOffJson(null, ("RestyleInsets", raw)));
 
@@ -1198,6 +1329,14 @@ public class UixVanillaUiConfigJsonTests
         else
         {
             Assert.Empty(r.Warnings);
+        }
+        if (errs)
+        {
+            Assert.Equal($"\"RestyleInsets\" must be true or false (got {raw}); using the default (true).", Assert.Single(r.Errors));
+        }
+        else
+        {
+            Assert.Empty(r.Errors);
         }
     }
 
@@ -1287,7 +1426,8 @@ public class UixVanillaUiConfigJsonTests
         Assert.True(r.Config.ReplaceHotbar); // invalid -> default
         Assert.False(r.NeedsRewrite);
         Assert.True(r.MissingRestyleKeys);
-        Assert.Single(r.Warnings);
+        Assert.Contains("ReplaceHotbar", Assert.Single(r.Errors));
+        Assert.Empty(r.Warnings);
     }
 
     // ---------- Batch 4 core-window keys (inventory / character / death screen) ----------
@@ -1451,13 +1591,14 @@ public class UixVanillaUiConfigJsonTests
 
     [Theory]
     [MemberData(nameof(CoreWindowKeyNames))]
-    public void CoreWindow_Parse_InvalidValue_DefaultOnWithWarning(string key)
+    public void CoreWindow_Parse_InvalidValue_DefaultOnWithError(string key)
     {
         string json = AllFalseJson.Replace($"\"{key}\": false", $"\"{key}\": 1");
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
         Assert.Equal(WithCoreWindow(AllOff, key, true), r.Config);
         Assert.False(r.NeedsRewrite);
-        Assert.Contains(key, Assert.Single(r.Warnings));
+        Assert.Equal($"\"{key}\" must be true or false (got 1); using the default (true).", Assert.Single(r.Errors));
+        Assert.Empty(r.Warnings);
     }
 
     [Theory]

@@ -1245,7 +1245,9 @@ checks stay as guards.
   a `UixTargetRole.Compose` target (a foreign postfix there would read our composer = yield); foreign postfixes on
   `Render` / `Other` targets coexist.
   `CompatModes` (object, feature id -> `"Auto"` | `"Force"` | `"Off"`; default `{}` = Auto everywhere; a mode for a switch
-  key covers its sub-features; a switch set to false is always Off), `CompatIgnoreOwners` (list of Harmony ids whose patches
+  key covers its sub-features; a switch set to false is always Off; switch keys themselves take only true / false - any other value
+  there is an error (`UixVanillaUiConfigResult.Errors`, logged at Error; the key keeps its default) built by
+  `UixCompatHints.SwitchValueError`, which quotes the value and for a mode word shows the nested `CompatModes` form), `CompatIgnoreOwners` (list of Harmony ids whose patches
   never cause a yield; default `[]`), `IncompatibleMods` (object, feature id -> mod ids that make the feature yield while
   enabled, Auto only; default `UixCompatFeatures.DefaultIncompatibleMods`: `fancyhud` for `RestyleBlockInfoHud` /
   `RestyleInteractionHelp`, `betterhandbook` for `ReplaceHandbookDialog`, `betterdialogue` for `ReplaceNpcDialogue`,
@@ -1324,7 +1326,8 @@ checks stay as guards.
   `UixBoundsPlacement`, `UixComposeFallback`, `UixVtmlColors`, `UixJsonDialogLayout` (`LabelTextRect`: dynamic label
   clipping slack, §6), yield mode `UixCompatClassifier` / `UixCompatFeatures` / `UixStaticValueOwnership`
   (`Vanilla/UixCompat.cs`, §13.3; other mods' handlers on a vanilla event count as foreign hooks: `UixEventSubscribers`,
-  `UixPatchKind.EventHandler`, `VanillaUiHost.AddCompatHookSource`) with `UixGuiStyleWriter` (`Theme/UixGuiStyleBridge.cs`, per-field GuiStyle writes, §15;
+  `UixPatchKind.EventHandler`, `VanillaUiHost.AddCompatHookSource`) and its user hints `UixCompatHints`
+  (`Vanilla/UixCompatHints.cs`) with `UixGuiStyleWriter` (`Theme/UixGuiStyleBridge.cs`, per-field GuiStyle writes, §15;
   `RestoreOursToVanilla`: session-end reset of fields still holding our values, §13.3),
   `UixDialogSizeMemory`, `UixLegacyScrollbarLayout`, `UixNavItemLayout`, `UixScrollLogic`, `UixResizeGripLayout` (the grip
   dots), `UixPatchOwnership` (which Harmony patch entries an apply step added, §16), `UixTutorialHudLayout` /

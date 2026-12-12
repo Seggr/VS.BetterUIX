@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using BetterUIX.Controls.Vanilla;
 using HarmonyLib;
@@ -42,6 +43,9 @@ internal static class CoreWindowPatch
 
     private static readonly VanillaDialogPatchKit<WindowState> Kit =
         new("window", ThemeRecomposeTiming.NextTick, "betteruix-corewindows-theme", RecomposeOpenWindows);
+
+    /// <summary>Once per session per feature: "another mod's prefix skipped the compose method" (see <see cref="ReportSkipped"/>).</summary>
+    private static readonly UixBypassedHookLog SkipLog = new();
 
     /// <summary>Per dialog instance: whether it fell back to vanilla.</summary>
     private sealed class WindowState : VanillaDialogState
@@ -142,10 +146,11 @@ internal static class CoreWindowPatch
     /// prefixes: when another prefix already skipped the original, it does nothing.
     /// </summary>
     [HarmonyPriority(Priority.Last)]
-    public static bool InventoryPrefix(GuiDialogInventory __instance, bool __runOriginal)
+    public static bool InventoryPrefix(GuiDialogInventory __instance, bool __runOriginal, MethodBase __originalMethod)
     {
         if (!__runOriginal)
         {
+            ReportSkipped(CoreWindowKind.Inventory, __instance, __originalMethod);
             return false;
         }
         if (StateFor(__instance, CoreWindowKind.Inventory) is not { } state)
@@ -171,10 +176,11 @@ internal static class CoreWindowPatch
     /// <see cref="StateFor"/>).
     /// </summary>
     [HarmonyPriority(Priority.Last)]
-    public static bool CharacterPrefix(GuiDialogCharacter __instance, bool __runOriginal)
+    public static bool CharacterPrefix(GuiDialogCharacter __instance, bool __runOriginal, MethodBase __originalMethod)
     {
         if (!__runOriginal)
         {
+            ReportSkipped(CoreWindowKind.Character, __instance, __originalMethod);
             return false;
         }
         if (StateFor(__instance, CoreWindowKind.Character) is not { } state)
@@ -281,6 +287,45 @@ internal static class CoreWindowPatch
         }
     }
 
+    /// <summary>
+    /// Another prefix skipped the window's compose method before ours ran (<c>__runOriginal</c> false), so the enabled conversion
+    /// silently did not happen: logs once per session per feature which foreign owner(s) prefix the method (Notification; the other mod
+    /// is left alone). Never throws.
+    /// </summary>
+    private static void ReportSkipped(CoreWindowKind kind, GuiDialog dialog, MethodBase? original)
+    {
+        try
+        {
+            if (original is null || !Enabled(kind) || KindOf(dialog) != kind || VanillaUiHost.Current is not { } host)
+            {
+                return;
+            }
+            string feature = FeatureOf(kind);
+            if (!SkipLog.TryReport(feature))
+            {
+                return;
+            }
+            var owners = new List<string?>();
+            if (Harmony.GetPatchInfo(original)?.Prefixes is { } prefixes)
+            {
+                foreach (Patch patch in prefixes)
+                {
+                    owners.Add(patch.owner);
+                }
+            }
+            string target = original.DeclaringType?.Name + "." + original.Name;
+            host.Logger.Notification("[BetterUIX] {0}", UixCompatHints.ForeignPrefixSkipped(feature, target, owners));
+        }
+        catch (Exception)
+        {
+            // Diagnostics only: never break the compose path.
+        }
+    }
+
     /// <summary>Unsubscribes from the theme, forgets window states and clears the once-per-session flags (host disposal).</summary>
-    public static void Reset() => Kit.Reset();
+    public static void Reset()
+    {
+        Kit.Reset();
+        SkipLog.Reset();
+    }
 }

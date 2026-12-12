@@ -32,6 +32,10 @@ internal static class VanillaUiConfig
             }
 
             UixVanillaUiConfigResult result = UixVanillaUiConfigJson.Parse(File.ReadAllText(path));
+            foreach (string error in result.Errors)
+            {
+                logger.Error("[BetterUIX] {0}: {1}", path, error);
+            }
             foreach (string warning in result.Warnings)
             {
                 logger.Warning("[BetterUIX] {0}: {1}", path, warning);
