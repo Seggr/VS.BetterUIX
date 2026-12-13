@@ -4225,6 +4225,38 @@ body[data-motion="off"] .uix-tooltip {
   position: absolute; left: calc(var(--_from) * (100% - var(--_label) - var(--uix-space-3))); right: calc(var(--_label) + var(--uix-space-3));
   top: calc(50% - 3px); height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--uix-color-danger) 60%, transparent); pointer-events: none; z-index: 1;
 }
+/* Native mod pages: nav.heading, nav.scroll arrows, reset button, text fields, the Save / Revert bar (settings.actionbar, settings.status.*) */
+.uix-iface-settings-nav.is-overflow { overflow: auto; scrollbar-width: thin; }
+.uix-tab--heading {
+  display: flex; align-items: flex-end; padding-bottom: 4px; cursor: default; pointer-events: none;
+  font-family: var(--uix-font-heading); font-weight: var(--uix-weight-heading); font-size: var(--uix-text-sm);
+  color: var(--uix-color-text-muted); background: none;
+}
+.uix-iface-settings-navarrow {
+  position: absolute; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; cursor: pointer;
+  border-radius: var(--uix-radius-md); background: transparent; color: var(--uix-color-text-muted);
+  transition: background var(--uix-motion-normal) var(--uix-ease-standard), color var(--uix-motion-normal) var(--uix-ease-standard);
+}
+.uix-iface-settings-navarrow svg { width: 16px; height: 16px; }
+.uix-iface-settings-navarrow:hover:not(:disabled) { background: color-mix(in srgb, var(--uix-color-surface-raised) 50%, transparent); color: var(--uix-color-text); }
+.uix-iface-settings-navarrow:active:not(:disabled) {
+  background: color-mix(in srgb, color-mix(in srgb, var(--uix-color-surface-raised) 50%, transparent) 80%, black);
+  color: var(--uix-color-text); padding-top: 2px;
+}
+.uix-iface-settings-navarrow:disabled { opacity: 0.4; cursor: default; }
+.uix-iface-settings-reset { padding: 0; display: flex; align-items: center; justify-content: center; }
+.uix-iface-settings-field { width: 100%; height: 100%; box-sizing: border-box; }
+.uix-iface-settings-textarea { resize: none; overflow: auto; font-size: var(--uix-text-sm); line-height: 1.35; padding-top: 6px; }
+.uix-iface-settings-bar {
+  position: absolute; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 12px;
+  border-radius: var(--uix-radius-md); border: 1px solid var(--uix-color-border);
+  background: color-mix(in srgb, var(--uix-color-surface-raised) 55%, transparent);
+}
+.uix-iface-settings-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--uix-text-sm); }
+.uix-iface-settings-status[data-kind="info"] { color: var(--uix-color-text-muted); }
+.uix-iface-settings-status[data-kind="ok"] { color: var(--uix-color-success); }
+.uix-iface-settings-status[data-kind="warning"] { color: var(--uix-color-warning); }
+.uix-iface-settings-status[data-kind="error"] { color: color-mix(in srgb, var(--uix-color-danger) 70%, white); }
 .uix-iface-hotkey {
   justify-content: flex-start; gap: 4px; padding: 0 8px; cursor: pointer;
   border-radius: var(--uix-radius-md); border: 1px solid var(--uix-color-border);

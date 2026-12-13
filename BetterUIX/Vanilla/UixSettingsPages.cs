@@ -62,9 +62,14 @@ internal sealed class UixSettingsPages
             // Komet's options page hooks vanilla's graphics tab, which this window never calls: link to Komet's own screen instead.
             pages.Add(KometSettingsLink.Page(handler));
         }
+        // BetterMods' per-mod config tabs as native pages (its settings tabs API), under a "Mods" heading.
+        IReadOnlyList<UixSettingPage> modPages = window.Mods.Pages(window.PageId);
+        // Other mods' settings tabs / page rows live in vanilla's window, which this one never builds: list them with a hand-off (last,
+        // under the same heading). BetterMods is left out while its tabs are native.
+        UixSettingPage? handOff = ModSettingsLink.Page(handler, window.OpenClassic);
         // Restart baselines (first build only counts): the values the game started with.
         window.Restart.Baseline(LanguageId, Lang.Get("setting-name-language"), window.StartupLanguage);
-        return pages;
+        return UixModSettingsTabs.NavPages(pages, modPages, handOff, ModSettingsBridge.Texts().Heading);
     }
 
     // ---------- Row helpers ----------

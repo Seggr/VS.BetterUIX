@@ -84,7 +84,8 @@ internal static class VanillaUiConfig
                 string.Join("; ", c.IncompatibleMods.Select(p => p.Key + ": " + string.Join(", ", p.Value))));
             logger.Notification("[BetterUIX] UI font: weight={0}, italic={1}", UixUiFontWeights.Name(c.UiFontWeight), c.UiFontItalic);
             logger.Notification("[BetterUIX] Other-mod compat switches (each only while that mod is loaded): Gourmand summary alignment={0}, "
-                + "HydrateOrDiedrate stats bridge={1}", c.FixGourmandSummaryAlignment, c.BridgeHydrateOrDiedrateStats);
+                + "HydrateOrDiedrate stats bridge={1}, settings Mod settings page={2}, settings native BetterMods tabs={3}", c.FixGourmandSummaryAlignment,
+                c.BridgeHydrateOrDiedrateStats, c.SettingsModTabsPage, c.SettingsNativeModTabs);
             return c;
         }
         catch (Exception ex)

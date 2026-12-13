@@ -45,7 +45,9 @@
 //   TUTORIAL_HUD      <- UixTutorialHudLayout            (TODO-0139: tutorial HUD box, inset, step font sizes; numeric consts)
 //   TUTORIAL_HUD_STYLE <- UixTutorialHudStyles           (TODO-0139: tutorial.step / .step.done / tutorial.check defaults)
 //   BOSS_BAR_LABEL    <- UixBossBarLabelStyles           (TODO-0140: boss health bar name label, class bossbar.label)
-//   SETTINGS_WINDOW   <- UixSettingsWindowLayout         (in-game settings window: columns, rows, control column)
+//   SETTINGS_WINDOW   <- UixSettingsWindowLayout         (in-game settings window: columns, rows, control column, Save / Revert bar)
+//   NAV_OVERFLOW      <- UixNavOverflow                  (nav list overflow arrows: class nav.scroll; one entry per click)
+//   SETTINGS_STYLES   <- UixSettingsStyles               (numeric consts: settings.actionbar fill alpha; classes settings.status.*)
 //   HOTKEY_INPUT      <- UixHotkeyInput                  (key-combination capture field: padding and key caps)
 //   CHARACTER_CREATION <- UixCharacterCreationLayout     (batch 6b: character creation window + compact barber)
 //   VTML_COLORS       <- UixVtmlColors                   (batch 6b: VTML trait / flavour colours mapped to theme tokens)
@@ -597,6 +599,26 @@ export const SETTINGS_WINDOW = {
   fieldWidth: 220,
   headerTextOffsetY: 4,
   noResultsTop: 8,
+  actionBarHeight: 48,
+  actionBarGap: 8,
+  actionBarPaddingX: 12,
+  resetSize: 28,
+  resetSlot: 36,
+  stackedGap: 6,
+  multiLineMinLines: 4,
+  multiLineMaxLines: 16,
+  multiLineHeadroomLines: 3,
+};
+
+export const NAV_OVERFLOW = {
+  arrowHeight: 24,
+  arrowGap: 4,
+  iconSize: 16,
+  endTolerance: 0.5,
+};
+
+export const SETTINGS_STYLES = {
+  actionBarFillAlpha: 0.55,
 };
 
 export const HOTKEY_INPUT = {
@@ -1657,6 +1679,41 @@ export function settingsViewport(content, bannerHeight) {
   return rect(content.x, content.y + offset, content.w, content.h - offset);
 }
 
+/** Port of UixNavOverflow.Step: the scroll offset after one arrow click (one entry, aligned to entry tops, clamped). */
+export function navOverflowStep(offset, direction, itemHeight, gap, viewportHeight, contentHeight) {
+  const max = Math.max(0, contentHeight - viewportHeight);
+  const current = Number.isFinite(offset) ? Math.min(Math.max(offset, 0), max) : 0;
+  const pitch = Math.max(0, itemHeight) + Math.max(0, gap);
+  if (!direction || pitch <= 0) return current;
+  const index = current / pitch;
+  const tol = NAV_OVERFLOW.endTolerance / pitch;
+  const target = direction > 0 ? (Math.floor(index + tol) + 1) * pitch : (Math.ceil(index - tol) - 1) * pitch;
+  return Math.min(Math.max(target, 0), max);
+}
+
+/** Port of UixSettingsWindowLayout.MultiLineLines: text lines + headroom, clamped; a longer text keeps every line (+1). */
+export function settingsMultiLineLines(text) {
+  const S = SETTINGS_WINDOW;
+  const lines = (text ?? '').split(/\r\n|\r|\n/).length;
+  if (lines >= S.multiLineMaxLines) return lines + 1;
+  return Math.min(Math.max(lines + S.multiLineHeadroomLines, S.multiLineMinLines), S.multiLineMaxLines);
+}
+
+/** Port of UixSettingsWindowLayout.MultiLineFieldHeight: lines x line height + insets, rounded up to an even unit. */
+export function settingsMultiLineFieldHeight(lines, lineHeight, insetsY) {
+  const h = Math.ceil(Math.max(0, lines) * Math.max(0, lineHeight) + Math.max(0, insetsY));
+  return h % 2 === 0 ? h : h + 1;
+}
+
+/** Port of UixSettingsWindowLayout.ViewportWithBar: the rows' viewport and the Save / Revert bar pinned under it. */
+export function settingsViewportWithBar(content, bannerHeight, barHeight) {
+  const viewport = settingsViewport(content, bannerHeight);
+  if (!(barHeight > 0) || !Number.isFinite(barHeight)) return { viewport, bar: null };
+  const bar = Math.min(barHeight, viewport.h);
+  const rows = Math.max(0, viewport.h - bar - SETTINGS_WINDOW.actionBarGap);
+  return { viewport: { ...viewport, h: rows }, bar: { x: viewport.x, y: viewport.y + viewport.h - bar, w: viewport.w, h: bar } };
+}
+
 /** UixSettingsWindowLayout.TextWidth. */
 export const settingsTextWidth = (rowWidth) => Math.max(0, rowWidth - SETTINGS_WINDOW.controlWidth - SETTINGS_WINDOW.labelGap);
 
@@ -1682,6 +1739,16 @@ export function settingsRowLayout(items, width) {
     }
     if (previousWasRow) y += S.rowGap;
     const text = Math.max(0, item.text ?? 0);
+    if (item.stacked) {
+      // Port of the stacked branch: text on top (less the reserve on its right), the field across the row below.
+      const field = Math.max(0, item.control ?? 0);
+      const reserve = Math.min(Math.max(item.reserve ?? 0, 0), width);
+      const row = rect(0, y, width, text + S.stackedGap + field + 2 * S.rowPaddingY);
+      placed.push({ row, text: rect(0, y + S.rowPaddingY, width - reserve, text), control: rect(0, y + S.rowPaddingY + text + S.stackedGap, width, field) });
+      y += row.h;
+      previousWasRow = true;
+      return;
+    }
     const control = item.full ? 0 : Math.max(0, item.control ?? 0);
     const inner = Math.max(text, control);
     const row = rect(0, y, width, inner + 2 * S.rowPaddingY);

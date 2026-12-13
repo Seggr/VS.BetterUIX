@@ -124,7 +124,7 @@ public class UixTabs : UixElement
 
     private bool Vertical => Variant == UixTabsVariant.Vertical;
 
-    private bool[] Enabledness => items.Select(i => i.Enabled).ToArray();
+    private bool[] Enabledness => items.Select(i => i.Selectable).ToArray();
 
     /// <summary>The group gap before each tab (<see cref="UixTabItem.GapBefore"/>).</summary>
     private float[] GapsBefore => items.Select(i => i.GapBefore).ToArray();
@@ -138,7 +138,7 @@ public class UixTabs : UixElement
     /// <summary>Selects an enabled tab; disabled or out-of-range indices are ignored.</summary>
     public void Select(int index, bool notify)
     {
-        if (index < 0 || index >= items.Length || !items[index].Enabled || index == selected)
+        if (index < 0 || index >= items.Length || !items[index].Selectable || index == selected)
         {
             return;
         }
@@ -156,6 +156,10 @@ public class UixTabs : UixElement
 
     private static CairoFont LabelFont(UixTheme theme)
         => UixFonts.Create(theme.Typography, theme.Typography.Sizes.Base, theme.Typography.ButtonWeight);
+
+    /// <summary>A heading item's font (<see cref="UixTabItem.Heading"/>): small, the heading weight.</summary>
+    private static CairoFont HeadingFont(UixTheme theme)
+        => UixFonts.Create(theme.Typography, theme.Typography.Sizes.Sm, theme.Typography.HeadingWeight);
 
     private static CairoFont CountFont(UixTheme theme)
         => UixFonts.Create(theme.Typography, theme.Typography.Sizes.Xs, theme.Typography.BodyWeight);
@@ -291,7 +295,7 @@ public class UixTabs : UixElement
                 label = UixNavItemLayout.FitLabel(label, VerticalSlots(i, theme).LabelWidth,
                     t => (float)(UixTextTexture.Measure(t, labelFont).Width / scale), out truncated[i]);
             }
-            labels[i].Generate(label, labelFont);
+            labels[i].Generate(label, items[i].Heading && Vertical ? HeadingFont(theme) : labelFont);
             if (items[i].Count.HasValue)
             {
                 counts[i].Generate(items[i].Count!.Value.ToString(), countFont);
@@ -347,7 +351,7 @@ public class UixTabs : UixElement
         if (args.Button == EnumMouseButton.Left)
         {
             int tab = TabAt(args.X, args.Y);
-            pressedTab = tab >= 0 && items[tab].Enabled ? tab : -1;
+            pressedTab = tab >= 0 && items[tab].Selectable ? tab : -1;
         }
         base.OnMouseDownOnElement(capi, args);
     }
@@ -404,7 +408,7 @@ public class UixTabs : UixElement
     protected override void OnActivated()
     {
         int tab = pointerRelease ? releasedTab : focusIndex;
-        if (tab >= 0 && tab < items.Length && items[tab].Enabled)
+        if (tab >= 0 && tab < items.Length && items[tab].Selectable)
         {
             focusIndex = tab;
             Select(tab, notify: true);
@@ -451,7 +455,7 @@ public class UixTabs : UixElement
         int hovered = Enabled && IsPointerOver(mx, my) ? TabAt(mx, my) : -1;
         for (int i = 0; i < items.Length; i++)
         {
-            hover[i].AnimateTo(i == hovered && items[i].Enabled ? 1f : 0f, motion.Seconds(UixDuration.Normal), standard);
+            hover[i].AnimateTo(i == hovered && items[i].Selectable ? 1f : 0f, motion.Seconds(UixDuration.Normal), standard);
             hover[i].Update(deltaTime);
             // ST-01: the pressed tab shows its class's Active state (motion fast, like UixElement's Active).
             press[i].AnimateTo(UixItemStates.PressTarget(i, pressedTab, hovered), motion.Seconds(UixDuration.Fast), standard);
@@ -531,6 +535,11 @@ public class UixTabs : UixElement
                 }
                 for (int i = 0; i < items.Length; i++)
                 {
+                    if (items[i].Heading)
+                    {
+                        // nav.heading: text only, no wash.
+                        continue;
+                    }
                     // nav.item / nav.item.selected (UixNavigationStyles): hover and selection blend between the two classes.
                     UixVisual item = VerticalItemVisual(i, theme);
                     if (item.FillFrom.A > 0.001f || item.FillTo.A > 0.001f || item.BorderWidth > 0f)
@@ -591,6 +600,18 @@ public class UixTabs : UixElement
         UixTheme theme = runtime.Theme;
         UixColorTokens c = theme.Colors;
         float s = GuiScale;
+        if (Vertical && items[i].Heading)
+        {
+            // nav.heading (UixNavigationStyles): the class's text colour, bottom-aligned in the slot so it reads as the title of what follows.
+            UixVisual heading = UixStyleRegistry.Resolve(UixNavigationStyles.HeadingClass, theme).Resolve(
+                Enabled ? UixInteractionState.Normal : UixInteractionState.Disabled);
+            float headingOpacity = opacity * heading.Opacity;
+            UixTextTexture text = labels[i];
+            float bottomInset = UixNavigationStyles.HeadingBottomInset * s;
+            text.Render(tab.X + UixNavigationStyles.TabPaddingX(theme) * s, tab.Bottom - bottomInset - text.Height,
+                heading.TextColor.MultiplyAlpha(headingOpacity), ZDepth);
+            return;
+        }
         if (Vertical)
         {
             UixVisual look = VerticalItemVisual(i, theme);

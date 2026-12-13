@@ -547,6 +547,15 @@ public class UixTextArea : UixTextFieldBase
     public UixTextAreaEditor TextAreaEditor => editor;
 
     /// <summary>
+    /// A line limit to use instead of the lines that fit the height (0 = fit, the default). A field whose host grows it as the text grows
+    /// (settings multi-line rows) sets a generous limit, so input and pasted text are never cut to the visible lines.
+    /// </summary>
+    public int MaxLinesOverride { get; set; }
+
+    /// <summary>The lines of the text as the editor wraps them (0 before compose).</summary>
+    public int WrappedLineCount => editor.GetLines()?.Count ?? 0;
+
+    /// <summary>
     /// The editor's insets inside the field (unscaled, at the current GUI scale): a field of a given editor size is the
     /// editor size plus these. Lets callers size the field around an editor of an exact width (vanilla wrap widths).
     /// </summary>
@@ -561,6 +570,11 @@ public class UixTextArea : UixTextFieldBase
 
     protected override void OnCompose()
     {
+        if (MaxLinesOverride > 0)
+        {
+            editor.SetMaxLines(MaxLinesOverride);
+            return;
+        }
         if (!FitsLinesToHeight)
         {
             return;

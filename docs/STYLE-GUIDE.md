@@ -1067,7 +1067,8 @@ restyles that class. Mod classes `{modid}:{name}` via `BetterUixApi.RegisterStyl
 | `UixFormStyles` (`Controls/UixFormStyles.cs`) | `input`, `input.invalid`, `checkbox`, `checkbox.checked`, `radio`, `radio.checked`, `switch`, `switch.checked`, `slider`, `label`, `label.muted` (secondary text: muted labels, alert / panel bodies, toggle descriptions; also the block info HUD title (`label`) and detail (`label.muted`) via `UixBlockInfoHudStyles`), `label.danger` |
 | `UixNumberEditor` (`Controls/UixNumberEditor.cs`) | `input.stepper` |
 | `UixSelectionStyles` (`Controls/UixSelectionStyles.cs`) | `nav`, `popover` (popup lists, dropdown / context menus), `menu` (static list menu), `menu.context` (context-menu target area), `menu.item`, `menu.item.danger` (menu-panel rows: hover / pressed wash) |
-| `UixNavigationStyles` (`Controls/UixSelectionStyles.cs`) | `nav.item`, `nav.item.selected` (vertical tab / nav list items: vertical `UixTabs`, `UixNavList`, the Mods screen's profile list), `tabs.track`, `tabs.thumb` (pill tabs / segmented), `tabs.indicator` (underline / rail indicator: fill colour), `tabs.item` (underline tab: hover / pressed wash, text), `tabs.segment` (pill tab / segment: text, pressed wash), `accordion.header` (header hover / pressed wash and press offset) |
+| `UixNavigationStyles` (`Controls/UixSelectionStyles.cs`) | `nav.item`, `nav.item.selected` (vertical tab / nav list items: vertical `UixTabs`, `UixNavList`, the Mods screen's profile list), `tabs.track`, `tabs.thumb` (pill tabs / segmented), `tabs.indicator` (underline / rail indicator: fill colour), `tabs.item` (underline tab: hover / pressed wash, text), `tabs.segment` (pill tab / segment: text, pressed wash), `accordion.header` (header hover / pressed wash and press offset), `nav.heading` (non-clickable group heading in a vertical nav list, `UixTabItem.Heading`: text colour only; the settings window's "Mods" heading), `nav.scroll` (a nav list's overflow arrows `UixNavScrollArrow`, pure `UixNavOverflow`: wash + chevron, disabled at the list's ends) |
+| `UixSettingsStyles` (`Vanilla/UixSettingsStyles.cs`) | `settings.actionbar` (the settings window's Save / Revert bar under a page with pending edits: raised surface 55 %, 1 px border frame, radius md; drawn by the generic `UixStyledBox`), `settings.status.{info,ok,warning,error}` (its status line: muted / success / warning / error text) |
 | `UixDataStyles` (`Controls/UixDataStyles.cs`) | `list.row` (`UixList` row hover / pressed wash), `table.row` (`UixTable` body row hover / pressed wash), `picker.cell` (choice grid / icon picker cells: hover / pressed) |
 | `UixModalStyles` (`Controls/UixModal.cs`) | `modal.scrim` (fill colour; the modal panel is `card` at elevation 4) |
 | `UixStatusBarStyles` (`Controls/UixStatusBarStyles.cs`) | `statusbar` (window status bar strip: top rule = border colour / width, muted text; ghost buttons on it) |
@@ -1220,7 +1221,16 @@ checks stay as guards.
   `GourmandSummaryAlignmentPatch`; off = Gourmand's own layout), `BridgeHydrateOrDiedrateStats` (compat bridge, not a
   workaround: the stats drawer calls HydrateOrDiedrate 2.5.11's row builder itself and lays its thirst rows out on the drawer's
   columns, so its transpiler on `ComposeStatsGui` is honoured instead of a yield reason, `HydrateOrDiedrateStatsBridge`; off = the
-  drawer yields to that transpiler as before). Groups `HudKeys` / `ModApiKeys` / `ModWorkaroundKeys` report
+  drawer yields to that transpiler as before), `SettingsModTabsPage` (compat bridge, generic: acts while any other mod patches
+  `GuiCompositeSettings`' header or page builders, e.g. BetterMods 1.2.10's per-mod config tabs; the settings window, in game and on
+  the main menu, gets a "Mod settings" page (`ModSettingsLink`, pure rules `UixForeignSettingsTabs`) listing those mods with a button
+  that shows vanilla's settings window once, and a void prefix on `OpenSettingsMenu` is honoured instead of a yield reason; off = no
+  page, and such a prefix makes the in-game window yield as before), `SettingsNativeModTabs` (compat bridge: acts while BetterMods
+  publishes `BetterMods.Api.SettingsTabsApi` v1, found by reflection only, `BetterModsSettingsApi`; its per-mod config tabs become native
+  pages of the settings window (in game and on the main menu) under a non-clickable "Mods" heading after Interface / Developer / Komet,
+  with BetterUIX rows, a File select, a "(?)" hint for guessed tabs, reset buttons and a Save / Revert bar (`ModSettingsBridge`, pure
+  `UixModSettingsTabs`); BetterMods then leaves the "Mod settings" page, which stays for other mods and as the fallback when the API is
+  missing, has another version or fails (one Warning); off = BetterMods on the hand-off page as before). Groups `HudKeys` / `ModApiKeys` / `ModWorkaroundKeys` report
   missing keys (`MissingRestyleKeys`, `MissingHudKeys`, `MissingModApiKeys`, `MissingModWorkaroundKeys`) and the host rewrites
   the file.
 - **Main menu background** (`MainMenuBackgroundKeys` + `MainMenuBackgroundFile`, user decision 2026-12-09, §9.4; needs

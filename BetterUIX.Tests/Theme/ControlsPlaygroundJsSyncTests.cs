@@ -36,7 +36,7 @@ public class ControlsPlaygroundJsSyncTests
 
     [Fact]
     public void NavigationMetrics_MatchesUixNavigationStyles()
-        => M.AssertConstBlock(ControlsJs, "NAVIGATION_METRICS", typeof(UixNavigationStyles), 14);
+        => M.AssertConstBlock(ControlsJs, "NAVIGATION_METRICS", typeof(UixNavigationStyles), 15);
 
     [Fact]
     public void FeedbackMetrics_MatchesUixFeedbackStyles() => M.AssertConstBlock(ControlsJs, "FEEDBACK_METRICS", typeof(UixFeedbackStyles), 25);

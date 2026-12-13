@@ -25,6 +25,18 @@ public enum UixSettingKind
 
     /// <summary>Text only (notes, notices); no control.</summary>
     Info,
+
+    /// <summary>A number field with - / + steppers (<see cref="UixSettingRow.Number"/>, <see cref="UixSettingRow.NumberSpec"/>).</summary>
+    Number,
+
+    /// <summary>A one-line text field (<see cref="UixSettingRow.Text"/>).</summary>
+    Text,
+
+    /// <summary>
+    /// A multi-line text field (<see cref="UixSettingRow.Text"/>): lists, JSON. Stacked: label and description on top, the field spanning the
+    /// row below (<see cref="UixSettingsLayoutItem.Stacked"/>), as tall as the text needs (<see cref="UixSettingsWindowLayout.MultiLineLines"/>).
+    /// </summary>
+    MultiLine,
 }
 
 /// <summary>A value adapter: reads the live value and writes a new one (with the setting's side effects).</summary>
@@ -35,6 +47,40 @@ public sealed record UixSettingValue<T>(Func<T> Get, Action<T> Set);
 /// <param name="CommitOnRelease">Write only when the drag ends (vanilla <c>TriggerOnlyOnMouseUp</c>) for expensive settings.</param>
 /// <param name="AlarmValue">Values above are marked in the danger colour (vanilla <c>SetAlarmValue</c>).</param>
 public sealed record UixSliderSpec(int Min, int Max, int Step, Func<int, string> Format, bool CommitOnRelease = false, int? AlarmValue = null);
+
+/// <summary>
+/// Range, step and formatting of a fractional value (<see cref="UixSettingKind.Slider"/> with <see cref="UixSettingRow.Number"/> instead of
+/// <see cref="UixSettingRow.Int"/>, and <see cref="UixSettingKind.Number"/>). Infinite <paramref name="Min"/> / <paramref name="Max"/> = unbounded
+/// (number fields only; a slider needs both).
+/// </summary>
+/// <param name="Integer">Whole numbers only (the value is rounded before it is written).</param>
+/// <param name="Format">The value text (slider tooltip and value label); null = <see cref="UixSettingsFormat.Number"/>.</param>
+/// <param name="CommitOnRelease">Slider: write only when the drag ends.</param>
+public sealed record UixNumberSpec(double Min, double Max, double Step, bool Integer = false, Func<double, string>? Format = null,
+    bool CommitOnRelease = false)
+{
+    /// <summary>Whether both ends are finite and <see cref="Max"/> is above <see cref="Min"/> (a slider can show it).</summary>
+    public bool IsBounded => double.IsFinite(Min) && double.IsFinite(Max) && Max > Min;
+
+    /// <summary><paramref name="value"/> clamped to the range and rounded when <see cref="Integer"/>; NaN becomes the lower end (or 0).</summary>
+    public double Normalize(double value)
+    {
+        if (double.IsNaN(value))
+        {
+            value = double.IsFinite(Min) ? Min : 0d;
+        }
+        if (Integer)
+        {
+            value = Math.Round(value, MidpointRounding.AwayFromZero);
+        }
+        double lo = Math.Min(Min, Max);
+        double hi = Math.Max(Min, Max);
+        return double.IsNaN(lo) || double.IsNaN(hi) ? value : Math.Clamp(value, lo, hi);
+    }
+
+    /// <summary>The value text: <see cref="Format"/>, else <see cref="UixSettingsFormat.Number"/>.</summary>
+    public string Text(double value) => Format?.Invoke(value) ?? UixSettingsFormat.Number(value, Integer);
+}
 
 /// <summary>One settings row: label + short description on the left, the control on the right.</summary>
 public sealed class UixSettingRow
@@ -105,6 +151,30 @@ public sealed class UixSettingRow
 
     public Action? OnClick { get; init; }
 
+    /// <summary>A fractional value: <see cref="UixSettingKind.Slider"/> (when <see cref="Int"/> is null) and <see cref="UixSettingKind.Number"/>.</summary>
+    public UixSettingValue<double>? Number { get; init; }
+
+    /// <summary>Range and step of <see cref="Number"/>.</summary>
+    public UixNumberSpec? NumberSpec { get; init; }
+
+    /// <summary><see cref="UixSettingKind.Text"/> / <see cref="UixSettingKind.MultiLine"/> value.</summary>
+    public UixSettingValue<string>? Text { get; init; }
+
+    /// <summary><see cref="UixSettingKind.MultiLine"/>: a fixed field height (unscaled; 0 or less = sized from the text, <see cref="UixSettingsWindowLayout.MultiLineLines"/>).</summary>
+    public float MultiLineHeight { get; init; }
+
+    /// <summary>
+    /// The description is an error: drawn in the danger tone and the field is marked invalid. On an <see cref="UixSettingKind.Info"/> row the
+    /// whole text is drawn in the danger tone.
+    /// </summary>
+    public bool DescriptionIsError { get; init; }
+
+    /// <summary>A small reset button at the left of the control column (null = none), e.g. "back to the default value".</summary>
+    public Action? OnReset { get; init; }
+
+    /// <summary>Tooltip of the reset button.</summary>
+    public string? ResetTooltip { get; init; }
+
     /// <summary>The element key of the row's control in a composer.</summary>
     public string ControlKey => UixSettingsKeys.Control(Id);
 }
@@ -147,6 +217,15 @@ public sealed class UixSettingPage
 
     public IReadOnlyList<UixSettingSection> Sections { get; }
 
+    /// <summary>
+    /// A non-clickable heading in the page list (e.g. "Mods" before the mods' pages): no rows, never selected, skipped by the keyboard and
+    /// found by no search.
+    /// </summary>
+    public bool IsHeading { get; init; }
+
+    /// <summary>The page's Save / Revert bar under the rows (null = none: values apply at once).</summary>
+    public UixSettingsActionBar? ActionBar { get; init; }
+
     /// <summary>Every row of the page in order.</summary>
     public IEnumerable<UixSettingRow> AllRows => Sections.SelectMany(s => s.Rows);
 
@@ -166,12 +245,70 @@ public sealed class UixSettingPage
     }
 }
 
+/// <summary>
+/// Composer names of the settings windows (vanilla's pages <c>gamesettings-&lt;page&gt;</c>, BetterMods' tab <c>bettermods-modsettings</c>, the
+/// BetterUIX window's pages; each + the host suffix <c>ingame</c> / <c>main</c>). Vanilla leaves earlier pages registered and the classic
+/// hand-off leaves vanilla's / BetterMods' composers behind: the BetterUIX window disposes every such name but its own when it builds.
+/// </summary>
+public static class UixSettingsComposerNames
+{
+    /// <summary>Name prefixes of settings composers.</summary>
+    public static IReadOnlyList<string> Prefixes { get; } = new[] { "gamesettings-", "bettermods-modsettings" };
+
+    /// <summary>
+    /// Whether <paramref name="name"/> is a settings composer of the host with <paramref name="suffix"/> other than <paramref name="ours"/>
+    /// (ordinal; a blank suffix matches nothing).
+    /// </summary>
+    public static bool IsStale(string? name, string? suffix, string? ours)
+        => !string.IsNullOrEmpty(name) && !string.IsNullOrEmpty(suffix) && !string.Equals(name, ours, StringComparison.Ordinal)
+            && name.EndsWith(suffix, StringComparison.Ordinal) && Prefixes.Any(p => name.StartsWith(p, StringComparison.Ordinal));
+}
+
 /// <summary>Element keys used by the settings window.</summary>
 public static class UixSettingsKeys
 {
     public const string Prefix = "betteruix-setting-";
 
     public static string Control(string rowId) => Prefix + rowId;
+}
+
+/// <summary>Tone of a settings status line (class <c>settings.status.{info,ok,warning,error}</c>, <see cref="UixSettingsStyles"/>).</summary>
+public enum UixSettingsStatusKind
+{
+    Info,
+    Ok,
+    Warning,
+    Error,
+}
+
+/// <summary>
+/// A page's Save / Revert bar (pinned under the rows, class <c>settings.actionbar</c>): the status line on the left, Revert and Save on the
+/// right. Edits on such a page stay pending until Save.
+/// </summary>
+public sealed class UixSettingsActionBar
+{
+    public bool SaveEnabled { get; init; }
+
+    public bool RevertEnabled { get; init; }
+
+    /// <summary>The status line (null / blank = only <see cref="AppliesText"/>).</summary>
+    public string? Status { get; init; }
+
+    public UixSettingsStatusKind StatusKind { get; init; }
+
+    /// <summary>When saved values take effect ("Applies on the next world load", "Applies at once"); shown after the status.</summary>
+    public string? AppliesText { get; init; }
+
+    public string SaveText { get; init; } = "Save";
+
+    public string RevertText { get; init; } = "Revert";
+
+    public Action? OnSave { get; init; }
+
+    public Action? OnRevert { get; init; }
+
+    /// <summary>The status line as shown: <see cref="Status"/> and <see cref="AppliesText"/> joined with " · " (blank parts dropped, trimmed).</summary>
+    public string Line => string.Join(" · ", new[] { Status, AppliesText }.Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => t!.Trim()));
 }
 
 /// <summary>One group of search results: the rows of one section of one page that match.</summary>
@@ -280,6 +417,22 @@ public static class UixSettingsSearch
 public static class UixSettingsFormat
 {
     public static string Plain(int value) => value.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>A fractional value: whole numbers without decimals, others with up to 3 (culture-invariant, trailing zeros dropped).</summary>
+    public static string Number(double value, bool integer = false)
+    {
+        if (!double.IsFinite(value))
+        {
+            return value.ToString(CultureInfo.InvariantCulture);
+        }
+        // Round first, then + 0.0: a tiny negative (or -0.4 as an integer) would print "-0".
+        double rounded = integer ? Math.Round(value, MidpointRounding.AwayFromZero) : Math.Round(value, 3, MidpointRounding.AwayFromZero);
+        if (rounded == 0d)
+        {
+            rounded = 0d;
+        }
+        return rounded.ToString(integer ? "0" : "0.###", CultureInfo.InvariantCulture);
+    }
 
     public static string Percent(int value) => value.ToString(CultureInfo.InvariantCulture) + "%";
 
@@ -620,6 +773,32 @@ public static class UixSettingsWindowLayout
     /// <summary>The "no settings match" note sits this far below the top of the rows area.</summary>
     public const float NoResultsTop = 8f;
 
+    /// <summary>A Save / Revert bar's height (Md buttons 36 + 6 above and below) and its gap above (to the rows).</summary>
+    public const float ActionBarHeight = 48f;
+
+    public const float ActionBarGap = 8f;
+
+    /// <summary>The bar's inner horizontal padding (status text and buttons).</summary>
+    public const float ActionBarPaddingX = 12f;
+
+    /// <summary>Gap between a stacked row's text block and its full-width field (<see cref="UixSettingsLayoutItem.Stacked"/>).</summary>
+    public const float StackedGap = 6f;
+
+    /// <summary>
+    /// Visible lines of a multi-line field: the text's lines plus <see cref="MultiLineHeadroomLines"/> (room to type and for wrapped lines),
+    /// at least <see cref="MultiLineMinLines"/>, at most <see cref="MultiLineMaxLines"/> unless the text itself is longer.
+    /// </summary>
+    public const int MultiLineMinLines = 4;
+
+    public const int MultiLineMaxLines = 16;
+
+    public const int MultiLineHeadroomLines = 3;
+
+    /// <summary>The reset button's size (square: a ghost Sm icon button, 28 like a close button) and the room it takes at the left of the control column (+ 8 gap).</summary>
+    public const float ResetSize = 28f;
+
+    public const float ResetSlot = 36f;
+
     /// <summary>The window size for a screen of <paramref name="screenWidth"/> x <paramref name="screenHeight"/> (unscaled).</summary>
     public static (float Width, float Height) Size(float screenWidth, float screenHeight)
     {
@@ -690,6 +869,74 @@ public static class UixSettingsWindowLayout
         return new UixRect(content.X, content.Y + offset, content.Width, content.Height - offset);
     }
 
+    /// <summary>
+    /// The rows' viewport and the Save / Revert bar: the bar (<paramref name="barHeight"/>, 0 = none) is pinned to the bottom of
+    /// <paramref name="content"/>, the rows fill the rest below the banner with <see cref="ActionBarGap"/> above the bar. No bar: the
+    /// viewport of <see cref="Viewport"/> and an empty bar rect.
+    /// </summary>
+    public static (UixRect Viewport, UixRect Bar) ViewportWithBar(UixRect content, float bannerHeight, float barHeight)
+    {
+        UixRect viewport = Viewport(content, bannerHeight);
+        if (!(barHeight > 0f) || !float.IsFinite(barHeight))
+        {
+            return (viewport, default(UixRect));
+        }
+        float bar = Math.Min(barHeight, viewport.Height);
+        float rows = Math.Max(0f, viewport.Height - bar - ActionBarGap);
+        return (viewport with { Height = rows }, new UixRect(viewport.X, viewport.Y + viewport.Height - bar, viewport.Width, bar));
+    }
+
+    /// <summary>
+    /// The visible lines of a multi-line field for <paramref name="text"/> (see <see cref="MultiLineMinLines"/>): lines (\n, \r\n, \r) +
+    /// headroom, clamped to min .. max. A text longer than the cap keeps every line plus one: the field (vanilla's text area does not scroll
+    /// and is limited to the lines it shows) must never cut a value, so such a field grows and the page scrolls instead.
+    /// </summary>
+    public static int MultiLineLines(string? text) => MultiLineVisibleLines(TextLines(text));
+
+    /// <summary>
+    /// The visible lines of a multi-line field whose content takes <paramref name="contentLines"/> lines (as wrapped by the field, or counted
+    /// by line breaks): + <see cref="MultiLineHeadroomLines"/>, clamped to <see cref="MultiLineMinLines"/> .. <see cref="MultiLineMaxLines"/>; a
+    /// content at or above the cap keeps every line + 1 (never cut).
+    /// </summary>
+    public static int MultiLineVisibleLines(int contentLines)
+    {
+        int lines = Math.Max(1, contentLines);
+        if (lines >= MultiLineMaxLines)
+        {
+            return lines + 1;
+        }
+        return Math.Clamp(lines + MultiLineHeadroomLines, MultiLineMinLines, MultiLineMaxLines);
+    }
+
+    /// <summary>Lines of <paramref name="text"/> by its line breaks (\n, \r\n, \r); 1 for null / empty.</summary>
+    public static int TextLines(string? text)
+    {
+        int lines = 1;
+        if (!string.IsNullOrEmpty(text))
+        {
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (text[i] == '\n' || (text[i] == '\r' && (i + 1 >= text.Length || text[i + 1] != '\n')))
+                {
+                    lines++;
+                }
+            }
+        }
+        return lines;
+    }
+
+    /// <summary>
+    /// A multi-line field's height (unscaled): <paramref name="lines"/> x <paramref name="lineHeight"/> + the editor insets
+    /// (<paramref name="insetsY"/>, top + bottom), rounded up to a whole even unit (§7.1). Non-finite / negative inputs count as 0.
+    /// </summary>
+    public static float MultiLineFieldHeight(int lines, float lineHeight, float insetsY)
+    {
+        float lh = float.IsFinite(lineHeight) && lineHeight > 0f ? lineHeight : 0f;
+        float ins = float.IsFinite(insetsY) && insetsY > 0f ? insetsY : 0f;
+        float h = MathF.Ceiling(Math.Max(0, lines) * lh + ins);
+        return h % 2f == 0f ? h : h + 1f;
+    }
+
     /// <summary>Width left for a row's label and description in rows <paramref name="rowWidth"/> wide.</summary>
     public static float TextWidth(float rowWidth) => Math.Max(0f, rowWidth - ControlWidth - LabelGap);
 
@@ -729,6 +976,19 @@ public static class UixSettingsWindowLayout
             }
             // NaN-safe: Math.Max(0, NaN) is NaN, which would poison every following row.
             float text = float.IsFinite(item.TextHeight) ? Math.Max(0f, item.TextHeight) : 0f;
+            if (item.Stacked)
+            {
+                // Text block on top (full width less the reserve on its right), the field spanning the row below it.
+                float field = float.IsFinite(item.ControlHeight) ? Math.Max(0f, item.ControlHeight) : 0f;
+                float reserve = float.IsFinite(item.TextReserve) ? Math.Clamp(item.TextReserve, 0f, width) : 0f;
+                var stackedRow = new UixRect(0f, y, width, text + StackedGap + field + 2f * RowPaddingY);
+                var stackedText = new UixRect(0f, y + RowPaddingY, width - reserve, text);
+                var stackedField = new UixRect(0f, y + RowPaddingY + text + StackedGap, width, field);
+                placed[i] = new UixSettingsRowGeometry(stackedRow, stackedText, stackedField);
+                y += stackedRow.Height;
+                previousWasRow = true;
+                continue;
+            }
             float control = item.FullWidth || !float.IsFinite(item.ControlHeight) ? 0f : Math.Max(0f, item.ControlHeight);
             float inner = Math.Max(text, control);
             var row = new UixRect(0f, y, width, inner + 2f * RowPaddingY);
@@ -749,8 +1009,15 @@ public readonly record struct UixSettingsWindowGeometry(float Width, float Heigh
 
 /// <summary>Input of <see cref="UixSettingsWindowLayout.LayoutRows"/>: a section header, or a row with its measured heights.</summary>
 /// <param name="ControlWidth">The control's width (right-aligned; 0 = the whole control column).</param>
-public readonly record struct UixSettingsLayoutItem(bool IsHeader, float TextHeight, float ControlHeight, float ControlWidth = 0f, bool FullWidth = false)
+/// <param name="Stacked">Text block on top, the control spanning the whole row below it (<see cref="UixSettingsWindowLayout.StackedGap"/> between).</param>
+/// <param name="TextReserve">Stacked: room kept free right of the text block (e.g. a reset button).</param>
+public readonly record struct UixSettingsLayoutItem(bool IsHeader, float TextHeight, float ControlHeight, float ControlWidth = 0f, bool FullWidth = false,
+    bool Stacked = false, float TextReserve = 0f)
 {
+    /// <summary>A stacked row (multi-line fields): text on top, the <paramref name="controlHeight"/> field across the row below.</summary>
+    public static UixSettingsLayoutItem StackedRow(float textHeight, float controlHeight, float textReserve = 0f)
+        => new(false, textHeight, controlHeight, 0f, false, true, textReserve);
+
     public static UixSettingsLayoutItem Header() => new(true, 0f, 0f);
 
     public static UixSettingsLayoutItem Row(float textHeight, float controlHeight, float controlWidth = 0f) => new(false, textHeight, controlHeight, controlWidth);

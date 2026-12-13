@@ -21,9 +21,6 @@ public class UixBypassedHooksTests
     [Theory]
     [InlineData("betteruix.vanilla")]
     [InlineData("BetterUIX.Vanilla")]
-    [InlineData("bettermods")]
-    [InlineData("BetterMods")]
-    [InlineData("BETTERMODS")]
     [InlineData("betteruix.anything")]
     [InlineData("BetterUix.Something.Deeper")]
     public void IsOwn_OwnIds_AreTrue(string owner)
@@ -46,9 +43,24 @@ public class UixBypassedHooksTests
         Assert.False(UixBypassedHooks.IsOwn(owner));
     }
 
+    /// <summary>
+    /// BetterMods is a separate mod (Harmony id <c>bettermods</c>): since 1.2.10 patches the settings window's header it is reported
+    /// like any other foreign owner.
+    /// </summary>
+    [Theory]
+    [InlineData("bettermods")]
+    [InlineData("BetterMods")]
+    [InlineData("BETTERMODS")]
+    [InlineData(" bettermods ")]
+    [InlineData("\tBetterMods\n")]
+    public void IsOwn_BetterMods_IsForeign(string owner)
+    {
+        Assert.False(UixBypassedHooks.IsOwn(owner));
+    }
+
     [Theory]
     [InlineData("  betteruix.vanilla  ")]
-    [InlineData("\tBetterMods\n")]
+    [InlineData("\tBetterUIX.Vanilla\n")]
     [InlineData(" betteruix.anything ")]
     public void IsOwn_TrimsSurroundingWhitespace(string owner)
     {
@@ -56,9 +68,9 @@ public class UixBypassedHooksTests
     }
 
     [Fact]
-    public void OwnOwners_ListsVanillaAndBetterMods()
+    public void OwnOwners_ListsOnlyBetterUixVanilla()
     {
-        Assert.Equal(new[] { "betteruix.vanilla", "bettermods" }, UixBypassedHooks.OwnOwners);
+        Assert.Equal(new[] { "betteruix.vanilla" }, UixBypassedHooks.OwnOwners);
     }
 
     // ---------- ByForeignOwner ----------
@@ -81,7 +93,6 @@ public class UixBypassedHooksTests
         var groups = UixBypassedHooks.ByForeignOwner(new UixBypassedHook?[]
         {
             new("betteruix.vanilla", "A.M"),
-            new("BetterMods", "A.M"),
             new("betteruix.other", "B.M"),
             new("komet", "C.M"),
         });
@@ -89,6 +100,24 @@ public class UixBypassedHooksTests
         UixBypassedHookGroup only = Assert.Single(groups);
         Assert.Equal("komet", only.Owner);
         Assert.Equal(new[] { "C.M" }, only.Methods);
+    }
+
+    [Fact]
+    public void ByForeignOwner_ReportsBetterMods()
+    {
+        // BetterMods 1.2.10's footprint on GuiCompositeSettings (VS 1.22.7), next to BetterUIX's own patch.
+        var groups = UixBypassedHooks.ByForeignOwner(new UixBypassedHook?[]
+        {
+            new("betteruix.vanilla", "GuiCompositeSettings.OpenSettingsMenu"),
+            new("bettermods", "GuiCompositeSettings.ComposerHeader"),
+            new("komet", "GuiCompositeSettings.OnGraphicsOptions"),
+            new("bettermods", "GuiCompositeSettings.updateButtonBounds"),
+        });
+
+        Assert.Equal(new[] { "bettermods", "komet" }, groups.Select(g => g.Owner));
+        Assert.Equal(
+            new[] { "GuiCompositeSettings.ComposerHeader", "GuiCompositeSettings.updateButtonBounds" },
+            groups[0].Methods);
     }
 
     [Fact]

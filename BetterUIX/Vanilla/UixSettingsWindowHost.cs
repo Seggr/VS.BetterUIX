@@ -44,6 +44,13 @@ internal interface IUixSettingsWindowHost
 
     /// <summary>A rebuild failed: log it and fall back to the vanilla settings.</summary>
     void Fail(Exception ex);
+
+    /// <summary>
+    /// The "Mod settings" page's button (<see cref="ModSettingsLink"/>): shows vanilla's settings window for this one open, with the
+    /// tabs and rows other mods add to it; the next open uses the BetterUIX window again. Called on the main thread outside any element
+    /// callback. Never throws.
+    /// </summary>
+    void OpenClassic();
 }
 
 /// <summary>
@@ -92,6 +99,8 @@ internal sealed class EscapeMenuSettingsHost : IUixSettingsWindowHost
     }
 
     public void Fail(Exception ex) => SettingsWindowPatch.Fail(ex, settings);
+
+    public void OpenClassic() => SettingsWindowPatch.OpenClassicOnce(settings, handler);
 }
 
 /// <summary>

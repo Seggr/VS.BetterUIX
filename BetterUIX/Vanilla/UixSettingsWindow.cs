@@ -43,6 +43,11 @@ internal sealed partial class UixSettingsWindow
     private readonly ICoreClientAPI capi;
     private readonly string startupLanguage;
     private readonly UixSettingsRestartTracker restart = new();
+    private readonly ModSettingsBridge mods;
+    /// <summary>A BetterMods change arrived while a capture / modal held the rebuild back (rebuilt once they are gone).</summary>
+    private bool modsChangePending;
+    /// <summary>A multi-line field outgrew its height: after the rebuild it gets the focus back at this caret (control key, line, column).</summary>
+    private (string Key, int Line, int Column)? refocus;
 
     private string pageId = DefaultPage;
     private string query = "";
@@ -69,6 +74,7 @@ internal sealed partial class UixSettingsWindow
         this.handler = handler;
         capi = handler.Api;
         this.startupLanguage = startupLanguage ?? "en";
+        mods = new ModSettingsBridge(this);
     }
 
     /// <summary>Whether our composer is the one the host shows.</summary>
@@ -82,6 +88,15 @@ internal sealed partial class UixSettingsWindow
         searchDueMs = -1;
         searchFocused = false;
         keepScroll = 0f;
+        try
+        {
+            // BetterMods' settings session starts with the window (unsaved edits of an earlier open are dropped, like its own tabs).
+            mods.Begin();
+        }
+        catch (Exception ex)
+        {
+            capi.Logger.Warning("[BetterUIX] Settings window: starting the mod settings session failed: {0}", ex.Message);
+        }
         Compose();
     }
 
@@ -152,6 +167,7 @@ internal sealed partial class UixSettingsWindow
             Back = Back,
             Write = Write,
             SuppressHotkeys = SuppressHotkeys,
+            Run = Run,
         };
         shownRows = UixSettingsPanel.Compose(c, g, state, callbacks, scroll: true);
         bannerSignature = BannerSignature();
@@ -162,9 +178,11 @@ internal sealed partial class UixSettingsWindow
         handler.LoadComposer(c);
         if (previous is not null && !ReferenceEquals(previous, c) && previous.DialogName != name)
         {
-            // Vanilla leaves earlier pages registered; free ours (a later Create under that name disposes again, harmlessly).
-            previous.Dispose();
+            // Vanilla leaves earlier pages registered; free ours (unregistered, so a later Create under that name does not dispose it again).
+            ReleaseComposer(previous);
         }
+        // Vanilla's / BetterMods' settings composers left registered (earlier vanilla pages, the classic hand-off): never alive behind ours.
+        DisposeStaleComposers(name);
 
         builtTheme = theme;
         builtScale = scale;
@@ -179,6 +197,16 @@ internal sealed partial class UixSettingsWindow
         {
             c.FocusElement(search.Editor.TabIndex);
             search.Editor.SetCaretPos(query.Length);
+        }
+        if (refocus is { } back)
+        {
+            refocus = null;
+            if (c.GetElement(back.Key) is UixTextFieldBase field)
+            {
+                // The grown field: focus, caret and text (the row reads the typed text) as before the rebuild.
+                c.FocusElement(field.Editor.TabIndex);
+                field.Editor.SetCaretPos(back.Column, back.Line);
+            }
         }
     }
 
@@ -257,6 +285,38 @@ internal sealed partial class UixSettingsWindow
     {
         UixHotkeyInput.ActiveCapture?.CancelCapture();
         modal?.Invoke(UixModalCloseReason.Programmatic);
+        if (ConfirmDiscardMods(Back))
+        {
+            return;
+        }
+        LeaveNow();
+    }
+
+    /// <summary>Unsaved BetterMods edits: always asks before <paramref name="retry"/> drops them (Discard runs it again without asking).</summary>
+    private bool discardConfirmed;
+
+    /// <summary>
+    /// True when the window asked "Discard unsaved mod settings?" instead of going on (the caller stops; Discard re-runs
+    /// <paramref name="retry"/>). False: nothing unsaved (or already confirmed), go on.
+    /// </summary>
+    private bool ConfirmDiscardMods(Action retry)
+    {
+        if (discardConfirmed || !mods.HasPendingChanges())
+        {
+            discardConfirmed = false;
+            return false;
+        }
+        UixModSettingsTexts texts = ModSettingsBridge.Texts();
+        Confirm(texts.LeaveTitle, texts.LeaveBody, texts.Discard, danger: true, () =>
+        {
+            discardConfirmed = true;
+            retry();
+        });
+        return true;
+    }
+
+    private void LeaveNow()
+    {
         capi.Event.EnqueueMainThreadTask(() =>
         {
             if (IsShowing)
@@ -264,6 +324,75 @@ internal sealed partial class UixSettingsWindow
                 host.Leave();
             }
         }, "betteruix-settings-back");
+    }
+
+    /// <summary>
+    /// The "Mod settings" page's button: cancels any capture and confirm, then (next tick, still shown) hands over to vanilla's settings
+    /// window for one open (<see cref="IUixSettingsWindowHost.OpenClassic"/>).
+    /// </summary>
+    internal void OpenClassic()
+    {
+        UixHotkeyInput.ActiveCapture?.CancelCapture();
+        modal?.Invoke(UixModalCloseReason.Programmatic);
+        if (ConfirmDiscardMods(OpenClassic))
+        {
+            return;
+        }
+        capi.Event.EnqueueMainThreadTask(() =>
+        {
+            if (!IsShowing)
+            {
+                return;
+            }
+            // Vanilla's window may load under another composer name (ours would leak, its ticker alive) or under ours (its Create disposes
+            // ours): release ours first, so the next Open starts clean and nothing is disposed twice.
+            GuiComposer? shown = composer;
+            composer = null;
+            if (shown is not null)
+            {
+                ReleaseComposer(shown);
+            }
+            host.OpenClassic();
+        }, "betteruix-settings-classic");
+    }
+
+    /// <summary>
+    /// Disposes <paramref name="c"/> once: through the composer manager while it is still registered under its name (which also
+    /// unregisters it, so a later <c>Create</c> under that name does not dispose it again). Replaced under its name (<c>Create</c>
+    /// disposed it) or removed (<c>Dispose(name)</c> / <c>ClearCache</c> disposed it): nothing to do. Never throws.
+    /// </summary>
+    private void ReleaseComposer(GuiComposer c)
+    {
+        try
+        {
+            string name = c.DialogName;
+            GuiComposerManager composers = handler.GuiComposers;
+            if (name is not null && composers.Composers.TryGetValue(name, out GuiComposer? registered) && ReferenceEquals(registered, c))
+            {
+                composers.Dispose(name);
+            }
+        }
+        catch (Exception ex)
+        {
+            capi.Logger.Warning("[BetterUIX] Settings window: disposing a page composer failed: {0}", ex.Message);
+        }
+    }
+
+    /// <summary>Disposes every registered settings composer of this host except <paramref name="ours"/> (<see cref="UixSettingsComposerNames"/>). Never throws.</summary>
+    private void DisposeStaleComposers(string ours)
+    {
+        try
+        {
+            GuiComposerManager composers = handler.GuiComposers;
+            foreach (string stale in composers.Composers.Keys.Where(k => UixSettingsComposerNames.IsStale(k, host.ComposerSuffix, ours)).ToArray())
+            {
+                composers.Dispose(stale);
+            }
+        }
+        catch (Exception ex)
+        {
+            capi.Logger.Warning("[BetterUIX] Settings window: disposing earlier settings composers failed: {0}", ex.Message);
+        }
     }
 
     private void SuppressHotkeys(bool suppress)
@@ -286,6 +415,17 @@ internal sealed partial class UixSettingsWindow
         {
             capi.Logger.Warning("[BetterUIX] Settings: writing '{0}' failed: {1}", row.Id, ex);
         }
+        if (row.Kind == UixSettingKind.MultiLine && composer is not null && UixSettingsPanel.MultiLineOutgrown(composer, row)
+            && composer.GetElement(row.ControlKey) is UixTextFieldBase grown)
+        {
+            // The text wraps to more lines than the field shows: rebuild with the taller field, focus and caret kept.
+            mods.RefreshTyped(composer, row);
+            refocus = (row.ControlKey, grown.Editor.CaretPosLine, grown.Editor.CaretPosInLine);
+            keepScroll = composer.GetElement(UixSettingsPanel.ScrollKey) is UixScrollView grownView ? grownView.TargetOffset : 0f;
+            searchFocused = false;
+            QueueRebuild();
+            return;
+        }
         if (row.RebuildsPage || BannerSignature() != bannerSignature)
         {
             keepScroll = composer?.GetElement(UixSettingsPanel.ScrollKey) is UixScrollView view ? view.TargetOffset : 0f;
@@ -296,6 +436,27 @@ internal sealed partial class UixSettingsWindow
         if (composer is not null)
         {
             UixSettingsPanel.Sync(composer, shownRows);
+            // A typed mod setting (no rebuild: the field keeps its focus): its error, the Save / Revert bar and the status in place.
+            mods.RefreshTyped(composer, row);
+        }
+    }
+
+    /// <summary>Runs a page action (reset button, Save / Revert) guarded, then rebuilds keeping the scroll when asked.</summary>
+    private void Run(Action action, bool rebuild)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception ex)
+        {
+            capi.Logger.Warning("[BetterUIX] Settings: a page action failed: {0}", ex);
+        }
+        if (rebuild)
+        {
+            keepScroll = composer?.GetElement(UixSettingsPanel.ScrollKey) is UixScrollView view ? view.TargetOffset : 0f;
+            searchFocused = false;
+            QueueRebuild();
         }
     }
 
@@ -357,6 +518,19 @@ internal sealed partial class UixSettingsWindow
                 QueueRebuild();
             }
         }
+        if (mods.Poll())
+        {
+            // BetterMods' settings changed elsewhere (or its API went away: back to the hand-off page). Kept until no capture / modal holds it.
+            modsChangePending = true;
+        }
+        if (modsChangePending && !capturing && modal is null && UixHotkeyInput.ActiveCapture is null)
+        {
+            modsChangePending = false;
+            keepScroll = composer.GetElement(UixSettingsPanel.ScrollKey) is UixScrollView view ? view.TargetOffset : 0f;
+            QueueRebuild();
+        }
+        // The debounced re-read after typed mod settings (bar, status and field refreshed in place).
+        mods.Tick(composer);
         if (!host.OnMainMenu)
         {
             RefreshColorGrading();
@@ -407,6 +581,12 @@ internal sealed partial class UixSettingsWindow
     internal string? LanguageFontNotice { get; set; }
 
     internal UixSettingsRestartTracker Restart => restart;
+
+    /// <summary>The page shown (or about to be shown by the next build).</summary>
+    internal string PageId => pageId;
+
+    /// <summary>The native mod-settings pages (BetterMods' tabs).</summary>
+    internal ModSettingsBridge Mods => mods;
 
     internal string StartupLanguage => startupLanguage;
 

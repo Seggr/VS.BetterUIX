@@ -475,6 +475,26 @@ public sealed record UixVanillaUiConfig
     public bool BridgeHydrateOrDiedrateStats { get; init; } = true;
 
     /// <summary>
+    /// Compat bridge (only while another mod adds settings to vanilla's settings window; without one nothing changes): VS 1.22.7 has no
+    /// API for settings tabs, so mods patch <c>GuiCompositeSettings</c>'s header (<c>ComposerHeader</c> / <c>updateButtonBounds</c>, e.g.
+    /// BetterMods 1.2.10's per-mod config tabs) or its page builders (<c>On*Options</c>), which BetterUIX's settings window
+    /// (<see cref="ReplaceSettingsWindow"/>, <see cref="ReplaceMainMenuSettings"/>) never calls. True: the window gets a "Mod settings"
+    /// page listing those mods with a button that opens vanilla's settings window once, and a void prefix on <c>OpenSettingsMenu</c>
+    /// (it cannot skip vanilla) no longer makes the in-game window yield (<see cref="UixForeignSettingsTabs"/>). False: no page, and
+    /// such a prefix makes the in-game window yield as before.
+    /// </summary>
+    public bool SettingsModTabsPage { get; init; } = true;
+
+    /// <summary>
+    /// Compat bridge (only while BetterMods publishes its settings tabs API, <c>BetterMods.Api.SettingsTabsApi</c> version 1; without it
+    /// nothing changes): BetterMods' per-mod config tabs become native pages of BetterUIX's settings window (in game and on the main
+    /// menu) under a "Mods" heading in the page list, with BetterUIX rows and a Save / Revert bar (<see cref="UixModSettingsTabs"/>). BetterMods
+    /// is then left off the "Mod settings" hand-off page (<see cref="SettingsModTabsPage"/>), which stays for other mods and as the
+    /// fallback when the API is missing or fails. False: BetterMods' tabs are reachable through the hand-off page only, as before.
+    /// </summary>
+    public bool SettingsNativeModTabs { get; init; } = true;
+
+    /// <summary>
     /// Main menu (user decision 2026-12-09): vanilla's static menu background (<c>mainmenu1-7.png</c>) is replaced by an animated
     /// GIF or WebP: <see cref="MainMenuBackgroundFile"/> in <c>ModConfig/betteruix-backgrounds/</c>, else the bundled default
     /// (<see cref="UixMainMenuBackground.BundledRelativePaths"/>). No file, an unreadable file or a decode failure logs once and keeps
@@ -694,6 +714,8 @@ public sealed record UixVanillaUiConfig
             && AllowModToasts == other.AllowModToasts
             && FixGourmandSummaryAlignment == other.FixGourmandSummaryAlignment
             && BridgeHydrateOrDiedrateStats == other.BridgeHydrateOrDiedrateStats
+            && SettingsModTabsPage == other.SettingsModTabsPage
+            && SettingsNativeModTabs == other.SettingsNativeModTabs
             && AnimatedMainMenuBackground == other.AnimatedMainMenuBackground
             && MainMenuBackgroundMotion == other.MainMenuBackgroundMotion
             && MainMenuBackgroundParticles == other.MainMenuBackgroundParticles
@@ -781,6 +803,8 @@ public sealed record UixVanillaUiConfig
         hash.Add(AllowModToasts);
         hash.Add(FixGourmandSummaryAlignment);
         hash.Add(BridgeHydrateOrDiedrateStats);
+        hash.Add(SettingsModTabsPage);
+        hash.Add(SettingsNativeModTabs);
         hash.Add(AnimatedMainMenuBackground);
         hash.Add(MainMenuBackgroundMotion);
         hash.Add(MainMenuBackgroundParticles);
@@ -1016,6 +1040,8 @@ public static class UixVanillaUiConfigJson
     public const string AllowModToastsKey = nameof(UixVanillaUiConfig.AllowModToasts);
     public const string FixGourmandSummaryAlignmentKey = nameof(UixVanillaUiConfig.FixGourmandSummaryAlignment);
     public const string BridgeHydrateOrDiedrateStatsKey = nameof(UixVanillaUiConfig.BridgeHydrateOrDiedrateStats);
+    public const string SettingsModTabsPageKey = nameof(UixVanillaUiConfig.SettingsModTabsPage);
+    public const string SettingsNativeModTabsKey = nameof(UixVanillaUiConfig.SettingsNativeModTabs);
     public const string AnimatedMainMenuBackgroundKey = nameof(UixVanillaUiConfig.AnimatedMainMenuBackground);
     public const string MainMenuBackgroundMotionKey = nameof(UixVanillaUiConfig.MainMenuBackgroundMotion);
     public const string MainMenuBackgroundParticlesKey = nameof(UixVanillaUiConfig.MainMenuBackgroundParticles);
@@ -1107,7 +1133,7 @@ public static class UixVanillaUiConfigJson
     /// </summary>
     public static IReadOnlyList<string> ModWorkaroundKeys { get; } = new[]
     {
-        FixGourmandSummaryAlignmentKey, BridgeHydrateOrDiedrateStatsKey,
+        FixGourmandSummaryAlignmentKey, BridgeHydrateOrDiedrateStatsKey, SettingsModTabsPageKey, SettingsNativeModTabsKey,
     };
 
     /// <summary>
@@ -1599,6 +1625,8 @@ public static class UixVanillaUiConfigJson
                 AllowModToasts = ReadModApi(AllowModToastsKey, defaults.AllowModToasts),
                 FixGourmandSummaryAlignment = ReadModWorkaround(FixGourmandSummaryAlignmentKey, defaults.FixGourmandSummaryAlignment),
                 BridgeHydrateOrDiedrateStats = ReadModWorkaround(BridgeHydrateOrDiedrateStatsKey, defaults.BridgeHydrateOrDiedrateStats),
+                SettingsModTabsPage = ReadModWorkaround(SettingsModTabsPageKey, defaults.SettingsModTabsPage),
+                SettingsNativeModTabs = ReadModWorkaround(SettingsNativeModTabsKey, defaults.SettingsNativeModTabs),
                 HotbarIncompatibleMods = ReadModList(HotbarIncompatibleModsKey, defaults.HotbarIncompatibleMods),
                 AnimatedMainMenuBackground = ReadBackground(AnimatedMainMenuBackgroundKey, defaults.AnimatedMainMenuBackground),
                 MainMenuBackgroundMotion = ReadBackground(MainMenuBackgroundMotionKey, defaults.MainMenuBackgroundMotion),
@@ -1781,6 +1809,8 @@ public static class UixVanillaUiConfigJson
             [AllowModToastsKey] = config.AllowModToasts,
             [FixGourmandSummaryAlignmentKey] = config.FixGourmandSummaryAlignment,
             [BridgeHydrateOrDiedrateStatsKey] = config.BridgeHydrateOrDiedrateStats,
+            [SettingsModTabsPageKey] = config.SettingsModTabsPage,
+            [SettingsNativeModTabsKey] = config.SettingsNativeModTabs,
             [HotbarIncompatibleModsKey] = mods,
             [AnimatedMainMenuBackgroundKey] = config.AnimatedMainMenuBackground,
             [MainMenuBackgroundMotionKey] = config.MainMenuBackgroundMotion,

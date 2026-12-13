@@ -124,7 +124,15 @@ public sealed record UixSelectOption(string Label, UixIcon? Icon = null, string?
 /// Extra space (unscaled) before this tab along the list axis: starts a new group (vanilla <c>GuiTab.PaddingTop</c>, e.g. the
 /// handbook's 20 px after "Tutorials"). Negative, NaN or infinite values count as 0.
 /// </param>
-public sealed record UixTabItem(string Label, UixIcon? Icon = null, int? Count = null, bool Enabled = true, float GapBefore = 0f);
+/// <param name="Heading">
+/// A group heading (vertical lists only, e.g. "Mods" in the settings window's page list): drawn in the <c>nav.heading</c> class
+/// (<see cref="UixNavigationStyles.HeadingClass"/>) with no hover, press or selection; never selected, skipped by the keyboard.
+/// </param>
+public sealed record UixTabItem(string Label, UixIcon? Icon = null, int? Count = null, bool Enabled = true, float GapBefore = 0f, bool Heading = false)
+{
+    /// <summary>Whether the item can be selected (enabled and not a heading).</summary>
+    public bool Selectable => Enabled && !Heading;
+}
 
 /// <summary>An accordion section: a header and a muted text body.</summary>
 public sealed record UixAccordionItem(string Title, string Body);

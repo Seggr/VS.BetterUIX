@@ -62,6 +62,7 @@ export const NAVIGATION_METRICS = {
   stepConnector: 2,
   stepConnectorInset: 22,
   stepSubPull: 6,
+  headingBottomInset: 4,
 };
 
 export const FEEDBACK_METRICS = {

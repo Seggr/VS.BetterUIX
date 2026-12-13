@@ -372,6 +372,47 @@ public static class UixNavigationStyles
         return new UixStateStyles(normal, normal, UixItemStates.Pressed(normal), normal with { Opacity = UixSelectionStyles.DisabledOpacity });
     }
 
+    /// <summary>
+    /// Style class of a group heading in a vertical nav list (<see cref="UixTabItem.Heading"/>, e.g. "Mods" in the settings window's page
+    /// list): text only (<see cref="UixVisual.TextColor"/>, <see cref="UixVisual.Opacity"/>), no fill, never interactive.
+    /// </summary>
+    public const string HeadingClass = "nav.heading";
+
+    /// <summary>
+    /// Style class of a nav list's overflow arrows (<see cref="UixNavScrollArrow"/>, above and below a list that does not fit): fill =
+    /// the button wash, <see cref="UixVisual.TextColor"/> = the chevron.
+    /// </summary>
+    public const string ScrollArrowClass = "nav.scroll";
+
+    /// <summary>A heading's text sits this far above the bottom of its slot (unscaled), so it reads as the title of the items below.</summary>
+    public const float HeadingBottomInset = 4f;
+
+    /// <summary>
+    /// <c>nav.heading</c>: muted text, no fill, uniform (Hover / Active = Normal: it is never interactive); disabled at
+    /// <see cref="UixFormStyles.DisabledMutedOpacity"/>.
+    /// </summary>
+    public static UixStateStyles Heading(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        UixVisual normal = new UixVisual { TextColor = theme.Colors.TextMuted }.WithFill(UixColor.Transparent);
+        return new UixStateStyles(normal, normal, normal, normal with { Opacity = UixFormStyles.DisabledMutedOpacity });
+    }
+
+    /// <summary>
+    /// <c>nav.scroll</c>: an overflow arrow. No fill and a muted chevron at rest; hover <see cref="HoverFill"/> and the text colour;
+    /// pressed that fill darkened 20 % and the chevron 1 px down (<see cref="UixItemStates.Pressed"/>); disabled (at the list's end) the
+    /// muted chevron at <see cref="UixSelectionStyles.DisabledOpacity"/>; radius md.
+    /// </summary>
+    public static UixStateStyles ScrollArrow(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        UixColorTokens c = theme.Colors;
+        UixColor hover = HoverFill(c);
+        UixVisual normal = new UixVisual { Radius = theme.Radii.Md, TextColor = c.TextMuted }.WithFill(hover.WithAlpha(0f));
+        UixVisual hovered = normal.WithFill(hover) with { TextColor = c.Text };
+        return new UixStateStyles(normal, hovered, UixItemStates.Pressed(hovered), normal with { Opacity = UixSelectionStyles.DisabledOpacity });
+    }
+
     /// <summary>Style class of an underline tab (<see cref="TabItem"/>), audit ST-01.</summary>
     public const string TabItemClass = "tabs.item";
 

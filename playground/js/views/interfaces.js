@@ -866,6 +866,21 @@ const SETTINGS_CONTROLS = [
   { label: 'Drop all items', kind: 'hotkey', keys: 'CTRL + Q' },
 ];
 
+/** Native mod pages (UixModSettingsTabs): the "Mods" heading (nav.heading), BetterMods' tabs, the hand-off page; enough to overflow (nav.scroll arrows). */
+const SETTINGS_MOD_PAGES = [...SETTINGS_PAGES, ['Developer', 'settings'], { heading: 'Mods' }, ['BetterMods', 'settings'], ['BetterUIX', 'settings'],
+  ['Carry On', 'settings'], ['Primitive Survival', 'settings'], ['Whatevermod', 'settings'], ['Mod settings', 'layers']];
+const SETTINGS_MOD = [
+  { label: 'File', desc: 'This mod has more than one config file.', kind: 'select', options: ['whatevermod.json', 'whatevermod-client.json'], value: 'whatevermod.json' },
+  { note: '(?) BetterMods guessed which mod these settings belong to. Matched by the file name.' },
+  { header: 'General' },
+  { label: 'Enabled •', desc: 'Turns the mod on or off.', kind: 'switch', on: false, reset: 'true' },
+  { label: 'Spawn chance', desc: 'Chance per chunk.', kind: 'slider', min: 0, max: 1, step: 0.05, value: 0.35, format: '{v}', reset: '0.25' },
+  { label: 'Max per chunk', kind: 'number', value: 4 },
+  { label: 'Greeting', desc: 'Shown when you join.', kind: 'text', value: 'Hello there' },
+  { header: 'Lists' },
+  { label: 'Blocked items •', desc: 'Invalid JSON: expected "," at line 2.', error: true, kind: 'multiline', reset: '[]', value: '[\n  "game:stick"\n  "game:flint"\n]' },
+];
+
 let settingsOutput = 0;
 
 /** Text height of a row (label + description wrapped at width), measured with the theme fonts like UixLabel.Measure. */
@@ -877,11 +892,33 @@ function settingsTextHeight(row, width, f) {
   return h;
 }
 
+/** Height of a full-width note row (UixSettingKind.Info): sm text wrapped at the rows' width. */
+function settingsNoteHeight(row, width, f) {
+  return Math.max(1, Math.ceil(measure(row.note, f.settingsDesc) / Math.max(1, width))) * f.settingsDescLine;
+}
+
 function settingsControlSize(row) {
   const S = I.SETTINGS_WINDOW;
   if (row.kind === 'switch') return [I.FORM_SWITCH.switchWidth, I.FORM_SWITCH.switchHeight];
-  if (row.kind === 'slider') return [S.controlWidth, 20];
+  const full = S.controlWidth - (row.reset ? S.resetSlot : 0);
+  if (row.kind === 'slider') return [full, 20];
+  if (row.kind === 'multiline') return [0, settingsMultiLineHeight(row)];
   return [S.fieldWidth, 36];
+}
+
+/** A multi-line field's height (UixSettingsPanel.MultiLineHeight): its text's lines at the base line height (20) + the text area insets (2 x 8). */
+function settingsMultiLineHeight(row) {
+  return I.settingsMultiLineFieldHeight(I.settingsMultiLineLines(row.value), 20, 16);
+}
+
+/** The reset button left of the control column (ghost Sm icon button, UixSettingRow.OnReset); stacked rows: at the end of the label line. */
+function settingsReset(row, geo) {
+  if (!row.reset) return '';
+  const S = I.SETTINGS_WINDOW;
+  const r = row.kind === 'multiline'
+    ? { x: geo.row.w - S.resetSize, y: geo.text.y, w: S.resetSize, h: S.resetSize }
+    : { x: geo.row.w - S.controlWidth, y: geo.control.y + Math.floor((geo.control.h - S.resetSize) / 2), w: S.resetSize, h: S.resetSize };
+  return `<button type="button" class="uix-btn uix-btn--ghost uix-btn--sm uix-iface-settings-reset" style="${px(r)}" data-uix-style="button.ghost" aria-label="Reset to the default (${esc(row.reset)})" title="Reset to the default (${esc(row.reset)})" data-report="Settings: reset ${esc(row.label)}">${icon('refresh')}</button>`;
 }
 
 const hotkeyCaps = (keys) => (keys ? keys.split(' + ') : []).map((k) => `<kbd class="uix-iface-hotkey__cap">${esc(k)}</kbd>`).join('');
@@ -900,20 +937,37 @@ function settingsControl(row, r) {
     const options = row.options.map((o) => ({ value: o.toLowerCase().replace(/\W+/g, '-'), label: o }));
     return `<div class="uix-iface-settings-control" style="${style}">${select({ label: row.label, options, value: row.value.toLowerCase().replace(/\W+/g, '-') })}</div>`;
   }
+  if (row.kind === 'number' || row.kind === 'text') {
+    const type = row.kind === 'number' ? 'number' : 'text';
+    return `<div class="uix-iface-settings-control" style="${style}"><input type="${type}" class="uix-input uix-iface-settings-field" data-uix-style="input" aria-label="${esc(row.label)}" value="${esc(row.value)}" data-settings-edit></div>`;
+  }
+  if (row.kind === 'multiline') {
+    return `<div class="uix-iface-settings-control" style="${style}"><textarea class="uix-input uix-iface-settings-field uix-iface-settings-textarea" data-uix-style="${row.error ? 'input.invalid' : 'input'}" aria-label="${esc(row.label)}"${row.error ? ' aria-invalid="true"' : ''} data-settings-edit>${esc(row.value)}</textarea></div>`;
+  }
   const state = row.conflict ? ' data-state="conflict"' : '';
   return `<button type="button" class="uix-iface-hotkey uix-iface-settings-control" style="${style}" data-hotkey="${esc(row.label)}" data-keys="${esc(row.keys)}"${state}>${hotkeyCaps(row.keys)}</button>`;
 }
 
-/** The settings window at UixSettingsWindowLayout geometry; rows laid out by the settingsRowLayout port and scrolled natively. */
-function settingsWindow(page, rows, banner) {
+/**
+ * The settings window at UixSettingsWindowLayout geometry; rows laid out by the settingsRowLayout port and scrolled natively. opts.pages: the nav
+ * entries ([name, icon] or { heading }); opts.overflow: the nav.scroll arrows (UixNavOverflow); opts.bar: the Save / Revert bar
+ * ({ status, kind: info|ok|warning|error, applies, dirty }).
+ */
+function settingsWindow(page, rows, banner, opts = {}) {
   const g = I.settingsWindowLayout(SETTINGS_SCREEN.w, SETTINGS_SCREEN.h);
   const f = fonts;
   const bannerHeight = banner ? 70 : 0;
-  const viewport = I.settingsViewport(g.content, bannerHeight);
+  const split = I.settingsViewportWithBar(g.content, bannerHeight, opts.bar ? I.SETTINGS_WINDOW.actionBarHeight : 0);
+  const viewport = split.viewport;
   const rowsWidth = viewport.w - 12; // UixScrollView.Gutter
   const textWidth = I.settingsTextWidth(rowsWidth);
   const items = rows.map((r) => {
     if (r.header) return { header: true };
+    if (r.note) return { text: settingsNoteHeight(r, rowsWidth, f), control: 0, full: true };
+    if (r.kind === 'multiline') {
+      const reserve = r.reset ? I.SETTINGS_WINDOW.resetSlot : 0;
+      return { text: settingsTextHeight(r, rowsWidth - reserve, f), control: settingsMultiLineHeight(r), stacked: true, reserve };
+    }
     const [cw, ch] = settingsControlSize(r);
     return { text: settingsTextHeight(r, textWidth, f), control: ch, controlWidth: cw };
   });
@@ -921,13 +975,39 @@ function settingsWindow(page, rows, banner) {
   const body = layout.items.map((geo, i) => {
     const r = rows[i];
     if (r.header) return `<p class="uix-iface-settings-header" style="${px(geo.text)}">${esc(r.header)}</p>`;
+    if (r.note) return `<p class="uix-iface-settings-desc" style="${px({ ...geo.text, w: rowsWidth })}">${esc(r.note)}</p>`;
     const desc = r.conflict ?? r.desc;
-    return `<div class="uix-iface-settings-text${r.disabled ? ' is-disabled' : ''}" style="${px(geo.text)}"><span class="uix-iface-settings-label">${esc(r.label)}</span>${desc ? `<span class="uix-iface-settings-desc${r.conflict ? ' is-conflict' : ''}">${esc(desc)}</span>` : ''}</div>`
-      + settingsControl(r, geo.control);
+    const danger = r.conflict || r.error;
+    return `<div class="uix-iface-settings-text${r.disabled ? ' is-disabled' : ''}" style="${px(geo.text)}"><span class="uix-iface-settings-label">${esc(r.label)}</span>${desc ? `<span class="uix-iface-settings-desc${danger ? ' is-conflict' : ''}">${esc(desc)}</span>` : ''}</div>`
+      + settingsReset(r, geo) + settingsControl(r, geo.control);
   }).join('');
-  const nav = `<div class="uix-tabs uix-tabs--vertical uix-iface-settings-nav" style="${px(g.nav)}"><div class="uix-tabs__list" role="tablist">`
-    + SETTINGS_PAGES.map(([name, ic], i) => `<button type="button" class="uix-tab uix-tab--vertical" role="tab" aria-selected="${i === page}" data-report="Settings: page ${name}">${icon(ic)}<span>${name}</span></button>`).join('')
-    + '</div></div>';
+  const pages = opts.pages ?? SETTINGS_PAGES;
+  const tabs = pages.map((p, i) => (p.heading
+    ? `<div class="uix-tab uix-tab--vertical uix-tab--heading" role="presentation" data-uix-style="nav.heading"><span>${esc(p.heading)}</span></div>`
+    : `<button type="button" class="uix-tab uix-tab--vertical" role="tab" aria-selected="${i === page}" data-report="Settings: page ${p[0]}">${icon(p[1])}<span>${p[0]}</span></button>`)).join('');
+  let nav;
+  if (opts.overflow) {
+    const O = I.NAV_OVERFLOW;
+    const up = { ...g.nav, h: O.arrowHeight };
+    const down = { ...g.nav, y: g.nav.y + g.nav.h - O.arrowHeight, h: O.arrowHeight };
+    const list = { ...g.nav, y: up.y + up.h + O.arrowGap, h: g.nav.h - 2 * (O.arrowHeight + O.arrowGap) };
+    const arrow = (r, dir) => `<button type="button" class="uix-iface-settings-navarrow" style="${px(r)}" data-uix-style="nav.scroll" data-nav-step="${dir}" aria-label="${dir < 0 ? 'Previous' : 'Next'} page"${dir < 0 ? ' disabled' : ''}>${icon(dir < 0 ? 'chevron-up' : 'chevron-down')}</button>`;
+    nav = arrow(up, -1)
+      + `<div class="uix-tabs uix-tabs--vertical uix-iface-settings-nav is-overflow" style="${px(list)}" data-nav-list><div class="uix-tabs__list" role="tablist">${tabs}</div></div>`
+      + arrow(down, 1);
+  } else {
+    nav = `<div class="uix-tabs uix-tabs--vertical uix-iface-settings-nav" style="${px(g.nav)}"><div class="uix-tabs__list" role="tablist">${tabs}</div></div>`;
+  }
+  let barHtml = '';
+  if (opts.bar && split.bar) {
+    const b = opts.bar;
+    const line = [b.status, b.applies].filter(Boolean).join(' · ');
+    barHtml = `<div class="uix-iface-settings-bar" style="${px(split.bar)}" data-uix-style="settings.actionbar" data-settings-bar>`
+      + `<span class="uix-iface-settings-status" data-kind="${b.kind ?? 'info'}" data-uix-style="settings.status.${b.kind ?? 'info'}" data-settings-status>${esc(line)}</span>`
+      + btn('Revert', { variant: 'outline', attrs: `data-settings-revert data-report="Settings: Revert"${b.dirty ? '' : ' disabled'}` })
+      + btn('Save', { variant: 'primary', attrs: `data-settings-save data-report="Settings: Save"${b.dirty ? '' : ' disabled'}` })
+      + '</div>';
+  }
   const alert = banner
     ? `<div class="uix-alert uix-iface-settings-banner" data-tone="warning" role="status" style="${px({ ...g.content, h: bannerHeight })}">${icon('alert-triangle')}<p class="uix-alert__title">${esc(banner[0])}</p><p class="uix-alert__body">${esc(banner[1])}</p></div>`
     : '';
@@ -935,8 +1015,51 @@ function settingsWindow(page, rows, banner) {
     + nav
     + `<div style="${px(g.back)}">${btn('Back', { variant: 'outline', cls: 'uix-iface-settings-back', attrs: 'data-report="Settings: Back"' })}</div>`
     + alert
-    + `<div class="uix-iface-settings-rows" style="${px(viewport)}"><div style="position:relative;height:${layout.height}px">${body}</div></div>`;
+    + `<div class="uix-iface-settings-rows" style="${px(viewport)}"><div style="position:relative;height:${layout.height}px">${body}</div></div>`
+    + barHtml;
   return windowHtml(`settings-${page}`, g.width, g.height, 'Settings', winBody);
+}
+
+/**
+ * The mod page demo: nav.scroll arrows scroll the list one entry per click (UixNavOverflow.Step port) and disable at the ends (the wheel
+ * still scrolls); a typed edit enables Save / Revert; Save / Revert reset the bar.
+ */
+function wireSettingsMods(root, report) {
+  root.querySelectorAll('[data-nav-list]').forEach((list) => {
+    const win = list.parentElement;
+    const arrows = [...win.querySelectorAll('[data-nav-step]')];
+    const tabs = [...list.querySelectorAll('.uix-tab')];
+    const pitch = () => (tabs.length > 1 ? tabs[1].offsetTop - tabs[0].offsetTop : 36);
+    const sync = () => arrows.forEach((a) => {
+      const max = list.scrollHeight - list.clientHeight;
+      a.disabled = Number(a.dataset.navStep) < 0 ? list.scrollTop <= I.NAV_OVERFLOW.endTolerance : list.scrollTop >= max - I.NAV_OVERFLOW.endTolerance;
+    });
+    arrows.forEach((a) => a.addEventListener('click', () => {
+      const p = pitch();
+      list.scrollTo({ top: I.navOverflowStep(list.scrollTop, Number(a.dataset.navStep), p, 0, list.clientHeight, list.scrollHeight), behavior: 'smooth' });
+      report(`Settings: nav ${Number(a.dataset.navStep) < 0 ? 'up' : 'down'}`);
+    }));
+    list.addEventListener('scroll', sync);
+    sync();
+  });
+  root.querySelectorAll('[data-settings-bar]').forEach((bar) => {
+    const win = bar.parentElement;
+    const save = bar.querySelector('[data-settings-save]');
+    const revert = bar.querySelector('[data-settings-revert]');
+    const status = bar.querySelector('[data-settings-status]');
+    const set = (dirty, text, kind) => {
+      save.disabled = !dirty;
+      revert.disabled = !dirty;
+      if (text) {
+        status.textContent = text;
+        status.dataset.kind = kind;
+        status.dataset.uixStyle = `settings.status.${kind}`;
+      }
+    };
+    win.querySelectorAll('[data-settings-edit]').forEach((el) => el.addEventListener('input', () => set(true, 'Unsaved changes · Applies on the next world load', 'info')));
+    save.addEventListener('click', () => set(false, 'Saved. · Applies on the next world load', 'ok'));
+    revert.addEventListener('click', () => set(false, 'Applies on the next world load', 'info'));
+  });
 }
 
 /** Key capture like UixHotkeyInput: click, press a combination (modifiers + key), release to finish; Escape cancels. */
@@ -2465,7 +2588,7 @@ export default {
       + section('Core windows (UixInventoryDialogLayout / UixCharacterDialogLayout / UixDeathScreenLayout)', `Survival inventory: backpack ${I.INVENTORY_DIALOG.columns} x ${I.INVENTORY_DIALOG.defaultVisibleRows} visible (bag slots excluded) with its scrollbar, crafting grid and output slot. Character window: compact ${I.CHARACTER_DIALOG.tabHeight}px tabs right under the title bar (mod tabs keep their own content, vanilla y 25 lands ${I.CHARACTER_DIALOG.tabsContentGap}px under the tab line), armour + gear columns, player model well ${I.CHARACTER_DIALOG.insetWidth} wide; the stats panel is a ${I.CHARACTER_STATS_DRAWER.width} wide drawer on the window's right edge (shown open and closed; the edge tab toggles it in game and the state is remembered); vanilla's separate Environment window is merged as a strip under the content (MergeEnvironmentPanel: date, temperature, rainfall and mod lines, refreshed every ${I.CHARACTER_ENVIRONMENT.refreshSeconds} s). Death screen: centred card on the overlay backdrop, ${I.DEATH_SCREEN.preferredOffsetY} below centre when the screen allows.`,
         `<div class="uix-iface-row">${inventoryWindow()}${characterWindow(theme, true)}${characterWindow(theme, false)}${deathScreen(theme, fonts, CONTENT_WIDTH)}</div>`)
       + section('Settings window (UixSettingsWindowLayout / UixHotkeyInput)', `In-game settings (escape menu → Settings; the main-menu screen stays vanilla): search across all pages, page list ${I.SETTINGS_WINDOW.navWidth}px wide and Back on the left; on the right the restart banner and the rows (section headers; label + short description, the control right-aligned in a ${I.SETTINGS_WINDOW.controlWidth}px column; in game hover a label for the full help). At most ${I.SETTINGS_WINDOW.defaultWidth} × ${I.SETTINGS_WINDOW.defaultHeight} (fits 1280 × 720 at GUI scale 1), shown here for a ${SETTINGS_SCREEN.w} × ${SETTINGS_SCREEN.h} screen. Key fields capture like the game: click, press a combination, release; Escape cancels; a conflict gets a warning border and a note. Preview only: nothing is saved.`,
-        `<div class="uix-iface-row">${item('Settings: graphics page (restart banner)', settingsWindow(0, SETTINGS_GRAPHICS, ['Please restart the game for changes to take effect.', 'Changed: Language']))}${item('Settings: controls page (key capture, one conflict)', settingsWindow(2, SETTINGS_CONTROLS, null))}</div>`)
+        `<div class="uix-iface-row">${item('Settings: graphics page (restart banner)', settingsWindow(0, SETTINGS_GRAPHICS, ['Please restart the game for changes to take effect.', 'Changed: Language']))}${item('Settings: controls page (key capture, one conflict)', settingsWindow(2, SETTINGS_CONTROLS, null))}${item('Settings: a BetterMods tab as a native page ("Mods" heading nav.heading, overflow arrows nav.scroll, File select, (?) hint, reset buttons, a JSON error, Save / Revert bar settings.actionbar + settings.status.*)', settingsWindow(12, SETTINGS_MOD, null, { pages: SETTINGS_MOD_PAGES, overflow: true, bar: { status: 'Unsaved changes', kind: 'warning', applies: 'Applies on the next world load', dirty: true } }))}</div>`)
       + section('Text dialogs (UixTextDialogLayout)', `Batch 5: sign / label / block name text (the editor keeps vanilla's box, MaxWidth + ${I.TEXT_DIALOG.editorExtraWidth} x MaxHeight - ${I.TEXT_DIALOG.editorHeightTrim}, so the in-world wrap is unchanged; signs show the held ink), the sign post (labels left of the eight direction inputs), books (page ${I.TEXT_DIALOG.bookPageWidth} wide, ${BOOK_LINES} lines: vanilla's pagination), the journal (entry list + reading window ${I.TEXT_DIALOG.journalPageWidth} x ${I.TEXT_DIALOG.journalPageHeight}) and the confirm dialog (text ${I.TEXT_DIALOG.confirmTextWidth} wide). Buttons only report the click.`,
         textDialogs(theme))
       + section('Survival handbook (UixHandbookLayout / UixFlatListLayout)', `Batch 6a: overview and detail page share one frame (no jump when switching). The category tabs (vanilla hangs them ${I.HANDBOOK.navWidth + 20}px left of the window) are a nav column inside with the group gap after Tutorials, the Pause game switch under them (single player). Overview: search, an item category dropdown (creative inventory tabs of the item pages, sorted by name; only on Everything and Blocks and Items), result count, the themed flat list (vanilla row geometry, ${I.FLAT_LIST.cellHeight} px rows, ${I.FLAT_LIST.cellSpacing} px spacing; rows drawn by the pages themselves), scrollbar, Back / Close Handbook. Detail: the page stays vanilla (VTML, ${I.HANDBOOK.listWidth} px wide, mods' custom pages too) in a well, Back / Overview / Close. List height ${HANDBOOK_LIST_HEIGHT} here (vanilla listHeight ${I.HANDBOOK.defaultListHeight}). Buttons only report the click.`,
@@ -2521,6 +2644,7 @@ export default {
     layoutAll();
     layoutDeath();
     wireHotkeys(root, report);
+    wireSettingsMods(root, report);
     wireCharacterCreation(root, report);
     wireSystemDialogs(root);
     wireTrader(root);

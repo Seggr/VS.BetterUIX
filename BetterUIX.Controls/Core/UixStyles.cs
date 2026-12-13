@@ -269,6 +269,8 @@ public static class UixStyleRegistry
         Register(UixSelectionStyles.NavClass, UixSelectionStyles.Nav);
         Register(UixNavigationStyles.ItemClass, UixNavigationStyles.Item);
         Register(UixNavigationStyles.ItemSelectedClass, UixNavigationStyles.ItemSelected);
+        Register(UixNavigationStyles.HeadingClass, UixNavigationStyles.Heading);
+        Register(UixNavigationStyles.ScrollArrowClass, UixNavigationStyles.ScrollArrow);
         Register(UixStatusBarStyles.StatusBarClass, UixStatusBarStyles.StatusBar);
         foreach (UixBadgeVariant v in Enum.GetValues<UixBadgeVariant>())
         {
@@ -366,6 +368,7 @@ public static class UixStyleRegistry
         // Main menu round 2: each feature registers its own classes in its own file (no shared edits here).
         UixWorldsStyles.RegisterBuiltIns();
         UixMainMenuSettingsStyles.RegisterBuiltIns();
+        UixSettingsStyles.RegisterBuiltIns();
         UixModsScreenStyles.RegisterBuiltIns();
         UixBetterModsStyles.RegisterBuiltIns();
         UixLoadingScreenStyles.RegisterBuiltIns();

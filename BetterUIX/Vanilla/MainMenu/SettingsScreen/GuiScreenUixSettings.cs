@@ -43,6 +43,15 @@ internal sealed class GuiScreenUixSettings : GuiScreenSettings, IUixSettingsWind
     private UixSettingsWindow? window;
     private MainMenuSettingsConfirm? confirm;
     private bool uix;
+
+    /// <summary>
+    /// Vanilla's pages are wanted (vanilla mode, a fallback, the classic hand-off). Field initialisers run before the base constructor, so
+    /// this is already false when <c>GuiScreenSettings</c>' constructor calls <c>OpenSettingsMenu</c>.
+    /// </summary>
+    private bool vanillaWanted;
+
+    /// <summary>The last <c>OpenSettingsMenu</c> skipped vanilla's page build (nothing of vanilla's is on screen).</summary>
+    private bool vanillaSkipped;
     private int seenVersion = -1;
     private float seenScale;
     private bool escapeDown;
@@ -54,6 +63,29 @@ internal sealed class GuiScreenUixSettings : GuiScreenSettings, IUixSettingsWind
 
     /// <summary>True while the BetterUIX window shows (false: vanilla's pages).</summary>
     internal bool ShowsUix => uix;
+
+    /// <summary>
+    /// Whether <c>GuiCompositeSettings.OpenSettingsMenu</c> must not build vanilla's pages for this screen (the BetterUIX window will show or
+    /// shows; <see cref="MainMenuSettingsFeature"/>'s prefix): vanilla's pages are not wanted, the feature is usable and the main-menu runtime
+    /// is there. Never throws.
+    /// </summary>
+    internal bool SkipsVanillaPages
+    {
+        get
+        {
+            try
+            {
+                return !vanillaWanted && MainMenuSettingsFeature.CanUseUix && ScreenManager is not null && MainMenuUi.TryGetRuntime(Api, out _);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+    }
+
+    /// <summary>Called by the prefix when it skipped vanilla's page build.</summary>
+    internal void NoteVanillaSkipped() => vanillaSkipped = true;
 
     private static AccessTools.FieldRef<TObject, TField>? TryFieldRef<TObject, TField>(string name)
     {
@@ -71,7 +103,10 @@ internal sealed class GuiScreenUixSettings : GuiScreenSettings, IUixSettingsWind
 
     public override void OnScreenLoaded()
     {
-        // Vanilla first: its page composer (replaced below) and GuiScreen's session-key check (which may switch to the login screen).
+        // Vanilla first: GuiScreen's session-key check (which may switch to the login screen). Its page build (OpenSettingsMenu) is skipped
+        // while the BetterUIX window will show (SkipsVanillaPages); ShowUix falls back to vanilla's pages when it cannot show.
+        vanillaWanted = false;
+        vanillaSkipped = false;
         base.OnScreenLoaded();
         if (!IsOpened)
         {
@@ -86,8 +121,9 @@ internal sealed class GuiScreenUixSettings : GuiScreenSettings, IUixSettingsWind
     {
         if (!MainMenuSettingsFeature.CanUseUix || !MainMenuUi.TryGetRuntime(Api, out _))
         {
-            if (uix)
+            if (uix || vanillaSkipped)
             {
+                // Back to (or, when the page build was skipped, first build of) vanilla's pages.
                 ShowVanilla();
             }
             return;
@@ -103,6 +139,9 @@ internal sealed class GuiScreenUixSettings : GuiScreenSettings, IUixSettingsWind
             uix = true;
             if (open)
             {
+                ModSettingsLink.ReportBypassed(MainMenuHost.Logger, MainMenuSettingsFeature.BypassLog, this,
+                    "BetterUIX's main-menu settings screen",
+                    $"Set \"{UixVanillaUiConfigJson.ReplaceMainMenuSettingsKey}\": false in ModConfig/betteruix-vanilla.json for the vanilla settings screen");
                 window.Open();
             }
             else
@@ -124,6 +163,8 @@ internal sealed class GuiScreenUixSettings : GuiScreenSettings, IUixSettingsWind
     private void ShowVanilla()
     {
         uix = false;
+        vanillaWanted = true;
+        vanillaSkipped = false;
         CloseConfirm();
         UixHotkeyInput.ActiveCapture?.CancelCapture();
         GuiComposer? ours = ElementComposer;
@@ -156,7 +197,8 @@ internal sealed class GuiScreenUixSettings : GuiScreenSettings, IUixSettingsWind
                 // Replaced under the same name: Create already disposed it.
                 return;
             }
-            composer.Dispose();
+            // Not registered under its name: whoever removed it (GuiComposers.Dispose, ClearCache, the window's own release before the
+            // classic hand-off) disposed it then; disposing again would double-free its textures.
         }
         catch (Exception ex)
         {
@@ -209,6 +251,12 @@ internal sealed class GuiScreenUixSettings : GuiScreenSettings, IUixSettingsWind
         if (uix)
         {
             FrameChecks();
+        }
+        if (ElementComposer is null)
+        {
+            // Vanilla's page build was skipped and neither window could be shown (both failed): GuiScreen's render would dereference it.
+            MainMenuUi.GoHome(ScreenManager);
+            return;
         }
         base.RenderToDefaultFramebuffer(dt);
         if (uix && confirm is { } c)
@@ -371,6 +419,11 @@ internal sealed class GuiScreenUixSettings : GuiScreenSettings, IUixSettingsWind
     private void KeyDownCore(KeyEvent e)
     {
         escapeDown = e.KeyCode == (int)GlKeys.Escape;
+        if (ElementComposer is null)
+        {
+            // GuiScreen.OnKeyDown's Tab handling dereferences ElementComposer (no vanilla page was built).
+            return;
+        }
         if (uix && confirm is { IsOpen: true } c)
         {
             c.OnKeyDown(e);
@@ -518,6 +571,31 @@ internal sealed class GuiScreenUixSettings : GuiScreenSettings, IUixSettingsWind
     }
 
     void IUixSettingsWindowHost.Fail(Exception ex) => Fail(ex);
+
+    /// <summary>
+    /// The "Mod settings" page's button: vanilla's pages in this screen (with other mods' tabs, e.g. BetterMods 1.2.10's) until the
+    /// screen is loaded again; the next Settings click shows the BetterUIX window (<see cref="OnScreenLoaded"/>). BetterMods' own confirm
+    /// returns with <c>LoadScreenNoLoadCall</c>, so it keeps vanilla's pages.
+    /// </summary>
+    void IUixSettingsWindowHost.OpenClassic()
+    {
+        if (!uix || !IsOpened)
+        {
+            return;
+        }
+        GuiComposer? released = ElementComposer;
+        ShowVanilla();
+        if (ElementComposer is null || ReferenceEquals(ElementComposer, released))
+        {
+            // Vanilla's pages did not load (logged by ShowVanilla): never leave the released window on screen.
+            MainMenuHost.Logger.Warning("[BetterUIX] Main menu settings: the classic settings pages did not open; showing BetterUIX's window again.");
+            ShowUix(open: true);
+            if (!uix)
+            {
+                MainMenuUi.GoHome(ScreenManager);
+            }
+        }
+    }
 
     private void Fail(Exception ex)
     {

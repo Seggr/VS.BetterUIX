@@ -8,14 +8,17 @@ using Xunit;
 namespace BetterUIX.Tests.Vanilla;
 
 /// <summary>
-/// The other-mod compatibility switch group (<see cref="UixVanillaUiConfigJson.ModWorkaroundKeys"/>: <c>FixGourmandSummaryAlignment</c>
-/// then <c>BridgeHydrateOrDiedrateStats</c>, serialized right after <c>AllowModToasts</c>) with its own
+/// The other-mod compatibility switch group (<see cref="UixVanillaUiConfigJson.ModWorkaroundKeys"/>: <c>FixGourmandSummaryAlignment</c>,
+/// <c>BridgeHydrateOrDiedrateStats</c>, <c>SettingsModTabsPage</c> then <c>SettingsNativeModTabs</c>, serialized right after
+/// <c>AllowModToasts</c>) with its own
 /// <see cref="UixVanillaUiConfigResult.MissingModWorkaroundKeys"/> rewrite flag.
 /// </summary>
 public class UixVanillaUiConfigModWorkaroundKeysTests
 {
     private const string Key = "FixGourmandSummaryAlignment";
     private const string HodKey = "BridgeHydrateOrDiedrateStats";
+    private const string TabsKey = "SettingsModTabsPage";
+    private const string NativeKey = "SettingsNativeModTabs";
 
     private static Regex KeyLineOf(string key) =>
         new($"^\\s*\"{key}\"\\s*:\\s*(true|false)\\s*,?\\s*\\r?$", RegexOptions.Multiline);
@@ -58,7 +61,7 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
     public void Key_NameAndGroup()
     {
         Assert.Equal(Key, UixVanillaUiConfigJson.FixGourmandSummaryAlignmentKey);
-        Assert.Equal(new[] { Key, HodKey }, UixVanillaUiConfigJson.ModWorkaroundKeys);
+        Assert.Equal(new[] { Key, HodKey, TabsKey, NativeKey }, UixVanillaUiConfigJson.ModWorkaroundKeys);
         Assert.DoesNotContain(Key, UixVanillaUiConfigJson.Keys);
         Assert.DoesNotContain(Key, UixVanillaUiConfigJson.RestyleKeys);
         Assert.DoesNotContain(Key, UixVanillaUiConfigJson.HudKeys);
@@ -155,7 +158,7 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
     {
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse("""{ "fixgourmandsummaryalignment": false }""");
         Assert.Equal(new UixVanillaUiConfig { FixGourmandSummaryAlignment = false }, r.Config);
-        Assert.True(r.MissingModWorkaroundKeys); // the group's other key (BridgeHydrateOrDiedrateStats) is missing
+        Assert.True(r.MissingModWorkaroundKeys); // the group's other keys (BridgeHydrateOrDiedrateStats, SettingsModTabsPage) are missing
         Assert.True(r.NeedsRewrite);
         Assert.Empty(r.Warnings);
     }
@@ -189,7 +192,9 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
         int toastsLine = Array.FindIndex(lines, l => l.StartsWith($"\"{UixVanillaUiConfigJson.AllowModToastsKey}\"", StringComparison.Ordinal));
         Assert.StartsWith($"\"{Key}\"", lines[toastsLine + 1]);
         Assert.StartsWith($"\"{HodKey}\"", lines[toastsLine + 2]);
-        Assert.StartsWith($"\"{UixVanillaUiConfigJson.HotbarIncompatibleModsKey}\"", lines[toastsLine + 3]);
+        Assert.StartsWith($"\"{TabsKey}\"", lines[toastsLine + 3]);
+        Assert.StartsWith($"\"{NativeKey}\"", lines[toastsLine + 4]);
+        Assert.StartsWith($"\"{UixVanillaUiConfigJson.HotbarIncompatibleModsKey}\"", lines[toastsLine + 5]);
     }
 
     public static IEnumerable<object[]> RoundTripConfigs() => new[]
@@ -237,7 +242,7 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
     {
         Assert.Equal(HodKey, UixVanillaUiConfigJson.BridgeHydrateOrDiedrateStatsKey);
         Assert.Equal(1, UixVanillaUiConfigJson.ModWorkaroundKeys.Count(k => k == HodKey));
-        Assert.Equal(HodKey, UixVanillaUiConfigJson.ModWorkaroundKeys[UixVanillaUiConfigJson.ModWorkaroundKeys.Count - 1]);
+        Assert.Equal(HodKey, UixVanillaUiConfigJson.ModWorkaroundKeys[1]);
         Assert.DoesNotContain(HodKey, UixVanillaUiConfigJson.Keys);
         Assert.DoesNotContain(HodKey, UixVanillaUiConfigJson.RestyleKeys);
         Assert.DoesNotContain(HodKey, UixVanillaUiConfigJson.HudKeys);
@@ -328,18 +333,45 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
     {
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse("""{ "bridgehydrateordiedratestats": false }""");
         Assert.Equal(new UixVanillaUiConfig { BridgeHydrateOrDiedrateStats = false }, r.Config);
-        Assert.True(r.MissingModWorkaroundKeys); // FixGourmandSummaryAlignment is missing
+        Assert.True(r.MissingModWorkaroundKeys); // FixGourmandSummaryAlignment and SettingsModTabsPage are missing
         Assert.True(r.NeedsRewrite);
         Assert.Empty(r.Warnings);
     }
 
     [Fact]
-    public void Hod_Parse_BothGroupKeysOnly_GroupNotMissing()
+    public void Hod_Parse_OlderTwoGroupKeysOnly_GroupMissing()
     {
+        // A file written before SettingsModTabsPage existed: the group is incomplete, so it is rewritten.
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(
             """{ "FixGourmandSummaryAlignment": true, "BridgeHydrateOrDiedrateStats": false }""");
         Assert.False(r.Config.BridgeHydrateOrDiedrateStats);
         Assert.True(r.Config.FixGourmandSummaryAlignment);
+        Assert.True(r.Config.SettingsModTabsPage);
+        Assert.True(r.MissingModWorkaroundKeys);
+    }
+
+    [Fact]
+    public void Hod_Parse_OlderThreeGroupKeysOnly_GroupMissing()
+    {
+        // A file written before SettingsNativeModTabs existed: the group is incomplete, so it is rewritten.
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(
+            """{ "FixGourmandSummaryAlignment": true, "BridgeHydrateOrDiedrateStats": false, "SettingsModTabsPage": true }""");
+        Assert.False(r.Config.BridgeHydrateOrDiedrateStats);
+        Assert.True(r.Config.FixGourmandSummaryAlignment);
+        Assert.True(r.Config.SettingsModTabsPage);
+        Assert.True(r.Config.SettingsNativeModTabs);
+        Assert.True(r.MissingModWorkaroundKeys);
+    }
+
+    [Fact]
+    public void Hod_Parse_AllFourGroupKeysOnly_GroupNotMissing()
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(
+            """{ "FixGourmandSummaryAlignment": true, "BridgeHydrateOrDiedrateStats": false, "SettingsModTabsPage": true, "SettingsNativeModTabs": false }""");
+        Assert.False(r.Config.BridgeHydrateOrDiedrateStats);
+        Assert.True(r.Config.FixGourmandSummaryAlignment);
+        Assert.True(r.Config.SettingsModTabsPage);
+        Assert.False(r.Config.SettingsNativeModTabs);
         Assert.False(r.MissingModWorkaroundKeys);
     }
 
@@ -384,7 +416,9 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
         Assert.True(gourmandLine >= 0, text);
         Assert.Equal(1, lines.Count(l => l.StartsWith($"\"{HodKey}\"", StringComparison.Ordinal)));
         Assert.StartsWith($"\"{HodKey}\": false", lines[gourmandLine + 1]);
-        Assert.StartsWith($"\"{UixVanillaUiConfigJson.HotbarIncompatibleModsKey}\"", lines[gourmandLine + 2]);
+        Assert.StartsWith($"\"{TabsKey}\": true", lines[gourmandLine + 2]);
+        Assert.StartsWith($"\"{NativeKey}\": true", lines[gourmandLine + 3]);
+        Assert.StartsWith($"\"{UixVanillaUiConfigJson.HotbarIncompatibleModsKey}\"", lines[gourmandLine + 4]);
     }
 
     public static IEnumerable<object[]> HodRoundTripConfigs() => new[]
@@ -415,6 +449,384 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
         Assert.True(partial.MissingModWorkaroundKeys);
         string rewritten = UixVanillaUiConfigJson.Serialize(partial.Config);
         Assert.Contains($"\"{HodKey}\": true", rewritten);
+        UixVanillaUiConfigResult again = UixVanillaUiConfigJson.Parse(rewritten);
+        Assert.Equal(partial.Config, again.Config);
+        Assert.False(again.MissingModWorkaroundKeys);
+    }
+
+    // ---------- SettingsModTabsPage (compat bridge for mods adding settings tabs / rows, same group) ----------
+
+    [Fact]
+    public void Tabs_Default_True()
+    {
+        Assert.True(UixVanillaUiConfig.Default.SettingsModTabsPage);
+        Assert.True(new UixVanillaUiConfig().SettingsModTabsPage);
+    }
+
+    [Fact]
+    public void Tabs_Key_NameAndGroup()
+    {
+        Assert.Equal(TabsKey, UixVanillaUiConfigJson.SettingsModTabsPageKey);
+        Assert.Equal(1, UixVanillaUiConfigJson.ModWorkaroundKeys.Count(k => k == TabsKey));
+        Assert.Equal(TabsKey, UixVanillaUiConfigJson.ModWorkaroundKeys[2]);
+        Assert.DoesNotContain(TabsKey, UixVanillaUiConfigJson.Keys);
+        Assert.DoesNotContain(TabsKey, UixVanillaUiConfigJson.RestyleKeys);
+        Assert.DoesNotContain(TabsKey, UixVanillaUiConfigJson.HudKeys);
+        Assert.DoesNotContain(TabsKey, UixVanillaUiConfigJson.ModApiKeys);
+        Assert.DoesNotContain(TabsKey, UixVanillaUiConfigJson.MainMenuBackgroundKeys);
+    }
+
+    [Theory]
+    [InlineData("SettingsModTabsPage")]
+    [InlineData("settingsmodtabspage")]
+    [InlineData("SETTINGSMODTABSPAGE")]
+    public void Tabs_IsKnownKey_CaseInsensitive(string key)
+    {
+        Assert.True(UixVanillaUiConfigJson.IsKnownKey(key));
+    }
+
+    [Theory]
+    [InlineData("SettingsModTabsPages")]
+    [InlineData("SettingsModTabs")]
+    [InlineData(" SettingsModTabsPage")]
+    public void Tabs_IsKnownKey_NearMiss_False(string key)
+    {
+        Assert.False(UixVanillaUiConfigJson.IsKnownKey(key));
+    }
+
+    [Fact]
+    public void Tabs_EqualityAndHash_IncludeTheSwitch()
+    {
+        var off = UixVanillaUiConfig.Default with { SettingsModTabsPage = false };
+        var offAgain = new UixVanillaUiConfig { SettingsModTabsPage = false };
+        Assert.NotEqual(UixVanillaUiConfig.Default, off);
+        Assert.NotEqual(UixVanillaUiConfig.Default.GetHashCode(), off.GetHashCode());
+        Assert.Equal(off, offAgain);
+        Assert.Equal(off.GetHashCode(), offAgain.GetHashCode());
+        Assert.Equal(UixVanillaUiConfig.Default, off with { SettingsModTabsPage = true });
+        // Independent of the group's other switches.
+        Assert.NotEqual(off, UixVanillaUiConfig.Default with { BridgeHydrateOrDiedrateStats = false });
+        Assert.NotEqual(off, UixVanillaUiConfig.Default with { FixGourmandSummaryAlignment = false });
+    }
+
+    [Theory]
+    [InlineData("true", true)]
+    [InlineData("false", false)]
+    public void Tabs_Parse_Complete_NoFlags(string raw, bool expected)
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson(TabsKey, raw));
+        Assert.Equal(expected, r.Config.SettingsModTabsPage);
+        Assert.Equal(UixVanillaUiConfig.Default with { SettingsModTabsPage = expected }, r.Config);
+        Assert.False(r.MissingModWorkaroundKeys);
+        AssertNoOtherFlag(r);
+        Assert.Empty(r.Warnings);
+        Assert.Empty(r.Errors);
+    }
+
+    [Fact]
+    public void Tabs_Parse_Missing_SetsOnlyMissingModWorkaroundKeys_DefaultsOn()
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson(TabsKey, null));
+        Assert.True(r.Config.SettingsModTabsPage);
+        Assert.Equal(UixVanillaUiConfig.Default, r.Config);
+        Assert.True(r.MissingModWorkaroundKeys);
+        AssertNoOtherFlag(r);
+        Assert.Empty(r.Warnings);
+        Assert.Empty(r.Errors);
+    }
+
+    [Fact]
+    public void Tabs_Parse_MissingWhileOthersOff_KeepsThem_DefaultsTabsOn()
+    {
+        string json = KeyLineOf(TabsKey).Replace(CompleteJson(HodKey, "false"), "");
+        json = KeyLineOf(Key).Replace(json, $"  \"{Key}\": false,");
+        Assert.DoesNotContain(TabsKey, json);
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
+        Assert.False(r.Config.FixGourmandSummaryAlignment);
+        Assert.False(r.Config.BridgeHydrateOrDiedrateStats);
+        Assert.True(r.Config.SettingsModTabsPage);
+        Assert.True(r.MissingModWorkaroundKeys);
+    }
+
+    [Fact]
+    public void Tabs_Parse_EmptyObject_DefaultsOn()
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse("{}");
+        Assert.True(r.MissingModWorkaroundKeys);
+        Assert.True(r.Config.SettingsModTabsPage);
+    }
+
+    [Fact]
+    public void Tabs_Parse_OnlyTheKey_CaseInsensitive_ReadsIt()
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse("""{ "settingsmodtabspage": false }""");
+        Assert.Equal(new UixVanillaUiConfig { SettingsModTabsPage = false }, r.Config);
+        Assert.True(r.MissingModWorkaroundKeys); // FixGourmandSummaryAlignment and BridgeHydrateOrDiedrateStats are missing
+        Assert.True(r.NeedsRewrite);
+        Assert.Empty(r.Warnings);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("1")]
+    [InlineData("null")]
+    [InlineData("\"nope\"")]
+    [InlineData("{}")]
+    [InlineData("[]")]
+    public void Tabs_Parse_InvalidValue_ErrorAndDefaultsOn(string raw)
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson(TabsKey, raw));
+        Assert.True(r.Config.SettingsModTabsPage);
+        Assert.Equal(UixVanillaUiConfig.Default, r.Config);
+        Assert.False(r.MissingModWorkaroundKeys); // present but invalid is not missing
+        Assert.Contains(TabsKey, Assert.Single(r.Errors));
+        Assert.Empty(r.Warnings);
+    }
+
+    [Theory]
+    [InlineData("\"false\"", false)]
+    [InlineData("\" TRUE \"", true)]
+    public void Tabs_Parse_QuotedBool_LenientWarning_NoError(string raw, bool expected)
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson(TabsKey, raw));
+        Assert.Equal(expected, r.Config.SettingsModTabsPage);
+        Assert.False(r.MissingModWorkaroundKeys);
+        Assert.Empty(r.Errors);
+        Assert.Contains(TabsKey, Assert.Single(r.Warnings));
+    }
+
+    [Fact]
+    public void Tabs_Serialize_RightAfterBridge_BeforeModList()
+    {
+        string text = UixVanillaUiConfigJson.Serialize(new UixVanillaUiConfig { SettingsModTabsPage = false });
+        Assert.Contains($"\"{TabsKey}\": false", text);
+        Assert.Contains($"\"{HodKey}\": true", text);
+        string[] lines = text.Split('\n').Select(l => l.Trim()).ToArray();
+        int bridgeLine = Array.FindIndex(lines, l => l.StartsWith($"\"{HodKey}\"", StringComparison.Ordinal));
+        Assert.True(bridgeLine >= 0, text);
+        Assert.Equal(1, lines.Count(l => l.StartsWith($"\"{TabsKey}\"", StringComparison.Ordinal)));
+        Assert.StartsWith($"\"{TabsKey}\": false", lines[bridgeLine + 1]);
+        Assert.StartsWith($"\"{NativeKey}\": true", lines[bridgeLine + 2]);
+        Assert.StartsWith($"\"{UixVanillaUiConfigJson.HotbarIncompatibleModsKey}\"", lines[bridgeLine + 3]);
+    }
+
+    public static IEnumerable<object[]> TabsRoundTripConfigs() => new[]
+    {
+        new object[] { new UixVanillaUiConfig { SettingsModTabsPage = false } },
+        new object[] { new UixVanillaUiConfig { SettingsModTabsPage = false, BridgeHydrateOrDiedrateStats = false } },
+        new object[] { new UixVanillaUiConfig { SettingsModTabsPage = true, FixGourmandSummaryAlignment = false } },
+        new object[] { new UixVanillaUiConfig { SettingsModTabsPage = false, ReplaceSettingsWindow = false } },
+    };
+
+    [Theory]
+    [MemberData(nameof(TabsRoundTripConfigs))]
+    public void Tabs_Serialize_RoundTrips(UixVanillaUiConfig config)
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(UixVanillaUiConfigJson.Serialize(config));
+        Assert.Equal(config, r.Config);
+        Assert.Equal(config.SettingsModTabsPage, r.Config.SettingsModTabsPage);
+        Assert.False(r.MissingModWorkaroundKeys);
+        AssertNoOtherFlag(r);
+        Assert.Empty(r.Warnings);
+        Assert.Empty(r.Errors);
+    }
+
+    [Fact]
+    public void Tabs_Rewrite_FileMissingKey_AddsItAndClearsFlag()
+    {
+        UixVanillaUiConfigResult partial = UixVanillaUiConfigJson.Parse(CompleteJson(TabsKey, null));
+        Assert.True(partial.MissingModWorkaroundKeys);
+        string rewritten = UixVanillaUiConfigJson.Serialize(partial.Config);
+        Assert.Contains($"\"{TabsKey}\": true", rewritten);
+        UixVanillaUiConfigResult again = UixVanillaUiConfigJson.Parse(rewritten);
+        Assert.Equal(partial.Config, again.Config);
+        Assert.False(again.MissingModWorkaroundKeys);
+    }
+
+    // ---------- SettingsNativeModTabs (BetterMods' settings tabs as native pages, same group) ----------
+
+    [Fact]
+    public void Native_Default_True()
+    {
+        Assert.True(UixVanillaUiConfig.Default.SettingsNativeModTabs);
+        Assert.True(new UixVanillaUiConfig().SettingsNativeModTabs);
+    }
+
+    [Fact]
+    public void Native_Key_NameAndGroup_LastAfterTabsPage()
+    {
+        Assert.Equal(NativeKey, UixVanillaUiConfigJson.SettingsNativeModTabsKey);
+        IReadOnlyList<string> group = UixVanillaUiConfigJson.ModWorkaroundKeys;
+        Assert.Equal(1, group.Count(k => k == NativeKey));
+        Assert.Equal(NativeKey, group[group.Count - 1]);
+        Assert.Equal(TabsKey, group[group.Count - 2]);
+        Assert.DoesNotContain(NativeKey, UixVanillaUiConfigJson.Keys);
+        Assert.DoesNotContain(NativeKey, UixVanillaUiConfigJson.RestyleKeys);
+        Assert.DoesNotContain(NativeKey, UixVanillaUiConfigJson.HudKeys);
+        Assert.DoesNotContain(NativeKey, UixVanillaUiConfigJson.ModApiKeys);
+        Assert.DoesNotContain(NativeKey, UixVanillaUiConfigJson.MainMenuBackgroundKeys);
+    }
+
+    [Theory]
+    [InlineData("SettingsNativeModTabs")]
+    [InlineData("settingsnativemodtabs")]
+    [InlineData("SETTINGSNATIVEMODTABS")]
+    public void Native_IsKnownKey_CaseInsensitive(string key)
+    {
+        Assert.True(UixVanillaUiConfigJson.IsKnownKey(key));
+    }
+
+    [Theory]
+    [InlineData("SettingsNativeModTab")]
+    [InlineData("SettingsNativeTabs")]
+    [InlineData(" SettingsNativeModTabs")]
+    public void Native_IsKnownKey_NearMiss_False(string key)
+    {
+        Assert.False(UixVanillaUiConfigJson.IsKnownKey(key));
+    }
+
+    [Fact]
+    public void Native_EqualityAndHash_IncludeTheSwitch()
+    {
+        var off = UixVanillaUiConfig.Default with { SettingsNativeModTabs = false };
+        var offAgain = new UixVanillaUiConfig { SettingsNativeModTabs = false };
+        Assert.NotEqual(UixVanillaUiConfig.Default, off);
+        Assert.NotEqual(UixVanillaUiConfig.Default.GetHashCode(), off.GetHashCode());
+        Assert.Equal(off, offAgain);
+        Assert.Equal(off.GetHashCode(), offAgain.GetHashCode());
+        Assert.Equal(UixVanillaUiConfig.Default, off with { SettingsNativeModTabs = true });
+        // Independent of the group's other switches (in particular the hand-off page).
+        Assert.NotEqual(off, UixVanillaUiConfig.Default with { SettingsModTabsPage = false });
+        Assert.NotEqual(off, UixVanillaUiConfig.Default with { BridgeHydrateOrDiedrateStats = false });
+    }
+
+    [Theory]
+    [InlineData("true", true)]
+    [InlineData("false", false)]
+    public void Native_Parse_Complete_NoFlags(string raw, bool expected)
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson(NativeKey, raw));
+        Assert.Equal(expected, r.Config.SettingsNativeModTabs);
+        Assert.Equal(UixVanillaUiConfig.Default with { SettingsNativeModTabs = expected }, r.Config);
+        Assert.True(r.Config.SettingsModTabsPage);
+        Assert.False(r.MissingModWorkaroundKeys);
+        AssertNoOtherFlag(r);
+        Assert.Empty(r.Warnings);
+        Assert.Empty(r.Errors);
+    }
+
+    [Fact]
+    public void Native_Parse_Missing_SetsOnlyMissingModWorkaroundKeys_DefaultsOn()
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson(NativeKey, null));
+        Assert.True(r.Config.SettingsNativeModTabs);
+        Assert.Equal(UixVanillaUiConfig.Default, r.Config);
+        Assert.True(r.MissingModWorkaroundKeys);
+        AssertNoOtherFlag(r);
+        Assert.Empty(r.Warnings);
+        Assert.Empty(r.Errors);
+    }
+
+    [Fact]
+    public void Native_Parse_MissingWhileTabsPageOff_KeepsIt_DefaultsNativeOn()
+    {
+        string json = KeyLineOf(NativeKey).Replace(CompleteJson(TabsKey, "false"), "");
+        Assert.DoesNotContain(NativeKey, json);
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
+        Assert.False(r.Config.SettingsModTabsPage);
+        Assert.True(r.Config.SettingsNativeModTabs);
+        Assert.True(r.MissingModWorkaroundKeys);
+    }
+
+    [Fact]
+    public void Native_Parse_EmptyObject_DefaultsOn()
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse("{}");
+        Assert.True(r.MissingModWorkaroundKeys);
+        Assert.True(r.Config.SettingsNativeModTabs);
+    }
+
+    [Fact]
+    public void Native_Parse_OnlyTheKey_CaseInsensitive_ReadsIt()
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse("""{ "settingsnativemodtabs": false }""");
+        Assert.Equal(new UixVanillaUiConfig { SettingsNativeModTabs = false }, r.Config);
+        Assert.True(r.MissingModWorkaroundKeys); // the group's other three keys are missing
+        Assert.True(r.NeedsRewrite);
+        Assert.Empty(r.Warnings);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("1")]
+    [InlineData("null")]
+    [InlineData("\"nope\"")]
+    [InlineData("{}")]
+    [InlineData("[]")]
+    public void Native_Parse_InvalidValue_ErrorAndDefaultsOn(string raw)
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson(NativeKey, raw));
+        Assert.True(r.Config.SettingsNativeModTabs);
+        Assert.Equal(UixVanillaUiConfig.Default, r.Config);
+        Assert.False(r.MissingModWorkaroundKeys); // present but invalid is not missing
+        Assert.Contains(NativeKey, Assert.Single(r.Errors));
+        Assert.Empty(r.Warnings);
+    }
+
+    [Theory]
+    [InlineData("\"false\"", false)]
+    [InlineData("\" TRUE \"", true)]
+    public void Native_Parse_QuotedBool_LenientWarning_NoError(string raw, bool expected)
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson(NativeKey, raw));
+        Assert.Equal(expected, r.Config.SettingsNativeModTabs);
+        Assert.False(r.MissingModWorkaroundKeys);
+        Assert.Empty(r.Errors);
+        Assert.Contains(NativeKey, Assert.Single(r.Warnings));
+    }
+
+    [Fact]
+    public void Native_Serialize_RightAfterTabsPage_BeforeModList()
+    {
+        string text = UixVanillaUiConfigJson.Serialize(new UixVanillaUiConfig { SettingsNativeModTabs = false });
+        Assert.Contains($"\"{NativeKey}\": false", text);
+        Assert.Contains($"\"{TabsKey}\": true", text);
+        string[] lines = text.Split('\n').Select(l => l.Trim()).ToArray();
+        int tabsLine = Array.FindIndex(lines, l => l.StartsWith($"\"{TabsKey}\"", StringComparison.Ordinal));
+        Assert.True(tabsLine >= 0, text);
+        Assert.Equal(1, lines.Count(l => l.StartsWith($"\"{NativeKey}\"", StringComparison.Ordinal)));
+        Assert.StartsWith($"\"{NativeKey}\": false", lines[tabsLine + 1]);
+        Assert.StartsWith($"\"{UixVanillaUiConfigJson.HotbarIncompatibleModsKey}\"", lines[tabsLine + 2]);
+    }
+
+    public static IEnumerable<object[]> NativeRoundTripConfigs() => new[]
+    {
+        new object[] { new UixVanillaUiConfig { SettingsNativeModTabs = false } },
+        new object[] { new UixVanillaUiConfig { SettingsNativeModTabs = false, SettingsModTabsPage = false } },
+        new object[] { new UixVanillaUiConfig { SettingsNativeModTabs = true, SettingsModTabsPage = false } },
+        new object[] { new UixVanillaUiConfig { SettingsNativeModTabs = false, ReplaceSettingsWindow = false } },
+    };
+
+    [Theory]
+    [MemberData(nameof(NativeRoundTripConfigs))]
+    public void Native_Serialize_RoundTrips(UixVanillaUiConfig config)
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(UixVanillaUiConfigJson.Serialize(config));
+        Assert.Equal(config, r.Config);
+        Assert.Equal(config.SettingsNativeModTabs, r.Config.SettingsNativeModTabs);
+        Assert.False(r.MissingModWorkaroundKeys);
+        AssertNoOtherFlag(r);
+        Assert.Empty(r.Warnings);
+        Assert.Empty(r.Errors);
+    }
+
+    [Fact]
+    public void Native_Rewrite_FileMissingKey_AddsItAndClearsFlag()
+    {
+        UixVanillaUiConfigResult partial = UixVanillaUiConfigJson.Parse(CompleteJson(NativeKey, null));
+        Assert.True(partial.MissingModWorkaroundKeys);
+        string rewritten = UixVanillaUiConfigJson.Serialize(partial.Config);
+        Assert.Contains($"\"{NativeKey}\": true", rewritten);
         UixVanillaUiConfigResult again = UixVanillaUiConfigJson.Parse(rewritten);
         Assert.Equal(partial.Config, again.Config);
         Assert.False(again.MissingModWorkaroundKeys);

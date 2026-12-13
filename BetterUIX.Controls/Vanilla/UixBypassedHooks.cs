@@ -22,8 +22,11 @@ public static class UixBypassedHooks
     /// <summary>Shown for a patch whose owner is blank.</summary>
     public const string UnknownOwner = "(unknown owner)";
 
-    /// <summary>Harmony ids never reported: BetterUIX's own and BetterMods (its sibling mod).</summary>
-    public static IReadOnlyList<string> OwnOwners { get; } = new[] { "betteruix.vanilla", "bettermods" };
+    /// <summary>
+    /// Harmony ids never reported: BetterUIX's own. BetterMods is a separate mod and is reported like any other (it was left out while
+    /// it was believed to add no settings hooks; BetterMods 1.2.10 patches the settings window's header, VS 1.22.7).
+    /// </summary>
+    public static IReadOnlyList<string> OwnOwners { get; } = new[] { "betteruix.vanilla" };
 
     /// <summary>True for <see cref="OwnOwners"/> and any other <c>betteruix.*</c> id (case-insensitive).</summary>
     public static bool IsOwn(string? owner)

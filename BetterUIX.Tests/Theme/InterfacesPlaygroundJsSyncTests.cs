@@ -884,7 +884,46 @@ public class InterfacesPlaygroundJsSyncTests
     [Fact]
     public void SettingsWindow_MatchesUixSettingsWindowLayout()
     {
-        AssertConstBlock("SETTINGS_WINDOW", typeof(UixSettingsWindowLayout), 22);
+        AssertConstBlock("SETTINGS_WINDOW", typeof(UixSettingsWindowLayout), 31);
+    }
+
+    [Fact]
+    public void NavOverflow_MatchesUixNavOverflow()
+    {
+        AssertConstBlock("NAV_OVERFLOW", typeof(UixNavOverflow), 4);
+    }
+
+    [Fact]
+    public void SettingsStyles_MatchesUixSettingsStyles()
+    {
+        AssertConstBlock("SETTINGS_STYLES", typeof(UixSettingsStyles), 1);
+    }
+
+    [Fact]
+    public void NavOverflowStep_PortUsesTheEndTolerance_AndClamps()
+    {
+        // No JS engine: the port's shape must keep the C# rules (tolerance from NAV_OVERFLOW, floor/ceil + 1 entry, clamp 0 .. max).
+        string src = ReadInterfacesJs();
+        Match m = Regex.Match(src, @"export function navOverflowStep\([^)]*\)\s*\{(?<body>.*?)\n\}", RegexOptions.Singleline);
+        Assert.True(m.Success, $"{InterfacesJsRelativePath}: could not find 'export function navOverflowStep(...)'.");
+        string body = m.Groups["body"].Value;
+        Assert.Contains("NAV_OVERFLOW.endTolerance / pitch", body);
+        Assert.Contains("(Math.floor(index + tol) + 1) * pitch", body);
+        Assert.Contains("(Math.ceil(index - tol) - 1) * pitch", body);
+        Assert.Contains("Math.min(Math.max(target, 0), max)", body);
+    }
+
+    [Fact]
+    public void SettingsViewportWithBar_PortGuardsNonPositiveAndInfiniteBars_LikeCSharp()
+    {
+        // C# ViewportWithBar: !(barHeight > 0f) || !float.IsFinite(barHeight) -> no bar. The JS port must keep both guards.
+        string src = ReadInterfacesJs();
+        Match m = Regex.Match(src, @"export function settingsViewportWithBar\([^)]*\)\s*\{(?<body>.*?)\n\}", RegexOptions.Singleline);
+        Assert.True(m.Success, $"{InterfacesJsRelativePath}: could not find 'export function settingsViewportWithBar(...)'.");
+        string body = m.Groups["body"].Value;
+        Assert.Contains("if (!(barHeight > 0) || !Number.isFinite(barHeight)) return { viewport, bar: null };", body);
+        Assert.Contains("Math.min(barHeight, viewport.h)", body);
+        Assert.Contains("Math.max(0, viewport.h - bar - SETTINGS_WINDOW.actionBarGap)", body);
     }
 
     [Fact]
@@ -1002,7 +1041,7 @@ public class InterfacesPlaygroundJsSyncTests
             "LEGACY_SCROLLBAR", "LEGACY_STYLES", "INVENTORY_DIALOG", "CHARACTER_DIALOG", "CHARACTER_STATS_DRAWER", "DEATH_SCREEN",
             "HUD_PANEL", "HUD_STATBAR", "HUD_STATBAR_STYLE", "ITEM_TOOLTIP", "ITEM_TOOLTIP_CARD_CLASS", "KEY_HINT", "INGAME_ERROR", "INGAME_DISCOVERY",
             "BOSS_BAR_LABEL", "BOSS_BAR_LABEL_CLASS",
-            "BLOCK_INFO_HUD", "HUD_PLACEMENT", "HUD_TOOL_MODE_CLASS", "SETTINGS_WINDOW", "HOTKEY_INPUT", "TEXT_DIALOG", "HANDBOOK", "FLAT_LIST", "FLAT_LIST_STYLE",
+            "BLOCK_INFO_HUD", "HUD_PLACEMENT", "HUD_TOOL_MODE_CLASS", "SETTINGS_WINDOW", "NAV_OVERFLOW", "SETTINGS_STYLES", "HOTKEY_INPUT", "TEXT_DIALOG", "HANDBOOK", "FLAT_LIST", "FLAT_LIST_STYLE",
             "CHARACTER_CREATION", "VTML_COLORS", "NPC_DIALOGUE", "SYSTEM_DIALOGS", "TRADER", "CHAT",
             "CREATIVE_INVENTORY", "CREATIVE_TOOLS", "JSON_DIALOG", "SPAWNER", "VANILLA_CONTROLS",
             "CHARACTER_ENVIRONMENT", "NUTRITION_BAR", "NUTRITION_BAR_STYLE", "MAIN_MENU", "MAIN_MENU_SCREEN", "CREDITS_ROLL",

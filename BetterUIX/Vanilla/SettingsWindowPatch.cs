@@ -6,6 +6,7 @@ using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Vanilla;
 using HarmonyLib;
+using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.Client.NoObf;
 
@@ -21,6 +22,11 @@ namespace BetterUIX.Vanilla;
 /// <item>Prefix on <c>GuiDialogEscapeMenu.OnEscapePressed</c>: returns false while a <see cref="UixHotkeyInput"/> captures (vanilla
 /// blocks Escape the same way through its own <c>hotkeyCapturer</c>, which the BetterUIX window does not use).</item>
 /// </list>
+/// Other mods' settings tabs and page rows (patches on vanilla's header / page builders, which the BetterUIX window never calls) are
+/// listed on the window's "Mod settings" page (<see cref="ModSettingsLink"/>, <see cref="UixVanillaUiConfig.SettingsModTabsPage"/>), whose
+/// button opens vanilla's window for one open (<see cref="OpenClassicOnce"/>). While that page is switched on, a VOID prefix of another mod
+/// on <c>OpenSettingsMenu</c> (BetterMods 1.2.10, VS 1.22.7: it only drops unsaved tab edits and cannot skip vanilla) is honoured by the
+/// yield policy instead of making the window yield (<see cref="UixForeignSettingsTabs.HonouredOpenHooks"/>).
 /// The escape menu's home screen (<c>EscapeMenuHome</c>, where other mods add buttons) is not touched. Any exception while
 /// opening or rebuilding is logged once; the settings window then stays vanilla for the rest of the session.
 /// </summary>
@@ -30,24 +36,17 @@ internal static class SettingsWindowPatch
 
     private const string EscapeMenuTypeName = "Vintagestory.Client.NoObf.GuiDialogEscapeMenu";
 
-    /// <summary>
-    /// The vanilla tab builders <c>OpenSettingsMenu</c> (via <c>OnGraphicsOptions(true)</c>) and the vanilla tab buttons would call;
-    /// the BetterUIX window calls none of them, so other mods' patches on them never run (logged, <see cref="ReportBypassedHooks"/>).
-    /// </summary>
-    private static readonly string[] SkippedTabMethods =
-    {
-        "OnGraphicsOptions", "OnMouseOptions", "OnAccessibilityOptions", "OnSoundOptions", "OnInterfaceOptions", "OnDeveloperOptions",
-    };
-
     private static readonly UixBypassedHookLog BypassLog = new();
 
     private static ConditionalWeakTable<GuiCompositeSettings, UixSettingsWindow> windows = new();
     private static Type? escapeMenuType;
     private static AccessTools.FieldRef<GuiCompositeSettings, IGameSettingsHandler>? handlerField;
     private static AccessTools.FieldRef<GuiCompositeSettings, string>? startupLanguageField;
-    private static MethodBase[] skippedTabs = Array.Empty<MethodBase>();
-    private static bool bypassCheckFailed;
     private static bool failed;
+
+    /// <summary>The composite whose next <c>OpenSettingsMenu</c> runs vanilla (set only during <see cref="OpenClassicOnce"/>).</summary>
+    private static GuiCompositeSettings? classicOnce;
+    private static bool classicFailed;
 
     public static IReadOnlyList<MethodBase>? Apply(Harmony harmony, ILogger logger)
     {
@@ -61,19 +60,15 @@ internal static class SettingsWindowPatch
         handlerField = AccessTools.FieldRefAccess<GuiCompositeSettings, IGameSettingsHandler>("handler");
         startupLanguageField = AccessTools.FieldRefAccess<GuiCompositeSettings, string>("startupLanguage");
         escapeMenuType = menu;
-        var tabs = new List<MethodBase>();
-        foreach (string tab in SkippedTabMethods)
-        {
-            // Missing on this game version: nothing of it to report (the replacement itself does not depend on these).
-            if (AccessTools.Method(typeof(GuiCompositeSettings), tab, new[] { typeof(bool) }) is { } method)
-            {
-                tabs.Add(method);
-            }
-        }
-        skippedTabs = tabs.ToArray();
 
         VanillaUiHost.AddCompatTargets(UixCompatFeatures.ReplaceSettingsWindow, UixTargetRole.Compose, open);
         VanillaUiHost.AddCompatTargets(UixCompatFeatures.ReplaceSettingsWindow, UixTargetRole.Other, escape);
+        if (VanillaUiHost.Current is { Config.SettingsModTabsPage: true } or { Config.SettingsNativeModTabs: true })
+        {
+            // Other mods' tabs are reachable through the "Mod settings" page or (BetterMods) as native pages: a void prefix on
+            // OpenSettingsMenu (runs anyway) is no yield reason. Both off: such a prefix makes the window yield as before.
+            VanillaUiHost.AddCompatHonouredSource(UixCompatFeatures.ReplaceSettingsWindow, ModSettingsLink.HonouredOpenHooks);
+        }
         harmony.Patch(open, prefix: VanillaCompat.LastPrefix(typeof(SettingsWindowPatch), nameof(OpenPrefix)));
         try
         {
@@ -99,6 +94,12 @@ internal static class SettingsWindowPatch
         {
             return false;
         }
+        if (classicOnce is not null && ReferenceEquals(classicOnce, __instance))
+        {
+            // The "Mod settings" page's button: vanilla's window (with other mods' tabs) this once.
+            classicOnce = null;
+            return true;
+        }
         if (!Active || handlerField is null || VanillaUiHost.ShouldYieldOnOpen(UixCompatFeatures.ReplaceSettingsWindow))
         {
             return true;
@@ -111,7 +112,7 @@ internal static class SettingsWindowPatch
             {
                 return true;
             }
-            ReportBypassedHooks();
+            ReportBypassedHooks(handler);
             string startupLanguage = startupLanguageField?.Invoke(__instance) ?? ClientSettings.Language;
             UixSettingsWindow window = windows.GetValue(__instance,
                 s => new UixSettingsWindow(new EscapeMenuSettingsHost(s, handler), handler, startupLanguage));
@@ -142,57 +143,79 @@ internal static class SettingsWindowPatch
     }
 
     /// <summary>
-    /// About to replace vanilla's settings window: one Notification per foreign Harmony owner per session that patches one of the
-    /// <see cref="SkippedTabMethods"/> (they never run under the BetterUIX window). Logging only, behaviour unchanged; never throws.
+    /// About to replace vanilla's settings window: one Notification per foreign Harmony owner per session that patches a vanilla header or
+    /// page builder the BetterUIX window never calls (<see cref="ModSettingsLink.ReportBypassed"/>). Logging only; never throws.
     /// </summary>
-    private static void ReportBypassedHooks()
+    private static void ReportBypassedHooks(IGameSettingsHandler handler)
+        => ModSettingsLink.ReportBypassed(VanillaUiHost.Current?.Logger, BypassLog, handler, "BetterUIX's settings window",
+            $"Set \"{UixVanillaUiConfigJson.ReplaceSettingsWindowKey}\": false in ModConfig/betteruix-vanilla.json for the vanilla settings window");
+
+    /// <summary>
+    /// The "Mod settings" page's button (<see cref="EscapeMenuSettingsHost.OpenClassic"/>, on the main thread outside any element
+    /// callback): runs <paramref name="settings"/>' <c>OpenSettingsMenu</c> with <see cref="OpenPrefix"/> stepping aside once, so vanilla
+    /// builds its window with other mods' tabs (BetterMods 1.2.10's void prefix runs as usual). Vanilla's Back returns to the escape menu;
+    /// the next Settings click opens the BetterUIX window again. A failure is logged once per session and recovered
+    /// (<see cref="RecoverClassic"/>); never throws. The caller already released the BetterUIX window's composer.
+    /// </summary>
+    internal static void OpenClassicOnce(GuiCompositeSettings settings, IGameSettingsHandler handler)
     {
-        ILogger? logger = VanillaUiHost.Current?.Logger;
-        if (logger is null || skippedTabs.Length == 0)
-        {
-            return;
-        }
         try
         {
-            var hooks = new List<UixBypassedHook>();
-            foreach (MethodBase method in skippedTabs)
-            {
-                if (Harmony.GetPatchInfo(method) is not { } info)
-                {
-                    continue;
-                }
-                string name = nameof(GuiCompositeSettings) + "." + method.Name;
-                foreach (IEnumerable<Patch>? patches in new[]
-                {
-                    info.Prefixes, info.Postfixes, info.Transpilers, info.Finalizers, info.InnerPrefixes, info.InnerPostfixes,
-                })
-                {
-                    foreach (Patch patch in patches ?? Array.Empty<Patch>())
-                    {
-                        hooks.Add(new UixBypassedHook(patch.owner, name));
-                    }
-                }
-            }
-            foreach (UixBypassedHookGroup group in UixBypassedHooks.ByForeignOwner(hooks))
-            {
-                if (!BypassLog.TryReport(group.Owner))
-                {
-                    continue;
-                }
-                string? hint = UixBypassedHooks.IsOwnedBy(group.Owner, KometSettingsLink.ModId)
-                    ? "Komet's options are reachable through the \"Komet\" page of BetterUIX's settings window (or the .komet chat command)"
-                    : null;
-                logger.Notification("{0}", UixBypassedHooks.Message("BetterUIX's settings window", group,
-                    $"Set \"{UixVanillaUiConfigJson.ReplaceSettingsWindowKey}\": false in ModConfig/betteruix-vanilla.json for the vanilla settings window",
-                    hint));
-            }
+            MethodInfo open = AccessTools.Method(typeof(GuiCompositeSettings), "OpenSettingsMenu")
+                ?? throw new MissingMethodException(nameof(GuiCompositeSettings), "OpenSettingsMenu");
+            classicOnce = settings;
+            open.Invoke(settings, null);
         }
         catch (Exception ex)
         {
-            if (!bypassCheckFailed)
+            if (!classicFailed)
             {
-                bypassCheckFailed = true;
-                logger.Warning("[BetterUIX] Settings window: checking other mods' patches on the vanilla settings pages failed: {0}", ex.Message);
+                classicFailed = true;
+                Exception cause = ex is TargetInvocationException { InnerException: { } inner } ? inner : ex;
+                VanillaUiHost.Current?.Logger.Warning("[BetterUIX] Settings: opening the classic settings window failed: {0}", cause);
+            }
+            classicOnce = null;
+            RecoverClassic(settings, handler);
+        }
+        finally
+        {
+            classicOnce = null;
+        }
+    }
+
+    /// <summary>
+    /// The classic hand-off threw: when vanilla's composer did not get loaded (the handler shows nothing, or a composer that is no
+    /// longer registered: the released BetterUIX one or a disposed one), the BetterUIX window opens again; when that fails too, the
+    /// escape menu goes home. A vanilla composer that did load (the exception came later) stays. Never throws.
+    /// </summary>
+    private static void RecoverClassic(GuiCompositeSettings settings, IGameSettingsHandler handler)
+    {
+        try
+        {
+            GuiComposer? shown = (handler as GuiDialog)?.SingleComposer;
+            string? name = shown?.DialogName;
+            if (shown is not null && name is not null && handler.GuiComposers.Composers.TryGetValue(name, out GuiComposer? registered)
+                && ReferenceEquals(registered, shown))
+            {
+                return;
+            }
+            if (Active && windows.TryGetValue(settings, out UixSettingsWindow? window))
+            {
+                window.Open();
+                return;
+            }
+            handler.OnBackPressed();
+        }
+        catch (Exception ex)
+        {
+            VanillaUiHost.Current?.Logger.Warning("[BetterUIX] Settings: recovering from the failed classic settings window: {0}", ex.Message);
+            try
+            {
+                handler.OnBackPressed();
+            }
+            catch (Exception)
+            {
+                // Nothing left to try; the escape menu's own Back still works.
             }
         }
     }
@@ -229,9 +252,10 @@ internal static class SettingsWindowPatch
         escapeMenuType = null;
         handlerField = null;
         startupLanguageField = null;
-        skippedTabs = Array.Empty<MethodBase>();
-        bypassCheckFailed = false;
+        classicOnce = null;
+        classicFailed = false;
         BypassLog.Reset();
         KometSettingsLink.Reset();
+        ModSettingsLink.Reset();
     }
 }
