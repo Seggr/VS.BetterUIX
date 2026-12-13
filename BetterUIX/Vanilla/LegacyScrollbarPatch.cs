@@ -150,8 +150,22 @@ internal static class LegacyScrollbarPatch
             bool hot = __instance.mouseDownOnScrollbarHandle || __instance.Bounds.PointInside(input.MouseX, input.MouseY);
             AnimatedValue<float> hover = Hovers.GetValue(__instance, _ => AnimatedValue.Float(0f));
             float h = UixScrollbar.UpdateHover(hover, hot, runtime.Theme, __0);
-            UixScrollbar.DrawThemed(runtime, UixScrollbar.InnerRect(__instance.Bounds), ___currentHandlePosition, ___currentHandleHeight, h,
-                200f + __instance.zOffset, compact: __instance is GuiElementCompactScrollbar);
+            // Cinematic chat fade: the chat's scrollbar fades with the chat (1 outside the chat's render).
+            float group = CinematicChatFadePatch.ChatRenderAlpha;
+            float ambient = runtime.Shapes.AmbientOpacity;
+            if (group < 1f)
+            {
+                runtime.Shapes.AmbientOpacity = ambient * Math.Max(0f, group);
+            }
+            try
+            {
+                UixScrollbar.DrawThemed(runtime, UixScrollbar.InnerRect(__instance.Bounds), ___currentHandlePosition, ___currentHandleHeight, h,
+                    200f + __instance.zOffset, compact: __instance is GuiElementCompactScrollbar);
+            }
+            finally
+            {
+                runtime.Shapes.AmbientOpacity = ambient;
+            }
             return false;
         }
         catch (Exception ex)

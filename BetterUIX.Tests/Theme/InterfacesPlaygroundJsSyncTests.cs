@@ -1028,6 +1028,72 @@ public class InterfacesPlaygroundJsSyncTests
         AssertConstBlock("DEV_TOOL_TABS", typeof(UixDevToolTabsLayout), 5);
     }
 
+    // ---------- Cinematic title cards (FEAT-0078) ----------
+
+    [Fact]
+    public void TitleCardTiming_MatchesUixTitleCardTiming()
+    {
+        AssertConstBlock("TITLE_CARD_TIMING", typeof(UixTitleCardTiming), 8);
+    }
+
+    [Fact]
+    public void TitleCardLayout_MatchesUixTitleCardLayout()
+    {
+        AssertConstBlock("TITLE_CARD_LAYOUT", typeof(UixTitleCardLayout), 11);
+    }
+
+    /// <summary>TITLE_CARD_STYLE mirrors the numeric consts of <see cref="UixTitleCardStyles"/> (not the UixTextSize consts).</summary>
+    [Fact]
+    public void TitleCardStyle_MatchesUixTitleCardStyles()
+    {
+        AssertConstBlock("TITLE_CARD_STYLE", typeof(UixTitleCardStyles), 6);
+        AssertConstSubset("TITLE_CARD_STYLE", typeof(UixTitleCardStyles),
+            "ShadowAlpha", "ShadowOffset", "RuleAlpha", "ScrimAlpha", "SubtitleAlpha", "TitleSizeFactor");
+    }
+
+    /// <summary>TITLE_CARD_CLASSES (a string array) = <see cref="UixTitleCardStyles.Classes"/>, in registration order.</summary>
+    [Fact]
+    public void TitleCardClasses_MatchUixTitleCardStylesClassesInOrder()
+    {
+        Match m = Regex.Match(ReadInterfacesJs(), @"(?m)^export\s+const\s+TITLE_CARD_CLASSES\s*=\s*\[(?<body>[^\]]*)\]\s*;");
+        Assert.True(m.Success, $"{InterfacesJsRelativePath}: could not find 'export const TITLE_CARD_CLASSES = [ ... ];'.");
+        string[] entries = m.Groups["body"].Value.Split(',').Select(e => e.Trim()).Where(e => e.Length > 0).ToArray();
+        Assert.All(entries, e => Assert.Matches(@"^'[a-z.]+'$", e));
+        Assert.Equal(UixTitleCardStyles.Classes.ToArray(), entries.Select(Unquote).ToArray());
+    }
+
+    // ---------- Cinematic transitions (FEAT-0077) ----------
+
+    [Fact]
+    public void CinematicTiming_MatchesUixCinematicTransitionTiming()
+    {
+        AssertConstBlock("CINEMATIC_TIMING", typeof(UixCinematicTransitionTiming), 12);
+    }
+
+    [Fact]
+    public void LetterboxLayout_MatchesUixLetterboxLayout()
+    {
+        AssertConstBlock("LETTERBOX_LAYOUT", typeof(UixLetterboxLayout), 2);
+    }
+
+    [Fact]
+    public void CinematicStyle_MatchesUixCinematicStyles()
+    {
+        AssertConstBlock("CINEMATIC_STYLE", typeof(UixCinematicStyles), 2);
+        AssertConstSubset("CINEMATIC_STYLE", typeof(UixCinematicStyles), "FadeAlpha", "LetterboxAlpha");
+    }
+
+    /// <summary>CINEMATIC_CLASSES (a string array) = <see cref="UixCinematicStyles.Classes"/>, in registration order.</summary>
+    [Fact]
+    public void CinematicClasses_MatchUixCinematicStylesClassesInOrder()
+    {
+        Match m = Regex.Match(ReadInterfacesJs(), @"(?m)^export\s+const\s+CINEMATIC_CLASSES\s*=\s*\[(?<body>[^\]]*)\]\s*;");
+        Assert.True(m.Success, $"{InterfacesJsRelativePath}: could not find 'export const CINEMATIC_CLASSES = [ ... ];'.");
+        string[] entries = m.Groups["body"].Value.Split(',').Select(e => e.Trim()).Where(e => e.Length > 0).ToArray();
+        Assert.All(entries, e => Assert.Matches(@"^'[a-z.]+'$", e));
+        Assert.Equal(UixCinematicStyles.Classes.ToArray(), entries.Select(Unquote).ToArray());
+    }
+
     // ---------- Completeness / wiring ----------
 
     [Fact]
@@ -1040,7 +1106,10 @@ public class InterfacesPlaygroundJsSyncTests
             "MACHINE_DIALOG", "SELECTOR_DIALOG", "WAYPOINT_DIALOG", "MAP_SIZING", "MAP_FRAME", "MAP_SIDEBAR",
             "LEGACY_SCROLLBAR", "LEGACY_STYLES", "INVENTORY_DIALOG", "CHARACTER_DIALOG", "CHARACTER_STATS_DRAWER", "DEATH_SCREEN",
             "HUD_PANEL", "HUD_STATBAR", "HUD_STATBAR_STYLE", "ITEM_TOOLTIP", "ITEM_TOOLTIP_CARD_CLASS", "KEY_HINT", "INGAME_ERROR", "INGAME_DISCOVERY",
-            "BOSS_BAR_LABEL", "BOSS_BAR_LABEL_CLASS",
+            "BOSS_BAR_LABEL", "BOSS_BAR_LABEL_CLASS", "TITLE_CARD_TIMING", "TITLE_CARD_LAYOUT", "TITLE_CARD_STYLE",
+            "TITLE_CARD_CLASSES", // array, synced by TitleCardClasses_MatchUixTitleCardStylesClassesInOrder
+            "CINEMATIC_TIMING", "LETTERBOX_LAYOUT", "CINEMATIC_STYLE",
+            "CINEMATIC_CLASSES", // array, synced by CinematicClasses_MatchUixCinematicStylesClassesInOrder
             "BLOCK_INFO_HUD", "HUD_PLACEMENT", "HUD_TOOL_MODE_CLASS", "SETTINGS_WINDOW", "NAV_OVERFLOW", "SETTINGS_STYLES", "HOTKEY_INPUT", "TEXT_DIALOG", "HANDBOOK", "FLAT_LIST", "FLAT_LIST_STYLE",
             "CHARACTER_CREATION", "VTML_COLORS", "NPC_DIALOGUE", "SYSTEM_DIALOGS", "TRADER", "CHAT",
             "CREATIVE_INVENTORY", "CREATIVE_TOOLS", "JSON_DIALOG", "SPAWNER", "VANILLA_CONTROLS",

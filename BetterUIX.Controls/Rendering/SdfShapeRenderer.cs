@@ -93,6 +93,28 @@ public sealed class SdfShapeRenderer : IDisposable
     /// <param name="z">Ortho depth, same convention as <c>Render2DTexture</c> (GUI elements use 50).</param>
     public void Draw(in UixShapeStyle style, float z = Core.UixZ.Base)
     {
+        float ambient = AmbientOpacity;
+        if (ambient >= 1f || float.IsNaN(ambient))
+        {
+            DrawCore(style, z);
+            return;
+        }
+        if (ambient <= 0f)
+        {
+            return;
+        }
+        DrawCore(style with { Opacity = style.Opacity * ambient }, z);
+    }
+
+    /// <summary>
+    /// An opacity multiplied into every <see cref="Draw"/> (1 = none), for a caller that fades a whole group of drawers it does not own
+    /// (the cinematic HUD fade sets it around a vanilla HUD's render and restores the previous value right after). Render thread only;
+    /// whoever sets it restores it (try / finally or a Harmony finalizer). Values at or below 0 skip the draws; NaN counts as 1.
+    /// </summary>
+    public float AmbientOpacity { get; set; } = 1f;
+
+    private void DrawCore(in UixShapeStyle style, float z)
+    {
         if (disposed || style.IsInvisible)
         {
             return;

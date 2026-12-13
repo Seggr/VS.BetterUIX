@@ -3996,6 +3996,89 @@ body.is-picking .uix-iface-grip { pointer-events: auto; }
   line-height: 20px;
 }
 
+/* CinematicTitleCards (FEAT-0078): a cropped bright "scene" under the card so the scrim and the drop shadow show their job; the card
+ * (scrim halves, title, rule halves, subtitle) is positioned from titleCardGeometry and faded / risen by the HUD loop. Never takes input
+ * in game; here a click replays it. */
+.uix-iface-hud-titlecard {
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.uix-iface-hud-titlecard__scene {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--uix-color-text) 85%, var(--uix-color-warning)) 0%,
+      color-mix(in srgb, var(--uix-color-text) 55%, var(--uix-color-success)) 62%,
+      color-mix(in srgb, var(--uix-color-success) 70%, var(--uix-color-background)) 100%);
+}
+
+.uix-iface-hud-titlecard__card,
+.uix-iface-hud-titlecard__rise {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.uix-iface-hud-titlecard__card i {
+  position: absolute;
+  display: block;
+}
+
+.uix-iface-hud-titlecard__title,
+.uix-iface-hud-titlecard__subtitle {
+  position: absolute;
+  margin: 0;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* titlecard.title: the theme heading face (TY-01), size 2xl x titleSizeFactor set inline; titlecard.subtitle: medium (button) face at lg. */
+.uix-iface-hud-titlecard__title {
+  font-family: var(--uix-font-heading);
+  font-weight: var(--uix-weight-heading);
+}
+
+.uix-iface-hud-titlecard__subtitle {
+  font-family: var(--uix-font-button);
+  font-weight: var(--uix-weight-button);
+  font-size: var(--uix-text-lg);
+}
+
+/* CinematicFadeTransitions / CinematicLetterbox (FEAT-0077): a bright mock scene under the fade layer (cinematic.fade, full frame) and
+ * the two letterbox bars (cinematic.letterbox, frame-relative height set by the HUD loop). Never take input in game; here a click replays.
+ * Stacked like the in-game overlay: the fade first, the bars above it (title cards, in game, above both). */
+.uix-iface-hud-cinematic {
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.uix-iface-hud-cinematic__scene {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--uix-color-text) 70%, var(--uix-color-primary)) 0%,
+      color-mix(in srgb, var(--uix-color-text) 55%, var(--uix-color-success)) 58%,
+      color-mix(in srgb, var(--uix-color-success) 70%, var(--uix-color-background)) 100%);
+}
+
+.uix-iface-hud-cinematic__bar,
+.uix-iface-hud-cinematic__fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: block;
+  pointer-events: none;
+}
+
+.uix-iface-hud-cinematic__bar.is-top { top: 0; }
+
+.uix-iface-hud-cinematic__bar.is-bottom { bottom: 0; }
+
+.uix-iface-hud-cinematic__fade { inset: 0; }
+
 /* RestyleBossBarLabel (bossbar.label): theme medium face at the Sm size; the outline (-webkit-text-stroke, set inline from
  * bossBarLabelPaint) is painted under the fill like Cairo's stroke-then-fill. Vanilla's 200 wide box wraps long names. */
 .uix-iface-hud-boss__name {

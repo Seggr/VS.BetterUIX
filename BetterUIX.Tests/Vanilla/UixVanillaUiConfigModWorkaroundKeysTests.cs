@@ -48,6 +48,7 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
         Assert.False(r.MissingMainMenuBackgroundKeys);
         Assert.False(r.MissingCompatKeys);
         Assert.False(r.MissingFontKeys);
+        Assert.False(r.MissingCinematicKeys);
     }
 
     [Fact]
@@ -178,7 +179,7 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
     }
 
     [Fact]
-    public void Serialize_RightAfterAllowModToasts_BeforeModList()
+    public void Serialize_RightAfterAllowModToasts_BeforeCinematicKeys()
     {
         string text = UixVanillaUiConfigJson.Serialize(new UixVanillaUiConfig { FixGourmandSummaryAlignment = false });
         int at = text.IndexOf($"\"{Key}\": false", StringComparison.Ordinal);
@@ -187,14 +188,15 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
         int mods = text.IndexOf($"\"{UixVanillaUiConfigJson.HotbarIncompatibleModsKey}\"", StringComparison.Ordinal);
         Assert.True(toasts >= 0 && toasts < at, text);
         Assert.True(mods > at, text);
-        // Nothing in between: the lines after AllowModToasts are the group's keys in order, then the mod list.
+        // Nothing in between: the lines after AllowModToasts are the group's keys in order, then the cinematic group (which precedes
+        // the mod list).
         string[] lines = text.Split('\n').Select(l => l.Trim()).ToArray();
         int toastsLine = Array.FindIndex(lines, l => l.StartsWith($"\"{UixVanillaUiConfigJson.AllowModToastsKey}\"", StringComparison.Ordinal));
         Assert.StartsWith($"\"{Key}\"", lines[toastsLine + 1]);
         Assert.StartsWith($"\"{HodKey}\"", lines[toastsLine + 2]);
         Assert.StartsWith($"\"{TabsKey}\"", lines[toastsLine + 3]);
         Assert.StartsWith($"\"{NativeKey}\"", lines[toastsLine + 4]);
-        Assert.StartsWith($"\"{UixVanillaUiConfigJson.HotbarIncompatibleModsKey}\"", lines[toastsLine + 5]);
+        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CinematicKeys[0]}\"", lines[toastsLine + 5]);
     }
 
     public static IEnumerable<object[]> RoundTripConfigs() => new[]
@@ -406,7 +408,7 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
     }
 
     [Fact]
-    public void Hod_Serialize_RightAfterGourmand_BeforeModList()
+    public void Hod_Serialize_RightAfterGourmand_BeforeCinematicKeys()
     {
         string text = UixVanillaUiConfigJson.Serialize(new UixVanillaUiConfig { BridgeHydrateOrDiedrateStats = false });
         Assert.Contains($"\"{HodKey}\": false", text);
@@ -418,7 +420,7 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
         Assert.StartsWith($"\"{HodKey}\": false", lines[gourmandLine + 1]);
         Assert.StartsWith($"\"{TabsKey}\": true", lines[gourmandLine + 2]);
         Assert.StartsWith($"\"{NativeKey}\": true", lines[gourmandLine + 3]);
-        Assert.StartsWith($"\"{UixVanillaUiConfigJson.HotbarIncompatibleModsKey}\"", lines[gourmandLine + 4]);
+        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CinematicKeys[0]}\"", lines[gourmandLine + 4]);
     }
 
     public static IEnumerable<object[]> HodRoundTripConfigs() => new[]
@@ -607,7 +609,7 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
         Assert.Equal(1, lines.Count(l => l.StartsWith($"\"{TabsKey}\"", StringComparison.Ordinal)));
         Assert.StartsWith($"\"{TabsKey}\": false", lines[bridgeLine + 1]);
         Assert.StartsWith($"\"{NativeKey}\": true", lines[bridgeLine + 2]);
-        Assert.StartsWith($"\"{UixVanillaUiConfigJson.HotbarIncompatibleModsKey}\"", lines[bridgeLine + 3]);
+        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CinematicKeys[0]}\"", lines[bridgeLine + 3]);
     }
 
     public static IEnumerable<object[]> TabsRoundTripConfigs() => new[]
@@ -796,7 +798,7 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
         Assert.True(tabsLine >= 0, text);
         Assert.Equal(1, lines.Count(l => l.StartsWith($"\"{NativeKey}\"", StringComparison.Ordinal)));
         Assert.StartsWith($"\"{NativeKey}\": false", lines[tabsLine + 1]);
-        Assert.StartsWith($"\"{UixVanillaUiConfigJson.HotbarIncompatibleModsKey}\"", lines[tabsLine + 2]);
+        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CinematicKeys[0]}\"", lines[tabsLine + 2]);
     }
 
     public static IEnumerable<object[]> NativeRoundTripConfigs() => new[]

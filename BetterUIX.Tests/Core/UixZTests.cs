@@ -25,6 +25,17 @@ public class UixZTests
         Assert.Equal(1000.5f, UixZ.TopHudTooltipInner);
     }
 
+    /// <summary>The cinematic layers (FEAT-0077 / FEAT-0078): fade 90, letterbox 92, title cards 95; the fade under the death screen at 40.</summary>
+    [Fact]
+    public void CinematicValues()
+    {
+        Assert.Equal(90f, UixZ.CinematicFade);
+        Assert.Equal(92f, UixZ.CinematicLetterbox);
+        Assert.Equal(95f, UixZ.TitleCard);
+        Assert.Equal(40f, UixZ.CinematicFadeUnderDialog);
+        Assert.Equal(UixZ.ModalScrim, UixZ.CinematicFadeUnderDialog);
+    }
+
     [Fact]
     public void Bands_AreOrdered()
     {
@@ -34,6 +45,17 @@ public class UixZTests
         Assert.True(UixZ.ErrorToast < UixZ.ScreenTooltip);
         Assert.True(UixZ.ScreenTooltip < UixZ.TopHudTooltip);
         Assert.True(UixZ.TopHudTooltip < UixZ.TopHudTooltipInner);
+    }
+
+    /// <summary>Title cards above the letterbox above the fade, all inside the HUD overlay band; the death-screen fade below its card (z 50).</summary>
+    [Fact]
+    public void CinematicLayers_AreOrdered()
+    {
+        Assert.True(UixZ.Discovery < UixZ.CinematicFade);
+        Assert.True(UixZ.CinematicFade < UixZ.CinematicLetterbox);
+        Assert.True(UixZ.CinematicLetterbox < UixZ.TitleCard);
+        Assert.True(UixZ.TitleCard < UixZ.ErrorToast);
+        Assert.True(UixZ.CinematicFadeUnderDialog < UixZ.Base);
     }
 
     [Theory]

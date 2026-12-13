@@ -41,10 +41,17 @@ internal static class VanillaUiConfig
                 logger.Warning("[BetterUIX] {0}: {1}", path, warning);
             }
             if (result.NeedsRewrite || result.MissingRestyleKeys || result.MissingHudKeys || result.MissingModApiKeys
-                || result.MissingModWorkaroundKeys || result.MissingMainMenuBackgroundKeys || result.MissingCompatKeys || result.MissingFontKeys)
+                || result.MissingModWorkaroundKeys || result.MissingMainMenuBackgroundKeys || result.MissingCompatKeys || result.MissingFontKeys
+                || result.MissingCinematicKeys)
             {
                 Write(path, result.Config);
                 logger.Notification("[BetterUIX] Added missing settings to {0}", path);
+            }
+            else if (result.HasRetiredKeys)
+            {
+                // A retired setting (no longer read) is dropped by rewriting the file.
+                Write(path, result.Config);
+                logger.Notification("[BetterUIX] Removed retired settings from {0}", path);
             }
             UixVanillaUiConfig c = result.Config;
             logger.Notification("[BetterUIX] Vanilla UI replacement: containers={0}, hotbar={1}, waypoints={2}, world map={3}, title bar switch={4}, "
@@ -86,6 +93,10 @@ internal static class VanillaUiConfig
             logger.Notification("[BetterUIX] Other-mod compat switches (each only while that mod is loaded): Gourmand summary alignment={0}, "
                 + "HydrateOrDiedrate stats bridge={1}, settings Mod settings page={2}, settings native BetterMods tabs={3}", c.FixGourmandSummaryAlignment,
                 c.BridgeHydrateOrDiedrateStats, c.SettingsModTabsPage, c.SettingsNativeModTabs);
+            logger.Notification("[BetterUIX] Cinematic mode: HUD fade={0}, chat fade={1}, title cards={5}, welcome text={6}, "
+                + "fade transitions={7}, letterbox={8}, idle={2} s, critical health={3}, satiety={4}",
+                c.CinematicHudFade, c.CinematicChatFade, c.CinematicHudIdleSeconds, c.CinematicHudHealthCritical, c.CinematicHudSatietyCritical,
+                c.CinematicTitleCards, c.CinematicWelcomeText, c.CinematicFadeTransitions, c.CinematicLetterbox);
             return c;
         }
         catch (Exception ex)

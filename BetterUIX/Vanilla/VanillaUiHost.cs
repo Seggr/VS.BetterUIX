@@ -392,6 +392,45 @@ internal sealed class VanillaUiHost : IDisposable
                 hudHotbar is null ? null : AccessTools.DeclaredMethod(hudHotbar, nameof(HudElement.OnRenderGUI), new[] { typeof(float) }));
         }
 
+        if (config.CinematicHudFade)
+        {
+            // Cinematic mode, contextual HUD fade: the vitals and hotbar HUDs fade out when idle and the hotbar slides down with the vitals
+            // following (prefix + finalizer on their OnRenderGUI and on HudHotbar.renderGear; the hotbar's translate sits in
+            // HotbarPatch.RenderComposers; no replacing prefix), a per-frame ticker samples the triggers, peek hotkey betteruix-cinematic-peek.
+            UixCinematicHudSettings cinematic = config.CinematicHudSettings();
+            host.TryPatchMany(CinematicHudFadePatch.Name, (h, log) => CinematicHudFadePatch.Apply(h, log, api, cinematic));
+        }
+
+        if (config.CinematicChatFade)
+        {
+            // Cinematic mode, chat fade: the unfocused chat fades out into vanilla's timeout close instead of a hard cut (transpiler on the one
+            // Color.W store + prefix + finalizer on HudDialogChat.OnRenderGUI, postfix on OnGuiOpened; no replacing prefix).
+            UixCinematicHudSettings chatFade = config.CinematicHudSettings();
+            host.TryPatchMany(CinematicChatFadePatch.Name, (h, log) => CinematicChatFadePatch.Apply(h, log, api, chatFade));
+        }
+
+        if (config.CinematicTitleCards)
+        {
+            // Cinematic mode, title cards (FEAT-0078): the welcome and the temporal storm messages as large fading title text (observing
+            // prefix on ClientEventManager.TriggerNewServerChatLine only; every line still reaches the chat unchanged; the overlay is a
+            // focus-less HUD dialog).
+            bool welcomeText = config.CinematicWelcomeText;
+            host.TryPatchMany(CinematicTitleCardPatch.Name, (h, log) => CinematicTitleCardPatch.Apply(h, log, api, welcomeText));
+        }
+
+        if (config.CinematicFadeTransitions || config.CinematicLetterbox || config.CinematicTitleCards)
+        {
+            // Cinematic mode, transitions and letterbox (FEAT-0077): fade from black on world entry, to black on death (drawn below the death
+            // screen), from black on respawn; letterbox bars while sleeping, on the death screen and during the welcome card; the world-entry
+            // intro the HUD and chat fades stay hidden through (title cards alone still run it). Observing prefix on GuiDialog.OnRenderGUI
+            // (acts for GuiDialogDead only; no replacing prefix); drawn by the shared focus-less overlay HUD.
+            bool fades = config.CinematicFadeTransitions;
+            bool letterbox = config.CinematicLetterbox;
+            bool titleCards = config.CinematicTitleCards;
+            host.TryPatchMany(CinematicTransitionPatch.Name,
+                (h, log) => CinematicTransitionPatch.Apply(h, log, api, fades, letterbox, titleCards));
+        }
+
         // Workarounds for other mods' bugs: each patched only while the offending mod is loaded (ModCompat rules).
         if (config.FixGourmandSummaryAlignment && ModCompat.IsActive(GourmandSummaryAlignmentPatch.GourmandModId))
         {
@@ -539,6 +578,11 @@ internal sealed class VanillaUiHost : IDisposable
         CharacterEnvironmentPatch.Reset();
         UixCharacterWindow.Reset();
         NutritionBarPatch.Reset();
+        CinematicHudFadePatch.Reset();
+        CinematicChatFadePatch.Reset();
+        CinematicTitleCardPatch.Reset();
+        CinematicTransitionPatch.Reset();
+        UixCinematicOverlayHud.ResetShared();
         SettingsWindowPatch.Reset();
         PauseMenuPatch.Reset();
         TextDialogPatch.Reset();

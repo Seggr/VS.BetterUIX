@@ -48,6 +48,14 @@ public sealed class MainMenuApiGuardTests
         ["BetterUIX.Vanilla.LegacyRestyle"] = "restyles opened in-game dialogs",
         ["BetterUIX.Vanilla.LegacyStatbarPatch"] = "in-game HUD patch",
         ["BetterUIX.Vanilla.NutritionBarPatch"] = "in-game HUD patch",
+        ["BetterUIX.Vanilla.CinematicHudFadePatch"] =
+            "in-game HUD patch (applied and reset by VanillaUiHost, which BetterUixModSystem starts in a world only)",
+        ["BetterUIX.Vanilla.CinematicChatFadePatch"] =
+            "in-game HudDialogChat patch (applied and reset by VanillaUiHost, which BetterUixModSystem starts in a world only)",
+        ["BetterUIX.Vanilla.CinematicTitleCardPatch"] =
+            "in-game title card HUD (applied and reset by VanillaUiHost, which BetterUixModSystem starts in a world only; uses the api captured in Apply)",
+        ["BetterUIX.Vanilla.CinematicTransitionPatch"] =
+            "in-game fade / letterbox ticker (registered in Apply and unregistered in Reset, both called only by VanillaUiHost, which BetterUixModSystem starts in a world only)",
         ["BetterUIX.Vanilla.PauseMenuPatch"] =
             "patches only the in-game GuiDialogEscapeMenu (DeclaredMethod on that type); its hooks never run on the main menu",
         ["BetterUIX.Vanilla.VanillaDialogPatchKit"] = "in-game dialog patches",
@@ -71,9 +79,9 @@ public sealed class MainMenuApiGuardTests
     {
         ["BetterUIX.Vanilla.UixSettingsPages::Interface -> Vintagestory.API.Client.ICoreClientAPI.get_World"] =
             "read only when handler.IsIngame (short-circuit guard)",
-        ["BetterUIX.Controls.Rendering.SdfShapeRenderer::Draw -> Vintagestory.API.Client.IRenderAPI.get_CurrentModelviewMatrix"] =
+        ["BetterUIX.Controls.Rendering.SdfShapeRenderer::DrawCore -> Vintagestory.API.Client.IRenderAPI.get_CurrentModelviewMatrix"] =
             "uses runtime.Api: MainMenuUixRuntime.MenuRenderProxy answers it on the menu",
-        ["BetterUIX.Controls.Rendering.SdfShapeRenderer::Draw -> Vintagestory.API.Client.IRenderAPI.get_CurrentProjectionMatrix"] =
+        ["BetterUIX.Controls.Rendering.SdfShapeRenderer::DrawCore -> Vintagestory.API.Client.IRenderAPI.get_CurrentProjectionMatrix"] =
             "uses runtime.Api: MainMenuUixRuntime.MenuRenderProxy answers it on the menu",
         ["BetterUIX.Controls.Rendering.SdfShapeRenderer::LoadShader -> Vintagestory.API.Client.ICoreClientAPI.get_Shader"] =
             "uses runtime.Api: MainMenuUixRuntime.MenuApiProxy answers it on the menu (MenuShaderApi)",

@@ -19,6 +19,28 @@ public static class UixZ
     /// <summary>HUD overlays: the discovery banner rules (<c>HudReplacementPatch</c>).</summary>
     public const float Discovery = 59f;
 
+    /// <summary>
+    /// The cinematic fade layer drawn BELOW the death screen (FEAT-0077, <c>CinematicTransitionPatch</c>): drawn from a prefix on the death
+    /// dialog's own render, before its composers, at the modal scrim depth, so the death screen's backdrop and card (z 50) stay on top and
+    /// clickable.
+    /// </summary>
+    public const float CinematicFadeUnderDialog = ModalScrim;
+
+    /// <summary>
+    /// HUD overlays: the cinematic fade-through-black layer (FEAT-0077, <c>UixCinematicOverlayHud</c>; drawn first, without depth writes, from
+    /// the cinematic overlay HUD dialog at draw order 0.11).
+    /// </summary>
+    public const float CinematicFade = 90f;
+
+    /// <summary>HUD overlays: the cinematic letterbox bars (FEAT-0077), above the fade, below the title cards.</summary>
+    public const float CinematicLetterbox = 92f;
+
+    /// <summary>
+    /// HUD overlays: the cinematic title cards (<c>UixCinematicOverlayHud</c>, above its fade and letterbox; drawn without depth writes from a HUD dialog whose draw order puts
+    /// it after the other HUDs), just under the error toast.
+    /// </summary>
+    public const float TitleCard = 95f;
+
     /// <summary>HUD overlays: the in-game error toast (<c>HudReplacementPatch</c>), the top of the 59-99 band.</summary>
     public const float ErrorToast = 99f;
 

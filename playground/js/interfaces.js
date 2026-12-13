@@ -45,6 +45,12 @@
 //   TUTORIAL_HUD      <- UixTutorialHudLayout            (TODO-0139: tutorial HUD box, inset, step font sizes; numeric consts)
 //   TUTORIAL_HUD_STYLE <- UixTutorialHudStyles           (TODO-0139: tutorial.step / .step.done / tutorial.check defaults)
 //   BOSS_BAR_LABEL    <- UixBossBarLabelStyles           (TODO-0140: boss health bar name label, class bossbar.label)
+//   TITLE_CARD_TIMING <- UixTitleCardTiming              (FEAT-0078: title card fade in / hold / fade out / gap, rise, queue cap)
+//   TITLE_CARD_LAYOUT <- UixTitleCardLayout              (FEAT-0078: block position, wrap width, rule, scrim reach)
+//   TITLE_CARD_STYLE  <- UixTitleCardStyles              (FEAT-0078: numeric consts; TITLE_CARD_CLASSES = UixTitleCardStyles.Classes)
+//   CINEMATIC_TIMING  <- UixCinematicTransitionTiming    (FEAT-0077: fade from / to black, delays, waits, letterbox ease, showcase demo)
+//   LETTERBOX_LAYOUT  <- UixLetterboxLayout              (FEAT-0077: bar height fraction of the frame, keep-clear margin)
+//   CINEMATIC_STYLE   <- UixCinematicStyles              (FEAT-0077: numeric consts; CINEMATIC_CLASSES = UixCinematicStyles.Classes)
 //   SETTINGS_WINDOW   <- UixSettingsWindowLayout         (in-game settings window: columns, rows, control column, Save / Revert bar)
 //   NAV_OVERFLOW      <- UixNavOverflow                  (nav list overflow arrows: class nav.scroll; one entry per click)
 //   SETTINGS_STYLES   <- UixSettingsStyles               (numeric consts: settings.actionbar fill alpha; classes settings.status.*)
@@ -349,6 +355,74 @@ export const BOSS_BAR_LABEL = {
   strokeAlpha: 0.7,
   strokeWidth: 1.5,
 };
+
+// Cinematic title cards (FEAT-0078, CinematicTitleCards): the welcome and temporal storm messages as large fading title text.
+export const TITLE_CARD_TIMING = {
+  defaultFadeInSeconds: 1.2,
+  defaultHoldSeconds: 5,
+  defaultFadeOutSeconds: 2.5,
+  defaultGapSeconds: 0.4,
+  defaultRiseUnits: 10,
+  maxPhaseSeconds: 30,
+  maxRiseUnits: 100,
+  maxQueued: 5,
+};
+
+export const TITLE_CARD_LAYOUT = {
+  centerYFraction: 0.22,
+  maxWidthFraction: 0.7,
+  maxWidthUnits: 960,
+  maxTitleLines: 3,
+  ruleGap: 10,
+  subtitleGap: 8,
+  ruleWidthFactor: 0.6,
+  ruleMinWidth: 80,
+  ruleMaxWidth: 360,
+  ruleThickness: 1,
+  scrimPadding: 48,
+};
+
+export const TITLE_CARD_STYLE = {
+  shadowAlpha: 0.8,
+  shadowOffset: 2,
+  ruleAlpha: 0.7,
+  scrimAlpha: 0.55,
+  subtitleAlpha: 0.85,
+  titleSizeFactor: 1.6,
+};
+
+/** UixTitleCardStyles.Classes (registration order); the demo elements carry them as data-uix-style. */
+export const TITLE_CARD_CLASSES = ['titlecard.title', 'titlecard.title.storm', 'titlecard.subtitle', 'titlecard.rule', 'titlecard.scrim'];
+
+// Cinematic transitions and letterbox (FEAT-0077, CinematicFadeTransitions / CinematicLetterbox): fade through black on world entry,
+// death and respawn; letterbox bars while sleeping, on the death screen and during the welcome card.
+export const CINEMATIC_TIMING = {
+  defaultWorldEntryFadeSeconds: 1.5,
+  defaultWorldEntryDelaySeconds: 0.25,
+  defaultMaxWorldWaitSeconds: 5,
+  defaultDeathFadeSeconds: 1.2,
+  defaultRespawnFadeSeconds: 1.2,
+  defaultRespawnDelaySeconds: 0.25,
+  defaultLetterboxInSeconds: 0.8,
+  defaultLetterboxOutSeconds: 0.8,
+  defaultShowcaseHoldSeconds: 0.6,
+  defaultShowcaseLetterboxSeconds: 4,
+  maxStepSeconds: 0.1,
+  maxSeconds: 30,
+};
+
+export const LETTERBOX_LAYOUT = {
+  heightFraction: 0.1,
+  keepClearMarginUnits: 8,
+};
+
+export const CINEMATIC_STYLE = {
+  fadeAlpha: 1,
+  letterboxAlpha: 1,
+};
+
+/** UixCinematicStyles.Classes (registration order); the demo elements carry them as data-uix-style. */
+export const CINEMATIC_CLASSES = ['cinematic.fade', 'cinematic.letterbox'];
 
 export const RESIZE_GRIP = {
   dotSize: 2,
@@ -1386,6 +1460,160 @@ export function bossBarLabelPaint(theme, s = 1) {
     strokeWidth: stroke.a > 0 ? line(BOSS_BAR_LABEL.strokeWidth, safeScale(s)) : 0,
   };
 }
+
+// ---------- cinematic title cards (UixTitleCardRules / UixTitleCardQueue / UixTitleCardLayout / UixTitleCardStyles) ----------
+
+/** UixHudFadeRules.Ease: smoothstep 3p^2 - 2p^3 (NaN = 0). */
+const smoothstep = (p) => {
+  const v = Number.isNaN(p) ? 0 : clamp(p, 0, 1);
+  return v * v * (3 - 2 * v);
+};
+
+/** UixTitleCardRules.Alpha: smoothstep in during 'fadeIn', 1 in 'hold', smoothstep down in 'fadeOut', 0 otherwise. */
+export function titleCardAlpha(phase, progress) {
+  const p = Number.isNaN(progress) ? 0 : clamp(progress, 0, 1);
+  if (phase === 'fadeIn') return smoothstep(p);
+  if (phase === 'hold') return 1;
+  if (phase === 'fadeOut') return smoothstep(1 - p);
+  return 0;
+}
+
+/** UixTitleCardRules.Rise: (1 - p)^3 * distance during 'fadeIn' (ease-out into place), else 0. */
+export function titleCardRise(phase, progress, distance) {
+  if (phase !== 'fadeIn' || !Number.isFinite(distance) || distance <= 0) return 0;
+  const rest = 1 - (Number.isNaN(progress) ? 0 : clamp(progress, 0, 1));
+  return rest * rest * rest * distance;
+}
+
+/**
+ * One card's timeline at t seconds since it started (UixTitleCardQueue for a single card, then the gap): { phase, alpha, rise }.
+ * motion = false snaps the fades and drops the rise (UixTitleCardTiming.WithMotion(false)); the hold and the gap stay.
+ */
+export function titleCardTimeline(t, motion = true) {
+  const T = TITLE_CARD_TIMING;
+  const fadeIn = motion ? T.defaultFadeInSeconds : 0;
+  const fadeOut = motion ? T.defaultFadeOutSeconds : 0;
+  const rise = motion ? T.defaultRiseUnits : 0;
+  const phases = [['fadeIn', fadeIn], ['hold', T.defaultHoldSeconds], ['fadeOut', fadeOut], ['gap', T.defaultGapSeconds]];
+  let rest = Math.max(0, fin(t));
+  for (const [phase, duration] of phases) {
+    if (duration > 0 && rest < duration) {
+      const p = rest / duration;
+      return { phase, alpha: titleCardAlpha(phase, p), rise: titleCardRise(phase, p, rise) };
+    }
+    rest -= duration;
+  }
+  return { phase: 'idle', alpha: 0, rise: 0 };
+}
+
+/** Seconds one card takes including the gap (the demo's loop period). */
+export const titleCardCycleSeconds = () => TITLE_CARD_TIMING.defaultFadeInSeconds + TITLE_CARD_TIMING.defaultHoldSeconds
+  + TITLE_CARD_TIMING.defaultFadeOutSeconds + TITLE_CARD_TIMING.defaultGapSeconds;
+
+/**
+ * UixTitleCardStyles.Paint (class defaults, scale s): hex colours { title, subtitle, shadow, rule, scrim }, the shadow offset (whole px),
+ * the title size (theme 2xl x titleSizeFactor) and the subtitle size key ('lg').
+ */
+export function titleCardPaint(theme, s = 1) {
+  const S = TITLE_CARD_STYLE;
+  const shadow = C.multiplyAlpha(tok(theme, 'shadow'), S.shadowAlpha);
+  const xxl = Number.parseFloat(theme.typography?.sizes?.['2xl'] ?? theme.typography?.sizes?.xxl) || 30;
+  return {
+    title: C.toHex(tok(theme, 'text')),
+    subtitle: C.toHex(C.multiplyAlpha(tok(theme, 'text'), S.subtitleAlpha)),
+    shadow: C.toHex(shadow),
+    shadowOffset: shadow.a > 0 ? Math.max(1, roundHalfUp(S.shadowOffset * safeScale(s))) : 0,
+    rule: C.toHex(C.multiplyAlpha(tok(theme, 'text-muted'), S.ruleAlpha)),
+    scrim: C.toHex(C.multiplyAlpha(tok(theme, 'shadow'), S.scrimAlpha)),
+    titleSize: xxl * S.titleSizeFactor,
+  };
+}
+
+/** UixTitleCardLayout.MaxTextWidthPx. */
+export const titleCardMaxTextWidth = (frameWidth, s = 1) => Math.max(1, Math.floor(Math.min(Math.max(0, fin(frameWidth)) * TITLE_CARD_LAYOUT.maxWidthFraction,
+  TITLE_CARD_LAYOUT.maxWidthUnits * safeScale(s))));
+
+/**
+ * UixTitleCardLayout.Compute: { centerX, titleTop, ruleLeft, ruleRight, subtitleTop, scrimTop, scrimBottom } in px for a frame fw x fh,
+ * the widest title line / summed title height / subtitle height (px), scale s and the remaining rise (unscaled).
+ */
+export function titleCardGeometry(fw, fh, titleWidth, titleHeight, subtitleHeight, s = 1, rise = 0) {
+  const L = TITLE_CARD_LAYOUT;
+  const sc = safeScale(s);
+  const pos = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
+  const [w, h, tw, th, sh] = [pos(fw), pos(fh), pos(titleWidth), pos(titleHeight), pos(subtitleHeight)];
+  const ruleHeight = line(L.ruleThickness, sc);
+  const ruleGap = roundHalfUp(L.ruleGap * sc);
+  const subtitleGap = sh > 0 ? roundHalfUp(L.subtitleGap * sc) : 0;
+  const blockHeight = th + ruleGap + ruleHeight + subtitleGap + sh;
+  const blockTop = roundHalfUp(h * L.centerYFraction - blockHeight / 2);
+  const shift = Number.isFinite(rise) && rise > 0 ? roundHalfUp(rise * sc) : 0;
+  const centerX = roundHalfUp(w / 2);
+  const titleTop = blockTop + shift;
+  const ruleTop = titleTop + th + ruleGap;
+  const half = roundHalfUp(clamp(tw * L.ruleWidthFactor, L.ruleMinWidth * sc, L.ruleMaxWidth * sc) / 2);
+  const pad = roundHalfUp(L.scrimPadding * sc);
+  const upperHeight = roundHalfUp((blockHeight + 2 * pad) / 2);
+  return {
+    centerX,
+    titleTop,
+    ruleLeft: rect(centerX - half, ruleTop, half, ruleHeight),
+    ruleRight: rect(centerX, ruleTop, half, ruleHeight),
+    subtitleTop: ruleTop + ruleHeight + subtitleGap,
+    scrimTop: rect(0, blockTop - pad, w, upperHeight),
+    scrimBottom: rect(0, blockTop - pad + upperHeight, w, blockHeight + 2 * pad - upperHeight),
+  };
+}
+
+// ---------- cinematic transitions (UixCinematicFade / UixLetterbox / UixLetterboxLayout / UixCinematicStyles) ----------
+
+/** UixLetterboxLayout.BarHeight: round(frameHeight x heightFraction x eased amount), whole px (frame-relative, not GUI-scaled). */
+export function letterboxBarHeight(frameHeight, amount) {
+  const h = Number.isFinite(frameHeight) && frameHeight > 0 ? frameHeight : 0;
+  const a = Number.isNaN(amount) ? 0 : clamp(amount, 0, 1);
+  return roundHalfUp(h * LETTERBOX_LAYOUT.heightFraction * a);
+}
+
+/**
+ * The showcase demo timeline at t seconds since a trigger (UixCinematicDirector.ShowcaseFade + ShowcaseLetterbox fired together):
+ * { fade, bars } = the fade layer alpha (fade to black over the death duration, hold, fade from black over the respawn duration;
+ * UixCinematicFade, smoothstep) and the eased letterbox amount (in over letterboxIn while the showcase moment lasts, then out).
+ * motion = false snaps every fade and the bars (UixCinematicTransitionTiming.WithMotion(false)); the hold and the moment length stay.
+ */
+export function cinematicDemoTimeline(t, motion = true) {
+  const T = CINEMATIC_TIMING;
+  const out = motion ? T.defaultDeathFadeSeconds : 0;
+  const back = motion ? T.defaultRespawnFadeSeconds : 0;
+  const barsIn = motion ? T.defaultLetterboxInSeconds : 0;
+  const barsOut = motion ? T.defaultLetterboxOutSeconds : 0;
+  const s = Math.max(0, fin(t));
+  let fade = 0;
+  if (s < out) fade = s / out;
+  else if (s < out + T.defaultShowcaseHoldSeconds) fade = 1;
+  else if (back > 0 && s < out + T.defaultShowcaseHoldSeconds + back) fade = 1 - (s - out - T.defaultShowcaseHoldSeconds) / back;
+  const hold = T.defaultShowcaseLetterboxSeconds;
+  let bars;
+  if (s < hold) bars = barsIn > 0 ? Math.min(1, s / barsIn) : 1;
+  else {
+    const reached = barsIn > 0 ? Math.min(1, hold / barsIn) : 1;
+    bars = barsOut > 0 ? Math.max(0, reached - (s - hold) / barsOut) : 0;
+  }
+  return { fade: smoothstep(fade), bars: smoothstep(bars) };
+}
+
+/** Seconds the demo loop takes (the longer of the fade-through and the letterbox moment plus its ease out, then a short rest). */
+export const cinematicDemoCycleSeconds = () => Math.max(
+  CINEMATIC_TIMING.defaultDeathFadeSeconds + CINEMATIC_TIMING.defaultShowcaseHoldSeconds + CINEMATIC_TIMING.defaultRespawnFadeSeconds,
+  CINEMATIC_TIMING.defaultShowcaseLetterboxSeconds + CINEMATIC_TIMING.defaultLetterboxOutSeconds) + 1;
+
+/** UixCinematicStyles (class defaults): hex colours { fade, letterbox } = theme shadow x fadeAlpha / letterboxAlpha. */
+export function cinematicPaint(theme) {
+  return {
+    fade: C.toHex(C.multiplyAlpha(tok(theme, 'shadow'), CINEMATIC_STYLE.fadeAlpha)),
+    letterbox: C.toHex(C.multiplyAlpha(tok(theme, 'shadow'), CINEMATIC_STYLE.letterboxAlpha)),
+  };
+}
+
 
 // ---------- core windows (UixInventoryDialogLayout / UixCharacterDialogLayout / UixDeathScreenLayout) ----------
 
