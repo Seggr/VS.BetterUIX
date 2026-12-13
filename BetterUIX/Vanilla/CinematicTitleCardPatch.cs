@@ -14,7 +14,7 @@ namespace BetterUIX.Vanilla;
 
 /// <summary>
 /// Cinematic mode, title cards (FEAT-0078, <see cref="UixVanillaUiConfig.CinematicTitleCards"/>): the join welcome and the temporal storm
-/// messages show as large fading title text (<see cref="UixTitleCardHud"/>). How they reach the client in VS 1.22.7:
+/// messages show as large fading title text (the title card layer of the shared <see cref="UixCinematicOverlayHud"/>). How they reach the client in VS 1.22.7:
 /// <list type="bullet">
 /// <item>Welcome: <c>ServerMain.HandleClientLoaded</c> sends <c>ServerConfig.WelcomeMessage</c> (default <c>survive-and-star-trek</c>,
 /// "Welcome {0}, may you survive well and prosper", <c>{playername}</c> -> the name) to the joining player as one chat line
@@ -49,14 +49,14 @@ internal static class CinematicTitleCardPatch
 
     private static ICoreClientAPI? capi;
     private static ILogger? logger;
-    private static UixTitleCardHud? hud;
+    private static UixCinematicOverlayHud? hud;
     private static SystemTemporalStability? stability;
     private static bool replaceWelcome;
     private static long tickListenerId;
     private static bool failed;
 
     /// <summary>
-    /// Patches the chat line dispatch (observing only), creates the overlay and starts the tick listener. <paramref name="replaceDefaultWelcome"/> = <see cref="UixVanillaUiConfig.CinematicWelcomeText"/>. Returns the patched
+    /// Patches the chat line dispatch (observing only), turns on the shared overlay's title card layer and starts the tick listener. <paramref name="replaceDefaultWelcome"/> = <see cref="UixVanillaUiConfig.CinematicWelcomeText"/>. Returns the patched
     /// methods, or null (logged, nothing patched) when the dispatch method is missing.
     /// </summary>
     public static IReadOnlyList<MethodBase>? Apply(Harmony harmony, ILogger log, ICoreClientAPI api, bool replaceDefaultWelcome)
@@ -84,7 +84,8 @@ internal static class CinematicTitleCardPatch
         failed = false;
         Welcome.Reset();
         Storm.Reset();
-        hud = new UixTitleCardHud(api, UixTitleCardTiming.Default);
+        hud = UixCinematicOverlayHud.Shared(api);
+        hud.EnableTitleCards(UixTitleCardTiming.Default);
         tickListenerId = api.Event.RegisterGameTickListener(OnTick, TickIntervalMs);
         return patched;
     }
@@ -96,7 +97,13 @@ internal static class CinematicTitleCardPatch
     public static bool Show(UixTitleCard card) => !failed && hud is { } overlay && overlay.Enqueue(card);
 
     /// <summary>Whether the title cards run this session.</summary>
-    public static bool IsActive => !failed && hud is not null;
+    public static bool IsActive => !failed && hud is { TitleCardsActive: true };
+
+    /// <summary>
+    /// Whether the join welcome line is still expected (title cards running, the welcome watch not done yet): the world-entry intro waits
+    /// for it (<see cref="UixCinematicSignals.WelcomeExpected"/>, capped by <see cref="UixCinematicDirector.IntroWelcomeWaitSeconds"/>).
+    /// </summary>
+    public static bool AwaitsWelcome => IsActive && Welcome.State != UixWelcomeWatchState.Done;
 
     /// <summary>
     /// Observes every server chat line before any handler: the welcome and storm lines queue their card. Never skips the original; the line
@@ -185,7 +192,10 @@ internal static class CinematicTitleCardPatch
         (logger ?? capi?.Logger)?.Error("[BetterUIX] The cinematic title cards failed and are off for this session (chat only): {0}", ex);
     }
 
-    /// <summary>Stops the tick listener, closes and disposes the overlay and forgets the session state (host disposal).</summary>
+    /// <summary>
+    /// Stops the tick listener and forgets the session state (host disposal). The shared overlay is closed and disposed by
+    /// <see cref="UixCinematicOverlayHud.ResetShared"/> after every cinematic patch reset.
+    /// </summary>
     public static void Reset()
     {
         if (capi is not null && tickListenerId != 0)
@@ -200,18 +210,6 @@ internal static class CinematicTitleCardPatch
             }
         }
         tickListenerId = 0;
-        if (hud is not null)
-        {
-            try
-            {
-                hud.TryClose();
-                hud.Dispose();
-            }
-            catch (Exception)
-            {
-                // The GUI may already be torn down with the session.
-            }
-        }
         hud = null;
         stability = null;
         capi = null;

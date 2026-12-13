@@ -259,6 +259,47 @@ public sealed class UixTitleCardQueue
     public UixTitleCardFrame Frame => new(Current, Phase, Alpha, Rise);
 
     /// <summary>
+    /// Whether a card of <paramref name="kind"/> is on screen and not yet fading out (<see cref="UixTitleCardPhase.FadeIn"/> or
+    /// <see cref="UixTitleCardPhase.Hold"/>) or waiting in the queue (FEAT-0077: the welcome letterbox follows this, so the bars ease out as
+    /// the card starts to fade out).
+    /// </summary>
+    public bool ShowsOrAwaits(UixTitleCardKind kind)
+    {
+        if (Current is { } card && card.Kind == kind && (Phase == UixTitleCardPhase.FadeIn || Phase == UixTitleCardPhase.Hold))
+        {
+            return true;
+        }
+        foreach (UixTitleCard waiting in pending)
+        {
+            if (waiting.Kind == kind)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Whether a card of <paramref name="kind"/> has not finished: on screen in any phase (fading in, held or fading out) or waiting in the
+    /// queue (FEAT-0077: the world-entry intro lasts until the welcome card has finished, <see cref="UixCinematicSignals.WelcomeInProgress"/>).
+    /// </summary>
+    public bool Contains(UixTitleCardKind kind)
+    {
+        if (Current is { } card && card.Kind == kind)
+        {
+            return true;
+        }
+        foreach (UixTitleCard waiting in pending)
+        {
+            if (waiting.Kind == kind)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>
     /// Queues <paramref name="card"/>. Returns false (dropped) for a null card or a blank title, a card with the same text as the one on
     /// screen (<see cref="UixTitleCard.SameText"/>, any phase but the gap) or one already waiting, or when
     /// <see cref="UixTitleCardTiming.MaxQueued"/> cards already wait. It starts on the next <see cref="Advance"/> when idle.

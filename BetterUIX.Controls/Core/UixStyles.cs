@@ -91,7 +91,8 @@ public sealed class UixVariant
 /// <c>loading.message</c>, <c>loading.title</c>, <c>loading.reason</c>, <c>loading.backdrop</c>); the in-game pause menu (<see cref="UixPauseMenuStyles"/>:
 /// <c>pause.scrim</c>, <c>pause.panel</c>, <c>pause.heading</c>, <c>pause.status</c>, <c>pause.status.ok</c>, <c>pause.status.warn</c>,
 /// <c>pause.body</c>); the cinematic title cards (<see cref="UixTitleCardStyles"/>: <c>titlecard.title</c>, <c>titlecard.title.storm</c>,
-/// <c>titlecard.subtitle</c>, <c>titlecard.rule</c>, <c>titlecard.scrim</c>).
+/// <c>titlecard.subtitle</c>, <c>titlecard.rule</c>, <c>titlecard.scrim</c>); the cinematic transitions (<see cref="UixCinematicStyles"/>:
+/// <c>cinematic.fade</c>, <c>cinematic.letterbox</c>).
 /// Registering an existing name replaces it (restyles every element using that class).
 /// </summary>
 public static class UixStyleRegistry
@@ -376,5 +377,6 @@ public static class UixStyleRegistry
         UixBossBarLabelStyles.RegisterBuiltIns();
         UixHudToolModeStyles.RegisterBuiltIns();
         UixTitleCardStyles.RegisterBuiltIns();
+        UixCinematicStyles.RegisterBuiltIns();
     }
 }

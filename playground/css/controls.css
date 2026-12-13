@@ -4046,6 +4046,39 @@ body.is-picking .uix-iface-grip { pointer-events: auto; }
   font-size: var(--uix-text-lg);
 }
 
+/* CinematicFadeTransitions / CinematicLetterbox (FEAT-0077): a bright mock scene under the fade layer (cinematic.fade, full frame) and
+ * the two letterbox bars (cinematic.letterbox, frame-relative height set by the HUD loop). Never take input in game; here a click replays.
+ * Stacked like the in-game overlay: the fade first, the bars above it (title cards, in game, above both). */
+.uix-iface-hud-cinematic {
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.uix-iface-hud-cinematic__scene {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--uix-color-text) 70%, var(--uix-color-primary)) 0%,
+      color-mix(in srgb, var(--uix-color-text) 55%, var(--uix-color-success)) 58%,
+      color-mix(in srgb, var(--uix-color-success) 70%, var(--uix-color-background)) 100%);
+}
+
+.uix-iface-hud-cinematic__bar,
+.uix-iface-hud-cinematic__fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: block;
+  pointer-events: none;
+}
+
+.uix-iface-hud-cinematic__bar.is-top { top: 0; }
+
+.uix-iface-hud-cinematic__bar.is-bottom { bottom: 0; }
+
+.uix-iface-hud-cinematic__fade { inset: 0; }
+
 /* RestyleBossBarLabel (bossbar.label): theme medium face at the Sm size; the outline (-webkit-text-stroke, set inline from
  * bossBarLabelPaint) is painted under the fill like Cairo's stroke-then-fill. Vanilla's 200 wide box wraps long names. */
 .uix-iface-hud-boss__name {

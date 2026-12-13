@@ -856,6 +856,30 @@ function hudTitleCard(theme) {
     + '</div></div></div>';
 }
 
+/** Cinematic overlay demo frame (unscaled px, 16:9 like the title card demo). */
+const HUD_CINEMATIC = { w: 720, h: 405 };
+
+/**
+ * CinematicFadeTransitions / CinematicLetterbox (FEAT-0077): the showcase "Trigger fade" + "Trigger letterbox" pair over a bright mock
+ * scene. Fade layer (cinematic.fade, full frame, alpha from the fade timeline) and two letterbox bars (cinematic.letterbox, each
+ * LETTERBOX_LAYOUT.heightFraction of the FRAME height x the eased amount, so they do not scale with the GUI). The timeline
+ * (I.cinematicDemoTimeline: fade to black, hold, fade back; bars in for the showcase moment, then out) runs in the HUD loop
+ * (data-cinematic); click to replay. Motion off snaps the fade and the bars, the hold and the moment stay. In game title cards draw
+ * above the bars and the bars above the fade; on the death screen the fade lies under the dialog and the bars stop short of its card.
+ */
+function hudCinematic(theme) {
+  const H = HUD_CINEMATIC;
+  const p = I.cinematicPaint(theme);
+  const [fadeClass, barClass] = I.CINEMATIC_CLASSES;
+  return `<div class="uix-iface-hud-lane uix-iface-hud-cinematic" data-cinematic style="width:${H.w}px;height:${H.h}px">`
+    + `<i class="uix-iface-hud-cinematic__scene"></i>`
+    + `<i class="uix-iface-hud-cinematic__fade" data-uix-style="${fadeClass}" style="opacity:0;background:${p.fade}"></i>`
+    + `<i class="uix-iface-hud-cinematic__bar is-top" data-uix-style="${barClass}" style="height:0;background:${p.letterbox}"></i>`
+    + `<i class="uix-iface-hud-cinematic__bar is-bottom" data-uix-style="${barClass}" style="height:0;background:${p.letterbox}"></i>`
+    + '</div>';
+}
+
+
 function hudElements(theme) {
   const bars = HUD_BARS.map(([caption, tone, value, max, interval, opts]) => item(caption, hudStatbar(theme, caption, tone, value, max, interval, opts))).join('');
   const panel = (w, h, kind) => `<div class="uix-iface-hud-host" style="width:${w}px;height:${h}px"><div class="uix-iface-hud-panel" style="left:0;top:0;width:${w}px;height:${h}px;background:${I.hudPanelFill(theme, kind)};border-color:${I.hudPanelBorder(theme)}"></div></div>`;
@@ -871,6 +895,7 @@ function hudElements(theme) {
     + item('In-game error (ReplaceIngameError; click to replay)', hudErrorLane(theme))
     + item('Discovery banner (ReplaceIngameDiscovery)', hudDiscovery(theme))
     + item('Title card (CinematicTitleCards; click to replay)', hudTitleCard(theme))
+    + item('Fade through black + letterbox (CinematicFadeTransitions / CinematicLetterbox; click to replay)', hudCinematic(theme))
     + '</div>';
 }
 
@@ -2775,6 +2800,16 @@ export default {
       titleCardStart = performance.now();
       report('Title card replayed');
     });
+    // Cinematic overlay (CinematicFadeTransitions / CinematicLetterbox): the showcase demo timeline (I.cinematicDemoTimeline), looping,
+    // restarted on click; the bars are LETTERBOX_LAYOUT.heightFraction of the demo frame height (frame-relative); motion off snaps.
+    const cinematic = root.querySelector('[data-cinematic]');
+    const cinematicFade = cinematic?.querySelector('.uix-iface-hud-cinematic__fade');
+    const cinematicBars = cinematic ? [...cinematic.querySelectorAll('.uix-iface-hud-cinematic__bar')] : [];
+    let cinematicStart = performance.now();
+    cinematic?.addEventListener('click', () => {
+      cinematicStart = performance.now();
+      report('Fade and letterbox replayed');
+    });
     let lastArm = performance.now();
     let lastFrame = performance.now();
     const hudTick = (now) => {
@@ -2795,6 +2830,13 @@ export default {
         // Replays every 6 s so the fade is visible without clicking.
         if (now - errorStart > I.INGAME_ERROR.visibleMs + 1000) errorStart = now;
         toast.style.opacity = I.ingameErrorAlpha(now - errorStart).toFixed(3);
+      }
+      if (cinematicFade) {
+        const t = ((now - cinematicStart) / 1000) % I.cinematicDemoCycleSeconds();
+        const f = I.cinematicDemoTimeline(t, document.body.dataset.motion !== 'off');
+        cinematicFade.style.opacity = f.fade.toFixed(3);
+        const bar = I.letterboxBarHeight(HUD_CINEMATIC.h, f.bars);
+        cinematicBars.forEach((el) => { el.style.height = `${bar}px`; });
       }
       if (titleCardBody && titleCardRise) {
         const t = ((now - titleCardStart) / 1000) % I.titleCardCycleSeconds();

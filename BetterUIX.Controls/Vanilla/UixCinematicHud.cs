@@ -28,7 +28,11 @@ public enum UixHudFadeTrigger
 {
     None = 0,
 
-    /// <summary>The first observation after construction or <see cref="UixCinematicHudFade.Reset"/>: both tracks wake (world join).</summary>
+    /// <summary>
+    /// The first observation after construction or <see cref="UixCinematicHudFade.Reset"/> (world join): it takes the change references and
+    /// wakes both tracks, except with <see cref="UixCinematicHudFade.StartHidden"/> (the mod's setting), where the HUD stays hidden until a
+    /// real trigger.
+    /// </summary>
     FirstObservation = 1 << 0,
 
     /// <summary>Health fraction moved more than <see cref="UixCinematicHudSettings.HealthEpsilonFraction"/> (damage or heal). Wakes Vitals.</summary>
@@ -382,7 +386,13 @@ public sealed class UixHudFadeTrack
     public bool IsShown => Progress >= 1f;
 
     /// <summary>Whether the track is heading to (or staying) visible: held, or idle for less than <paramref name="idleDelaySeconds"/>.</summary>
-    public bool WantsVisible(float idleDelaySeconds) => IsHeld || IdleSeconds < idleDelaySeconds;
+    public bool WantsVisible(float idleDelaySeconds) => WantsVisible(idleDelaySeconds, forceHidden: false);
+
+    /// <summary>
+    /// Whether the track is heading to (or staying) visible: held (the holds always win), or, unless <paramref name="forceHidden"/>, idle for
+    /// less than <paramref name="idleDelaySeconds"/>.
+    /// </summary>
+    public bool WantsVisible(float idleDelaySeconds, bool forceHidden) => IsHeld || (!forceHidden && IdleSeconds < idleDelaySeconds);
 
     /// <summary>Resets the idle timer (a trigger fired); a hidden track starts fading in on the next <see cref="Advance"/>.</summary>
     public void Wake() => IdleSeconds = 0f;
@@ -394,12 +404,18 @@ public sealed class UixHudFadeTrack
     /// Advances by <paramref name="deltaSeconds"/>: the idle timer runs unless held (held = kept at 0), then the progress steps toward
     /// shown (held or idle below the delay) or hidden with the settings' fade durations.
     /// </summary>
-    public void Advance(float deltaSeconds, UixCinematicHudSettings settings)
+    public void Advance(float deltaSeconds, UixCinematicHudSettings settings) => Advance(deltaSeconds, settings, forceHidden: false);
+
+    /// <summary>
+    /// <see cref="Advance(float, UixCinematicHudSettings)"/> with a force-hide input (the letterbox is up): while
+    /// <paramref name="forceHidden"/> the track fades out even inside its idle delay, unless a hold keeps it (the holds always win).
+    /// </summary>
+    public void Advance(float deltaSeconds, UixCinematicHudSettings settings, bool forceHidden)
     {
         ArgumentNullException.ThrowIfNull(settings);
         float dt = float.IsFinite(deltaSeconds) && deltaSeconds > 0f ? deltaSeconds : 0f;
         IdleSeconds = IsHeld ? 0f : Math.Min(MaxIdleSeconds, IdleSeconds + dt);
-        bool show = WantsVisible(settings.IdleDelaySeconds);
+        bool show = WantsVisible(settings.IdleDelaySeconds, forceHidden);
         Progress = UixHudFadeRules.Step(Progress, show, dt, settings.FadeInSeconds, settings.FadeOutSeconds);
     }
 
@@ -418,6 +434,22 @@ public sealed class UixHudFadeTrack
 
     /// <summary>Jumps to fully hidden; the next <see cref="Step"/> / <see cref="Advance"/> toward shown fades in from there.</summary>
     public void HideNow() => Progress = 0f;
+
+    /// <summary>
+    /// Jumps to fully hidden AND idle (<see cref="IdleSeconds"/> = <see cref="MaxIdleSeconds"/>), so the track stays hidden until a
+    /// <see cref="Wake"/> or a hold (the start state of <see cref="UixCinematicHudFade.StartHidden"/>). Holds are unchanged.
+    /// </summary>
+    public void Dismiss()
+    {
+        Progress = 0f;
+        ExpireIdle();
+    }
+
+    /// <summary>
+    /// Pins <see cref="IdleSeconds"/> at <see cref="MaxIdleSeconds"/> (past any idle delay) without touching the progress: the track no
+    /// longer wants to be visible on its own and fades out normally; only a <see cref="Wake"/> or a hold brings it back.
+    /// </summary>
+    public void ExpireIdle() => IdleSeconds = MaxIdleSeconds;
 
     /// <summary>Back to the start state: fully shown, idle 0, no holds.</summary>
     public void Reset()
@@ -442,14 +474,25 @@ public sealed class UixHudFadeTrack
 /// always shows the stability.</item>
 /// <item>The wake is one-way (<see cref="WakeHotbar"/>): whenever the hotbar wakes, the vitals wake with it (their idle timers restart
 /// together, so they fade out together), but a vitals-only wake (damage, satiety, oxygen) never brings the hotbar back.</item>
-/// <item>Both are held while a dialog is open, the peek key is held or the cursor is free; both wake on the first observation and on
-/// <see cref="WakeAll"/>.</item>
+/// <item>Both are held while a dialog is open, the peek key is held or the cursor is free; both wake on <see cref="WakeAll"/> and, unless
+/// <see cref="StartHidden"/>, on the first observation.</item>
+/// <item>World entry (<see cref="StartHidden"/>, the mod's setting): both start fully hidden and idle and the first observation only takes
+/// the change references, so the HUD first appears on a real trigger or hold. While <see cref="Intro"/> (the world-entry intro,
+/// <see cref="UixCinematicDirector.IsIntroActive"/>) both stay hidden: no trigger or wake restarts an idle timer and only
+/// <see cref="IntroHolds"/> keep a track visible.</item>
 /// </list>
 /// The chat (<see cref="UixHudFadeElement.Chat"/>) is not part of this machine: <see cref="UixChatFade"/> drives it from vanilla's own
 /// chat timeout.
 /// </summary>
 public sealed class UixCinematicHudFade
 {
+    /// <summary>
+    /// The holds that still keep a track visible during <see cref="Intro"/>: critical health / satiety (a player joining with low health sees
+    /// the bar) and an open dialog (the hotbar slots must stay visible while they can be clicked, e.g. the inventory opened during the
+    /// intro). The free cursor (the mouse is not grabbed yet while the world loads) and the peek key do not.
+    /// </summary>
+    public const UixHudFadeHold IntroHolds = UixHudFadeHold.HealthCritical | UixHudFadeHold.SatietyCritical | UixHudFadeHold.Dialog;
+
     private readonly UixHudFadeTrack[] tracks = { new(UixHudFadeElement.Vitals), new(UixHudFadeElement.Hotbar) };
     private UixCinematicHudSettings settings;
     private bool hasBaseline;
@@ -459,10 +502,43 @@ public sealed class UixCinematicHudFade
     private float? refOxygen;
     private int refSlot;
     private int refHotbarVersion;
+    private bool forceHidden;
+    private bool intro;
+    private UixHudFadeHold rawVitalsHolds;
+    private UixHudFadeHold rawHotbarHolds;
 
-    public UixCinematicHudFade(UixCinematicHudSettings? settings = null)
+    /// <param name="settings">The tunables (sanitized).</param>
+    /// <param name="startHidden">See <see cref="StartHidden"/>.</param>
+    public UixCinematicHudFade(UixCinematicHudSettings? settings = null, bool startHidden = false)
     {
         this.settings = (settings ?? UixCinematicHudSettings.Default).Sanitized();
+        StartHidden = startHidden;
+        if (startHidden)
+        {
+            DismissAll();
+        }
+    }
+
+    /// <summary>
+    /// Whether the tracks start (and restart after <see cref="Reset"/>) fully hidden and idle (<see cref="UixHudFadeTrack.Dismiss"/>) and
+    /// the first observation does not wake them. False keeps the original behaviour: start shown, first observation wakes both.
+    /// </summary>
+    public bool StartHidden { get; }
+
+    /// <summary>
+    /// The world-entry intro is running (<see cref="UixCinematicDirector.IsIntroActive"/>): every track fades out even inside its idle delay,
+    /// triggers and wakes (<see cref="Wake"/>, <see cref="WakeHotbar"/>, <see cref="WakeAll"/>, a <see cref="ForceHidden"/> release) do not
+    /// restart an idle timer (the change references still move, so nothing that happened during the intro wakes a track afterwards), and only
+    /// <see cref="IntroHolds"/> keep a track visible. Ending the intro wakes nothing. False after construction and <see cref="Reset"/>.
+    /// </summary>
+    public bool Intro
+    {
+        get => intro;
+        set
+        {
+            intro = value;
+            ApplyHolds();
+        }
     }
 
     /// <summary>The settings in use (sanitized on set).</summary>
@@ -478,6 +554,26 @@ public sealed class UixCinematicHudFade
 
     /// <summary>The triggers that fired in the last <see cref="Observe"/>.</summary>
     public UixHudFadeTrigger LastTriggers { get; private set; }
+
+    /// <summary>
+    /// The force-hide input (FEAT-0077: true while the cinematic letterbox is up, <see cref="UixCinematicDirector.HudForceHidden"/>): every
+    /// track fades out even inside its idle delay, unless a hold keeps it visible (dialog open, cursor free, peek, critical vitals: the holds
+    /// always win). Wakes and triggers still restart the idle timers meanwhile. Releasing it (true to false) wakes every track
+    /// (<see cref="WakeAll"/>), so the HUD comes back when the letterbox lifts and fades out again after the idle delay, except during the
+    /// <see cref="Intro"/> (the welcome letterbox lifting does not bring the HUD back). False after construction and <see cref="Reset"/>.
+    /// </summary>
+    public bool ForceHidden
+    {
+        get => forceHidden;
+        set
+        {
+            if (forceHidden && !value)
+            {
+                WakeAll();
+            }
+            forceHidden = value;
+        }
+    }
 
     /// <summary>The track of <paramref name="element"/> (<see cref="UixHudFadeElement.Chat"/> is not one here and throws: see <see cref="UixChatFade"/>).</summary>
     public UixHudFadeTrack Track(UixHudFadeElement element) => element switch
@@ -522,7 +618,10 @@ public sealed class UixCinematicHudFade
             refSlot = signals.ActiveSlot;
             refHotbarVersion = signals.HotbarVersion;
             triggers = UixHudFadeTrigger.FirstObservation;
-            WakeAll();
+            if (!StartHidden)
+            {
+                WakeAll();
+            }
         }
         else
         {
@@ -557,7 +656,7 @@ public sealed class UixCinematicHudFade
             }
             if ((triggers & (UixHudFadeTrigger.Health | UixHudFadeTrigger.Satiety | UixHudFadeTrigger.Oxygen)) != 0)
             {
-                Vitals.Wake();
+                Wake(UixHudFadeElement.Vitals);
             }
             if ((triggers & (UixHudFadeTrigger.HotbarSlot | UixHudFadeTrigger.HotbarContents)) != 0)
             {
@@ -568,28 +667,37 @@ public sealed class UixCinematicHudFade
         UixHudFadeHold shared = (signals.DialogOpen ? UixHudFadeHold.Dialog : UixHudFadeHold.None)
             | (signals.PeekHeld ? UixHudFadeHold.Peek : UixHudFadeHold.None)
             | (signals.CursorFree ? UixHudFadeHold.Cursor : UixHudFadeHold.None);
-        UixHudFadeHold vitalsHold = shared
+        rawVitalsHolds = shared
             | (UixHudFadeRules.IsCritical(health, settings.HealthCriticalFraction) ? UixHudFadeHold.HealthCritical : UixHudFadeHold.None)
             | (UixHudFadeRules.IsCritical(satiety, settings.SatietyCriticalFraction) ? UixHudFadeHold.SatietyCritical : UixHudFadeHold.None);
-        Vitals.SetHolds(vitalsHold);
-        Hotbar.SetHolds(shared);
+        rawHotbarHolds = shared;
+        ApplyHolds();
 
         LastTriggers = triggers;
         return triggers;
     }
 
-    /// <summary>Advances every track by <paramref name="deltaSeconds"/> (see <see cref="UixHudFadeTrack.Advance"/>).</summary>
+    /// <summary>
+    /// Advances every track by <paramref name="deltaSeconds"/> with <see cref="ForceHidden"/> or <see cref="Intro"/> as the force-hide input
+    /// (see <see cref="UixHudFadeTrack.Advance(float, UixCinematicHudSettings, bool)"/>). During the intro a track that is not held has its
+    /// idle timer pinned past the delay (<see cref="UixHudFadeTrack.ExpireIdle"/>): a hold that ended inside the intro (it kept the idle
+    /// timer at 0) must not bring the track back when the intro ends.
+    /// </summary>
     public void Advance(float deltaSeconds)
     {
         foreach (UixHudFadeTrack track in tracks)
         {
-            track.Advance(deltaSeconds, settings);
+            if (intro && !track.IsHeld)
+            {
+                track.ExpireIdle();
+            }
+            track.Advance(deltaSeconds, settings, forceHidden || intro);
         }
     }
 
     /// <summary>
     /// Wakes one track (e.g. a peek key tap). <see cref="UixHudFadeElement.Hotbar"/> goes through <see cref="WakeHotbar"/> and wakes the
-    /// vitals too; <see cref="UixHudFadeElement.Vitals"/> wakes only the vitals.
+    /// vitals too; <see cref="UixHudFadeElement.Vitals"/> wakes only the vitals. Nothing wakes during the <see cref="Intro"/>.
     /// </summary>
     public void Wake(UixHudFadeElement element)
     {
@@ -597,7 +705,7 @@ public sealed class UixCinematicHudFade
         {
             WakeHotbar();
         }
-        else
+        else if (!intro)
         {
             Track(element).Wake();
         }
@@ -606,27 +714,42 @@ public sealed class UixCinematicHudFade
     /// <summary>
     /// The one-way wake rule: wakes the hotbar and the vitals together, so whenever the hotbar reappears the vitals reappear too and both
     /// idle timers restart at the same moment (they fade out together). The reverse never happens: a vitals wake leaves the hotbar alone.
-    /// A hold on the vitals (critical health / satiety) is unaffected; the wake only restarts their idle timer.
+    /// A hold on the vitals (critical health / satiety) is unaffected; the wake only restarts their idle timer. Nothing wakes during the
+    /// <see cref="Intro"/>.
     /// </summary>
     public void WakeHotbar()
     {
+        if (intro)
+        {
+            return;
+        }
         Hotbar.Wake();
         Vitals.Wake();
     }
 
-    /// <summary>Wakes every track.</summary>
+    /// <summary>Wakes every track (nothing during the <see cref="Intro"/>).</summary>
     public void WakeAll()
     {
+        if (intro)
+        {
+            return;
+        }
         foreach (UixHudFadeTrack track in tracks)
         {
             track.Wake();
         }
     }
 
-    /// <summary>Forgets the change references and resets every track to shown; the next <see cref="Observe"/> is a first observation.</summary>
+    /// <summary>
+    /// Forgets the change references, clears <see cref="ForceHidden"/>, <see cref="Intro"/> and the holds and returns every track to the start
+    /// state (shown, or hidden and idle with <see cref="StartHidden"/>); the next <see cref="Observe"/> is a first observation.
+    /// </summary>
     public void Reset()
     {
         hasBaseline = false;
+        forceHidden = false;
+        intro = false;
+        rawVitalsHolds = rawHotbarHolds = UixHudFadeHold.None;
         refHealth = refSatiety = refSatietyValue = refOxygen = null;
         refSlot = 0;
         refHotbarVersion = 0;
@@ -634,6 +757,26 @@ public sealed class UixCinematicHudFade
         foreach (UixHudFadeTrack track in tracks)
         {
             track.Reset();
+        }
+        if (StartHidden)
+        {
+            DismissAll();
+        }
+    }
+
+    /// <summary>Sets both tracks' holds from the last observation, masked to <see cref="IntroHolds"/> during the <see cref="Intro"/>.</summary>
+    private void ApplyHolds()
+    {
+        UixHudFadeHold mask = intro ? IntroHolds : (UixHudFadeHold)~0;
+        Vitals.SetHolds(rawVitalsHolds & mask);
+        Hotbar.SetHolds(rawHotbarHolds & mask);
+    }
+
+    private void DismissAll()
+    {
+        foreach (UixHudFadeTrack track in tracks)
+        {
+            track.Dismiss();
         }
     }
 }
@@ -645,13 +788,27 @@ public sealed class UixCinematicHudFade
 /// fade-out starts at <see cref="FadeOutStartSeconds"/>), and fades it in over the fast fade-in when it opens (<see cref="Opened"/>) or
 /// activity resets vanilla's timer. Focused (typing): fully shown at once. The caller reads vanilla's idle time every frame the chat renders
 /// and calls <see cref="Advance"/>.
+/// <para>
+/// World entry (<see cref="Suppress"/>, the mod calls it at session start): the chat stays at alpha 0 while it is <see cref="Suppressed"/>,
+/// whatever vanilla opens it for; the lines still go into the history. During the world-entry intro (the <c>introActive</c> arguments,
+/// <see cref="UixCinematicDirector.IsIntroActive"/>) nothing but focus lifts it; after the intro the next new activity (a message resetting
+/// vanilla's timer), a fresh open (<see cref="Opened(bool)"/>) or auto-hide being off (vanilla never closes the chat then) lifts it and the
+/// chat fades in. Focus (the player opens the chat) lifts it at any time and shows the chat fully at once.
+/// </para>
 /// </summary>
 public sealed class UixChatFade
 {
     /// <summary>Vanilla's chat timeout (VS 1.22.7 <c>HudDialogChat.OnFinalizeFrame</c>: <c>EllapsedMs - lastActivityMs &gt; 15000</c>).</summary>
     public const float VanillaHideAfterSeconds = 15f;
 
+    /// <summary>
+    /// How far vanilla's idle time must drop between two <see cref="Advance"/> calls to count as new activity (seconds; well above frame
+    /// jitter, well below any real gap between a line and the frame before it).
+    /// </summary>
+    public const float ActivityDropSeconds = 0.05f;
+
     private UixCinematicHudSettings settings;
+    private float? lastIdle;
 
     public UixChatFade(UixCinematicHudSettings? settings = null)
     {
@@ -689,25 +846,69 @@ public sealed class UixChatFade
     public static bool WantsVisible(bool focused, bool autoHide, float idleSeconds, float hideAfterSeconds, float fadeOutSeconds)
         => focused || !autoHide || float.IsNaN(idleSeconds) || idleSeconds < FadeOutStartSeconds(hideAfterSeconds, fadeOutSeconds);
 
+    /// <summary>Whether the chat is held at alpha 0 since <see cref="Suppress"/> (see the class remarks for what lifts it).</summary>
+    public bool Suppressed { get; private set; }
+
+    /// <summary>Holds the chat at alpha 0 (world entry) until focus, or after the intro new activity or a fresh open, lifts it.</summary>
+    public void Suppress()
+    {
+        Suppressed = true;
+        Track.HideNow();
+    }
+
     /// <summary>The chat (re)opened: it starts hidden and fades in on the next <see cref="Advance"/> (or snaps in when focused).</summary>
-    public void Opened() => Track.HideNow();
+    public void Opened() => Opened(introActive: false);
+
+    /// <summary>
+    /// The chat (re)opened: it starts hidden and fades in on the next <see cref="Advance"/> (or snaps in when focused). Outside the intro a
+    /// fresh open also lifts <see cref="Suppressed"/>; during it (a join line made vanilla open the chat) the chat stays at alpha 0.
+    /// </summary>
+    public void Opened(bool introActive)
+    {
+        if (!introActive)
+        {
+            Suppressed = false;
+        }
+        Track.HideNow();
+    }
 
     /// <summary>
     /// One frame: focused snaps to fully shown; otherwise the progress steps toward <see cref="WantsVisible"/> (vanilla's timeout
     /// <see cref="VanillaHideAfterSeconds"/>) with the fade durations. Returns <see cref="Alpha"/>.
     /// </summary>
     public float Advance(float deltaSeconds, bool focused, bool autoHide, float idleSeconds)
+        => Advance(deltaSeconds, focused, autoHide, idleSeconds, introActive: false);
+
+    /// <summary>
+    /// One frame: focused lifts <see cref="Suppressed"/> and snaps to fully shown. Otherwise, after the intro, new activity (vanilla's idle
+    /// time dropped by more than <see cref="ActivityDropSeconds"/> since the last call) or auto-hide off lifts it; while suppressed the
+    /// progress heads to 0, else it steps toward <see cref="WantsVisible"/> (vanilla's timeout <see cref="VanillaHideAfterSeconds"/>) with the
+    /// fade durations. Returns <see cref="Alpha"/>.
+    /// </summary>
+    public float Advance(float deltaSeconds, bool focused, bool autoHide, float idleSeconds, bool introActive)
     {
+        bool activity = lastIdle is { } previous && float.IsFinite(idleSeconds) && idleSeconds < previous - ActivityDropSeconds;
+        lastIdle = float.IsFinite(idleSeconds) ? idleSeconds : null;
         if (focused)
         {
+            Suppressed = false;
             Track.ShowNow();
             return 1f;
         }
-        bool show = WantsVisible(false, autoHide, idleSeconds, VanillaHideAfterSeconds, settings.FadeOutSeconds);
+        if (Suppressed && !introActive && (activity || !autoHide))
+        {
+            Suppressed = false;
+        }
+        bool show = !Suppressed && WantsVisible(false, autoHide, idleSeconds, VanillaHideAfterSeconds, settings.FadeOutSeconds);
         Track.Step(show, deltaSeconds, settings);
         return Track.Alpha;
     }
 
-    /// <summary>Back to fully shown.</summary>
-    public void Reset() => Track.Reset();
+    /// <summary>Back to fully shown, not suppressed.</summary>
+    public void Reset()
+    {
+        Track.Reset();
+        Suppressed = false;
+        lastIdle = null;
+    }
 }

@@ -418,6 +418,19 @@ internal sealed class VanillaUiHost : IDisposable
             host.TryPatchMany(CinematicTitleCardPatch.Name, (h, log) => CinematicTitleCardPatch.Apply(h, log, api, welcomeText));
         }
 
+        if (config.CinematicFadeTransitions || config.CinematicLetterbox || config.CinematicTitleCards)
+        {
+            // Cinematic mode, transitions and letterbox (FEAT-0077): fade from black on world entry, to black on death (drawn below the death
+            // screen), from black on respawn; letterbox bars while sleeping, on the death screen and during the welcome card; the world-entry
+            // intro the HUD and chat fades stay hidden through (title cards alone still run it). Observing prefix on GuiDialog.OnRenderGUI
+            // (acts for GuiDialogDead only; no replacing prefix); drawn by the shared focus-less overlay HUD.
+            bool fades = config.CinematicFadeTransitions;
+            bool letterbox = config.CinematicLetterbox;
+            bool titleCards = config.CinematicTitleCards;
+            host.TryPatchMany(CinematicTransitionPatch.Name,
+                (h, log) => CinematicTransitionPatch.Apply(h, log, api, fades, letterbox, titleCards));
+        }
+
         // Workarounds for other mods' bugs: each patched only while the offending mod is loaded (ModCompat rules).
         if (config.FixGourmandSummaryAlignment && ModCompat.IsActive(GourmandSummaryAlignmentPatch.GourmandModId))
         {
@@ -568,6 +581,8 @@ internal sealed class VanillaUiHost : IDisposable
         CinematicHudFadePatch.Reset();
         CinematicChatFadePatch.Reset();
         CinematicTitleCardPatch.Reset();
+        CinematicTransitionPatch.Reset();
+        UixCinematicOverlayHud.ResetShared();
         SettingsWindowPatch.Reset();
         PauseMenuPatch.Reset();
         TextDialogPatch.Reset();

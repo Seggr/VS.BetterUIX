@@ -32,6 +32,14 @@ namespace BetterUIX.Vanilla;
 /// for the call. The finalizer restores all of it even when the render throws.</item>
 /// <item>POSTFIX on <c>HudDialogChat.OnGuiOpened</c>: the chat (re)opened, so the fade starts from 0.</item>
 /// </list>
+/// <para>
+/// World entry: vanilla opens the chat at join on its own (<c>OnOwnPlayerDataReceived</c> when the chat was left open,
+/// <c>ClientSettings.ChatDialogVisible</c>; and <c>OnFinalizeFrame</c> about 50 ms after any new line, e.g. the welcome). The fade starts
+/// suppressed (<see cref="UixChatFade.Suppress"/>): through the world-entry intro (<see cref="CinematicTransitionPatch.IsIntroActive"/>) the
+/// chat stays at alpha 0 however vanilla opens it, while every line still goes into the history; after it the next new line, a fresh open
+/// or (AutoChat off) the intro's end shows it again. The player opening the chat (focus) shows it fully at once, intro or not. Vanilla's open
+/// call and the lines themselves are untouched. Without an intro (fades and title cards off) the first line shows the chat as usual.
+/// </para>
 /// Parts drawn without a colour cannot take a partial alpha and vanish only at 0 (when vanilla closes the chat anyway): link text in the
 /// history (<c>LinkTextComponent</c>), typed text left in the unfocused input, and with <see cref="UixVanillaUiConfig.ReplaceChatDialog"/> off
 /// vanilla's tab strip and input text (and the scrollbar handle with <see cref="UixVanillaUiConfig.RestyleScrollbars"/> off). Exact type only.
@@ -131,6 +139,8 @@ internal static class CinematicChatFadePatch
         logger = log;
         baseSettings = settings ?? UixCinematicHudSettings.Default;
         fade = new UixChatFade(baseSettings);
+        // World entry: the chat starts hidden; join lines opening it during the intro keep it at alpha 0 (UixChatFade remarks).
+        fade.Suppress();
         motionApplied = null;
         failed = false;
         renderAlpha = 1f;
@@ -172,7 +182,7 @@ internal static class CinematicChatFadePatch
     {
         if (fade is not null && !failed && __instance.GetType() == typeof(HudDialogChat))
         {
-            fade.Opened();
+            fade.Opened(CinematicTransitionPatch.IsIntroActive);
         }
     }
 
@@ -193,7 +203,7 @@ internal static class CinematicChatFadePatch
                 fade.Settings = baseSettings.WithMotion(motion);
             }
             float idle = (capi.ElapsedMilliseconds - LastActivityRef(__instance)) / 1000f;
-            alpha = fade.Advance(deltaTime, __instance.Focused, ClientSettings.AutoChat, idle);
+            alpha = fade.Advance(deltaTime, __instance.Focused, ClientSettings.AutoChat, idle, CinematicTransitionPatch.IsIntroActive);
         }
         catch (Exception ex)
         {

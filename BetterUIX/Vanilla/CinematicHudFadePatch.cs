@@ -43,7 +43,17 @@ namespace BetterUIX.Vanilla;
 /// The slide is a model-view translate inside the render scope, not a bounds change: no composer is recomposed, input hit areas and the
 /// HUD placement probe (<see cref="HudPlacementProbe"/>) keep reading the unmoved bounds. Hidden or moved groups never take clicks: the
 /// cursor being free holds every group visible (<see cref="UixHudFadeHold.Cursor"/>), so the HUD is only faded or slid while the mouse is
-/// grabbed. Parts vanilla draws with baked textures and no colour cannot take a partial alpha: vanilla stat bars (with
+/// grabbed, with two exceptions where the cursor is free but no GUI wants clicks: before the mouse was grabbed for the first time this
+/// session (the world is still loading), and during the world-entry intro, where only a real dialog (<see cref="UixHudFadeHold.Dialog"/>,
+/// <see cref="CinematicTransitionPatch.RealDialogOpen"/>: e.g. the inventory, whose hotbar slots must stay visible) and critical vitals hold
+/// the HUD (<see cref="UixCinematicHudFade.IntroHolds"/>).
+/// <para>
+/// World entry: both groups start hidden (alpha 0, fully slid; <see cref="UixCinematicHudFade.StartHidden"/>) and the first sample wakes
+/// nothing. They stay hidden through the world-entry intro (<see cref="CinematicTransitionPatch.IsIntroActive"/> ->
+/// <see cref="UixCinematicHudFade.Intro"/>: fade from black, welcome card, letterbox); triggers during it wake nothing afterwards. After it the
+/// normal triggers and holds bring them back. Without an intro (fades and title cards off) they simply start hidden.
+/// </para>
+/// Parts vanilla draws with baked textures and no colour cannot take a partial alpha: vanilla stat bars (with
 /// <see cref="UixVanillaUiConfig.RestyleStatbars"/> off), the vanilla hotbar (<see cref="UixVanillaUiConfig.ReplaceHotbar"/> yielded),
 /// held-item help text, item stack numbers below alpha 0.5. They stay fully drawn while fading and vanish at alpha 0.
 /// <para>
@@ -92,6 +102,7 @@ internal static class CinematicHudFadePatch
     private static bool hotkeyRegistered;
     private static IInventory? listenedHotbar;
     private static int hotbarVersion;
+    private static bool mouseGrabbedOnce;
 
     /// <summary>
     /// The alpha of the HUD group being rendered right now (inside <c>HudStatbar</c> / <c>HudHotbar.OnRenderGUI</c>), else 1. Render
@@ -180,9 +191,11 @@ internal static class CinematicHudFadePatch
         capi = api;
         logger = log;
         baseSettings = settings ?? UixCinematicHudSettings.Default;
-        fade = new UixCinematicHudFade(baseSettings);
+        // World entry: both groups start hidden (fully faded and slid) and the first sample wakes nothing.
+        fade = new UixCinematicHudFade(baseSettings, startHidden: true);
         motionApplied = null;
         failed = false;
+        mouseGrabbedOnce = false;
         slidePixels = 0f;
         slideHooked = false;
         sampleTimer = UixCinematicHudSettings.SampleIntervalSeconds;
@@ -343,6 +356,11 @@ internal static class CinematicHudFadePatch
                     fade.Observe(signals);
                 }
             }
+            // FEAT-0077: the HUD stays hidden through the world-entry intro (only critical vitals and a real dialog hold it); set before
+            // ForceHidden so the welcome letterbox lifting inside the intro wakes nothing.
+            fade.Intro = CinematicTransitionPatch.IsIntroActive;
+            // FEAT-0077: the letterbox hides the HUD while it is up (the holds still win); lifting it wakes the HUD.
+            fade.ForceHidden = CinematicTransitionPatch.HudForceHidden;
             fade.Advance(deltaSeconds);
             float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
             // Slide so the lowest slid element (the gear's cut line) keeps a spacing-step margin above the screen bottom (D21: follows
@@ -379,22 +397,12 @@ internal static class CinematicHudFadePatch
             oxygen?.GetFloat("currentoxygen") ?? 0f, oxygen?.GetFloat("maxoxygen") ?? 0f);
 
         EnsureHotbarListener(player);
-        return new UixHudSignals(vitals, player.InventoryManager.ActiveHotbarSlotNumber, hotbarVersion, AnyDialogOpen(api),
-            PeekHeld(api), !api.Input.MouseGrabbed);
-    }
-
-    /// <summary>Whether a GUI dialog (not a HUD) is open, e.g. the inventory or the escape menu.</summary>
-    private static bool AnyDialogOpen(ICoreClientAPI api)
-    {
-        IReadOnlyList<GuiDialog> opened = UixSafeApi.OpenedGuis(api);
-        for (int i = 0; i < opened.Count; i++)
-        {
-            if (opened[i] is { DialogType: EnumDialogType.Dialog })
-            {
-                return true;
-            }
-        }
-        return false;
+        // The cursor is free while the world loads (vanilla grabs the mouse only once the blocks are loaded and the window has focus): that
+        // must not hold the HUD at entry, so the free cursor counts only after the mouse was grabbed once this session.
+        bool grabbed = api.Input.MouseGrabbed;
+        mouseGrabbedOnce |= grabbed;
+        return new UixHudSignals(vitals, player.InventoryManager.ActiveHotbarSlotNumber, hotbarVersion,
+            CinematicTransitionPatch.RealDialogOpen(api, ignoreDeathScreen: false), PeekHeld(api), mouseGrabbedOnce && !grabbed);
     }
 
     /// <summary>Whether the peek hotkey's current mapping (key, optional second key, modifiers) is held.</summary>
@@ -473,6 +481,7 @@ internal static class CinematicHudFadePatch
         failed = false;
         motionApplied = null;
         hotbarVersion = 0;
+        mouseGrabbedOnce = false;
         hotkeyRegistered = false;
     }
 

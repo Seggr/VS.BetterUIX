@@ -59,7 +59,7 @@ public sealed partial class InterfacesView
         y = t.Header(composer, "HUD (batch 2: global restyle + HUD replacements)", 0, y, width);
         y = t.Hint(composer, "REAL vanilla HUD elements drawn through RestyleStatbars / RestyleGameOverlays / RestyleKeyHints / RestyleItemTooltips / RestyleTutorialHud (tutorial step text, 10 px off the right edge in game); UixStatbar is the themed bar for converted windows. Health flashes every 4 s after a hit (previous-value ghost), oxygen shows a future value, satiety fills right to left, the blue bar keeps a mod's own colour. Hover a bar for its value.", 0, y, width);
         y = t.Hint(composer, "The boss bar shows HudBosshealthBars' name label in the RestyleBossBarLabel font (style class bossbar.label: theme medium face, outline) above a real boss stat bar.", 0, y, width);
-        y = t.Hint(composer, "The buttons raise the real in-game error (ReplaceIngameError: danger toast, hides after 5 s), discovery banner (ReplaceIngameDiscovery) and cinematic title cards (CinematicTitleCards: titlecard.* classes; a sample card, then a storm card queued behind it) at their in-game place.", 0, y, width)
+        y = t.Hint(composer, "The buttons raise the real in-game error (ReplaceIngameError: danger toast, hides after 5 s), discovery banner (ReplaceIngameDiscovery) and cinematic title cards (CinematicTitleCards: titlecard.* classes; a sample card, then a storm card queued behind it) at their in-game place, and the cinematic overlay's fade through black (CinematicFadeTransitions, class cinematic.fade) and letterbox bars (CinematicLetterbox, class cinematic.letterbox; they also hide the HUD while up).", 0, y, width)
             + ShowcaseText.HeaderGap;
         var row = new Flow(composer, t, width, y);
 
@@ -155,7 +155,7 @@ public sealed partial class InterfacesView
         }
 
         // The real error / discovery HUDs.
-        (x, by) = row.Place("HUD replacements", 200, 118);
+        (x, by) = row.Place("HUD replacements", 200, 202);
         composer.AddUixButton("Trigger in-game error", () =>
         {
             capi.TriggerIngameError(context, "showcase", L("ingameerror-noprivilege-buildbreak-tobias", "I cannot build or destroy here. It belongs to Tobias."));
@@ -182,6 +182,17 @@ public sealed partial class InterfacesView
             context.ReportClick(shown || CinematicTitleCardPatch.IsActive ? "Title cards queued" : "Title cards are off (CinematicTitleCards)");
             return true;
         }, ElementBounds.Fixed(x, by + 84, 200, 34), UixButtonVariant.Secondary);
+        // The real cinematic overlay (CinematicFadeTransitions / CinematicLetterbox): a fade through black and a few seconds of letterbox.
+        composer.AddUixButton("Trigger fade", () =>
+        {
+            context.ReportClick(CinematicTransitionPatch.ShowcaseFade() ? "Fade through black" : "Fades are off (CinematicFadeTransitions)");
+            return true;
+        }, ElementBounds.Fixed(x, by + 126, 200, 34), UixButtonVariant.Secondary);
+        composer.AddUixButton("Trigger letterbox", () =>
+        {
+            context.ReportClick(CinematicTransitionPatch.ShowcaseLetterbox() ? "Letterbox shown" : "Letterbox is off (CinematicLetterbox)");
+            return true;
+        }, ElementBounds.Fixed(x, by + 168, 200, 34), UixButtonVariant.Secondary);
 
         // Values (needs calculated bounds) and the periodic flash: after the bars, at the health bar's place so it renders with it.
         composer.AddInteractiveElement(new ShowcaseHudFeeder(capi, composer, healthBounds.FlatCopy(), bars, tooltipSlot));

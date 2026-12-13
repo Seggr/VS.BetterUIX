@@ -54,6 +54,8 @@ public sealed class MainMenuApiGuardTests
             "in-game HudDialogChat patch (applied and reset by VanillaUiHost, which BetterUixModSystem starts in a world only)",
         ["BetterUIX.Vanilla.CinematicTitleCardPatch"] =
             "in-game title card HUD (applied and reset by VanillaUiHost, which BetterUixModSystem starts in a world only; uses the api captured in Apply)",
+        ["BetterUIX.Vanilla.CinematicTransitionPatch"] =
+            "in-game fade / letterbox ticker (registered in Apply and unregistered in Reset, both called only by VanillaUiHost, which BetterUixModSystem starts in a world only)",
         ["BetterUIX.Vanilla.PauseMenuPatch"] =
             "patches only the in-game GuiDialogEscapeMenu (DeclaredMethod on that type); its hooks never run on the main menu",
         ["BetterUIX.Vanilla.VanillaDialogPatchKit"] = "in-game dialog patches",
