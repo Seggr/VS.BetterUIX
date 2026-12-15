@@ -20,7 +20,8 @@ namespace BetterUIX.Vanilla;
 /// <see cref="VanillaUiHost.HarmonyId"/>: the prefix is therefore NOT in either host's recorded patches (each host's teardown removes
 /// only the entries its own apply steps added, <see cref="VanillaUiPatching.Unpatch"/>). Each host <see cref="Acquire"/>s it while its config enables the key and
 /// <see cref="Release"/>s it on teardown; the prefix is patched once per process on the first acquire (and re-applied if someone else
-/// removed it) and removed on the last release by its own patch method only (<c>Unpatch(original, prefix)</c>). The prefix acts only
+/// removed it; a holder re-checks with <see cref="EnsurePatched"/>) and removed on the last release by its own patch method only
+/// (<c>Unpatch(original, prefix)</c>). The prefix acts only
 /// while at least one holder is live (<see cref="Enabled"/>); it never throws.
 /// </para>
 /// </summary>
@@ -67,6 +68,37 @@ internal static class FocusOverlayPatch
             catch (Exception ex)
             {
                 logger.Warning("[BetterUIX] {0} failed: {1}. Vanilla's focus overlay stays.", Name, ex.Message);
+                return false;
+            }
+        }
+    }
+
+    /// <summary>
+    /// For a holder: re-applies the prefix when another mod removed it (<c>UnpatchAll</c>) without taking another hold. False when
+    /// nobody holds it (nothing done) or re-patching failed (logged).
+    /// </summary>
+    public static bool EnsurePatched(ILogger logger)
+    {
+        ArgumentNullException.ThrowIfNull(logger);
+        lock (Gate)
+        {
+            if (holders <= 0 || original is null)
+            {
+                return false;
+            }
+            try
+            {
+                harmony ??= new Harmony(VanillaUiHost.HarmonyId);
+                if (!IsPatched())
+                {
+                    harmony.Patch(original, prefix: new HarmonyMethod(PrefixMethod));
+                    logger.Notification("[BetterUIX] {0}: the patch was removed by someone else; applied again.", Name);
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                logger.Warning("[BetterUIX] {0}: re-applying failed: {1}. Vanilla's focus overlay shows.", Name, ex.Message);
                 return false;
             }
         }

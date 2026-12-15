@@ -315,6 +315,52 @@ internal static class MainMenuHost
     }
 
     /// <summary>
+    /// True when the menu is active but some of its own patch entries are gone (another mod's <c>UnpatchAll</c>): the next
+    /// <see cref="Activate"/> re-applies them. For <see cref="MainMenuWorldExitRecheck"/>, which rebuilds a menu composed meanwhile.
+    /// </summary>
+    internal static bool PatchesMissing
+    {
+        get
+        {
+            lock (Gate)
+            {
+                return IsActive && !StillPatched();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Re-applies the shared patches the active menu relies on but does not record as its own (each re-checks only on its own
+    /// triggers): the focus-overlay prefix the menu holds (<see cref="FocusOverlayPatch"/>; <see cref="Activate"/> re-acquires it only
+    /// after its own patches were found missing), the UI font weight postfix (<see cref="FontWeightPatch"/>, held by the theme hosts)
+    /// and the Mods screen's shared draw patches (<see cref="ModsScreenPatch.TryEnsureShared"/>). Each is a no-op when it
+    /// is held / applied and still in place. Never throws.
+    /// </summary>
+    internal static void EnsureSharedPatches()
+    {
+        try
+        {
+            lock (Gate)
+            {
+                if (!IsActive)
+                {
+                    return;
+                }
+                if (focusOverlayHeld)
+                {
+                    FocusOverlayPatch.EnsurePatched(Logger);
+                }
+            }
+            FontWeightPatch.EnsurePatched(Logger);
+            ModsScreenPatch.TryEnsureShared();
+        }
+        catch (Exception ex)
+        {
+            Logger.Warning("[BetterUIX] Main menu: re-applying the shared patches failed: {0}", ex.Message);
+        }
+    }
+
+    /// <summary>
     /// Rebuilds the sidebar of the menu that is showing (not while a world runs: the next main menu composes anyway) and marks the
     /// button of the current screen. Never throws.
     /// </summary>

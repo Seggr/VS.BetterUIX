@@ -52,6 +52,8 @@ public sealed class BetterUixModSystem : ModSystem
 
         // The main menu's BetterUIX runtime and theme host step aside for this session (restarted on the next menu frame after Dispose).
         MainMenuUi.OnSessionStarting();
+        // A world-exit re-check still queued for the previous world stops: this start re-activates the menu patches itself.
+        MainMenuWorldExitRecheck.SessionStarted();
 
         themeHost = ThemeHost.Load(logger);
 
@@ -231,6 +233,9 @@ public sealed class BetterUixModSystem : ModSystem
 
     public override void Dispose()
     {
+        // First, so a failing step below cannot skip it: on a later frame (after every mod's Dispose, in any order) re-apply the main
+        // menu patches if another mod removed every Harmony patch while the world closed (e.g. UnpatchAll(null)). Never throws.
+        MainMenuWorldExitRecheck.Schedule();
         if (showcase is not null)
         {
             if (showcase.IsOpened())
