@@ -14,7 +14,11 @@ namespace BetterUIX.Controls.Vanilla;
 /// <param name="StrokeWidth">Outline width in device px (<see cref="UixPixel.Line"/>, R3); 0 when the class has no outline.</param>
 /// <param name="FontSize">Unscaled font size (the theme's <c>Sm</c> text size).</param>
 /// <param name="Weight">Font weight (<see cref="UixBossBarLabelStyles.Weight"/>).</param>
-public readonly record struct UixBossBarLabelPaint(UixColor TextColor, UixColor StrokeColor, float StrokeWidth, float FontSize, UixFontWeight Weight);
+public readonly record struct UixBossBarLabelPaint(UixColor TextColor, UixColor StrokeColor, float StrokeWidth, float FontSize, UixFontWeight Weight)
+{
+    /// <summary>The outline as a <see cref="UixTextOutline"/> (apply it to the label font with <see cref="UixTextOutline.ApplyTo"/>).</summary>
+    public UixTextOutline Outline => new(StrokeColor, StrokeWidth);
+}
 
 /// <summary>
 /// The boss health bar name label restyle (<c>HudBosshealthBars</c>, TODO-0140, key <c>RestyleBossBarLabel</c>). Vanilla bakes the
@@ -60,8 +64,9 @@ public static class UixBossBarLabelStyles
 
     /// <summary>
     /// The paint of the label at GUI scale <paramref name="scale"/>, resolved through the registry (<see cref="LabelClass"/>, so style
-    /// documents apply): the visual's Opacity multiplies both colours' alpha; the outline width is <see cref="UixPixel.Line"/> of the
-    /// border width (0 when the border width or its colour's alpha is 0).
+    /// documents apply): the visual's Opacity multiplies both colours' alpha; the outline is the text-class convention
+    /// (<see cref="UixTextOutline.Of"/>: <see cref="UixPixel.Line"/> of the border width), its width 0 when the border width or the faded
+    /// colour's alpha is 0.
     /// </summary>
     public static UixBossBarLabelPaint Paint(UixTheme theme, float scale)
     {
@@ -70,7 +75,9 @@ public static class UixBossBarLabelStyles
         float opacity = float.IsFinite(v.Opacity) ? Math.Clamp(v.Opacity, 0f, 1f) : 1f;
         UixColor text = v.TextColor.MultiplyAlpha(opacity);
         UixColor stroke = v.BorderColor.MultiplyAlpha(opacity);
-        float width = stroke.A > 0f ? UixPixel.Line(v.BorderWidth, UixPixel.SafeScale(scale)) : 0f;
+        // Of() does not apply Opacity: fade the colour here, so a fully faded label has no outline (width 0) like its text.
+        UixTextOutline outline = UixTextOutline.Of(v, scale) with { Color = stroke };
+        float width = outline.IsVisible ? outline.Width : 0f;
         return new UixBossBarLabelPaint(text, stroke, width, theme.Typography.Sizes.Get(Size), Weight);
     }
 }

@@ -1040,7 +1040,157 @@ public class InterfacesPlaygroundJsSyncTests
     [Fact]
     public void TextDialog_MatchesUixTextDialogLayout()
     {
-        AssertConstBlock("TEXT_DIALOG", typeof(UixTextDialogLayout), 37);
+        AssertConstBlock("TEXT_DIALOG", typeof(UixTextDialogLayout), 38);
+    }
+
+    // ---------- TODO-0421: measured button rows in the text dialog / handbook / character creation / barrel ports ----------
+
+    [Fact]
+    public void TextDialog_ButtonGap_IsButtonRowGap8()
+    {
+        Assert.Equal(8f, UixTextDialogLayout.ButtonGap);
+        Assert.Equal(UixGapRoles.ButtonRow, UixTextDialogLayout.ButtonGap);
+        Assert.Contains(Entries("TEXT_DIALOG", NumberPattern), e => e.Key == "buttonGap" && e.Value == "8");
+    }
+
+    [Fact]
+    public void InterfacesJs_ImportsRowPlaceAndRowTotal()
+    {
+        Assert.Matches(@"import\s*\{[^}]*\browPlace\b[^}]*\}\s*from\s*'\./controls-consts\.js'", ReadInterfacesJs());
+        Assert.Matches(@"import\s*\{[^}]*\browTotal\b[^}]*\}\s*from\s*'\./controls-consts\.js'", ReadInterfacesJs());
+    }
+
+    [Fact]
+    public void TextInputDialogLayout_JsPort_MeasuredRow()
+    {
+        Assert.Matches(@"export\s+function\s+textInputDialogLayout\s*\(\s*maxWidth\s*,\s*maxHeight\s*,\s*insets\s*,\s*controlHeight\s*,\s*inkLineHeight\s*,\s*cancelRequired\s*=\s*0\s*,\s*saveRequired\s*=\s*0\s*\)",
+            ReadInterfacesJs());
+        AssertJsContains("textInputDialogLayout", JsFunctionBody("textInputDialogLayout"),
+            "const design = [T.textInputButtonWidth, T.fontSizeWidth, T.textInputButtonWidth];",
+            "const required = [cancelRequired, T.fontSizeWidth, saveRequired];",
+            "const cw = Math.max(fieldW, T.textInputMinContentWidth, rowTotal(rowGrow(design, required), T.buttonGap));",
+            "const field = rect(P + Math.floor((cw - fieldW) / 2), DIALOG_SHELL.contentTop, fieldW, fieldH);",
+            "const [cancel, fontSize, save] = rowPlace(design, required, 1, 1, P, y, cw, h, T.buttonGap);");
+    }
+
+    [Fact]
+    public void SignPostLayout_JsPort_MeasuredRow()
+    {
+        Assert.Matches(@"export\s+function\s+signPostLayout\s*\(\s*labelWidth\s*,\s*inputHeight\s*,\s*buttonHeight\s*,\s*cancelRequired\s*=\s*0\s*,\s*saveRequired\s*=\s*0\s*\)",
+            ReadInterfacesJs());
+        AssertJsContains("signPostLayout", JsFunctionBody("signPostLayout"),
+            "const cw = lw + T.signPostLabelGap + T.signPostInputWidth;",
+            "const [cancel, save] = rowPlace([T.signPostButtonWidth, T.signPostButtonWidth], [cancelRequired, saveRequired], 1, 1, P, y, cw, bh, T.buttonGap);");
+    }
+
+    [Fact]
+    public void ReadonlyBookLayout_JsPort_MeasuredRow_PageCentred()
+    {
+        Assert.Matches(@"export\s+function\s+readonlyBookLayout\s*\([^)]*buttonHeight\s*,\s*closeRequired\s*=\s*0\s*,\s*transcribeRequired\s*=\s*0\s*\)",
+            ReadInterfacesJs());
+        AssertJsContains("readonlyBookLayout", JsFunctionBody("readonlyBookLayout"),
+            "const pageW = T.bookPageWidth + 2 * T.bookPagePaddingX;",
+            "const design = transcribe ? [T.bookButtonWidth, T.bookWideButtonWidth] : [T.bookButtonWidth];",
+            "const required = transcribe ? [closeRequired, transcribeRequired] : [closeRequired];",
+            "const cw = Math.max(pageW, rowTotal(rowGrow(design, required), T.buttonGap));",
+            "const page = rect(P + Math.floor((cw - pageW) / 2), DIALOG_SHELL.contentTop, pageW, textH + 2 * T.bookPagePaddingY);",
+            "const buttons = rowPlace(design, required, 1, transcribe ? 1 : 0, P, y, cw, h, T.buttonGap);",
+            "close: buttons[0], action: transcribe ? buttons[1] : tdEmpty()");
+    }
+
+    [Fact]
+    public void EditableBookLayout_JsPort_MeasuredRow_FieldCentred()
+    {
+        Assert.Matches(@"export\s+function\s+editableBookLayout\s*\([^)]*buttonHeight\s*,\s*cancelRequired\s*=\s*0\s*,\s*signRequired\s*=\s*0\s*,\s*saveRequired\s*=\s*0\s*\)",
+            ReadInterfacesJs());
+        AssertJsContains("editableBookLayout", JsFunctionBody("editableBookLayout"),
+            "const fieldW = T.bookPageWidth + l + tdSize(insets.r);",
+            "const design = [T.bookButtonWidth, T.bookButtonWidth, T.bookWideButtonWidth];",
+            "const required = [cancelRequired, signRequired, saveRequired];",
+            "const cw = Math.max(fieldW, rowTotal(rowGrow(design, required), T.buttonGap));",
+            "const title = rect(P, DIALOG_SHELL.contentTop, cw, tdSize(inputHeight));",
+            "const page = rect(P + Math.floor((cw - fieldW) / 2), bottom(title) + T.bookTitleGap, fieldW, textH + t + tdSize(insets.b));",
+            "const [close, sign, action] = rowPlace(design, required, 1, 1, P, y, cw, h, T.buttonGap);");
+    }
+
+    [Fact]
+    public void JournalReaderLayout_JsPort_MeasuredRow_NumberBetween()
+    {
+        Assert.Matches(@"export\s+function\s+journalReaderLayout\s*\(\s*buttonHeight\s*,\s*listWidth\s*,\s*previousRequired\s*=\s*0\s*,\s*nextRequired\s*=\s*0\s*\)",
+            ReadInterfacesJs());
+        AssertJsContains("journalReaderLayout", JsFunctionBody("journalReaderLayout"),
+            "const [previous, next] = rowPlace([T.journalNavButtonWidth, T.journalNavButtonWidth], [previousRequired, nextRequired], 1, 1, P, y, T.journalPageWidth, h, 2 * T.journalNavTextGap);",
+            "const numberX = previous.x + previous.w + T.journalNavTextGap;",
+            "pageNumber: rect(numberX, y, Math.max(0, next.x - T.journalNavTextGap - numberX), h)");
+    }
+
+    [Fact]
+    public void ConfirmLayout_JsPort_MeasuredRow()
+    {
+        Assert.Matches(@"export\s+function\s+confirmLayout\s*\(\s*textHeight\s*,\s*buttonHeight\s*,\s*cancelRequired\s*=\s*0\s*,\s*confirmRequired\s*=\s*0\s*\)",
+            ReadInterfacesJs());
+        AssertJsContains("confirmLayout", JsFunctionBody("confirmLayout"),
+            "const [cancel, confirm] = rowPlace([T.confirmButtonWidth, T.confirmButtonWidth], [cancelRequired, confirmRequired], 1, 1, P, y, T.confirmTextWidth, h, T.buttonGap);");
+    }
+
+    [Fact]
+    public void HandbookLayout_JsPort_MeasuredRows_NarrowerBack()
+    {
+        Assert.Matches(@"export\s+function\s+handbookLayout\s*\(\s*controlHeight\s*,\s*listHeight\s*,\s*backRequired\s*=\s*0\s*,\s*closeHandbookRequired\s*=\s*0\s*,\s*overviewRequired\s*=\s*0\s*,\s*closeRequired\s*=\s*0\s*\)",
+            ReadInterfacesJs());
+        AssertJsContains("handbookLayout", JsFunctionBody("handbookLayout"),
+            "const listRow = rowPlace([H.backWidth, H.closeHandbookWidth], [backRequired, closeHandbookRequired], 1, 1, mainX, by, mainW, ch, GAP_ROLES.buttonRow);",
+            "const pageRow = rowPlace([H.backWidth, H.overviewWidth, H.closeWidth], [backRequired, overviewRequired, closeRequired], 1, 1, mainX, by, mainW, ch, GAP_ROLES.buttonRow);",
+            "back: listRow[0].w <= pageRow[0].w ? listRow[0] : pageRow[0], closeHandbook: listRow[1],",
+            "overview: pageRow[1], close: pageRow[2],");
+    }
+
+    [Fact]
+    public void CcShowDressedRect_JsPort_MirrorsShowDressedRect()
+    {
+        Assert.Matches(@"export\s+function\s+ccShowDressedRect\s*\(\s*previewX\s*,\s*previewBottom\s*,\s*required\s*\)", ReadInterfacesJs());
+        AssertJsContains("ccShowDressedRect", JsFunctionBody("ccShowDressedRect"),
+            "const w = Math.min(rowGrow(C2.toggleWidth, required), C2.previewWidth);",
+            "return rect(previewX + centerUnscaled(C2.previewWidth, w), previewBottom + C2.toggleGap, w, C2.toggleHeight);");
+    }
+
+    [Fact]
+    public void CharacterCreationAndBarberLayouts_JsPorts_MeasuredRows()
+    {
+        Assert.Matches(@"export\s+function\s+characterCreationLayout\s*\(\s*parts\s*,\s*controlHeight\s*,\s*labelHeight\s*,\s*tabStripHeight\s*,\s*labels\s*=\s*\{\s*\}\s*\)",
+            ReadInterfacesJs());
+        AssertJsContains("characterCreationLayout", JsFunctionBody("characterCreationLayout"),
+            "const [randomize, lastSelection, confirmSkin] = rowPlace([C2.randomizeWidth, C2.lastSelectionWidth, C2.confirmWidth], [labels.randomize ?? 0, labels.lastSelection ?? 0, labels.confirmSkin ?? 0], 2, 1, P, by, contentWidth, ch, C2.buttonGap);",
+            "const [confirmClass] = rowPlace([C2.confirmWidth], [labels.confirmClass ?? 0], 0, 1, P, by, contentWidth, ch, C2.buttonGap);",
+            "showDressed: ccShowDressedRect(previewX, preview.y + preview.h, labels.showDressed ?? 0),");
+        Assert.Matches(@"export\s+function\s+barberLayout\s*\(\s*parts\s*,\s*controlHeight\s*,\s*labelHeight\s*,\s*noteHeight\s*,\s*labels\s*=\s*\{\s*\}\s*\)",
+            ReadInterfacesJs());
+        AssertJsContains("barberLayout", JsFunctionBody("barberLayout"),
+            "const [cancel, confirm] = rowPlace([C2.cancelWidth, C2.confirmWidth], [labels.cancel ?? 0, labels.confirmSkin ?? 0], 1, 1, P, by, right - P, ch, C2.buttonGap);",
+            "showDressed: ccShowDressedRect(previewX, preview.y + preview.h, labels.showDressed ?? 0), cancel, confirm,");
+    }
+
+    [Fact]
+    public void BarrelLayout_JsPort_SealGrownAndCapped()
+    {
+        Assert.Matches(@"export\s+function\s+barrelLayout\s*\(\s*sealRequired\s*=\s*0\s*\)", ReadInterfacesJs());
+        AssertJsContains("barrelLayout", JsFunctionBody("barrelLayout"),
+            "const seal = rect(M.padding, bottom(input) + M.sealGap, Math.min(rowGrow(M.sealWidth, sealRequired), M.barrelMeterX - M.sealGap), M.sealHeight);");
+    }
+
+    /// <summary>The C# showcase's scrolling recipe selector uses as many recipes as the playground demo (RECIPE_SCROLL_SAMPLE, TODO-0419).</summary>
+    [Fact]
+    public void RecipeScrollSample_ShowcaseMatchesPlayground()
+    {
+        string js = ReadRepoFile("playground", "js", "views", "interfaces.js");
+        Match jsSample = Regex.Match(js, @"(?m)^const\s+RECIPE_SCROLL_SAMPLE\s*=\s*(?<n>\d+)\s*;");
+        Assert.True(jsSample.Success, "playground/js/views/interfaces.js: const RECIPE_SCROLL_SAMPLE = <n>; not found.");
+        string cs = ReadRepoFile("BetterUIX", "Showcase", "Views", "InterfacesView.RecipeScroll.cs");
+        Match csSample = Regex.Match(cs, @"private\s+const\s+int\s+RecipeScrollSample\s*=\s*(?<n>\d+)\s*;");
+        Assert.True(csSample.Success, "InterfacesView.RecipeScroll.cs: private const int RecipeScrollSample = <n>; not found.");
+        Assert.Equal(jsSample.Groups["n"].Value, csSample.Groups["n"].Value);
+        Assert.Equal("52", csSample.Groups["n"].Value);
+        Assert.True(UixSelectorDialogLayout.RecipeSelector(52).MaxScroll > 0f, "52 recipes must scroll (more rows than RecipeMaxVisibleRows).");
     }
 
     [Fact]

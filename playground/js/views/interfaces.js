@@ -5,6 +5,7 @@ import { SLOT_GRID, SLOT_STYLE, SLOT_TAG, hotbarGeometry } from '../inventory.js
 import { wireChoiceGrid } from './inventory.js';
 import { applyOrnateCapShift, loadOrnatePalettes, ornateBtn, ornateShadowVars } from '../ornate.js';
 import * as I from '../interfaces.js';
+import { BUTTON_METRICS, rowPlace } from '../controls-consts.js';
 import { line as pxLine, roundHalfUp } from '../pixel.js';
 import { mainMenuSettingsSection, wireMainMenuSettings, mainMenuSettingsWelcomeScreen } from './mainmenu-settings.js';
 import { worldsSection, wireWorlds, worldsWelcomeScreen } from './mainmenu-worlds.js';
@@ -112,6 +113,9 @@ function fontVars(theme) {
     name: `500 ${v['--uix-text-base']} ${v['--uix-font-family-medium']}`, // UixSelectorDialogs.NameFont
     xs: theme.typography.sizes.xs,
     settingsLabel: f('base', 'button'), // UixSettingsPanel row label (Base, button weight)
+    button: f('base', 'button'), // UixButton md label (UixButton.MeasureWidth)
+    buttonSm: f('sm', 'button'), // UixButton sm label
+    toggleLabel: f('base', 'body'), // UixToggle label (UixToggle.Measure)
     navTab: f('base', 'button'), // UixTabs label (Base, button weight): creative inventory nav width
     settingsDesc: f('sm', 'body'), // row description (Sm, muted)
     settingsLabelLine: Math.ceil(theme.typography.sizes.base * 1.35),
@@ -123,6 +127,30 @@ function measure(text, font) {
   measureCtx.font = font;
   return measureCtx.measureText(text).width;
 }
+
+/**
+ * UixButton.MeasureWidth: the label at the button font (the theme's button weight: what the mod measures through the UI font weight)
+ * plus the padding on both sides, rounded up. What the dialogs' button rows grow their design widths to (rowGrow / rowPlace).
+ */
+function buttonWidth(label, size = 'md') {
+  if (!fonts || !lastTheme) return 0;
+  return Math.ceil(measure(label, size === 'sm' ? fonts.buttonSm : fonts.button) + 2 * BUTTON_METRICS[`${size}PaddingStep`] * lastTheme.spacing.base);
+}
+
+/** UixToggle.Measure width of a switch: track + ToggleGap (space-2) + the label at the body font, rounded up. */
+function switchWidth(label) {
+  if (!fonts || !lastTheme) return 0;
+  return Math.ceil(I.FORM_SWITCH.switchWidth + 2 * lastTheme.spacing.base + measure(label, fonts.toggleLabel));
+}
+
+/** UixHandbookDialog.Geometry: Back, Close Handbook, Overview, Close measured (handbookLayout's *Required arguments). */
+const handbookButtonWidths = () => [buttonWidth('Back'), buttonWidth('Close Handbook'), buttonWidth('Overview'), buttonWidth('Close')];
+
+/** UixCharacterCreationDialog.LabelWidths: the buttons and the Show dressed switch measured. */
+const ccLabelWidths = () => ({
+  randomize: buttonWidth('Randomize'), lastSelection: buttonWidth('Last selection'), confirmSkin: buttonWidth('Confirm Skin'),
+  confirmClass: buttonWidth('Confirm Class'), cancel: buttonWidth('Cancel'), showDressed: switchWidth('Show dressed'),
+});
 
 // ---------- building blocks ----------
 
@@ -251,7 +279,7 @@ function quern() {
 }
 
 function barrel() {
-  const l = I.barrelLayout();
+  const l = I.barrelLayout(buttonWidth('Seal', 'sm'));
   const level = 10 / 50; // UixMachineGauges.LiquidFraction(1000, 100, 50)
   const t = l.contentText;
   const body = slot(l.inputSlot, ['meat', 4])
@@ -540,6 +568,10 @@ function waypoint(theme, edit) {
     return `<div class="uix-choicegrid" role="radiogroup" aria-label="${swatch ? 'Colour' : 'Icon'}" data-choice="${edit ? 'Edit' : 'Add'} waypoint ${swatch ? 'colour' : 'icon'}" style="--_cell:${cell}px;--_gap:${swatch ? W.colorGap : W.iconGap}px;padding:0;overflow:visible">${cells.join('')}</div>`;
   };
   const P = W.padding;
+  // UixWaypointDialogs: the 100 design width is a minimum, grown to each measured label and fitted into the content row (UixRowFit.Row).
+  const labels = edit ? ['Cancel', 'Delete', 'Save'] : ['Cancel', 'Save'];
+  const row = rowPlace(labels.map(() => W.buttonWidth), labels.map((t) => buttonWidth(t)), 1, 1, P, buttonY, W.contentWidth, buttonHeight,
+    I.GAP_ROLES.buttonRow);
   const closeRect = { x: width - W.closeRightInset - W.closeSize, y: (W.titleBarHeight - 1 - W.closeSize) / 2, w: W.closeSize, h: W.closeSize };
   const at = (x, yy, w, h) => `left:${x}px;top:${yy}px;width:${w}px${h ? `;height:${h}px` : ''}`;
   const body = `<div class="uix-iface-titlebar" style="width:${width}px;height:${W.titleBarHeight}px"><span class="uix-iface-titlebar__title" style="left:${I.TITLE_BAR.titlePaddingLeft}px;height:${W.titleBarHeight - 1}px;line-height:${W.titleBarHeight - 1}px">${edit ? 'Modify waypoint' : 'Add waypoint'}</span></div>`
@@ -552,9 +584,9 @@ function waypoint(theme, edit) {
     + `<div style="${at(P, colorY, W.contentWidth, colorHeight)}">${grid(true)}</div>`
     + `<span class="uix-iface-text" style="${at(P, iconLabelY, W.contentWidth)}">Icon</span>`
     + `<div style="${at(P, iconY, W.contentWidth, iconHeight)}">${grid(false)}</div>`
-    + `<div style="${at(P, buttonY, W.buttonWidth)}">${btn('Cancel', { variant: 'outline', attrs: `data-report="${report('Cancel')}" style="width:100%"` })}</div>`
-    + (edit ? `<div style="${at(P + (W.contentWidth - W.buttonWidth) / 2, buttonY, W.buttonWidth)}">${btn('Delete', { variant: 'danger', attrs: `data-report="${report('Delete')}" style="width:100%"` })}</div>` : '')
-    + `<div style="${at(P + W.contentWidth - W.buttonWidth, buttonY, W.buttonWidth)}">${btn('Save', { attrs: `data-report="${report('Save')}" style="width:100%"` })}</div>`;
+    + `<div style="${at(row[0].x, buttonY, row[0].w)}">${btn('Cancel', { variant: 'outline', attrs: `data-report="${report('Cancel')}" style="width:100%"` })}</div>`
+    + (edit ? `<div style="${at(row[1].x, buttonY, row[1].w)}">${btn('Delete', { variant: 'danger', attrs: `data-report="${report('Delete')}" style="width:100%"` })}</div>` : '')
+    + `<div style="${at(row[row.length - 1].x, buttonY, row[row.length - 1].w)}">${btn('Save', { attrs: `data-report="${report('Save')}" style="width:100%"` })}</div>`;
   return item(edit ? 'Edit waypoint' : 'Add waypoint', `<div class="uix-iface-window" data-window="waypoint-${edit ? 'edit' : 'add'}" style="width:${width}px;height:${height}px;user-select:auto">${body}</div>`);
 }
 
@@ -1279,7 +1311,7 @@ const tdField = (r, insets, inner, style = '') =>
 /** Sign / label / block name text: the vanilla editor box in a field, the ink row (signs: the held pigment), Cancel / font size / Save. */
 function signTextDialog(theme, { title, maxW, maxH, fontSize, text: value, ink }) {
   const insets = fieldInsets(theme);
-  const g = I.textInputDialogLayout(maxW, maxH, insets, theme.spacing.base * 9, ink ? tdLine(theme, 'sm') : 0);
+  const g = I.textInputDialogLayout(maxW, maxH, insets, theme.spacing.base * 9, ink ? tdLine(theme, 'sm') : 0, buttonWidth('Cancel'), buttonWidth('Save'));
   const body = tdField(g.field, insets, value, `font-size:${fontSize}px;line-height:1.15`)
     + (g.hasInk ? `<span class="uix-iface-ink" style="${px(g.inkSwatch)};background:${ink.color}"></span>${text(g.inkText, `Ink: ${esc(ink.name)}`, { muted: true })}` : '')
     + tdButton(g.cancel, 'Cancel', 'outline', `${title}: Cancel`)
@@ -1292,7 +1324,7 @@ function signTextDialog(theme, { title, maxW, maxH, fontSize, text: value, ink }
 function signPostDialog(theme) {
   const labelW = Math.ceil(Math.max(...SIGN_POST_DIRS.map((d) => measure(d, fonts.sidebarLabel))));
   const h = theme.spacing.base * 9;
-  const g = I.signPostLayout(labelW, h, h);
+  const g = I.signPostLayout(labelW, h, h, buttonWidth('Cancel'), buttonWidth('Save'));
   const line = tdLine(theme, 'sm');
   const rows = SIGN_POST_DIRS.map((dir, i) => {
     const l = g.labels[i];
@@ -1314,7 +1346,7 @@ function bookPageRow(g, label, pageNumber, theme) {
 /** Reading a book: page well + text (book font: text input 18), page row, Close / Transcribe. */
 function readBookDialog(theme) {
   const lineH = Math.ceil(18 * 1.2);
-  const g = I.readonlyBookLayout(lineH, BOOK_LINES, true, true, theme.spacing.base * 9);
+  const g = I.readonlyBookLayout(lineH, BOOK_LINES, true, true, theme.spacing.base * 9, buttonWidth('Close'), buttonWidth('Transcribe'));
   const paras = BOOK_PAGE.split('\n').map((p) => (p ? esc(p) : '&nbsp;')).join('<br>');
   const body = inset(g.page)
     + `<p class="uix-iface-text uix-iface-book" style="${px(g.text)};font-size:18px;line-height:${lineH}px">${paras}</p>`
@@ -1328,7 +1360,7 @@ function editBookDialog(theme) {
   const lineH = Math.ceil(18 * 1.2);
   const insets = fieldInsets(theme);
   const h = theme.spacing.base * 9;
-  const g = I.editableBookLayout(lineH, BOOK_LINES, insets, h, h);
+  const g = I.editableBookLayout(lineH, BOOK_LINES, insets, h, h, buttonWidth('Cancel'), buttonWidth('Sign'), buttonWidth('Save & Close'));
   const body = `<input class="uix-input" style="${px(g.title)}" value="${esc(BOOK_TITLE)}" placeholder="Book title" aria-label="Book title">`
     + tdField(g.page, insets, BOOK_PAGE, `font-size:18px;line-height:${lineH}px`)
     + bookPageRow(g, 'Edit book', '1/2', theme)
@@ -1340,7 +1372,7 @@ function editBookDialog(theme) {
 /** Journal: entry list (UixList in a scroll view inside a well) and the reading window beside it. */
 function journalDialogs(theme) {
   const l = I.journalListLayout(SCROLL_GUTTER);
-  const r = I.journalReaderLayout(theme.spacing.base * 9, l.width);
+  const r = I.journalReaderLayout(theme.spacing.base * 9, l.width, buttonWidth('Previous Page'), buttonWidth('Next Page'));
   const rows = JOURNAL.map((t, i) => `<div class="uix-list__item" role="option" aria-selected="${i === 0}" data-report="Journal: open ${esc(t)}"><span>${esc(t)}</span></div>`).join('');
   const list = inset(l.panel)
     + `<div class="uix-list uix-iface-journal-list" role="listbox" aria-label="Journal" style="${px({ x: l.viewport.x, y: l.viewport.y, w: l.listWidth, h: l.viewport.h })}">${rows}</div>`;
@@ -1357,7 +1389,7 @@ function journalDialogs(theme) {
 /** Confirm: the question (500 wide) and Cancel / Confirm. */
 function confirmDialog(theme) {
   const lines = Math.max(1, Math.ceil(measure(CONFIRM_TEXT, fonts.settingsDesc) / I.TEXT_DIALOG.confirmTextWidth));
-  const g = I.confirmLayout(lines * tdLine(theme, 'base'), theme.spacing.base * 9);
+  const g = I.confirmLayout(lines * tdLine(theme, 'base'), theme.spacing.base * 9, buttonWidth('Cancel'), buttonWidth('Confirm'));
   const body = text(g.text, esc(CONFIRM_TEXT), { style: 'font-size:var(--uix-text-base)' })
     + tdButton(g.cancel, 'Cancel', 'outline', 'Confirm: Cancel') + tdButton(g.confirm, 'Confirm', 'primary', 'Confirm: Confirm');
   return item('Confirm', windowHtml('confirm', g.width, g.height, 'Please Confirm', body));
@@ -1393,7 +1425,7 @@ function handbookFrame(theme, g, page) {
 }
 
 function handbookOverview(theme) {
-  const g = I.handbookLayout(theme.spacing.base * 9, HANDBOOK_LIST_HEIGHT);
+  const g = I.handbookLayout(theme.spacing.base * 9, HANDBOOK_LIST_HEIGHT, ...handbookButtonWidths());
   const line = tdLine(theme, 'sm');
   const rows = HANDBOOK_RESULTS.map(([name, ic], n) => `<div class="uix-flatlist__row" style="top:${I.flatListRowY(n) - I.FLAT_LIST.yPad}px;height:${I.FLAT_LIST.cellHeight}px" data-report="Handbook: open ${esc(name)}"><span class="uix-flatlist__icon">${icon(ic, { size: 22, stroke: 1.6 })}</span><span>${esc(name)}</span></div>`).join('');
   const total = HANDBOOK_RESULTS.length * (I.FLAT_LIST.cellHeight + I.FLAT_LIST.cellSpacing) + I.FLAT_LIST.cellSpacing;
@@ -1409,7 +1441,7 @@ function handbookOverview(theme) {
 }
 
 function handbookDetail(theme) {
-  const g = I.handbookLayout(theme.spacing.base * 9, HANDBOOK_LIST_HEIGHT);
+  const g = I.handbookLayout(theme.spacing.base * 9, HANDBOOK_LIST_HEIGHT, ...handbookButtonWidths());
   const page = '<h5>Flint knife</h5><p>Durability: 70 / 70<br>Attack power: 1.5 damage<br>Attack tier: 1</p><p class="uix-iface-text--muted">Useful for cutting tall grass</p>'
     + '<h6>Created by</h6><p>Knapping: with flint in your active hand, look at the ground and hold Shift + right mouse to place a knapping surface.</p>'
     + '<h6>Storable in</h6><p>Ground, display containers, tool rack</p><h6>Ingredient for</h6><p>Bandage, bamboo shoots, improvised wood armor (as a tool)</p>';
@@ -1537,7 +1569,7 @@ const ccTabs = (g, active) => `<div class="uix-tabs uix-iface-tabs" data-uix="ta
 function ccSkinWindow(theme) {
   const ch = theme.spacing.base * 9;
   const parts = ccParts(false);
-  const g = I.characterCreationLayout(ccRows(parts), ch, tdLine(theme, 'sm'), theme.spacing.base * 10 + 1);
+  const g = I.characterCreationLayout(ccRows(parts), ch, tdLine(theme, 'sm'), theme.spacing.base * 10 + 1, ccLabelWidths());
   const body = ccTabs(g, 0) + parts.map((p, i) => ccPart(theme, p, g.parts[i], 'Create character', ch)).join('')
     + ccWell(g.preview, '(player model)')
     + `<div style="${px(g.showDressed)};display:flex;align-items:center;justify-content:center">${sw('Show dressed')}</div>`
@@ -1549,7 +1581,7 @@ function ccSkinWindow(theme) {
 
 function ccClassWindow(theme) {
   const ch = theme.spacing.base * 9;
-  const g = I.characterCreationLayout(ccRows(ccParts(false)), ch, tdLine(theme, 'sm'), theme.spacing.base * 10 + 1);
+  const g = I.characterCreationLayout(ccRows(ccParts(false)), ch, tdLine(theme, 'sm'), theme.spacing.base * 10 + 1, ccLabelWidths());
   const arrow = (r, dir) => tdButton(r, '', 'secondary', `Create character: ${dir < 0 ? 'previous' : 'next'} class`, dir < 0 ? 'chevron-left' : 'chevron-right');
   const lg = tdLine(theme, 'lg');
   const xs = tdLine(theme, 'xs');
@@ -1573,7 +1605,7 @@ function barberWindow(theme) {
   const parts = ccParts(true);
   const sm = tdLine(theme, 'sm');
   const noteLines = Math.max(1, Math.ceil(measure(BARBER_NOTE, fonts.label) / I.CHARACTER_CREATION.columnWidth));
-  const g = I.barberLayout(ccRows(parts), ch, sm, noteLines * sm); // note: sm (TY-03)
+  const g = I.barberLayout(ccRows(parts), ch, sm, noteLines * sm, ccLabelWidths()); // note: sm (TY-03)
   const cost = parts.reduce((a, p) => a + (p.original !== p.names[p.selected] ? p.price : 0), 0);
   const body = parts.map((p, i) => ccPart(theme, p, g.parts[i], 'Barber', ch)).join('')
     + text(g.costLine, `Cost: <span data-cc-total>${cost}</span> gears`)

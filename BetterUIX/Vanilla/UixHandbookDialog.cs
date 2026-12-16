@@ -386,7 +386,10 @@ internal static class UixHandbookDialog
     private static UixHandbookGeometry Geometry(GuiDialogHandbook dialog, UixTheme theme)
     {
         double listHeight = ListHeightField!.GetValue(dialog) is double h ? h : UixHandbookLayout.DefaultListHeight;
-        return UixHandbookLayout.Compute(ControlHeight(theme), (float)listHeight);
+        // The button design widths are minimums: grown to the labels measured at the drawn font (UI font weight included, UixRowFit).
+        return UixHandbookLayout.Compute(ControlHeight(theme), (float)listHeight, UixTextDialogs.MeasureButton(Lang.Get("general-back"), theme),
+            UixTextDialogs.MeasureButton(Lang.Get("Close Handbook"), theme), UixTextDialogs.MeasureButton(Lang.Get("handbook-overview"), theme),
+            UixTextDialogs.MeasureButton(Lang.Get("general-close"), theme));
     }
 
     public static float ControlHeight(UixTheme theme) => UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height;

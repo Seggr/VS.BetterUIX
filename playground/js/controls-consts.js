@@ -16,8 +16,9 @@
 //   TAB_OVERFLOW       <- UixTabOverflow       (horizontal tab strip overflow arrows: class tabs.scroll; .uix-tabs--overflow)
 // controls.css still writes these values as tokens / px (the shipped C# wins on disagreement, playground/README.md); a view that
 // computes control geometry in JS reads it from here.
-// Functions: rowGrow / rowFit / rowTotal = UixRowFit.Grow / .Fit / .Total (a button / tab row sized from labels measured at the drawn
-// font: a design width is a minimum; a row that does not fit gives back spare room first, the labels' own width only as a last resort).
+// Functions: rowGrow / rowFit / rowTotal / rowPlace = UixRowFit.Grow / .Fit / .Total / .Row (a button / tab row sized from labels
+// measured at the drawn font: a design width is a minimum; a row that does not fit gives back spare room first, the labels' own width
+// only as a last resort; rowPlace also places a dialog row: left group, centred middle, right group).
 
 export const BUTTON_METRICS = {
   smHeightStep: 7,
@@ -233,4 +234,45 @@ export function rowFit(widths, required, available, gap) {
   const total = atContent.reduce((a, w) => a + w, 0);
   const factor = total > 0 ? room / total : 0;
   return atContent.map((w) => Math.max(0, Math.floor(w * factor)));
+}
+
+/**
+ * UixRowFit.Row: a dialog button row. Design widths grown to the measured ones (rowGrow), fitted into width with gap (rowFit), then the
+ * first leftCount packed from x, the last rightCount against the right edge, the rest centred (floor) and kept gap away from both groups.
+ * required null = nothing measured (design widths, fixed-layout positions). One {x, y, w, h} per item.
+ */
+export function rowPlace(preferred, required, leftCount, rightCount, x, y, width, height, gap) {
+  const need = required ?? [];
+  const w = rowFit(rowGrow(preferred, need), need, width, gap);
+  const n = w.length;
+  const left = Math.min(Math.max(leftCount, 0), n);
+  const right = Math.min(Math.max(rightCount, 0), n - left);
+  const g = rowFin(gap);
+  const x0 = Number.isFinite(x) ? x : 0;
+  const end = x0 + rowFin(width);
+  const xs = new Array(n).fill(0);
+  let cursor = x0;
+  for (let i = 0; i < left; i++) {
+    xs[i] = cursor;
+    cursor += w[i] + g;
+  }
+  const leftEnd = left > 0 ? cursor : x0;
+  cursor = end;
+  for (let i = n - 1; i >= n - right; i--) {
+    cursor -= w[i];
+    xs[i] = cursor;
+    cursor -= g;
+  }
+  const rightStart = right > 0 ? cursor + g : end;
+  if (n - right > left) {
+    const group = w.slice(left, n - right).reduce((a, v) => a + v, 0) + (n - right - left - 1) * g;
+    let mx = x0 + Math.floor((rowFin(width) - group) * 0.5);
+    mx = Math.max(Math.min(mx, rightStart - (right > 0 ? g : 0) - group), leftEnd);
+    for (let i = left; i < n - right; i++) {
+      xs[i] = mx;
+      mx += w[i] + g;
+    }
+  }
+  const h = rowFin(height);
+  return w.map((wi, i) => ({ x: xs[i], y, w: wi, h }));
 }

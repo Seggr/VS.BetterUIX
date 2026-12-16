@@ -1,4 +1,5 @@
 using System;
+using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Rendering;
 
 namespace BetterUIX.Controls.Vanilla;
@@ -214,11 +215,14 @@ public static class UixMachineDialogLayout
     /// <summary>
     /// The barrel dialog: input slot and Seal button (8 below the slot) on the left, the liquid meter in the middle
     /// (vanilla 100, 30, 40 x 200), the contents text in a panel on the right (vanilla text area 170, 30, 150 x 200).
+    /// <paramref name="sealRequired"/>: the Seal button measured at the drawn font (0 = not measured); <see cref="SealWidth"/> is a
+    /// minimum grown to it (<see cref="UixRowFit.Grow(float, float)"/>), at most up to <see cref="SealGap"/> short of the meter.
     /// </summary>
-    public static UixBarrelLayout Barrel()
+    public static UixBarrelLayout Barrel(float sealRequired = 0f)
     {
         UixRect input = Slot(0, ContentTop);
-        var seal = new UixRect(Padding, input.Bottom + SealGap, SealWidth, SealHeight);
+        float sealWidth = Math.Min(UixRowFit.Grow(SealWidth, sealRequired), BarrelMeterX - SealGap);
+        var seal = new UixRect(Padding, input.Bottom + SealGap, sealWidth, SealHeight);
         var meter = new UixRect(Padding + BarrelMeterX, Padding + ContentTop, BarrelMeterWidth, BarrelContentHeight);
         var panel = new UixRect(Padding + BarrelPanelX, Padding + ContentTop, BarrelPanelWidth, BarrelContentHeight);
         var text = new UixRect(panel.X + BarrelTextInset, panel.Y + BarrelTextInset, panel.Width - 2 * BarrelTextInset,

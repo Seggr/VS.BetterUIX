@@ -53,7 +53,8 @@ export const STYLE_TAG_RULES = [
   ['.uix-toast', () => 'toast'],
   ['.uix-modal-backdrop', () => 'modal.scrim'],
   ['.uix-segmented', () => 'tabs.track'],
-  ['.uix-tabs--pill .uix-tabs__list', () => 'tabs.track'],
+  // A pill strip that may overflow carries its track on the viewport between the arrows (the list scrolls inside it).
+  ['.uix-tabs--pill:not(.uix-tabs--overflow) .uix-tabs__list, .uix-tabs--pill.uix-tabs--overflow .uix-tabs__viewport', () => 'tabs.track'],
   ['.uix-tabs--pill .uix-tabs__indicator, .uix-segmented__thumb', () => 'tabs.thumb'],
   ['.uix-tabs__indicator', () => 'tabs.indicator'],
   ['.uix-tabs--vertical .uix-tab', (el) => (el.getAttribute('aria-selected') === 'true' ? 'nav.item.selected' : 'nav.item')],

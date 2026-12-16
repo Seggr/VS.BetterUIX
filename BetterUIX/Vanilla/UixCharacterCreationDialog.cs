@@ -249,7 +249,7 @@ internal static class UixCharacterCreationDialog
             var hair = (GuiDialogHairStyling)dialog;
             string note = BarberNote();
             float noteHeight = NoteHeight(note, theme);
-            UixBarberGeometry b = UixCharacterCreationLayout.Barber(rows, ch, lh, noteHeight);
+            UixBarberGeometry b = UixCharacterCreationLayout.Barber(rows, ch, lh, noteHeight, LabelWidths(theme));
             GuiComposer composer = UixMachineDialogs.BeginShell(capi, ComposerKey, placement, b.Width, b.Height, title, close, log);
             dialog.Composers[ComposerKey] = composer;
             // Vanilla's onToggleSkinPart overrides write the cost into chcomposer's "costline" (no null check).
@@ -263,7 +263,7 @@ internal static class UixCharacterCreationDialog
             return;
         }
 
-        UixCharacterCreationGeometry g = UixCharacterCreationLayout.Create(rows, ch, lh, allowClass ? TabStripHeight(theme) : 0f);
+        UixCharacterCreationGeometry g = UixCharacterCreationLayout.Create(rows, ch, lh, allowClass ? TabStripHeight(theme) : 0f, LabelWidths(theme));
         GuiComposer main = UixMachineDialogs.BeginShell(capi, ComposerKey, placement, g.Width, g.Height, title, close, log);
         dialog.Composers[ComposerKey] = main;
         if (allowClass)
@@ -677,6 +677,18 @@ internal static class UixCharacterCreationDialog
     // ---------- helpers ----------
 
     public static float ControlHeight(UixTheme theme) => UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height;
+
+    /// <summary>
+    /// The buttons and the Show dressed switch measured at the drawn font (the player's UI font weight included): the layout grows its
+    /// design widths to them (<see cref="UixRowFit"/>) instead of ellipsizing the labels. Main thread (Cairo).
+    /// </summary>
+    public static UixCharacterCreationLabelWidths LabelWidths(UixTheme theme)
+    {
+        float Button(string key) => (float)UixButton.MeasureWidth(Lang.Get(key), null, UixButtonSize.Md, theme);
+        float showDressed = (float)UixToggle.Measure(UixFormMetrics.SwitchWidth, UixFormMetrics.SwitchHeight, Lang.Get("Show dressed"), null, theme).Width;
+        return new UixCharacterCreationLabelWidths(Button("Randomize"), Button("Last selection"), Button("Confirm Skin"), Button("Confirm Class"),
+            Button("Cancel"), showDressed);
+    }
 
     public static float LabelHeight(UixTheme theme) => (float)Math.Ceiling(UixLabel.LineHeight(UixTextSize.Sm, UixFontWeight.Medium, theme));
 

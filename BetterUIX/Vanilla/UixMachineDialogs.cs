@@ -149,7 +149,8 @@ internal static class UixMachineDialogs
         Func<string> contents = Bind<Func<string>>(dialog, BarrelContentsMethod!);
         DrawDelegateWithBounds meterDraw = Bind<DrawDelegateWithBounds>(dialog, BarrelMeterMethod!);
         UixTheme theme = Theme();
-        UixBarrelLayout layout = UixMachineDialogLayout.Barrel();
+        // Seal's design width is a minimum: grown to the label at the drawn font (UI font weight included, UixRowFit).
+        UixBarrelLayout layout = UixMachineDialogLayout.Barrel((float)UixButton.MeasureWidth(Lang.Get("barrel-seal"), null, UixButtonSize.Sm, theme));
 
         GuiComposer composer = BeginShell(dialog, capi, vanillaBounds, layout.Width, layout.Height, dialog.DialogTitle, log);
         composer.AddUixItemSlotGrid(inv, send, 1, new[] { 0 }, Bounds(layout.InputSlot), InputSlotKey);

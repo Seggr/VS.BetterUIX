@@ -73,7 +73,7 @@
 import * as C from './color.js';
 import { SLOT_STYLE, slotTintColor } from './inventory.js';
 import { centerUnscaled, line, roundHalfUp, safeScale, stack, stackStart, stackTotal } from './pixel.js';
-import { rowGrow } from './controls-consts.js';
+import { rowGrow, rowPlace, rowTotal } from './controls-consts.js';
 
 export const DIALOG_SHELL = {
   padding: 10,
@@ -682,6 +682,7 @@ export const TEXT_DIALOG = {
   confirmTextWidth: 500,
   confirmButtonsGap: 20,
   confirmButtonWidth: 100,
+  buttonGap: 8,
   maxBox: 4096,
 };
 
@@ -1058,9 +1059,11 @@ export function matchesTemplate(text, template) {
   return t.length >= head.length + tail.length && t.startsWith(head) && t.endsWith(tail);
 }
 
-export function barrelLayout() {
+/** UixMachineDialogLayout.Barrel; sealRequired = the measured Seal button (0 = not measured): sealWidth grown to it, up to sealGap short of the
+ * meter. */
+export function barrelLayout(sealRequired = 0) {
   const input = slotAt(0, M.contentTop);
-  const seal = rect(M.padding, bottom(input) + M.sealGap, M.sealWidth, M.sealHeight);
+  const seal = rect(M.padding, bottom(input) + M.sealGap, Math.min(rowGrow(M.sealWidth, sealRequired), M.barrelMeterX - M.sealGap), M.sealHeight);
   const meter = rect(M.padding + M.barrelMeterX, M.padding + M.contentTop, M.barrelMeterWidth, M.barrelContentHeight);
   const panel = rect(M.padding + M.barrelPanelX, M.padding + M.contentTop, M.barrelPanelWidth, M.barrelContentHeight);
   const ti = M.barrelTextInset;
@@ -2127,8 +2130,11 @@ const tdSize = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
 const tdClampInt = (v) => Math.min(Math.max(Number.isFinite(v) ? Math.trunc(v) : 0, 0), TEXT_DIALOG.maxBox);
 const tdEmpty = () => rect(0, 0, 0, 0);
 
-/** UixTextDialogLayout.TextInput: editor = maxWidth + 4 x maxHeight - 2 in a field (insets {l, t, r, b}); ink row; Cancel / font size / Save. */
-export function textInputDialogLayout(maxWidth, maxHeight, insets, controlHeight, inkLineHeight) {
+/**
+ * UixTextDialogLayout.TextInput: editor = maxWidth + 4 x maxHeight - 2 in a field (insets {l, t, r, b}); ink row; Cancel / font size / Save.
+ * cancelRequired / saveRequired: measured button widths (0 = not measured; design widths are minimums, the dialog widens: rowPlace).
+ */
+export function textInputDialogLayout(maxWidth, maxHeight, insets, controlHeight, inkLineHeight, cancelRequired = 0, saveRequired = 0) {
   const T = TEXT_DIALOG;
   const P = DIALOG_SHELL.padding;
   const h = tdSize(controlHeight);
@@ -2138,7 +2144,9 @@ export function textInputDialogLayout(maxWidth, maxHeight, insets, controlHeight
   const t = tdSize(insets.t);
   const fieldW = editorW + l + tdSize(insets.r);
   const fieldH = editorH + t + tdSize(insets.b);
-  const cw = Math.max(fieldW, T.textInputMinContentWidth);
+  const design = [T.textInputButtonWidth, T.fontSizeWidth, T.textInputButtonWidth];
+  const required = [cancelRequired, T.fontSizeWidth, saveRequired];
+  const cw = Math.max(fieldW, T.textInputMinContentWidth, rowTotal(rowGrow(design, required), T.buttonGap));
   const field = rect(P + Math.floor((cw - fieldW) / 2), DIALOG_SHELL.contentTop, fieldW, fieldH);
   const editor = rect(field.x + l, field.y + t, editorW, editorH);
   let y = bottom(field);
@@ -2152,16 +2160,12 @@ export function textInputDialogLayout(maxWidth, maxHeight, insets, controlHeight
     y += ink;
   }
   y += T.buttonsGap;
-  return {
-    width: cw + 2 * P, height: y + h + P, field, editor, hasInk: ink > 0, inkSwatch, inkText,
-    cancel: rect(P, y, T.textInputButtonWidth, h),
-    fontSize: rect(P + Math.floor((cw - T.fontSizeWidth) / 2), y, T.fontSizeWidth, h),
-    save: rect(P + cw - T.textInputButtonWidth, y, T.textInputButtonWidth, h),
-  };
+  const [cancel, fontSize, save] = rowPlace(design, required, 1, 1, P, y, cw, h, T.buttonGap);
+  return { width: cw + 2 * P, height: y + h + P, field, editor, hasInk: ink > 0, inkSwatch, inkText, cancel, fontSize, save };
 }
 
-/** UixTextDialogLayout.SignPost: eight label + input rows, Cancel / Save. */
-export function signPostLayout(labelWidth, inputHeight, buttonHeight) {
+/** UixTextDialogLayout.SignPost: eight label + input rows, Cancel / Save (design widths grown to the measured ones, 0 = not measured). */
+export function signPostLayout(labelWidth, inputHeight, buttonHeight, cancelRequired = 0, saveRequired = 0) {
   const T = TEXT_DIALOG;
   const P = DIALOG_SHELL.padding;
   const lw = Math.min(tdSize(labelWidth), T.signPostMaxLabelWidth);
@@ -2177,10 +2181,8 @@ export function signPostLayout(labelWidth, inputHeight, buttonHeight) {
   }
   const cw = lw + T.signPostLabelGap + T.signPostInputWidth;
   y += T.signPostButtonsGap;
-  return {
-    width: cw + 2 * P, height: y + bh + P, labels, inputs,
-    cancel: rect(P, y, T.signPostButtonWidth, bh), save: rect(P + cw - T.signPostButtonWidth, y, T.signPostButtonWidth, bh),
-  };
+  const [cancel, save] = rowPlace([T.signPostButtonWidth, T.signPostButtonWidth], [cancelRequired, saveRequired], 1, 1, P, y, cw, bh, T.buttonGap);
+  return { width: cw + 2 * P, height: y + bh + P, labels, inputs, cancel, save };
 }
 
 /** UixTextDialogLayout.BookTextHeight: (maxLines (+2 for a paged read-only book)) x lineHeight + 1. */
@@ -2199,46 +2201,51 @@ function bookPageRow(y, cw, h, arrows) {
   };
 }
 
-/** UixTextDialogLayout.ReadonlyBook: page well + rich text, page row, Close / Transcribe. */
-export function readonlyBookLayout(lineHeight, maxLines, paged, transcribe, buttonHeight) {
+/**
+ * UixTextDialogLayout.ReadonlyBook: page well + rich text, page row, Close / Transcribe. closeRequired / transcribeRequired: measured
+ * button widths (0 = not measured); the dialog widens (page centred) when the row needs it.
+ */
+export function readonlyBookLayout(lineHeight, maxLines, paged, transcribe, buttonHeight, closeRequired = 0, transcribeRequired = 0) {
   const T = TEXT_DIALOG;
   const P = DIALOG_SHELL.padding;
   const h = tdSize(buttonHeight);
   const textH = bookTextHeight(lineHeight, maxLines, paged);
-  const cw = T.bookPageWidth + 2 * T.bookPagePaddingX;
-  const page = rect(P, DIALOG_SHELL.contentTop, cw, textH + 2 * T.bookPagePaddingY);
+  const pageW = T.bookPageWidth + 2 * T.bookPagePaddingX;
+  const design = transcribe ? [T.bookButtonWidth, T.bookWideButtonWidth] : [T.bookButtonWidth];
+  const required = transcribe ? [closeRequired, transcribeRequired] : [closeRequired];
+  const cw = Math.max(pageW, rowTotal(rowGrow(design, required), T.buttonGap));
+  const page = rect(P + Math.floor((cw - pageW) / 2), DIALOG_SHELL.contentTop, pageW, textH + 2 * T.bookPagePaddingY);
   const text = rect(page.x + T.bookPagePaddingX, page.y + T.bookPagePaddingY, T.bookPageWidth, textH);
   let y = bottom(page) + T.bookNavGap;
   const row = bookPageRow(y, cw, h, paged);
   y += h + T.buttonsGap;
-  return {
-    width: cw + 2 * P, height: y + h + P, page, text, ...row,
-    close: rect(P, y, T.bookButtonWidth, h),
-    action: transcribe ? rect(P + cw - T.bookWideButtonWidth, y, T.bookWideButtonWidth, h) : tdEmpty(),
-  };
+  const buttons = rowPlace(design, required, 1, transcribe ? 1 : 0, P, y, cw, h, T.buttonGap);
+  return { width: cw + 2 * P, height: y + h + P, page, text, ...row, close: buttons[0], action: transcribe ? buttons[1] : tdEmpty() };
 }
 
-/** UixTextDialogLayout.EditableBook: title input, text field around the 400-wide editor, page row, Cancel / Sign / Save. */
-export function editableBookLayout(lineHeight, maxLines, insets, inputHeight, buttonHeight) {
+/**
+ * UixTextDialogLayout.EditableBook: title input, text field around the 400-wide editor, page row, Cancel / Sign / Save.
+ * cancelRequired / signRequired / saveRequired: measured button widths (0 = not measured); the dialog widens (field centred) when needed.
+ */
+export function editableBookLayout(lineHeight, maxLines, insets, inputHeight, buttonHeight, cancelRequired = 0, signRequired = 0, saveRequired = 0) {
   const T = TEXT_DIALOG;
   const P = DIALOG_SHELL.padding;
   const h = tdSize(buttonHeight);
   const textH = bookTextHeight(lineHeight, maxLines, false);
   const l = tdSize(insets.l);
   const t = tdSize(insets.t);
-  const cw = T.bookPageWidth + l + tdSize(insets.r);
+  const fieldW = T.bookPageWidth + l + tdSize(insets.r);
+  const design = [T.bookButtonWidth, T.bookButtonWidth, T.bookWideButtonWidth];
+  const required = [cancelRequired, signRequired, saveRequired];
+  const cw = Math.max(fieldW, rowTotal(rowGrow(design, required), T.buttonGap));
   const title = rect(P, DIALOG_SHELL.contentTop, cw, tdSize(inputHeight));
-  const page = rect(P, bottom(title) + T.bookTitleGap, cw, textH + t + tdSize(insets.b));
+  const page = rect(P + Math.floor((cw - fieldW) / 2), bottom(title) + T.bookTitleGap, fieldW, textH + t + tdSize(insets.b));
   const text = rect(page.x + l, page.y + t, T.bookPageWidth, textH);
   let y = bottom(page) + T.bookNavGap;
   const row = bookPageRow(y, cw, h, true);
   y += h + T.buttonsGap;
-  return {
-    width: cw + 2 * P, height: y + h + P, title, page, text, ...row,
-    close: rect(P, y, T.bookButtonWidth, h),
-    sign: rect(P + Math.floor((cw - T.bookButtonWidth) / 2), y, T.bookButtonWidth, h),
-    action: rect(P + cw - T.bookWideButtonWidth, y, T.bookWideButtonWidth, h),
-  };
+  const [close, sign, action] = rowPlace(design, required, 1, 1, P, y, cw, h, T.buttonGap);
+  return { width: cw + 2 * P, height: y + h + P, title, page, text, ...row, close, sign, action };
 }
 
 /** UixTextDialogLayout.JournalList: a well around the scroll viewport (list + UixScrollView.Gutter). */
@@ -2251,33 +2258,35 @@ export function journalListLayout(gutter) {
   return { width: panel.w + 2 * P, height: bottom(panel) + P, panel, viewport, listWidth: T.journalListWidth };
 }
 
-/** UixTextDialogLayout.JournalReader: page 630 x 450, Previous Page / page number / Next Page; offset right of the list. */
-export function journalReaderLayout(buttonHeight, listWidth) {
+/**
+ * UixTextDialogLayout.JournalReader: page 630 x 450, Previous Page / page number / Next Page; offset right of the list. previousRequired /
+ * nextRequired: measured button widths (0 = not measured; design widths are minimums); the page number fills the room between.
+ */
+export function journalReaderLayout(buttonHeight, listWidth, previousRequired = 0, nextRequired = 0) {
   const T = TEXT_DIALOG;
   const P = DIALOG_SHELL.padding;
   const h = tdSize(buttonHeight);
   const page = rect(P, DIALOG_SHELL.contentTop, T.journalPageWidth, T.journalPageHeight);
   const y = bottom(page) + T.journalNavGap;
-  const inner = T.journalNavButtonWidth + T.journalNavTextGap;
+  const [previous, next] = rowPlace([T.journalNavButtonWidth, T.journalNavButtonWidth], [previousRequired, nextRequired], 1, 1, P, y,
+    T.journalPageWidth, h, 2 * T.journalNavTextGap);
+  const numberX = previous.x + previous.w + T.journalNavTextGap;
   return {
     width: T.journalPageWidth + 2 * P, height: y + h + P, offsetX: T.journalListOffsetX + tdSize(listWidth) + T.journalWindowGap, page,
-    previous: rect(P, y, T.journalNavButtonWidth, h),
-    pageNumber: rect(P + inner, y, T.journalPageWidth - 2 * inner, h),
-    next: rect(P + T.journalPageWidth - T.journalNavButtonWidth, y, T.journalNavButtonWidth, h),
+    previous, pageNumber: rect(numberX, y, Math.max(0, next.x - T.journalNavTextGap - numberX), h), next,
   };
 }
 
-/** UixTextDialogLayout.Confirm: the question (500 wide) and Cancel / Confirm. */
-export function confirmLayout(textHeight, buttonHeight) {
+/** UixTextDialogLayout.Confirm: the question (500 wide) and Cancel / Confirm (design widths grown to the measured ones, 0 = not measured). */
+export function confirmLayout(textHeight, buttonHeight, cancelRequired = 0, confirmRequired = 0) {
   const T = TEXT_DIALOG;
   const P = DIALOG_SHELL.padding;
   const h = tdSize(buttonHeight);
   const text = rect(P, DIALOG_SHELL.contentTop, T.confirmTextWidth, tdSize(textHeight));
   const y = bottom(text) + T.confirmButtonsGap;
-  return {
-    width: T.confirmTextWidth + 2 * P, height: y + h + P, text,
-    cancel: rect(P, y, T.confirmButtonWidth, h), confirm: rect(P + T.confirmTextWidth - T.confirmButtonWidth, y, T.confirmButtonWidth, h),
-  };
+  const [cancel, confirm] = rowPlace([T.confirmButtonWidth, T.confirmButtonWidth], [cancelRequired, confirmRequired], 1, 1, P, y,
+    T.confirmTextWidth, h, T.buttonGap);
+  return { width: T.confirmTextWidth + 2 * P, height: y + h + P, text, cancel, confirm };
 }
 
 // ---------- Survival handbook (UixHandbookLayout / UixFlatListLayout; batch 6a) ----------
@@ -2320,8 +2329,11 @@ export const FLAT_LIST_STYLE = {
   highlightInsetX: 2,
 };
 
-/** UixHandbookLayout.Compute: nav column + Pause switch left, search / list well (overview) or page well (detail), button row. */
-export function handbookLayout(controlHeight, listHeight) {
+/**
+ * UixHandbookLayout.Compute: nav column + Pause switch left, search / list well (overview) or page well (detail), button row. The
+ * *Required widths are measured buttons (0 = not measured): design widths are minimums, fitted into the main column (rowPlace).
+ */
+export function handbookLayout(controlHeight, listHeight, backRequired = 0, closeHandbookRequired = 0, overviewRequired = 0, closeRequired = 0) {
   const H = HANDBOOK;
   const P = DIALOG_SHELL.padding;
   const top = DIALOG_SHELL.contentTop;
@@ -2339,15 +2351,19 @@ export function handbookLayout(controlHeight, listHeight) {
   const right = mainX + mainW;
   const categoryX = mainX + H.searchWidth + H.categoryGap;
   const countX = categoryX + H.categoryWidth + H.resultGap;
+  const listRow = rowPlace([H.backWidth, H.closeHandbookWidth], [backRequired, closeHandbookRequired], 1, 1, mainX, by, mainW, ch,
+    GAP_ROLES.buttonRow);
+  const pageRow = rowPlace([H.backWidth, H.overviewWidth, H.closeWidth], [backRequired, overviewRequired, closeRequired], 1, 1, mainX, by, mainW, ch,
+    GAP_ROLES.buttonRow);
   return {
     width: right + P, height: by + ch + P,
     nav: rect(P, top, H.navWidth, mainH), pause: rect(P, by, H.navWidth, ch),
     search: rect(mainX, top, H.searchWidth, ch), categoryFilter: rect(categoryX, top, H.categoryWidth, ch), resultCount: rect(countX, top, Math.max(0, right - countX), ch),
     listWell: rect(mainX, wellY, wellW, wellH), list: rect(mainX + ip, wellY + ip, H.listWidth, lh), listScrollbar: rect(scrollX, wellY, H.scrollbarWidth, wellH),
-    back: rect(mainX, by, H.backWidth, ch), closeHandbook: rect(right - H.closeHandbookWidth, by, H.closeHandbookWidth, ch),
+    back: listRow[0].w <= pageRow[0].w ? listRow[0] : pageRow[0], closeHandbook: listRow[1],
     pageWell: rect(mainX, top, wellW, mainH), page: rect(mainX + ip, top + ip, H.listWidth, Math.max(0, mainH - 2 * ip)),
     pageScrollbar: rect(scrollX, top, H.scrollbarWidth, mainH),
-    overview: rect(mainX + centerUnscaled(mainW, H.overviewWidth), by, H.overviewWidth, ch), close: rect(right - H.closeWidth, by, H.closeWidth, ch),
+    overview: pageRow[1], close: pageRow[2],
   };
 }
 
@@ -2531,8 +2547,21 @@ function ccStack(parts, columns, columnX, top, ch, lh) {
   return { slots, tallest };
 }
 
-/** UixCharacterCreationLayout.Create: part columns around the 265 preview, Show dressed, button row; class tab in the same pane. */
-export function characterCreationLayout(parts, controlHeight, labelHeight, tabStripHeight) {
+/**
+ * UixCharacterCreationLayout.ShowDressedRect: the Show dressed switch grown to its measured width (0 = not measured), at most the
+ * preview's width, centred under the preview.
+ */
+export function ccShowDressedRect(previewX, previewBottom, required) {
+  const C2 = CHARACTER_CREATION;
+  const w = Math.min(rowGrow(C2.toggleWidth, required), C2.previewWidth);
+  return rect(previewX + centerUnscaled(C2.previewWidth, w), previewBottom + C2.toggleGap, w, C2.toggleHeight);
+}
+
+/**
+ * UixCharacterCreationLayout.Create: part columns around the 265 preview, Show dressed, button row; class tab in the same pane. labels
+ * (UixCharacterCreationLabelWidths): measured widths { randomize, lastSelection, confirmSkin, confirmClass, cancel, showDressed } (missing = 0).
+ */
+export function characterCreationLayout(parts, controlHeight, labelHeight, tabStripHeight, labels = {}) {
   const C2 = CHARACTER_CREATION;
   const P = DIALOG_SHELL.padding;
   const top = DIALOG_SHELL.contentTop;
@@ -2556,21 +2585,23 @@ export function characterCreationLayout(parts, controlHeight, labelHeight, tabSt
   const nextX = nameX + C2.classNameWidth + C2.arrowGap;
   const counterX = nextX + ch + C2.counterGap;
   const descY = paneTop + ch + C2.descriptionGap;
+  const [randomize, lastSelection, confirmSkin] = rowPlace([C2.randomizeWidth, C2.lastSelectionWidth, C2.confirmWidth],
+    [labels.randomize ?? 0, labels.lastSelection ?? 0, labels.confirmSkin ?? 0], 2, 1, P, by, contentWidth, ch, C2.buttonGap);
+  const [confirmClass] = rowPlace([C2.confirmWidth], [labels.confirmClass ?? 0], 0, 1, P, by, contentWidth, ch, C2.buttonGap);
   return {
     width: right + P, height: paneTop + paneHeight + P, tabs: rect(P, top, contentWidth, tabs), paneTop, paneHeight,
-    preview, showDressed: rect(previewX + centerUnscaled(C2.previewWidth, C2.toggleWidth), preview.y + preview.h + C2.toggleGap, C2.toggleWidth, C2.toggleHeight),
-    randomize: rect(P, by, C2.randomizeWidth, ch), lastSelection: rect(P + C2.randomizeWidth + C2.buttonGap, by, C2.lastSelectionWidth, ch),
-    confirmSkin: rect(right - C2.confirmWidth, by, C2.confirmWidth, ch), parts: slots,
+    preview, showDressed: ccShowDressedRect(previewX, preview.y + preview.h, labels.showDressed ?? 0),
+    randomize, lastSelection, confirmSkin, parts: slots,
     classPreview: rect(P, paneTop, C2.classPreviewWidth, Math.max(0, paneHeight - ch - C2.buttonRowGap)),
     classPrev: rect(classX, paneTop, ch, ch), className: rect(nameX, paneTop, C2.classNameWidth, ch), classNext: rect(nextX, paneTop, ch, ch),
     classCounter: rect(counterX, paneTop, Math.max(0, right - counterX), ch),
     classDescription: rect(classX, descY, Math.max(0, right - classX), Math.max(0, by - C2.buttonRowGap - descY)),
-    confirmClass: rect(right - C2.confirmWidth, by, C2.confirmWidth, ch),
+    confirmClass,
   };
 }
 
-/** UixCharacterCreationLayout.Barber: one part column (column breaks ignored), cost line + note, the preview, Cancel / Confirm. */
-export function barberLayout(parts, controlHeight, labelHeight, noteHeight) {
+/** UixCharacterCreationLayout.Barber: one part column (column breaks ignored), cost line + note, the preview, Cancel / Confirm (labels as above). */
+export function barberLayout(parts, controlHeight, labelHeight, noteHeight, labels = {}) {
   const C2 = CHARACTER_CREATION;
   const P = DIALOG_SHELL.padding;
   const top = DIALOG_SHELL.contentTop;
@@ -2584,10 +2615,11 @@ export function barberLayout(parts, controlHeight, labelHeight, noteHeight) {
   const previewX = P + C2.columnWidth + C2.columnGap;
   const right = previewX + C2.previewWidth;
   const preview = rect(previewX, top, C2.previewWidth, Math.max(0, body - C2.buttonRowGap - C2.toggleHeight - C2.toggleGap));
+  const [cancel, confirm] = rowPlace([C2.cancelWidth, C2.confirmWidth], [labels.cancel ?? 0, labels.confirmSkin ?? 0], 1, 1, P, by, right - P, ch,
+    C2.buttonGap);
   return {
     width: right + P, height: by + ch + P, parts: slots, costLine: cost, costNote: note, preview,
-    showDressed: rect(previewX + centerUnscaled(C2.previewWidth, C2.toggleWidth), preview.y + preview.h + C2.toggleGap, C2.toggleWidth, C2.toggleHeight),
-    cancel: rect(P, by, C2.cancelWidth, ch), confirm: rect(right - C2.confirmWidth, by, C2.confirmWidth, ch),
+    showDressed: ccShowDressedRect(previewX, preview.y + preview.h, labels.showDressed ?? 0), cancel, confirm,
   };
 }
 

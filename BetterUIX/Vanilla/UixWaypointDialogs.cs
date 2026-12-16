@@ -278,20 +278,30 @@ internal static class UixWaypointDialogs
             (i, ctx, x, yy, size) => capi.Gui.Icons.DrawIcon(ctx, "wp" + icons[i].UcFirst(), x, yy, size, size, white), iconIndex);
         composer.AddInteractiveElement(iconGrid, IconGridKey);
 
-        double buttonWidth = UixWaypointDialogLayout.ButtonWidth;
-        var cancel = new UixButton(capi, Lang.Get("Cancel"), null, ElementBounds.Fixed(pad, buttonY, buttonWidth, buttonHeight),
-            UixButtonVariant.Outline, UixButtonSize.Md);
+        // Cancel left, Delete centred, Save right: the design width (vanilla 100) is a minimum, grown to each label at the drawn font (UI
+        // font weight included) and fitted into the content row (UixRowFit).
+        string cancelText = Lang.Get("Cancel");
+        string deleteText = Lang.Get("Delete");
+        string saveText = Lang.Get("Save");
+        float bw = (float)UixWaypointDialogLayout.ButtonWidth;
+        float Measure(string t) => (float)UixButton.MeasureWidth(t, null, UixButtonSize.Md, theme);
+        float[] design = withDelete ? new[] { bw, bw, bw } : new[] { bw, bw };
+        float[] required = withDelete
+            ? new[] { Measure(cancelText), Measure(deleteText), Measure(saveText) }
+            : new[] { Measure(cancelText), Measure(saveText) };
+        UixRect[] row = UixRowFit.Row(design, required, 1, 1, (float)pad, (float)buttonY, (float)contentWidth, (float)buttonHeight,
+            UixGapRoles.ButtonRow);
+        static ElementBounds Fixed(UixRect r) => ElementBounds.Fixed(r.X, r.Y, r.Width, r.Height);
+        var cancel = new UixButton(capi, cancelText, null, Fixed(row[0]), UixButtonVariant.Outline, UixButtonSize.Md);
         composer.AddInteractiveElement(cancel, CancelKey);
         UixButton? delete = null;
         if (withDelete)
         {
-            delete = new UixButton(capi, Lang.Get("Delete"), null,
-                ElementBounds.Fixed(pad + (contentWidth - buttonWidth) / 2, buttonY, buttonWidth, buttonHeight), UixButtonVariant.Danger, UixButtonSize.Md);
+            delete = new UixButton(capi, deleteText, null, Fixed(row[1]), UixButtonVariant.Danger, UixButtonSize.Md);
             composer.AddInteractiveElement(delete, DeleteKey);
         }
         // Added enabled so it gets a tab index; the caller sets the vanilla initial state after composing.
-        var save = new UixButton(capi, Lang.Get("Save"), null,
-            ElementBounds.Fixed(pad + contentWidth - buttonWidth, buttonY, buttonWidth, buttonHeight), UixButtonVariant.Primary, UixButtonSize.Md);
+        var save = new UixButton(capi, saveText, null, Fixed(row[^1]), UixButtonVariant.Primary, UixButtonSize.Md);
         composer.AddInteractiveElement(save, SaveKey);
 
         composer.Compose(focusFirstElement: false);

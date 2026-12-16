@@ -127,6 +127,8 @@ public sealed class NavigationView : IShowcaseView
         double overflowWidth = Math.Min(OverflowStripWidth, width);
         panels.Add(0, "tabs-overflow", k => composer.AddUixTabs(OverflowTabs, 0, i => report($"Overflow tab: {OverflowTabs[i].Label}"),
             ElementBounds.Fixed(0, y, overflowWidth, 0), UixTabsVariant.Underline, key: k));
+        UixTabs overflowTabs = composer.GetUixTabs("tabs-overflow");
+        composer.GetUixScrollView(UixShowcaseDialog.ScrollKey).HandOffWheel(overflowTabs.Bounds, overflowTabs);
         y += UixNavigationStyles.TabHeight(UixTabsVariant.Underline, context.Theme) + 1 + RowGap;
         panels.Add(0, "tabs-overflow-note", k => t.Hint(composer,
             "Arrows scroll by one tab and disable at the ends; the wheel scrolls; the selected tab scrolls into view.", 0, y, width, k));

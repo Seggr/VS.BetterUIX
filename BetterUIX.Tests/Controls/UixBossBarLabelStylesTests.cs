@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using BetterUIX.Controls.Core;
+using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Theme;
 using BetterUIX.Controls.Vanilla;
 using Xunit;
@@ -188,5 +189,156 @@ public sealed class UixBossBarLabelStylesTests : IDisposable
         Assert.Equal(0f, UixBossBarLabelStyles.Paint(Theme, 1f).StrokeWidth);
         UixStyleRegistry.ResetToBuiltIns();
         Assert.Equal(2f, UixBossBarLabelStyles.Paint(Theme, 1f).StrokeWidth);
+    }
+    // ---------- TODO-0420: Paint through UixTextOutline.Of, paint.Outline ----------
+
+    /// <summary>The pre-TODO-0420 formula: opacity fade on both colours, width = UixPixel.Line of the border width when the faded alpha &gt; 0.</summary>
+    private static UixBossBarLabelPaint OldPaint(UixTheme theme, UixVisual v, float scale)
+    {
+        float opacity = float.IsFinite(v.Opacity) ? Math.Clamp(v.Opacity, 0f, 1f) : 1f;
+        UixColor text = v.TextColor.MultiplyAlpha(opacity);
+        UixColor stroke = v.BorderColor.MultiplyAlpha(opacity);
+        float width = stroke.A > 0f ? UixPixel.Line(v.BorderWidth, UixPixel.SafeScale(scale)) : 0f;
+        return new UixBossBarLabelPaint(text, stroke, width, theme.Typography.Sizes.Get(UixBossBarLabelStyles.Size), UixBossBarLabelStyles.Weight);
+    }
+
+    private static UixVisual RegisterLabel(float opacity, float borderWidth)
+    {
+        UixVisual v = UixBossBarLabelStyles.Label(Theme).Normal with { Opacity = opacity, BorderWidth = borderWidth };
+        UixStyleRegistry.Register(UixBossBarLabelStyles.LabelClass, _ => UixStateStyles.Uniform(v));
+        return v;
+    }
+
+    public static IEnumerable<object[]> ScaleOpacityWidth()
+    {
+        float[] scales = { 1f, 1.125f, 2f, 0.5f, float.NaN, 0f };
+        float[] opacities = { 0f, 0.5f, float.NaN, 1f };
+        float[] widths = { 1.5f, 3f, 0.4f, 0f, -2f, float.NaN };
+        foreach (float s in scales)
+        {
+            foreach (float o in opacities)
+            {
+                foreach (float w in widths)
+                {
+                    yield return new object[] { s, o, w };
+                }
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(ScaleOpacityWidth))]
+    public void Paint_EqualsOldFormula(float scale, float opacity, float borderWidth)
+    {
+        UixVisual v = RegisterLabel(opacity, borderWidth);
+        UixBossBarLabelPaint expected = OldPaint(Theme, v, scale);
+        UixBossBarLabelPaint actual = UixBossBarLabelStyles.Paint(Theme, scale);
+        Assert.Equal(expected, actual);
+    }
+
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(2f)]
+    [InlineData(float.NaN)]
+    public void Paint_FullyFaded_NoOutline(float scale)
+    {
+        RegisterLabel(0f, 1.5f);
+        UixBossBarLabelPaint p = UixBossBarLabelStyles.Paint(Theme, scale);
+        Assert.Equal(0f, p.StrokeWidth);
+        Assert.Equal(0f, p.StrokeColor.A);
+        Assert.Equal(0f, p.TextColor.A);
+        Assert.False(p.Outline.IsVisible);
+        Assert.Equal(0, p.Outline.Padding);
+    }
+
+    [Theory]
+    [InlineData(1f, 2f)]
+    [InlineData(1.125f, 2f)]
+    [InlineData(2f, 3f)]
+    [InlineData(0.5f, 1f)]
+    [InlineData(float.NaN, 2f)]
+    [InlineData(0f, 2f)]
+    public void Paint_OpacityHalfOrNaN_KeepsWidth(float scale, float expected)
+    {
+        RegisterLabel(0.5f, 1.5f);
+        Assert.Equal(expected, UixBossBarLabelStyles.Paint(Theme, scale).StrokeWidth);
+        RegisterLabel(float.NaN, 1.5f);
+        UixBossBarLabelPaint p = UixBossBarLabelStyles.Paint(Theme, scale);
+        Assert.Equal(expected, p.StrokeWidth);
+        Assert.Equal(C.Shadow.MultiplyAlpha(0.7f), p.StrokeColor); // NaN opacity = 1
+    }
+
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(1.125f)]
+    [InlineData(2f)]
+    [InlineData(0.5f)]
+    [InlineData(float.NaN)]
+    [InlineData(0f)]
+    public void Paint_EqualsTextOutlineOf_WithFadedColour(float scale)
+    {
+        UixVisual v = RegisterLabel(0.5f, 1.5f);
+        UixTextOutline of = UixTextOutline.Of(v, scale);
+        UixBossBarLabelPaint p = UixBossBarLabelStyles.Paint(Theme, scale);
+        Assert.Equal(of.Width, p.StrokeWidth);
+        Assert.Equal(v.BorderColor.MultiplyAlpha(0.5f), p.StrokeColor);
+    }
+
+    [Theory]
+    [InlineData(0f, 1.5f, 1f)]
+    [InlineData(0.5f, 1.5f, 2f)]
+    [InlineData(1f, 3f, 1f)]
+    [InlineData(1f, 0f, 1f)]
+    [InlineData(1f, 1.5f, float.NaN)]
+    public void Outline_MatchesStrokeColorAndWidth(float opacity, float borderWidth, float scale)
+    {
+        RegisterLabel(opacity, borderWidth);
+        UixBossBarLabelPaint p = UixBossBarLabelStyles.Paint(Theme, scale);
+        Assert.Equal(new UixTextOutline(p.StrokeColor, p.StrokeWidth), p.Outline);
+        Assert.Equal(p.StrokeColor, p.Outline.Color);
+        Assert.Equal(p.StrokeWidth, p.Outline.Width);
+        Assert.Equal(p.StrokeWidth > 0f, p.Outline.IsVisible);
+    }
+
+    [Fact]
+    public void Outline_DefaultPaint_IsVisible2px()
+    {
+        UixBossBarLabelPaint p = UixBossBarLabelStyles.Paint(Theme, 1f);
+        Assert.True(p.Outline.IsVisible);
+        Assert.Equal(2f, p.Outline.Width);
+        Assert.Equal(2, p.Outline.Padding);
+        Assert.Equal(C.Shadow.MultiplyAlpha(0.7f), p.Outline.Color);
+    }
+
+    [Fact]
+    public void Outline_OfDirectlyBuiltPaint_UsesItsFields()
+    {
+        var paint = new UixBossBarLabelPaint(UixColor.FromHex("#ffffff"), UixColor.FromHex("#ff000080"), 3f, 15f, UixFontWeight.Medium);
+        Assert.Equal(new UixTextOutline(UixColor.FromHex("#ff000080"), 3f), paint.Outline);
+        Assert.False((paint with { StrokeWidth = 0f }).Outline.IsVisible);
+    }
+
+    /// <summary>Known intended change (TODO-0420): an infinite border width now gives no outline (UixTextOutline.Of); it was 1 px.</summary>
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(2f)]
+    public void Paint_InfiniteBorderWidth_NoOutline_WasOnePx(float scale)
+    {
+        UixVisual v = RegisterLabel(1f, float.PositiveInfinity);
+        Assert.Equal(1f, OldPaint(Theme, v, scale).StrokeWidth);
+        UixBossBarLabelPaint p = UixBossBarLabelStyles.Paint(Theme, scale);
+        Assert.Equal(0f, p.StrokeWidth);
+        Assert.False(p.Outline.IsVisible);
+    }
+
+    /// <summary>Source guard: the boss bar font applies the paint's outline (BossBarLabelPatch.CreateFont, TODO-0420).</summary>
+    [Fact]
+    public void BossBarLabelPatch_CreateFont_AppliesPaintOutline()
+    {
+        string path = System.IO.Path.Combine(BetterUIX.Tests.Theme.MainMenuPlaygroundJsSyncTests.FindRepoRoot(), "BetterUIX", "Vanilla",
+            "BossBarLabelPatch.cs");
+        string src = System.Text.RegularExpressions.Regex.Replace(System.IO.File.ReadAllText(path), @"\s+", " ");
+        Assert.Contains("return paint.Outline.ApplyTo(font);", src);
+        Assert.DoesNotContain("font.WithStroke(paint.StrokeColor", src);
     }
 }

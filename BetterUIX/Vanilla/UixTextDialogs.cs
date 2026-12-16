@@ -300,7 +300,9 @@ internal static class UixTextDialogs
         (UixColor Color, string Text)? ink = Ink(dialog, capi);
         float control = UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height;
         float inkLine = ink is null ? 0f : (float)UixLabel.LineHeight(UixTextSize.Sm, null, theme);
-        UixTextInputDialogGeometry g = UixTextDialogLayout.TextInput(config.MaxWidth, config.MaxHeight, UixTextArea.EditorInsets(theme), control, inkLine);
+        // The button design widths are minimums: grown to the labels measured at the drawn font (UI font weight included, UixRowFit).
+        UixTextInputDialogGeometry g = UixTextDialogLayout.TextInput(config.MaxWidth, config.MaxHeight, UixTextArea.EditorInsets(theme), control, inkLine,
+            MeasureButton(Lang.Get("Cancel"), theme), MeasureButton(Lang.Get("Save"), theme));
 
         IReadOnlyList<string> sizes = UixTextDialogLayout.FontSizes(config.FontSize.ToString());
         int sizeIndex = IndexOf(sizes, dialog.FontSize.ToString());
@@ -373,8 +375,14 @@ internal static class UixTextDialogs
     {
         float labelWidth = (float)Math.Ceiling(labels.Max(l => UixLabel.Measure(l, UixTextSize.Sm, null, 0, theme).Width));
         return UixTextDialogLayout.SignPost(labelWidth, UixFormMetrics.Input(UixInputSize.Md, theme).Height,
-            UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height);
+            UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height, MeasureButton(Lang.Get("Cancel"), theme), MeasureButton(Lang.Get("Save"), theme));
     }
+
+    /// <summary>
+    /// Unscaled width of an md text button with this label at the drawn font (the player's UI font weight included): what a dialog's
+    /// button row grows its design widths to (<see cref="UixRowFit"/>). Main thread (Cairo).
+    /// </summary>
+    public static float MeasureButton(string text, UixTheme theme) => (float)UixButton.MeasureWidth(text, null, UixButtonSize.Md, theme);
 
     private static GuiComposer BuildReadonlyBook(GuiDialogReadonlyBook dialog, ICoreClientAPI capi, GuiComposer current, ElementBounds placement,
         Action<Exception> log)
@@ -385,7 +393,8 @@ internal static class UixTextDialogs
         bool paged = dialog.Pages.Count > 1;
         bool transcribe = BookTranscribeField!.GetValue(dialog) is not null;
         UixBookDialogGeometry g = UixTextDialogLayout.ReadonlyBook(BookLineHeight(font), maxLines, paged, transcribe,
-            UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height);
+            UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height, MeasureButton(Lang.Get("Close"), theme),
+            transcribe ? MeasureButton(Lang.Get("Transcribe"), theme) : 0f);
         GuiComposer composer = UixMachineDialogs.BeginShell(capi, current.DialogName, placement, g.Width, g.Height, dialog.Title ?? "",
             () => dialog.TryClose(), log);
         AddReadonlyBookContent(composer, g, TextDialogOrigin.Dialog, font, "", paged, PageNumberOf(current),
@@ -402,7 +411,9 @@ internal static class UixTextDialogs
         int maxLines = (int)BookMaxLinesField!.GetValue(dialog)!;
         string title = (current.GetElement(TitleKey) as GuiElementEditableTextBase)?.GetText() ?? dialog.Title ?? "";
         UixBookDialogGeometry g = UixTextDialogLayout.EditableBook(BookLineHeight(font), maxLines, UixTextArea.EditorInsets(theme),
-            UixFormMetrics.Input(UixInputSize.Md, theme).Height, UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height);
+            UixFormMetrics.Input(UixInputSize.Md, theme).Height, UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height,
+            MeasureButton(Lang.Get("Cancel"), theme), MeasureButton(Lang.Get("editablebook-sign"), theme),
+            MeasureButton(Lang.Get("editablebook-save"), theme));
         GuiComposer composer = UixMachineDialogs.BeginShell(capi, current.DialogName, placement, g.Width, g.Height, Lang.Get("Edit book"),
             Bind<Action>(dialog, EditCloseMethod!), log);
         AddEditableBookContent(composer, capi, g, TextDialogOrigin.Dialog, font, title, Lang.Get("Book title"), PageNumberOf(current),
@@ -456,7 +467,7 @@ internal static class UixTextDialogs
         int index = (int)JournalCurrentField!.GetValue(dialog)!;
         string title = index >= 0 && index < items.Count ? Lang.Get(items[index]?.Title ?? "") : "";
         UixJournalReaderGeometry g = UixTextDialogLayout.JournalReader(UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height,
-            UixTextDialogLayout.JournalList().Width);
+            UixTextDialogLayout.JournalList().Width, MeasureButton(Lang.Get("Previous Page"), theme), MeasureButton(Lang.Get("Next Page"), theme));
         ElementBounds readerPlacement = UixMachineDialogs.Placement(EnumDialogArea.LeftMiddle, g.OffsetX, 0);
         Action closeVanilla = Bind<Action>(dialog, JournalCloseItemMethod!);
         GuiComposer composer = UixMachineDialogs.BeginShell(capi, current.DialogName, readerPlacement, g.Width, g.Height, title, () =>
@@ -497,10 +508,10 @@ internal static class UixTextDialogs
         return composer.Compose();
     }
 
-    /// <summary>The confirm geometry for the theme (text measured at the vanilla 500 width).</summary>
+    /// <summary>The confirm geometry for the theme (text measured at the vanilla 500 width, the buttons at their labels).</summary>
     public static UixConfirmDialogGeometry ConfirmGeometry(UixTheme theme, string text)
         => UixTextDialogLayout.Confirm((float)Math.Ceiling(UixLabel.Measure(text, UixTextSize.Base, null, UixTextDialogLayout.ConfirmTextWidth, theme).Height),
-            UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height);
+            UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height, MeasureButton(Lang.Get("Cancel"), theme), MeasureButton(Lang.Get("Confirm"), theme));
 
     // ---------- shared content (dialogs and showcase) ----------
 

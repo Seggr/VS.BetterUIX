@@ -116,9 +116,6 @@ internal sealed class WorldEditModifyView : WorldEditView
         int columns = UixWorldEditLayout.FactsColumns(factsW - 2f * UixWorldEditLayout.FactsPadding);
         WorldEditFact[] facts = Facts();
         float factsH = WorldEditFactsElement.Height(facts.Length, columns);
-        float controlW = Math.Min(UixWorldEditLayout.ControlWidth(w), UixWorldEditButtonWidths.RowActionWidth + UixWorldEditLayout.RowActionColumnExtra);
-        float textW = Math.Max(0f, w - controlW - UixWorldEditLayout.LabelGap - 2f * pad);
-        float buttonH = UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height;
         (string Label, string Desc, string Button, UixIcon Icon, Action Run)[] actions =
         {
             (L("Create a backup"), T("worlds-edit-backup-desc", "Copies the save file to the BackupSaves folder."), L("Create a backup"),
@@ -129,6 +126,13 @@ internal sealed class WorldEditModifyView : WorldEditView
                 T("worlds-edit-repair-desc", "For worlds that crash while loading: no entity spawning, spectator mode, corrupted chunks regenerated."),
                 T("worlds-edit-repair-button", "Repair..."), UixIcon.Settings, AskRepair),
         };
+        // The row action design width is a minimum: the column grows to the widest button label at the drawn font (UI font weight
+        // included, UixRowFit.Grow), still capped by the layout's control width.
+        float widestAction = actions.Max(a => (float)UixButton.MeasureWidth(a.Button, a.Icon, UixButtonSize.Md, theme));
+        float controlW = Math.Min(UixWorldEditLayout.ControlWidth(w),
+            UixRowFit.Grow(UixWorldEditButtonWidths.RowActionWidth, widestAction) + UixWorldEditLayout.RowActionColumnExtra);
+        float textW = Math.Max(0f, w - controlW - UixWorldEditLayout.LabelGap - 2f * pad);
+        float buttonH = UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height;
         var items = actions.Select(a => UixWorldEditRowItem.Row(WorldEditFonts.RowTextHeight(a.Label, a.Desc, textW, theme), buttonH)).ToList();
         items.Insert(0, UixWorldEditRowItem.Section());
         UixWorldEditRows maintenance = UixWorldEditLayout.Rows(items, w, textW, controlW);

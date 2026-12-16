@@ -10,11 +10,14 @@ const tabs = (cls, items, panels) => `
     ${panels.map((p) => `<div class="uix-tabs__panel" role="tabpanel">${p}</div>`).join('')}
   </div>`;
 
-/** A horizontal strip that may overflow (UixTabs + UixTabOverflow): tabs.scroll arrows at both ends, the tabs scroll between them. */
-const overflowTabs = (items, panels, width, selected = 0) => {
+/**
+ * A horizontal strip that may overflow (UixTabs + UixTabOverflow): tabs.scroll arrows at both ends, the tabs scroll between them. cls
+ * 'uix-tabs--pill': the pill strip, whose track (tabs.track) is the viewport between the arrows.
+ */
+const overflowTabs = (items, panels, width, selected = 0, cls = '') => {
   const arrow = (dir) => `<button type="button" class="uix-tabs__scroll" data-uix-style="tabs.scroll" data-tab-step="${dir}" aria-label="Scroll tabs ${dir < 0 ? 'left' : 'right'}">${icon(dir < 0 ? 'chevron-left' : 'chevron-right')}</button>`;
   return `
-  <div class="uix-tabs uix-tabs--overflow" data-uix="tabs" style="width:${width}px">
+  <div class="uix-tabs${cls ? ` ${cls}` : ''} uix-tabs--overflow" data-uix="tabs" style="width:${width}px">
     <div class="uix-tabs__strip">${arrow(-1)}<div class="uix-tabs__viewport">${tabList('', items, selected)}</div>${arrow(1)}</div>
     ${panels.map((p) => `<div class="uix-tabs__panel" role="tabpanel">${p}</div>`).join('')}
   </div>`;
@@ -53,6 +56,8 @@ export default {
     const overflow = `<div class="pg-stack">
       ${overflowTabs(characterTabs, characterTabs.map((t) => `<p class="pg-note">${t.label} tab.</p>`), 380)}
       ${overflowTabs(characterTabs.slice(0, 3), characterTabs.slice(0, 3).map((t) => `<p class="pg-note">${t.label} tab: everything fits, no arrows.</p>`), 380)}
+      ${overflowTabs(characterTabs, characterTabs.map((t) => `<p class="pg-note">${t.label} tab (pill): the track stays between the arrows, the tabs and thumb scroll inside it.</p>`), 380, 0, 'uix-tabs--pill')}
+      ${overflowTabs(characterTabs.slice(0, 3), characterTabs.slice(0, 3).map((t) => `<p class="pg-note">${t.label} tab (pill): everything fits, no arrows; the track spans the strip.</p>`), 380, 0, 'uix-tabs--pill')}
     </div>`;
     const vert = tabs('uix-tabs--vertical', [
       { label: 'Graphics', icon: 'eye' }, { label: 'Sound', icon: 'bell' }, { label: 'Controls', icon: 'mouse-pointer' }, { label: 'Interface', icon: 'panel-top' },
@@ -93,7 +98,7 @@ export default {
 
     return header('Navigation', 'Tabs, accordion, pagination and a stepper (design spec). The showcase sidebar itself is a column of ghost md buttons where the selected one keeps the hover look.')
       + section('Horizontal tabs', '', horiz)
-      + section('Tab overflow arrows', 'Tabs wider than the strip scroll between a left and a right arrow (tabs.scroll, UixTabOverflow / TAB_OVERFLOW): a click scrolls by one tab and aligns it at that edge, an arrow is disabled at its end, the wheel scrolls, the selected or keyboard-focused tab is scrolled into view. No arrows while everything fits.', overflow)
+      + section('Tab overflow arrows', 'Tabs wider than the strip scroll between a left and a right arrow (tabs.scroll, UixTabOverflow / TAB_OVERFLOW): a click scrolls by one tab and aligns it at that edge, an arrow is disabled at its end, the wheel scrolls, the selected or keyboard-focused tab is scrolled into view. No arrows while everything fits. Underline strips first, then pill strips (the track is the viewport between the arrows).', overflow)
       + section('Pill tabs', '', pill)
       + section('Vertical tabs', '', vert)
       + section('Accordion', '', accordions)

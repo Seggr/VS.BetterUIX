@@ -165,12 +165,18 @@ public static class UixTextDialogLayout
         return list.AsReadOnly();
     }
 
+    /// <summary>Least gap between two buttons of a row when measured labels widen them (<see cref="UixGapRoles.ButtonRow"/>).</summary>
+    public const float ButtonGap = UixGapRoles.ButtonRow;
+
     /// <summary>
     /// The sign text dialog: the vanilla editor box (<paramref name="maxWidth"/> + 4 x <paramref name="maxHeight"/> - 2, at
     /// least 1 x 1) inside a field with <paramref name="fieldInsets"/>, an optional ink row (<paramref name="inkLineHeight"/>
-    /// &gt; 0) and Cancel / font size / Save. The field is centred in the content width.
+    /// &gt; 0) and Cancel / font size / Save. The field is centred in the content width. <paramref name="cancelRequired"/> /
+    /// <paramref name="saveRequired"/>: the buttons' widths measured at the drawn font (<c>UixButton.MeasureWidth</c>, 0 = not
+    /// measured); the design widths are minimums (<see cref="UixRowFit"/>) and the dialog widens when the row needs it.
     /// </summary>
-    public static UixTextInputDialogGeometry TextInput(int maxWidth, int maxHeight, UixInsets fieldInsets, float controlHeight, float inkLineHeight)
+    public static UixTextInputDialogGeometry TextInput(int maxWidth, int maxHeight, UixInsets fieldInsets, float controlHeight, float inkLineHeight,
+        float cancelRequired = 0f, float saveRequired = 0f)
     {
         float h = Size(controlHeight);
         float editorWidth = Math.Max(1f, Math.Clamp(maxWidth, 0, MaxBox) + EditorExtraWidth);
@@ -179,7 +185,9 @@ public static class UixTextDialogLayout
         float top = Size(fieldInsets.Top);
         float fieldWidth = editorWidth + left + Size(fieldInsets.Right);
         float fieldHeight = editorHeight + top + Size(fieldInsets.Bottom);
-        float contentWidth = Math.Max(fieldWidth, TextInputMinContentWidth);
+        float[] design = { TextInputButtonWidth, FontSizeWidth, TextInputButtonWidth };
+        float[] required = { cancelRequired, FontSizeWidth, saveRequired };
+        float contentWidth = Math.Max(Math.Max(fieldWidth, TextInputMinContentWidth), UixRowFit.Total(UixRowFit.Grow(design, required), ButtonGap));
 
         var field = new UixRect(P + MathF.Floor((contentWidth - fieldWidth) / 2f), Top, fieldWidth, fieldHeight);
         var editor = new UixRect(field.X + left, field.Y + top, editorWidth, editorHeight);
@@ -196,10 +204,8 @@ public static class UixTextDialogLayout
             y += ink;
         }
         y += ButtonsGap;
-        var cancel = new UixRect(P, y, TextInputButtonWidth, h);
-        var fontSize = new UixRect(P + MathF.Floor((contentWidth - FontSizeWidth) / 2f), y, FontSizeWidth, h);
-        var save = new UixRect(P + contentWidth - TextInputButtonWidth, y, TextInputButtonWidth, h);
-        return new UixTextInputDialogGeometry(contentWidth + 2f * P, y + h + P, field, editor, hasInk, swatch, inkText, cancel, fontSize, save);
+        UixRect[] row = UixRowFit.Row(design, required, 1, 1, P, y, contentWidth, h, ButtonGap);
+        return new UixTextInputDialogGeometry(contentWidth + 2f * P, y + h + P, field, editor, hasInk, swatch, inkText, row[0], row[1], row[2]);
     }
 
     /// <summary>
@@ -233,9 +239,11 @@ public static class UixTextDialogLayout
 
     /// <summary>
     /// The sign post dialog: eight rows of label (<paramref name="labelWidth"/>, clamped to
-    /// <see cref="SignPostMaxLabelWidth"/>) and input (<paramref name="inputHeight"/> high), then Cancel / Save.
+    /// <see cref="SignPostMaxLabelWidth"/>) and input (<paramref name="inputHeight"/> high), then Cancel / Save (design widths grown to
+    /// the measured <paramref name="cancelRequired"/> / <paramref name="saveRequired"/>, 0 = not measured; <see cref="UixRowFit.Row"/>).
     /// </summary>
-    public static UixSignPostDialogGeometry SignPost(float labelWidth, float inputHeight, float buttonHeight)
+    public static UixSignPostDialogGeometry SignPost(float labelWidth, float inputHeight, float buttonHeight, float cancelRequired = 0f,
+        float saveRequired = 0f)
     {
         float lw = Math.Min(Size(labelWidth), SignPostMaxLabelWidth);
         float ih = Size(inputHeight);
@@ -252,9 +260,9 @@ public static class UixTextDialogLayout
         }
         float contentWidth = lw + SignPostLabelGap + SignPostInputWidth;
         y += SignPostButtonsGap;
-        var cancel = new UixRect(P, y, SignPostButtonWidth, bh);
-        var save = new UixRect(P + contentWidth - SignPostButtonWidth, y, SignPostButtonWidth, bh);
-        return new UixSignPostDialogGeometry(contentWidth + 2f * P, y + bh + P, labels, inputs, cancel, save);
+        UixRect[] row = UixRowFit.Row(new[] { SignPostButtonWidth, SignPostButtonWidth }, new[] { cancelRequired, saveRequired }, 1, 1, P, y,
+            contentWidth, bh, ButtonGap);
+        return new UixSignPostDialogGeometry(contentWidth + 2f * P, y + bh + P, labels, inputs, row[0], row[1]);
     }
 
     // ---------- books ----------
@@ -296,44 +304,54 @@ public static class UixTextDialogLayout
     /// <summary>
     /// Reading a book: the page rich text (<see cref="BookPageWidth"/> x <see cref="BookTextHeight"/>) in a padded well,
     /// the page row (arrows only when <paramref name="paged"/>, the page number always, like vanilla), Close and, when
-    /// <paramref name="transcribe"/>, Transcribe.
+    /// <paramref name="transcribe"/>, Transcribe. <paramref name="closeRequired"/> / <paramref name="transcribeRequired"/>: measured
+    /// button widths (0 = not measured); the design widths are minimums and the dialog widens (page centred) when the row needs it.
     /// </summary>
-    public static UixBookDialogGeometry ReadonlyBook(float lineHeight, int maxLines, bool paged, bool transcribe, float buttonHeight)
+    public static UixBookDialogGeometry ReadonlyBook(float lineHeight, int maxLines, bool paged, bool transcribe, float buttonHeight,
+        float closeRequired = 0f, float transcribeRequired = 0f)
     {
         float h = Size(buttonHeight);
         float textHeight = BookTextHeight(lineHeight, maxLines, paged);
-        float contentWidth = BookPageWidth + 2f * BookPagePaddingX;
-        var page = new UixRect(P, Top, contentWidth, textHeight + 2f * BookPagePaddingY);
+        float pageWidth = BookPageWidth + 2f * BookPagePaddingX;
+        float[] design = transcribe ? new[] { BookButtonWidth, BookWideButtonWidth } : new[] { BookButtonWidth };
+        float[] required = transcribe ? new[] { closeRequired, transcribeRequired } : new[] { closeRequired };
+        float contentWidth = Math.Max(pageWidth, UixRowFit.Total(UixRowFit.Grow(design, required), ButtonGap));
+        var page = new UixRect(P + MathF.Floor((contentWidth - pageWidth) / 2f), Top, pageWidth, textHeight + 2f * BookPagePaddingY);
         var text = new UixRect(page.X + BookPagePaddingX, page.Y + BookPagePaddingY, BookPageWidth, textHeight);
         float y = page.Bottom + BookNavGap;
         (UixRect previous, UixRect number, UixRect next) = PageRow(y, contentWidth, h, paged);
         y += h + ButtonsGap;
-        var close = new UixRect(P, y, BookButtonWidth, h);
-        UixRect action = transcribe ? new UixRect(P + contentWidth - BookWideButtonWidth, y, BookWideButtonWidth, h) : default;
-        return new UixBookDialogGeometry(contentWidth + 2f * P, y + h + P, default, page, text, previous, number, next, close, default, action);
+        UixRect[] row = UixRowFit.Row(design, required, 1, transcribe ? 1 : 0, P, y, contentWidth, h, ButtonGap);
+        UixRect action = transcribe ? row[1] : default;
+        return new UixBookDialogGeometry(contentWidth + 2f * P, y + h + P, default, page, text, previous, number, next, row[0], default, action);
     }
 
     /// <summary>
     /// Writing a book: title input, the text field around a <see cref="BookPageWidth"/> x <see cref="BookTextHeight"/>
-    /// editor (<paramref name="fieldInsets"/>), the page row and Cancel / Sign / Save.
+    /// editor (<paramref name="fieldInsets"/>), the page row and Cancel / Sign / Save. <paramref name="cancelRequired"/> /
+    /// <paramref name="signRequired"/> / <paramref name="saveRequired"/>: measured button widths (0 = not measured); the design widths are
+    /// minimums and the dialog widens (title input with it, the field centred) when the row needs it.
     /// </summary>
-    public static UixBookDialogGeometry EditableBook(float lineHeight, int maxLines, UixInsets fieldInsets, float inputHeight, float buttonHeight)
+    public static UixBookDialogGeometry EditableBook(float lineHeight, int maxLines, UixInsets fieldInsets, float inputHeight, float buttonHeight,
+        float cancelRequired = 0f, float signRequired = 0f, float saveRequired = 0f)
     {
         float h = Size(buttonHeight);
         float textHeight = BookTextHeight(lineHeight, maxLines, false);
         float left = Size(fieldInsets.Left);
         float top = Size(fieldInsets.Top);
-        float contentWidth = BookPageWidth + left + Size(fieldInsets.Right);
+        float fieldWidth = BookPageWidth + left + Size(fieldInsets.Right);
+        float[] design = { BookButtonWidth, BookButtonWidth, BookWideButtonWidth };
+        float[] required = { cancelRequired, signRequired, saveRequired };
+        float contentWidth = Math.Max(fieldWidth, UixRowFit.Total(UixRowFit.Grow(design, required), ButtonGap));
         var title = new UixRect(P, Top, contentWidth, Size(inputHeight));
-        var field = new UixRect(P, title.Bottom + BookTitleGap, contentWidth, textHeight + top + Size(fieldInsets.Bottom));
+        var field = new UixRect(P + MathF.Floor((contentWidth - fieldWidth) / 2f), title.Bottom + BookTitleGap, fieldWidth,
+            textHeight + top + Size(fieldInsets.Bottom));
         var editor = new UixRect(field.X + left, field.Y + top, BookPageWidth, textHeight);
         float y = field.Bottom + BookNavGap;
         (UixRect previous, UixRect number, UixRect next) = PageRow(y, contentWidth, h, true);
         y += h + ButtonsGap;
-        var cancel = new UixRect(P, y, BookButtonWidth, h);
-        var sign = new UixRect(P + MathF.Floor((contentWidth - BookButtonWidth) / 2f), y, BookButtonWidth, h);
-        var save = new UixRect(P + contentWidth - BookWideButtonWidth, y, BookWideButtonWidth, h);
-        return new UixBookDialogGeometry(contentWidth + 2f * P, y + h + P, title, field, editor, previous, number, next, cancel, sign, save);
+        UixRect[] row = UixRowFit.Row(design, required, 1, 1, P, y, contentWidth, h, ButtonGap);
+        return new UixBookDialogGeometry(contentWidth + 2f * P, y + h + P, title, field, editor, previous, number, next, row[0], row[1], row[2]);
     }
 
     private static (UixRect Previous, UixRect Number, UixRect Next) PageRow(float y, float contentWidth, float h, bool arrows)
@@ -383,16 +401,22 @@ public static class UixTextDialogLayout
         return new UixJournalListGeometry(panel.Width + 2f * P, panel.Bottom + P, panel, viewport, JournalListWidth);
     }
 
-    /// <summary>The reading window, placed right of a list window <paramref name="listWidth"/> wide.</summary>
-    public static UixJournalReaderGeometry JournalReader(float buttonHeight, float listWidth)
+    /// <summary>
+    /// The reading window, placed right of a list window <paramref name="listWidth"/> wide. <paramref name="previousRequired"/> /
+    /// <paramref name="nextRequired"/>: measured widths of Previous Page / Next Page (0 = not measured; design widths are minimums,
+    /// <see cref="UixRowFit.Row"/>); the page number fills the room between them.
+    /// </summary>
+    public static UixJournalReaderGeometry JournalReader(float buttonHeight, float listWidth, float previousRequired = 0f, float nextRequired = 0f)
     {
         float h = Size(buttonHeight);
         var page = new UixRect(P, Top, JournalPageWidth, JournalPageHeight);
         float y = page.Bottom + JournalNavGap;
-        var previous = new UixRect(P, y, JournalNavButtonWidth, h);
-        var next = new UixRect(P + JournalPageWidth - JournalNavButtonWidth, y, JournalNavButtonWidth, h);
-        float inner = JournalNavButtonWidth + JournalNavTextGap;
-        var number = new UixRect(P + inner, y, JournalPageWidth - 2f * inner, h);
+        UixRect[] row = UixRowFit.Row(new[] { JournalNavButtonWidth, JournalNavButtonWidth }, new[] { previousRequired, nextRequired }, 1, 1, P, y,
+            JournalPageWidth, h, 2f * JournalNavTextGap);
+        UixRect previous = row[0];
+        UixRect next = row[1];
+        float numberX = previous.Right + JournalNavTextGap;
+        var number = new UixRect(numberX, y, Math.Max(0f, next.X - JournalNavTextGap - numberX), h);
         float offsetX = JournalListOffsetX + Size(listWidth) + JournalWindowGap;
         return new UixJournalReaderGeometry(JournalPageWidth + 2f * P, y + h + P, offsetX, page, previous, number, next);
     }
@@ -408,15 +432,18 @@ public static class UixTextDialogLayout
     /// <summary>Cancel / Confirm width.</summary>
     public const float ConfirmButtonWidth = 100f;
 
-    /// <summary>The confirm dialog: the question text (<paramref name="textHeight"/>, measured at 500 wide) and Cancel / Confirm.</summary>
-    public static UixConfirmDialogGeometry Confirm(float textHeight, float buttonHeight)
+    /// <summary>
+    /// The confirm dialog: the question text (<paramref name="textHeight"/>, measured at 500 wide) and Cancel / Confirm (design widths
+    /// grown to the measured <paramref name="cancelRequired"/> / <paramref name="confirmRequired"/>, 0 = not measured).
+    /// </summary>
+    public static UixConfirmDialogGeometry Confirm(float textHeight, float buttonHeight, float cancelRequired = 0f, float confirmRequired = 0f)
     {
         float h = Size(buttonHeight);
         var text = new UixRect(P, Top, ConfirmTextWidth, Size(textHeight));
         float y = text.Bottom + ConfirmButtonsGap;
-        var cancel = new UixRect(P, y, ConfirmButtonWidth, h);
-        var confirm = new UixRect(P + ConfirmTextWidth - ConfirmButtonWidth, y, ConfirmButtonWidth, h);
-        return new UixConfirmDialogGeometry(ConfirmTextWidth + 2f * P, y + h + P, text, cancel, confirm);
+        UixRect[] row = UixRowFit.Row(new[] { ConfirmButtonWidth, ConfirmButtonWidth }, new[] { cancelRequired, confirmRequired }, 1, 1, P, y,
+            ConfirmTextWidth, h, ButtonGap);
+        return new UixConfirmDialogGeometry(ConfirmTextWidth + 2f * P, y + h + P, text, row[0], row[1]);
     }
 
     /// <summary>Largest text box / line count used (keeps absurd inputs finite).</summary>

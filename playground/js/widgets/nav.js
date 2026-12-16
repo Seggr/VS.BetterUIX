@@ -92,7 +92,8 @@ export function initTabs(root) {
 
 /**
  * Horizontal tab strip overflow (port of UixTabs + UixTabOverflow): when the tabs are wider than the strip (.uix-tabs__strip), the root
- * gets .is-overflowing, the two tabs.scroll arrows show, the tabs scroll in .uix-tabs__viewport between them. An arrow click scrolls by one
+ * gets .is-overflowing, the two tabs.scroll arrows show, the tabs scroll in .uix-tabs__viewport between them (underline and pill strips;
+ * a pill strip's track is the viewport, class tabs.track, and stays put while the tabs scroll inside it). An arrow click scrolls by one
  * tab (tabOverflowStep), an arrow is disabled at its end, the wheel scrolls freely (UixScrollLogic.WheelStep 48 per notch), a selected or
  * keyboard-focused tab is scrolled into view (tabOverflowScrollIntoView). Returns null when the markup has no viewport.
  */
@@ -105,8 +106,11 @@ function initTabOverflow(root, list, tabs) {
   const starts = () => tabs.map((t) => t.offsetLeft);
   const sizes = () => tabs.map((t) => t.offsetWidth);
   const content = () => list.scrollWidth;
+  // Pill strips: the track's border (on the viewport) frames the scrolling tabs; C# counts it in the tabs' extent (TrackInset = border +
+  // padding), so it counts here too. 0 for underline strips.
+  const frame = () => viewport.offsetWidth - viewport.clientWidth;
   const sync = () => {
-    root.classList.toggle('is-overflowing', content() > strip.clientWidth + tol);
+    root.classList.toggle('is-overflowing', content() + frame() > strip.clientWidth + tol);
     const max = Math.max(0, content() - viewport.clientWidth);
     for (const a of arrows) {
       a.disabled = Number(a.dataset.tabStep) < 0 ? viewport.scrollLeft <= tol : viewport.scrollLeft >= max - tol;

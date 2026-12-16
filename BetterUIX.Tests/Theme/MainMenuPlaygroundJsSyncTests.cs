@@ -498,6 +498,18 @@ public class MainMenuPlaygroundJsSyncTests
         }
     }
 
+    /// <summary>worldEditShellLayout mirrors <see cref="UixWorldEditLayout.Shell"/>: the back button grown to its measured width, at most a third of the header (TODO-0421).</summary>
+    [Fact]
+    public void WorldEditShellLayout_JsPort_BackGrownAndCapped()
+    {
+        string src = ReadModule(WorldEditJs);
+        Assert.Matches(@"(?m)^export\s+function\s+worldEditShellLayout\s*\(\s*w\s*,\s*h\s*,\s*backRequired\s*=\s*0\s*\)", src);
+        Assert.Matches(@"import\s*\{[^}]*\browGrow\b[^}]*\}\s*from\s*'\./controls-consts\.js'", src);
+        AssertModuleContains(WorldEditJs, "worldEditShellLayout", ModuleFunctionBody(WorldEditJs, "worldEditShellLayout"),
+            "const back = rect(hd.x, hd.y, Math.min(rowGrow(L.backButtonWidth, backRequired), hd.w / 3), hd.h);",
+            "const titleX = back.x + back.w + L.headerGap;");
+    }
+
     [Fact]
     public void WorldEditJs_HasNoUnsyncedConstBlocks()
         => AssertNoUnsyncedBlocks(WorldEditJs, new[] { "WORLDEDIT_LAYOUT", "WORLDEDIT_BUTTONS", "WORLDEDIT_STYLE", "WORLD_HEIGHT", "CUSTOMIZE_DIALOG" },

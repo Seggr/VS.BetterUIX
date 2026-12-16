@@ -100,7 +100,7 @@ internal static class BossBarLabelPatch
         UixBossBarLabelPaint paint = UixBossBarLabelStyles.Paint(theme, scale);
         // One line in vanilla's line box (like the discovery banner), so the name sits where vanilla's does.
         CairoFont font = UixFonts.Create(theme.Typography, paint.FontSize, paint.Weight, paint.TextColor).WithLineHeightMultiplier(1.0);
-        return paint.StrokeWidth > 0f ? font.WithStroke(paint.StrokeColor.ToDoubles(), paint.StrokeWidth) : font;
+        return paint.Outline.ApplyTo(font);
     }
 
     /// <summary>Applies the themed font to the label of the HUD's current composer when anything it depends on changed.</summary>

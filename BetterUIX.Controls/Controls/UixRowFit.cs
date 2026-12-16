@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using BetterUIX.Controls.Rendering;
 
 namespace BetterUIX.Controls.Controls;
 
@@ -9,7 +10,8 @@ namespace BetterUIX.Controls.Controls;
 /// through the weight remap). A design width is a MINIMUM, not a cap: each item grows to fit its content (<see cref="Grow"/>), and a
 /// row that no longer fits its container is squeezed (<see cref="Fit"/>) first out of the items' spare room, and only as a last resort
 /// below what their content needs (only then do labels end in the ellipsis, STYLE-GUIDE §6 TY-06). Unscaled GUI units; results are
-/// whole units (R9) and never negative. Playground mirror: <c>rowGrow</c> / <c>rowFit</c> in <c>playground/js/controls-consts.js</c>.
+/// whole units (R9) and never negative. Playground mirror: <c>rowGrow</c> / <c>rowFit</c> / <c>rowTotal</c> / <c>rowPlace</c> in
+/// <c>playground/js/controls-consts.js</c>.
 /// </summary>
 public static class UixRowFit
 {
@@ -111,6 +113,76 @@ public static class UixRowFit
             result[i] = Math.Max(0f, MathF.Floor(result[i] * factor));
         }
         return result;
+    }
+
+    /// <summary>
+    /// A dialog's button row in one call: every item's design width <paramref name="preferred"/> grown to its measured
+    /// <paramref name="required"/> width (<see cref="Grow(IReadOnlyList{float}, IReadOnlyList{float})"/>), fitted into
+    /// <paramref name="width"/> with at least <paramref name="gap"/> between neighbours (<see cref="Fit"/>), then placed: the first
+    /// <paramref name="leftCount"/> items packed from the left edge (<paramref name="x"/>), the last <paramref name="rightCount"/> packed
+    /// against the right edge, the items between them centred in the row (floor((width - group) / 2), STYLE-GUIDE R9) and pushed
+    /// inwards only as far as needed to keep <paramref name="gap"/> to the side groups. <paramref name="required"/> null (or a missing
+    /// entry) = nothing measured: the design widths, exactly where a fixed-width layout puts them. Counts are clamped to the item count
+    /// (left first). One rect per item, <paramref name="y"/> / <paramref name="height"/> as given.
+    /// </summary>
+    public static UixRect[] Row(IReadOnlyList<float> preferred, IReadOnlyList<float>? required, int leftCount, int rightCount, float x, float y,
+        float width, float height, float gap)
+    {
+        ArgumentNullException.ThrowIfNull(preferred);
+        IReadOnlyList<float> need = required ?? Array.Empty<float>();
+        float[] w = Fit(Grow(preferred, need), need, width, gap);
+        int n = w.Length;
+        int left = Math.Clamp(leftCount, 0, n);
+        int right = Math.Clamp(rightCount, 0, n - left);
+        float g = Fin(gap);
+        float x0 = float.IsFinite(x) ? x : 0f;
+        float end = x0 + Fin(width);
+        var xs = new float[n];
+
+        float cursor = x0;
+        for (int i = 0; i < left; i++)
+        {
+            xs[i] = cursor;
+            cursor += w[i] + g;
+        }
+        float leftEnd = left > 0 ? cursor : x0;
+
+        cursor = end;
+        for (int i = n - 1; i >= n - right; i--)
+        {
+            cursor -= w[i];
+            xs[i] = cursor;
+            cursor -= g;
+        }
+        float rightStart = right > 0 ? cursor + g : end;
+
+        int midFrom = left;
+        int midTo = n - right;
+        if (midTo > midFrom)
+        {
+            float group = 0f;
+            for (int i = midFrom; i < midTo; i++)
+            {
+                group += w[i];
+            }
+            group += (midTo - midFrom - 1) * g;
+            float mx = x0 + MathF.Floor((Fin(width) - group) * 0.5f);
+            mx = Math.Min(mx, rightStart - (right > 0 ? g : 0f) - group);
+            mx = Math.Max(mx, leftEnd);
+            for (int i = midFrom; i < midTo; i++)
+            {
+                xs[i] = mx;
+                mx += w[i] + g;
+            }
+        }
+
+        float h = Fin(height);
+        var rects = new UixRect[n];
+        for (int i = 0; i < n; i++)
+        {
+            rects[i] = new UixRect(xs[i], y, w[i], h);
+        }
+        return rects;
     }
 
     private static float Fin(float v) => float.IsFinite(v) && v > 0f ? v : 0f;

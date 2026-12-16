@@ -1620,6 +1620,35 @@
   display: none;
 }
 
+/* Pill strip overflow (UixTabs pill + UixTabOverflow): the track (class tabs.track) is the viewport between the arrows and stays put; the
+ * tabs, their thumb and the track padding scroll inside it, clipped inside the track's border. No underline base line; the arrows span the
+ * strip's height. Without overflow the track spans the whole strip, like the C# strip at a fixed width. */
+.uix-tabs--pill.uix-tabs--overflow .uix-tabs__strip {
+  align-items: stretch;
+  box-shadow: none;
+}
+
+.uix-tabs--pill.uix-tabs--overflow .uix-tabs__viewport {
+  border: 1px solid color-mix(in srgb, var(--uix-color-border) 70%, transparent);
+  border-radius: calc(var(--uix-radius-md) + 3px);
+  background: color-mix(in srgb, var(--uix-color-background) 70%, transparent);
+}
+
+.uix-tabs--pill.uix-tabs--overflow .uix-tabs__list {
+  padding: 3px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.uix-tabs--pill.uix-tabs--overflow .uix-tabs__indicator {
+  bottom: 3px;
+}
+
+.uix-tabs--pill.uix-tabs--overflow .uix-tabs__scroll {
+  height: auto;
+}
+
 .uix-tabs__scroll {
   flex: none;
   display: flex;

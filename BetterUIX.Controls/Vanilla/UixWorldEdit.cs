@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
+using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Rendering;
 
 namespace BetterUIX.Controls.Vanilla;
@@ -198,12 +199,16 @@ public static class UixWorldEditLayout
 
     public const float TipEdgeMargin = 4f;
 
-    /// <summary>The shell of a <paramref name="w"/> x <paramref name="h"/> window: the Worlds shell with the tab strip slot as the header row.</summary>
-    public static UixWorldEditShell Shell(float w, float h)
+    /// <summary>
+    /// The shell of a <paramref name="w"/> x <paramref name="h"/> window: the Worlds shell with the tab strip slot as the header row.
+    /// <paramref name="backRequired"/>: the back button measured at the drawn font (0 = not measured); <see cref="BackButtonWidth"/> is a
+    /// minimum grown to it (<see cref="UixRowFit.Grow(float, float)"/>), never more than a third of the header.
+    /// </summary>
+    public static UixWorldEditShell Shell(float w, float h, float backRequired = 0f)
     {
         UixWorldsShell s = UixWorldsWindowLayout.Shell(w, h);
         UixRect hd = s.Tabs;
-        var back = new UixRect(hd.X, hd.Y, Math.Min(BackButtonWidth, hd.Width / 3f), hd.Height);
+        var back = new UixRect(hd.X, hd.Y, Math.Min(UixRowFit.Grow(BackButtonWidth, backRequired), hd.Width / 3f), hd.Height);
         float titleX = back.Right + HeaderGap;
         float ctxW = Math.Min(ContextMaxWidth, Math.Max(0f, (hd.Right - titleX) / 2f));
         var context = new UixRect(hd.Right - ctxW, hd.Y, ctxW, hd.Height);

@@ -95,6 +95,14 @@ public sealed record UixBarberGeometry(
     UixRect Confirm);
 
 /// <summary>
+/// The character creation / barber controls' widths measured at the drawn font (the player's UI font weight included; 0 = not
+/// measured): the buttons' <c>UixButton.MeasureWidth</c>, the Show dressed switch's <c>UixToggle.Measure</c>. The layout's design
+/// widths are minimums grown to these (<see cref="UixRowFit"/>).
+/// </summary>
+public readonly record struct UixCharacterCreationLabelWidths(float Randomize = 0f, float LastSelection = 0f, float ConfirmSkin = 0f,
+    float ConfirmClass = 0f, float Cancel = 0f, float ShowDressed = 0f);
+
+/// <summary>
 /// Pure geometry and helpers of the BetterUIX character creation window and barber (batch 6b, approved mockup playground
 /// <c>batch6-large.js</c>). Parts stack down columns (label, then swatches or an arrow picker); vanilla's <c>colbreak</c> starts the
 /// column right of the preview. The window grows when a column does not fit (mods adding parts or colours) instead of
@@ -196,10 +204,10 @@ public static class UixCharacterCreationLayout
 
     /// <summary>
     /// The character creation window. <paramref name="tabStripHeight"/> 0 = no tabs (class selection not allowed): the pane starts at
-    /// the content top.
+    /// the content top. <paramref name="labels"/>: measured control widths (default: none, the design widths).
     /// </summary>
     public static UixCharacterCreationGeometry Create(IReadOnlyList<UixSkinPartRow> parts, float controlHeight, float labelHeight,
-        float tabStripHeight)
+        float tabStripHeight, UixCharacterCreationLabelWidths labels = default)
     {
         ArgumentNullException.ThrowIfNull(parts);
         float ch = Size(controlHeight);
@@ -239,6 +247,9 @@ public static class UixCharacterCreationLayout
         float nextX = nameX + ClassNameWidth + ArrowGap;
         float counterX = nextX + ch + CounterGap;
         float descY = paneTop + ch + DescriptionGap;
+        UixRect[] skinRow = UixRowFit.Row(new[] { RandomizeWidth, LastSelectionWidth, ConfirmWidth },
+            new[] { labels.Randomize, labels.LastSelection, labels.ConfirmSkin }, 2, 1, P, by, contentWidth, ch, ButtonGap);
+        UixRect confirmClass = UixRowFit.Row(new[] { ConfirmWidth }, new[] { labels.ConfirmClass }, 0, 1, P, by, contentWidth, ch, ButtonGap)[0];
         return new UixCharacterCreationGeometry(
             Width: contentRight + P,
             Height: paneTop + paneHeight + P,
@@ -246,10 +257,10 @@ public static class UixCharacterCreationLayout
             PaneTop: paneTop,
             PaneHeight: paneHeight,
             Preview: preview,
-            ShowDressed: new UixRect(previewX + UixPixel.CenterUnscaled(PreviewWidth, ToggleWidth), preview.Bottom + ToggleGap, ToggleWidth, ToggleHeight),
-            Randomize: new UixRect(P, by, RandomizeWidth, ch),
-            LastSelection: new UixRect(P + RandomizeWidth + ButtonGap, by, LastSelectionWidth, ch),
-            ConfirmSkin: new UixRect(contentRight - ConfirmWidth, by, ConfirmWidth, ch),
+            ShowDressed: ShowDressedRect(previewX, preview.Bottom, labels.ShowDressed),
+            Randomize: skinRow[0],
+            LastSelection: skinRow[1],
+            ConfirmSkin: skinRow[2],
             Parts: slots,
             ClassPreview: new UixRect(P, paneTop, ClassPreviewWidth, Math.Max(0f, paneHeight - ch - ButtonRowGap)),
             ClassPrev: new UixRect(classX, paneTop, ch, ch),
@@ -257,11 +268,25 @@ public static class UixCharacterCreationLayout
             ClassNext: new UixRect(nextX, paneTop, ch, ch),
             ClassCounter: new UixRect(counterX, paneTop, Math.Max(0f, contentRight - counterX), ch),
             ClassDescription: new UixRect(classX, descY, Math.Max(0f, contentRight - classX), Math.Max(0f, by - ButtonRowGap - descY)),
-            ConfirmClass: new UixRect(contentRight - ConfirmWidth, by, ConfirmWidth, ch));
+            ConfirmClass: confirmClass);
     }
 
-    /// <summary>The compact barber: one part column (vanilla column breaks ignored), the cost line and its note, the preview.</summary>
-    public static UixBarberGeometry Barber(IReadOnlyList<UixSkinPartRow> parts, float controlHeight, float labelHeight, float noteHeight)
+    /// <summary>
+    /// The Show dressed switch under a preview at <paramref name="previewX"/>: its design width grown to the measured
+    /// <paramref name="required"/> (0 = not measured), at most the preview's width, centred under it.
+    /// </summary>
+    public static UixRect ShowDressedRect(float previewX, float previewBottom, float required)
+    {
+        float w = Math.Min(UixRowFit.Grow(ToggleWidth, required), PreviewWidth);
+        return new UixRect(previewX + UixPixel.CenterUnscaled(PreviewWidth, w), previewBottom + ToggleGap, w, ToggleHeight);
+    }
+
+    /// <summary>
+    /// The compact barber: one part column (vanilla column breaks ignored), the cost line and its note, the preview.
+    /// <paramref name="labels"/>: measured control widths (Cancel, ConfirmSkin = Confirm, ShowDressed; default: the design widths).
+    /// </summary>
+    public static UixBarberGeometry Barber(IReadOnlyList<UixSkinPartRow> parts, float controlHeight, float labelHeight, float noteHeight,
+        UixCharacterCreationLabelWidths labels = default)
     {
         ArgumentNullException.ThrowIfNull(parts);
         float ch = Size(controlHeight);
@@ -276,6 +301,8 @@ public static class UixCharacterCreationLayout
         float previewX = P + ColumnWidth + ColumnGap;
         float contentRight = previewX + PreviewWidth;
         var preview = new UixRect(previewX, Top, PreviewWidth, Math.Max(0f, body - ButtonRowGap - ToggleHeight - ToggleGap));
+        UixRect[] row = UixRowFit.Row(new[] { CancelWidth, ConfirmWidth }, new[] { labels.Cancel, labels.ConfirmSkin }, 1, 1, P, by, contentRight - P, ch,
+            ButtonGap);
         return new UixBarberGeometry(
             Width: contentRight + P,
             Height: by + ch + P,
@@ -283,9 +310,9 @@ public static class UixCharacterCreationLayout
             CostLine: cost,
             CostNote: note,
             Preview: preview,
-            ShowDressed: new UixRect(previewX + UixPixel.CenterUnscaled(PreviewWidth, ToggleWidth), preview.Bottom + ToggleGap, ToggleWidth, ToggleHeight),
-            Cancel: new UixRect(P, by, CancelWidth, ch),
-            Confirm: new UixRect(contentRight - ConfirmWidth, by, ConfirmWidth, ch));
+            ShowDressed: ShowDressedRect(previewX, preview.Bottom, labels.ShowDressed),
+            Cancel: row[0],
+            Confirm: row[1]);
     }
 
     /// <summary>Unscaled height of a swatch grid of <paramref name="count"/> cells in a part column (ring room excluded).</summary>

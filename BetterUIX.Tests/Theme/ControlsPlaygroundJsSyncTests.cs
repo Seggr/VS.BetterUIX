@@ -119,6 +119,32 @@ public class ControlsPlaygroundJsSyncTests
             "return atContent.map((w) => Math.max(0, Math.floor(w * factor)));");
     }
 
+    /// <summary>rowPlace mirrors <see cref="UixRowFit.Row"/> (TODO-0421): grow + fit, clamped counts, left / right packing, centred middle.</summary>
+    [Fact]
+    public void RowPlace_JsPort_MirrorsUixRowFitRow()
+    {
+        Assert.Matches(
+            @"(?m)^export\s+function\s+rowPlace\s*\(\s*preferred\s*,\s*required\s*,\s*leftCount\s*,\s*rightCount\s*,\s*x\s*,\s*y\s*,\s*width\s*,\s*height\s*,\s*gap\s*\)",
+            M.ReadModule(ControlsJs));
+        M.AssertModuleContains(ControlsJs, "rowPlace", M.ModuleFunctionBody(ControlsJs, "rowPlace"),
+            "const need = required ?? [];",
+            "const w = rowFit(rowGrow(preferred, need), need, width, gap);",
+            "const left = Math.min(Math.max(leftCount, 0), n);",
+            "const right = Math.min(Math.max(rightCount, 0), n - left);",
+            "const g = rowFin(gap);",
+            "const x0 = Number.isFinite(x) ? x : 0;",
+            "const end = x0 + rowFin(width);",
+            "for (let i = 0; i < left; i++) { xs[i] = cursor; cursor += w[i] + g; }",
+            "const leftEnd = left > 0 ? cursor : x0;",
+            "for (let i = n - 1; i >= n - right; i--) { cursor -= w[i]; xs[i] = cursor; cursor -= g; }",
+            "const rightStart = right > 0 ? cursor + g : end;",
+            "const group = w.slice(left, n - right).reduce((a, v) => a + v, 0) + (n - right - left - 1) * g;",
+            "let mx = x0 + Math.floor((rowFin(width) - group) * 0.5);",
+            "mx = Math.max(Math.min(mx, rightStart - (right > 0 ? g : 0) - group), leftEnd);",
+            "const h = rowFin(height);",
+            "return w.map((wi, i) => ({ x: xs[i], y, w: wi, h }));");
+    }
+
     [Fact]
     public void ControlsJs_HasNoUnsyncedConstBlocks()
         => M.AssertNoUnsyncedBlocks(ControlsJs,

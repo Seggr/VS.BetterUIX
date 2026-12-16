@@ -114,8 +114,13 @@ public static class UixHandbookLayout
     /// <summary>Smallest nav tab height when many categories have to fit the nav column.</summary>
     public const float MinNavTabHeight = 24f;
 
-    /// <summary>Both pages' geometry for a control (button / input) height and the dialog's <c>listHeight</c>.</summary>
-    public static UixHandbookGeometry Compute(float controlHeight, float listHeight)
+    /// <summary>
+    /// Both pages' geometry for a control (button / input) height and the dialog's <c>listHeight</c>. The <c>*Required</c> widths are the
+    /// buttons measured at the drawn font (0 = not measured): the design widths above are minimums, grown to them and fitted into the
+    /// main column (<see cref="UixRowFit.Row"/>, at least <see cref="UixGapRoles.ButtonRow"/> apart; Overview stays centred while it can).
+    /// </summary>
+    public static UixHandbookGeometry Compute(float controlHeight, float listHeight, float backRequired = 0f, float closeHandbookRequired = 0f,
+        float overviewRequired = 0f, float closeRequired = 0f)
     {
         float ch = Size(controlHeight);
         float lh = Math.Min(Size(listHeight), MaxListHeight);
@@ -130,6 +135,12 @@ public static class UixHandbookLayout
         float mainRight = mainX + mainW;
         float categoryX = mainX + SearchWidth + CategoryGap;
         float countX = categoryX + CategoryWidth + ResultGap;
+        UixRect[] listRow = UixRowFit.Row(new[] { BackWidth, CloseHandbookWidth }, new[] { backRequired, closeHandbookRequired }, 1, 1, mainX, by,
+            mainW, ch, UixGapRoles.ButtonRow);
+        UixRect[] pageRow = UixRowFit.Row(new[] { BackWidth, OverviewWidth, CloseWidth }, new[] { backRequired, overviewRequired, closeRequired }, 1, 1,
+            mainX, by, mainW, ch, UixGapRoles.ButtonRow);
+        // One Back rect serves both pages: the narrower one when a squeezed row had to give some of it back.
+        UixRect back = listRow[0].Width <= pageRow[0].Width ? listRow[0] : pageRow[0];
         return new UixHandbookGeometry(
             Width: mainRight + P,
             Height: by + ch + P,
@@ -140,13 +151,13 @@ public static class UixHandbookLayout
             ListWell: new UixRect(mainX, wellY, wellW, wellH),
             List: new UixRect(mainX + Inset, wellY + Inset, ListWidth, lh),
             ListScrollbar: new UixRect(scrollX, wellY, ScrollbarWidth, wellH),
-            Back: new UixRect(mainX, by, BackWidth, ch),
-            CloseHandbook: new UixRect(mainRight - CloseHandbookWidth, by, CloseHandbookWidth, ch),
+            Back: back,
+            CloseHandbook: listRow[1],
             PageWell: new UixRect(mainX, Top, wellW, mainH),
             Page: new UixRect(mainX + Inset, Top + Inset, ListWidth, Math.Max(0f, mainH - 2f * Inset)),
             PageScrollbar: new UixRect(scrollX, Top, ScrollbarWidth, mainH),
-            Overview: new UixRect(mainX + UixPixel.CenterUnscaled(mainW, OverviewWidth), by, OverviewWidth, ch),
-            Close: new UixRect(mainRight - CloseWidth, by, CloseWidth, ch),
+            Overview: pageRow[1],
+            Close: pageRow[2],
             CategoryFilter: new UixRect(categoryX, Top, CategoryWidth, ch));
     }
 

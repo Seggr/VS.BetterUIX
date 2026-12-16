@@ -368,11 +368,15 @@ floors (§4.2) hold at maximum tint. Anchor: hotbar stability gauge (`UixHotbarH
   then ellipsis (`UixTextFit.DisplayLabel`; `PauseText` uses it since wave 4, the 60 % shrink is gone).
 - Button and tab widths come from their labels measured at the font actually drawn (the player's UI font weight included:
   Cairo measuring goes through the weight remap). A design width is a minimum, never a cap: `UixRowFit` (pure,
-  `BetterUIX.Controls/Controls/UixRowFit.cs`; playground `rowGrow` / `rowFit` in `js/controls-consts.js`) grows each item to its
-  content (`Grow`) and squeezes a row that does not fit its container (`Fit`: spare room first, the content width only as a last
-  resort, which is the only case left for the ellipsis). A window that bakes such widths recomposes when the theme instance changes
-  (a font-weight change makes a new one). Used by the Worlds window footer, back button and Singleplayer / Multiplayer tabs and the
-  vanilla Worlds tab strip.
+  `BetterUIX.Controls/Controls/UixRowFit.cs`; playground `rowGrow` / `rowFit` / `rowPlace` in `js/controls-consts.js`) grows each
+  item to its content (`Grow`) and squeezes a row that does not fit its container (`Fit`: spare room first, the content width only as
+  a last resort, which is the only case left for the ellipsis); `Row` does both for a dialog button row and places it (left group,
+  centred middle, right group). A dialog may widen to hold its grown row instead of squeezing it. A window that bakes such widths
+  recomposes when the theme instance changes (a font-weight change makes a new one); in-game dialogs re-measure on their next compose.
+  Used by the Worlds window footer, back button and Singleplayer / Multiplayer tabs, the vanilla Worlds tab strip, the world edit
+  screens (footer, back button, maintenance actions), the text dialogs (sign, sign post, books, journal, confirm), the handbook, the
+  character creation / barber window, the barrel Seal button and the waypoint dialogs. Deliberately fixed: icon-only buttons and
+  arrows, pagination squares, full-width column / stacked buttons, ornate display labels (shrink first, above).
 - Text fit (one policy): wrap body text; single-line labels ellipsize with `…` (U+2026) and show the full text in a
   tooltip (`TitleBarTitleTooltip`, `UixNavItemLayout`); never truncate silently, never drop items silently. The one
   helper is `UixTextFit` (`BetterUIX.Controls/Controls/UixTextFit.cs`, pure): `Truncate`, `Label` (ellipsis + tooltip text),

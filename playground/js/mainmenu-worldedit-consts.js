@@ -15,6 +15,7 @@
 
 import { worldsShellLayout, worldsFooterLayout, worldsWindowRect, WORLDS_WINDOW } from './mainmenu-worlds-consts.js';
 import { DIALOG_SHELL } from './interfaces.js';
+import { rowGrow } from './controls-consts.js';
 
 /** Geometry of the three sub-screens inside the Worlds window (GUI units). */
 export const WORLDEDIT_LAYOUT = {
@@ -186,13 +187,14 @@ export const worldEditWindowRect = worldsWindowRect;
 
 /**
  * The shell (window coordinates): the Worlds shell with the tab strip slot used as the header row. Header: back button
- * (lead), the screen title, and a muted context text right-aligned (the world / playstyle).
+ * (lead), the screen title, and a muted context text right-aligned (the world / playstyle). backRequired: the back button measured
+ * (0 = not measured): backButtonWidth is a minimum grown to it, at most a third of the header.
  */
-export function worldEditShellLayout(w, h) {
+export function worldEditShellLayout(w, h, backRequired = 0) {
   const s = worldsShellLayout(w, h);
   const L = WORLDEDIT_LAYOUT;
   const hd = s.tabs;
-  const back = rect(hd.x, hd.y, Math.min(L.backButtonWidth, hd.w / 3), hd.h);
+  const back = rect(hd.x, hd.y, Math.min(rowGrow(L.backButtonWidth, backRequired), hd.w / 3), hd.h);
   const titleX = back.x + back.w + L.headerGap;
   const ctxW = Math.min(L.contextMaxWidth, Math.max(0, (hd.x + hd.w - titleX) / 2));
   const context = rect(hd.x + hd.w - ctxW, hd.y, ctxW, hd.h);

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Rendering;
 using Xunit;
@@ -671,5 +672,45 @@ public class UixTabOverflowTests
     public void JsPort_NavJs_ImportsTabOverflowConsts()
     {
         Assert.Matches(@"import\s*\{[^}]*\bTAB_OVERFLOW\b[^}]*\}\s*from\s*'\.\./controls-consts\.js'", M.ReadModule(NavJs));
+    }
+    // ---------- TODO-0422: pill strips that overflow (track = the viewport between the arrows) ----------
+
+    private static string Normalised(string file) => System.Text.RegularExpressions.Regex.Replace(M.ReadModule(file), @"\s+", " ");
+
+    /// <summary>initTabOverflow counts the viewport's frame (a pill track's border) in the tabs' extent, like C# TrackInset.</summary>
+    [Fact]
+    public void JsPort_InitTabOverflow_CountsTheViewportFrame()
+    {
+        string src = Normalised(NavJs);
+        Assert.Contains("const frame = () => viewport.offsetWidth - viewport.clientWidth;", src);
+        Assert.Contains("root.classList.toggle('is-overflowing', content() + frame() > strip.clientWidth + tol);", src);
+        Assert.DoesNotContain("content() > strip.clientWidth + tol", src);
+        Assert.True(src.IndexOf("const frame = () =>", StringComparison.Ordinal) < src.IndexOf("content() + frame()", StringComparison.Ordinal));
+    }
+
+    /// <summary>widgets/index.js tags the overflowing pill strip's viewport (not its scrolling list) as tabs.track.</summary>
+    [Fact]
+    public void JsStyleTags_OverflowPillViewport_IsTabsTrack()
+    {
+        string src = Normalised("widgets/index.js");
+        Assert.Contains(
+            "['.uix-tabs--pill:not(.uix-tabs--overflow) .uix-tabs__list, .uix-tabs--pill.uix-tabs--overflow .uix-tabs__viewport', () => 'tabs.track'],",
+            src);
+        Assert.DoesNotContain("['.uix-tabs--pill .uix-tabs__list', () => 'tabs.track']", src);
+    }
+
+    /// <summary>views/navigation.js: overflowTabs takes a class argument and the view renders pill overflow demos.</summary>
+    [Fact]
+    public void JsView_Navigation_RendersPillOverflowDemo()
+    {
+        string src = Normalised("views/navigation.js");
+        Assert.Contains("const overflowTabs = (items, panels, width, selected = 0, cls = '') =>", src);
+        Assert.Contains("<div class=\"uix-tabs${cls ? ` ${cls}` : ''} uix-tabs--overflow\"", src);
+        string[] pillLines = M.ReadModule("views/navigation.js").Split('\n')
+            .Where(l => l.Contains("${overflowTabs(", StringComparison.Ordinal) && l.TrimEnd().EndsWith("380, 0, 'uix-tabs--pill')}", StringComparison.Ordinal))
+            .ToArray();
+        Assert.Equal(2, pillLines.Length);
+        Assert.Contains(pillLines, l => l.TrimStart().StartsWith("${overflowTabs(characterTabs, characterTabs.map(", StringComparison.Ordinal));
+        Assert.Contains(pillLines, l => l.TrimStart().StartsWith("${overflowTabs(characterTabs.slice(0, 3), ", StringComparison.Ordinal));
     }
 }

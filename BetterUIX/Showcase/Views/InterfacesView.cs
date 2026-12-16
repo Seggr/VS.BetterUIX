@@ -122,11 +122,13 @@ public sealed partial class InterfacesView : IShowcaseView
 
         // Selectors.
         y = t.Header(composer, "Selectors (UixSelectorDialogLayout)", 0, y, width);
-        y = t.Hint(composer, "Tool modes (no title bar; hover a mode for its name) and the recipe selector (hover a recipe).", 0, y, width)
+        y = t.Hint(composer, "Tool modes (no title bar; hover a mode for its name) and the recipe selector (hover a recipe).", 0, y, width);
+        y = t.Hint(composer, $"More than {UixSelectorDialogLayout.RecipeMaxVisibleRows} rows scroll: wheel over the window or drag the scrollbar (the real UixSkillItemGrid in its clip + UixScrollbar).", 0, y, width)
             + ShowcaseText.HeaderGap;
         row = new Flow(composer, t, width, y);
         ComposeToolMode(composer, context, row);
         ComposeRecipeSelector(composer, context, row);
+        ComposeScrollingRecipeSelector(composer, context, row);
         y = row.End() + SectionGap;
 
         // Core windows (batch 4).

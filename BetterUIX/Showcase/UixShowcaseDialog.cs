@@ -35,7 +35,8 @@ public sealed class UixShowcaseDialog : GuiDialog
     private const string RootCardKey = "root";
     private const string NavKey = "nav";
     private const string DragKey = "drag";
-    private const string ScrollKey = "content-scroll";
+    /// <summary>Key of the content area's <see cref="UixScrollView"/> in a view's composer (views hand it inner wheel areas).</summary>
+    internal const string ScrollKey = "content-scroll";
 
     private const string DialogTitle = "BetterUIX showcase";
     private const string IdleStatus = "Last clicked: (nothing yet)";

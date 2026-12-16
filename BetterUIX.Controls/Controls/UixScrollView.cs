@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Theme;
@@ -59,6 +60,7 @@ public class UixScrollView : UixElement
     private float dragPointerStart;
     private float dragThumbStart;
     private GuiElement? lastFocused;
+    private readonly List<(ElementBounds Area, GuiElement Target)> wheelHandOffs = new();
 
     /// <param name="composer">The hosting composer, used to follow its keyboard focus (optional).</param>
     public UixScrollView(ICoreClientAPI capi, ElementBounds viewport, double contentHeight = 0, GuiComposer? composer = null)
@@ -109,6 +111,20 @@ public class UixScrollView : UixElement
         {
             offset.SnapTo(target);
         }
+    }
+
+    /// <summary>
+    /// Offers the wheel over <paramref name="area"/> (bounds of a child, moving with the content) to <paramref name="target"/> before this
+    /// view scrolls: an inner element that scrolls on its own (a clipped grid with its own scrollbar, as in a replacement window preview)
+    /// gets the notches while the pointer is over its area. The composer offers the wheel to this view first (it is added before its
+    /// children), so without this an inner scrollbar never sees it. What the target leaves unhandled scrolls the view. A target that is a
+    /// <see cref="UixElement"/> with <see cref="UixElement.Visible"/> false is skipped. Nested Uix scroll views stay unsupported.
+    /// </summary>
+    public void HandOffWheel(ElementBounds area, GuiElement target)
+    {
+        ArgumentNullException.ThrowIfNull(area);
+        ArgumentNullException.ThrowIfNull(target);
+        wheelHandOffs.Add((area, target));
     }
 
     private static UixTheme CurrentTheme => UixRuntime.Current?.Theme ?? UixDefaultTheme.Dark;
@@ -300,13 +316,32 @@ public class UixScrollView : UixElement
 
     public override void OnMouseWheel(ICoreClientAPI capi, MouseWheelEventArgs args)
     {
-        if (!Visible || !CanScroll)
+        if (!Visible)
         {
             return;
         }
         int mx = capi.Input.MouseX;
         int my = capi.Input.MouseY;
         if (!IsPositionInside(mx, my) || UixPopups.IsBlocked(this, mx, my))
+        {
+            return;
+        }
+        foreach ((ElementBounds area, GuiElement target) in wheelHandOffs)
+        {
+            if (target is UixElement { Visible: false })
+            {
+                continue;
+            }
+            if (area.PointInside(mx, my))
+            {
+                target.OnMouseWheel(capi, args);
+                if (args.IsHandled)
+                {
+                    return;
+                }
+            }
+        }
+        if (!CanScroll)
         {
             return;
         }

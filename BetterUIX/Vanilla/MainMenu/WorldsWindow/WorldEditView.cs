@@ -132,13 +132,15 @@ internal abstract class WorldEditView
         float h = window.Height;
         bool dialog = PresentAsDialog;
         UixWorldEditDialog dialogGeometry = UixCustomizeDialogLayout.Dialog(w, h);
-        UixWorldEditShell shell = dialog ? dialogGeometry.Shell : UixWorldEditLayout.Shell(w, h);
+        string back = BackLabel();
+        // The back button's design width grows to its label at the drawn font (UI font weight included, UixRowFit.Grow).
+        UixWorldEditShell shell = dialog ? dialogGeometry.Shell
+            : UixWorldEditLayout.Shell(w, h, (float)UixButton.MeasureWidth(back, UixIcon.ChevronLeft, UixButtonSize.Md, theme));
         Shell = shell;
 
         BeforeCompose();
         // GuiComposers.Create disposes the previous composer of this name (vanilla's, or our previous build).
         GuiComposer c = ScreenManager.GuiComposers.Create(ComposerName, ElementBounds.Fixed(window.X, window.Y, w, h));
-        string back = BackLabel();
         string backTip = string.Format(T("worlds-edit-back-tip", "Back to {0} (Escape)"), back);
         if (dialog)
         {
@@ -221,7 +223,14 @@ internal abstract class WorldEditView
     {
         IReadOnlyList<WorldEditFooterButton> left = FooterLeft();
         IReadOnlyList<WorldEditFooterButton> right = FooterRight();
-        UixWorldsFooter layout = UixWorldsWindowLayout.Footer(Shell.Footer, left.Select(b => b.Width).ToArray(), right.Select(b => b.Width).ToArray());
+        // As the Worlds footer: the design widths are minimums, grown to each label at the drawn font (the player's UI font weight
+        // included), so a heavier weight widens the buttons instead of cutting the labels; the right group is squeezed only when the
+        // row cannot hold it even with the utilities collapsed (UixRowFit).
+        float Measure(WorldEditFooterButton b) => (float)UixButton.MeasureWidth(b.Label, b.Icon, UixButtonSize.Md, theme);
+        float[] leftWidths = left.Select(b => UixRowFit.Grow(b.Width, Measure(b))).ToArray();
+        float[] rightRequired = right.Select(Measure).ToArray();
+        float[] rightWidths = UixRowFit.Grow(right.Select(b => b.Width).ToArray(), rightRequired);
+        UixWorldsFooter layout = UixWorldsWindowLayout.Footer(Shell.Footer, leftWidths, rightWidths, rightRequired);
         for (int i = 0; i < left.Count; i++)
         {
             WorldEditFooterButton b = left[i];
