@@ -128,7 +128,7 @@ public sealed partial class InterfacesView
 
     private static UixCharacterCreationGeometry CreateGeometry(UixTheme theme, List<SkinPartModel> parts)
         => UixCharacterCreationLayout.Create(parts.Select(p => p.Row).ToArray(), UixCharacterCreationDialog.ControlHeight(theme),
-            UixCharacterCreationDialog.LabelHeight(theme), UixCharacterCreationDialog.TabStripHeight(theme));
+            UixCharacterCreationDialog.LabelHeight(theme), UixCharacterCreationDialog.TabStripHeight(theme), UixCharacterCreationDialog.LabelWidths(theme));
 
     private static void AddCreateTabs(GuiComposer composer, ShowcaseViewContext context, double x, double y, UixCharacterCreationGeometry g, int selected,
         string suffix)
@@ -179,7 +179,8 @@ public sealed partial class InterfacesView
         List<SkinPartModel> parts = SampleParts(barber: true);
         string note = UixCharacterCreationDialog.BarberNote();
         UixBarberGeometry g = UixCharacterCreationLayout.Barber(parts.Select(p => p.Row).ToArray(), UixCharacterCreationDialog.ControlHeight(theme),
-            UixCharacterCreationDialog.LabelHeight(theme), UixCharacterCreationDialog.NoteHeight(note, theme));
+            UixCharacterCreationDialog.LabelHeight(theme), UixCharacterCreationDialog.NoteHeight(note, theme),
+            UixCharacterCreationDialog.LabelWidths(theme));
         (double x, double y) = row.Place($"Barber (compact, {g.Width} x {g.Height})", g.Width, g.Height);
         Frame(composer, context, x, y, L("Customize Skin", "Customize Skin"), g.Width, g.Height);
         int cost = parts.Sum(p => UixCharacterCreationLayout.PartCost(p.Original, p.Codes[p.Selected], p.Price));

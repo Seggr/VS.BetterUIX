@@ -727,8 +727,14 @@ public static class UixSettingsWindowLayout
     /// <summary>Space kept free around the window on the screen.</summary>
     public const float ScreenMargin = 20f;
 
-    /// <summary>Left column (search + page list + Back).</summary>
+    /// <summary>Left column (search + page list + Back): the design width, the minimum of a measured column (<see cref="NavWidthFor"/>).</summary>
     public const float NavWidth = 184f;
+
+    /// <summary>A measured left column never gets wider than this (a longer page title is ellipsized by the list itself).</summary>
+    public const float NavMaxWidth = 248f;
+
+    /// <summary>... nor wider than this share of the window width, so the rows keep their room in a narrow window.</summary>
+    public const float NavMaxRatio = 0.3f;
 
     /// <summary>Gap between the left column and the content.</summary>
     public const float ColumnGap = 14f;
@@ -832,28 +838,50 @@ public static class UixSettingsWindowLayout
         return ((int)UixPixel.RoundHalfUp(x), (int)UixPixel.RoundHalfUp(y));
     }
 
-    /// <summary>The window geometry for a screen size (unscaled), relative to the window's top-left.</summary>
-    public static UixSettingsWindowGeometry Compute(float screenWidth, float screenHeight)
+    /// <summary>
+    /// The left column width for a page list that needs <paramref name="preferred"/> to show every title in full (the measured list,
+    /// <c>UixTabs.PreferredVerticalWidth</c>; rounded up) in a window <paramref name="windowWidth"/> wide: at least <see cref="NavWidth"/>
+    /// (the design width is a minimum), at most <see cref="NavMaxWidth"/> and <see cref="NavMaxRatio"/> of the window. Non-finite or
+    /// &lt;= 0 <paramref name="preferred"/> = not measured: <see cref="NavWidth"/>.
+    /// </summary>
+    public static float NavWidthFor(float windowWidth, float preferred)
+    {
+        if (!float.IsFinite(preferred) || preferred <= 0f)
+        {
+            return NavWidth;
+        }
+        float window = float.IsFinite(windowWidth) && windowWidth > 0f ? windowWidth : 0f;
+        float max = Math.Max(NavWidth, Math.Min(NavMaxWidth, UixPixel.RoundHalfUp(window * NavMaxRatio)));
+        return Math.Clamp(MathF.Ceiling(preferred), NavWidth, max);
+    }
+
+    /// <summary>
+    /// The window geometry for a screen size (unscaled), relative to the window's top-left. <paramref name="navPreferred"/>: the width
+    /// the page list needs (0 = not measured), see <see cref="NavWidthFor"/>.
+    /// </summary>
+    public static UixSettingsWindowGeometry Compute(float screenWidth, float screenHeight, float navPreferred = 0f)
     {
         (float width, float height) = Size(screenWidth, screenHeight);
-        return ComputeForSize(width, height);
+        return ComputeForSize(width, height, navPreferred);
     }
 
     /// <summary>
     /// The window geometry for a window of <paramref name="width"/> x <paramref name="height"/> (unscaled, used as given), relative to
     /// its top-left. <see cref="Compute"/> sizes the window from the screen first; the main menu sizes it with
-    /// <see cref="UixMainMenuSettingsLayout"/>.
+    /// <see cref="UixMainMenuSettingsLayout"/>. The left column is <see cref="NavWidthFor"/> (<paramref name="navPreferred"/> 0 =
+    /// <see cref="NavWidth"/>); the content takes the rest.
     /// </summary>
-    public static UixSettingsWindowGeometry ComputeForSize(float width, float height)
+    public static UixSettingsWindowGeometry ComputeForSize(float width, float height, float navPreferred = 0f)
     {
         float pad = UixDialogShellLayout.Padding;
         float top = UixDialogShellLayout.ContentTop;
         float bottom = height - pad;
-        var search = new UixRect(pad, top, NavWidth, SearchHeight);
-        var back = new UixRect(pad, bottom - BackHeight, NavWidth, BackHeight);
+        float navW = NavWidthFor(width, navPreferred);
+        var search = new UixRect(pad, top, navW, SearchHeight);
+        var back = new UixRect(pad, bottom - BackHeight, navW, BackHeight);
         float navTop = search.Bottom + NavGap;
-        var nav = new UixRect(pad, navTop, NavWidth, Math.Max(0f, back.Y - NavGap - navTop));
-        float contentX = pad + NavWidth + ColumnGap;
+        var nav = new UixRect(pad, navTop, navW, Math.Max(0f, back.Y - NavGap - navTop));
+        float contentX = pad + navW + ColumnGap;
         var content = new UixRect(contentX, top, Math.Max(0f, width - pad - contentX), Math.Max(0f, bottom - top));
         return new UixSettingsWindowGeometry(width, height, search, nav, back, content);
     }

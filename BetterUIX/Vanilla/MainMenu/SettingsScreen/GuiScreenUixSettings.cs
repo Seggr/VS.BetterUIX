@@ -546,10 +546,10 @@ internal sealed class GuiScreenUixSettings : GuiScreenSettings, IUixSettingsWind
 
     bool IUixSettingsWindowHost.OnMainMenu => true;
 
-    UixSettingsWindowGeometry IUixSettingsWindowHost.Geometry()
+    UixSettingsWindowGeometry IUixSettingsWindowHost.Geometry(float navPreferred)
     {
         UixMainMenuSettingsPlacement p = Placement();
-        return UixSettingsWindowLayout.ComputeForSize(p.Width, p.Height);
+        return UixSettingsWindowLayout.ComputeForSize(p.Width, p.Height, navPreferred);
     }
 
     GuiComposer IUixSettingsWindowHost.CreateComposer(string name, UixSettingsWindowGeometry g)

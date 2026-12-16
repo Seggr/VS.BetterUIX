@@ -31,15 +31,32 @@ namespace BetterUIX.Vanilla;
 /// (<see cref="UixVanillaUiConfig.HostForeignCharacterTab"/>, <see cref="CharacterTabHosting"/>) → called with our composer inside a child
 /// area laid out like vanilla's padded area (<see cref="UixCharacterDialogGeometry.ModTabArea"/>: content at y 25, fixed width / height,
 /// room for vanilla's small bleed past it), its legacy elements restyled by tiers A / B, its static elements drawn above the card
-/// (<see cref="ComposerStaticLayer"/>); the window is sized to the measured content of that tab
-/// (<see cref="UixCharacterDialogLayout.ComputeForTabArea"/>, at least the Character tab's size, at most the screen).</item>
+/// (<see cref="ComposerStaticLayer"/>), inside a scroll view over the content (<see cref="UixCharacterDialogLayout.Viewport"/>, key
+/// <see cref="ScrollKey"/>): content taller than the window scrolls (wheel, thumb), clipped, with no pointer outside the viewport
+/// (<see cref="HostedInputGuard"/>); the scroll position is kept per tab for the session.</item>
 /// </list>
+/// The window has one size for every tab, so switching tabs never resizes it: the Character tab's (BetterUIX's own:
+/// <see cref="UixCharacterDialogLayout.Compute"/>; a hosted Character tab: its measured size, <see cref="UixCharacterDialogLayout.ComputeForCharacterTab"/>,
+/// at most the screen, with the environment card lined up with its frame).
 /// Then vanilla's <c>ComposeExtraGuis</c> event is raised and <c>mainTabInnerSize</c> stored (<see cref="AfterCompose"/>); the
 /// stats panel becomes the collapsible drawer of <see cref="UixCharacterStatsDrawer"/> (collapsed: its open tab is added here) and,
 /// with <see cref="UixVanillaUiConfig.MergeEnvironmentPanel"/>, the environment panel becomes a strip under the content
 /// (<see cref="UixCharacterEnvironment"/>; the window grows by it). Geometry: <see cref="UixCharacterDialogLayout"/> and
 /// <see cref="UixCharacterEnvironmentLayout"/>.
 /// </summary>
+/// <summary>What the character window drew as the current tab's content (<see cref="UixCharacterWindow.ReportBypassedHooks"/>).</summary>
+internal enum CharacterTabContent
+{
+    /// <summary>A tab handler called inside the tab area (mod tabs, a patched Character tab).</summary>
+    Hosted,
+
+    /// <summary>BetterUIX's native vanilla Character tab (the dialog's own <c>ComposeCharacterTab</c> skipped).</summary>
+    Native,
+
+    /// <summary>BetterUIX's native version of Overhaul lib legacy compat's Character tab (<see cref="CombatOverhaulCharacterTab"/>).</summary>
+    CombatOverhaul,
+}
+
 internal static class UixCharacterWindow
 {
     public const string ComposerKey = "playercharacter";
@@ -54,6 +71,12 @@ internal static class UixCharacterWindow
     public const string ArmorHeadKey = "armorSlotsHead";
     public const string ArmorBodyKey = "armorSlotsBody";
     public const string ArmorLegsKey = "armorSlotsLegs";
+
+    /// <summary>The <see cref="UixScrollView"/> a hosted tab scrolls in.</summary>
+    public const string ScrollKey = "betteruix-tab-scroll";
+
+    private const string GuardBeginKey = "betteruix-tab-guard-begin";
+    private const string GuardEndKey = "betteruix-tab-guard-end";
 
     public static readonly MethodInfo? TargetMethod = AccessTools.DeclaredMethod(typeof(GuiDialogCharacter), "ComposeGuis", Type.EmptyTypes);
 
@@ -86,6 +109,17 @@ internal static class UixCharacterWindow
     private static readonly MethodInfo? InsetMethod = AccessTools.Method(typeof(GuiElementInsetHelper), nameof(GuiElementInsetHelper.AddInset),
         new[] { typeof(GuiComposer), typeof(ElementBounds), typeof(int), typeof(float) });
 
+    // Vanilla helpers Overhaul lib legacy compat's ComposeCharacterTab prefix calls (skipped with its native version).
+    private static readonly MethodInfo? ButtonMethod = AccessTools.Method(typeof(GuiComposerHelpers), nameof(GuiComposerHelpers.AddButton),
+        new[] { typeof(GuiComposer), typeof(string), typeof(ActionConsumable), typeof(ElementBounds), typeof(CairoFont), typeof(EnumButtonStyle),
+            typeof(string) });
+    private static readonly MethodInfo? ToggleButtonMethod = AccessTools.Method(typeof(GuiComposerHelpers), nameof(GuiComposerHelpers.AddToggleButton),
+        new[] { typeof(GuiComposer), typeof(string), typeof(CairoFont), typeof(Action<bool>), typeof(ElementBounds), typeof(string) });
+    private static readonly MethodInfo? HoverTextMethod = AccessTools.Method(typeof(GuiComposerHelpers), nameof(GuiComposerHelpers.AddAutoSizeHoverText),
+        new[] { typeof(GuiComposer), typeof(string), typeof(CairoFont), typeof(int), typeof(ElementBounds), typeof(string) });
+    private static readonly MethodInfo? ScrollbarMethod = AccessTools.Method(typeof(GuiComposerHelpers), nameof(GuiComposerHelpers.AddVerticalScrollbar),
+        new[] { typeof(GuiComposer), typeof(Action<float>), typeof(ElementBounds), typeof(string) });
+
     /// <summary>Once per foreign owner per session: hooks on the vanilla methods the replaced <c>ComposeGuis</c> skips.</summary>
     private static readonly UixBypassedHookLog BypassLog = new();
 
@@ -114,18 +148,21 @@ internal static class UixCharacterWindow
             : null;
 
     /// <summary>
-    /// Builds and installs the window composer (vanilla's ComposeGuis up to and including <c>Compose()</c>). Returns whether BetterUIX's native
-    /// Character tab was drawn (the dialog's own <c>ComposeCharacterTab</c> was then skipped: <see cref="ReportBypassedHooks"/>).
+    /// Builds and installs the window composer (vanilla's ComposeGuis up to and including <c>Compose()</c>). Returns what the current tab's content
+    /// was (<see cref="CharacterTabContent"/>: BetterUIX's native Character tab or its native version of Overhaul lib legacy compat's Character
+    /// tab skip the dialog's own <c>ComposeCharacterTab</c>: <see cref="ReportBypassedHooks"/>).
     /// <para>
-    /// Hosted tabs (every tab handler that is not the dialog's own <c>ComposeCharacterTab</c>, and that method itself while another mod patches
-    /// it, <see cref="CharacterTabHosting.ShouldHost"/>) are called with our composer inside the tab area and the window is sized to what they
-    /// composed: the first build uses the size remembered for that tab this session (else the Character tab's size), then the content is
-    /// measured (<see cref="CharacterTabHosting.Measure"/>) and, when the area needs another size
-    /// (<see cref="UixCharacterDialogLayout.ComputeForTabArea"/>: at least the Character tab's area, at most the screen), the window is built
-    /// once more at that size (the handler runs twice that one time; vanilla also re-runs handlers on every compose).
+    /// The window has the Character tab's size for every tab (<see cref="WindowGeometry"/>). Hosted tabs (every tab handler that is not the
+    /// dialog's own <c>ComposeCharacterTab</c>, and that method itself while another mod patches it, <see cref="CharacterTabHosting.ShouldHost"/>)
+    /// are called with our composer inside the tab area of a scroll view and scroll when taller. A hosted Character tab (handler 0) sizes the
+    /// window: the first build uses the size remembered this session (else BetterUIX's Character tab size), then the content is measured
+    /// (<see cref="CharacterTabHosting.Measure"/>) and, when the area needs another size (<see cref="UixCharacterDialogLayout.ComputeForCharacterTab"/>:
+    /// at least <see cref="UixCharacterDialogLayout.MinCharacterTabAreaWidth"/> x <see cref="UixCharacterDialogLayout.MinCharacterTabAreaHeight"/>,
+    /// at most the screen) or its frame moved, the window is built once more (the handler runs twice that one time; vanilla also re-runs handlers
+    /// on every compose). Vanilla composes the Character tab first on every open (<c>curTab</c> 0), so the other tabs find its size remembered.
     /// </para>
     /// </summary>
-    public static bool Compose(GuiDialogCharacter dialog, ICoreClientAPI capi, Action<Exception> log)
+    public static CharacterTabContent Compose(GuiDialogCharacter dialog, ICoreClientAPI capi, Action<Exception> log)
     {
         IInventory inventory = capi.World.Player.InventoryManager.GetOwnInventory("character");
         InventoryField!.SetValue(dialog, inventory);
@@ -148,36 +185,31 @@ internal static class UixCharacterWindow
         Action<GuiComposer> handler = handlers[handlerIndex];
         bool ownTab = IsOwnCharacterTab(dialog, handler);
         ILogger logger = VanillaUiHost.Current?.Logger ?? capi.Logger;
-        bool hostOwnTab = ownTab && CharacterTabHosting.ShouldHost(logger);
-        UixCharacterDialogGeometry g;
+
+        // The Character tab (handler 0) decides the window size for every tab. Overhaul lib legacy compat's Character tab (its prefix on the
+        // dialog's own ComposeCharacterTab) is rebuilt natively when it can be (CombatOverhaulCharacterTab.TryPlan); otherwise a patched
+        // Character tab is hosted.
+        Action<GuiComposer> characterHandler = handlers[0];
+        bool characterOwn = IsOwnCharacterTab(dialog, characterHandler);
+        CombatOverhaulCharacterTab.Plan? co = characterOwn ? CombatOverhaulCharacterTab.TryPlan(capi, logger, showArmor) : null;
+        bool hostOwnTab = ownTab && co is null && CharacterTabHosting.ShouldHost(logger);
+        string tabKey = CharacterTabHosting.TabKey(handlerIndex, handler, hostOwnTab);
+        bool characterNative = characterOwn && (co is not null || !(handlerIndex == 0 ? hostOwnTab : CharacterTabHosting.ShouldHost(logger)));
+        string characterKey = CharacterTabHosting.TabKey(0, characterHandler, characterOwn && !characterNative);
+        (float maxWidth, float maxHeight) = characterNative ? (float.PositiveInfinity, float.PositiveInfinity) : MaxWindowSize(dialog, capi, showArmor);
+        UixCharacterDialogGeometry g = co?.Window ?? WindowGeometry(showArmor, characterNative, characterKey, maxWidth, maxHeight);
+
         if (ownTab && !hostOwnTab)
         {
-            g = UixCharacterDialogLayout.Compute(UixCharacterDialogLayout.TabStripHeight, showArmor);
-            Build(dialog, capi, log, inventory, tabs, curTab, null, g);
+            Build(dialog, capi, log, inventory, tabs, curTab, null, g, tabKey, co);
         }
         else
         {
-            (float maxWidth, float maxHeight) = MaxWindowSize(dialog, capi, showArmor);
-            string tabKey = CharacterTabHosting.TabKey(handlerIndex, handler, hostOwnTab);
-            (UixTabExtent start, int growths) = CharacterTabHosting.RememberedArea(tabKey) ?? (default, 0);
-            g = UixCharacterDialogLayout.ComputeForTabArea(UixCharacterDialogLayout.TabStripHeight, showArmor, start.Width, start.Height,
-                maxWidth, maxHeight);
             var hosted = new HostedTab(handler, hostOwnTab, logger);
-            Build(dialog, capi, log, inventory, tabs, curTab, hosted, g);
-            // The content may reach VanillaTabBleed past the area (the window keeps that room): only the rest needs a larger area.
-            UixTabExtent measured = hosted.Area is { } area ? CharacterTabHosting.Measure(dialog.Composers[ComposerKey], area) : default;
-            UixTabExtent need = UixHostedTabLayout.AreaFor(measured, UixCharacterDialogLayout.VanillaTabBleed);
-            UixCharacterDialogGeometry fit = UixCharacterDialogLayout.ComputeForTabArea(UixCharacterDialogLayout.TabStripHeight, showArmor,
-                need.Width, need.Height, maxWidth, maxHeight);
-            var used = new UixTabExtent(g.ModTabArea.Width, g.ModTabArea.Height);
-            UixTabExtent settled = UixHostedTabLayout.Settle(used, new UixTabExtent(fit.ModTabArea.Width, fit.ModTabArea.Height), growths,
-                out int nextGrowths);
-            CharacterTabHosting.Remember(tabKey, settled, nextGrowths);
-            if (settled != used)
+            Build(dialog, capi, log, inventory, tabs, curTab, hosted, g, tabKey, co);
+            if (handlerIndex == 0)
             {
-                g = UixCharacterDialogLayout.ComputeForTabArea(UixCharacterDialogLayout.TabStripHeight, showArmor, settled.Width, settled.Height,
-                    maxWidth, maxHeight);
-                Build(dialog, capi, log, inventory, tabs, curTab, new HostedTab(handler, hostOwnTab, logger), g);
+                g = SettleCharacterTab(dialog, capi, log, inventory, tabs, curTab, hosted, g, tabKey, showArmor, maxWidth, maxHeight);
             }
         }
 
@@ -187,7 +219,51 @@ internal static class UixCharacterWindow
             size.Width = g.ModTabArea.Width;
             size.Height = g.ModTabArea.Height;
         }
-        return ownTab && !hostOwnTab;
+        return !ownTab || hostOwnTab ? CharacterTabContent.Hosted
+            : co is not null ? CharacterTabContent.CombatOverhaul : CharacterTabContent.Native;
+    }
+
+    /// <summary>
+    /// The window geometry every tab uses: BetterUIX's Character tab size, or (hosted Character tab) the size and frame remembered for it this
+    /// session (<see cref="UixCharacterDialogLayout.ComputeForCharacterTab"/>; not measured yet: BetterUIX's size until it is).
+    /// </summary>
+    private static UixCharacterDialogGeometry WindowGeometry(bool showArmor, bool characterNative, string characterKey, float maxWidth,
+        float maxHeight)
+    {
+        if (!characterNative && CharacterTabHosting.RememberedArea(characterKey) is { } remembered)
+        {
+            return UixCharacterDialogLayout.ComputeForCharacterTab(UixCharacterDialogLayout.TabStripHeight, showArmor, remembered.Area.Width,
+                remembered.Area.Height, maxWidth, maxHeight, remembered.Frame);
+        }
+        return UixCharacterDialogLayout.Compute(UixCharacterDialogLayout.TabStripHeight, showArmor);
+    }
+
+    /// <summary>
+    /// After a build of a hosted Character tab at <paramref name="g"/>: its measured need (the content may reach
+    /// <see cref="UixCharacterDialogLayout.VanillaTabBleed"/> past the area: only the rest needs a larger area) and frame are remembered
+    /// (<see cref="UixHostedTabLayout.Settle"/> caps growth in a row), and when they differ from what <paramref name="g"/> used the window is
+    /// built once more. Returns the geometry the window ended with.
+    /// </summary>
+    private static UixCharacterDialogGeometry SettleCharacterTab(GuiDialogCharacter dialog, ICoreClientAPI capi, Action<Exception> log,
+        IInventory inventory, List<GuiTab> tabs, int curTab, HostedTab hosted, UixCharacterDialogGeometry g, string tabKey, bool showArmor,
+        float maxWidth, float maxHeight)
+    {
+        int growths = CharacterTabHosting.RememberedArea(tabKey)?.Growths ?? 0;
+        UixTabExtent need = UixHostedTabLayout.AreaFor(hosted.Extent, UixCharacterDialogLayout.VanillaTabBleed);
+        UixCharacterDialogGeometry fit = UixCharacterDialogLayout.ComputeForCharacterTab(UixCharacterDialogLayout.TabStripHeight, showArmor,
+            need.Width, need.Height, maxWidth, maxHeight);
+        var used = new UixTabExtent(g.ModTabArea.Width, g.ModTabArea.Height);
+        UixTabExtent settled = UixHostedTabLayout.Settle(used, new UixTabExtent(fit.ModTabArea.Width, fit.ModTabArea.Height), growths,
+            out int nextGrowths);
+        CharacterTabHosting.Remember(tabKey, settled, nextGrowths, hosted.Frame);
+        UixCharacterDialogGeometry next = UixCharacterDialogLayout.ComputeForCharacterTab(UixCharacterDialogLayout.TabStripHeight, showArmor,
+            settled.Width, settled.Height, maxWidth, maxHeight, hosted.Frame);
+        if (next == g)
+        {
+            return g;
+        }
+        Build(dialog, capi, log, inventory, tabs, curTab, new HostedTab(hosted.Handler, hosted.OwnCharacterTab, hosted.Logger), next, tabKey);
+        return next;
     }
 
     /// <summary>A hosted tab of one build: its handler, whether it is the dialog's own patched Character tab, and (set by the build) its area bounds.</summary>
@@ -207,6 +283,12 @@ internal static class UixCharacterWindow
         public ILogger Logger { get; }
 
         public ElementBounds? Area { get; set; }
+
+        /// <summary>The measured extent of the composed content (area-relative, unscaled; set by the build).</summary>
+        public UixTabExtent Extent { get; set; }
+
+        /// <summary>The content's frame (its outer inset, area-relative; set by the build), or null.</summary>
+        public UixRect? Frame { get; set; }
     }
 
     /// <summary>
@@ -234,18 +316,25 @@ internal static class UixCharacterWindow
 
     /// <summary>
     /// One build of the window at geometry <paramref name="g"/>: shell, tab strip, the current tab's content (BetterUIX's native Character
-    /// tab when <paramref name="hosted"/> is null, else the hosted handler inside the tab area), environment strip and collapsed drawer tab;
-    /// composed and installed as <see cref="ComposerKey"/>.
+    /// tab when <paramref name="hosted"/> is null, else the hosted handler inside the tab area of a scroll view), environment strip and collapsed
+    /// drawer tab; composed and installed as <see cref="ComposerKey"/>. <paramref name="tabKey"/> names the tab whose scroll position is kept.
     /// </summary>
     private static void Build(GuiDialogCharacter dialog, ICoreClientAPI capi, Action<Exception> log, IInventory inventory, List<GuiTab> tabs,
-        int curTab, HostedTab? hosted, UixCharacterDialogGeometry g)
+        int curTab, HostedTab? hosted, UixCharacterDialogGeometry g, string tabKey, CombatOverhaulCharacterTab.Plan? co = null)
     {
         // Merged environment panel: the window grows by the strip under its content (vanilla's Environment window is skipped).
         UixCharacterEnvironment? environment = CharacterEnvironmentPatch.BeginStrip(dialog, capi);
         UixCharacterEnvironmentGeometry? envGeometry = environment?.Layout(g);
         float height = envGeometry?.WindowHeight ?? g.Height;
-        // Every tab click rebuilds the window: the new strip keeps the old one's overflow scroll (then brings the selected tab into view).
-        float tabScroll = (dialog.Composers[ComposerKey]?.GetElement(TabsKey) as UixTabs)?.ScrollOffset ?? 0f;
+        // Every tab click rebuilds the window: the new strip keeps the old one's overflow scroll (then brings the selected tab into view), and
+        // the tab that was shown keeps its content scroll for when it comes back.
+        GuiComposer? previous = dialog.Composers[ComposerKey];
+        float tabScroll = (previous?.GetElement(TabsKey) as UixTabs)?.ScrollOffset ?? 0f;
+        if (previous?.GetElement(ScrollKey) is UixScrollView previousView && shownTabKey is { } shown)
+        {
+            CharacterTabHosting.RememberScroll(shown, previousView.TargetOffset);
+        }
+        shownTabKey = null;
 
         dialog.ClearComposers();
         GuiComposer composer = UixMachineDialogs.BeginShell(capi, ComposerKey,
@@ -255,9 +344,18 @@ internal static class UixCharacterWindow
         GuiTab[] tabArray = tabs.ToArray();
         int[] dataInts = tabArray.Select(t => t.DataInt).ToArray();
         int selected = Math.Max(0, UixCharacterDialogLayout.TabIndexForData(dataInts, curTab));
-        var items = tabArray.Select(t => new UixTabItem(t.Name ?? "")).ToArray();
-        var strip = new UixTabs(capi, UixMachineDialogs.Bounds(g.Tabs), items, selected, index => QueueTab(dialog, capi, dataInts, index),
-            UixTabsVariant.Underline)
+        // Combat Overhaul's Vanity view is its own strip tab right after the Character tab (strip index 1, standing for vanilla tab 0).
+        UixTabIndexMap map = co is { VanityEnabled: true } && dataInts.Length > 0 ? new UixTabIndexMap(1, 0) : UixTabIndexMap.Identity;
+        bool vanity = co is not null && curTab == 0 && hosted is null && CombatOverhaulCharacterTab.ShowsVanity(co);
+        var names = tabArray.Select(t => t.Name ?? "").ToList();
+        if (map.HasExtra)
+        {
+            names.Insert(map.ExtraStripIndex, Lang.Get(UixCombatOverhaulCompat.VanityTabLangKey));
+        }
+        var items = names.Select(n => new UixTabItem(n)).ToArray();
+        int stripSelected = vanity && map.HasExtra ? map.ExtraStripIndex : map.ToStrip(selected);
+        var strip = new UixTabs(capi, UixMachineDialogs.Bounds(g.Tabs), items, stripSelected,
+            index => QueueStripTab(dialog, capi, dataInts, map, index), UixTabsVariant.Underline)
         {
             TabHeightOverride = UixCharacterDialogLayout.TabHeight,
             ScrollOffset = tabScroll,
@@ -265,11 +363,27 @@ internal static class UixCharacterWindow
         // Vanilla's "tabs" key for mods (GetHorizontalTabs("tabs") is a hard cast; Gourmand redraws its tab with
         // SetValue(activeElement, true) from its own mouse handlers). Its bounds are their own instance, attached to the shell like
         // the strip's (AddInteractiveElement → parent WithChild, calculated by Compose); DrawOrder −1 runs its sync before the strip.
+        // Mods only see vanilla tab indices (the Vanity tab reads as the Character tab); a tab they select shows its Character view.
         composer.AddInteractiveElement(new UixHorizontalTabsBridge(capi, tabArray, UixMachineDialogs.Bounds(g.Tabs),
-            data => QueueTabData(dialog, capi, data), strip), VanillaTabsKey);
+            data =>
+            {
+                CombatOverhaulCharacterTab.SetVanity(dialog, false);
+                QueueTabData(dialog, capi, data);
+            }, strip, map), VanillaTabsKey);
         composer.AddInteractiveElement(strip, TabsKey);
 
-        if (hosted is null)
+        if (hosted is null && co is not null)
+        {
+            Action<object> send = UixMachineDialogs.Bind<Action<object>>(dialog, SendMethod!);
+            // Their prefix registers the armour icons on every compose, armour slots shown or not (same icons as vanilla's method).
+            if (!capi.Gui.Icons.CustomIcons.ContainsKey("armorhead"))
+            {
+                RegisterArmorIconsMethod!.Invoke(dialog, null);
+            }
+            CombatOverhaulCharacterTab.Compose(capi, composer, inventory, send, bounds => InsetField!.SetValue(dialog, bounds), co, vanity,
+                VanillaUiHost.Current?.Logger ?? capi.Logger);
+        }
+        else if (hosted is null)
         {
             ComposeCharacterTab(dialog, capi, composer, inventory, g);
         }
@@ -295,18 +409,65 @@ internal static class UixCharacterWindow
             UixCharacterStatsDrawer.AddCollapsedToggle(composer, dialog, capi, g.Width, height);
         }
         dialog.Composers[ComposerKey] = composer.Compose();
+        if (hosted is not null)
+        {
+            InitHostedScroll(composer, hosted, g, tabKey);
+        }
+        else if (vanity)
+        {
+            CombatOverhaulCharacterTab.AfterCompose(composer, co!);
+        }
+        shownTabKey = tabKey;
+    }
+
+    /// <summary>The tab the current window composer shows (its scroll position is remembered when the window is rebuilt).</summary>
+    private static string? shownTabKey;
+
+    /// <summary>
+    /// After composing a hosted tab: its extent and frame are measured (<see cref="HostedTab.Extent"/>, <see cref="HostedTab.Frame"/>), the
+    /// scroll view's range set from the extent (<see cref="UixCharacterDialogLayout.ScrollContentHeight"/>) and the tab's remembered scroll
+    /// position restored at once (the content bounds are moved before the first frame, so nothing jumps).
+    /// </summary>
+    private static void InitHostedScroll(GuiComposer composer, HostedTab hosted, UixCharacterDialogGeometry g, string tabKey)
+    {
+        if (hosted.Area is not { } area)
+        {
+            return;
+        }
+        hosted.Extent = CharacterTabHosting.Measure(composer, area);
+        hosted.Frame = CharacterTabHosting.Frame(composer, area, hosted.Extent);
+        if (composer.GetElement(ScrollKey) is not UixScrollView view)
+        {
+            return;
+        }
+        float viewport = UixCharacterDialogLayout.Viewport(g).Height;
+        float content = UixCharacterDialogLayout.ScrollContentHeight(g, hosted.Extent.Height);
+        view.ContentHeight = content;
+        float offset = UixScrollLogic.Clamp(CharacterTabHosting.RememberedScroll(tabKey), content, viewport);
+        view.ScrollTo(offset, animate: false);
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
+        view.ContentBounds.fixedY = -UixPixel.RoundHalfUp(offset * scale) / scale;
+        view.ContentBounds.CalcWorldBounds();
     }
 
     /// <summary>
-    /// A hosted tab's content: the handler called with our composer inside the tab area (vanilla's convention: content from y
-    /// <see cref="UixCharacterDialogLayout.VanillaTabContentTop"/>, laid out from the area's fixed size), then whatever it left open closed
-    /// (<see cref="CharacterTabHosting.CloseOpenScopes"/>) and its static elements drawn above the card (<see cref="ComposerStaticLayer"/>).
-    /// A failure of the dialog's own patched Character tab stops hosting for the session (<see cref="CharacterTabHosting.Fail"/>); either way
-    /// the exception goes to the caller's fallback (vanilla window).
+    /// A hosted tab's content: a scroll view over the content (<see cref="UixCharacterDialogLayout.Viewport"/>, key <see cref="ScrollKey"/>), in
+    /// it the handler called with our composer inside the tab area (vanilla's convention: content from y
+    /// <see cref="UixCharacterDialogLayout.VanillaTabContentTop"/>, laid out from the area's fixed size; <see cref="UixCharacterDialogLayout.AreaInViewport"/>),
+    /// between the two <see cref="HostedInputGuard"/>s; then whatever it left open closed (<see cref="CharacterTabHosting.CloseOpenScopes"/>, back
+    /// to the scrolled content), elements left without a clip given the viewport (<see cref="CharacterTabHosting.AdoptClip"/>) and its static
+    /// elements drawn above the card, clipped and scrolled (<see cref="ComposerStaticLayer"/>). A failure of the dialog's own patched Character
+    /// tab stops hosting for the session (<see cref="CharacterTabHosting.Fail"/>); either way the exception goes to the caller's fallback
+    /// (vanilla window).
     /// </summary>
     private static void ComposeHostedTab(ICoreClientAPI capi, GuiComposer composer, HostedTab hosted, UixCharacterDialogGeometry g)
     {
-        ElementBounds area = UixMachineDialogs.Bounds(g.ModTabArea);
+        ElementBounds viewport = UixMachineDialogs.Bounds(UixCharacterDialogLayout.Viewport(g));
+        composer.BeginUixScroll(viewport, 0, ScrollKey);
+        var view = (UixScrollView)composer.GetElement(ScrollKey);
+        (HostedInputGuard guardBegin, HostedInputGuard guardEnd) = HostedInputGuard.Pair(capi, viewport);
+        composer.AddInteractiveElement(guardBegin, GuardBeginKey);
+        ElementBounds area = UixMachineDialogs.Bounds(UixCharacterDialogLayout.AreaInViewport(g));
         hosted.Area = area;
         var before = new HashSet<GuiElement>(CharacterTabHosting.Elements(composer), ReferenceEqualityComparer.Instance);
         composer.BeginChildElements(area);
@@ -320,8 +481,28 @@ internal static class UixCharacterWindow
             throw;
         }
         composer.EndChildElements();
-        CharacterTabHosting.CloseOpenScopes(composer, CharacterTabHosting.Elements(composer).Where(e => !before.Contains(e)).ToArray());
-        ComposerStaticLayer.TryInstall(capi, composer);
+        GuiElement[] added = CharacterTabHosting.Elements(composer).Where(e => !before.Contains(e)).ToArray();
+        CharacterTabHosting.CloseOpenScopes(composer, added, view.ContentBounds);
+        CharacterTabHosting.AdoptClip(added, viewport);
+        HandOffInnerScrollbars(view, added);
+        composer.AddInteractiveElement(guardEnd, GuardEndKey);
+        composer.EndUixScroll();
+        ComposerStaticLayer.TryInstall(capi, composer, viewport, view.ContentBounds);
+    }
+
+    /// <summary>
+    /// A hosted tab's own vanilla scrollbars (a mod's scrolling list inside its tab) get the wheel over their parent bounds before the window's
+    /// scroll view (<see cref="UixScrollView.HandOffWheel"/>; the view sits first in the composer); what they leave unhandled scrolls the window.
+    /// </summary>
+    private static void HandOffInnerScrollbars(UixScrollView view, IEnumerable<GuiElement> added)
+    {
+        foreach (GuiElement element in added)
+        {
+            if (element is GuiElementScrollbar scrollbar && scrollbar.Bounds?.ParentBounds is { } parent)
+            {
+                view.HandOffWheel(parent, scrollbar);
+            }
+        }
     }
 
     /// <summary>
@@ -329,12 +510,14 @@ internal static class UixCharacterWindow
     /// replacement skips (<see cref="VanillaBypassedHooks"/>). Skipped: the body of <c>ComposeGuis</c> itself (its transpilers; our prefix sorts
     /// last, so the other prefixes, postfixes and finalizers still run) and the vanilla callees we never call: <c>AddShadedDialogBG</c>,
     /// <c>AddDialogTitleBar</c>, <c>AddHorizontalTabs</c>, <c>GetHorizontalTabs</c>; with the native Character tab
-    /// (<paramref name="nativeCharacterTab"/>) also the dialog's own <c>ComposeCharacterTab</c> and its <c>AddItemSlotGrid</c> /
-    /// <c>AddInset</c>. Called (so not bypassed): <c>ClearComposers</c>, <c>CreateCompo</c>, the tab handlers (<c>RenderTabHandlers</c>,
+    /// (<see cref="CharacterTabContent.Native"/>) also the dialog's own <c>ComposeCharacterTab</c> and its <c>AddItemSlotGrid</c> /
+    /// <c>AddInset</c>; with the native Combat Overhaul tab (<see cref="CharacterTabContent.CombatOverhaul"/>) the helpers its prefix calls
+    /// (<c>AddItemSlotGrid</c>, <c>AddInset</c>, <c>AddButton</c>, <c>AddToggleButton</c>, <c>AddAutoSizeHoverText</c>,
+    /// <c>AddVerticalScrollbar</c>). Called (so not bypassed): <c>ClearComposers</c>, <c>CreateCompo</c>, the tab handlers (<c>RenderTabHandlers</c>,
     /// the hosted <c>ComposeCharacterTab</c>), <c>BeginChildElements</c> / <c>EndChildElements</c>, <c>Compose</c>, <c>ComposeExtraGuis</c>.
     /// Never throws.
     /// </summary>
-    public static void ReportBypassedHooks(bool nativeCharacterTab)
+    public static void ReportBypassedHooks(CharacterTabContent content)
     {
         var skipped = new List<VanillaSkippedMethod>
         {
@@ -344,11 +527,22 @@ internal static class UixCharacterWindow
             new(HorizontalTabsMethod),
             new(GetHorizontalTabsMethod),
         };
-        if (nativeCharacterTab)
+        if (content == CharacterTabContent.Native)
         {
             skipped.Add(new VanillaSkippedMethod(CharacterTabMethod));
             skipped.Add(new VanillaSkippedMethod(SlotGridMethod));
             skipped.Add(new VanillaSkippedMethod(InsetMethod));
+        }
+        else if (content == CharacterTabContent.CombatOverhaul)
+        {
+            // ComposeCharacterTab itself is not listed: the native version applies only while Overhaul lib legacy compat's prefix (which it
+            // rebuilds) is the only foreign patch there. Listed: the vanilla helpers that prefix would have called.
+            skipped.Add(new VanillaSkippedMethod(SlotGridMethod));
+            skipped.Add(new VanillaSkippedMethod(InsetMethod));
+            skipped.Add(new VanillaSkippedMethod(ButtonMethod));
+            skipped.Add(new VanillaSkippedMethod(ToggleButtonMethod));
+            skipped.Add(new VanillaSkippedMethod(HoverTextMethod));
+            skipped.Add(new VanillaSkippedMethod(ScrollbarMethod));
         }
         VanillaBypassedHooks.Report(VanillaUiHost.Current?.Logger, BypassLog, "BetterUIX's character window",
             $"Set \"{UixVanillaUiConfigJson.ReplaceCharacterDialogKey}\": false in {VanillaUiConfig.FileName} for the vanilla character window",
@@ -632,6 +826,8 @@ internal static class UixCharacterWindow
         HandlerFailureLog.Reset();
         BypassLog.Reset();
         CharacterTabHosting.Reset();
+        CombatOverhaulCharacterTab.Reset();
+        shownTabKey = null;
         statsFallbackQueued = false;
         lock (ModIdsGate)
         {
@@ -703,6 +899,16 @@ internal static class UixCharacterWindow
     private static bool IsOwnCharacterTab(GuiDialogCharacter dialog, Action<GuiComposer> handler)
         => CharacterTabMethod is not null && ReferenceEquals(handler.Target, dialog)
             && handler.Method.MethodHandle == CharacterTabMethod.MethodHandle;
+
+    /// <summary>
+    /// A click on strip item <paramref name="index"/>: the extra Vanity tab (<paramref name="map"/>) shows the Character tab's Vanity view, any
+    /// other item its vanilla tab (Character view); both through <see cref="QueueTab"/> with the vanilla index.
+    /// </summary>
+    private static void QueueStripTab(GuiDialogCharacter dialog, ICoreClientAPI capi, IReadOnlyList<int> dataInts, UixTabIndexMap map, int index)
+    {
+        CombatOverhaulCharacterTab.SetVanity(dialog, map.HasExtra && index == map.ExtraStripIndex);
+        QueueTab(dialog, capi, dataInts, map.ToVanilla(index));
+    }
 
     /// <summary>
     /// A tab click: vanilla's <c>OnTabClicked(tab.DataInt)</c> (TabClicked event, curTab, ComposeGuis), queued to the next

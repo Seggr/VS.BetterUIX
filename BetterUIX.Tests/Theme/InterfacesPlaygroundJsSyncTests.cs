@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using BetterUIX.Controls.Controls;
+using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Vanilla;
 using Vintagestory.API.Client;
 using Xunit;
@@ -559,7 +560,7 @@ public class InterfacesPlaygroundJsSyncTests
     [Fact]
     public void CharacterDialog_MatchesUixCharacterDialogLayout()
     {
-        AssertConstBlock("CHARACTER_DIALOG", typeof(UixCharacterDialogLayout), 12);
+        AssertConstBlock("CHARACTER_DIALOG", typeof(UixCharacterDialogLayout), 15);
     }
 
     /// <summary>
@@ -582,7 +583,198 @@ public class InterfacesPlaygroundJsSyncTests
             "let x = content.x + Math.floor((contentWidth - columns) / 2);",
             "const y = content.y + Math.max(0, Math.floor((contentHeight - columnsHeight) / 2));",
             "const inset = rect(x + slot + C2.columnGap, y, C2.insetWidth, columnsHeight);",
-            "modTabArea: characterModTabArea(content),");
+            "modTabArea: characterModTabArea(content),",
+            "column: rect(0, 0, 0, 0),");
+    }
+
+    /// <summary>
+    /// The fixed-size character window ports: characterLayoutForCharacterTab (<see cref="UixCharacterDialogLayout.ComputeForCharacterTab"/>
+    /// without the screen limit: whole units up, at least the MinCharacterTabArea, Compute itself at its own area), characterWithColumn
+    /// (<see cref="UixCharacterDialogLayout.WithColumn"/>), characterViewport / characterAreaInViewport / characterScrollContentHeight
+    /// (<see cref="UixCharacterDialogLayout.Viewport"/>, <see cref="UixCharacterDialogLayout.AreaInViewport"/>,
+    /// <see cref="UixCharacterDialogLayout.ScrollContentHeight"/>) and environmentLayout following the column.
+    /// </summary>
+    [Fact]
+    public void CharacterDialog_JsPorts_FixedSizeHostedTabAndScrolling()
+    {
+        string js = ReadInterfacesJs();
+        Assert.Matches(
+            @"(?m)^export\s+function\s+characterLayoutForCharacterTab\s*\(\s*tabsHeight\s*,\s*showArmorSlots\s*,\s*areaW\s*,\s*areaH\s*,\s*frame\s*=\s*null\s*\)", js);
+        AssertJsContains("characterLayoutForCharacterTab", JsFunctionBody("characterLayoutForCharacterTab"),
+            "const up = (v) => (Number.isFinite(v) && v > 0 ? Math.ceil(v) : 0);",
+            "const w = Math.max(up(areaW), C2.minCharacterTabAreaWidth);",
+            "const h = Math.max(up(areaH), C2.minCharacterTabAreaHeight);",
+            "const min = characterDialogLayout(tabsHeight, showArmorSlots);",
+            "const g = w === min.modTabArea.w && h === min.modTabArea.h ? min : characterDialogResized(min, w + 2 * C2.vanillaTabBleed, h - C2.vanillaTabContentTop + C2.vanillaTabBleed);",
+            "return characterWithColumn(g, frame);");
+        // The (private) resize helper re-centres the Character tab's block with Compute's floors and recomputes the mod tab area.
+        Match resized = Regex.Match(js, @"(?ms)^function\s+characterDialogResized\s*\(\s*g\s*,\s*contentWidth\s*,\s*contentHeight\s*\)\s*\{(?<body>.*?)^\}");
+        Assert.True(resized.Success, $"{InterfacesJsRelativePath}: function characterDialogResized(g, contentWidth, contentHeight) not found.");
+        string resizedBody = Regex.Replace(resized.Groups["body"].Value, @"\s+", " ");
+        Assert.Contains("const dx = Math.floor((contentWidth - columns) / 2) - Math.floor((g.content.w - columns) / 2);", resizedBody);
+        Assert.Contains("const dy = Math.max(0, Math.floor((contentHeight - columnsHeight) / 2)) - Math.max(0, Math.floor((g.content.h - columnsHeight) / 2));", resizedBody);
+        Assert.Contains("width: contentWidth + 2 * D.padding,", resizedBody);
+        Assert.Contains("height: bottom(content) + D.padding,", resizedBody);
+        Assert.Contains("modTabArea: characterModTabArea(content),", resizedBody);
+
+        Assert.Matches(@"(?m)^export\s+function\s+characterWithColumn\s*\(\s*g\s*,\s*frame\s*\)", js);
+        AssertJsContains("characterWithColumn", JsFunctionBody("characterWithColumn"),
+            "if (!frame || !Number.isFinite(frame.x) || !Number.isFinite(frame.w) || frame.w <= 0) return g;",
+            "const left = Math.max(g.content.x, g.modTabArea.x + frame.x);",
+            "const r = Math.min(right(g.content), g.modTabArea.x + frame.x + frame.w);",
+            "return r - left <= 0 ? g : { ...g, column: rect(left, g.content.y, r - left, g.content.h) };");
+
+        AssertJsContains("characterViewport", JsFunctionBody("characterViewport"),
+            "const c = g.content;",
+            "return rect(c.x, c.y - C2.vanillaTabBleed, c.w + C2.scrollbarOverhang, c.h + C2.vanillaTabBleed);");
+        AssertJsContains("characterAreaInViewport", JsFunctionBody("characterAreaInViewport"),
+            "const v = characterViewport(g);",
+            "return rect(g.modTabArea.x - v.x, g.modTabArea.y - v.y, g.modTabArea.w, g.modTabArea.h);");
+        AssertJsContains("characterScrollContentHeight", JsFunctionBody("characterScrollContentHeight"),
+            "const v = characterViewport(g);",
+            "const h = Number.isFinite(extentHeight) ? Math.max(0, extentHeight) : 0;",
+            "return Math.max(v.h, characterAreaInViewport(g).y + h);");
+
+        AssertJsContains("environmentLayout", JsFunctionBody("environmentLayout"),
+            "const col = window.column && window.column.w > 0 ? window.column : c;",
+            "const innerWidth = Math.max(0, col.w - 2 * E.padding);",
+            "const panel = rect(col.x, c.y + c.h + E.gap, col.w, 2 * E.padding + E.headerHeight + list.length * E.rowHeight);");
+    }
+
+    /// <summary>
+    /// The playground's hosted Character tab sample (views/interfaces.js HOSTED_FRAME / HOSTED_AREA) is the case the C# tests pin:
+    /// a 414 x 356 inset at y 22 and a 413 x 375 area give the window 439 wide and the column (13, 65, 414, 353).
+    /// </summary>
+    [Fact]
+    public void CharacterHostedSample_PlaygroundMatchesTheCSharpCase()
+    {
+        string view = ReadRepoFile("playground", "js", "views", "interfaces.js");
+        Assert.Matches(@"(?m)^const\s+HOSTED_FRAME\s*=\s*\{\s*x:\s*0,\s*y:\s*22,\s*w:\s*414,\s*h:\s*356\s*\};", view);
+        Assert.Matches(@"(?m)^const\s+HOSTED_AREA\s*=\s*\{\s*w:\s*413,\s*h:\s*375\s*\};", view);
+        Assert.Contains("I.characterLayoutForCharacterTab(C2.tabStripHeight, true, HOSTED_AREA.w, HOSTED_AREA.h, HOSTED_FRAME)", view);
+        Assert.Contains("I.characterScrollContentHeight(g, extentHeight)", view);
+
+        UixCharacterDialogGeometry g = UixCharacterDialogLayout.ComputeForCharacterTab(UixCharacterDialogLayout.TabStripHeight, true, 413f, 375f,
+            frame: new UixRect(0, 22, 414, 356));
+        Assert.Equal(439f, g.Width);
+        Assert.Equal(new UixRect(13, 65, 414, 353), g.Column);
+    }
+
+    // ---------- Combat Overhaul Character tab (Overhaul lib legacy compat, native) ----------
+
+    /// <summary>COMBAT_OVERHAUL_TAB = the 8 public consts of <see cref="UixCombatOverhaulTabLayout"/> (3 int, 5 float).</summary>
+    [Fact]
+    public void CombatOverhaulTab_MatchesUixCombatOverhaulTabLayout()
+    {
+        AssertConstBlock("COMBAT_OVERHAUL_TAB", typeof(UixCombatOverhaulTabLayout), 8);
+    }
+
+    /// <summary>CO_ALL_FLAGS (nested: gear is an array) = <see cref="UixCombatOverhaulSlotFlags.All"/>: every group on, 6 gear slots.</summary>
+    [Fact]
+    public void CoAllFlags_MatchesUixCombatOverhaulSlotFlagsAll()
+    {
+        Match m = Regex.Match(ReadInterfacesJs(),
+            @"(?m)^export\s+const\s+CO_ALL_FLAGS\s*=\s*\{\s*vanillaArmor:\s*(?<va>true|false)\s*,\s*misc:\s*(?<misc>true|false)\s*,\s*belt:\s*(?<belt>true|false)\s*,"
+            + @"\s*backpack:\s*(?<bp>true|false)\s*,\s*gear:\s*\[(?<gear>[^\]]*)\]\s*\}\s*;");
+        Assert.True(m.Success, $"{InterfacesJsRelativePath}: 'export const CO_ALL_FLAGS = {{ vanillaArmor, misc, belt, backpack, gear: [...] }};' not found.");
+        UixCombatOverhaulSlotFlags all = UixCombatOverhaulSlotFlags.All;
+        Assert.Equal(all.VanillaArmor, bool.Parse(m.Groups["va"].Value));
+        Assert.Equal(all.Misc, bool.Parse(m.Groups["misc"].Value));
+        Assert.Equal(all.Belt, bool.Parse(m.Groups["belt"].Value));
+        Assert.Equal(all.Backpack, bool.Parse(m.Groups["bp"].Value));
+        bool[] gear = m.Groups["gear"].Value.Split(',').Select(g => bool.Parse(g.Trim())).ToArray();
+        Assert.Equal(Enumerable.Range(0, UixCombatOverhaulTabLayout.ColumnRows).Select(all.Gear).ToArray(), gear);
+    }
+
+    /// <summary>
+    /// The JS ports mirror <see cref="UixCombatOverhaulTabLayout"/>: coSlotsWidth (<see cref="UixCombatOverhaulTabLayout.SlotsWidth"/>),
+    /// coContainerSize (<see cref="UixCombatOverhaulTabLayout.ContainerSize"/>), coTabLayout (<see cref="UixCombatOverhaulTabLayout.Compute"/>:
+    /// the approved bottom row - belt from the inner left edge, backpack flush with the inner right edge - and the Vanity view with its
+    /// scrollbar on the inner right edge), coWindowLayout (<see cref="UixCombatOverhaulTabLayout.Window"/>) and coVanityMaxScroll
+    /// (<see cref="UixCombatOverhaulTabLayout.VanityMaxScroll"/>).
+    /// </summary>
+    [Fact]
+    public void CombatOverhaulTab_JsPorts_MirrorTheCSharpGeometry()
+    {
+        string js = ReadInterfacesJs();
+        Assert.Matches(@"(?m)^export\s+function\s+coSlotsWidth\s*\(\s*count\s*\)", js);
+        Assert.Matches(@"(?m)^export\s+function\s+coContainerSize\s*\(\s*f\s*,\s*vanityTab\s*\)", js);
+        Assert.Matches(@"(?m)^export\s+function\s+coTabLayout\s*\(\s*f\s*,\s*x\s*,\s*y\s*,\s*vanityTab\s*\)", js);
+        Assert.Matches(@"(?m)^export\s+function\s+coWindowLayout\s*\(\s*tabsHeight\s*,\s*showArmorSlots\s*,\s*f\s*,\s*vanityTab\s*\)", js);
+        Assert.Matches(@"(?m)^export\s+function\s+coVanityMaxScroll\s*\(\s*slotCount\s*,\s*clipHeight\s*\)", js);
+        Assert.Matches(@"(?m)^const\s+coAnyGear\s*=\s*\(f\)\s*=>\s*f\.gear\.some\(Boolean\);", js);
+        Assert.Matches(@"(?m)^const\s+coFirstColumn\s*=\s*\(f\)\s*=>\s*f\.vanillaArmor\s*\|\|\s*f\.misc;", js);
+        Assert.Matches(@"(?m)^const\s+coAttachmentRow\s*=\s*\(f\)\s*=>\s*f\.belt\s*\|\|\s*f\.backpack;", js);
+
+        AssertJsContains("coSlotsWidth", JsFunctionBody("coSlotsWidth"),
+            "return count <= 0 ? 0 : count * SLOT_GRID_DIALOG.pitch - SLOT_GRID_DIALOG.slotPadding;");
+
+        AssertJsContains("coContainerSize", JsFunctionBody("coContainerSize"),
+            "let columns = slot + T.columnGap + T.wellWidth + T.columnGap + slot;",
+            "if (coFirstColumn(f)) columns += slot + T.columnGap;",
+            "if (coAnyGear(f)) columns += T.columnGap + slot;",
+            "const row = f.belt && f.backpack ? group + T.columnGap + group : coAttachmentRow(f) ? group : 0;",
+            "const vanityGrid = T.columnGap + coSlotsWidth(T.vanityColumns) + SLOT_GRID_DIALOG.scrollbarGap + SLOT_GRID_DIALOG.scrollbarWidth;",
+            "let inner = Math.max(columns, row);",
+            "if (vanityTab) inner = Math.max(inner, T.minVanityWellWidth + vanityGrid);",
+            "const innerH = coSlotsWidth(T.columnRows) + (coAttachmentRow(f) ? T.rowGap + slot : 0);",
+            "return { w: inner + 2 * T.edgeGap, h: innerH + 2 * T.edgeGap };");
+
+        AssertJsContains("coTabLayout", JsFunctionBody("coTabLayout"),
+            "const left = x + T.edgeGap;",
+            "const top = y + T.edgeGap;",
+            "const innerRight = right(container) - T.edgeGap;",
+            "const innerBottom = bottom(container) - T.edgeGap;",
+            "const cell = (cx, row) => rect(cx, top + row * G.pitch, G.pitch, G.pitch);",
+            "if (f.vanillaArmor) { armorHead = cell(cursor, 0); armorBody = cell(cursor, 1); armorLegs = cell(cursor, 2); }",
+            "if (f.misc) for (let i = 0; i < 3; i++) misc[i] = cell(cursor, 3 + i);",
+            "const leftSlots = rect(cursor, top, G.pitch, T.columnRows * G.pitch);",
+            "const well = rect(cursor, top, T.wellWidth, coSlotsWidth(T.columnRows));",
+            "cursor = right(well) + T.columnGap;",
+            "const rightSlots = rect(cursor, top, G.pitch, T.columnRows * G.pitch);",
+            "const gear = f.gear.map((on, i) => (on ? cell(cursor, i) : empty));",
+            "const rowY = top + coSlotsWidth(T.columnRows) + T.rowGap;",
+            "if (f.belt) for (let i = 0; i < T.attachmentSlots; i++) belt[i] = rect(left + i * G.pitch, rowY, G.pitch, G.pitch);",
+            "const rowX = f.belt ? innerRight - coSlotsWidth(T.attachmentSlots) : left;",
+            "const vanityScrollbar = rect(innerRight - G.scrollbarWidth, top, G.scrollbarWidth, innerH);",
+            "const gridX = vanityScrollbar.x - G.scrollbarGap - coSlotsWidth(T.vanityColumns);",
+            "const vanityClip = rect(gridX, top, T.vanityColumns * G.pitch, innerH);",
+            "const wellW = Math.max(0, gridX - T.columnGap - left);",
+            "const vanityToggle = rect(left, innerBottom - slot, wellW, slot);",
+            "const vanityWell = rect(left, top, wellW, Math.max(0, vanityToggle.y - T.rowGap - top));");
+
+        AssertJsContains("coWindowLayout", JsFunctionBody("coWindowLayout"),
+            "const contentW = Math.ceil(Math.max(size.w, C2.modTabContentWidth + 2 * C2.vanillaTabBleed));",
+            "const g = characterDialogResized(characterDialogLayout(tabsHeight, showArmorSlots), contentW, Math.ceil(size.h));",
+            "const tab = coTabLayout(f, g.content.x, g.content.y, vanityTab);",
+            "return { window: { ...g, column: tab.container }, tab };");
+
+        AssertJsContains("coVanityMaxScroll", JsFunctionBody("coVanityMaxScroll"),
+            "const content = slotCount > 0 ? coSlotsWidth(rowsFor(slotCount, COMBAT_OVERHAUL_TAB.vanityColumns)) : 0;",
+            "const clip = Number.isFinite(clipHeight) ? Math.max(0, clipHeight) : 0;",
+            "return Math.max(0, content - clip);");
+    }
+
+    /// <summary>
+    /// The playground sample is the C# showcase's: every group (CO_ALL_FLAGS) with the Vanity tab offered, 38 vanity slots
+    /// (InterfacesView's CombatOverhaulVanitySlots); the C# window for it is the pinned 442 x 381 panel at the content's top-left.
+    /// </summary>
+    [Fact]
+    public void CombatOverhaulSample_PlaygroundMatchesTheShowcase()
+    {
+        string view = ReadRepoFile("playground", "js", "views", "interfaces.js");
+        Assert.Contains("I.coWindowLayout(C2.tabStripHeight, true, I.CO_ALL_FLAGS, true)", view);
+        Assert.Matches(@"(?m)^const\s+CO_VANITY_SLOTS\s*=\s*38;", view);
+        string showcase = ReadRepoFile("BetterUIX", "Showcase", "Views", "InterfacesView.cs");
+        Assert.Matches(@"private\s+const\s+int\s+CombatOverhaulVanitySlots\s*=\s*38;", showcase);
+        Assert.Matches(@"UixCombatOverhaulTabLayout\.Window\(UixCharacterDialogLayout\.TabStripHeight,\s*true,\s*UixCombatOverhaulSlotFlags\.All,\s*vanityTab:\s*true\)",
+            showcase);
+
+        (UixCharacterDialogGeometry g, UixCombatOverhaulTabGeometry t) =
+            UixCombatOverhaulTabLayout.Window(UixCharacterDialogLayout.TabStripHeight, true, UixCombatOverhaulSlotFlags.All, vanityTab: true);
+        Assert.Equal(new UixRect(10, 65, 442, 381), t.Container);
+        Assert.Equal(t.Container, g.Column);
+        Assert.Equal(146f, UixCombatOverhaulTabLayout.VanityMaxScroll(38, t.VanityClip.Height));
     }
 
     [Fact]
@@ -989,7 +1181,7 @@ public class InterfacesPlaygroundJsSyncTests
     [Fact]
     public void SettingsWindow_MatchesUixSettingsWindowLayout()
     {
-        AssertConstBlock("SETTINGS_WINDOW", typeof(UixSettingsWindowLayout), 31);
+        AssertConstBlock("SETTINGS_WINDOW", typeof(UixSettingsWindowLayout), 33);
     }
 
     [Fact]
@@ -1136,13 +1328,159 @@ public class InterfacesPlaygroundJsSyncTests
     [Fact]
     public void HandbookLayout_JsPort_MeasuredRows_NarrowerBack()
     {
-        Assert.Matches(@"export\s+function\s+handbookLayout\s*\(\s*controlHeight\s*,\s*listHeight\s*,\s*backRequired\s*=\s*0\s*,\s*closeHandbookRequired\s*=\s*0\s*,\s*overviewRequired\s*=\s*0\s*,\s*closeRequired\s*=\s*0\s*\)",
+        Assert.Matches(@"export\s+function\s+handbookLayout\s*\(\s*controlHeight\s*,\s*listHeight\s*,\s*backRequired\s*=\s*0\s*,\s*closeHandbookRequired\s*=\s*0\s*,\s*overviewRequired\s*=\s*0\s*,\s*closeRequired\s*=\s*0\s*,\s*navPreferred\s*=\s*0\s*\)",
             ReadInterfacesJs());
         AssertJsContains("handbookLayout", JsFunctionBody("handbookLayout"),
             "const listRow = rowPlace([H.backWidth, H.closeHandbookWidth], [backRequired, closeHandbookRequired], 1, 1, mainX, by, mainW, ch, GAP_ROLES.buttonRow);",
             "const pageRow = rowPlace([H.backWidth, H.overviewWidth, H.closeWidth], [backRequired, overviewRequired, closeRequired], 1, 1, mainX, by, mainW, ch, GAP_ROLES.buttonRow);",
             "back: listRow[0].w <= pageRow[0].w ? listRow[0] : pageRow[0], closeHandbook: listRow[1],",
             "overview: pageRow[1], close: pageRow[2],");
+    }
+
+    // ---------- Measured nav / portrait columns (TODO-0428 / 0429 / 0430) ----------
+
+    /// <summary>Whitespace-normalised right-hand side of <c>export const {name} = ...;</c> (an arrow function, possibly multi-line).</summary>
+    private static string JsConstArrowBody(string name)
+    {
+        Match m = Regex.Match(ReadInterfacesJs(), @"(?ms)^export\s+const\s+" + Regex.Escape(name) + @"\s*=\s*(?<body>.*?);\s*$");
+        Assert.True(m.Success, $"{InterfacesJsRelativePath}: export const {name} = ...; not found.");
+        return Regex.Replace(m.Groups["body"].Value, @"\s+", " ").Trim();
+    }
+
+    /// <summary>handbookNavWidth mirrors <see cref="UixHandbookLayout.NavWidthFor"/>; handbookLayout sizes the nav column and Pause with it.</summary>
+    [Fact]
+    public void HandbookLayout_JsPort_MeasuredNavColumn()
+    {
+        Assert.Equal(
+            "(preferred) => (Number.isFinite(preferred) && preferred > 0 ? Math.min(Math.max(Math.ceil(preferred), HANDBOOK.navWidth), HANDBOOK.navMaxWidth) : HANDBOOK.navWidth)",
+            JsConstArrowBody("handbookNavWidth"));
+        AssertJsContains("handbookLayout", JsFunctionBody("handbookLayout"),
+            "const navW = handbookNavWidth(navPreferred);",
+            "const mainX = P + navW + H.navGap;",
+            "nav: rect(P, top, navW, mainH), pause: rect(P, by, navW, ch),");
+        Assert.DoesNotContain("H.navWidth", JsFunctionBody("handbookLayout"));
+    }
+
+    /// <summary>settingsNavWidth mirrors <see cref="UixSettingsWindowLayout.NavWidthFor"/>; settingsWindowLayout's left column uses it.</summary>
+    [Fact]
+    public void SettingsWindowLayout_JsPort_MeasuredNavColumn()
+    {
+        Assert.Matches(@"(?m)^export\s+function\s+settingsNavWidth\s*\(\s*windowWidth\s*,\s*preferred\s*\)", ReadInterfacesJs());
+        AssertJsContains("settingsNavWidth", JsFunctionBody("settingsNavWidth"),
+            "if (!Number.isFinite(preferred) || preferred <= 0) return S.navWidth;",
+            "const win = Number.isFinite(windowWidth) && windowWidth > 0 ? windowWidth : 0;",
+            "const max = Math.max(S.navWidth, Math.min(S.navMaxWidth, roundHalfUp(win * S.navMaxRatio)));",
+            "return Math.min(Math.max(Math.ceil(preferred), S.navWidth), max);");
+        Assert.Matches(@"(?m)^export\s+function\s+settingsWindowLayout\s*\(\s*screenWidth\s*,\s*screenHeight\s*,\s*navPreferred\s*=\s*0\s*\)", ReadInterfacesJs());
+        string layout = JsFunctionBody("settingsWindowLayout");
+        AssertJsContains("settingsWindowLayout", layout,
+            "const navW = settingsNavWidth(width, navPreferred);",
+            "const search = rect(pad, top, navW, S.searchHeight);",
+            "const back = rect(pad, bottom - S.backHeight, navW, S.backHeight);",
+            "const nav = rect(pad, navTop, navW, Math.max(0, back.y - S.navGap - navTop));",
+            "const contentX = pad + navW + S.columnGap;");
+        Assert.DoesNotContain("S.navWidth", layout);
+    }
+
+    /// <summary>npcPortraitColumnWidth mirrors <see cref="UixNpcDialogueLayout.PortraitColumnWidth"/>; npcDialogueLayout's column uses it.</summary>
+    [Fact]
+    public void NpcDialogueLayout_JsPort_MeasuredPortraitColumn()
+    {
+        Assert.Equal("(goodbyeRequired) => Math.min(rowGrow(NPC_DIALOGUE.portraitWidth, goodbyeRequired), NPC_DIALOGUE.portraitMaxWidth)",
+            JsConstArrowBody("npcPortraitColumnWidth"));
+        Assert.Matches(
+            @"(?m)^export\s+function\s+npcDialogueLayout\s*\(\s*answerTextHeights\s*,\s*controlHeight\s*,\s*nameHeight\s*,\s*professionHeight\s*,\s*goodbyeRequired\s*=\s*0\s*\)",
+            ReadInterfacesJs());
+        string layout = JsFunctionBody("npcDialogueLayout");
+        AssertJsContains("npcDialogueLayout", layout,
+            "const cw = npcPortraitColumnWidth(goodbyeRequired);",
+            "const portrait = rect(P, top, cw, N.portraitHeight);",
+            "const name = nh > 0 ? rect(P, bottom(portrait) + N.nameGap, cw, nh) : rect(P, bottom(portrait), 0, 0);",
+            "const profession = rect(P, profTop, ph > 0 ? cw : 0, ph);",
+            "const x = P + cw + N.columnGap;",
+            "answers, goodbye: rect(P, top + body - ch, cw, ch),");
+        Assert.DoesNotContain("N.portraitWidth", layout);
+    }
+
+    /// <summary>
+    /// TODO-0431: the Interfaces view measures what the C# dialogs measure: the handbook nav column (category list without icons, or the
+    /// Pause game switch), the settings page list (+ the 12 px scroll gutter, <see cref="UixScrollView.Gutter"/>, when it overflows) and the
+    /// NPC Goodbye button.
+    /// </summary>
+    [Fact]
+    public void ViewJs_MeasuresNavColumnsAndGoodbye_LikeTheDialogs()
+    {
+        string view = Regex.Replace(ReadRepoFile("playground", "js", "views", "interfaces.js"), @"\s+", " ");
+        Assert.Matches(@"import \{[^}]*\bnavListPreferredWidth\b[^}]*\} from '\.\./controls-consts\.js';", view);
+
+        Assert.Contains("const handbookButtonWidths = () => [buttonWidth('Back'), buttonWidth('Close Handbook'), buttonWidth('Overview'), buttonWidth('Close'), handbookNavPreferred()];", view);
+        Assert.Contains("const nav = navListPreferredWidth(HANDBOOK_TABS.map(([name]) => measure(name, fonts.navTab)), lastTheme.spacing.base, { withIcons: false });", view);
+        Assert.Contains("return Math.max(nav, switchWidth('Pause game'));", view);
+        Assert.Contains("I.handbookLayout(theme.spacing.base * 9, HANDBOOK_LIST_HEIGHT, ...handbookButtonWidths())", view);
+
+        Match gutter = Regex.Match(view, @"return navListPreferredWidth\(labels, lastTheme\.spacing\.base\) \+ \(overflow \? (?<g>\d+) : 0\);");
+        Assert.True(gutter.Success, "views/interfaces.js: settingsNavPreferred no longer adds the scroll gutter on overflow.");
+        Assert.Equal(UixScrollView.Gutter, float.Parse(gutter.Groups["g"].Value, CultureInfo.InvariantCulture));
+        Assert.Contains("I.settingsWindowLayout(SETTINGS_SCREEN.w, SETTINGS_SCREEN.h, settingsNavPreferred(pages, opts.overflow))", view);
+        // pages must be defined before the layout call measures them.
+        Assert.True(view.IndexOf("const pages = opts.pages ?? SETTINGS_PAGES;", StringComparison.Ordinal)
+            < view.IndexOf("settingsNavPreferred(pages, opts.overflow)", StringComparison.Ordinal), "settingsWindow: pages used before defined.");
+
+        Assert.Contains("I.npcDialogueLayout(heights, ch, tdLine(theme, 'base'), tdLine(theme, 'xs'), buttonWidth('Goodbye!'))", view);
+    }
+
+    /// <summary>The main-menu settings mock measures its page list too and passes it to settingsWindowLayoutForSize.</summary>
+    [Fact]
+    public void MainMenuSettingsView_MeasuresThePageList()
+    {
+        string view = Regex.Replace(ReadRepoFile("playground", "js", "views", "mainmenu-settings.js"), @"\s+", " ");
+        Assert.Contains("import { navListPreferredWidth } from '../controls-consts.js';", view);
+        Assert.Contains("const navPreferred = navListPreferredWidth(visiblePages().map((p) => measure(p.title, f.navTab)), theme.spacing.base);", view);
+        Assert.Contains("const g = settingsWindowLayoutForSize(size.w, size.h, navPreferred);", view);
+    }
+
+    /// <summary>
+    /// views/mainmenu-worlds.js lays its windows out again once the web fonts load (button widths are measured), without stealing focus:
+    /// relayout skips a host that holds the focused element and a detached host.
+    /// </summary>
+    [Fact]
+    public void WorldsView_RelaysOutOnFontsReady_SkippingFocusedHosts()
+    {
+        string raw = ReadRepoFile("playground", "js", "views", "mainmenu-worlds.js");
+        Match fn = Regex.Match(raw, @"(?ms)^function\s+relayout\s*\(\s*host\s*\)\s*\{(?<body>.*?)^\}");
+        Assert.True(fn.Success, "views/mainmenu-worlds.js: function relayout(host) { ... } not found.");
+        string body = Regex.Replace(fn.Groups["body"].Value, @"\s+", " ").Trim();
+        Assert.Contains("if (!host.isConnected || !st || !size || !lastTheme || host.contains(document.activeElement)) return;", body);
+        Assert.Contains("host.innerHTML = windowHtml(lastTheme, st, size.w, size.h);", body);
+        Assert.Contains("initWidgets(host);", body);
+        Assert.Contains("afterRender(id);", body);
+        Assert.DoesNotContain(".focus(", body);
+
+        string view = Regex.Replace(raw, @"\s+", " ");
+        Assert.Contains("document.fonts?.ready.then(() => relayout(host));", view);
+        Assert.Contains("document.fonts?.ready.then(() => { if (root.isConnected) root.querySelectorAll('[data-wd-host]').forEach(relayout); });", view);
+    }
+
+    /// <summary>
+    /// The waypoint dialog's buttons: the showcase (InterfacesView.ComposeWaypoint) and the playground both place them with the
+    /// measured-row helper (<see cref="UixRowFit.Row"/> / rowPlace: design width a minimum, Cancel left, Save right, Delete centred).
+    /// </summary>
+    [Fact]
+    public void Waypoint_ShowcaseAndPlayground_UseTheMeasuredRow()
+    {
+        string cs = Regex.Replace(ReadRepoFile("BetterUIX", "Showcase", "Views", "InterfacesView.cs"), @"\s+", " ");
+        Assert.Contains("UixRect[] buttons = UixRowFit.Row(design, required, 1, 1, (float)(x + pad), (float)(y + buttonY), (float)contentWidth, (float)buttonHeight, UixGapRoles.ButtonRow);", cs);
+        Assert.Contains("float bw = (float)UixWaypointDialogLayout.ButtonWidth;", cs);
+        string js = Regex.Replace(ReadRepoFile("playground", "js", "views", "interfaces.js"), @"\s+", " ");
+        Assert.Contains("const row = rowPlace(labels.map(() => W.buttonWidth), labels.map((t) => buttonWidth(t)), 1, 1, P, buttonY, W.contentWidth, buttonHeight, I.GAP_ROLES.buttonRow);", js);
+
+        // At the design widths the measured row puts the buttons where the old fixed layout did (left, centre, right).
+        float bw = (float)UixWaypointDialogLayout.ButtonWidth;
+        float cw = (float)UixWaypointDialogLayout.ContentWidth;
+        UixRect[] row = UixRowFit.Row(new[] { bw, bw, bw }, new[] { 0f, 0f, 0f }, 1, 1, 10f, 0f, cw, 36f, UixGapRoles.ButtonRow);
+        Assert.Equal(new UixRect(10f, 0f, bw, 36f), row[0]);
+        Assert.Equal(new UixRect(10f + MathF.Floor((cw - bw) / 2f), 0f, bw, 36f), row[1]);
+        Assert.Equal(new UixRect(10f + cw - bw, 0f, bw, 36f), row[2]);
     }
 
     [Fact]
@@ -1196,7 +1534,7 @@ public class InterfacesPlaygroundJsSyncTests
     [Fact]
     public void Handbook_MatchesUixHandbookLayout()
     {
-        AssertConstBlock("HANDBOOK", typeof(UixHandbookLayout), 18);
+        AssertConstBlock("HANDBOOK", typeof(UixHandbookLayout), 19);
     }
 
     [Fact]
@@ -1226,7 +1564,7 @@ public class InterfacesPlaygroundJsSyncTests
     [Fact]
     public void NpcDialogue_MatchesUixNpcDialogueLayout()
     {
-        AssertConstBlock("NPC_DIALOGUE", typeof(UixNpcDialogueLayout), 24);
+        AssertConstBlock("NPC_DIALOGUE", typeof(UixNpcDialogueLayout), 25);
     }
 
     [Fact]
@@ -1368,7 +1706,9 @@ public class InterfacesPlaygroundJsSyncTests
             "BLOCK_INFO_HUD", "HUD_PLACEMENT", "HUD_TOOL_MODE_CLASS", "SETTINGS_WINDOW", "NAV_OVERFLOW", "SETTINGS_STYLES", "HOTKEY_INPUT", "TEXT_DIALOG", "HANDBOOK", "FLAT_LIST", "FLAT_LIST_STYLE",
             "CHARACTER_CREATION", "VTML_COLORS", "NPC_DIALOGUE", "SYSTEM_DIALOGS", "TRADER", "CHAT",
             "CREATIVE_INVENTORY", "CREATIVE_TOOLS", "JSON_DIALOG", "SPAWNER", "VANILLA_CONTROLS",
-            "CHARACTER_ENVIRONMENT", "NUTRITION_BAR", "NUTRITION_BAR_STYLE", "MAIN_MENU", "MAIN_MENU_SCREEN", "CREDITS_ROLL",
+            "CHARACTER_ENVIRONMENT", "COMBAT_OVERHAUL_TAB",
+            "CO_ALL_FLAGS", // nested object, synced by CoAllFlags_MatchesUixCombatOverhaulSlotFlagsAll
+            "NUTRITION_BAR", "NUTRITION_BAR_STYLE", "MAIN_MENU", "MAIN_MENU_SCREEN", "CREDITS_ROLL",
             "MAIN_MENU_STYLE", "CLOSE_BUTTON", "TUTORIAL_HUD", "TUTORIAL_HUD_STYLE", "DEV_TOOL_TABS",
             "NUTRITION_CATEGORIES", // array, synced by NutritionCategories_MatchUixNutritionCategoryInOrder
             "MIXING_BOWL", "RECIPE_PREVIEW", "SLOT_HINT",

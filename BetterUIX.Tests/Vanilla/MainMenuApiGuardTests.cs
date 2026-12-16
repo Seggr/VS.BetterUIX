@@ -62,6 +62,8 @@ public sealed class MainMenuApiGuardTests
         ["BetterUIX.Vanilla.UixCharacterCreationDialog"] = "in-game dialog",
         ["BetterUIX.Vanilla.UixCharacterStatsDrawer"] = "in-game dialog",
         ["BetterUIX.Vanilla.UixCharacterWindow"] = "in-game dialog",
+        ["BetterUIX.Vanilla.CombatOverhaulCharacterTab"] =
+            "native Combat Overhaul Character / Vanity tab of the in-game character window: composed only from UixCharacterWindow",
         ["BetterUIX.Vanilla.UixDeathScreen"] = "in-game dialog",
         ["BetterUIX.Vanilla.UixEntityPortraitElement"] = "in-game character window element",
         ["BetterUIX.Vanilla.UixHandbookDialog"] = "in-game dialog",

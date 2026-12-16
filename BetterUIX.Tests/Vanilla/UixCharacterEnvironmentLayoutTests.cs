@@ -187,6 +187,49 @@ public class UixCharacterEnvironmentLayoutTests
         Assert.Equal(UixCharacterEnvironmentLayout.Compute(Window, 3).Rows, UixCharacterEnvironmentLayout.Compute(Window, 3, null).Rows);
     }
 
+    // ---------- Compute with a column (a hosted Character tab's frame, UixCharacterDialogLayout.WithColumn) ----------
+
+    [Fact]
+    public void Compute_ColumnSet_PanelFollowsTheColumn_YFollowsTheContent()
+    {
+        // Hosted Character tab: area 413 x 375, its 414 x 356 frame -> column (13, 65, 414, 353); content (10, 65, 419, 353).
+        UixCharacterDialogGeometry window = UixCharacterDialogLayout.ComputeForCharacterTab(29f, true, 413f, 375f,
+            frame: new UixRect(0, 22, 414, 356));
+        NearRect(new UixRect(13f, 65f, 414f, 353f), window.Column);
+        UixCharacterEnvironmentGeometry g = UixCharacterEnvironmentLayout.Compute(window, 3);
+
+        NearRect(new UixRect(13f, 426f, 414f, 96f), g.Panel); // x / width: the column; y: content bottom 418 + 8
+        NearRect(new UixRect(21f, 434f, 398f, 20f), g.Header);
+        NearRect(new UixRect(21f, 454f, 150f, 20f), g.Rows[0].Label);
+        NearRect(new UixRect(179f, 454f, 240f, 20f), g.Rows[0].Value);
+        Near(532f, g.WindowHeight);
+    }
+
+    [Fact]
+    public void Compute_ColumnNarrowerThanTheContent_NoteRowSpansTheColumn()
+    {
+        UixCharacterDialogGeometry window = UixCharacterDialogLayout.WithColumn(Window, new UixRect(10, 0, 300, 100));
+        NearRect(new UixRect(23f, 65f, 300f, 348f), window.Column);
+        UixCharacterEnvironmentGeometry g = UixCharacterEnvironmentLayout.Compute(window, 2, new[] { false, true });
+        NearRect(new UixRect(23f, 421f, 300f, 76f), g.Panel);
+        NearRect(new UixRect(31f, 449f, 150f, 20f), g.Rows[0].Label);
+        NearRect(new UixRect(189f, 449f, 126f, 20f), g.Rows[0].Value);
+        NearRect(new UixRect(31f, 469f, 284f, 20f), g.Rows[1].Value);
+        Near(507f, g.WindowHeight); // the height does not depend on the column
+    }
+
+    [Fact]
+    public void Compute_NoColumn_SameAsTheContent()
+    {
+        // The default (empty) column: the card follows the content, exactly as before columns existed.
+        Assert.Equal(default, Window.Column);
+        UixCharacterEnvironmentGeometry withEmpty = UixCharacterEnvironmentLayout.Compute(Window with { Column = new UixRect(5, 5, 0, 10) }, 3);
+        UixCharacterEnvironmentGeometry plain = UixCharacterEnvironmentLayout.Compute(Window, 3);
+        Assert.Equal(plain.Panel, withEmpty.Panel);
+        Assert.Equal(plain.Rows, withEmpty.Rows);
+        NearRect(new UixRect(10f, 421f, 440f, 96f), plain.Panel);
+    }
+
     [Fact]
     public void Compute_NullWindow_Throws()
     {

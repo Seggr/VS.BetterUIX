@@ -140,6 +140,79 @@ public class UixNpcDialogueLayoutTests
         }
     }
 
+    // ---------- PortraitColumnWidth / measured Goodbye (TODO-0430) ----------
+
+    [Fact]
+    public void PortraitMaxWidth_Is220()
+    {
+        Assert.Equal(220f, UixNpcDialogueLayout.PortraitMaxWidth);
+    }
+
+    [Theory]
+    [InlineData(0f, 160f)]
+    [InlineData(-20f, 160f)]
+    [InlineData(float.NaN, 160f)]
+    [InlineData(float.PositiveInfinity, 160f)]
+    [InlineData(120f, 160f)]   // the design width is a minimum
+    [InlineData(160f, 160f)]
+    [InlineData(171.3f, 172f)] // rounded up
+    [InlineData(220f, 220f)]
+    [InlineData(400f, 220f)]   // capped: the label is ellipsized
+    public void PortraitColumnWidth_GrownRoundedUpCapped(float goodbyeRequired, float expected)
+    {
+        Assert.Equal(expected, UixNpcDialogueLayout.PortraitColumnWidth(goodbyeRequired));
+    }
+
+    [Fact]
+    public void Compute_GoodbyeRequired180_ColumnWidens_RightSideShiftsBy20()
+    {
+        float[] answers = { 22, 22, 22, 22, 22, 44 };
+        UixNpcDialogueGeometry d = UixNpcDialogueLayout.Compute(answers, 36f, 24f, 17f);
+        UixNpcDialogueGeometry g = UixNpcDialogueLayout.Compute(answers, 36f, 24f, 17f, goodbyeRequired: 180f);
+
+        AssertRect(new UixRect(10, 32, 180, 200), g.Portrait);
+        AssertRect(new UixRect(10, 240, 180, 24), g.Name);
+        AssertRect(new UixRect(10, 266, 180, 17), g.Profession);
+        AssertRect(new UixRect(10, 532, 180, 36), g.Goodbye);
+        Assert.Equal(830f, g.Width);
+        Assert.Equal(d.Height, g.Height);
+        AssertRect(new UixRect(202, 32, 600, 292), g.Transcript);
+        UixRect[] before = new[] { d.Transcript, d.Text, d.Scrollbar }.Concat(d.Answers).ToArray();
+        UixRect[] after = new[] { g.Transcript, g.Text, g.Scrollbar }.Concat(g.Answers).ToArray();
+        Assert.Equal(before.Length, after.Length);
+        for (int i = 0; i < before.Length; i++)
+        {
+            AssertRect(new UixRect(before[i].X + 20f, before[i].Y, before[i].Width, before[i].Height), after[i]);
+        }
+        AssertInside(g.Width, g.Height, TopLevelRects(g).Append(g.Text));
+        AssertNoOverlaps(TopLevelRects(g));
+    }
+
+    [Fact]
+    public void Compute_GoodbyeRequired_NoNameOrProfession_EmptyRectsStayEmpty()
+    {
+        UixNpcDialogueGeometry g = UixNpcDialogueLayout.Compute(Array.Empty<float>(), 36f, 0f, 0f, goodbyeRequired: 200f);
+        Assert.Equal(0f, g.Name.Width);
+        Assert.Equal(0f, g.Profession.Width);
+        Assert.Equal(200f, g.Portrait.Width);
+        Assert.Equal(200f, g.Goodbye.Width);
+        Assert.Equal(850f, g.Width);
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(150f)]
+    [InlineData(float.NaN)]
+    public void Compute_GoodbyeRequiredAtOrBelowDesign_SameAsUnmeasured(float goodbyeRequired)
+    {
+        float[] answers = { 22, 44 };
+        UixNpcDialogueGeometry d = UixNpcDialogueLayout.Compute(answers, 36f, 24f, 17f);
+        UixNpcDialogueGeometry g = UixNpcDialogueLayout.Compute(answers, 36f, 24f, 17f, goodbyeRequired);
+        Assert.Equal(d.Width, g.Width);
+        Assert.Equal(d.Height, g.Height);
+        Assert.Equal(TopLevelRects(d).ToArray(), TopLevelRects(g).ToArray());
+    }
+
     // ---------- Answer sizes / parts ----------
 
     [Theory]

@@ -131,12 +131,17 @@ internal static class UixNpcDialogue
         UpdateScrollbar(dialog);
     }
 
-    /// <summary>The window geometry for the theme and these answers / lines.</summary>
+    /// <summary>
+    /// The window geometry for the theme and these answers / lines. The portrait column's design width is a minimum: grown to the
+    /// Goodbye label measured at the drawn font (UI font weight included, so a long translation at a heavy weight is not cut); a weight
+    /// or theme change recomposes the open dialogue, which measures again.
+    /// </summary>
     public static UixNpcDialogueGeometry Geometry(UixTheme theme, IReadOnlyList<NpcAnswerButton> answers, string name, string profession)
         => UixNpcDialogueLayout.Compute(answers.Select(a => UixAnswerButton.MeasureTextHeight(a.Label, theme)).ToArray(),
             UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height,
             name.Length > 0 ? (float)Math.Ceiling(UixLabel.LineHeight(UixTextSize.Base, UixFontWeight.Medium, theme)) : 0f,
-            profession.Length > 0 ? (float)Math.Ceiling(UixLabel.LineHeight(UixTextSize.Xs, null, theme)) : 0f);
+            profession.Length > 0 ? (float)Math.Ceiling(UixLabel.LineHeight(UixTextSize.Xs, null, theme)) : 0f,
+            UixTextDialogs.MeasureButton(Lang.Get("Goodbye!"), theme));
 
     /// <summary>
     /// The dialogue content: portrait well (live model), name / profession, the transcript well with the rich text (key

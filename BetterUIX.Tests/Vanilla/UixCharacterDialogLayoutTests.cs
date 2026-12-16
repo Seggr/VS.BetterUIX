@@ -39,6 +39,14 @@ public class UixCharacterDialogLayoutTests
         Assert.Equal(440f, UixCharacterDialogLayout.ContentWidth);
         Assert.Equal(348f, UixCharacterDialogLayout.ContentHeight);
         Assert.Equal(2f * UixSlotGridDialogLayout.Pitch, UixCharacterDialogLayout.ArmorRowStep);
+        Assert.Equal(385f, UixCharacterDialogLayout.MinCharacterTabAreaWidth);
+        Assert.Equal(328f, UixCharacterDialogLayout.MinCharacterTabAreaHeight);
+        Assert.Equal(8f, UixCharacterDialogLayout.ScrollbarOverhang);
+        // Derivations: the traits text width; vanilla's content top + the gear columns; shell padding minus the scroll view's edge inset.
+        Assert.Equal(UixCharacterDialogLayout.ModTabContentWidth, UixCharacterDialogLayout.MinCharacterTabAreaWidth);
+        Assert.Equal(UixCharacterDialogLayout.MinCharacterTabAreaHeight,
+            UixCharacterDialogLayout.VanillaTabContentTop + UixCharacterDialogLayout.ColumnsHeight());
+        Assert.Equal(UixDialogShellLayout.Padding - BetterUIX.Controls.Controls.UixScrollView.EdgeInset, UixCharacterDialogLayout.ScrollbarOverhang);
     }
 
     [Fact]
@@ -551,6 +559,202 @@ public class UixCharacterDialogLayoutTests
         }
     }
 
+    // ---------- ComputeForCharacterTab (a hosted Character tab sizes the fixed window) ----------
+
+    [Theory]
+    [InlineData(0f, 0f)]
+    [InlineData(100f, 50f)]
+    [InlineData(384.2f, 327.1f)] // rounds up to the minimum
+    [InlineData(float.NaN, float.NegativeInfinity)]
+    [InlineData(-5f, float.PositiveInfinity)]
+    public void ComputeForCharacterTab_BelowMinimum_ClampsTo385x328(float w, float h)
+    {
+        UixCharacterDialogGeometry g = UixCharacterDialogLayout.ComputeForCharacterTab(Tabs, true, w, h);
+
+        // Area 385 x 328: content 385 + 2 x 3 = 391 wide, 328 - 25 + 3 = 306 high; window 411 x (65 + 306 + 10).
+        NearRect(new UixRect(13, 40, 385, 328), g.ModTabArea);
+        NearRect(new UixRect(10, 65, 391, 306), g.Content);
+        NearRect(new UixRect(10, 32, 391, 29), g.Tabs);
+        Near(411f, g.Width);
+        Near(381f, g.Height);
+        Assert.Equal(UixCharacterDialogLayout.ModTabArea(g.Content), g.ModTabArea);
+        Assert.Equal(default, g.Column);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ComputeForCharacterTab_ExactlyTheNativeArea_ReturnsCompute(bool armor)
+    {
+        Assert.Equal(UixCharacterDialogLayout.Compute(Tabs, armor), UixCharacterDialogLayout.ComputeForCharacterTab(Tabs, armor, 434f, 370f));
+    }
+
+    [Fact]
+    public void ComputeForCharacterTab_BetweenMinimumAndNative_WindowFollowsTheHostedTab()
+    {
+        // A 413 x 375 area (a 416 x 378 extent minus the bleed): narrower than the native Character tab, taller.
+        UixCharacterDialogGeometry g = UixCharacterDialogLayout.ComputeForCharacterTab(Tabs, true, 413f, 375f);
+        NearRect(new UixRect(13, 40, 413, 375), g.ModTabArea);
+        NearRect(new UixRect(10, 65, 419, 353), g.Content);
+        Near(439f, g.Width);
+        Near(428f, g.Height);
+        Assert.Equal(default, g.Column);
+        // ComputeForTabArea would keep the native minimum width (434).
+        Near(434f, UixCharacterDialogLayout.ComputeForTabArea(Tabs, true, 413f, 375f).ModTabArea.Width);
+    }
+
+    [Fact]
+    public void ComputeForCharacterTab_ScreenLimit_ClampsTheWindow()
+    {
+        // Chrome around the area: 26 wide, 53 high (as in ComputeForTabArea).
+        UixCharacterDialogGeometry g = UixCharacterDialogLayout.ComputeForCharacterTab(Tabs, true, 1000f, 1000f, 430f, 420f);
+        NearRect(new UixRect(13, 40, 404, 367), g.ModTabArea);
+        Near(430f, g.Width);
+        Near(420f, g.Height);
+    }
+
+    [Theory]
+    [InlineData(100f, 100f)]
+    [InlineData(410f, 380f)] // one unit below the minimum window
+    public void ComputeForCharacterTab_LimitBelowTheMinimum_KeepsTheMinimum(float maxW, float maxH)
+    {
+        UixCharacterDialogGeometry g = UixCharacterDialogLayout.ComputeForCharacterTab(Tabs, true, 1000f, 1000f, maxW, maxH);
+        NearRect(new UixRect(13, 40, 385, 328), g.ModTabArea);
+        Near(411f, g.Width);
+        Near(381f, g.Height);
+    }
+
+    [Fact]
+    public void ComputeForCharacterTab_Frame_SetsTheColumn()
+    {
+        // The hosted tab's 414 x 356 inset at area (0, 22): column = (13 .. 427) inside the content (10 .. 429), content's y / height.
+        UixCharacterDialogGeometry g = UixCharacterDialogLayout.ComputeForCharacterTab(Tabs, true, 413f, 375f, frame: new UixRect(0, 22, 414, 356));
+        NearRect(new UixRect(13, 65, 414, 353), g.Column);
+        // Everything else as without the frame.
+        Assert.Equal(UixCharacterDialogLayout.ComputeForCharacterTab(Tabs, true, 413f, 375f), g with { Column = default });
+    }
+
+    [Fact]
+    public void ComputeForCharacterTab_NullFrame_NoColumn()
+    {
+        UixCharacterDialogGeometry g = UixCharacterDialogLayout.ComputeForCharacterTab(Tabs, true, 413f, 375f, frame: null);
+        Assert.Equal(default, g.Column);
+    }
+
+    // ---------- WithColumn ----------
+
+    public static TheoryData<UixRect?> UnusableFrames => new()
+    {
+        null,
+        new UixRect(float.NaN, 0, 100, 100),
+        new UixRect(0, 0, float.NaN, 100),
+        new UixRect(float.PositiveInfinity, 0, 100, 100),
+        new UixRect(0, 0, float.PositiveInfinity, 100),
+        new UixRect(0, 0, 0, 100),
+        new UixRect(0, 0, -50, 100),
+        new UixRect(500, 0, 100, 100),   // entirely right of the content
+        new UixRect(-200, 0, 100, 100),  // entirely left of it
+        new UixRect(437, 0, 50, 100),    // starts exactly at the content's right edge (13 + 437 = 450)
+    };
+
+    [Theory]
+    [MemberData(nameof(UnusableFrames))]
+    public void WithColumn_NullNonFiniteEmptyOrOutside_Unchanged(UixRect? frame)
+    {
+        UixCharacterDialogGeometry g = UixCharacterDialogLayout.Compute(Tabs, true);
+        Assert.Same(g, UixCharacterDialogLayout.WithColumn(g, frame));
+    }
+
+    [Fact]
+    public void WithColumn_FrameWiderThanTheContent_ClippedToIt()
+    {
+        UixCharacterDialogGeometry g = UixCharacterDialogLayout.Compute(Tabs, true);
+        NearRect(new UixRect(10, 65, 440, 348), UixCharacterDialogLayout.WithColumn(g, new UixRect(-10, 0, 1000, 10)).Column);
+        // Clipped on one side only.
+        NearRect(new UixRect(10, 65, 103, 348), UixCharacterDialogLayout.WithColumn(g, new UixRect(-50, 0, 150, 10)).Column);
+        NearRect(new UixRect(413, 65, 37, 348), UixCharacterDialogLayout.WithColumn(g, new UixRect(400, 0, 100, 10)).Column);
+    }
+
+    [Fact]
+    public void WithColumn_FrameInside_MovedIntoTheWindow_YAndHeightAreTheContents()
+    {
+        UixCharacterDialogGeometry g = UixCharacterDialogLayout.Compute(Tabs, true);
+        UixCharacterDialogGeometry r = UixCharacterDialogLayout.WithColumn(g, new UixRect(10, 100, 300, 5));
+        NearRect(new UixRect(23, 65, 300, 348), r.Column);
+        Assert.Equal(g, r with { Column = default });
+    }
+
+    [Fact]
+    public void WithColumn_NullGeometry_Throws()
+    {
+        Assert.Throws<ArgumentNullException>(() => UixCharacterDialogLayout.WithColumn(null!, new UixRect(0, 0, 10, 10)));
+    }
+
+    // ---------- Viewport / AreaInViewport / ScrollContentHeight ----------
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Viewport_Compute_BleedAboveAndScrollbarOverhangRight(bool armor)
+    {
+        UixCharacterDialogGeometry g = UixCharacterDialogLayout.Compute(Tabs, armor);
+        NearRect(new UixRect(10, 62, 448, 351), UixCharacterDialogLayout.Viewport(g));
+        // The overhang stays inside the window's shell padding (2 from the window edge = UixScrollView.EdgeInset).
+        Near(g.Width - BetterUIX.Controls.Controls.UixScrollView.EdgeInset, UixCharacterDialogLayout.Viewport(g).Right);
+    }
+
+    [Fact]
+    public void AreaInViewport_Compute_3_Minus22_434_370()
+    {
+        NearRect(new UixRect(3, -22, 434, 370), UixCharacterDialogLayout.AreaInViewport(UixCharacterDialogLayout.Compute(Tabs, true)));
+    }
+
+    [Fact]
+    public void Viewport_AreaInViewport_FollowTheHostedWindow()
+    {
+        UixCharacterDialogGeometry g = UixCharacterDialogLayout.ComputeForCharacterTab(Tabs, true, 413f, 375f);
+        NearRect(new UixRect(10, 62, 427, 356), UixCharacterDialogLayout.Viewport(g));
+        NearRect(new UixRect(3, -22, 413, 375), UixCharacterDialogLayout.AreaInViewport(g));
+    }
+
+    [Fact]
+    public void Viewport_NullGeometry_Throws()
+    {
+        Assert.Throws<ArgumentNullException>(() => UixCharacterDialogLayout.Viewport(null!));
+        Assert.Throws<ArgumentNullException>(() => UixCharacterDialogLayout.AreaInViewport(null!));
+        Assert.Throws<ArgumentNullException>(() => UixCharacterDialogLayout.ScrollContentHeight(null!, 100f));
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(300f)]
+    [InlineData(370f)] // the native area
+    [InlineData(373f)] // reaches exactly the viewport's bottom (-22 + 373 = 351)
+    public void ScrollContentHeight_Fits_ViewportHeight(float extent)
+    {
+        Near(351f, UixCharacterDialogLayout.ScrollContentHeight(UixCharacterDialogLayout.Compute(Tabs, true), extent));
+    }
+
+    [Theory]
+    [InlineData(374f, 352f)]
+    [InlineData(500f, 478f)]
+    [InlineData(641f, 619f)] // 25 + 28 rows x 22 (the playground's long tab)
+    public void ScrollContentHeight_Taller_Minus22PlusExtent(float extent, float expected)
+    {
+        Near(expected, UixCharacterDialogLayout.ScrollContentHeight(UixCharacterDialogLayout.Compute(Tabs, true), extent));
+    }
+
+    [Theory]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    [InlineData(float.NegativeInfinity)]
+    [InlineData(-1f)]
+    [InlineData(-1000f)]
+    public void ScrollContentHeight_NonFiniteOrNegative_ViewportHeight(float extent)
+    {
+        Near(351f, UixCharacterDialogLayout.ScrollContentHeight(UixCharacterDialogLayout.Compute(Tabs, true), extent));
+    }
+
     // ---------- TabIndexForData ----------
 
     [Theory]
@@ -595,5 +799,45 @@ public class UixCharacterDialogLayoutTests
     public void HandlerIndex(int currentTab, int handlerCount, int expected)
     {
         Assert.Equal(expected, UixCharacterDialogLayout.HandlerIndex(currentTab, handlerCount));
+    }
+
+    // ---------- ComputeForContent (native Character tab of its own size) ----------
+
+    [Theory]
+    [InlineData(442f, 381f, 442f, 381f)]
+    [InlineData(441.2f, 380.01f, 442f, 381f)]   // whole units up
+    [InlineData(391.999f, 323.5f, 392f, 324f)]
+    [InlineData(float.NaN, 381f, 0f, 381f)]     // non-finite / negative -> 0
+    [InlineData(442f, float.PositiveInfinity, 442f, 0f)]
+    [InlineData(-10f, -0.5f, 0f, 0f)]
+    public void ComputeForContent_ContentIsExactly_WholeUnitsUp(float w, float h, float expectedW, float expectedH)
+    {
+        UixCharacterDialogGeometry g = UixCharacterDialogLayout.ComputeForContent(UixCharacterDialogLayout.TabStripHeight, true, w, h);
+        NearRect(new UixRect(10, 65, expectedW, expectedH), g.Content);
+        Near(expectedW + 2f * UixDialogShellLayout.Padding, g.Width);
+        Near(65f + expectedH + UixDialogShellLayout.Padding, g.Height);
+        NearRect(new UixRect(10, 32, expectedW, UixCharacterDialogLayout.TabStripHeight), g.Tabs);
+        NearRect(UixCharacterDialogLayout.ModTabArea(g.Content), g.ModTabArea);
+        Assert.Equal(default, g.Column);
+    }
+
+    [Fact]
+    public void ComputeForContent_SmallerThanCompute_NotClampedToTheMinimum()
+    {
+        UixCharacterDialogGeometry min = UixCharacterDialogLayout.Compute(UixCharacterDialogLayout.TabStripHeight, true);
+        UixCharacterDialogGeometry g = UixCharacterDialogLayout.ComputeForContent(UixCharacterDialogLayout.TabStripHeight, true, 391f, 323f);
+        Assert.True(g.Content.Width < min.Content.Width);
+        Assert.True(g.Content.Height < min.Content.Height);
+        Near(391f, g.Content.Width);
+        Near(323f, g.Content.Height);
+    }
+
+    [Fact]
+    public void ComputeForContent_AtComputesContent_EqualsCompute()
+    {
+        UixCharacterDialogGeometry min = UixCharacterDialogLayout.Compute(UixCharacterDialogLayout.TabStripHeight, false);
+        UixCharacterDialogGeometry g = UixCharacterDialogLayout.ComputeForContent(UixCharacterDialogLayout.TabStripHeight, false,
+            min.Content.Width, min.Content.Height);
+        Assert.Equal(min, g);
     }
 }

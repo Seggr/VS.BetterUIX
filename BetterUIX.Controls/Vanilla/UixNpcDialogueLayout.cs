@@ -46,8 +46,11 @@ public static class UixNpcDialogueLayout
     private const float P = UixDialogShellLayout.Padding;
     private const float Top = UixDialogShellLayout.ContentTop;
 
-    /// <summary>Portrait column width.</summary>
+    /// <summary>Portrait column width: the design width, the minimum of a column widened for its Goodbye button (<see cref="PortraitColumnWidth"/>).</summary>
     public const float PortraitWidth = 160f;
+
+    /// <summary>The portrait column never gets wider than this for its Goodbye button (a longer label is ellipsized, the last resort).</summary>
+    public const float PortraitMaxWidth = 220f;
 
     /// <summary>Model well height.</summary>
     public const float PortraitHeight = 200f;
@@ -131,19 +134,23 @@ public static class UixNpcDialogueLayout
     /// <summary>
     /// The window for <paramref name="answerTextHeights"/> (one wrapped text height per answer, measured at <see cref="AnswerTextWidth"/>),
     /// the control height and the name / profession line heights (0 = no line). The body keeps <see cref="BodyHeight"/> while the
-    /// transcript stays at least <see cref="MinTranscriptHeight"/>; the portrait column also always fits.
+    /// transcript stays at least <see cref="MinTranscriptHeight"/>; the portrait column also always fits. <paramref name="goodbyeRequired"/>
+    /// is the Goodbye button measured at the drawn font (0 = not measured): the column is <see cref="PortraitColumnWidth"/> wide (model
+    /// well, name, profession and Goodbye alike) and the window grows with it.
     /// </summary>
-    public static UixNpcDialogueGeometry Compute(IReadOnlyList<float> answerTextHeights, float controlHeight, float nameHeight, float professionHeight)
+    public static UixNpcDialogueGeometry Compute(IReadOnlyList<float> answerTextHeights, float controlHeight, float nameHeight, float professionHeight,
+        float goodbyeRequired = 0f)
     {
         ArgumentNullException.ThrowIfNull(answerTextHeights);
         float ch = Size(controlHeight);
         float nh = Size(nameHeight);
         float ph = Size(professionHeight);
+        float cw = PortraitColumnWidth(goodbyeRequired);
 
-        var portrait = new UixRect(P, Top, PortraitWidth, PortraitHeight);
-        var name = nh > 0f ? new UixRect(P, portrait.Bottom + NameGap, PortraitWidth, nh) : new UixRect(P, portrait.Bottom, 0f, 0f);
+        var portrait = new UixRect(P, Top, cw, PortraitHeight);
+        var name = nh > 0f ? new UixRect(P, portrait.Bottom + NameGap, cw, nh) : new UixRect(P, portrait.Bottom, 0f, 0f);
         float profTop = nh > 0f ? name.Bottom + ProfessionGap : portrait.Bottom + NameGap;
-        var profession = ph > 0f ? new UixRect(P, profTop, PortraitWidth, ph) : new UixRect(P, profTop, 0f, 0f);
+        var profession = ph > 0f ? new UixRect(P, profTop, cw, ph) : new UixRect(P, profTop, 0f, 0f);
         float columnNeeds = Math.Max(name.Bottom, profession.Bottom) - Top + AnswersGap + ch;
 
         var heights = new float[answerTextHeights.Count];
@@ -157,7 +164,7 @@ public static class UixNpcDialogueLayout
         float body = Math.Max(BodyHeight, Math.Max(MinTranscriptHeight + answersBlock, columnNeeds));
         float transcriptHeight = body - answersBlock;
 
-        float x = P + PortraitWidth + ColumnGap;
+        float x = P + cw + ColumnGap;
         var transcript = new UixRect(x, Top, TranscriptWidth, transcriptHeight);
         var text = new UixRect(x + TextPaddingX, Top + TextPaddingY, TranscriptWidth - 2f * TextPaddingX, Math.Max(0f, transcriptHeight - 2f * TextPaddingY));
         var scrollbar = new UixRect(transcript.Right + ScrollbarGap, Top, ScrollbarWidth, transcriptHeight);
@@ -170,9 +177,16 @@ public static class UixNpcDialogueLayout
             y += heights[i] + AnswerGap;
         }
 
-        var goodbye = new UixRect(P, Top + body - ch, PortraitWidth, ch);
+        var goodbye = new UixRect(P, Top + body - ch, cw, ch);
         return new UixNpcDialogueGeometry(x + AnswerWidth + P, Top + body + P, portrait, name, profession, transcript, text, scrollbar, answers, goodbye);
     }
+
+    /// <summary>
+    /// The portrait column width for a Goodbye button measured at <paramref name="goodbyeRequired"/> (0 / invalid = not measured):
+    /// <see cref="PortraitWidth"/> grown to it (<see cref="UixRowFit.Grow(float, float)"/>, the design width is a minimum), at most
+    /// <see cref="PortraitMaxWidth"/>.
+    /// </summary>
+    public static float PortraitColumnWidth(float goodbyeRequired) => Math.Min(UixRowFit.Grow(PortraitWidth, goodbyeRequired), PortraitMaxWidth);
 
     /// <summary>
     /// The key cap and the text box of an answer button (<paramref name="answer"/> = the button rect, same units): the cap at the top

@@ -390,6 +390,27 @@ public class MainMenuPlaygroundJsSyncTests
     public void SettingsJs_HasNoUnsyncedConstBlocks()
         => AssertNoUnsyncedBlocks(SettingsJs, new[] { "MAIN_MENU_SETTINGS" }, Array.Empty<string>());
 
+    /// <summary>
+    /// settingsWindowLayoutForSize mirrors <see cref="UixSettingsWindowLayout.ComputeForSize"/> with its navPreferred parameter: the left
+    /// column is interfaces.js settingsNavWidth (<see cref="UixSettingsWindowLayout.NavWidthFor"/>) and the content takes the rest.
+    /// </summary>
+    [Fact]
+    public void SettingsWindowLayoutForSize_JsPort_MeasuredNavColumn()
+    {
+        string source = ReadModule(SettingsJs);
+        Assert.Matches(@"(?m)^export\s+function\s+settingsWindowLayoutForSize\s*\(\s*width\s*,\s*height\s*,\s*navPreferred\s*=\s*0\s*\)", source);
+        Assert.Matches(@"import\s*\{[^}]*\bsettingsNavWidth\b[^}]*\}\s*from\s*'\./interfaces\.js'", source);
+        string body = ModuleFunctionBody(SettingsJs, "settingsWindowLayoutForSize");
+        AssertModuleContains(SettingsJs, "settingsWindowLayoutForSize", body,
+            "const navW = settingsNavWidth(width, navPreferred);",
+            "const search = rect(pad, top, navW, S.searchHeight);",
+            "const back = rect(pad, bottom - S.backHeight, navW, S.backHeight);",
+            "const nav = rect(pad, navTop, navW, Math.max(0, back.y - S.navGap - navTop));",
+            "const contentX = pad + navW + S.columnGap;",
+            "const content = rect(contentX, top, Math.max(0, width - pad - contentX), Math.max(0, bottom - top));");
+        Assert.DoesNotContain("S.navWidth", body);
+    }
+
     // ---------- BetterMods Mods screen (FEAT-0063) ----------
 
     [Fact]

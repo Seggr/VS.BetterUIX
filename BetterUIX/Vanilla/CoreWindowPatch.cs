@@ -86,6 +86,8 @@ internal static class CoreWindowPatch
             {
                 // HostForeignCharacterTab: patches on ComposeCharacterTab are hosted (honoured), not a yield reason.
                 CharacterTabHosting.Register(config);
+                // ReplaceCombatOverhaulCharacterTab: Overhaul lib legacy compat's prefix there is rebuilt natively (honoured) while it can be.
+                CombatOverhaulCharacterTab.Register(config);
             }
         }
         harmony.Patch(target, prefix: VanillaCompat.LastPrefix(typeof(CoreWindowPatch), prefix));
@@ -194,7 +196,7 @@ internal static class CoreWindowPatch
             return true;
         }
         ICoreClientAPI capi = VanillaUiHost.Current!.Api;
-        bool nativeCharacterTab;
+        CharacterTabContent nativeCharacterTab;
         try
         {
             nativeCharacterTab = UixCharacterWindow.Compose(__instance, capi, ex => VanillaDialogPatchKit.LogElementFailure(CharacterName, ex));

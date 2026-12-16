@@ -51,15 +51,24 @@ public sealed partial class InterfacesView
         return row.End();
     }
 
+    private static GuiTab[] HandbookTabs() => new GuiTab[]
+    {
+        new HandbookTab { Name = L("handbook-category-tutorials", "Tutorials"), CategoryCode = "tutorial" },
+        new HandbookTab { Name = L("handbook-category-everything", "Everything"), PaddingTop = 20 },
+        new HandbookTab { Name = L("handbook-category-guide", "Guides"), CategoryCode = "guide" },
+        new HandbookTab { Name = L("handbook-category-stack", "Blocks and Items"), CategoryCode = "stack" },
+    };
+
+    /// <summary>
+    /// The preview geometry, measured like the real handbook (buttons and nav column grown to their labels at the drawn font, the
+    /// Pause game switch shown).
+    /// </summary>
+    private static UixHandbookGeometry HandbookPreviewGeometry(UixTheme theme)
+        => UixHandbookDialog.Geometry(theme, HandbookPreviewListHeight, HandbookTabs(), showPause: true);
+
     private static HandbookFrameContent HandbookFrame(ShowcaseViewContext context, string page)
     {
-        var tabs = new GuiTab[]
-        {
-            new HandbookTab { Name = L("handbook-category-tutorials", "Tutorials"), CategoryCode = "tutorial" },
-            new HandbookTab { Name = L("handbook-category-everything", "Everything"), PaddingTop = 20 },
-            new HandbookTab { Name = L("handbook-category-guide", "Guides"), CategoryCode = "guide" },
-            new HandbookTab { Name = L("handbook-category-stack", "Blocks and Items"), CategoryCode = "stack" },
-        };
+        GuiTab[] tabs = HandbookTabs();
         return new HandbookFrameContent(UixHandbookDialog.TabItems(tabs), 1, i => context.ReportClick($"Handbook ({page}): tab {tabs[i].Name} (preview only)"),
             true, true, on => context.ReportClick($"Handbook: Pause game {(on ? "on" : "off")} (preview only)"),
             Report(context, $"Handbook ({page}): Back"));
@@ -68,7 +77,7 @@ public sealed partial class InterfacesView
     private static void ComposeHandbookOverview(GuiComposer composer, ShowcaseViewContext context, Flow row)
     {
         UixTheme theme = context.Theme;
-        UixHandbookGeometry g = UixHandbookLayout.Compute(UixHandbookDialog.ControlHeight(theme), HandbookPreviewListHeight);
+        UixHandbookGeometry g = HandbookPreviewGeometry(theme);
         (double x, double y) = row.Place("Overview (themed flat list; hover a row)", g.Width, g.Height);
         string title = L("Survival Handbook", "Survival Handbook");
         Frame(composer, context, x, y, title, g.Width, g.Height);
@@ -90,7 +99,7 @@ public sealed partial class InterfacesView
     private static void ComposeHandbookDetail(GuiComposer composer, ShowcaseViewContext context, Flow row)
     {
         UixTheme theme = context.Theme;
-        UixHandbookGeometry g = UixHandbookLayout.Compute(UixHandbookDialog.ControlHeight(theme), HandbookPreviewListHeight);
+        UixHandbookGeometry g = HandbookPreviewGeometry(theme);
         (double x, double y) = row.Place("Detail page (vanilla rich text page)", g.Width, g.Height);
         Frame(composer, context, x, y, L("Survival Handbook", "Survival Handbook"), g.Width, g.Height);
         var origin = new HandbookOrigin(x, y, "-preview-handbookpage", Clip: false);

@@ -12,7 +12,9 @@ public readonly record struct UixTabExtent(float Width, float Height);
 /// Pure measuring and hosting decisions for foreign tab content inside a BetterUIX window (the character window hosts other mods' tabs and,
 /// when another mod patches it, the dialog's own <c>ComposeCharacterTab</c>, by calling their compose code with its composer inside a tab
 /// area). The mod side collects the composed element rects (area-relative, unscaled); this class turns them into the size the area needs
-/// (<see cref="UixCharacterDialogLayout.ComputeForTabArea"/> applies the minimum and the screen limit).
+/// (<see cref="UixCharacterDialogLayout.ComputeForCharacterTab"/> applies the minimum and the screen limit; only the Character tab sizes the
+/// window, every other tab scrolls inside it), the tab's frame (<see cref="Frame"/>) and the pointer rule of the scrolling viewport
+/// (<see cref="HidesPointer"/>).
 /// </summary>
 public static class UixHostedTabLayout
 {
@@ -83,6 +85,53 @@ public static class UixHostedTabLayout
     }
 
     private static float Positive(float value) => float.IsFinite(value) && value > 0f ? value : 0f;
+
+    /// <summary>
+    /// How much of the measured extent (each dimension) an inset must cover to count as the hosted tab's frame (<see cref="Frame"/>).
+    /// </summary>
+    public const float FrameMinCover = 0.8f;
+
+    /// <summary>
+    /// The frame of a hosted tab: of <paramref name="insets"/> (the rects of its inset elements, area-relative, unscaled) the largest by area
+    /// that covers at least <see cref="FrameMinCover"/> of <paramref name="extent"/> in both width and height (the dark container a mod draws
+    /// behind its whole tab, e.g. a patched Character tab's 414 x 356 inset), first one on a tie, rounded to whole units; null when none
+    /// does, the extent is empty, or the list is null. Rects with a non-finite value or without area are ignored.
+    /// </summary>
+    public static UixRect? Frame(IEnumerable<UixRect>? insets, UixTabExtent extent)
+    {
+        if (insets is null || !(extent.Width > 0f) || !(extent.Height > 0f) || !float.IsFinite(extent.Width) || !float.IsFinite(extent.Height))
+        {
+            return null;
+        }
+        UixRect? best = null;
+        float bestArea = 0f;
+        foreach (UixRect r in insets)
+        {
+            if (!float.IsFinite(r.X) || !float.IsFinite(r.Y) || !float.IsFinite(r.Width) || !float.IsFinite(r.Height)
+                || r.Width <= 0f || r.Height <= 0f
+                || r.Width < FrameMinCover * extent.Width || r.Height < FrameMinCover * extent.Height)
+            {
+                continue;
+            }
+            float area = r.Width * r.Height;
+            if (area > bestArea)
+            {
+                best = r;
+                bestArea = area;
+            }
+        }
+        // Whole units (R9): measured from render pixels / GUI scale, so the remembered frame compares equal between composes.
+        return best is { } f ? new UixRect(MathF.Round(f.X), MathF.Round(f.Y), MathF.Round(f.Width), MathF.Round(f.Height)) : null;
+    }
+
+    /// <summary>
+    /// Whether a pointer event is hidden from a hosted tab's content (moved off screen for its elements; the window's own elements still see
+    /// it): a press outside the visible viewport (clipped content must not be clicked), a move outside it while no mouse button is held
+    /// (clipped content must not hover, show a tooltip or take a slot highlight). Moves while a button is held always pass, so drags that
+    /// started inside (a scrollbar thumb, slot distribution) keep following the pointer.
+    /// </summary>
+    public static bool HidesPointer(bool insideViewport, bool isPress, bool buttonHeld)
+        => !insideViewport && (isPress || !buttonHeld);
 
     /// <summary>
     /// A rect in tab-area units from render-pixel bounds: (<paramref name="absX"/> − <paramref name="areaAbsX"/>) / scale and so on, sizes

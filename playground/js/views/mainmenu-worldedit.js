@@ -15,6 +15,8 @@ import { initWidgets } from '../widgets/index.js';
 import * as I from '../interfaces.js';
 import * as W from '../mainmenu-worlds-consts.js';
 import * as E from '../mainmenu-worldedit-consts.js';
+import { BUTTON_METRICS, NAVIGATION_METRICS, navListPreferredWidth, rowGrow } from '../controls-consts.js';
+import { themeToCssVars } from '../theme.js';
 
 // Own stylesheet (kept out of the shared controls.css / index.html while in showcase phase).
 const CSS_HREF = new URL('../../css/mainmenu-worldedit.css', import.meta.url).href;
@@ -206,6 +208,31 @@ const ibtn = (label, iconName, { variant = 'primary', size = 'md', disabled = fa
 };
 const badge = (variant, text, title = '', iconName = '') => `<span class="uix-badge uix-badge--${variant}" data-uix-style="badge.${variant}"${title ? ` title="${esc(title)}"` : ''}>${iconName ? ico(iconName, W.WORLDS_BADGE.glyphSize) : ''}${esc(text)}</span>`;
 
+// ---------- measuring (as the C# views: labels at the drawn font, the theme's weights included) ----------
+
+/** The theme of the last render (the Interfaces view re-renders this section on a theme change). */
+let lastTheme = null;
+const measureCtx = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
+
+/** Width (unscaled px) of text at the theme's font role ('body' / 'button') and size; 0 before the first render or without a canvas. */
+function textWidth(text, role, size) {
+  if (!measureCtx || !lastTheme || !text) return 0;
+  const v = themeToCssVars(lastTheme);
+  measureCtx.font = `${v[`--uix-weight-${role}`]} ${size}px ${v[`--uix-font-${role}`]}`;
+  return measureCtx.measureText(text).width;
+}
+
+/**
+ * UixButton.MeasureWidth (Md): label at the button role + icon and its gap (space-2) + the padding on both sides, rounded up. What the
+ * C# WorldEdit*View classes grow their design widths to (UixRowFit.Grow). 0 = not measured (no theme yet): the design widths stay.
+ */
+function buttonWidth(label, hasIcon) {
+  if (!lastTheme || !label) return 0;
+  const base = lastTheme.spacing.base;
+  const iconPart = hasIcon ? 16 + 2 * base : 0; // Md icon 16 (UixIconScale.Snap(fs * iconFontRatio))
+  return Math.ceil(textWidth(label, 'button', lastTheme.typography.sizes.base) + iconPart + 2 * BUTTON_METRICS.mdPaddingStep * base);
+}
+
 function styleVars() {
   const S = E.WORLDEDIT_STYLE;
   const WS = W.WORLDS_STYLE;
@@ -292,9 +319,15 @@ function headerHtml(shell, backLabel, title, context, close = null) {
     + `<span class="uix-we-header__context" style="${px(local(shell.context))}">${context}</span></div>`;
 }
 
-/** Footer: [width, label, icon, act, tip, variant, disabled] utilities left (collapse to icons), [width, html] right. */
+/**
+ * Footer: [width, label, icon, act, tip, variant, disabled] utilities left (collapse to icons), [width, html, label, icon] right. As C#
+ * WorldEditView.AddFooter: every design width is a minimum grown to its label measured at the drawn font (rowGrow); the right group is
+ * squeezed only when the row cannot hold it even with the utilities collapsed (worldsFooterLayout with the measured widths).
+ */
 function footerHtml(footer, left, right) {
-  const g = E.worldEditFooterLayout(footer, left.map((b) => b[0]), right.map((b) => b[0]));
+  const leftWidths = left.map(([width, label, iconName]) => rowGrow(width, buttonWidth(label, !!iconName)));
+  const rightRequired = right.map(([, , label, iconName]) => buttonWidth(label, !!iconName));
+  const g = E.worldEditFooterLayout(footer, leftWidths, rowGrow(right.map((b) => b[0]), rightRequired), rightRequired);
   const lh = left.map(([, label, iconName, act, tip, variant = 'outline', disabled = false], i) => {
     const iconOnly = g.compact;
     return `<div class="uix-we-slot" style="${px(g.left[i])}">${ibtn(iconOnly ? '' : label, iconName, { variant, disabled, tip: iconOnly ? (tip ? `${label}: ${tip}` : label) : tip, attrs: `data-we-act="${act}"` })}</div>`;
@@ -434,7 +467,12 @@ function modifyScreen(st, shell) {
     + fact('Created by', esc(w.createdBy))
     + '</dl>';
   const cw = E.customizeControlWidth(shell.content.w - L.scrollGutter);
-  const action = (label, desc, act, btnLabel, iconName, variant = 'outline') => settingRow({ label, desc, control: ibtn(btnLabel, iconName, { variant, attrs: `data-we-act="${act}"` }) }, Math.min(cw, E.WORLDEDIT_BUTTONS.rowActionWidth + 30));
+  // C# WorldEditModifyView: the row action design width is a minimum, the column grows to the widest button label at the drawn font
+  // (UixRowFit.Grow) + rowActionColumnExtra, still capped by the control width.
+  const actionButtons = [['Create a backup', 'download'], ['New world...', 'plus'], ['Repair...', 'settings']];
+  const widestAction = Math.max(...actionButtons.map(([label, iconName]) => buttonWidth(label, !!iconName)));
+  const actionW = Math.min(cw, rowGrow(E.WORLDEDIT_BUTTONS.rowActionWidth, widestAction) + L.rowActionColumnExtra);
+  const action = (label, desc, act, btnLabel, iconName, variant = 'outline') => settingRow({ label, desc, control: ibtn(btnLabel, iconName, { variant, attrs: `data-we-act="${act}"` }) }, actionW);
   const status = st.modify.status
     ? `<div class="uix-alert uix-we-status" data-tone="success" role="status" data-uix-style="alert.success">${icon('check-circle')}<p class="uix-alert__title">${esc(T.backupDone)}</p><p class="uix-alert__body">${esc(st.modify.status)}</p></div>`
     : '';
@@ -453,8 +491,8 @@ function modifyScreen(st, shell) {
     + `<div class="uix-we-content uix-we-scroll" data-we-scroll style="${px(shell.content)}">${body}</div>`
     + footerHtml(shell.footer,
       [[B.deleteWidth, 'Delete', 'trash', 'delete', 'Moves the save to the recycle bin (asks first)', 'danger']],
-      [[B.customizeWidth, ibtn('Customize', 'sliders', { variant: 'secondary', attrs: 'data-we-act="customize"' })],
-        [B.saveWidth, ibtn('Save', 'check', { attrs: 'data-we-act="save"' })]]);
+      [[B.customizeWidth, ibtn('Customize', 'sliders', { variant: 'secondary', attrs: 'data-we-act="customize"' }), 'Customize', 'sliders'],
+        [B.saveWidth, ibtn('Save', 'check', { attrs: 'data-we-act="save"' }), 'Save', 'check']]);
 }
 
 function customizeScreen(st, shell, close = null) {
@@ -463,7 +501,7 @@ function customizeScreen(st, shell, close = null) {
   const matches = E.filterConfigRows(ATTRS, cz.query);
   const count = (key) => (key === 'world' ? 3 : (searching ? matches : ATTRS).filter((a) => a.cat === key).length);
   // C#: UixTabs.PreferredVerticalWidth (icon + label + right-aligned badge slot + rail) -> UixCustomizeDialogLayout.NavWidth.
-  const g = E.customizeLayout(shell.content, { note: !cz.isNew, navWidth: navListWidth(PAGES.map(([, name]) => name)) });
+  const g = E.customizeLayout(shell.content, { note: !cz.isNew, navWidth: navListWidth(PAGES.map(([key, name]) => [name, key === 'world' ? (searching ? null : 3) : count(key)])) });
   const pageRows = (key) => (key === 'world' ? [] : ATTRS.filter((a) => a.cat === key));
   const B = E.WORLDEDIT_BUTTONS;
   const worldRows = () => {
@@ -500,15 +538,15 @@ function customizeScreen(st, shell, close = null) {
   const ps = playstyleOf(cz.playstyle);
   const unsaved = czDirty(cz) ? badge('warning', 'Unsaved changes', 'Apply keeps them; Cancel / Escape asks first') : '';
   const context = unsaved + (cz.isNew ? `<span class="uix-we-ellipsis">New world · ${esc(ps.title)}</span>` : `${glyph('lock', 12)}<span class="uix-we-ellipsis">${esc(st.modify.name)} · existing world</span>`);
-  return headerHtml(shell, cz.from === 'modify' ? 'Modify World' : 'New World', T.customize, context, close)
+  return headerHtml(shell, backLabelOf(st), T.customize, context, close)
     + `<div class="uix-we-search" style="${px(g.search)}" data-uix-style="input">${search({ label: 'Search settings', placeholder: 'Search settings...', value: esc(cz.query) })}</div>`
     + nav + note
     + `<div class="uix-we-content uix-we-scroll uix-we-rows" data-we-scroll role="tabpanel" style="${px(g.rows)}">${rows}</div>`
     + footerHtml(shell.footer,
       [[B.copySettingsWidth, 'Copy settings', 'copy', 'copy-settings', 'Copies the playstyle and full world configuration to your clipboard (new here; vanilla has it on Modify World)'],
         [B.pasteSettingsWidth, 'Paste settings', 'file', 'paste-settings', T.pastePlaystyle]],
-      [[B.cancelWidth, ibtn('Cancel', '', { variant: 'outline', attrs: 'data-we-act="back"', tip: 'Discards the changes (Escape)' })],
-        [B.applyWidth, ibtn('Apply', 'check', { attrs: 'data-we-act="apply"' })]]);
+      [[B.cancelWidth, ibtn('Cancel', '', { variant: 'outline', attrs: 'data-we-act="back"', tip: 'Discards the changes (Escape)' }), 'Cancel', ''],
+        [B.applyWidth, ibtn('Apply', 'check', { attrs: 'data-we-act="apply"' }), 'Apply', 'check']]);
 }
 
 function newWorldScreen(st, shell) {
@@ -550,8 +588,8 @@ function newWorldScreen(st, shell) {
     + form + labelRow
     + `<div class="uix-we-content uix-we-scroll" data-we-scroll style="${px(well)}"><div class="uix-we-cards" role="radiogroup" aria-label="Playstyle" style="height:${grid.height}px">${cards}</div></div>`
     + footerHtml(shell.footer, [],
-      [[B.customizeWidth, ibtn('Customize', 'sliders', { variant: 'secondary', attrs: 'data-we-act="customize"' })],
-        [B.createWidth, ibtn('Create World', 'check', { attrs: 'data-we-act="create"' })]]);
+      [[B.customizeWidth, ibtn('Customize', 'sliders', { variant: 'secondary', attrs: 'data-we-act="customize"' }), 'Customize', 'sliders'],
+        [B.createWidth, ibtn('Create World', 'check', { attrs: 'data-we-act="create"' }), 'Create World', 'check']]);
 }
 
 /** Flow demo only: the Worlds window's list stands in as a stub (the real one is the section above). */
@@ -563,25 +601,18 @@ function worldsStub(st, shell) {
     + `<span class="uix-we-empty__actions">${ibtn('Edit Rivermouth', 'edit', { variant: 'outline', attrs: 'data-we-act="open-modify"' })}${ibtn('Edit a corrupt save', 'alert-triangle', { variant: 'outline', attrs: 'data-we-act="open-corrupt"' })}${ibtn(T.newWorld, 'plus', { attrs: 'data-we-act="open-newworld"' })}</span></div></div>`;
 }
 
-/** Unscaled width a vertical nav list needs for these labels (C# UixTabs.PreferredVerticalWidth; text measured in the page). */
-let measureCanvas = null;
-function navListWidth(labels) {
-  const N = { paddingX: 12, gap: 8, icon: 16, badge: 20, rail: 9 };
-  let measure = (t) => t.length * 7.2;
-  if (typeof document !== 'undefined') {
-    measureCanvas ??= document.createElement('canvas');
-    const ctx = measureCanvas.getContext('2d');
-    const cs = getComputedStyle(document.documentElement);
-    const family = cs.getPropertyValue('--uix-font-button').trim() || 'sans-serif';
-    const weight = cs.getPropertyValue('--uix-weight-button').trim() || '600';
-    const size = cs.getPropertyValue('--uix-text-base').trim() || '14px';
-    if (ctx) {
-      ctx.font = `${weight} ${size} ${family}`;
-      measure = (t) => ctx.measureText(t).width;
-    }
-  }
-  const widest = Math.max(0, ...labels.map(measure));
-  return Math.ceil(2 * N.paddingX + N.icon + N.gap + widest + N.gap + N.badge + N.rail);
+/**
+ * Unscaled width the Customize page list needs (C# UixTabs.PreferredVerticalWidth: icon + label + the right-aligned count badge slot +
+ * rail), the labels at the tab label font (Base, button weight) and the counts (Xs, body weight) measured at the theme's fonts.
+ * pages = [label, count | null]. 0 before the first render (no theme): the layout then keeps its window-ratio width.
+ */
+function navListWidth(pages) {
+  if (!lastTheme) return 0;
+  const sizes = lastTheme.typography.sizes;
+  const N = NAVIGATION_METRICS;
+  const badges = pages.filter(([, n]) => n != null).map(([, n]) => Math.max(N.countMinWidth, textWidth(String(n), 'body', sizes.xs) + 2 * N.countPaddingX));
+  return navListPreferredWidth(pages.map(([label]) => textWidth(label, 'button', sizes.base)), lastTheme.spacing.base,
+    { badgeSlot: badges.length ? Math.max(...badges) : 0 });
 }
 
 /**
@@ -601,11 +632,16 @@ function customizeDialogHtml(st, w, h, shell) {
     + customizeScreen(st, d.shell, d.close) + '</div>';
 }
 
+/** The header's back label of the screen shown (C# BackLabel()): one level up. */
+const backLabelOf = (st) => (st.screen === 'customize' ? (st.cz?.from === 'modify' ? 'Modify World' : 'New World') : 'Worlds');
+
 /** The whole window (GUI units). */
 function windowHtml(st, w, h) {
-  const shell = E.worldEditShellLayout(w, h);
-  const D = I.DIALOG_SHELL;
   const dialog = st.screen === 'customize' && st.czDialog;
+  // C# WorldEditView.Compose: the back button's design width grows to its label (with the chevron) at the drawn font. Customize as a
+  // dialog has no back button; the frozen parent screen underneath keeps its own ("Worlds").
+  const shell = E.worldEditShellLayout(w, h, buttonWidth(dialog ? 'Worlds' : backLabelOf(st), true));
+  const D = I.DIALOG_SHELL;
   const screen = dialog ? customizeDialogHtml(st, w, h, shell)
     : st.screen === 'customize' ? customizeScreen(st, shell) : st.screen === 'newworld' ? newWorldScreen(st, shell) : st.screen === 'worlds' ? worldsStub(st, shell) : modifyScreen(st, shell);
   const modal = modalHtml(st);
@@ -650,7 +686,9 @@ function demo(id, caption, init) {
   return `<figure class="uix-iface-item"><figcaption>${caption}</figcaption><div class="uix-we-demo" data-we-host="${id}" style="width:${w}px;height:${h}px">${windowHtml(st, w, h)}</div></figure>`;
 }
 
-export function worldEditSection() {
+export function worldEditSection(theme) {
+  // The labels are measured against this theme (button and nav widths as in C#); the view re-renders the section on a theme change.
+  if (theme) lastTheme = theme;
   const { w, h } = windowSize(FLOW_SIZES[1]);
   const note = 'Approved and built in C# (decision 12; WorldEdit*View, key ReplaceMainMenuWorldEdit, needs ReplaceMainMenuWorlds):the screens reached from the Worlds window, in the Worlds window itself. '
     + 'Leaving Modify World or Customize with edits asks first (Discard changes?); BetterMods\' Save / Delete playstyle buttons sit where BetterMods puts them, on the "Select A Playstyle" row. '
@@ -964,6 +1002,20 @@ export function wireWorldEdit(root, report) {
   reports.fn = report;
   const idOf = (el) => el.closest?.('[data-we]')?.dataset.we;
   root.querySelectorAll('[data-we]').forEach((w) => afterRender(w.dataset.we));
+  // The button and nav widths are measured at the theme's web fonts: lay the galleries out again once they are loaded.
+  // (No focus moves: unlike rerender, nothing was interacted with.)
+  document.fonts?.ready.then(() => {
+    if (!root.isConnected) return;
+    root.querySelectorAll('[data-we-host]').forEach((host) => {
+      const id = host.dataset.weHost;
+      const st = instances.get(id);
+      const size = sizes.get(id);
+      if (!st || !size) return;
+      host.innerHTML = windowHtml(st, size.w, size.h);
+      initWidgets(host);
+      afterRender(id);
+    });
+  });
 
   // The welcome mock's Worlds window: pen / Create New World open these screens in place (capture: before the Worlds module).
   root.addEventListener('click', (e) => {

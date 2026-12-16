@@ -27,8 +27,11 @@ internal interface IUixSettingsWindowHost
     /// <summary>True on the main menu: no Movable switch (the window is fixed), no per-frame colour grading refresh.</summary>
     bool OnMainMenu { get; }
 
-    /// <summary>The window geometry for the current frame size and GUI scale.</summary>
-    UixSettingsWindowGeometry Geometry();
+    /// <summary>
+    /// The window geometry for the current frame size and GUI scale, the page list column sized for <paramref name="navPreferred"/> (the
+    /// width the measured page list needs; <see cref="UixSettingsWindowLayout.NavWidthFor"/>).
+    /// </summary>
+    UixSettingsWindowGeometry Geometry(float navPreferred);
 
     /// <summary>Creates the (empty) window composer under <paramref name="name"/>, placed and sized for <paramref name="g"/>.</summary>
     GuiComposer CreateComposer(string name, UixSettingsWindowGeometry g);
@@ -75,10 +78,10 @@ internal sealed class EscapeMenuSettingsHost : IUixSettingsWindowHost
 
     public bool OnMainMenu => false;
 
-    public UixSettingsWindowGeometry Geometry()
+    public UixSettingsWindowGeometry Geometry(float navPreferred)
     {
         float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
-        return UixSettingsWindowLayout.Compute(capi.Render.FrameWidth / scale, capi.Render.FrameHeight / scale);
+        return UixSettingsWindowLayout.Compute(capi.Render.FrameWidth / scale, capi.Render.FrameHeight / scale, navPreferred);
     }
 
     public GuiComposer CreateComposer(string name, UixSettingsWindowGeometry g)

@@ -145,6 +145,37 @@ public class ControlsPlaygroundJsSyncTests
             "return w.map((wi, i) => ({ x: xs[i], y, w: wi, h }));");
     }
 
+    /// <summary>
+    /// navListPreferredWidth mirrors <see cref="UixTabs.PreferredVerticalWidth"/> -> <see cref="UixNavItemLayout.ListWidthFor"/> with the
+    /// theme's spacing (padding space-3, gap space-2, rail space-2 + 1 px hairline, icon NAVIGATION_METRICS.iconSize). Base 4, one 100 wide
+    /// label: 2 x 12 + 100 + 16 + 8 + 8 + 1 = 157; with a 20 wide badge slot + 8 gap: 185.
+    /// </summary>
+    [Fact]
+    public void NavListPreferredWidth_JsPort_MirrorsListWidthFor()
+    {
+        Assert.Matches(
+            @"(?m)^export\s+function\s+navListPreferredWidth\s*\(\s*labelWidths\s*,\s*spacingBase\s*,\s*\{\s*withIcons\s*=\s*true\s*,\s*badgeSlot\s*=\s*0\s*,\s*rail\s*=\s*true\s*\}\s*=\s*\{\s*\}\s*\)",
+            M.ReadModule(ControlsJs));
+        M.AssertModuleContains(ControlsJs, "navListPreferredWidth", M.ModuleFunctionBody(ControlsJs, "navListPreferredWidth"),
+            "const base = rowFin(spacingBase);",
+            "const pad = 3 * base;",
+            "const gap = 2 * base;",
+            "const widest = Math.max(0, ...labelWidths.map(rowFin));",
+            "const badge = rowFin(badgeSlot);",
+            "const item = 2 * pad + widest + (withIcons ? NAVIGATION_METRICS.iconSize + gap : 0) + (badge > 0 ? badge + gap : 0);",
+            "return Math.ceil(item + (rail ? 2 * base + 1 : 0));");
+
+        // The same numbers through the C# chain (base 4: padding 12, gap 8, rail 8 + 1).
+        const float pad = 12f, gap = 8f, rail = 9f;
+        Assert.Equal(16f, UixNavigationStyles.IconSize);
+        Assert.Equal(157f, UixNavItemLayout.ListWidthFor(new[] { 100f }, null, pad, gap, UixNavigationStyles.IconSize, 0f, rail));
+        Assert.Equal(185f, UixNavItemLayout.ListWidthFor(new[] { 100f }, new[] { true }, pad, gap, UixNavigationStyles.IconSize, 20f, rail));
+        // withIcons: false (the handbook's category list): no icon column.
+        Assert.Equal(133f, UixNavItemLayout.ListWidthFor(new[] { 100f }, null, pad, gap, 0f, 0f, rail));
+        // A fractional label rounds up.
+        Assert.Equal(158f, UixNavItemLayout.ListWidthFor(new[] { 100.2f }, null, pad, gap, UixNavigationStyles.IconSize, 0f, rail));
+    }
+
     [Fact]
     public void ControlsJs_HasNoUnsyncedConstBlocks()
         => M.AssertNoUnsyncedBlocks(ControlsJs,

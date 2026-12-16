@@ -22,10 +22,14 @@ namespace BetterUIX.Vanilla;
 /// with <see cref="UixVanillaUiConfig.HostForeignCharacterTab"/> the window no longer yields; it calls the real (patched) method inside the
 /// tab area like any other mod tab (<see cref="ShouldHost"/>). Those patches are honoured hooks of the yield policy
 /// (<see cref="Register"/>); a hosting failure stops honouring them for the session (<see cref="Fail"/>: the window yields again).</item>
-/// <item>Sizing: after a hosted tab composed, its element rects are measured (<see cref="Measure"/>) and the window is sized to them
-/// (<see cref="UixCharacterDialogLayout.ComputeForTabArea"/>), remembered per tab for the session (<see cref="RememberedArea"/>).</item>
+/// <item>Sizing: the window has one size for every tab, the Character tab's. A hosted Character tab is measured after it composed
+/// (<see cref="Measure"/>, its frame <see cref="Frame"/>) and the window is sized to it (<see cref="UixCharacterDialogLayout.ComputeForCharacterTab"/>),
+/// remembered for the session (<see cref="RememberedArea"/>); every hosted tab scrolls inside the fixed content (a <c>UixScrollView</c> over
+/// <see cref="UixCharacterDialogLayout.Viewport"/>): its measured height is the scroll range, elements left without a clip get the viewport
+/// (<see cref="AdoptClip"/>), pointer events outside the viewport are hidden from it (<see cref="HostedInputGuard"/>).</item>
 /// <item>Static elements of hosted content (static texts, insets, static custom draws) are baked into the composer's static texture, which
-/// vanilla draws before the per-frame BetterUIX card: <see cref="ComposerStaticLayer"/> draws that texture right after the card instead.</item>
+/// vanilla draws before the per-frame BetterUIX card: <see cref="ComposerStaticLayer"/> draws that texture right after the card instead,
+/// clipped to the viewport and moved with the scroll.</item>
 /// <item>Foreign <c>BeginClip</c> / <c>BeginChildElements</c> left open by a handler are closed after it (<see cref="CloseOpenScopes"/>).</item>
 /// </list>
 /// </summary>
@@ -39,7 +43,9 @@ internal static class CharacterTabHosting
 
     private static readonly UixBypassedHookLog HostedLog = new();
 
-    private static readonly Dictionary<string, (UixTabExtent Area, int Growths)> Areas = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, (UixTabExtent Area, int Growths, UixRect? Frame)> Areas = new(StringComparer.Ordinal);
+
+    private static readonly Dictionary<string, float> ScrollOffsets = new(StringComparer.Ordinal);
 
     private static readonly object Gate = new();
 
@@ -166,22 +172,40 @@ internal static class CharacterTabHosting
     }
 
     /// <summary>
-    /// The area size remembered for <paramref name="tabKey"/> this session and how often it grew (<see cref="UixHostedTabLayout.Settle"/>), or
-    /// null (the first compose of a tab starts at the minimum).
+    /// The area size remembered for <paramref name="tabKey"/> this session, how often it grew (<see cref="UixHostedTabLayout.Settle"/>) and the
+    /// tab's frame (<see cref="Frame"/>), or null (the first compose of a tab starts at the minimum).
     /// </summary>
-    public static (UixTabExtent Area, int Growths)? RememberedArea(string tabKey)
+    public static (UixTabExtent Area, int Growths, UixRect? Frame)? RememberedArea(string tabKey)
     {
         lock (Gate)
         {
-            return Areas.TryGetValue(tabKey, out (UixTabExtent, int) entry) ? entry : null;
+            return Areas.TryGetValue(tabKey, out (UixTabExtent, int, UixRect?) entry) ? entry : null;
         }
     }
 
-    public static void Remember(string tabKey, UixTabExtent area, int growths)
+    public static void Remember(string tabKey, UixTabExtent area, int growths, UixRect? frame)
     {
         lock (Gate)
         {
-            Areas[tabKey] = (area, growths);
+            Areas[tabKey] = (area, growths, frame);
+        }
+    }
+
+    /// <summary>The scroll position remembered for <paramref name="tabKey"/> this session (unscaled), 0 when none.</summary>
+    public static float RememberedScroll(string tabKey)
+    {
+        lock (Gate)
+        {
+            return ScrollOffsets.TryGetValue(tabKey, out float offset) ? offset : 0f;
+        }
+    }
+
+    /// <summary>Remembers <paramref name="tabKey"/>'s scroll position (the window is rebuilt on every tab click); non-finite or negative: 0.</summary>
+    public static void RememberScroll(string tabKey, float offset)
+    {
+        lock (Gate)
+        {
+            ScrollOffsets[tabKey] = float.IsFinite(offset) ? Math.Max(0f, offset) : 0f;
         }
     }
 
@@ -199,11 +223,12 @@ internal static class CharacterTabHosting
 
     /// <summary>
     /// After a handler added its content under <paramref name="area"/>: closes the clips it left open (one <c>EndClip</c> per unbalanced
-    /// <c>BeginClip</c> among <paramref name="added"/>) and the child scopes it left open (back to the composer's root), so the window's own
-    /// later elements (environment strip, drawer tab) are neither scissored nor nested in foreign bounds. Vanilla would have broken the same way;
-    /// here it is contained. Returns whether anything had to be closed.
+    /// <c>BeginClip</c> among <paramref name="added"/>) and the child scopes it left open (back to <paramref name="root"/>, the scrolled
+    /// content the area was added to, or the composer's root), so the window's own later elements (scroll view end, environment strip, drawer
+    /// tab) are neither scissored nor nested in foreign bounds. Vanilla would have broken the same way; here it is contained. Returns whether
+    /// anything had to be closed.
     /// </summary>
-    public static bool CloseOpenScopes(GuiComposer composer, IEnumerable<GuiElement> added)
+    public static bool CloseOpenScopes(GuiComposer composer, IEnumerable<GuiElement> added, ElementBounds? root = null)
     {
         int open = 0;
         if (ClipType is not null && ClipFlagField is not null)
@@ -222,7 +247,8 @@ internal static class CharacterTabHosting
             composer.EndClip();
             closed = true;
         }
-        for (int guard = 0; guard < 64 && !ReferenceEquals(composer.CurParentBounds, composer.Bounds); guard++)
+        for (int guard = 0; guard < 64 && !ReferenceEquals(composer.CurParentBounds, composer.Bounds)
+            && !ReferenceEquals(composer.CurParentBounds, root); guard++)
         {
             composer.EndChildElements();
             closed = true;
@@ -238,17 +264,7 @@ internal static class CharacterTabHosting
     public static UixTabExtent Measure(GuiComposer composer, ElementBounds area)
     {
         IReadOnlyList<GuiElement> elements = Elements(composer);
-        var clips = new HashSet<ElementBounds>(ReferenceEqualityComparer.Instance);
-        if (ClipType is not null)
-        {
-            foreach (GuiElement element in elements)
-            {
-                if (ClipType.IsInstanceOfType(element) && element.Bounds is { } b)
-                {
-                    clips.Add(b);
-                }
-            }
-        }
+        HashSet<ElementBounds> clips = ClipBoxes(elements);
         float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         var rects = new List<UixRect>();
         foreach (GuiElement element in elements)
@@ -261,6 +277,58 @@ internal static class CharacterTabHosting
             rects.Add(UixHostedTabLayout.ToAreaUnits(b.absX, b.absY, b.OuterWidth, b.OuterHeight, area.absX, area.absY, scale));
         }
         return UixHostedTabLayout.Extent(rects);
+    }
+
+    /// <summary>
+    /// The hosted tab's frame (<see cref="UixHostedTabLayout.Frame"/>): its inset elements (<see cref="GuiElementInset"/>, outside foreign clips)
+    /// in area units, the largest one covering most of <paramref name="extent"/>; null when none does.
+    /// </summary>
+    public static UixRect? Frame(GuiComposer composer, ElementBounds area, UixTabExtent extent)
+    {
+        IReadOnlyList<GuiElement> elements = Elements(composer);
+        HashSet<ElementBounds> clips = ClipBoxes(elements);
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
+        var insets = new List<UixRect>();
+        foreach (GuiElement element in elements)
+        {
+            if (element is GuiElementInset && element.Bounds is { } b && !ReferenceEquals(b, area) && Inside(b, area, clips))
+            {
+                insets.Add(UixHostedTabLayout.ToAreaUnits(b.absX, b.absY, b.OuterWidth, b.OuterHeight, area.absX, area.absY, scale));
+            }
+        }
+        return UixHostedTabLayout.Frame(insets, extent);
+    }
+
+    /// <summary>
+    /// Gives every element of <paramref name="added"/> without a clip the scroll viewport as its <see cref="GuiElement.InsideClipBounds"/>
+    /// (vanilla's hit tests then ignore their parts outside it). Needed after a foreign <c>EndClip</c>: vanilla resets the composer's clip to
+    /// none there, so elements the handler added after its own clip would lose ours. Elements inside a foreign clip keep it.
+    /// </summary>
+    public static void AdoptClip(IEnumerable<GuiElement> added, ElementBounds viewport)
+    {
+        foreach (GuiElement element in added)
+        {
+            if (element.InsideClipBounds is null)
+            {
+                element.InsideClipBounds = viewport;
+            }
+        }
+    }
+
+    private static HashSet<ElementBounds> ClipBoxes(IReadOnlyList<GuiElement> elements)
+    {
+        var clips = new HashSet<ElementBounds>(ReferenceEqualityComparer.Instance);
+        if (ClipType is not null)
+        {
+            foreach (GuiElement element in elements)
+            {
+                if (ClipType.IsInstanceOfType(element) && element.Bounds is { } b)
+                {
+                    clips.Add(b);
+                }
+            }
+        }
+        return clips;
     }
 
     /// <summary>Whether <paramref name="bounds"/> descends from <paramref name="area"/> without passing through a clip box on the way.</summary>
@@ -302,6 +370,7 @@ internal static class CharacterTabHosting
         lock (Gate)
         {
             Areas.Clear();
+            ScrollOffsets.Clear();
         }
     }
 }
@@ -321,22 +390,33 @@ internal sealed class ComposerStaticLayer : UixPassiveElement
 
     private readonly GuiComposer composer;
 
-    private ComposerStaticLayer(ICoreClientAPI capi, GuiComposer composer)
+    private readonly ElementBounds? clip;
+
+    private readonly ElementBounds? scrolled;
+
+    private ComposerStaticLayer(ICoreClientAPI capi, GuiComposer composer, ElementBounds? clip, ElementBounds? scrolled)
         : base(capi, ElementBounds.Fixed(0, 0, 0, 0))
     {
         this.composer = composer;
+        this.clip = clip;
+        this.scrolled = scrolled;
     }
 
     public override double DrawOrder => LayerDrawOrder;
 
-    /// <summary>Adds the layer to <paramref name="composer"/> (not composed yet) and turns its static pass off; false (nothing changed) when the texture field is missing.</summary>
-    public static bool TryInstall(ICoreClientAPI capi, GuiComposer composer)
+    /// <summary>
+    /// Adds the layer to <paramref name="composer"/> (not composed yet) and turns its static pass off; false (nothing changed) when the texture
+    /// field is missing. With <paramref name="clip"/> (a hosted tab's scroll viewport) the texture is scissored to it and moved by how far
+    /// <paramref name="scrolled"/> (the scroll view's content bounds, at the viewport's top-left when composed) has moved from it: the static
+    /// texture is baked once, at scroll 0, and holds only the hosted tab's static elements (the window draws itself with per-frame elements).
+    /// </summary>
+    public static bool TryInstall(ICoreClientAPI capi, GuiComposer composer, ElementBounds? clip = null, ElementBounds? scrolled = null)
     {
         if (TextureRef is null)
         {
             return false;
         }
-        composer.AddInteractiveElement(new ComposerStaticLayer(capi, composer), "betteruix-static-layer");
+        composer.AddInteractiveElement(new ComposerStaticLayer(capi, composer, clip, scrolled), "betteruix-static-layer");
         composer.OnlyDynamic();
         return true;
     }
@@ -353,7 +433,22 @@ internal sealed class ComposerStaticLayer : UixPassiveElement
         ElementBounds b = composer.Bounds;
         int width = Math.Max(b.OuterWidthInt, texture.Width);
         int height = Math.Max(b.OuterHeightInt, texture.Height);
-        api.Render.Render2DTexture(texture.TextureId, (int)b.renderX, (int)b.renderY, width, height, composer.zDepth, composer.Color);
+        if (clip is null)
+        {
+            api.Render.Render2DTexture(texture.TextureId, (int)b.renderX, (int)b.renderY, width, height, composer.zDepth, composer.Color);
+            return;
+        }
+        // The scroll view moves its content bounds by whole render pixels; the baked texture follows by the same amount.
+        int offsetY = scrolled is null ? 0 : (int)Math.Round(scrolled.renderY - clip.renderY);
+        api.Render.PushScissor(clip);
+        try
+        {
+            api.Render.Render2DTexture(texture.TextureId, (int)b.renderX, (int)b.renderY + offsetY, width, height, composer.zDepth, composer.Color);
+        }
+        finally
+        {
+            api.Render.PopScissor();
+        }
     }
 
     public override bool IsPositionInside(int posX, int posY) => false;
@@ -369,6 +464,94 @@ internal sealed class ComposerStaticLayer : UixPassiveElement
         catch
         {
             return null;
+        }
+    }
+}
+
+/// <summary>
+/// Hides pointer events outside a hosted tab's scroll viewport from the hosted content (<see cref="UixHostedTabLayout.HidesPointer"/>):
+/// vanilla elements hover by their own bounds (slot grids test their parent bounds, not the clip), so content scrolled out of view would
+/// still highlight slots, show tooltips and take presses. A pair is added around the hosted content (composers hand mouse events to their
+/// interactive elements in insertion order): <see cref="Begin"/> moves the event's position far off screen when it is hidden, the matching
+/// end element puts it back, so the window's own later elements (environment strip, drawer tab) and the dialog see the real position. A
+/// hosted element that handles a hidden event stops the composer before the end element; the next event or the next frame restores the
+/// position then. Mouse ups are never hidden (drags end normally); moves with a button held pass (drags keep following the pointer).
+/// Draw-less and never takes a press itself.
+/// </summary>
+internal sealed class HostedInputGuard : UixPassiveElement
+{
+    /// <summary>Where a hidden event's position is moved to (render pixels, far outside any screen).</summary>
+    public const int Offscreen = -1_000_000;
+
+    private sealed class Shared
+    {
+        public MouseEvent? Hidden;
+        public int X;
+        public int Y;
+
+        public void Restore()
+        {
+            if (Hidden is { } e)
+            {
+                e.X = X;
+                e.Y = Y;
+                Hidden = null;
+            }
+        }
+    }
+
+    private readonly Shared shared;
+    private readonly ElementBounds viewport;
+    private readonly bool begin;
+
+    private HostedInputGuard(ICoreClientAPI capi, Shared shared, ElementBounds viewport, bool begin)
+        : base(capi, ElementBounds.Fixed(0, 0, 0, 0))
+    {
+        this.shared = shared;
+        this.viewport = viewport;
+        this.begin = begin;
+    }
+
+    /// <summary>The guard pair for <paramref name="viewport"/>: add <c>Begin</c> right before the hosted content, <c>End</c> right after it.</summary>
+    public static (HostedInputGuard Begin, HostedInputGuard End) Pair(ICoreClientAPI capi, ElementBounds viewport)
+    {
+        var shared = new Shared();
+        return (new HostedInputGuard(capi, shared, viewport, true), new HostedInputGuard(capi, shared, viewport, false));
+    }
+
+    public override void ComposeElements(Context ctxStatic, ImageSurface surface) => Bounds.CalcWorldBounds();
+
+    public override void OnMouseDown(ICoreClientAPI api, MouseEvent args) => Guard(api, args, true);
+
+    public override void OnMouseMove(ICoreClientAPI api, MouseEvent args) => Guard(api, args, false);
+
+    public override void RenderInteractiveElements(float deltaTime)
+    {
+        if (begin)
+        {
+            shared.Restore();
+        }
+    }
+
+    public override bool IsPositionInside(int posX, int posY) => false;
+
+    private void Guard(ICoreClientAPI api, MouseEvent args, bool isPress)
+    {
+        shared.Restore();
+        if (!begin)
+        {
+            return;
+        }
+        // Safe wrapper (never throws; the main-menu input API leaves MouseButton unimplemented): same buttons as before.
+        bool held = UixSafeApi.IsMouseButtonDown(api, EnumMouseButton.Left) || UixSafeApi.IsMouseButtonDown(api, EnumMouseButton.Middle)
+            || UixSafeApi.IsMouseButtonDown(api, EnumMouseButton.Right);
+        if (UixHostedTabLayout.HidesPointer(viewport.PointInside(args.X, args.Y), isPress, held))
+        {
+            shared.Hidden = args;
+            shared.X = args.X;
+            shared.Y = args.Y;
+            args.X = Offscreen;
+            args.Y = Offscreen;
         }
     }
 }

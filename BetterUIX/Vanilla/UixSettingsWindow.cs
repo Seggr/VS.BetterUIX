@@ -129,7 +129,10 @@ internal sealed partial class UixSettingsWindow
         pageId = page.Id;
 
         float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
-        UixSettingsWindowGeometry g = host.Geometry();
+        // The page list column's design width is a minimum: grown to the titles measured at the drawn font (UI font weight included;
+        // a weight or theme change rebuilds through the ticker's theme check). The column height does not depend on its width.
+        float navPreferred = UixSettingsPanel.NavPreferredWidth(UixSettingsPanel.NavItems(pages), host.Geometry(0f).Nav, theme);
+        UixSettingsWindowGeometry g = host.Geometry(navPreferred);
         string name = page.DialogName + host.ComposerSuffix;
         // A rebuild while shown keeps the page list where it was scrolled (only when the pages overflow it); a fresh open starts at 0.
         float navScroll = IsShowing && composer!.GetElement(UixSettingsPanel.NavScrollKey) is UixScrollView nav ? nav.TargetOffset : 0f;

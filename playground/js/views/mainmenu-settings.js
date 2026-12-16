@@ -16,6 +16,7 @@ import {
   mainMenuBar, MM_SIZES, MM_SIDEBAR, MM_BUTTONS, MM_BUTTON_H, MM_FIT_WIDTH,
 } from './interfaces.js';
 import { safeScale } from '../pixel.js';
+import { navListPreferredWidth } from '../controls-consts.js';
 
 // ---------- sample model (labels / short descriptions = vanilla en.json; values are samples) ----------
 
@@ -285,7 +286,10 @@ function rowControl(r, rect) {
  */
 function menuSettingsWindow(size, theme, marks) {
   const f = fonts;
-  const g = settingsWindowLayoutForSize(size.w, size.h);
+  // C#: the page list column's design width is a minimum, grown to the titles measured at the drawn font (UixSettingsPanel.NavPreferredWidth
+  // -> UixTabs.PreferredVerticalWidth -> UixSettingsWindowLayout.NavWidthFor). The mock's list never overflows, so no scroll gutter.
+  const navPreferred = navListPreferredWidth(visiblePages().map((p) => measure(p.title, f.navTab)), theme.spacing.base);
+  const g = settingsWindowLayoutForSize(size.w, size.h, navPreferred);
   const restart = restartLabels();
   const bannerHeight = restart.length ? 70 : 0;
   const viewport = I.settingsViewport(g.content, bannerHeight);

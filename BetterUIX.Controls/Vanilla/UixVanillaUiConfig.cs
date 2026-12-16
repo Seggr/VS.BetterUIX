@@ -519,6 +519,16 @@ public sealed record UixVanillaUiConfig
     public bool ReplaceMixingBowlDialog { get; init; } = true;
 
     /// <summary>
+    /// Native version of another mod's Character tab (only while Overhaul lib legacy compat, mod id <c>overhaulliblegacycompat</c>, is loaded;
+    /// without it nothing changes): its Character tab (armour, gear, belt, backpack and misc slots, the player model) is rebuilt with BetterUIX
+    /// elements on one uniform grid, bound to its inventories and slot ids, and its Vanity view becomes its own "Vanity" tab (while the mod
+    /// offers it). Only while that mod's prefix is the only foreign patch on <c>ComposeCharacterTab</c>; otherwise, or when a member it
+    /// needs is missing, its own tab is hosted (<see cref="HostForeignCharacterTab"/>) (<see cref="UixCombatOverhaulCompat"/>). False: its
+    /// own tab, hosted as is.
+    /// </summary>
+    public bool ReplaceCombatOverhaulCharacterTab { get; init; } = true;
+
+    /// <summary>
     /// Vanilla fix (backport, client only; VS 1.22.7): a left-drag even split of a held stack across the crafting grid runs a full recipe
     /// scan for every slot change of the split (about 72 scans for a 9-slot sweep). True: the changes of one split step are batched and
     /// the grid matches once afterwards, like VS 1.23's <c>BeginMultiUpdate</c> / <c>EndMultiUpdate</c> (<see cref="UixCraftingMatchBatch"/>;
@@ -823,6 +833,7 @@ public sealed record UixVanillaUiConfig
             && SettingsNativeModTabs == other.SettingsNativeModTabs
             && HostForeignCharacterTab == other.HostForeignCharacterTab
             && ReplaceMixingBowlDialog == other.ReplaceMixingBowlDialog
+            && ReplaceCombatOverhaulCharacterTab == other.ReplaceCombatOverhaulCharacterTab
             && CoalesceCraftingGridMatching == other.CoalesceCraftingGridMatching
             && CinematicHudFade == other.CinematicHudFade
             && CinematicHudIdleSeconds.Equals(other.CinematicHudIdleSeconds)
@@ -925,6 +936,7 @@ public sealed record UixVanillaUiConfig
         hash.Add(SettingsNativeModTabs);
         hash.Add(HostForeignCharacterTab);
         hash.Add(ReplaceMixingBowlDialog);
+        hash.Add(ReplaceCombatOverhaulCharacterTab);
         hash.Add(CoalesceCraftingGridMatching);
         hash.Add(CinematicHudFade);
         hash.Add(CinematicHudIdleSeconds);
@@ -1193,6 +1205,7 @@ public static class UixVanillaUiConfigJson
     public const string SettingsNativeModTabsKey = nameof(UixVanillaUiConfig.SettingsNativeModTabs);
     public const string HostForeignCharacterTabKey = nameof(UixVanillaUiConfig.HostForeignCharacterTab);
     public const string ReplaceMixingBowlDialogKey = nameof(UixVanillaUiConfig.ReplaceMixingBowlDialog);
+    public const string ReplaceCombatOverhaulCharacterTabKey = nameof(UixVanillaUiConfig.ReplaceCombatOverhaulCharacterTab);
     public const string CoalesceCraftingGridMatchingKey = nameof(UixVanillaUiConfig.CoalesceCraftingGridMatching);
     public const string CinematicHudFadeKey = nameof(UixVanillaUiConfig.CinematicHudFade);
     public const string CinematicHudIdleSecondsKey = nameof(UixVanillaUiConfig.CinematicHudIdleSeconds);
@@ -1302,7 +1315,7 @@ public static class UixVanillaUiConfigJson
     public static IReadOnlyList<string> ModWorkaroundKeys { get; } = new[]
     {
         FixGourmandSummaryAlignmentKey, BridgeHydrateOrDiedrateStatsKey, SettingsModTabsPageKey, SettingsNativeModTabsKey,
-        HostForeignCharacterTabKey, ReplaceMixingBowlDialogKey,
+        HostForeignCharacterTabKey, ReplaceMixingBowlDialogKey, ReplaceCombatOverhaulCharacterTabKey,
     };
 
     /// <summary>
@@ -1901,6 +1914,7 @@ public static class UixVanillaUiConfigJson
                 SettingsNativeModTabs = ReadModWorkaround(SettingsNativeModTabsKey, defaults.SettingsNativeModTabs),
                 HostForeignCharacterTab = ReadModWorkaround(HostForeignCharacterTabKey, defaults.HostForeignCharacterTab),
                 ReplaceMixingBowlDialog = ReadModWorkaround(ReplaceMixingBowlDialogKey, defaults.ReplaceMixingBowlDialog),
+                ReplaceCombatOverhaulCharacterTab = ReadModWorkaround(ReplaceCombatOverhaulCharacterTabKey, defaults.ReplaceCombatOverhaulCharacterTab),
                 CinematicHudFade = ReadCinematic(CinematicHudFadeKey, defaults.CinematicHudFade),
                 CinematicChatFade = ReadCinematic(CinematicChatFadeKey, defaults.CinematicChatFade),
                 CinematicTitleCards = ReadCinematic(CinematicTitleCardsKey, defaults.CinematicTitleCards),
@@ -2117,6 +2131,7 @@ public static class UixVanillaUiConfigJson
             [SettingsNativeModTabsKey] = config.SettingsNativeModTabs,
             [HostForeignCharacterTabKey] = config.HostForeignCharacterTab,
             [ReplaceMixingBowlDialogKey] = config.ReplaceMixingBowlDialog,
+            [ReplaceCombatOverhaulCharacterTabKey] = config.ReplaceCombatOverhaulCharacterTab,
             [CinematicHudFadeKey] = config.CinematicHudFade,
             [CinematicChatFadeKey] = config.CinematicChatFade,
             [CinematicTitleCardsKey] = config.CinematicTitleCards,

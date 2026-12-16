@@ -493,4 +493,119 @@ public class UixHostedTabLayoutTests
     {
         Assert.Throws<ArgumentNullException>(() => UixHostedTabLayout.HostedMessage(null!, ConfigKey, ConfigFile));
     }
+
+    // ---------- Frame (the hosted tab's dark container) ----------
+
+    /// <summary>A 500 x 250 extent: an inset needs at least 400 x 200 (<see cref="UixHostedTabLayout.FrameMinCover"/> 0.8) to count.</summary>
+    private static readonly UixTabExtent FrameExtent = new(500f, 250f);
+
+    [Fact]
+    public void FrameMinCover_Is0_8()
+    {
+        Assert.Equal(0.8f, UixHostedTabLayout.FrameMinCover);
+    }
+
+    [Fact]
+    public void Frame_ExactlyAtTheCoverThreshold_Counts()
+    {
+        Assert.Equal(new UixRect(0, 0, 400, 200), UixHostedTabLayout.Frame(new[] { new UixRect(0, 0, 400, 200) }, FrameExtent));
+    }
+
+    [Theory]
+    [InlineData(399.9f, 250f)] // too narrow
+    [InlineData(500f, 199.9f)] // too low
+    [InlineData(100f, 100f)]
+    public void Frame_BelowTheThresholdInEitherDimension_Null(float w, float h)
+    {
+        Assert.Null(UixHostedTabLayout.Frame(new[] { new UixRect(0, 0, w, h) }, FrameExtent));
+    }
+
+    [Fact]
+    public void Frame_LargestByAreaWins_SmallOnesIgnored()
+    {
+        var insets = new[]
+        {
+            new UixRect(5, 5, 60, 40),      // a slot well: far below the threshold
+            new UixRect(0, 0, 410, 210),    // qualifies, smaller
+            new UixRect(2, 3, 450, 240),    // qualifies, largest
+            new UixRect(1, 1, 420, 220),    // qualifies, in between
+        };
+        Assert.Equal(new UixRect(2, 3, 450, 240), UixHostedTabLayout.Frame(insets, FrameExtent));
+    }
+
+    [Fact]
+    public void Frame_Tie_FirstOneWins()
+    {
+        // 400 x 250 and 500 x 200: both 100000.
+        var insets = new[] { new UixRect(0, 0, 400, 250), new UixRect(10, 10, 500, 200) };
+        Assert.Equal(new UixRect(0, 0, 400, 250), UixHostedTabLayout.Frame(insets, FrameExtent));
+        Array.Reverse(insets);
+        Assert.Equal(new UixRect(10, 10, 500, 200), UixHostedTabLayout.Frame(insets, FrameExtent));
+    }
+
+    [Fact]
+    public void Frame_RoundedToWholeUnits()
+    {
+        Assert.Equal(new UixRect(2, 4, 450, 230), UixHostedTabLayout.Frame(new[] { new UixRect(2.4f, 3.6f, 449.6f, 230.4f) }, FrameExtent));
+        // A patched Character tab measured at GUI scale 1.25 (render pixels / scale): back to its 414 x 356 inset.
+        Assert.Equal(new UixRect(0, 22, 414, 356),
+            UixHostedTabLayout.Frame(new[] { new UixRect(0.0001f, 21.9998f, 413.9996f, 356.0004f) }, new UixTabExtent(416f, 378f)));
+    }
+
+    [Fact]
+    public void Frame_NullOrEmptyList_Null()
+    {
+        Assert.Null(UixHostedTabLayout.Frame(null, FrameExtent));
+        Assert.Null(UixHostedTabLayout.Frame(Array.Empty<UixRect>(), FrameExtent));
+    }
+
+    [Theory]
+    [InlineData(0f, 250f)]
+    [InlineData(500f, 0f)]
+    [InlineData(-500f, 250f)]
+    [InlineData(float.NaN, 250f)]
+    [InlineData(500f, float.PositiveInfinity)]
+    [InlineData(float.PositiveInfinity, float.PositiveInfinity)]
+    public void Frame_EmptyOrBrokenExtent_Null(float w, float h)
+    {
+        Assert.Null(UixHostedTabLayout.Frame(new[] { new UixRect(0, 0, 600, 600) }, new UixTabExtent(w, h)));
+    }
+
+    [Fact]
+    public void Frame_NonFiniteOrAreaLessRects_Ignored()
+    {
+        var insets = new[]
+        {
+            new UixRect(float.NaN, 0, 500, 250),
+            new UixRect(0, float.PositiveInfinity, 500, 250),
+            new UixRect(0, 0, float.PositiveInfinity, 250),
+            new UixRect(0, 0, 500, float.NaN),
+            new UixRect(0, 0, 450, 220), // the only usable one
+        };
+        Assert.Equal(new UixRect(0, 0, 450, 220), UixHostedTabLayout.Frame(insets, FrameExtent));
+        Assert.Null(UixHostedTabLayout.Frame(insets[..4], FrameExtent));
+    }
+
+    [Fact]
+    public void Frame_InsetLargerThanTheExtent_StillCounts()
+    {
+        // Cover is a minimum only (the extent may be clipped by the area while the inset is not).
+        Assert.Equal(new UixRect(-2, -2, 600, 300), UixHostedTabLayout.Frame(new[] { new UixRect(-2, -2, 600, 300) }, FrameExtent));
+    }
+
+    // ---------- HidesPointer (scrolling viewport) ----------
+
+    [Theory]
+    [InlineData(true, true, true, false)]    // inside: never hidden
+    [InlineData(true, true, false, false)]
+    [InlineData(true, false, true, false)]
+    [InlineData(true, false, false, false)]
+    [InlineData(false, true, true, true)]    // press outside: hidden (clipped content must not be clicked)
+    [InlineData(false, true, false, true)]
+    [InlineData(false, false, true, false)]  // move outside while dragging: passes (drags keep following the pointer)
+    [InlineData(false, false, false, true)]  // hover outside: hidden (no hover, tooltip or slot highlight)
+    public void HidesPointer_TruthTable(bool insideViewport, bool isPress, bool buttonHeld, bool expected)
+    {
+        Assert.Equal(expected, UixHostedTabLayout.HidesPointer(insideViewport, isPress, buttonHeld));
+    }
 }

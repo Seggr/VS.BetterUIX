@@ -5,9 +5,10 @@
 //   MAIN_MENU_SETTINGS          <- UixMainMenuSettingsLayout consts (BetterUIX.Controls/Vanilla/UixMainMenuSettingsLayout.cs)
 //   mainMenuSettingsSize        <- UixMainMenuSettingsLayout.Size
 //   mainMenuSettingsLayout      <- UixMainMenuSettingsLayout.Compute
-//   settingsWindowLayoutForSize <- UixSettingsWindowLayout.ComputeForSize (BetterUIX.Controls/Vanilla/UixSettingsModel.cs)
+//   settingsWindowLayoutForSize <- UixSettingsWindowLayout.ComputeForSize (BetterUIX.Controls/Vanilla/UixSettingsModel.cs; the measured
+//                                  page list column: interfaces.js settingsNavWidth <- NavWidthFor)
 
-import { DIALOG_SHELL, MAIN_MENU_SCREEN, SETTINGS_WINDOW } from './interfaces.js';
+import { DIALOG_SHELL, MAIN_MENU_SCREEN, SETTINGS_WINDOW, settingsNavWidth } from './interfaces.js';
 import { safeScale } from './pixel.js';
 
 export const MAIN_MENU_SETTINGS = {
@@ -61,17 +62,21 @@ export function mainMenuSettingsLayout(windowWidth, windowHeight, scale, sidebar
   return { area, size, window, fits };
 }
 
-/** UixSettingsWindowLayout.ComputeForSize: search, page list, Back (left column) and the content area for a given window size. */
-export function settingsWindowLayoutForSize(width, height) {
+/**
+ * UixSettingsWindowLayout.ComputeForSize: search, page list, Back (left column) and the content area for a given window size. navPreferred:
+ * the width the measured page list needs (0 = not measured); the column is settingsNavWidth (navWidth .. navMaxWidth / navMaxRatio).
+ */
+export function settingsWindowLayoutForSize(width, height, navPreferred = 0) {
   const S = SETTINGS_WINDOW;
   const pad = DIALOG_SHELL.padding;
   const top = DIALOG_SHELL.contentTop;
   const bottom = height - pad;
-  const search = rect(pad, top, S.navWidth, S.searchHeight);
-  const back = rect(pad, bottom - S.backHeight, S.navWidth, S.backHeight);
+  const navW = settingsNavWidth(width, navPreferred);
+  const search = rect(pad, top, navW, S.searchHeight);
+  const back = rect(pad, bottom - S.backHeight, navW, S.backHeight);
   const navTop = search.y + search.h + S.navGap;
-  const nav = rect(pad, navTop, S.navWidth, Math.max(0, back.y - S.navGap - navTop));
-  const contentX = pad + S.navWidth + S.columnGap;
+  const nav = rect(pad, navTop, navW, Math.max(0, back.y - S.navGap - navTop));
+  const contentX = pad + navW + S.columnGap;
   const content = rect(contentX, top, Math.max(0, width - pad - contentX), Math.max(0, bottom - top));
   return { width, height, search, nav, back, content };
 }

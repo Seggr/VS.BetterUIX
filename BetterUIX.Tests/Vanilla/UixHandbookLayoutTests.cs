@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Vanilla;
 using Xunit;
@@ -181,6 +182,89 @@ public class UixHandbookLayoutTests
         Assert.Equal(g.Back.Y, g.Pause.Y);
         Assert.Equal(g.CloseHandbook.Right, g.Close.Right);
         Assert.Equal(g.List.Width, g.Page.Width);
+    }
+
+    // ---------- NavWidthFor / measured nav column (TODO-0429) ----------
+
+    [Fact]
+    public void NavMaxWidth_Is248()
+    {
+        Assert.Equal(248f, UixHandbookLayout.NavMaxWidth);
+    }
+
+    [Theory]
+    [InlineData(0f, 180f)]
+    [InlineData(-5f, 180f)]
+    [InlineData(float.NaN, 180f)]
+    [InlineData(float.PositiveInfinity, 180f)]
+    [InlineData(float.NegativeInfinity, 180f)]
+    [InlineData(120f, 180f)]   // the design width is a minimum
+    [InlineData(180f, 180f)]
+    [InlineData(199.1f, 200f)] // rounded up
+    [InlineData(248f, 248f)]
+    [InlineData(248.2f, 248f)]
+    [InlineData(999f, 248f)]
+    public void NavWidthFor_ClampedRoundedUp(float preferred, float expected)
+    {
+        Assert.Equal(expected, UixHandbookLayout.NavWidthFor(preferred));
+    }
+
+    [Fact]
+    public void Compute_NavPreferred_NavAndPauseWiden_MainColumnAndWindowShiftByTheDifference()
+    {
+        UixHandbookGeometry d = UixHandbookLayout.Compute(36f, 500f);
+        UixHandbookGeometry g = UixHandbookLayout.Compute(36f, 500f, navPreferred: 200f);
+
+        AssertRect(new UixRect(10, 32, 200, 552), g.Nav);
+        AssertRect(new UixRect(10, 594, 200, 36), g.Pause);
+        Assert.Equal(758f, g.Width);
+        Assert.Equal(640f, g.Height);
+        AssertRect(new UixRect(222, 32, 230, 36), g.Search);
+        AssertRect(new UixRect(222, 76, 508, 508), g.ListWell);
+        AssertRect(new UixRect(226, 80, 500, 500), g.List);
+        // Every main-column rect moved right by exactly 20, sizes unchanged (the list and page keep vanilla's 500).
+        UixRect[] before = { d.Search, d.CategoryFilter, d.ResultCount, d.ListWell, d.List, d.ListScrollbar, d.Back, d.CloseHandbook,
+            d.PageWell, d.Page, d.PageScrollbar, d.Overview, d.Close };
+        UixRect[] after = { g.Search, g.CategoryFilter, g.ResultCount, g.ListWell, g.List, g.ListScrollbar, g.Back, g.CloseHandbook,
+            g.PageWell, g.Page, g.PageScrollbar, g.Overview, g.Close };
+        for (int i = 0; i < before.Length; i++)
+        {
+            AssertRect(new UixRect(before[i].X + 20f, before[i].Y, before[i].Width, before[i].Height), after[i]);
+        }
+    }
+
+    [Fact]
+    public void Compute_NavPreferred_CappedAt248_WindowGrowsBy68()
+    {
+        UixHandbookGeometry g = UixHandbookLayout.Compute(36f, 500f, navPreferred: 999f);
+        Assert.Equal(248f, g.Nav.Width);
+        Assert.Equal(248f, g.Pause.Width);
+        Assert.Equal(738f + 68f, g.Width);
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(150f)]
+    [InlineData(float.NaN)]
+    public void Compute_NavPreferredAtOrBelowDesign_Unchanged(float navPreferred)
+    {
+        Assert.Equal(UixHandbookLayout.Compute(36f, 500f), UixHandbookLayout.Compute(36f, 500f, navPreferred: navPreferred));
+    }
+
+    [Theory]
+    [InlineData(36f, 500f, 230f)]
+    [InlineData(28f, 300f, 248f)]
+    public void Compute_NavPreferred_Invariants_InsidePaddingAndNoOverlaps(float controlHeight, float listHeight, float navPreferred)
+    {
+        UixHandbookGeometry g = UixHandbookLayout.Compute(controlHeight, listHeight, 140f, 170f, 150f, 120f, navPreferred);
+        UixRect content = ContentArea(g);
+        foreach (UixRect r in OverviewRects(g).Concat(DetailRects(g)))
+        {
+            Assert.True(content.Contains(r), $"{r} outside {content}");
+        }
+        AssertNoOverlaps(OverviewRects(g));
+        AssertNoOverlaps(DetailRects(g));
+        Assert.Equal(g.Nav.Right + UixHandbookLayout.NavGap, g.Search.X);
     }
 
     // ---------- NavTabHeight ----------

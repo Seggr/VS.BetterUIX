@@ -21,7 +21,7 @@ public readonly record struct UixEnvironmentRow(UixRect Label, UixRect Value);
 
 /// <summary>The environment strip of the character window (window-relative, unscaled).</summary>
 /// <param name="WindowHeight">The character window's height with the strip (strip bottom + the shell padding).</param>
-/// <param name="Panel">The strip's panel, under the window content, as wide as it.</param>
+/// <param name="Panel">The strip's panel, under the window content, as wide as the window's column (the content, or a hosted Character tab's frame).</param>
 /// <param name="Header">The heading row ("Environment") inside the panel.</param>
 /// <param name="Rows">One entry per line, in order.</param>
 public sealed record UixCharacterEnvironmentGeometry(float WindowHeight, UixRect Panel, UixRect Header, UixEnvironmentRow[] Rows);
@@ -29,7 +29,7 @@ public sealed record UixCharacterEnvironmentGeometry(float WindowHeight, UixRect
 /// <summary>
 /// The character window's environment strip (config <c>MergeEnvironmentPanel</c>): instead of vanilla's separate "Environment"
 /// window under the character window, its lines are parsed (<see cref="Parse"/>) into label / value rows and shown in a panel
-/// <see cref="Gap"/> below the window content, as wide as it (<see cref="Compute"/>); the window grows by the strip. Values are
+/// <see cref="Gap"/> below the window content, lined up with its column (<see cref="Compute"/>); the window grows by the strip. Values are
 /// updated in place while the row shape (count and labels, <see cref="SameShape"/>) stays the same. All values are unscaled GUI
 /// units.
 /// </summary>
@@ -108,8 +108,9 @@ public static class UixCharacterEnvironmentLayout
 
     /// <summary>
     /// The strip under <paramref name="window"/>'s content for <paramref name="lines"/> (negative counts as 0; note rows are
-    /// marked by <paramref name="notes"/> where given, by index): panel at (content x, content bottom + <see cref="Gap"/>), content
-    /// width, height 2 x <see cref="Padding"/> + <see cref="HeaderHeight"/> + lines x <see cref="RowHeight"/>; label column
+    /// marked by <paramref name="notes"/> where given, by index): panel at (column x, content bottom + <see cref="Gap"/>), column
+    /// width (the column is <see cref="UixCharacterDialogGeometry.Column"/>, a hosted Character tab's frame, so the card lines up with it;
+    /// empty: the content), height 2 x <see cref="Padding"/> + <see cref="HeaderHeight"/> + lines x <see cref="RowHeight"/>; label column
     /// <see cref="LabelWidth"/> (clamped to the inner width), value column the rest after <see cref="ColumnGap"/>; a note row's
     /// value spans the inner width. Window height = panel bottom + the shell padding.
     /// </summary>
@@ -118,12 +119,13 @@ public static class UixCharacterEnvironmentLayout
         ArgumentNullException.ThrowIfNull(window);
         int count = Math.Max(0, lines);
         UixRect content = window.Content;
-        float innerWidth = Math.Max(0f, content.Width - 2f * Padding);
+        UixRect column = window.Column.Width > 0f ? window.Column : content;
+        float innerWidth = Math.Max(0f, column.Width - 2f * Padding);
         float labelWidth = Math.Min(LabelWidth, innerWidth);
         float valueX = labelWidth + ColumnGap;
         float valueWidth = Math.Max(0f, innerWidth - valueX);
 
-        var panel = new UixRect(content.X, content.Bottom + Gap, content.Width, 2f * Padding + HeaderHeight + count * RowHeight);
+        var panel = new UixRect(column.X, content.Bottom + Gap, column.Width, 2f * Padding + HeaderHeight + count * RowHeight);
         float x = panel.X + Padding;
         var header = new UixRect(x, panel.Y + Padding, innerWidth, HeaderHeight);
         var rows = new UixEnvironmentRow[count];

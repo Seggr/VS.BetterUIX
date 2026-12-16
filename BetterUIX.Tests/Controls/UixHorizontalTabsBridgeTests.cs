@@ -70,8 +70,9 @@ public sealed class UixHorizontalTabsBridgeTests : IDisposable
     /// An uninitialised bridge with the state of <c>GuiElementHorizontalTabs(capi, tabs, font, selectedFont, bounds, onTabClicked)</c>
     /// (minus the fonts) plus the bridge constructor's body (<c>Strip</c>, <c>activeElement</c> = strip selection, <c>synced</c>).
     /// </summary>
-    private UixHorizontalTabsBridge Bridge(GuiTab[] tabs, UixTabs strip)
+    private UixHorizontalTabsBridge Bridge(GuiTab[] tabs, UixTabs strip, UixTabIndexMap? map = null)
     {
+        UixTabIndexMap m = map ?? UixTabIndexMap.Identity;
         var bridge = (UixHorizontalTabsBridge)RuntimeHelpers.GetUninitializedObject(typeof(UixHorizontalTabsBridge));
         Set(typeof(GuiElement), bridge, "api", capi);
         bridge.Bounds = Bounds();
@@ -97,8 +98,11 @@ public sealed class UixHorizontalTabsBridgeTests : IDisposable
         bridge.unscaledTabPadding = 4.0;
 
         Set(typeof(UixHorizontalTabsBridge), bridge, "<Strip>k__BackingField", strip);
-        bridge.activeElement = strip.SelectedIndex;
-        Set(typeof(UixHorizontalTabsBridge), bridge, "synced", strip.SelectedIndex);
+        // An uninitialised bridge would hold default(UixTabIndexMap) = (0, 0), i.e. an extra tab at 0, not the identity: set it as the
+        // constructor does.
+        Set(typeof(UixHorizontalTabsBridge), bridge, "<Map>k__BackingField", m);
+        bridge.activeElement = m.ToVanilla(strip.SelectedIndex);
+        Set(typeof(UixHorizontalTabsBridge), bridge, "synced", bridge.activeElement);
         return bridge;
     }
 
@@ -107,6 +111,149 @@ public sealed class UixHorizontalTabsBridgeTests : IDisposable
         var items = new[] { new UixTabItem("Character"), new UixTabItem("Traits"), new UixTabItem("Gourmand", Enabled: thirdEnabled) };
         var strip = new UixTabs(capi, Bounds(), items, selected, stripChanges.Add);
         return (Bridge(Tabs(), strip), strip);
+    }
+
+    /// <summary>
+    /// A strip with an extra BetterUIX tab: Character, Vanity (extra, strip 1, stands for vanilla 0), Traits, Gourmand over the 3 vanilla
+    /// tabs Character (0), Traits (1), Gourmand (2, DataInt 7).
+    /// </summary>
+    private static readonly UixTabIndexMap VanityMap = new(ExtraStripIndex: 1, HostVanillaIndex: 0);
+
+    private (UixHorizontalTabsBridge Bridge, UixTabs Strip) CreateMapped(int stripSelected = 0, bool gourmandEnabled = true)
+    {
+        var items = new[]
+        {
+            new UixTabItem("Character"), new UixTabItem("Vanity"), new UixTabItem("Traits"), new UixTabItem("Gourmand", Enabled: gourmandEnabled),
+        };
+        var strip = new UixTabs(capi, Bounds(), items, stripSelected, stripChanges.Add);
+        return (Bridge(Tabs(), strip, VanityMap), strip);
+    }
+
+    [Fact]
+    public void Mapped_ExtraTabSelected_ReadsAsItsHost()
+    {
+        (UixHorizontalTabsBridge bridge, UixTabs strip) = CreateMapped(stripSelected: 1);
+        Assert.Equal(0, bridge.activeElement);
+        bridge.Sync(); // settled: the strip stays on the extra tab
+        Assert.Equal(1, strip.SelectedIndex);
+        Assert.Equal(0, bridge.activeElement);
+        AssertNoSideEffects();
+    }
+
+    [Fact]
+    public void Mapped_UserPicksExtraTab_ActiveElementIsTheHost()
+    {
+        (UixHorizontalTabsBridge bridge, UixTabs strip) = CreateMapped(stripSelected: 2);
+        Assert.Equal(1, bridge.activeElement); // Traits
+
+        strip.Select(1, notify: true);
+        bridge.Sync();
+
+        Assert.Equal(0, bridge.activeElement);
+        Assert.Equal(1, strip.SelectedIndex);
+        Assert.Equal(new[] { 1 }, stripChanges);
+        Assert.Empty(handlerCalls);
+    }
+
+    [Theory]
+    [InlineData(2, 3)] // Gourmand
+    [InlineData(1, 2)] // Traits
+    public void Mapped_UserPicksVanillaTabAfterExtra_ActiveElementShiftedBack(int vanilla, int stripIndex)
+    {
+        (UixHorizontalTabsBridge bridge, UixTabs strip) = CreateMapped(stripSelected: 0);
+
+        strip.Select(stripIndex, notify: true);
+        bridge.Sync();
+
+        Assert.Equal(vanilla, bridge.activeElement);
+        Assert.Equal(stripIndex, strip.SelectedIndex);
+    }
+
+    [Theory]
+    [InlineData(1, 2)]
+    [InlineData(2, 3)]
+    public void Mapped_VanillaIndex_PushesTheShiftedStripItem(int vanilla, int stripIndex)
+    {
+        (UixHorizontalTabsBridge bridge, UixTabs strip) = CreateMapped(stripSelected: 0);
+
+        bridge.activeElement = vanilla;
+        bridge.Sync();
+
+        Assert.Equal(stripIndex, strip.SelectedIndex);
+        Assert.Equal(vanilla, bridge.activeElement);
+        AssertNoSideEffects();
+    }
+
+    [Fact]
+    public void Mapped_SetValueFalse_MovesTheShiftedStripItem()
+    {
+        (UixHorizontalTabsBridge bridge, UixTabs strip) = CreateMapped(stripSelected: 0);
+
+        bridge.SetValue(2, false);
+        bridge.RenderInteractiveElements(0.016f);
+
+        Assert.Equal(3, strip.SelectedIndex);
+        Assert.Equal(2, bridge.activeElement);
+        AssertNoSideEffects();
+    }
+
+    [Fact]
+    public void Mapped_VanillaHostIndex_FromAnotherTab_PushesTheHostNotTheExtraTab()
+    {
+        (UixHorizontalTabsBridge bridge, UixTabs strip) = CreateMapped(stripSelected: 3);
+
+        bridge.activeElement = 0;
+        bridge.Sync();
+
+        Assert.Equal(0, strip.SelectedIndex);
+        Assert.Equal(0, bridge.activeElement);
+    }
+
+    [Fact]
+    public void Mapped_RefusedIndex_PulledBackToTheStripsVanillaIndex()
+    {
+        (UixHorizontalTabsBridge bridge, UixTabs strip) = CreateMapped(stripSelected: 2, gourmandEnabled: false);
+
+        bridge.activeElement = 2; // Gourmand, disabled on the strip
+        bridge.Sync();
+
+        Assert.Equal(2, strip.SelectedIndex);
+        Assert.Equal(1, bridge.activeElement);
+        AssertNoSideEffects();
+
+        bridge.Sync(); // settled
+        Assert.Equal(2, strip.SelectedIndex);
+        Assert.Equal(1, bridge.activeElement);
+    }
+
+    [Fact]
+    public void Mapped_RefusedIndex_WhileOnExtraTab_PulledBackToTheHost()
+    {
+        (UixHorizontalTabsBridge bridge, UixTabs strip) = CreateMapped(stripSelected: 1, gourmandEnabled: false);
+
+        bridge.activeElement = 2;
+        bridge.Sync();
+
+        Assert.Equal(1, strip.SelectedIndex);
+        Assert.Equal(0, bridge.activeElement);
+        AssertNoSideEffects();
+    }
+
+    [Theory]
+    [InlineData(3)]  // == vanilla tab count (strip index 4, past the strip)
+    [InlineData(9)]
+    [InlineData(-1)]
+    [InlineData(int.MinValue)]
+    public void Mapped_OutOfRange_StripStays_PulledBack(int written)
+    {
+        (UixHorizontalTabsBridge bridge, UixTabs strip) = CreateMapped(stripSelected: 2);
+
+        bridge.activeElement = written;
+        bridge.Sync();
+
+        Assert.Equal(2, strip.SelectedIndex);
+        Assert.Equal(1, bridge.activeElement);
+        AssertNoSideEffects();
     }
 
     [Fact]

@@ -28,6 +28,7 @@
 //   CHARACTER_DIALOG  <- UixCharacterDialogLayout        (character window: compact tabs, columns, preview well, mod tab area)
 //   CHARACTER_STATS_DRAWER <- UixCharacterStatsDrawerLayout (character window's stats drawer + toggle tab; numeric consts)
 //   CHARACTER_ENVIRONMENT <- UixCharacterEnvironmentLayout (environment strip merged into the character window)
+//   COMBAT_OVERHAUL_TAB <- UixCombatOverhaulTabLayout    (native version of Overhaul lib legacy compat's Character tab + Vanity tab)
 //   DEATH_SCREEN      <- UixDeathScreenLayout            (death screen card)
 //   HUD_PANEL         <- UixHudPanelStyles               (batch 2: restyled AddGameOverlay / UixHudPanel)
 //   HUD_STATBAR       <- UixStatbarLayout                (batch 2: restyled GuiElementStatbar geometry + flash timing)
@@ -605,6 +606,9 @@ export const CHARACTER_DIALOG = {
   tabsContentGap: 4,
   contentWidth: 440,
   contentHeight: 348,
+  minCharacterTabAreaWidth: 385,
+  minCharacterTabAreaHeight: 328,
+  scrollbarOverhang: 8,
 };
 
 export const CHARACTER_STATS_DRAWER = {
@@ -631,6 +635,17 @@ export const CHARACTER_ENVIRONMENT = {
   labelWidth: 150,
   columnGap: 8,
   refreshSeconds: 2,
+};
+
+export const COMBAT_OVERHAUL_TAB = {
+  edgeGap: 10,
+  columnGap: 10,
+  rowGap: 10,
+  columnRows: 6,
+  attachmentSlots: 4,
+  vanityColumns: 4,
+  wellWidth: 190,
+  minVanityWellWidth: 174,
 };
 
 export const DEATH_SCREEN = {
@@ -693,6 +708,8 @@ export const SETTINGS_WINDOW = {
   minHeight: 400,
   screenMargin: 20,
   navWidth: 184,
+  navMaxWidth: 248,
+  navMaxRatio: 0.3,
   columnGap: 14,
   searchHeight: 36,
   navGap: 10,
@@ -1817,7 +1834,10 @@ export function characterModTabArea(content) {
     Math.max(0, bottom(content) - C2.vanillaTabBleed - top));
 }
 
-/** UixCharacterDialogLayout.Compute: { width, height, tabs, content, modTabArea, showArmorSlots, armorHead/Body/Legs, leftSlots, inset, rightSlots }. */
+/**
+ * UixCharacterDialogLayout.Compute: { width, height, tabs, content, modTabArea, showArmorSlots, armorHead/Body/Legs, leftSlots, inset, rightSlots,
+ * column } (column empty: the environment card follows the content).
+ */
 export function characterDialogLayout(tabsHeight, showArmorSlots) {
   const G = SLOT_GRID_DIALOG;
   const D = DIALOG_SHELL;
@@ -1857,7 +1877,179 @@ export function characterDialogLayout(tabsHeight, showArmorSlots) {
     leftSlots: rect(x, y, G.pitch, C2.slotRows * G.pitch),
     inset,
     rightSlots: rect(right(inset) + C2.columnGap, y, G.pitch, C2.slotRows * G.pitch),
+    column: rect(0, 0, 0, 0),
   };
+}
+
+/**
+ * UixCharacterDialogLayout.ComputeForCharacterTab (no screen limit): the fixed window when a hosted Character tab sizes it. areaW x areaH
+ * (whole units up) at least MinCharacterTabArea; content = area + bleed on both sides, area top 25 above the content, bottom the bleed
+ * above it; then characterWithColumn for frame (area-relative, or null).
+ */
+export function characterLayoutForCharacterTab(tabsHeight, showArmorSlots, areaW, areaH, frame = null) {
+  const C2 = CHARACTER_DIALOG;
+  const up = (v) => (Number.isFinite(v) && v > 0 ? Math.ceil(v) : 0);
+  const w = Math.max(up(areaW), C2.minCharacterTabAreaWidth);
+  const h = Math.max(up(areaH), C2.minCharacterTabAreaHeight);
+  const min = characterDialogLayout(tabsHeight, showArmorSlots);
+  const g = w === min.modTabArea.w && h === min.modTabArea.h ? min
+    : characterDialogResized(min, w + 2 * C2.vanillaTabBleed, h - C2.vanillaTabContentTop + C2.vanillaTabBleed);
+  return characterWithColumn(g, frame);
+}
+
+/**
+ * UixCharacterDialogLayout.Build at another content size, from Compute's geometry: content, tabs, mod tab area and window resized, the
+ * Character tab's block re-centred in the new content (same floors as Compute).
+ */
+function characterDialogResized(g, contentWidth, contentHeight) {
+  const D = DIALOG_SHELL;
+  const columns = characterColumnsWidth(g.showArmorSlots);
+  const columnsHeight = g.inset.h;
+  const dx = Math.floor((contentWidth - columns) / 2) - Math.floor((g.content.w - columns) / 2);
+  const dy = Math.max(0, Math.floor((contentHeight - columnsHeight) / 2)) - Math.max(0, Math.floor((g.content.h - columnsHeight) / 2));
+  const move = (r) => (r.w > 0 ? rect(r.x + dx, r.y + dy, r.w, r.h) : r);
+  const content = rect(g.content.x, g.content.y, contentWidth, contentHeight);
+  return {
+    ...g,
+    width: contentWidth + 2 * D.padding,
+    height: bottom(content) + D.padding,
+    tabs: rect(g.tabs.x, g.tabs.y, contentWidth, g.tabs.h),
+    content,
+    modTabArea: characterModTabArea(content),
+    armorHead: move(g.armorHead),
+    armorBody: move(g.armorBody),
+    armorLegs: move(g.armorLegs),
+    leftSlots: move(g.leftSlots),
+    inset: move(g.inset),
+    rightSlots: move(g.rightSlots),
+  };
+}
+
+/** UixCharacterDialogLayout.WithColumn: the environment card's column = frame (area-relative) moved into the window, clipped to the content. */
+export function characterWithColumn(g, frame) {
+  if (!frame || !Number.isFinite(frame.x) || !Number.isFinite(frame.w) || frame.w <= 0) return g;
+  const left = Math.max(g.content.x, g.modTabArea.x + frame.x);
+  const r = Math.min(right(g.content), g.modTabArea.x + frame.x + frame.w);
+  return r - left <= 0 ? g : { ...g, column: rect(left, g.content.y, r - left, g.content.h) };
+}
+
+/** UixCharacterDialogLayout.Viewport: the hosted tabs' scroll clip (content, bleed above it, scrollbar overhang right of it). */
+export function characterViewport(g) {
+  const C2 = CHARACTER_DIALOG;
+  const c = g.content;
+  return rect(c.x, c.y - C2.vanillaTabBleed, c.w + C2.scrollbarOverhang, c.h + C2.vanillaTabBleed);
+}
+
+/** UixCharacterDialogLayout.AreaInViewport: the mod tab area relative to the viewport's top-left. */
+export function characterAreaInViewport(g) {
+  const v = characterViewport(g);
+  return rect(g.modTabArea.x - v.x, g.modTabArea.y - v.y, g.modTabArea.w, g.modTabArea.h);
+}
+
+/** UixCharacterDialogLayout.ScrollContentHeight: viewport top to the measured extent's bottom, at least the viewport height. */
+export function characterScrollContentHeight(g, extentHeight) {
+  const v = characterViewport(g);
+  const h = Number.isFinite(extentHeight) ? Math.max(0, extentHeight) : 0;
+  return Math.max(v.h, characterAreaInViewport(g).y + h);
+}
+
+/** UixCombatOverhaulTabLayout.SlotsWidth: visible width of n slots in a row (the last slot's trailing padding excluded). */
+export function coSlotsWidth(count) {
+  return count <= 0 ? 0 : count * SLOT_GRID_DIALOG.pitch - SLOT_GRID_DIALOG.slotPadding;
+}
+
+/** UixCombatOverhaulSlotFlags with every optional group (the sample). Keys: vanillaArmor, misc, belt, backpack, gear[6]. */
+export const CO_ALL_FLAGS = { vanillaArmor: true, misc: true, belt: true, backpack: true, gear: [true, true, true, true, true, true] };
+
+const coAnyGear = (f) => f.gear.some(Boolean);
+const coFirstColumn = (f) => f.vanillaArmor || f.misc;
+const coAttachmentRow = (f) => f.belt || f.backpack;
+
+/** UixCombatOverhaulTabLayout.ContainerSize: inner size (columns / attachment row / narrowest Vanity view) plus the edge gap on every side. */
+export function coContainerSize(f, vanityTab) {
+  const T = COMBAT_OVERHAUL_TAB;
+  const slot = SLOT_GRID_DIALOG.pitch - SLOT_GRID_DIALOG.slotPadding;
+  let columns = slot + T.columnGap + T.wellWidth + T.columnGap + slot;
+  if (coFirstColumn(f)) columns += slot + T.columnGap;
+  if (coAnyGear(f)) columns += T.columnGap + slot;
+  const group = coSlotsWidth(T.attachmentSlots);
+  const row = f.belt && f.backpack ? group + T.columnGap + group : coAttachmentRow(f) ? group : 0;
+  const vanityGrid = T.columnGap + coSlotsWidth(T.vanityColumns) + SLOT_GRID_DIALOG.scrollbarGap + SLOT_GRID_DIALOG.scrollbarWidth;
+  let inner = Math.max(columns, row);
+  if (vanityTab) inner = Math.max(inner, T.minVanityWellWidth + vanityGrid);
+  const innerH = coSlotsWidth(T.columnRows) + (coAttachmentRow(f) ? T.rowGap + slot : 0);
+  return { w: inner + 2 * T.edgeGap, h: innerH + 2 * T.edgeGap };
+}
+
+/**
+ * UixCombatOverhaulTabLayout.Compute: { container, armorHead/Body/Legs, misc[3], leftSlots, well, rightSlots, gear[6], belt[4], backpack[4],
+ * vanityWell, vanityToggle, vanityClip, vanityScrollbar } with the panel's top-left at (x, y); missing groups are empty rects.
+ */
+export function coTabLayout(f, x, y, vanityTab) {
+  const T = COMBAT_OVERHAUL_TAB;
+  const G = SLOT_GRID_DIALOG;
+  const slot = G.pitch - G.slotPadding;
+  const empty = rect(0, 0, 0, 0);
+  const size = coContainerSize(f, vanityTab);
+  const container = rect(x, y, size.w, size.h);
+  const left = x + T.edgeGap;
+  const top = y + T.edgeGap;
+  const innerRight = right(container) - T.edgeGap;
+  const innerBottom = bottom(container) - T.edgeGap;
+  const cell = (cx, row) => rect(cx, top + row * G.pitch, G.pitch, G.pitch);
+  let cursor = left;
+  let armorHead = empty; let armorBody = empty; let armorLegs = empty;
+  const misc = [empty, empty, empty];
+  if (coFirstColumn(f)) {
+    if (f.vanillaArmor) { armorHead = cell(cursor, 0); armorBody = cell(cursor, 1); armorLegs = cell(cursor, 2); }
+    if (f.misc) for (let i = 0; i < 3; i++) misc[i] = cell(cursor, 3 + i);
+    cursor += slot + T.columnGap;
+  }
+  const leftSlots = rect(cursor, top, G.pitch, T.columnRows * G.pitch);
+  cursor += slot + T.columnGap;
+  const well = rect(cursor, top, T.wellWidth, coSlotsWidth(T.columnRows));
+  cursor = right(well) + T.columnGap;
+  const rightSlots = rect(cursor, top, G.pitch, T.columnRows * G.pitch);
+  cursor += slot + T.columnGap;
+  const gear = f.gear.map((on, i) => (on ? cell(cursor, i) : empty));
+  const belt = [empty, empty, empty, empty];
+  const backpack = [empty, empty, empty, empty];
+  if (coAttachmentRow(f)) {
+    const rowY = top + coSlotsWidth(T.columnRows) + T.rowGap;
+    if (f.belt) for (let i = 0; i < T.attachmentSlots; i++) belt[i] = rect(left + i * G.pitch, rowY, G.pitch, G.pitch);
+    if (f.backpack) {
+      const rowX = f.belt ? innerRight - coSlotsWidth(T.attachmentSlots) : left;
+      for (let i = 0; i < T.attachmentSlots; i++) backpack[i] = rect(rowX + i * G.pitch, rowY, G.pitch, G.pitch);
+    }
+  }
+  const innerH = innerBottom - top;
+  const vanityScrollbar = rect(innerRight - G.scrollbarWidth, top, G.scrollbarWidth, innerH);
+  const gridX = vanityScrollbar.x - G.scrollbarGap - coSlotsWidth(T.vanityColumns);
+  const vanityClip = rect(gridX, top, T.vanityColumns * G.pitch, innerH);
+  const wellW = Math.max(0, gridX - T.columnGap - left);
+  const vanityToggle = rect(left, innerBottom - slot, wellW, slot);
+  const vanityWell = rect(left, top, wellW, Math.max(0, vanityToggle.y - T.rowGap - top));
+  return { container, armorHead, armorBody, armorLegs, misc, leftSlots, well, rightSlots, gear, belt, backpack, vanityWell, vanityToggle, vanityClip, vanityScrollbar };
+}
+
+/**
+ * UixCombatOverhaulTabLayout.Window: the character window whose content is exactly the panel (at least the mod tab width plus the bleed;
+ * UixCharacterDialogLayout.ComputeForContent) and the tab; column = the panel (the environment card follows it).
+ */
+export function coWindowLayout(tabsHeight, showArmorSlots, f, vanityTab) {
+  const C2 = CHARACTER_DIALOG;
+  const size = coContainerSize(f, vanityTab);
+  const contentW = Math.ceil(Math.max(size.w, C2.modTabContentWidth + 2 * C2.vanillaTabBleed));
+  const g = characterDialogResized(characterDialogLayout(tabsHeight, showArmorSlots), contentW, Math.ceil(size.h));
+  const tab = coTabLayout(f, g.content.x, g.content.y, vanityTab);
+  return { window: { ...g, column: tab.container }, tab };
+}
+
+/** UixCombatOverhaulTabLayout.VanityMaxScroll: the Vanity grid's visible height minus the clip, at least 0. */
+export function coVanityMaxScroll(slotCount, clipHeight) {
+  const content = slotCount > 0 ? coSlotsWidth(rowsFor(slotCount, COMBAT_OVERHAUL_TAB.vanityColumns)) : 0;
+  const clip = Number.isFinite(clipHeight) ? Math.max(0, clipHeight) : 0;
+  return Math.max(0, content - clip);
 }
 
 /** UixCharacterStatsDrawerLayout.ToggleRect: the toggle tab just outside the host's right edge, vertically centred (floored). */
@@ -1953,12 +2145,14 @@ export function environmentParse(text) {
 export function environmentLayout(window, lines) {
   const E = CHARACTER_ENVIRONMENT;
   const c = window.content;
-  const innerWidth = Math.max(0, c.w - 2 * E.padding);
+  // The card follows the window's column (a hosted Character tab's frame, characterWithColumn), else the content.
+  const col = window.column && window.column.w > 0 ? window.column : c;
+  const innerWidth = Math.max(0, col.w - 2 * E.padding);
   const labelWidth = Math.min(E.labelWidth, innerWidth);
   const valueX = labelWidth + E.columnGap;
   const valueWidth = Math.max(0, innerWidth - valueX);
   const list = lines ?? [];
-  const panel = rect(c.x, c.y + c.h + E.gap, c.w, 2 * E.padding + E.headerHeight + list.length * E.rowHeight);
+  const panel = rect(col.x, c.y + c.h + E.gap, col.w, 2 * E.padding + E.headerHeight + list.length * E.rowHeight);
   const x = panel.x + E.padding;
   const header = rect(x, panel.y + E.padding, innerWidth, E.headerHeight);
   const rows = list.map((line, i) => {
@@ -2017,19 +2211,35 @@ export function settingsWindowSize(screenWidth, screenHeight) {
   return { w: Math.floor(clamp(w, S.minWidth, S.defaultWidth)), h: Math.floor(clamp(h, S.minHeight, S.defaultHeight)) };
 }
 
-/** UixSettingsWindowLayout.Compute: search, page list, Back (left column) and the content area (window coordinates). */
-export function settingsWindowLayout(screenWidth, screenHeight) {
+/**
+ * UixSettingsWindowLayout.NavWidthFor: the left column for a page list that needs `preferred` (measured; rounded up), at least navWidth,
+ * at most navMaxWidth and navMaxRatio of the window width. Not finite / <= 0 = not measured: navWidth.
+ */
+export function settingsNavWidth(windowWidth, preferred) {
+  const S = SETTINGS_WINDOW;
+  if (!Number.isFinite(preferred) || preferred <= 0) return S.navWidth;
+  const win = Number.isFinite(windowWidth) && windowWidth > 0 ? windowWidth : 0;
+  const max = Math.max(S.navWidth, Math.min(S.navMaxWidth, roundHalfUp(win * S.navMaxRatio)));
+  return Math.min(Math.max(Math.ceil(preferred), S.navWidth), max);
+}
+
+/**
+ * UixSettingsWindowLayout.Compute: search, page list, Back (left column) and the content area (window coordinates). navPreferred: the
+ * width the measured page list needs (0 = not measured), see settingsNavWidth.
+ */
+export function settingsWindowLayout(screenWidth, screenHeight, navPreferred = 0) {
   const S = SETTINGS_WINDOW;
   const D = DIALOG_SHELL;
   const { w: width, h: height } = settingsWindowSize(screenWidth, screenHeight);
   const pad = D.padding;
   const top = D.contentTop;
   const bottom = height - pad;
-  const search = rect(pad, top, S.navWidth, S.searchHeight);
-  const back = rect(pad, bottom - S.backHeight, S.navWidth, S.backHeight);
+  const navW = settingsNavWidth(width, navPreferred);
+  const search = rect(pad, top, navW, S.searchHeight);
+  const back = rect(pad, bottom - S.backHeight, navW, S.backHeight);
   const navTop = search.y + search.h + S.navGap;
-  const nav = rect(pad, navTop, S.navWidth, Math.max(0, back.y - S.navGap - navTop));
-  const contentX = pad + S.navWidth + S.columnGap;
+  const nav = rect(pad, navTop, navW, Math.max(0, back.y - S.navGap - navTop));
+  const contentX = pad + navW + S.columnGap;
   const content = rect(contentX, top, Math.max(0, width - pad - contentX), Math.max(0, bottom - top));
   return { width, height, search, nav, back, content };
 }
@@ -2294,6 +2504,7 @@ export function confirmLayout(textHeight, buttonHeight, cancelRequired = 0, conf
 /** UixHandbookLayout (batch 6a survival handbook: overview and detail page in one frame, category tabs inside). */
 export const HANDBOOK = {
   navWidth: 180,
+  navMaxWidth: 248,
   navGap: 12,
   listWidth: 500,
   defaultListHeight: 500,
@@ -2332,15 +2543,18 @@ export const FLAT_LIST_STYLE = {
 /**
  * UixHandbookLayout.Compute: nav column + Pause switch left, search / list well (overview) or page well (detail), button row. The
  * *Required widths are measured buttons (0 = not measured): design widths are minimums, fitted into the main column (rowPlace).
+ * navPreferred: the width the measured category list (and Pause switch) needs (0 = not measured), see handbookNavWidth.
  */
-export function handbookLayout(controlHeight, listHeight, backRequired = 0, closeHandbookRequired = 0, overviewRequired = 0, closeRequired = 0) {
+export function handbookLayout(controlHeight, listHeight, backRequired = 0, closeHandbookRequired = 0, overviewRequired = 0, closeRequired = 0,
+  navPreferred = 0) {
   const H = HANDBOOK;
   const P = DIALOG_SHELL.padding;
   const top = DIALOG_SHELL.contentTop;
   const ip = DIALOG_SHELL.insetPadding;
   const ch = tdSize(controlHeight);
   const lh = Math.min(tdSize(listHeight), H.maxListHeight);
-  const mainX = P + H.navWidth + H.navGap;
+  const navW = handbookNavWidth(navPreferred);
+  const mainX = P + navW + H.navGap;
   const wellW = H.listWidth + 2 * ip;
   const mainW = wellW + H.scrollbarGap + H.scrollbarWidth;
   const wellH = lh + 2 * ip;
@@ -2357,7 +2571,7 @@ export function handbookLayout(controlHeight, listHeight, backRequired = 0, clos
     GAP_ROLES.buttonRow);
   return {
     width: right + P, height: by + ch + P,
-    nav: rect(P, top, H.navWidth, mainH), pause: rect(P, by, H.navWidth, ch),
+    nav: rect(P, top, navW, mainH), pause: rect(P, by, navW, ch),
     search: rect(mainX, top, H.searchWidth, ch), categoryFilter: rect(categoryX, top, H.categoryWidth, ch), resultCount: rect(countX, top, Math.max(0, right - countX), ch),
     listWell: rect(mainX, wellY, wellW, wellH), list: rect(mainX + ip, wellY + ip, H.listWidth, lh), listScrollbar: rect(scrollX, wellY, H.scrollbarWidth, wellH),
     back: listRow[0].w <= pageRow[0].w ? listRow[0] : pageRow[0], closeHandbook: listRow[1],
@@ -2369,6 +2583,10 @@ export function handbookLayout(controlHeight, listHeight, backRequired = 0, clos
 
 /** UixHandbookCategoryFilter.AppliesTo: the item category filter works on Everything (null) and Blocks and Items ("stack"). */
 export const handbookCategoryFilterApplies = (navCategoryCode) => navCategoryCode == null || navCategoryCode === 'stack';
+
+/** UixHandbookLayout.NavWidthFor: the measured nav column (rounded up), navWidth .. navMaxWidth; not finite / <= 0 = navWidth. */
+export const handbookNavWidth = (preferred) => (Number.isFinite(preferred) && preferred > 0
+  ? Math.min(Math.max(Math.ceil(preferred), HANDBOOK.navWidth), HANDBOOK.navMaxWidth) : HANDBOOK.navWidth);
 
 /** UixHandbookLayout.NavTabHeight: the theme's tab height unless the tabs do not fit the column (never below minNavTabHeight). */
 export function handbookNavTabHeight(count, groupGaps, available, themeTabHeight, tabGap) {
@@ -2647,6 +2865,7 @@ export function ccStep(index, delta, count) {
 /** UixNpcDialogueLayout (GuiDialogueDialog: portrait column, transcript well, numbered answer buttons). */
 export const NPC_DIALOGUE = {
   portraitWidth: 160,
+  portraitMaxWidth: 220,
   portraitHeight: 200,
   columnGap: 12,
   transcriptWidth: 600,
@@ -2682,25 +2901,32 @@ export function npcAnswerHeight(textHeight, controlHeight) {
   return Math.max(tdSize(controlHeight) - N.answerHeightReduction, 2 * N.answerPaddingY + Math.max(N.keyCapHeight, tdSize(textHeight)));
 }
 
-/** UixNpcDialogueLayout.Compute: the window for these answer text heights, control height and name / profession lines. */
-export function npcDialogueLayout(answerTextHeights, controlHeight, nameHeight, professionHeight) {
+/** UixNpcDialogueLayout.PortraitColumnWidth: portraitWidth grown to the measured Goodbye button (rowGrow), at most portraitMaxWidth. */
+export const npcPortraitColumnWidth = (goodbyeRequired) => Math.min(rowGrow(NPC_DIALOGUE.portraitWidth, goodbyeRequired), NPC_DIALOGUE.portraitMaxWidth);
+
+/**
+ * UixNpcDialogueLayout.Compute: the window for these answer text heights, control height and name / profession lines. goodbyeRequired:
+ * the Goodbye button measured (0 = not measured); the portrait column is npcPortraitColumnWidth wide and the window grows with it.
+ */
+export function npcDialogueLayout(answerTextHeights, controlHeight, nameHeight, professionHeight, goodbyeRequired = 0) {
   const N = NPC_DIALOGUE;
   const P = DIALOG_SHELL.padding;
   const top = DIALOG_SHELL.contentTop;
   const ch = tdSize(controlHeight);
   const nh = tdSize(nameHeight);
   const ph = tdSize(professionHeight);
-  const portrait = rect(P, top, N.portraitWidth, N.portraitHeight);
-  const name = nh > 0 ? rect(P, bottom(portrait) + N.nameGap, N.portraitWidth, nh) : rect(P, bottom(portrait), 0, 0);
+  const cw = npcPortraitColumnWidth(goodbyeRequired);
+  const portrait = rect(P, top, cw, N.portraitHeight);
+  const name = nh > 0 ? rect(P, bottom(portrait) + N.nameGap, cw, nh) : rect(P, bottom(portrait), 0, 0);
   const profTop = nh > 0 ? bottom(name) + N.professionGap : bottom(portrait) + N.nameGap;
-  const profession = rect(P, profTop, ph > 0 ? N.portraitWidth : 0, ph);
+  const profession = rect(P, profTop, ph > 0 ? cw : 0, ph);
   const columnNeeds = Math.max(bottom(name), bottom(profession)) - top + N.answersGap + ch;
   const heights = answerTextHeights.map((h) => npcAnswerHeight(h, ch));
   const answersTotal = heights.reduce((a, h, i) => a + h + (i > 0 ? N.answerGap : 0), 0);
   const answersBlock = heights.length > 0 ? N.answersGap + answersTotal : 0;
   const body = Math.max(N.bodyHeight, Math.max(N.minTranscriptHeight + answersBlock, columnNeeds));
   const th = body - answersBlock;
-  const x = P + N.portraitWidth + N.columnGap;
+  const x = P + cw + N.columnGap;
   const transcript = rect(x, top, N.transcriptWidth, th);
   const answers = [];
   let y = bottom(transcript) + N.answersGap;
@@ -2712,7 +2938,7 @@ export function npcDialogueLayout(answerTextHeights, controlHeight, nameHeight, 
     width: x + npcAnswerWidth() + P, height: top + body + P, portrait, name, profession, transcript,
     text: rect(x + N.textPaddingX, top + N.textPaddingY, N.transcriptWidth - 2 * N.textPaddingX, Math.max(0, th - 2 * N.textPaddingY)),
     scrollbar: rect(x + N.transcriptWidth + N.scrollbarGap, top, N.scrollbarWidth, th),
-    answers, goodbye: rect(P, top + body - ch, N.portraitWidth, ch),
+    answers, goodbye: rect(P, top + body - ch, cw, ch),
   };
 }
 

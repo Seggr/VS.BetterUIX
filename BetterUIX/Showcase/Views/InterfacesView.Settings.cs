@@ -30,8 +30,12 @@ public sealed partial class InterfacesView
         y = t.Hint(composer, "Preview only: values change here but are not written to the game. Key fields capture for real (click, press a combination; Escape cancels).", 0, y, width)
             + ShowcaseText.HeaderGap;
         var row = new Flow(composer, t, width, y);
-        UixSettingsWindowGeometry g = UixSettingsWindowLayout.Compute((float)width + 2f * UixSettingsWindowLayout.ScreenMargin, SettingsPreviewScreenHeight);
         IReadOnlyList<UixSettingPage> pages = SamplePages(context);
+        // The page list column grows to the titles measured at the drawn font, like the real window (UixSettingsPanel.NavPreferredWidth).
+        float screenWidth = (float)width + 2f * UixSettingsWindowLayout.ScreenMargin;
+        float navPreferred = UixSettingsPanel.NavPreferredWidth(UixSettingsPanel.NavItems(pages),
+            UixSettingsWindowLayout.Compute(screenWidth, SettingsPreviewScreenHeight).Nav, context.Theme);
+        UixSettingsWindowGeometry g = UixSettingsWindowLayout.Compute(screenWidth, SettingsPreviewScreenHeight, navPreferred);
         ComposeSettingsPreview(composer, context, row, g, pages, 0, "Settings: graphics page (restart banner)",
             "Please restart the game for changes to take effect.", "Changed: Language", "-preview-graphics");
         ComposeSettingsPreview(composer, context, row, g, pages, 2, "Settings: controls page (key capture, one conflict)", null, null, "-preview-controls");

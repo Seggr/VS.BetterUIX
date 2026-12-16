@@ -104,7 +104,7 @@ internal static class UixSettingsPanel
 
         composer.AddUixSearchInput(Bounds(g.Search, originX, originY), state.Query, state.SearchPlaceholder,
             text => callbacks.SearchChanged?.Invoke(text), key: SearchKey + keySuffix);
-        UixTabItem[] items = state.Pages.Select(p => new UixTabItem(p.Title, p.IsHeading ? null : p.Icon, Heading: p.IsHeading)).ToArray();
+        UixTabItem[] items = NavItems(state.Pages);
         int selected = Math.Clamp(state.PageIndex, 0, Math.Max(0, items.Length - 1));
         ComposeNav(composer, g, items, selected, state, callbacks, scroll, originX, originY, keySuffix, theme);
         composer.AddUixButton(state.BackText, () =>
@@ -220,6 +220,26 @@ internal static class UixSettingsPanel
             composer.EndUixScroll();
         }
         return shown;
+    }
+
+    /// <summary>The page list's items (title, icon; headings without an icon).</summary>
+    public static UixTabItem[] NavItems(IReadOnlyList<UixSettingPage> pages)
+        => pages.Select(p => new UixTabItem(p.Title, p.IsHeading ? null : p.Icon, Heading: p.IsHeading)).ToArray();
+
+    /// <summary>
+    /// The width the page list needs to show every title in full (<see cref="UixTabs.PreferredVerticalWidth"/>, measured at the drawn
+    /// font: the UI font weight included), what <see cref="UixSettingsWindowLayout.NavWidthFor"/> sizes the left column from. When the
+    /// list overflows the column (<paramref name="navColumn"/> at that width: <see cref="UixNavColumnLayout"/>) it scrolls and loses the
+    /// scroll gutter, so the gutter is added. Main thread (Cairo).
+    /// </summary>
+    public static float NavPreferredWidth(UixTabItem[] items, UixRect navColumn, UixTheme theme)
+    {
+        float preferred = UixTabs.PreferredVerticalWidth(items, theme);
+        float itemHeight = UixNavigationStyles.TabHeight(UixTabsVariant.Vertical, theme);
+        float gap = UixNavigationStyles.TabGap(UixTabsVariant.Vertical, theme);
+        return UixNavColumnLayout.Fit(navColumn, items.Length, itemHeight, gap, UixScrollView.Gutter).Scrolls
+            ? preferred + UixScrollView.Gutter
+            : preferred;
     }
 
     /// <summary>

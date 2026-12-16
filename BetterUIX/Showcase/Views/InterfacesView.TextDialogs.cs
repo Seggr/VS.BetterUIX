@@ -8,6 +8,7 @@ using BetterUIX.Controls.Vanilla;
 using BetterUIX.Vanilla;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.API.Config;
 using Vintagestory.GameContent;
 
 namespace BetterUIX.Showcase.Views;
@@ -75,7 +76,9 @@ public sealed partial class InterfacesView
         UixTheme theme = context.Theme;
         float control = UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height;
         float inkLine = ink is null ? 0f : (float)UixLabel.LineHeight(UixTextSize.Sm, null, theme);
-        UixTextInputDialogGeometry g = UixTextDialogLayout.TextInput(config.MaxWidth, config.MaxHeight, UixTextArea.EditorInsets(theme), control, inkLine);
+        // Button widths measured at the drawn font like the real dialog (UixTextDialogs.MeasureButton, UixRowFit).
+        UixTextInputDialogGeometry g = UixTextDialogLayout.TextInput(config.MaxWidth, config.MaxHeight, UixTextArea.EditorInsets(theme), control, inkLine,
+            UixTextDialogs.MeasureButton(Lang.Get("Cancel"), theme), UixTextDialogs.MeasureButton(Lang.Get("Save"), theme));
         (double x, double y) = row.Place($"{title} ({config.MaxWidth} x {config.MaxHeight})", g.Width, g.Height);
         Frame(composer, context, x, y, title, g.Width, g.Height);
         IReadOnlyList<string> sizes = UixTextDialogLayout.FontSizes(config.FontSize.ToString());
@@ -110,7 +113,8 @@ public sealed partial class InterfacesView
         UixTheme theme = context.Theme;
         CairoFont font = PreviewBookFont(theme);
         UixBookDialogGeometry g = UixTextDialogLayout.ReadonlyBook(UixTextDialogs.BookLineHeight(font), BookLines, true, true,
-            UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height);
+            UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height, UixTextDialogs.MeasureButton(Lang.Get("Close"), theme),
+            UixTextDialogs.MeasureButton(Lang.Get("Transcribe"), theme));
         (double x, double y) = row.Place("Book (read)", g.Width, g.Height);
         Frame(composer, context, x, y, BookTitle, g.Width, g.Height);
         UixTextDialogs.AddReadonlyBookContent(composer, g, new TextDialogOrigin(x, y, "-preview-bookread"), font, BookPage, true, "1/2",
@@ -123,7 +127,9 @@ public sealed partial class InterfacesView
         UixTheme theme = context.Theme;
         CairoFont font = PreviewBookFont(theme);
         UixBookDialogGeometry g = UixTextDialogLayout.EditableBook(UixTextDialogs.BookLineHeight(font), BookLines, UixTextArea.EditorInsets(theme),
-            UixFormMetrics.Input(UixInputSize.Md, theme).Height, UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height);
+            UixFormMetrics.Input(UixInputSize.Md, theme).Height, UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height,
+            UixTextDialogs.MeasureButton(Lang.Get("Cancel"), theme), UixTextDialogs.MeasureButton(Lang.Get("editablebook-sign"), theme),
+            UixTextDialogs.MeasureButton(Lang.Get("editablebook-save"), theme));
         (double x, double y) = row.Place("Book (write)", g.Width, g.Height);
         Frame(composer, context, x, y, L("Edit book", "Edit book"), g.Width, g.Height);
         (_, UixTextArea area) = UixTextDialogs.AddEditableBookContent(composer, context.Capi, g, new TextDialogOrigin(x, y, "-preview-bookedit"), font,
@@ -146,7 +152,8 @@ public sealed partial class InterfacesView
     {
         UixTheme theme = context.Theme;
         UixJournalListGeometry l = UixTextDialogLayout.JournalList();
-        UixJournalReaderGeometry r = UixTextDialogLayout.JournalReader(UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height, l.Width);
+        UixJournalReaderGeometry r = UixTextDialogLayout.JournalReader(UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height, l.Width,
+            UixTextDialogs.MeasureButton(Lang.Get("Previous Page"), theme), UixTextDialogs.MeasureButton(Lang.Get("Next Page"), theme));
         float gap = UixTextDialogLayout.JournalWindowGap;
         (double x, double y) = row.Place("Journal (entry list + reading window)", l.Width + gap + r.Width, Math.Max(l.Height, r.Height));
         Frame(composer, context, x, y, L("Journal Inventory", "Journal Inventory"), l.Width, l.Height);

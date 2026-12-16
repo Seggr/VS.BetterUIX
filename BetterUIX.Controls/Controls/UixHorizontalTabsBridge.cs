@@ -43,6 +43,37 @@ public static class UixTabSelectionSync
 }
 
 /// <summary>
+/// Maps a tab strip that shows one extra tab (BetterUIX's own, e.g. the Combat Overhaul Vanity view) to the dialog's tab list: strip index
+/// <see cref="ExtraStripIndex"/> is the extra tab and stands for vanilla tab <see cref="HostVanillaIndex"/> (the tab whose content it
+/// switches, e.g. the Character tab); the strip's other indices are the vanilla tabs in order, shifted by one after the extra tab.
+/// <see cref="ExtraStripIndex"/> below 0 = no extra tab (identity). Pure.
+/// </summary>
+public readonly record struct UixTabIndexMap(int ExtraStripIndex, int HostVanillaIndex)
+{
+    /// <summary>No extra tab: strip index = vanilla index.</summary>
+    public static UixTabIndexMap Identity { get; } = new(-1, -1);
+
+    /// <summary>Whether the strip has the extra tab.</summary>
+    public bool HasExtra => ExtraStripIndex >= 0;
+
+    /// <summary>The strip's tab count for <paramref name="vanillaCount"/> vanilla tabs.</summary>
+    public int StripCount(int vanillaCount) => Math.Max(0, vanillaCount) + (HasExtra ? 1 : 0);
+
+    /// <summary>The vanilla tab index for strip index <paramref name="strip"/> (the extra tab: its host; negative stays negative).</summary>
+    public int ToVanilla(int strip)
+    {
+        if (!HasExtra || strip < ExtraStripIndex)
+        {
+            return strip;
+        }
+        return strip == ExtraStripIndex ? HostVanillaIndex : strip - 1;
+    }
+
+    /// <summary>The strip index of vanilla tab <paramref name="vanilla"/> (never the extra tab; negative stays negative).</summary>
+    public int ToStrip(int vanilla) => !HasExtra || vanilla < ExtraStripIndex ? vanilla : vanilla + 1;
+}
+
+/// <summary>
 /// The vanilla API face of a <see cref="UixTabs"/> strip: a <see cref="GuiElementHorizontalTabs"/> registered under the vanilla key
 /// (e.g. <c>"tabs"</c>) so <c>composer.GetHorizontalTabs(key)</c> (a hard cast) works for mods, while the <see cref="UixTabs"/> strip
 /// (its own key) keeps drawing and handling the tabs with the BetterUIX look (<c>tabs.item</c> / <c>tabs.indicator</c>, release
@@ -68,10 +99,26 @@ public class UixHorizontalTabsBridge : GuiElementHorizontalTabs
     /// <param name="onTabClicked">Receives the tab's <c>DataInt</c> on <c>SetValue(i, true)</c> (vanilla's handler contract).</param>
     /// <param name="strip">The strip that draws the tabs.</param>
     public UixHorizontalTabsBridge(ICoreClientAPI capi, GuiTab[] tabs, ElementBounds bounds, Action<int> onTabClicked, UixTabs strip)
+        : this(capi, tabs, bounds, onTabClicked, strip, UixTabIndexMap.Identity)
+    {
+    }
+
+    /// <param name="capi">The client API.</param>
+    /// <param name="tabs">The vanilla tabs, in order.</param>
+    /// <param name="bounds">The strip's area (its own bounds instance; the bridge is never hit-tested).</param>
+    /// <param name="onTabClicked">Receives the tab's <c>DataInt</c> on <c>SetValue(i, true)</c> (vanilla's handler contract).</param>
+    /// <param name="strip">The strip that draws the tabs.</param>
+    /// <param name="map">
+    /// How the strip's items map to <paramref name="tabs"/> when the strip shows one extra BetterUIX tab (<see cref="UixTabIndexMap"/>): mods
+    /// only ever see vanilla indices in <c>activeElement</c> (the extra tab reads as its host tab), and a vanilla index is shown on its strip item.
+    /// </param>
+    public UixHorizontalTabsBridge(ICoreClientAPI capi, GuiTab[] tabs, ElementBounds bounds, Action<int> onTabClicked, UixTabs strip,
+        UixTabIndexMap map)
         : base(capi, tabs, CairoFont.WhiteSmallText(), CairoFont.WhiteSmallText(), bounds, onTabClicked)
     {
         Strip = strip ?? throw new ArgumentNullException(nameof(strip));
-        activeElement = strip.SelectedIndex;
+        Map = map;
+        activeElement = map.ToVanilla(strip.SelectedIndex);
         synced = activeElement;
         // The widths are never measured (no compose). Give each tab 1 unit so the public, non-virtual WithAlarmTabs (which bakes one
         // overlay surface per tab at its width) never builds a zero-width surface; SetValue's scroll still clamps to 0.
@@ -86,6 +133,9 @@ public class UixHorizontalTabsBridge : GuiElementHorizontalTabs
 
     /// <summary>The strip that draws the tabs.</summary>
     public UixTabs Strip { get; }
+
+    /// <summary>How the strip's items map to the vanilla tabs (identity unless the strip shows an extra BetterUIX tab).</summary>
+    public UixTabIndexMap Map { get; }
 
     public override bool Focusable => false;
 
@@ -103,18 +153,22 @@ public class UixHorizontalTabsBridge : GuiElementHorizontalTabs
     /// </summary>
     public void Sync()
     {
-        UixTabSyncStep step = UixTabSelectionSync.Reconcile(activeElement, Strip.SelectedIndex, synced);
+        // Both sides in vanilla indices: the extra tab of a mapped strip reads as its host tab.
+        int shown = Map.ToVanilla(Strip.SelectedIndex);
+        UixTabSyncStep step = UixTabSelectionSync.Reconcile(activeElement, shown, synced);
         if (step.PushToStrip)
         {
             int index = step.ActiveElement;
-            if (index >= 0 && index < Strip.Items.Count)
+            int stripIndex = Map.ToStrip(index);
+            if (index >= 0 && stripIndex < Strip.Items.Count)
             {
-                Strip.Select(index, notify: false);
+                Strip.Select(stripIndex, notify: false);
             }
-            if (Strip.SelectedIndex != index)
+            shown = Map.ToVanilla(Strip.SelectedIndex);
+            if (shown != index)
             {
                 // Out of range or refused (disabled): keep the strip, pull the vanilla side back.
-                step = new UixTabSyncStep(Strip.SelectedIndex, false, Strip.SelectedIndex);
+                step = new UixTabSyncStep(shown, false, shown);
             }
         }
         activeElement = step.ActiveElement;

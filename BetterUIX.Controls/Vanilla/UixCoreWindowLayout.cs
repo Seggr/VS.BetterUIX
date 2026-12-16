@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Rendering;
 using Vintagestory.API.Client;
 
@@ -246,7 +247,15 @@ public sealed record UixCharacterDialogGeometry(
     UixRect ArmorLegs,
     UixRect LeftSlots,
     UixRect Inset,
-    UixRect RightSlots);
+    UixRect RightSlots)
+{
+    /// <summary>
+    /// The horizontal span the environment card under the content follows (<see cref="UixCharacterEnvironmentLayout.Compute"/>): a hosted
+    /// Character tab's frame (its outer inset, <see cref="UixHostedTabLayout.Frame"/>; <see cref="UixCharacterDialogLayout.WithColumn"/>), so
+    /// the card's left and right edges line up with it. Empty (the default) = <see cref="Content"/>.
+    /// </summary>
+    public UixRect Column { get; init; }
+}
 
 /// <summary>
 /// Pure layout and tab mapping of the BetterUIX character window: a compact tab strip (<see cref="TabHeight"/> tabs plus the
@@ -315,6 +324,24 @@ public static class UixCharacterDialogLayout
     /// </summary>
     public const float ContentHeight = 348f;
 
+    /// <summary>
+    /// Minimum width of the tab area when a hosted Character tab (another mod's patched <c>ComposeCharacterTab</c>) sizes the window
+    /// (<see cref="ComputeForCharacterTab"/>): vanilla's traits text width, so every tab still fits; below the native Character tab's area, so
+    /// the window can follow a narrower hosted frame and the environment card lines up with it.
+    /// </summary>
+    public const float MinCharacterTabAreaWidth = ModTabContentWidth;
+
+    /// <summary>Minimum height of that tab area: vanilla's content top plus the gear columns (25 + 303).</summary>
+    public const float MinCharacterTabAreaHeight =
+        VanillaTabContentTop + SlotRows * UixSlotGridDialogLayout.Pitch - UixSlotGridDialogLayout.SlotPadding;
+
+    /// <summary>
+    /// How far the scrolling viewport of hosted tabs (<see cref="Viewport"/>) reaches right of the content into the shell padding: the
+    /// padding minus the scroll view's edge inset, so its thumb (<see cref="UixScrollView.ThumbWidth"/>) sits in the padding, not over the
+    /// hosted content (which cannot be laid out narrower).
+    /// </summary>
+    public const float ScrollbarOverhang = UixDialogShellLayout.Padding - UixScrollView.EdgeInset;
+
     /// <summary>Character inventory slot ids of the left gear column (vanilla order).</summary>
     public static int[] LeftSlotIds() => new[] { 0, 1, 2, 11, 3, 4 };
 
@@ -365,13 +392,99 @@ public static class UixCharacterDialogLayout
         float maxWindowWidth = float.PositiveInfinity, float maxWindowHeight = float.PositiveInfinity)
     {
         UixCharacterDialogGeometry min = Compute(tabsHeight, showArmorSlots);
-        float minW = min.ModTabArea.Width;
-        float minH = min.ModTabArea.Height;
-        float maxW = Limit(maxWindowWidth, min.Width - minW, minW);
-        float maxH = Limit(maxWindowHeight, min.Height - minH, minH);
+        return ForArea(min, tabsHeight, showArmorSlots, areaWidth, areaHeight, maxWindowWidth, maxWindowHeight, min.ModTabArea.Width,
+            min.ModTabArea.Height);
+    }
+
+    /// <summary>
+    /// The fixed window geometry when the Character tab is hosted (another mod's patched <c>ComposeCharacterTab</c>): like
+    /// <see cref="ComputeForTabArea"/> for the Character tab's measured area, but with the smaller minimum
+    /// <see cref="MinCharacterTabAreaWidth"/> x <see cref="MinCharacterTabAreaHeight"/> (the window follows the hosted tab, also when it is
+    /// narrower than BetterUIX's own Character tab), then <see cref="WithColumn"/> for <paramref name="frame"/> (the hosted tab's outer
+    /// inset, area-relative; null = none). Every tab of the window uses this size; taller tabs scroll (<see cref="Viewport"/>).
+    /// </summary>
+    public static UixCharacterDialogGeometry ComputeForCharacterTab(float tabsHeight, bool showArmorSlots, float areaWidth, float areaHeight,
+        float maxWindowWidth = float.PositiveInfinity, float maxWindowHeight = float.PositiveInfinity, UixRect? frame = null)
+    {
+        UixCharacterDialogGeometry min = Compute(tabsHeight, showArmorSlots);
+        UixCharacterDialogGeometry g = ForArea(min, tabsHeight, showArmorSlots, areaWidth, areaHeight, maxWindowWidth, maxWindowHeight,
+            MinCharacterTabAreaWidth, MinCharacterTabAreaHeight);
+        return WithColumn(g, frame);
+    }
+
+    /// <summary>
+    /// The window geometry for a native Character tab of its own size (BetterUIX's version of another mod's Character tab,
+    /// <see cref="UixCombatOverhaulTabLayout.Window"/>): the content is exactly <paramref name="contentWidth"/> x <paramref name="contentHeight"/>
+    /// (whole units up; non-finite or negative → 0), everything else as <see cref="Compute"/> (tab strip, mod tab area from the content; the
+    /// vanilla Character block is laid out but unused). The caller keeps the content at least vanilla's mod tab width plus the bleed.
+    /// </summary>
+    public static UixCharacterDialogGeometry ComputeForContent(float tabsHeight, bool showArmorSlots, float contentWidth, float contentHeight)
+        => Build(tabsHeight, showArmorSlots, WholeUp(contentWidth), WholeUp(contentHeight));
+
+    /// <summary>
+    /// <paramref name="g"/> with <see cref="UixCharacterDialogGeometry.Column"/> set to <paramref name="frame"/> (area-relative, e.g. a
+    /// hosted Character tab's outer inset) moved into the window and clipped to the content horizontally (y and height: the content's).
+    /// Null, a non-finite frame or one that leaves nothing inside the content: <paramref name="g"/> unchanged (the card follows the content).
+    /// </summary>
+    public static UixCharacterDialogGeometry WithColumn(UixCharacterDialogGeometry g, UixRect? frame)
+    {
+        ArgumentNullException.ThrowIfNull(g);
+        if (frame is not { } f || !float.IsFinite(f.X) || !float.IsFinite(f.Width) || f.Width <= 0f)
+        {
+            return g;
+        }
+        float left = Math.Max(g.Content.X, g.ModTabArea.X + f.X);
+        float right = Math.Min(g.Content.Right, g.ModTabArea.X + f.Right);
+        return right - left <= 0f ? g : g with { Column = new UixRect(left, g.Content.Y, right - left, g.Content.Height) };
+    }
+
+    /// <summary>
+    /// The clip of a hosted tab's scroll view (dialog-relative): the content, reaching <see cref="VanillaTabBleed"/> above it (vanilla
+    /// tab content may start 3 above y 25, e.g. a frame at y 22; the tab strip ends <see cref="TabsContentGap"/> above the content) and
+    /// <see cref="ScrollbarOverhang"/> right of it into the shell padding (the scroll thumb). Everything a hosted tab draws outside it is
+    /// clipped and gets no pointer.
+    /// </summary>
+    public static UixRect Viewport(UixCharacterDialogGeometry g)
+    {
+        ArgumentNullException.ThrowIfNull(g);
+        UixRect c = g.Content;
+        return new UixRect(c.X, c.Y - VanillaTabBleed, c.Width + ScrollbarOverhang, c.Height + VanillaTabBleed);
+    }
+
+    /// <summary>The mod tab area (<see cref="UixCharacterDialogGeometry.ModTabArea"/>) relative to <see cref="Viewport"/>'s top-left (the scrolled content's origin).</summary>
+    public static UixRect AreaInViewport(UixCharacterDialogGeometry g)
+    {
+        UixRect v = Viewport(g);
+        UixRect a = g.ModTabArea;
+        return new UixRect(a.X - v.X, a.Y - v.Y, a.Width, a.Height);
+    }
+
+    /// <summary>
+    /// The scrolled content height of a hosted tab whose measured content reaches <paramref name="extentHeight"/> below the area's top
+    /// (<see cref="UixHostedTabLayout.Extent"/>): from the viewport top to that bottom, at least the viewport's height (no scrolling when it
+    /// fits). Non-finite or negative → the viewport's height.
+    /// </summary>
+    public static float ScrollContentHeight(UixCharacterDialogGeometry g, float extentHeight)
+    {
+        UixRect v = Viewport(g);
+        float bottom = AreaInViewport(g).Y + (float.IsFinite(extentHeight) ? Math.Max(0f, extentHeight) : 0f);
+        return Math.Max(v.Height, bottom);
+    }
+
+    /// <summary>
+    /// The window for a tab area of <paramref name="areaWidth"/> x <paramref name="areaHeight"/> (whole units up), at least
+    /// <paramref name="minW"/> x <paramref name="minH"/>, at most what fits <paramref name="maxWindowWidth"/> x <paramref name="maxWindowHeight"/>;
+    /// <paramref name="min"/> itself when that is exactly its area.
+    /// </summary>
+    private static UixCharacterDialogGeometry ForArea(UixCharacterDialogGeometry min, float tabsHeight, bool showArmorSlots, float areaWidth,
+        float areaHeight, float maxWindowWidth, float maxWindowHeight, float minW, float minH)
+    {
+        // Window chrome around the area (shell padding, bleed, tab strip and the y 25 overlap): the same for every area size.
+        float maxW = Limit(maxWindowWidth, min.Width - min.ModTabArea.Width, minW);
+        float maxH = Limit(maxWindowHeight, min.Height - min.ModTabArea.Height, minH);
         float w = Math.Clamp(WholeUp(areaWidth), minW, maxW);
         float h = Math.Clamp(WholeUp(areaHeight), minH, maxH);
-        if (w == minW && h == minH)
+        if (w == min.ModTabArea.Width && h == min.ModTabArea.Height)
         {
             return min;
         }

@@ -162,8 +162,8 @@ internal static class UixHandbookDialog
     public static void ComposeOverview(GuiDialogHandbook dialog, ICoreClientAPI capi, Action<Exception> log, HandbookItemFilter? filter)
     {
         UixTheme theme = UixMachineDialogs.Theme();
-        UixHandbookGeometry g = Geometry(dialog, theme);
         GuiTab[] tabs = GenTabs(dialog, out int curTab);
+        UixHandbookGeometry g = Geometry(dialog, theme, tabs, ShowsPause(capi));
         TabsField!.SetValue(dialog, tabs);
         var shown = (List<IFlatListItem>)(ShownPagesField!.GetValue(dialog) ?? throw new InvalidOperationException("The handbook has no page list."));
         string searchText = SearchTextField!.GetValue(dialog) as string ?? "";
@@ -318,12 +318,12 @@ internal static class UixHandbookDialog
     public static void ComposeDetail(GuiDialogHandbook dialog, ICoreClientAPI capi, Action<Exception> log)
     {
         UixTheme theme = UixMachineDialogs.Theme();
-        UixHandbookGeometry g = Geometry(dialog, theme);
         var history = (Stack<BrowseHistoryElement>)(HistoryField!.GetValue(dialog) ?? throw new InvalidOperationException("The handbook has no history."));
         BrowseHistoryElement entry = history.Peek();
         var composePage = (OnComposePageDelegate)(ComposePageField!.GetValue(dialog)
             ?? throw new InvalidOperationException("The handbook has no compose-page handler."));
         GuiTab[] tabs = GenTabs(dialog, out int curTab);
+        UixHandbookGeometry g = Geometry(dialog, theme, tabs, ShowsPause(capi));
 
         capi.World.FrameProfiler.Mark("handbook-opendetailpage-1");
         (DetailField!.GetValue(dialog) as GuiComposer)?.Dispose();
@@ -383,14 +383,39 @@ internal static class UixHandbookDialog
     private static ElementBounds Placement()
         => ElementStdBounds.AutosizedMainDialog.WithAlignment(EnumDialogArea.None).WithAlignment(EnumDialogArea.CenterFixed).WithFixedPosition(0.0, 70.0);
 
-    private static UixHandbookGeometry Geometry(GuiDialogHandbook dialog, UixTheme theme)
+    private static UixHandbookGeometry Geometry(GuiDialogHandbook dialog, UixTheme theme, IReadOnlyList<GuiTab> tabs, bool showPause)
     {
         double listHeight = ListHeightField!.GetValue(dialog) is double h ? h : UixHandbookLayout.DefaultListHeight;
-        // The button design widths are minimums: grown to the labels measured at the drawn font (UI font weight included, UixRowFit).
-        return UixHandbookLayout.Compute(ControlHeight(theme), (float)listHeight, UixTextDialogs.MeasureButton(Lang.Get("general-back"), theme),
-            UixTextDialogs.MeasureButton(Lang.Get("Close Handbook"), theme), UixTextDialogs.MeasureButton(Lang.Get("handbook-overview"), theme),
-            UixTextDialogs.MeasureButton(Lang.Get("general-close"), theme));
+        return Geometry(theme, (float)listHeight, tabs, showPause);
     }
+
+    /// <summary>
+    /// The handbook geometry for a list height, nav tabs and Pause switch visibility (shared with the showcase). Main thread (Cairo).
+    /// </summary>
+    internal static UixHandbookGeometry Geometry(UixTheme theme, float listHeight, IReadOnlyList<GuiTab> tabs, bool showPause)
+    {
+        // The button and nav column design widths are minimums: grown to the labels measured at the drawn font (UI font weight
+        // included, UixRowFit); a weight or theme change recomposes the open handbook (Recompose), which measures again.
+        return UixHandbookLayout.Compute(ControlHeight(theme), listHeight, UixTextDialogs.MeasureButton(Lang.Get("general-back"), theme),
+            UixTextDialogs.MeasureButton(Lang.Get("Close Handbook"), theme), UixTextDialogs.MeasureButton(Lang.Get("handbook-overview"), theme),
+            UixTextDialogs.MeasureButton(Lang.Get("general-close"), theme), NavPreferredWidth(tabs, showPause, theme));
+    }
+
+    /// <summary>
+    /// The width the nav column needs (<see cref="UixHandbookLayout.NavWidthFor"/>): the category list with every name in full
+    /// (<see cref="UixTabs.PreferredVerticalWidth"/>) and, when shown, the Pause game switch under it with its label. Main thread (Cairo).
+    /// </summary>
+    internal static float NavPreferredWidth(IReadOnlyList<GuiTab> tabs, bool showPause, UixTheme theme)
+    {
+        float nav = tabs.Count == 0 ? 0f : UixTabs.PreferredVerticalWidth(TabItems(tabs), theme);
+        float pause = showPause
+            ? (float)UixToggle.Measure(UixFormMetrics.SwitchWidth, UixFormMetrics.SwitchHeight, Lang.Get("Pause game"), null, theme).Width
+            : 0f;
+        return Math.Max(nav, pause);
+    }
+
+    /// <summary>Whether the Pause game switch shows (single player, not opened to LAN; vanilla).</summary>
+    private static bool ShowsPause(ICoreClientAPI capi) => capi.IsSinglePlayer && !capi.OpenedToLan;
 
     public static float ControlHeight(UixTheme theme) => UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height;
 
@@ -422,7 +447,7 @@ internal static class UixHandbookDialog
                 nav.SelectedIndex = index;
             }
         };
-        bool showPause = capi.IsSinglePlayer && !capi.OpenedToLan;
+        bool showPause = ShowsPause(capi);
         ActionConsumable back = Bind<ActionConsumable>(dialog, BackMethod!);
         return new HandbookFrameContent(TabItems(tabs), curTab, onTab, showPause, !capi.Settings.Bool["noHandbookPause"],
             Bind<Action<bool>>(dialog, TogglePauseMethod!), back);

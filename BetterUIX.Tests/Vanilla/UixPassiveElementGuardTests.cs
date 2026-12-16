@@ -41,6 +41,7 @@ public sealed class UixPassiveElementGuardTests : IDisposable
         "BetterUIX.Showcase.Views.ShowcaseNutritionStrip",
         "BetterUIX.Vanilla.UixSettingsWindow+SettingsTicker",
         "BetterUIX.Vanilla.ComposerStaticLayer",
+        "BetterUIX.Vanilla.HostedInputGuard",
     };
 
     /// <summary>
@@ -96,15 +97,88 @@ public sealed class UixPassiveElementGuardTests : IDisposable
     [MemberData(nameof(PassiveTypes))]
     public void KnownDecorativeElement_PressInside_IsNotHandled(string fullName)
     {
-        var element = (GuiElement)RuntimeHelpers.GetUninitializedObject(ModType(fullName));
-        element.Bounds = Calculated(0, 0, 10, 10);
-
-        foreach ((int x, int y) in new[] { (0, 0), (5, 5), (10, 10) })
+        GuiElement[] elements = fullName == HostedInputGuardName
+            ? HostedInputGuardPair(Calculated(0, 0, 10, 10)) // keeps state (its pair's shared position): built, not uninitialised
+            : new[] { (GuiElement)RuntimeHelpers.GetUninitializedObject(ModType(fullName)) };
+        ICoreClientAPI api = fullName == HostedInputGuardName ? InputApi : capi;
+        foreach (GuiElement element in elements)
         {
-            var press = new MouseEvent(x, y);
-            element.OnMouseDown(capi, press);
-            Assert.False(press.Handled, $"{fullName}: press at ({x}, {y}) was marked handled.");
+            element.Bounds = Calculated(0, 0, 10, 10);
+            foreach ((int x, int y) in new[] { (0, 0), (5, 5), (10, 10) })
+            {
+                var press = new MouseEvent(x, y);
+                element.OnMouseDown(api, press);
+                Assert.False(press.Handled, $"{fullName}: press at ({x}, {y}) was marked handled.");
+            }
         }
+    }
+
+    // ---------- HostedInputGuard (the character window's scroll viewport pointer guard) ----------
+
+    private const string HostedInputGuardName = "BetterUIX.Vanilla.HostedInputGuard";
+
+    /// <summary>A fake client API whose <c>Input</c> is a fake too (MouseButton null = no button held), as the guard reads it.</summary>
+    private static ICoreClientAPI InputApi => InputClientApi.Create();
+
+    /// <summary>The mod's HostedInputGuard.Pair(capi, viewport): [Begin, End].</summary>
+    private static GuiElement[] HostedInputGuardPair(ElementBounds viewport)
+    {
+        object pair = CrashReproHost.Static(ModType(HostedInputGuardName), "Pair", InputApi, viewport)!;
+        var tuple = (System.Runtime.CompilerServices.ITuple)pair;
+        return new[] { (GuiElement)tuple[0]!, (GuiElement)tuple[1]! };
+    }
+
+    [GameInstalledFact]
+    public void HostedInputGuard_PressOutsideTheViewport_HiddenFromTheContent_EndRestoresIt_NeverHandled()
+    {
+        GuiElement[] pair = HostedInputGuardPair(Calculated(0, 0, 100, 100));
+        int offscreen = (int)CrashReproHost.Static(ModType(HostedInputGuardName), "Offscreen")!;
+        Assert.Equal(-1_000_000, offscreen);
+
+        var press = new MouseEvent(150, 40);
+        pair[0].OnMouseDown(InputApi, press);
+        Assert.Equal(offscreen, press.X);
+        Assert.Equal(offscreen, press.Y);
+        Assert.False(press.Handled);
+        pair[1].OnMouseDown(InputApi, press); // the end element puts the real position back for the window's own elements
+        Assert.Equal(150, press.X);
+        Assert.Equal(40, press.Y);
+        Assert.False(press.Handled);
+    }
+
+    [GameInstalledFact]
+    public void HostedInputGuard_PressInsideTheViewport_PassesUnchanged()
+    {
+        GuiElement[] pair = HostedInputGuardPair(Calculated(0, 0, 100, 100));
+        var press = new MouseEvent(50, 40);
+        pair[0].OnMouseDown(InputApi, press);
+        Assert.Equal(50, press.X);
+        Assert.Equal(40, press.Y);
+        pair[1].OnMouseDown(InputApi, press);
+        Assert.Equal(50, press.X);
+        Assert.False(press.Handled);
+    }
+
+    [GameInstalledFact]
+    public void HostedInputGuard_HoverOutside_Hidden_NextEventRestoresAHiddenOneLeftBehind()
+    {
+        GuiElement[] pair = HostedInputGuardPair(Calculated(0, 0, 100, 100));
+        int offscreen = (int)CrashReproHost.Static(ModType(HostedInputGuardName), "Offscreen")!;
+
+        var move = new MouseEvent(150, 40);
+        pair[0].OnMouseMove(InputApi, move); // no button held: hidden
+        Assert.Equal(offscreen, move.X);
+        // A hosted element handled it, so the end element never ran: the next event restores the first one.
+        var next = new MouseEvent(20, 20);
+        pair[0].OnMouseMove(InputApi, next);
+        Assert.Equal(150, move.X);
+        Assert.Equal(40, move.Y);
+        Assert.Equal(20, next.X);
+        // ... and so does the next frame.
+        pair[0].OnMouseMove(InputApi, move);
+        Assert.Equal(offscreen, move.X);
+        pair[0].RenderInteractiveElements(0.016f);
+        Assert.Equal(150, move.X);
     }
 
     [Fact]
@@ -255,5 +329,33 @@ public sealed class UixPassiveElementGuardTests : IDisposable
         var text = (GuiElementDynamicText)RuntimeHelpers.GetUninitializedObject(ModType("BetterUIX.Vanilla.MainMenu.LoadingScreens.LoadingText"));
         text.Bounds = Calculated(0, 0, 100, 100);
         return text;
+    }
+}
+
+/// <summary>A do-nothing <see cref="ICoreClientAPI"/> like <see cref="FakeClientApi"/>, except that <c>Input</c> is a do-nothing <see cref="IInputAPI"/>.</summary>
+public class InputClientApi : System.Reflection.DispatchProxy
+{
+    private static readonly IInputAPI Input = Create<IInputAPI, FakeInputApi>();
+
+    public static ICoreClientAPI Create() => Create<ICoreClientAPI, InputClientApi>();
+
+    protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+    {
+        Type? type = targetMethod?.ReturnType;
+        if (type == typeof(IInputAPI))
+        {
+            return Input;
+        }
+        return type is null || type == typeof(void) || !type.IsValueType ? null : Activator.CreateInstance(type);
+    }
+
+    /// <summary>Every member null / default (MouseButton null: no button held).</summary>
+    public class FakeInputApi : System.Reflection.DispatchProxy
+    {
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            Type? type = targetMethod?.ReturnType;
+            return type is null || type == typeof(void) || !type.IsValueType ? null : Activator.CreateInstance(type);
+        }
     }
 }

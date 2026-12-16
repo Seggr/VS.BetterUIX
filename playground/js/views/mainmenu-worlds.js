@@ -737,6 +737,7 @@ export function worldsWelcomeScreen(theme, { w, h, scale, sidebarW, barH }) {
     if (!host) return;
     initWidgets(host);
     afterRender('mm');
+    document.fonts?.ready.then(() => relayout(host));
   }, 0);
   return `<div class="uix-wd-ctx__win" data-wd-host="mm" style="left:${win.x * s}px;top:${win.y * s}px;transform:scale(${s})">${windowHtml(lastTheme ?? theme, st, win.w, win.h)}</div>`;
 }
@@ -761,6 +762,22 @@ function rerender(id, focus) {
     el.focus({ preventScroll: true });
     if (el.setSelectionRange && typeof el.value === 'string') el.setSelectionRange(el.value.length, el.value.length);
   }
+}
+
+/**
+ * Lays a window out again in place once the theme's web fonts are loaded: the toolbar and footer button widths are measured at those
+ * fonts (a first render before they load measures the fallback font). No focus moves (unlike rerender, nothing was interacted with): a
+ * window the user already focused into keeps its layout until its next re-render, which measures again.
+ */
+function relayout(host) {
+  const id = host.dataset.wdHost;
+  const st = instances.get(id);
+  const size = sizes.get(id);
+  if (!host.isConnected || !st || !size || !lastTheme || host.contains(document.activeElement)) return;
+  hideTip(id, true);
+  host.innerHTML = windowHtml(lastTheme, st, size.w, size.h);
+  initWidgets(host);
+  afterRender(id);
 }
 
 /** After a render: keep the selection in view, pin the gallery tooltip, start the public list's (mock) load. */
@@ -1205,6 +1222,9 @@ export function wireWorlds(root, report) {
   }, true);
 
   instances.forEach((_, id) => afterRender(id));
+  document.fonts?.ready.then(() => {
+    if (root.isConnected) root.querySelectorAll('[data-wd-host]').forEach(relayout);
+  });
   applyOrnateCapShift(ctxRoot);
   loadOrnatePalettes().then(() => { if (root.isConnected) applyOrnateCapShift(ctxRoot); }).catch(() => {});
   fit();

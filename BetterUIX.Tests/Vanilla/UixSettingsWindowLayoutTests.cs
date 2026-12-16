@@ -82,6 +82,84 @@ public class UixSettingsWindowLayoutTests
         NearRect(new UixRect(208f, 32f, 662f, 558f), g.Content);
     }
 
+    // ---------- NavWidthFor / measured left column (TODO-0428) ----------
+
+    [Fact]
+    public void NavConstants()
+    {
+        Assert.Equal(248f, UixSettingsWindowLayout.NavMaxWidth);
+        Assert.Equal(0.3f, UixSettingsWindowLayout.NavMaxRatio);
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(-10f)]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    [InlineData(float.NegativeInfinity)]
+    public void NavWidthFor_NotMeasured_DesignWidth(float preferred)
+    {
+        Near(184f, UixSettingsWindowLayout.NavWidthFor(880f, preferred));
+    }
+
+    [Theory]
+    [InlineData(880f, 100f, 184f)]    // below the design width: the design width is a minimum
+    [InlineData(880f, 184f, 184f)]
+    [InlineData(880f, 200.2f, 201f)]  // rounded up
+    [InlineData(880f, 248f, 248f)]
+    [InlineData(880f, 400f, 248f)]    // NavMaxWidth (0.3 x 880 = 264 would allow more)
+    [InlineData(640f, 400f, 192f)]    // 0.3 x 640 = 192 < NavMaxWidth
+    [InlineData(640f, 190.5f, 191f)]
+    [InlineData(500f, 400f, 184f)]    // 0.3 x 500 = 150: never below the design width
+    [InlineData(float.NaN, 400f, 184f)] // a non-finite window: no room to grow
+    [InlineData(float.PositiveInfinity, 400f, 184f)]
+    [InlineData(-880f, 400f, 184f)]
+    public void NavWidthFor_ClampedToDesignAndMaxima(float window, float preferred, float expected)
+    {
+        Near(expected, UixSettingsWindowLayout.NavWidthFor(window, preferred));
+    }
+
+    [Fact]
+    public void NavWidthFor_RatioRoundsHalfUp()
+    {
+        // 0.3 x 645 = 193.5 -> 194.
+        Near(194f, UixSettingsWindowLayout.NavWidthFor(645f, 400f));
+    }
+
+    [Fact]
+    public void ComputeForSize_NavPreferred_WidensSearchNavAndBack_ContentShrinks()
+    {
+        UixSettingsWindowGeometry g = UixSettingsWindowLayout.ComputeForSize(880f, 600f, 230f);
+        NearRect(new UixRect(10f, 32f, 230f, 36f), g.Search);
+        NearRect(new UixRect(10f, 78f, 230f, 466f), g.Nav);
+        NearRect(new UixRect(10f, 554f, 230f, 36f), g.Back);
+        NearRect(new UixRect(254f, 32f, 616f, 558f), g.Content);
+        Near(880f, g.Width);
+        Near(600f, g.Height);
+        Near(g.Content.Right, g.Width - UixDialogShellLayout.Padding);
+    }
+
+    [Fact]
+    public void ComputeForSize_NoPreference_Unchanged()
+    {
+        UixSettingsWindowGeometry plain = UixSettingsWindowLayout.ComputeForSize(880f, 600f);
+        Assert.Equal(plain, UixSettingsWindowLayout.ComputeForSize(880f, 600f, 0f));
+        Assert.Equal(plain, UixSettingsWindowLayout.ComputeForSize(880f, 600f, 150f)); // narrower than the design width
+        Assert.Equal(plain, UixSettingsWindowLayout.ComputeForSize(880f, 600f, float.NaN));
+        Near(184f, plain.Nav.Width);
+        Near(208f, plain.Content.X);
+    }
+
+    [Fact]
+    public void Compute_NavPreferred_UsesTheScreenSizedWindow()
+    {
+        // 1280 x 720 -> 880 x 600; a 400 wide list capped at 248.
+        UixSettingsWindowGeometry g = UixSettingsWindowLayout.Compute(1280f, 720f, 400f);
+        Near(248f, g.Nav.Width);
+        NearRect(new UixRect(272f, 32f, 598f, 558f), g.Content);
+        Assert.Equal(UixSettingsWindowLayout.Compute(1280f, 720f), UixSettingsWindowLayout.Compute(1280f, 720f, 0f));
+    }
+
     [Fact]
     public void Compute_MinimumSize()
     {

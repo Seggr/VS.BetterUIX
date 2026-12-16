@@ -60,8 +60,11 @@ public static class UixHandbookLayout
     private const float Top = UixDialogShellLayout.ContentTop;
     private const float Inset = UixDialogShellLayout.InsetPadding;
 
-    /// <summary>Width of the category nav column.</summary>
+    /// <summary>Width of the category nav column: the design width, the minimum of a measured column (<see cref="NavWidthFor"/>).</summary>
     public const float NavWidth = 180f;
+
+    /// <summary>A measured nav column never gets wider than this (the window grows with it; a longer category is ellipsized).</summary>
+    public const float NavMaxWidth = 248f;
 
     /// <summary>Gap between the nav column and the main area.</summary>
     public const float NavGap = 12f;
@@ -118,13 +121,16 @@ public static class UixHandbookLayout
     /// Both pages' geometry for a control (button / input) height and the dialog's <c>listHeight</c>. The <c>*Required</c> widths are the
     /// buttons measured at the drawn font (0 = not measured): the design widths above are minimums, grown to them and fitted into the
     /// main column (<see cref="UixRowFit.Row"/>, at least <see cref="UixGapRoles.ButtonRow"/> apart; Overview stays centred while it can).
+    /// <paramref name="navPreferred"/> is the width the measured category list needs (0 = not measured): the nav column (and the Pause
+    /// switch under it) is <see cref="NavWidthFor"/> wide and the window grows with it; the list and page keep vanilla's 500.
     /// </summary>
     public static UixHandbookGeometry Compute(float controlHeight, float listHeight, float backRequired = 0f, float closeHandbookRequired = 0f,
-        float overviewRequired = 0f, float closeRequired = 0f)
+        float overviewRequired = 0f, float closeRequired = 0f, float navPreferred = 0f)
     {
         float ch = Size(controlHeight);
         float lh = Math.Min(Size(listHeight), MaxListHeight);
-        float mainX = P + NavWidth + NavGap;
+        float navW = NavWidthFor(navPreferred);
+        float mainX = P + navW + NavGap;
         float wellW = ListWidth + 2f * Inset;
         float mainW = wellW + ScrollbarGap + ScrollbarWidth;
         float wellH = lh + 2f * Inset;
@@ -144,8 +150,8 @@ public static class UixHandbookLayout
         return new UixHandbookGeometry(
             Width: mainRight + P,
             Height: by + ch + P,
-            Nav: new UixRect(P, Top, NavWidth, mainH),
-            Pause: new UixRect(P, by, NavWidth, ch),
+            Nav: new UixRect(P, Top, navW, mainH),
+            Pause: new UixRect(P, by, navW, ch),
             Search: new UixRect(mainX, Top, SearchWidth, ch),
             ResultCount: new UixRect(countX, Top, Math.Max(0f, mainRight - countX), ch),
             ListWell: new UixRect(mainX, wellY, wellW, wellH),
@@ -160,6 +166,14 @@ public static class UixHandbookLayout
             Close: pageRow[2],
             CategoryFilter: new UixRect(categoryX, Top, CategoryWidth, ch));
     }
+
+    /// <summary>
+    /// The nav column width for a category list that needs <paramref name="preferred"/> to show every name in full (the measured list,
+    /// <c>UixTabs.PreferredVerticalWidth</c>; rounded up): at least <see cref="NavWidth"/>, at most <see cref="NavMaxWidth"/>. Non-finite or
+    /// &lt;= 0 = not measured: <see cref="NavWidth"/>.
+    /// </summary>
+    public static float NavWidthFor(float preferred)
+        => float.IsFinite(preferred) && preferred > 0f ? Math.Clamp(MathF.Ceiling(preferred), NavWidth, NavMaxWidth) : NavWidth;
 
     /// <summary>
     /// The nav tab height: the theme's (<paramref name="themeTabHeight"/>) unless <paramref name="count"/> tabs with

@@ -276,3 +276,19 @@ export function rowPlace(preferred, required, leftCount, rightCount, x, y, width
   const h = rowFin(height);
   return w.map((wi, i) => ({ x: xs[i], y, w: wi, h }));
 }
+
+/**
+ * UixTabs.PreferredVerticalWidth / UixNavItemLayout.ListWidthFor: the width (unscaled) a vertical nav list needs so no label is
+ * truncated. labelWidths = the labels measured at the tab label font (Base, button weight); spacingBase = the theme's spacing step
+ * (padding space-3 both sides, content gap space-2); withIcons = the list has an icon column (NAVIGATION_METRICS.iconSize + gap);
+ * badgeSlot = the widest count badge (0 = none; + gap); rail = the right padding (space-2) + the 1 px hairline. Rounded up.
+ */
+export function navListPreferredWidth(labelWidths, spacingBase, { withIcons = true, badgeSlot = 0, rail = true } = {}) {
+  const base = rowFin(spacingBase);
+  const pad = 3 * base;
+  const gap = 2 * base;
+  const widest = Math.max(0, ...labelWidths.map(rowFin));
+  const badge = rowFin(badgeSlot);
+  const item = 2 * pad + widest + (withIcons ? NAVIGATION_METRICS.iconSize + gap : 0) + (badge > 0 ? badge + gap : 0);
+  return Math.ceil(item + (rail ? 2 * base + 1 : 0));
+}
