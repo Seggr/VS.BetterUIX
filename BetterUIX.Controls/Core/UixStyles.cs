@@ -67,7 +67,7 @@ public sealed class UixVariant
 /// strip, <see cref="UixStatusBarStyles"/>),
 /// <c>badge.{variant}</c>, <c>alert.{tone}</c>, <c>callout.{tone}</c>, <c>chip</c>, <c>chip.selected</c>, <c>panel</c>,
 /// <c>button.ornate.{palette}</c> (one per <see cref="UixOrnatePalette.All"/>; fixed colours, the theme is ignored),
-/// <c>input.stepper</c> (number editor step halves), <c>slot.tinted</c> (bag-colour tint layer of slots, <see cref="UixSlotStyles.TintedClass"/>), <c>slot.tag</c>, <c>currency</c>, <c>auction.cell</c>, <c>auction.cell.selected</c>,
+/// <c>input.stepper</c> (number editor step halves), <c>slot</c>, <c>slot.selected</c> (slot frames, <see cref="UixSlotStyles.ClassName"/>), <c>slot.tinted</c> (bag-colour tint layer of slots, <see cref="UixSlotStyles.TintedClass"/>), <c>slot.tag</c>, <c>currency</c>, <c>auction.cell</c>, <c>auction.cell.selected</c>,
 /// <c>auction.cell.icon</c> (trade looks, <see cref="UixTradeStyles"/>), <c>chat.tab</c>, <c>chat.tab.active</c>, <c>chat.unread</c>,
 /// <c>chat.input</c>, <c>chat.input.group</c> (chat looks, <see cref="UixChatStyles"/>), <c>hint.info</c>, <c>hotkey.well</c>, <c>status.ok</c>,
 /// <c>status.error</c> (tool dialog looks, <see cref="UixToolDialogStyles"/>), <c>toggle</c>, <c>toggle.on</c>, <c>dropdown</c>, <c>dropdown.menu</c>,
@@ -309,6 +309,7 @@ public static class UixStyleRegistry
         // Item interaction states of composite controls (audit ST-01, wave 5): defaults are the former hover washes plus a pressed state.
         Register(UixNavigationStyles.TabItemClass, UixNavigationStyles.TabItem);
         Register(UixNavigationStyles.SegmentClass, UixNavigationStyles.Segment);
+        Register(UixNavigationStyles.TabScrollArrowClass, UixNavigationStyles.TabScrollArrow);
         Register(UixNavigationStyles.AccordionHeaderClass, UixNavigationStyles.AccordionHeader);
         Register(UixDataStyles.ListRowClass, UixDataStyles.ListRow);
         Register(UixDataStyles.TableRowClass, UixDataStyles.TableRow);
@@ -317,6 +318,8 @@ public static class UixStyleRegistry
         Register(UixDataStyles.PickerCellClass, UixDataStyles.PickerCell);
         Register(UixModalStyles.ScrimClass, UixModalStyles.Scrim);
         Register(UixNumberEditor.StepperClass, UixNumberEditor.StepperStyles);
+        Register(UixSlotStyles.ClassName, UixSlotStyles.Slot);
+        Register(UixSlotStyles.SelectedClass, UixSlotStyles.SlotSelected);
         Register(UixSlotStyles.TintedClass, UixSlotStyles.Tinted);
         Register(UixTradeStyles.SlotTagClass, UixTradeStyles.SlotTag);
         Register(UixTradeStyles.CurrencyClass, UixTradeStyles.Currency);
@@ -381,5 +384,7 @@ public static class UixStyleRegistry
         UixHudToolModeStyles.RegisterBuiltIns();
         UixTitleCardStyles.RegisterBuiltIns();
         UixCinematicStyles.RegisterBuiltIns();
+        UixSlotHintStyles.RegisterBuiltIns();
+        UixRecipePreviewStyles.RegisterBuiltIns();
     }
 }

@@ -1590,6 +1590,73 @@
   box-shadow: var(--uix-elevation-1);
 }
 
+/* Horizontal tab strip overflow (UixTabs + UixTabOverflow, TAB_OVERFLOW): tabs wider than the strip scroll in the viewport between a
+ * left and a right arrow (class tabs.scroll: the nav.scroll look). No arrows while everything fits (.is-overflowing set by the widget).
+ * The underline's base line spans the whole strip, under the arrows too. */
+.uix-tabs--overflow .uix-tabs__strip {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  box-shadow: inset 0 -1px 0 var(--uix-color-border);
+}
+
+.uix-tabs--overflow .uix-tabs__viewport {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.uix-tabs--overflow .uix-tabs__list {
+  width: max-content;
+  border-bottom: 0;
+  padding-bottom: 1px;
+}
+
+.uix-tabs--overflow .uix-tabs__indicator {
+  bottom: 0;
+}
+
+.uix-tabs--overflow:not(.is-overflowing) .uix-tabs__scroll {
+  display: none;
+}
+
+.uix-tabs__scroll {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: calc(var(--uix-space-base) * 10);
+  padding: 0;
+  border: 0;
+  border-radius: var(--uix-radius-md);
+  background: transparent;
+  color: var(--uix-color-text-muted);
+  cursor: pointer;
+  transition: background var(--uix-motion-normal) var(--uix-ease-standard), color var(--uix-motion-normal) var(--uix-ease-standard);
+}
+
+.uix-tabs__scroll svg {
+  width: 16px;
+  height: 16px;
+}
+
+.uix-tabs__scroll:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--uix-color-surface-raised) 50%, transparent);
+  color: var(--uix-color-text);
+}
+
+.uix-tabs__scroll:active:not(:disabled) {
+  background: color-mix(in srgb, color-mix(in srgb, var(--uix-color-surface-raised) 50%, transparent) 80%, black);
+  color: var(--uix-color-text);
+  padding-top: 2px;
+}
+
+.uix-tabs__scroll:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 /* Vertical tabs */
 .uix-tabs--vertical {
   display: grid;
@@ -4716,3 +4783,20 @@ body[data-motion="off"] .uix-tooltip {
 .uix-btn[data-uix-style="button.close"] { color: var(--uix-color-text-muted); }
 .uix-btn[data-uix-style="button.close"]:hover, .uix-btn[data-uix-style="button.close"].is-hover,
 .uix-btn[data-uix-style="button.close"]:active, .uix-btn[data-uix-style="button.close"].is-active { color: var(--uix-color-text); }
+
+/* ---------- Mod machines: A Culinary Artillery mixing bowl (UixRecipePreview, UixSlotHint) ---------- */
+/* recipe.preview (UixRecipePreviewStyles.Preview): input well fill (background 60 %), 1 px border, md radius, text colour; the text wraps
+ * before the badge.info lock badge (right end, vertically centred). recipe.preview.error: the same well with the warning text colour. */
+.uix-recipe-preview {
+  position: absolute; box-sizing: border-box; display: flex; align-items: center;
+  border-radius: var(--uix-radius-md); border: 1px solid var(--uix-color-border);
+  background: color-mix(in srgb, var(--uix-color-background) 60%, transparent); color: var(--uix-color-text);
+  font-family: var(--uix-font-body); font-weight: var(--uix-weight-body); font-size: var(--uix-text-sm); line-height: var(--uix-line-height);
+}
+.uix-recipe-preview--error { color: var(--uix-color-warning); }
+.uix-recipe-preview__text { flex: 1 1 auto; min-width: 0; }
+.uix-recipe-preview__text--hint { color: var(--uix-color-text-muted); }
+.uix-recipe-preview__badge { flex: 0 0 auto; }
+/* slot.hint (UixSlotHintStyles.Hint): the empty-slot hint icon, text-muted at 35 % (hovered slot 60 %). */
+.uix-slot__hint { display: grid; place-items: center; color: color-mix(in srgb, var(--uix-color-text-muted) 35%, transparent); }
+.uix-slot:hover > .uix-slot__hint { color: color-mix(in srgb, var(--uix-color-text-muted) 60%, transparent); }

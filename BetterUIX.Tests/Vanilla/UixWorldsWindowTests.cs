@@ -275,6 +275,220 @@ public class UixWorldsWindowLayoutTests
         Assert.Throws<ArgumentNullException>(() => UixWorldsWindowLayout.Footer(default, MpLeft, null!));
     }
 
+    // ---------- Footer: right group squeezed into the room right of the utilities (UixRowFit) ----------
+
+    private static readonly float[] MpRightRequired = { 100f, 110f };
+
+    [Fact]
+    public void Footer_RightRequired_IgnoredWhenEverythingFits()
+    {
+        var footer = new UixRect(10f, 0f, 653f, 34f);
+        Assert.Equal(UixWorldsWindowLayout.Footer(footer, MpLeft, MpRight).Right,
+            UixWorldsWindowLayout.Footer(footer, MpLeft, MpRight, MpRightRequired).Right);
+        // Compact but the right group still fits right of the icon buttons: widths kept.
+        var compact = new UixRect(10f, 0f, 589f, 34f);
+        UixWorldsFooter f = UixWorldsWindowLayout.Footer(compact, MpLeft, MpRight, MpRightRequired);
+        Assert.Equal(MpRight, f.Right.Select(r => r.Width).ToArray());
+    }
+
+    [Fact]
+    public void Footer_RightGroupTooWide_SpareRoomFirst()
+    {
+        // Compact utilities end at 3 * 34 + 2 * 10 = 122 (+ gap = 132); room 268, 258 for the buttons; excess 4 over spare 30 + 22:
+        // 130 - 4 * 30 / 52 = 127.7 -> 127, 132 - 4 * 22 / 52 = 130.3 -> 130.
+        UixWorldsFooter f = UixWorldsWindowLayout.Footer(new UixRect(0f, 0f, 400f, 34f), MpLeft, MpRight, MpRightRequired);
+        Assert.True(f.Compact);
+        Assert.Equal(new[] { 127f, 130f }, f.Right.Select(r => r.Width).ToArray());
+        Near(400f, f.Right[^1].Right);
+        Near(f.Right[0].Right + UixWorldsWindowLayout.FooterButtonGap, f.Right[1].X);
+        Assert.True(f.Left[^1].Right + UixWorldsWindowLayout.FooterButtonGap <= f.Right[0].X + Eps);
+        Assert.True(f.Right[0].Width >= MpRightRequired[0] && f.Right[1].Width >= MpRightRequired[1]);
+    }
+
+    [Fact]
+    public void Footer_RightGroupTooWide_LastResortBelowContent()
+    {
+        // Room 168 (158 for the buttons) < content 210: x 158 / 210 -> 75, 82.
+        UixWorldsFooter f = UixWorldsWindowLayout.Footer(new UixRect(0f, 0f, 300f, 34f), MpLeft, MpRight, MpRightRequired);
+        Assert.Equal(new[] { 75f, 82f }, f.Right.Select(r => r.Width).ToArray());
+        Near(300f, f.Right[^1].Right);
+        Assert.True(f.Left[^1].Right + UixWorldsWindowLayout.FooterButtonGap <= f.Right[0].X + Eps);
+    }
+
+    [Fact]
+    public void Footer_RightRequiredNull_ShrunkInProportion()
+    {
+        // No spare room known: 258 of 262 -> 130 * 258 / 262 = 128.0 -> 128, 132 * 258 / 262 = 129.98 -> 129.
+        UixWorldsFooter f = UixWorldsWindowLayout.Footer(new UixRect(0f, 0f, 400f, 34f), MpLeft, MpRight);
+        Assert.Equal(new[] { 128f, 129f }, f.Right.Select(r => r.Width).ToArray());
+        Near(400f, f.Right[^1].Right);
+    }
+
+    [Fact]
+    public void Footer_Sweep_RightGroupNeverOverlapsUtilities_EndsAtFooterRight()
+    {
+        for (float width = 150f; width <= 700f; width += 0.5f)
+        {
+            UixWorldsFooter f = UixWorldsWindowLayout.Footer(new UixRect(10f, 0f, width, 34f), MpLeft, MpRight, MpRightRequired);
+            Near(10f + width, f.Right[^1].Right);
+            Assert.True(f.Left[^1].Right + UixWorldsWindowLayout.FooterButtonGap <= f.Right[0].X + Eps,
+                $"width {width}: left ends {f.Left[^1].Right}, right starts {f.Right[0].X}");
+            Assert.All(f.Right, r => Assert.True(r.Width >= 0f && float.IsFinite(r.Width)));
+        }
+    }
+
+    // ---------- Footer: narrow footers (regression - right group start clamped to leftEnd, every rect clipped to the footer) ----------
+
+    private static readonly float[] SpLeft = { 170f };
+    private static readonly float[] SpRight = { 170f, 132f };
+
+    public static IEnumerable<object[]> FooterButtonSets()
+    {
+        // Multiplayer: three utilities, create + connect; rightRequired equal to the right widths (no spare room).
+        yield return new object[] { "mp", new[] { 150f, 140f, 34f }, new[] { 130f, 132f }, new[] { 130f, 132f } };
+        // Singleplayer: one utility, create + play.
+        yield return new object[] { "sp", SpLeft, SpRight, SpRight };
+    }
+
+    [Theory]
+    [MemberData(nameof(FooterButtonSets))]
+    public void Footer_Sweep0To700_EverythingInsideFooter_RightGroupOrderedRightOfUtilities(
+        string set, float[] left, float[] right, float[] rightRequired)
+    {
+        foreach (var origin in new[] { (X: 0f, Y: 0f), (X: 50f, Y: 20f) })
+        {
+            for (float width = 0f; width <= 700f; width += 0.5f)
+            {
+                var footer = new UixRect(origin.X, origin.Y, width, 34f);
+                UixWorldsFooter f = UixWorldsWindowLayout.Footer(footer, left, right, rightRequired);
+                string at = $"{set} footer {footer}";
+                Assert.Equal(left.Length, f.Left.Length);
+                Assert.Equal(right.Length, f.Right.Length);
+                foreach (UixRect r in f.Left.Concat(f.Right))
+                {
+                    Assert.True(float.IsFinite(r.X) && float.IsFinite(r.Width) && r.Width >= 0f, $"{at}: {r}");
+                    Assert.True(r.X >= footer.X - Eps && r.Right <= footer.Right + Eps, $"{at}: {r} outside the footer");
+                    Near(footer.Y, r.Y);
+                    Near(footer.Height, r.Height);
+                }
+                float leftEnd = f.Left.Length > 0 ? f.Left[^1].Right : footer.X;
+                Assert.True(f.Right[0].X >= leftEnd - Eps, $"{at}: right group starts {f.Right[0].X} left of the utilities' end {leftEnd}");
+                for (int i = 1; i < f.Right.Length; i++)
+                {
+                    Assert.True(f.Right[i].X >= f.Right[i - 1].Right - Eps,
+                        $"{at}: right[{i}] {f.Right[i]} overlaps or precedes right[{i - 1}] {f.Right[i - 1]}");
+                }
+                for (int i = 1; i < f.Left.Length; i++)
+                    Assert.True(f.Left[i].X >= f.Left[i - 1].Right - Eps, $"{at}: left[{i}] overlaps left[{i - 1}]");
+            }
+        }
+    }
+
+    [Fact]
+    public void Footer_Sweep_NoLeftButtons_RightGroupStartsAtOrAfterFooterX()
+    {
+        for (float width = 0f; width <= 700f; width += 0.5f)
+        {
+            var footer = new UixRect(50f, 20f, width, 34f);
+            UixWorldsFooter f = UixWorldsWindowLayout.Footer(footer, Array.Empty<float>(), SpRight, SpRight);
+            Assert.True(f.Right[0].X >= footer.X - Eps, $"width {width}: right starts {f.Right[0].X}");
+            Assert.True(f.Right[1].X >= f.Right[0].Right - Eps, $"width {width}: right buttons overlap");
+            Assert.All(f.Right, r => Assert.True(r.Right <= footer.Right + Eps, $"width {width}: {r} outside the footer"));
+        }
+    }
+
+    // Exact values for the multiplayer set (all compact), footer at (0, 0, w, 34); expected rects as [x, w].
+    [Theory]
+    [InlineData(120f, new[] { 0f, 34f, 44f, 34f, 88f, 32f }, new[] { 120f, 0f, 120f, 0f })]
+    [InlineData(122f, new[] { 0f, 34f, 44f, 34f, 88f, 34f }, new[] { 122f, 0f, 122f, 0f })]
+    [InlineData(135f, new[] { 0f, 34f, 44f, 34f, 88f, 34f }, new[] { 132f, 0f, 135f, 0f })]
+    [InlineData(142f, new[] { 0f, 34f, 44f, 34f, 88f, 34f }, new[] { 132f, 0f, 142f, 0f })]
+    [InlineData(143f, new[] { 0f, 34f, 44f, 34f, 88f, 34f }, new[] { 133f, 0f, 143f, 0f })]
+    [InlineData(160f, new[] { 0f, 34f, 44f, 34f, 88f, 34f }, new[] { 133f, 8f, 151f, 9f })]
+    public void Footer_Narrow_ExactRects_AtOriginAndOffset(float width, float[] leftXw, float[] rightXw)
+    {
+        float[] mpRequired = { 130f, 132f };
+        foreach (var origin in new[] { (X: 0f, Y: 0f), (X: 50f, Y: 20f) })
+        {
+            UixWorldsFooter f = UixWorldsWindowLayout.Footer(new UixRect(origin.X, origin.Y, width, 34f), MpLeft, MpRight, mpRequired);
+            Assert.True(f.Compact);
+            AssertXw(origin.X, origin.Y, leftXw, f.Left);
+            AssertXw(origin.X, origin.Y, rightXw, f.Right);
+        }
+
+        static void AssertXw(float dx, float y, float[] xw, UixRect[] rects)
+        {
+            Assert.Equal(xw.Length / 2, rects.Length);
+            for (int i = 0; i < rects.Length; i++)
+                NearRect(new UixRect(xw[2 * i] + dx, y, xw[2 * i + 1], 34f), rects[i]);
+        }
+    }
+
+    // ---------- Mode tabs: TabContentWidth / Tabs ----------
+
+    [Fact]
+    public void TabCountPadding_Is8()
+    {
+        Assert.Equal(8f, UixWorldsWindowLayout.TabCountPadding);
+    }
+
+    [Theory]
+    [InlineData(12f, 80f, 0f, 128f)]          // 24 + 16 + 8 + 80
+    [InlineData(12f, 80f, 10f, 154f)]         // + 8 + 10 + 8
+    [InlineData(0f, 0f, 0f, 24f)]             // glyph + gap only
+    [InlineData(float.NaN, -5f, float.NaN, 24f)]
+    [InlineData(12f, 80f, -3f, 128f)]         // negative count: no pill
+    [InlineData(12f, float.PositiveInfinity, float.PositiveInfinity, 48f)]
+    public void TabContentWidth(float side, float label, float count, float expected)
+    {
+        Near(expected, UixWorldsWindowLayout.TabContentWidth(side, label, count));
+    }
+
+    [Fact]
+    public void Tabs_ContentWithinDesignWidth_Equal160_4Apart()
+    {
+        UixRect[] tabs = UixWorldsWindowLayout.Tabs(new UixRect(10f, 5f, 400f, 34f), new[] { 100f, 120f });
+        Assert.Equal(new[] { new UixRect(10f, 5f, 160f, 34f), new UixRect(174f, 5f, 160f, 34f) }, tabs);
+    }
+
+    [Fact]
+    public void Tabs_WiderContent_Grows()
+    {
+        UixRect[] tabs = UixWorldsWindowLayout.Tabs(new UixRect(10f, 5f, 400f, 34f), new[] { 100f, 200.4f });
+        Assert.Equal(new[] { new UixRect(10f, 5f, 160f, 34f), new UixRect(174f, 5f, 201f, 34f) }, tabs);
+    }
+
+    [Fact]
+    public void Tabs_TooWideForStrip_SpareRoomFirst()
+    {
+        // [160, 201] in 340: room 336, excess 25 out of the first tab's spare 60.
+        UixRect[] tabs = UixWorldsWindowLayout.Tabs(new UixRect(10f, 5f, 340f, 34f), new[] { 100f, 200.4f });
+        Assert.Equal(new[] { new UixRect(10f, 5f, 135f, 34f), new UixRect(149f, 5f, 201f, 34f) }, tabs);
+    }
+
+    [Fact]
+    public void Tabs_TooWideForStrip_LastResortBelowContent()
+    {
+        // [160, 201] in 300: spare 60 < excess 65; content 100 + 201 = 301 x 296 / 301 -> 98, 197.
+        UixRect[] tabs = UixWorldsWindowLayout.Tabs(new UixRect(10f, 5f, 300f, 34f), new[] { 100f, 200.4f });
+        Assert.Equal(new[] { new UixRect(10f, 5f, 98f, 34f), new UixRect(112f, 5f, 197f, 34f) }, tabs);
+        Assert.True(tabs[^1].Right <= 310f);
+    }
+
+    [Fact]
+    public void Tabs_Empty_Empty_NullThrows()
+    {
+        Assert.Empty(UixWorldsWindowLayout.Tabs(new UixRect(0f, 0f, 300f, 34f), Array.Empty<float>()));
+        Assert.Throws<ArgumentNullException>(() => UixWorldsWindowLayout.Tabs(default, null!));
+    }
+
+    [Fact]
+    public void Tabs_ZeroWidthStrip_ZeroWidthTabs()
+    {
+        UixRect[] tabs = UixWorldsWindowLayout.Tabs(new UixRect(0f, 0f, 0f, 34f), new[] { 100f, 120f });
+        Assert.All(tabs, t => Assert.Equal(0f, t.Width));
+    }
+
     // ---------- Rows / Row / HitTest / RowAt / ScrollToRow ----------
 
     [Fact]

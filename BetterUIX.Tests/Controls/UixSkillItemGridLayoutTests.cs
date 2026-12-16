@@ -319,4 +319,98 @@ public class UixSkillItemGridLayoutTests
             }
         }
     }
+
+    // ---------- RowsInView (scrolling viewport, e.g. the recipe selector) ----------
+
+    /// <summary>3 columns x 10 rows (pitch 51, height 510).</summary>
+    private static readonly UixSkillItemGridLayout TenRows = new(3, 10);
+
+    [Theory]
+    [InlineData(0.0, 303.0, 0, 6)]     // the recipe selector's clip at scroll 0
+    [InlineData(25.0, 303.0, 0, 7)]    // row 6 peeks in
+    [InlineData(51.0, 51.0, 1, 2)]     // exactly one pitch square
+    [InlineData(50.9, 51.0, 0, 2)]
+    [InlineData(-10.0, 60.0, 0, 1)]    // partly above the grid: clamped
+    [InlineData(459.0, 100.0, 9, 10)]  // partly below the grid: clamped
+    [InlineData(0.0, 510.0, 0, 10)]    // the whole grid
+    [InlineData(0.0, double.PositiveInfinity, 0, 10)]
+    public void RowsInView_Scale1(double top, double height, int first, int end)
+    {
+        Assert.Equal((first, end), TenRows.RowsInView(top, height));
+    }
+
+    [Theory]
+    [InlineData(-100.0, 50.0)]                   // entirely above
+    [InlineData(510.0, 50.0)]                    // entirely below
+    [InlineData(1000.0, 50.0)]
+    [InlineData(0.0, 0.0)]                       // empty viewport
+    [InlineData(0.0, -5.0)]
+    [InlineData(double.NaN, 100.0)]
+    [InlineData(0.0, double.NaN)]
+    [InlineData(double.PositiveInfinity, 10.0)]
+    [InlineData(double.NegativeInfinity, 10.0)]
+    [InlineData(0.0, double.NegativeInfinity)]
+    public void RowsInView_EmptyOrOutside_ZeroZero(double top, double height)
+    {
+        Assert.Equal((0, 0), TenRows.RowsInView(top, height));
+    }
+
+    [Fact]
+    public void RowsInView_EmptyGrid_ZeroZero()
+    {
+        Assert.Equal((0, 0), new UixSkillItemGridLayout(3, 0).RowsInView(0, 100));
+        Assert.Equal((0, 0), default(UixSkillItemGridLayout).RowsInView(0, 100));
+    }
+
+    [Fact]
+    public void RowsInView_Scale2_PitchScaled()
+    {
+        Assert.Equal((1, 3), TenRows.RowsInView(102, 204, 2.0));
+        Assert.Equal((0, 6), TenRows.RowsInView(0, 606, 2.0));
+        Assert.Equal((0, 2), TenRows.RowsInView(0, 103, 2.0));
+    }
+
+    [Theory]
+    [InlineData(0.0)]
+    [InlineData(-1.0)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(double.NegativeInfinity)]
+    public void RowsInView_InvalidScale_TreatedAsOne(double scale)
+    {
+        Assert.Equal(TenRows.RowsInView(51, 51), TenRows.RowsInView(51, 51, scale));
+        Assert.Equal(TenRows.RowsInView(25, 303), TenRows.RowsInView(25, 303, scale));
+    }
+
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(1.5)]
+    [InlineData(2.0)]
+    public void RowsInView_MatchesBruteForcePitchSquareOverlap(double scale)
+    {
+        // A row counts when its whole pitch square [r * p, (r + 1) * p) overlaps the viewport (top, top + height).
+        double p = UixSkillItemGridLayout.Pitch * scale;
+        foreach (double height in new[] { 1.0, 50.0, 51.0, 303.0, 600.0 })
+        {
+            for (double top = -60.0 * scale; top <= 560.0 * scale; top += 3.25)
+            {
+                int first = -1;
+                int last = -1;
+                for (int r = 0; r < TenRows.Rows; r++)
+                {
+                    if ((r + 1) * p > top && r * p < top + height)
+                    {
+                        if (first < 0)
+                        {
+                            first = r;
+                        }
+                        last = r;
+                    }
+                }
+                (int, int) expected = first < 0 ? (0, 0) : (first, last + 1);
+                Assert.True(expected == TenRows.RowsInView(top, height, scale),
+                    $"scale {scale}, top {top}, height {height}: expected {expected}, got {TenRows.RowsInView(top, height, scale)}");
+            }
+        }
+    }
 }

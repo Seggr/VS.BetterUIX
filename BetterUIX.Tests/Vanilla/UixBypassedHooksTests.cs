@@ -9,7 +9,7 @@ namespace BetterUIX.Tests.Vanilla;
 
 /// <summary>
 /// Foreign patches a BetterUIX replacing prefix bypasses (Harmony-free part): <see cref="UixBypassedHooks.IsOwn"/>,
-/// <see cref="UixBypassedHooks.ByForeignOwner"/> grouping, the <see cref="UixBypassedHooks.Message"/> Notification text and the
+/// <see cref="UixBypassedHooks.ByForeignOwner"/> grouping, the <see cref="UixBypassedHooks.Message"/> and <see cref="UixBypassedHooks.CoalescedMessage"/> / <see cref="UixBypassedHooks.SteppedAsideMessage"/> Notification texts and the
 /// once-per-owner <see cref="UixBypassedHookLog"/> gate. The Komet-specific hint is chosen in the mod (KometSettingsLink), not here.
 /// </summary>
 public class UixBypassedHooksTests
@@ -350,6 +350,145 @@ public class UixBypassedHooksTests
         string text = UixBypassedHooks.Message("X", Group(UixBypassedHooks.UnknownOwner, "A.M"));
 
         Assert.StartsWith("[BetterUIX] '(unknown owner)' patches A.M;", text);
+    }
+
+    // ---------- CoalescedMessage ----------
+
+    [Fact]
+    public void CoalescedMessage_SingleMethod_UsesSingularWording()
+    {
+        string text = UixBypassedHooks.CoalescedMessage("Crafting grid batching",
+            Group("itemsyncfixes", "InventoryCraftingGrid.OnItemSlotModified"));
+
+        Assert.Equal(
+            "[BetterUIX] 'itemsyncfixes' patches InventoryCraftingGrid.OnItemSlotModified; Crafting grid batching defers the vanilla code "
+            + "that calls that method and runs it once afterwards, so this hook runs once per batch (for the last change only) instead of "
+            + "once per change.",
+            text);
+        Assert.DoesNotContain("those methods", text);
+        Assert.DoesNotContain("these hooks", text);
+    }
+
+    [Fact]
+    public void CoalescedMessage_SeveralMethods_UsesPluralWordingAndCommaList()
+    {
+        string text = UixBypassedHooks.CoalescedMessage("X", Group("other", "A.M", "B.M"));
+
+        Assert.Equal(
+            "[BetterUIX] 'other' patches A.M, B.M; X defers the vanilla code that calls those methods and runs it once afterwards, so "
+            + "these hooks run once per batch (for the last change only) instead of once per change.",
+            text);
+        Assert.DoesNotContain("that method", text);
+        Assert.DoesNotContain("this hook runs", text);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void CoalescedMessage_BlankRestore_IsOmitted(string? blank)
+    {
+        string text = UixBypassedHooks.CoalescedMessage("X", Group("other", "A.M"), blank);
+
+        Assert.Equal(UixBypassedHooks.CoalescedMessage("X", Group("other", "A.M")), text);
+        Assert.EndsWith("instead of once per change.", text);
+    }
+
+    [Theory]
+    [InlineData("Set CoalesceCraftingGridMatching to false")]
+    [InlineData("Set CoalesceCraftingGridMatching to false.")]
+    [InlineData("Set CoalesceCraftingGridMatching to false...")]
+    [InlineData("  Set CoalesceCraftingGridMatching to false.  ")]
+    [InlineData("\tSet CoalesceCraftingGridMatching to false\n")]
+    public void CoalescedMessage_Restore_TrimmedWithExactlyOneTrailingPeriod(string restore)
+    {
+        string text = UixBypassedHooks.CoalescedMessage("X", Group("other", "A.M"), restore);
+
+        Assert.EndsWith("instead of once per change. Set CoalesceCraftingGridMatching to false.", text);
+        Assert.DoesNotContain("..", text);
+        Assert.DoesNotContain("  ", text);
+    }
+
+    [Fact]
+    public void CoalescedMessage_Replacement_IsTrimmedOfWhitespaceAndTrailingPeriods()
+    {
+        string text = UixBypassedHooks.CoalescedMessage("  The batching.. ", Group("other", "A.M"));
+
+        Assert.Contains("; The batching defers the vanilla", text);
+    }
+
+    [Fact]
+    public void CoalescedMessage_NullGroup_Throws()
+    {
+        Assert.Throws<ArgumentNullException>(() => UixBypassedHooks.CoalescedMessage("X", null!));
+        Assert.Throws<ArgumentNullException>(() => UixBypassedHooks.CoalescedMessage("X", null!, "Restore it"));
+    }
+
+    // ---------- SteppedAsideMessage ----------
+
+    [Fact]
+    public void SteppedAsideMessage_SingleMethod_UsesSingularWording()
+    {
+        string text = UixBypassedHooks.SteppedAsideMessage("slot drawing hooks",
+            Group("slotmod", "GuiElementItemSlotGridBase.DrawSlotBackgrounds"), "every slot grid draws like vanilla");
+
+        Assert.Equal(
+            "[BetterUIX] Stepped aside for slotmod's slot drawing hooks on GuiElementItemSlotGridBase.DrawSlotBackgrounds: "
+            + "every slot grid draws like vanilla, so this hook runs.",
+            text);
+        Assert.DoesNotContain("these hooks", text);
+    }
+
+    [Fact]
+    public void SteppedAsideMessage_SeveralMethods_UsesPluralWordingAndCommaList()
+    {
+        string text = UixBypassedHooks.SteppedAsideMessage("slot drawing hooks", Group("other", "A.M", "B.M", "C.M"), "grids draw like vanilla");
+
+        Assert.Equal(
+            "[BetterUIX] Stepped aside for other's slot drawing hooks on A.M, B.M, C.M: grids draw like vanilla, so these hooks run.",
+            text);
+        Assert.DoesNotContain("this hook runs", text);
+    }
+
+    [Theory]
+    [InlineData("set CompatModes.RestyleSlotGrids to force")]
+    [InlineData("set CompatModes.RestyleSlotGrids to force.")]
+    [InlineData("  set CompatModes.RestyleSlotGrids to force..  ")]
+    [InlineData("Set CompatModes.RestyleSlotGrids to force")]
+    public void SteppedAsideMessage_Hint_CapitalisedTrimmedWithOneTrailingPeriod(string hint)
+    {
+        string text = UixBypassedHooks.SteppedAsideMessage("hooks", Group("other", "A.M"), "vanilla", hint);
+
+        Assert.EndsWith(", so this hook runs. Set CompatModes.RestyleSlotGrids to force.", text);
+        Assert.DoesNotContain("..", text);
+        Assert.DoesNotContain("  ", text);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void SteppedAsideMessage_NoHint_NothingAppended(string? hint)
+    {
+        string text = UixBypassedHooks.SteppedAsideMessage("hooks", Group("other", "A.M"), "vanilla", hint);
+
+        Assert.Equal("[BetterUIX] Stepped aside for other's hooks on A.M: vanilla, so this hook runs.", text);
+        Assert.Equal(UixBypassedHooks.SteppedAsideMessage("hooks", Group("other", "A.M"), "vanilla"), text);
+    }
+
+    [Fact]
+    public void SteppedAsideMessage_HooksAndOutcome_TrimmedOfWhitespaceAndTrailingPeriods()
+    {
+        string text = UixBypassedHooks.SteppedAsideMessage("  slot hooks. ", Group("other", "A.M"), " grids draw like vanilla.. ");
+
+        Assert.Equal("[BetterUIX] Stepped aside for other's slot hooks on A.M: grids draw like vanilla, so this hook runs.", text);
+    }
+
+    [Fact]
+    public void SteppedAsideMessage_NullGroup_Throws()
+    {
+        Assert.Throws<ArgumentNullException>(() => UixBypassedHooks.SteppedAsideMessage("hooks", null!, "vanilla"));
+        Assert.Throws<ArgumentNullException>(() => UixBypassedHooks.SteppedAsideMessage("hooks", null!, "vanilla", "a hint"));
     }
 
     // ---------- IsOwnedBy ----------

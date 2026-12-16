@@ -230,4 +230,31 @@ public class StyleExportPlaygroundJsSyncTests
         Assert.True(js.SequenceEqual(UixColorExpression.TokenNames),
             $"{ThemeJs}: COLOR_KEYS {Show(js)} differ from UixColorExpression.TokenNames {Show(UixColorExpression.TokenNames)}.");
     }
+
+    /// <summary>
+    /// A text outline (<c>-webkit-text-stroke</c>) of a classed element exports to the border fields, which a text class draws as the
+    /// glyph outline (<see cref="UixTextOutline.Of"/>): the snapshot reads both stroke properties and mapSnapshot writes
+    /// borderWidth / borderColor only when the element has no border of its own.
+    /// </summary>
+    [Fact]
+    public void TextStroke_ExportsToBorderFields_UixTextOutlineConvention()
+    {
+        string js = StripComments(ReadRepoFile(StyleExportJs));
+        Match props = Regex.Match(js, @"(?ms)const\s+SNAPSHOT_PROPS\s*=\s*\[(?<body>.*?)^\];");
+        Assert.True(props.Success, $"{StyleExportJs}: SNAPSHOT_PROPS not found.");
+        Assert.Contains("'-webkit-text-stroke-width'", props.Groups["body"].Value);
+        Assert.Contains("'-webkit-text-stroke-color'", props.Groups["body"].Value);
+        string flat = Regex.Replace(js, @"\s+", " ");
+        foreach (string statement in new[]
+        {
+            "const strokeW = px(snap['-webkit-text-stroke-width'] ?? '0');",
+            "if (strokeC && strokeC.a > 0) {",
+            "if (v.borderWidth === 0) {",
+            "v.borderWidth = round(strokeW);",
+            "v.borderColor = strokeC;",
+        })
+        {
+            Assert.True(flat.Contains(statement, StringComparison.Ordinal), $"{StyleExportJs}: mapSnapshot no longer contains '{statement}'.");
+        }
+    }
 }

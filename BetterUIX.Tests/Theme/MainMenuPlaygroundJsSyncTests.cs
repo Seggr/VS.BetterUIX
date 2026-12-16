@@ -183,7 +183,7 @@ public class MainMenuPlaygroundJsSyncTests
     // ---------- Worlds window (FEAT-0061) ----------
 
     [Fact]
-    public void WorldsWindow_MatchesUixWorldsWindowLayout() => AssertConstBlock(WorldsJs, "WORLDS_WINDOW", typeof(UixWorldsWindowLayout), 19);
+    public void WorldsWindow_MatchesUixWorldsWindowLayout() => AssertConstBlock(WorldsJs, "WORLDS_WINDOW", typeof(UixWorldsWindowLayout), 20);
 
     [Fact]
     public void WorldsList_MatchesUixWorldsListLayout() => AssertConstBlock(WorldsJs, "WORLDS_LIST", typeof(UixWorldsListLayout), 26);
@@ -285,6 +285,41 @@ public class MainMenuPlaygroundJsSyncTests
             Assert.True(body.Contains(statement, StringComparison.Ordinal),
                 $"playground/js/{file}: {function} no longer contains '{statement}'; body: {body}");
         }
+    }
+
+    /// <summary>worldsTabContentWidth / worldsTabsLayout mirror <see cref="UixWorldsWindowLayout.TabContentWidth"/> / <see cref="UixWorldsWindowLayout.Tabs"/>.</summary>
+    [Fact]
+    public void WorldsTabs_JsPorts_MirrorTabContentWidthAndTabs()
+    {
+        AssertModuleContains(WorldsJs, "worldsTabContentWidth", ModuleFunctionBody(WorldsJs, "worldsTabContentWidth"),
+            "const count = fin(countTextWidth);",
+            "return 2 * fin(sidePadding) + W.tabGlyphSize + W.tabInnerGap + fin(labelWidth) + (count > 0 ? W.tabInnerGap + count + W.tabCountPadding : 0);");
+        AssertModuleContains(WorldsJs, "worldsTabsLayout", ModuleFunctionBody(WorldsJs, "worldsTabsLayout"),
+            "const grown = rowGrow(contentWidths.map(() => MAIN_MENU.worldTabWidth), contentWidths);",
+            "const widths = rowFit(grown, contentWidths, strip.w, MAIN_MENU.worldTabSpacing);",
+            "const r = rect(x, strip.y, w, strip.h);",
+            "x += w + MAIN_MENU.worldTabSpacing;");
+    }
+
+    /// <summary>worldsFooterLayout mirrors <see cref="UixWorldsWindowLayout.Footer"/>: the right group fitted (rowFit) into the room right of the utilities.</summary>
+    [Fact]
+    public void WorldsFooter_JsPort_FitsRightGroupIntoRoomRightOfUtilities()
+    {
+        string body = ModuleFunctionBody(WorldsJs, "worldsFooterLayout");
+        AssertModuleContains(WorldsJs, "worldsFooterLayout", body,
+            "const leftEnd = left.length ? left[left.length - 1].x + left[left.length - 1].w + g : footer.x;",
+            "const fr = footer.x + footer.w;",
+            "const rw = rowFit(rightWidths, rightRequired ?? rightWidths, Math.max(0, fr - leftEnd), g);");
+        // Regression (narrow footers): the right group never starts left of leftEnd, and every rect is clipped to the footer's
+        // right edge (UixWorldsWindowLayout.InFooter).
+        AssertModuleContains(WorldsJs, "worldsFooterLayout", body,
+            "x = Math.max(fr - rowTotal(rw, g), leftEnd);",
+            "const inFooter = (x, w) => { const cx = Math.min(x, fr); return rect(cx, footer.y, Math.max(0, Math.min(w, fr - cx)), footer.h); };",
+            "left.push(inFooter(x, w));",
+            "right.push(inFooter(x, w));");
+        Assert.DoesNotContain("x = fr - rowTotal(rw, g);", body, StringComparison.Ordinal);
+        Assert.Matches(@"(?m)^export\s+function\s+worldsFooterLayout\s*\(footer,\s*leftWidths,\s*rightWidths,\s*rightRequired\s*=\s*null\)",
+            ReadModule(WorldsJs));
     }
 
     /// <summary>worldsWindowRect mirrors <see cref="UixWorldsWindowLayout.WindowRect"/> (wave 2): R9 floor centring, edges snapped.</summary>
@@ -716,6 +751,20 @@ public class MainMenuPlaygroundJsSyncTests
     [Fact]
     public void CreditsMovieStyle_MatchesUixCreditsMovieStyle() => AssertConstBlock(CreditsJs, "CREDITS_MOVIE_STYLE", typeof(UixCreditsMovieStyle), 4);
 
+    /// <summary>CREDITS_OUTLINE = the 2 public consts of <see cref="UixCreditsOutline"/> (width 1.5, alpha 1).</summary>
+    [Fact]
+    public void CreditsOutline_MatchesUixCreditsOutline() => AssertConstBlock(CreditsJs, "CREDITS_OUTLINE", typeof(UixCreditsOutline), 2);
+
+    /// <summary>creditsOutline(s) is the JS port of <see cref="BetterUIX.Controls.Core.UixTextOutline.Of"/> for the default outline: black at alpha, line(width, safeScale(s)).</summary>
+    [Fact]
+    public void CreditsOutline_JsPort_BlackAtAlpha_LineWidthPerScale()
+    {
+        string body = ModuleFunctionBody(CreditsJs, "creditsOutline");
+        AssertModuleContains(CreditsJs, "creditsOutline", body,
+            "C.withAlpha(C.parseHex('#000000'), CREDITS_OUTLINE.alpha)",
+            "width: line(CREDITS_OUTLINE.width, safeScale(s))");
+    }
+
     /// <summary>The JS block holds exactly the public string consts of <paramref name="csType"/> (count checked), each equal.</summary>
     private static void AssertStringBlock(string file, string jsName, Type csType, int expectedCount)
     {
@@ -744,7 +793,7 @@ public class MainMenuPlaygroundJsSyncTests
         => AssertNoUnsyncedBlocks(CreditsJs,
             new[]
             {
-                "CREDITS_MOVIE", "CREDITS_MOVIE_SIZE", "CREDITS_MOVIE_WEIGHT", "CREDITS_MOVIE_STYLE",
+                "CREDITS_MOVIE", "CREDITS_MOVIE_SIZE", "CREDITS_MOVIE_WEIGHT", "CREDITS_MOVIE_STYLE", "CREDITS_OUTLINE",
                 // Synced by CreditsDataFile_IsTheShippedRelativePath / CreditsStyleClasses_PlaygroundListMatchesCreditsClasses.
                 "CREDITS_DATA_FILE", "MAIN_MENU_CREDITS_STYLE_CLASSES",
             },

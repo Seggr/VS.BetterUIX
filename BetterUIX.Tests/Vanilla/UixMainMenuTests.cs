@@ -688,6 +688,99 @@ public class UixMainMenuLayoutTests
         Assert.Equal(UixMainMenuLayout.WorldTabs(Dialog, 2, 1f), UixMainMenuLayout.WorldTabs(Dialog, 2, scale));
     }
 
+    // ---------- WorldTabs(contentWidths): tabs grown to their content (ExtraBold / long translations) ----------
+
+    public static IEnumerable<object[]> Scales() => new[] { 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f }.Select(s => new object[] { s });
+
+    [Theory]
+    [MemberData(nameof(Scales))]
+    public void WorldTabs_CountOverload_SameAsOldPixelStack(float scale)
+    {
+        // Before the content overload the row was UixPixel.Stack(dialog.X + (indent + padding) * s, 160, 4, s).
+        UixPixelStack row = UixPixel.Stack(Dialog.X + (0f + 4f) * scale, 160f, 4f, scale);
+        UixRect[] tabs = UixMainMenuLayout.WorldTabs(Dialog, 3, scale);
+        Assert.Equal(3, tabs.Length);
+        for (int i = 0; i < tabs.Length; i++)
+        {
+            Assert.Equal(row.Start(i), tabs[i].X);
+            Assert.Equal(row.Size, tabs[i].Width);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Scales))]
+    public void WorldTabs_ContentsWithinDesignWidth_EqualCountOverload(float scale)
+    {
+        Assert.Equal(UixMainMenuLayout.WorldTabs(Dialog, 2, scale), UixMainMenuLayout.WorldTabs(Dialog, new[] { 0f, 0f }, scale));
+        Assert.Equal(UixMainMenuLayout.WorldTabs(Dialog, 2, scale), UixMainMenuLayout.WorldTabs(Dialog, new[] { 100f, 160f }, scale));
+        Assert.Equal(UixMainMenuLayout.WorldTabs(Dialog, 3, scale), UixMainMenuLayout.WorldTabs(Dialog, new[] { 160f, 12.5f, 159.9f }, scale));
+        Assert.Equal(UixMainMenuLayout.WorldTabs(Dialog, 2, scale),
+            UixMainMenuLayout.WorldTabs(Dialog, new[] { float.NaN, float.NegativeInfinity }, scale));
+    }
+
+    [Fact]
+    public void WorldTabs_WiderContent_GrowsThatTab_Scale1()
+    {
+        // 200.3 -> ceil 201; the next tab follows 4 px after it.
+        UixRect[] tabs = UixMainMenuLayout.WorldTabs(Dialog, new[] { 100f, 200.3f, 120f }, 1f);
+        Assert.Equal(new[]
+        {
+            new UixRect(104f, 156f, 160f, 34f),
+            new UixRect(268f, 156f, 201f, 34f),
+            new UixRect(473f, 156f, 160f, 34f),
+        }, tabs);
+    }
+
+    [Fact]
+    public void WorldTabs_WiderContent_Scale1_5_WholePx()
+    {
+        // x = R(100 + 4 * 1.5) = 106; widths R(160 * 1.5) = 240 and R(201 * 1.5) = R(301.5) = 302; gap R(6) = 6.
+        UixRect[] tabs = UixMainMenuLayout.WorldTabs(Dialog, new[] { 100f, 200.3f }, 1.5f);
+        Assert.Equal(106f, tabs[0].X);
+        Assert.Equal(240f, tabs[0].Width);
+        Assert.Equal(352f, tabs[1].X);
+        Assert.Equal(302f, tabs[1].Width);
+    }
+
+    [Theory]
+    [MemberData(nameof(Scales))]
+    public void WorldTabs_MixedContent_EqualWholePxGaps_SameRowGeometry(float scale)
+    {
+        float[] contents = { 171.2f, 90f, 250.7f, 160.01f };
+        UixRect[] tabs = UixMainMenuLayout.WorldTabs(Dialog, contents, scale);
+        UixRect[] equal = UixMainMenuLayout.WorldTabs(Dialog, contents.Length, scale);
+        float gap = UixPixel.RoundHalfUp(4f * scale);
+        Assert.Equal(equal[0].X, tabs[0].X);
+        for (int i = 0; i < tabs.Length; i++)
+        {
+            Assert.Equal(MathF.Round(tabs[i].X), tabs[i].X);
+            Assert.Equal(MathF.Round(tabs[i].Width), tabs[i].Width);
+            Assert.Equal(UixPixel.RoundHalfUp(Math.Max(160f, MathF.Ceiling(contents[i])) * scale), tabs[i].Width);
+            Assert.True(tabs[i].Width >= equal[i].Width);
+            Assert.Equal(equal[i].Y, tabs[i].Y);
+            Assert.Equal(equal[i].Height, tabs[i].Height);
+            if (i > 0)
+            {
+                Assert.Equal(gap, tabs[i].X - tabs[i - 1].Right);
+            }
+        }
+    }
+
+    [Fact]
+    public void WorldTabs_EmptyContents_Empty_NullThrows()
+    {
+        Assert.Empty(UixMainMenuLayout.WorldTabs(Dialog, Array.Empty<float>(), 1f));
+        Assert.Throws<ArgumentNullException>(() => UixMainMenuLayout.WorldTabs(Dialog, (IReadOnlyList<float>)null!, 1f));
+    }
+
+    [Fact]
+    public void WorldTabStrip_GrowsWithWiderTabs()
+    {
+        UixRect[] tabs = UixMainMenuLayout.WorldTabs(Dialog, new[] { 100f, 200.3f }, 1f);
+        // 104 .. 469 grown by the 4 px padding.
+        Assert.Equal(new UixRect(100f, 152f, 373f, 42f), UixMainMenuLayout.WorldTabStrip(tabs, 1f));
+    }
+
     [Fact]
     public void WorldTabStrip_TabsUnionGrownByPadding()
     {

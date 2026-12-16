@@ -421,15 +421,18 @@ public class UixSelectorDialogLayoutTests
     [InlineData(8, 7, 2, 385f)]
     [InlineData(14, 7, 2, 385f)]
     [InlineData(15, 7, 3, 385f)]
-    [InlineData(49, 7, 7, 385f)]
-    [InlineData(50, 7, 8, 385f)]
+    [InlineData(42, 7, 6, 385f)]  // 6 rows: the last count that does not scroll
+    [InlineData(43, 7, 7, 403f)]  // scrolls: + scrollbar gap 4 + scrollbar 14
+    [InlineData(49, 7, 7, 403f)]
+    [InlineData(50, 7, 8, 403f)]
     public void RecipeSelector_ColumnsRowsWidth(int count, int cols, int rows, float width)
     {
         UixRecipeSelectorLayout l = UixSelectorDialogLayout.RecipeSelector(count);
         Assert.Equal(cols, l.Columns);
         Assert.Equal(rows, l.Rows);
         Assert.Equal(width, l.Width, 4);
-        Assert.Equal(rows * 51f + 2 * UixSelectorDialogLayout.RecipeInsetPadding, l.Inset.Height, 4);
+        // The inset holds at most RecipeMaxVisibleRows (6) rows; more scroll.
+        Assert.Equal(Math.Min(rows, 6) * 51f + 2 * UixSelectorDialogLayout.RecipeInsetPadding, l.Inset.Height, 4);
     }
 
     [Fact]
@@ -514,7 +517,10 @@ public class UixSelectorDialogLayoutTests
         Assert.InRange(right - left, 0f, 1f);
         Assert.Equal(l.Inset.Width - (visibleRight - l.Grid.X), left + right, 4);
         Assert.Equal(l.Inset.Y + UixSelectorDialogLayout.RecipeInsetPadding, l.Grid.Y, 4);
-        Assert.Equal(l.Inset.Bottom - UixSelectorDialogLayout.RecipeInsetPadding, l.Grid.Bottom, 4);
+        // The visible slots end at the inset padding plus the trailing 3-unit padding: the grid's last pitch when everything is
+        // shown, the clip's bottom (the last visible row's slots) when the grid scrolls.
+        float visibleBottom = l.IsScrollable ? l.Clip.Bottom : l.Grid.Bottom - 3f;
+        Assert.Equal(l.Inset.Bottom - UixSelectorDialogLayout.RecipeInsetPadding - 3f, visibleBottom, 4);
     }
 
     [Theory]
@@ -530,8 +536,13 @@ public class UixSelectorDialogLayoutTests
     {
         UixRecipeSelectorLayout l = UixSelectorDialogLayout.RecipeSelector(count);
         UixRect content = ContentArea(l.Width, l.Height, RP);
-        Assert.True(l.Inset.Contains(l.Grid), $"grid {l.Grid} in inset {l.Inset}");
-        foreach (UixRect r in new[] { l.Inset, l.Grid, l.Name, l.Description, l.Ingredient })
+        // The viewport (the grid itself unless it scrolls) sits in the inset; a scrolling grid is taller than it by design.
+        Assert.True(l.Inset.Contains(l.Clip), $"clip {l.Clip} in inset {l.Inset}");
+        if (!l.IsScrollable)
+        {
+            Assert.True(l.Inset.Contains(l.Grid), $"grid {l.Grid} in inset {l.Inset}");
+        }
+        foreach (UixRect r in new[] { l.Inset, l.Clip, l.Scrollbar, l.Name, l.Description, l.Ingredient })
         {
             Assert.True(content.Contains(r), $"{r} in {content}");
         }
@@ -543,10 +554,12 @@ public class UixSelectorDialogLayoutTests
         Assert.Equal(l.Description.Bottom + 4f, l.Ingredient.Y, 3);
         Assert.Equal(l.Height - RP, l.Ingredient.Bottom, 3);
         Assert.Equal(RP + UixSelectorDialogLayout.RecipeContentTop, l.Inset.Y);
-        // Texts span the full content width like the inset.
-        Assert.Equal(l.Inset.Width, l.Name.Width);
-        Assert.Equal(l.Inset.Width, l.Description.Width);
-        Assert.Equal(l.Inset.Width, l.Ingredient.Width);
+        // Texts span the full content width: the inset plus (when it scrolls) the scrollbar part.
+        float contentWidth = l.IsScrollable ? l.Scrollbar.Right - l.Inset.X : l.Inset.Width;
+        Assert.Equal(content.Width, contentWidth, 3);
+        Assert.Equal(contentWidth, l.Name.Width);
+        Assert.Equal(contentWidth, l.Description.Width);
+        Assert.Equal(contentWidth, l.Ingredient.Width);
     }
 
     [Theory]
@@ -559,5 +572,194 @@ public class UixSelectorDialogLayoutTests
         // Vanilla fixedWidth = max(300, cols * 51); ours adds the inset padding, never narrower.
         UixRecipeSelectorLayout l = UixSelectorDialogLayout.RecipeSelector(count);
         Assert.True(l.Inset.Width >= Math.Max(300f, l.Columns * 51f));
+    }
+
+    // ---------- Recipe selector: scrolling above RecipeMaxVisibleRows rows ----------
+
+    [Fact]
+    public void RecipeSelector_ScrollConstants()
+    {
+        Assert.Equal(6, UixSelectorDialogLayout.RecipeMaxVisibleRows);
+        Assert.Equal(4f, UixSelectorDialogLayout.RecipeScrollbarGap);
+        Assert.Equal(14f, UixSelectorDialogLayout.RecipeScrollbarWidth);
+        Assert.Equal(UixGapRoles.ScrollbarGutter, UixSelectorDialogLayout.RecipeScrollbarGap);
+        Assert.Equal(UixScrollbarStyles.FullLane, UixSelectorDialogLayout.RecipeScrollbarWidth);
+    }
+
+    /// <summary>The recipe selector before the scrolling change (every row shown), recomputed from the constants.</summary>
+    private static (float Width, float Height, UixRect Inset, UixRect Grid, UixRect Name, UixRect Description, UixRect Ingredient)
+        OldRecipeSelector(int count)
+    {
+        int n = Math.Max(1, count);
+        int columns = Math.Min(n, 7);
+        int rows = (n + columns - 1) / columns;
+        float gridWidth = columns * 51f;
+        float contentWidth = Math.Max(300f, gridWidth + 8f);
+        var inset = new UixRect(10f, 32f, contentWidth, rows * 51f + 8f);
+        var grid = new UixRect(inset.X + UixPixel.CenterUnscaled(contentWidth, gridWidth - 3f), inset.Y + 4f, gridWidth, rows * 51f);
+        var name = new UixRect(10f, inset.Bottom + 6f, contentWidth, 24f);
+        var description = new UixRect(10f, name.Bottom + 4f, contentWidth, 48f);
+        var ingredient = new UixRect(10f, description.Bottom + 4f, contentWidth, 20f);
+        return (contentWidth + 20f, ingredient.Bottom + 10f, inset, grid, name, description, ingredient);
+    }
+
+    [Fact]
+    public void RecipeSelector_UpToSixRows_IdenticalToOldLayout_NotScrollable()
+    {
+        for (int count = 1; count <= 42; count++)
+        {
+            UixRecipeSelectorLayout l = UixSelectorDialogLayout.RecipeSelector(count);
+            var old = OldRecipeSelector(count);
+            Assert.True(l.Rows <= 6, $"count {count}: {l.Rows} rows");
+            Assert.Equal(old.Width, l.Width);
+            Assert.Equal(old.Height, l.Height);
+            AssertRect(old.Inset, l.Inset);
+            AssertRect(old.Grid, l.Grid);
+            AssertRect(old.Name, l.Name);
+            AssertRect(old.Description, l.Description);
+            AssertRect(old.Ingredient, l.Ingredient);
+            Assert.False(l.IsScrollable, $"count {count}");
+            Assert.Equal(l.Rows, l.VisibleRows);
+            Assert.Equal(l.Grid, l.Clip);
+            Assert.Equal(0f, l.Scrollbar.Width);
+            Assert.Equal(0f, l.MaxScroll);
+            Assert.Equal(l.Rows * 51f, l.ContentHeight);
+            Assert.Equal(0f, l.ClampScroll(100f));
+            Assert.Equal((0, l.Rows), l.VisibleRowRange(0f));
+            Assert.Equal((0, l.Rows), l.VisibleRowRange(1000f));
+            Assert.Equal((0, l.Rows), l.VisibleRowRange(float.NaN));
+        }
+    }
+
+    [Fact]
+    public void RecipeSelector_FortyThree_ScrollingExactNumbers()
+    {
+        UixRecipeSelectorLayout l = UixSelectorDialogLayout.RecipeSelector(43);
+        Assert.Equal(7, l.Columns);
+        Assert.Equal(7, l.Rows);
+        Assert.Equal(6, l.VisibleRows);
+        Assert.True(l.IsScrollable);
+        // Content width max(300, 357 + 8 + 4 + 14) = 383; the inset spans it minus the scrollbar part (365).
+        AssertRect(new UixRect(10, 32, 365, 314), l.Inset);     // 6 * 51 + 8
+        AssertRect(new UixRect(15, 36, 357, 357), l.Grid);      // all 7 rows; R9: 10 + floor((365 - 354) / 2)
+        AssertRect(new UixRect(15, 36, 357, 303), l.Clip);      // 6 * 51 - 3
+        AssertRect(new UixRect(379, 32, 14, 314), l.Scrollbar); // inset.Right + 4
+        AssertRect(new UixRect(10, 352, 383, 24), l.Name);
+        AssertRect(new UixRect(10, 380, 383, 48), l.Description);
+        AssertRect(new UixRect(10, 432, 383, 20), l.Ingredient);
+        Assert.Equal(403f, l.Width);
+        Assert.Equal(462f, l.Height);
+        Assert.Equal(357f, l.ContentHeight);
+        Assert.Equal(51f, l.MaxScroll);
+        Assert.Equal(l.Width - RP, l.Scrollbar.Right);
+    }
+
+    [Theory]
+    [InlineData(43)]
+    [InlineData(50)]
+    [InlineData(100)]
+    [InlineData(4096)]
+    public void RecipeSelector_Scrolling_HeightCappedAtSixRows_GeometryConsistent(int count)
+    {
+        UixRecipeSelectorLayout six = UixSelectorDialogLayout.RecipeSelector(42);
+        UixRecipeSelectorLayout l = UixSelectorDialogLayout.RecipeSelector(count);
+        Assert.True(l.IsScrollable);
+        Assert.Equal(6, l.VisibleRows);
+        Assert.Equal(six.Height, l.Height);
+        AssertRect(six.Inset, l.Inset);
+        Assert.Equal(six.Width + 18f, l.Width);
+        Assert.Equal(6 * 51f + 8f, l.Inset.Height);
+        Assert.Equal(6 * 51f - 3f, l.Clip.Height);
+        Assert.Equal(l.Grid.X, l.Clip.X);
+        Assert.Equal(l.Grid.Y, l.Clip.Y);
+        Assert.Equal(l.Grid.Width, l.Clip.Width);
+        Assert.Equal(l.Rows * 51f, l.Grid.Height);
+        Assert.Equal(l.Inset.Right + 4f, l.Scrollbar.X);
+        Assert.Equal(14f, l.Scrollbar.Width);
+        Assert.Equal(l.Inset.Y, l.Scrollbar.Y);
+        Assert.Equal(l.Inset.Height, l.Scrollbar.Height);
+        Assert.Equal((l.Rows - 6) * 51f, l.MaxScroll);
+        Assert.Equal(l.Rows * 51f, l.ContentHeight);
+        // At the end the last row's slots end exactly at the clip's bottom.
+        Assert.Equal(l.Clip.Height, l.ContentHeight - 3f - l.MaxScroll, 3);
+    }
+
+    [Theory]
+    [InlineData(float.NaN, 0f)]
+    [InlineData(-1f, 0f)]
+    [InlineData(float.NegativeInfinity, 0f)]
+    [InlineData(0f, 0f)]
+    [InlineData(25.5f, 25.5f)]
+    [InlineData(204f, 204f)]
+    [InlineData(205f, 204f)]
+    [InlineData(float.PositiveInfinity, 204f)]
+    [InlineData(float.MaxValue, 204f)]
+    public void RecipeSelector_ClampScroll_TenRows(float offset, float expected)
+    {
+        UixRecipeSelectorLayout l = UixSelectorDialogLayout.RecipeSelector(70); // 7 x 10, max scroll 4 * 51 = 204
+        Assert.Equal(10, l.Rows);
+        Assert.Equal(204f, l.MaxScroll);
+        Assert.Equal(expected, l.ClampScroll(offset));
+    }
+
+    [Theory]
+    [InlineData(0f, 0, 6)]       // ceil(303 / 51) = 6
+    [InlineData(25f, 0, 7)]      // ceil(328 / 51) = 7: row 6 peeks in
+    [InlineData(51f, 1, 7)]
+    [InlineData(102f, 2, 8)]
+    [InlineData(204f, 4, 10)]    // max: ceil(507 / 51) = 10
+    [InlineData(1e9f, 4, 10)]    // clamped to max
+    [InlineData(float.PositiveInfinity, 4, 10)]
+    [InlineData(-50f, 0, 6)]     // clamped to 0
+    [InlineData(float.NaN, 0, 6)]
+    public void RecipeSelector_VisibleRowRange_TenRows(float offset, int first, int end)
+    {
+        UixRecipeSelectorLayout l = UixSelectorDialogLayout.RecipeSelector(70);
+        Assert.Equal((first, end), l.VisibleRowRange(offset));
+    }
+
+    [Fact]
+    public void RecipeSelector_VisibleRowRange_EverySubPixelOffset_CoversViewport()
+    {
+        UixRecipeSelectorLayout l = UixSelectorDialogLayout.RecipeSelector(70);
+        for (float offset = 0f; offset <= l.MaxScroll; offset += 0.25f)
+        {
+            (int first, int end) = l.VisibleRowRange(offset);
+            Assert.InRange(first, 0, l.Rows - 1);
+            Assert.InRange(end, first + 1, l.Rows);
+            Assert.InRange(end - first, 6, 7);
+            // The first row's pitch square reaches into the viewport; the last ends at or below its bottom.
+            Assert.True((first + 1) * 51f > offset, $"offset {offset}: first {first}");
+            Assert.True(end * 51f >= offset + l.Clip.Height, $"offset {offset}: end {end}");
+        }
+    }
+
+    [Fact]
+    public void RecipeSelector_MaxCount_ScrollValuesFinite()
+    {
+        UixRecipeSelectorLayout l = UixSelectorDialogLayout.RecipeSelector(4096);
+        Assert.Equal(586, l.Rows);
+        Assert.Equal(580 * 51f, l.MaxScroll);
+        Assert.True(float.IsFinite(l.MaxScroll) && float.IsFinite(l.ContentHeight));
+        Assert.Equal(l.MaxScroll, l.ClampScroll(float.PositiveInfinity));
+        Assert.Equal((580, 586), l.VisibleRowRange(float.PositiveInfinity));
+        Assert.Equal((0, 6), l.VisibleRowRange(0f));
+        foreach (UixRect r in new[] { l.Inset, l.Grid, l.Clip, l.Scrollbar, l.Name, l.Description, l.Ingredient })
+        {
+            AssertAllFinite(r);
+        }
+        Assert.Equal(UixSelectorDialogLayout.RecipeSelector(int.MaxValue), l);
+    }
+
+    [Fact]
+    public void RecipeSelector_VisibleRowRange_MatchesSkillItemGridRowsInView()
+    {
+        // The pure grid's RowsInView over the clip at the scroll offset agrees with the layout's VisibleRowRange.
+        UixRecipeSelectorLayout l = UixSelectorDialogLayout.RecipeSelector(100);
+        var grid = new UixSkillItemGridLayout(l.Columns, l.Rows);
+        for (float offset = 0f; offset <= l.MaxScroll; offset += 7f)
+        {
+            Assert.Equal(l.VisibleRowRange(offset), grid.RowsInView(offset, l.Clip.Height));
+        }
     }
 }

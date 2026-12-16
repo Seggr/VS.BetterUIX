@@ -60,6 +60,27 @@ public readonly record struct UixSkillItemGridLayout
     }
 
     /// <summary>
+    /// The rows at least partly inside a viewport (a clip, e.g. a scrolling recipe selector) that spans <paramref name="top"/> ..
+    /// <paramref name="top"/> + <paramref name="height"/> — render pixels relative to the grid origin at GUI scale
+    /// <paramref name="scale"/> (a non-positive or non-finite scale counts as 1): the first such row and the row after the last
+    /// (exclusive end), clamped to 0..<see cref="Rows"/>. A row counts by its whole pitch square. (0, 0) for an empty viewport, NaN
+    /// or a viewport outside the grid.
+    /// </summary>
+    public (int First, int End) RowsInView(double top, double height, double scale = 1.0)
+    {
+        if (double.IsNaN(top) || double.IsNaN(height) || !(height > 0) || Rows == 0)
+        {
+            return (0, 0);
+        }
+        double pitch = Pitch * UixPixel.SafeScale(scale);
+        double firstD = Math.Floor(top / pitch);
+        double endD = Math.Ceiling((top + height) / pitch);
+        int first = (int)Math.Clamp(firstD, 0, Rows);
+        int end = (int)Math.Clamp(endD, 0, Rows);
+        return end > first ? (first, end) : (0, 0);
+    }
+
+    /// <summary>
     /// The cell under (<paramref name="x"/>, <paramref name="y"/>) — render pixels relative to the grid origin at GUI
     /// scale <paramref name="scale"/> (a non-positive or non-finite scale counts as 1) — using vanilla's hover test: the
     /// whole pitch square (slot plus padding), left / top edges inclusive, right / bottom exclusive. -1 outside the grid

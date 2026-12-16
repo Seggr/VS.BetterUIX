@@ -86,4 +86,15 @@ public class IconsPlaygroundJsSyncTests
         Assert.Contains("iconStrokePx", js);
         Assert.Contains("iconViewBoxStroke", js);
     }
+
+    /// <summary>The cooking pot (empty-slot hint of the mixing bowl's pot slot) has the same SVG body in C# and icons.js ('cooking-pot').</summary>
+    [Fact]
+    public void CookingPot_BodyMatchesIconsJs()
+    {
+        Assert.Equal("cooking-pot", BetterUIX.Controls.Controls.UixIconNames.Name(UixIcon.CookingPot));
+        Match m = Regex.Match(ReadIconsJs(), @"(?m)^\s*'cooking-pot'\s*:\s*'(?<body>[^']*)'\s*,?\s*$");
+        Assert.True(m.Success, $"{IconsJsRelativePath}: 'cooking-pot' entry not found.");
+        Assert.Equal(UixIconPaths.Body(UixIcon.CookingPot), m.Groups["body"].Value);
+        Assert.NotNull(UixIconPaths.Commands(UixIcon.CookingPot));
+    }
 }

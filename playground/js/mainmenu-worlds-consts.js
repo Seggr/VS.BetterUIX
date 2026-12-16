@@ -15,7 +15,8 @@
 //   WORLDS_SORT    <- UixWorldSort, WORLDS_SERVER_SORT <- UixServerSort, WORLDS_MODE <- UixWorldsMode (sort keys, remembered mode)
 // Logic ports: layout -> UixWorldsWindowLayout / UixWorldsListLayout; lists, formatting, servers -> UixWorldListFormat.
 
-import { DIALOG_SHELL } from './interfaces.js';
+import { DIALOG_SHELL, MAIN_MENU } from './interfaces.js';
+import { rowFit, rowGrow, rowTotal } from './controls-consts.js';
 import { safeScale, roundHalfUp, centerUnscaled, stack, stackStart, stackTotal } from './pixel.js';
 
 /** The window on the main menu (GUI units) and its shell: one size policy for both modes. */
@@ -40,6 +41,8 @@ export const WORLDS_WINDOW = {
   /** The mode tab's glyph size and the gap between its glyph, label and count. */
   tabGlyphSize: 16,
   tabInnerGap: 8,
+  /** A tab's count pill is its count text plus this much (both sides together; .uix-tab__count). */
+  tabCountPadding: 8,
 };
 
 /** The list well and the shared row (worlds, saved servers and public servers use the same row geometry). */
@@ -274,20 +277,53 @@ export function worldsToolbarLayout(toolbar, { leadWidth = 0, searchWidth = WORL
  * everything does not fit, the utility buttons collapse to icon buttons (iconButtonSize square; their label moves to the
  * tooltip). Returns { compact, left: rects, right: rects (in the given order, left to right) }.
  */
-export function worldsFooterLayout(footer, leftWidths, rightWidths) {
+export function worldsFooterLayout(footer, leftWidths, rightWidths, rightRequired = null) {
   const W = WORLDS_WINDOW;
   const g = W.footerButtonGap;
   const sum = (a) => a.reduce((n, x) => n + x, 0) + Math.max(0, a.length - 1) * g;
   const between = leftWidths.length && rightWidths.length ? g : 0;
   const compact = sum(leftWidths) + between + sum(rightWidths) > footer.w;
   const lw = compact ? leftWidths.map(() => W.iconButtonSize) : leftWidths;
+  const fr = footer.x + footer.w;
+  // UixWorldsWindowLayout.InFooter: clipped to the footer's right edge (zero width past it).
+  const inFooter = (x, w) => { const cx = Math.min(x, fr); return rect(cx, footer.y, Math.max(0, Math.min(w, fr - cx)), footer.h); };
   const left = [];
   let x = footer.x;
-  for (const w of lw) { left.push(rect(x, footer.y, w, footer.h)); x += w + g; }
+  for (const w of lw) { left.push(inFooter(x, w)); x += w + g; }
+  // UixWorldsWindowLayout.Footer: the right group fits the room right of the (collapsed) utilities (UixRowFit.Fit).
+  const leftEnd = left.length ? left[left.length - 1].x + left[left.length - 1].w + g : footer.x;
+  const rw = rowFit(rightWidths, rightRequired ?? rightWidths, Math.max(0, fr - leftEnd), g);
   const right = [];
-  x = footer.x + footer.w - sum(rightWidths);
-  for (const w of rightWidths) { right.push(rect(x, footer.y, w, footer.h)); x += w + g; }
+  // Right-aligned, but never starting left of leftEnd (zero widths: the gaps alone would reach back over the utilities).
+  x = Math.max(fr - rowTotal(rw, g), leftEnd);
+  for (const w of rw) { right.push(inFooter(x, w)); x += w + g; }
   return { compact, left, right };
+}
+
+/**
+ * UixWorldsWindowLayout.TabContentWidth: side padding both sides, glyph, gap, label (measured at the drawn font) and, with a count,
+ * another gap and the count pill (count text + tabCountPadding). Unscaled.
+ */
+export function worldsTabContentWidth(sidePadding, labelWidth, countTextWidth) {
+  const W = WORLDS_WINDOW;
+  const fin = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
+  const count = fin(countTextWidth);
+  return 2 * fin(sidePadding) + W.tabGlyphSize + W.tabInnerGap + fin(labelWidth) + (count > 0 ? W.tabInnerGap + count + W.tabCountPadding : 0);
+}
+
+/**
+ * UixWorldsWindowLayout.Tabs: the mode tabs on the strip, worldTabSpacing apart, each worldTabWidth grown to its content width,
+ * squeezed into the strip only when they do not fit it (UixRowFit).
+ */
+export function worldsTabsLayout(strip, contentWidths) {
+  const grown = rowGrow(contentWidths.map(() => MAIN_MENU.worldTabWidth), contentWidths);
+  const widths = rowFit(grown, contentWidths, strip.w, MAIN_MENU.worldTabSpacing);
+  let x = strip.x;
+  return widths.map((w) => {
+    const r = rect(x, strip.y, w, strip.h);
+    x += w + MAIN_MENU.worldTabSpacing;
+    return r;
+  });
 }
 
 /**

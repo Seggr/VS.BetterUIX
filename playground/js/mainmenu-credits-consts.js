@@ -17,6 +17,8 @@
 //   CREDITS_MOVIE_SIZE   <- UixCreditsMovieSize (text size token per line part, UixTextSize)
 //   CREDITS_MOVIE_WEIGHT <- UixCreditsMovieWeight (font weight role per line part: UixTypography body / heading / button)
 //   CREDITS_MOVIE_STYLE  <- UixCreditsMovieStyle (colour mixes of the mainmenu.credits.* classes built by UixMainMenuStyles)
+//   CREDITS_OUTLINE      <- UixCreditsOutline (the black text outline of every mainmenu.credits.* class: border fields = outline,
+//                           UixTextOutline; drawn here as -webkit-text-stroke under the fill, paint-order: stroke fill)
 // MAIN_MENU_CREDITS_STYLE_CLASSES mirrors UixMainMenuStyles.CreditsClasses (same order). The scroll speed and the looping content
 // top stay UixCreditsRoll.ScrollSpeed / ContentTop (CREDITS_ROLL, creditsContentTop in interfaces.js).
 // The functions below are ported 1:1 to BetterUIX.Controls (public, Harmony-free, unit-tested):
@@ -25,7 +27,7 @@
 //   .CreditsSubheading / .CreditsRole.
 
 import * as C from './color.js';
-import { roundHalfUp, safeScale } from './pixel.js';
+import { line, roundHalfUp, safeScale } from './pixel.js';
 
 /** The served path of the curated data file, relative to the repo root (serve.ps1 serves the repo root). */
 export const CREDITS_DATA_FILE = 'BetterUIX/assets/betteruix/config/mainmenu-credits.json';
@@ -89,6 +91,20 @@ export const CREDITS_MOVIE_STYLE = {
   subtitleAlpha: 1,
   roleAlpha: 1,
 };
+
+/**
+ * The default text outline of every credits class (user request 2026-12-15: legible over the busy background): black at alpha,
+ * width unscaled (rounded per GUI scale like every hairline, R3). In C# the classes carry it in their border fields (UixTextOutline).
+ */
+export const CREDITS_OUTLINE = {
+  width: 1.5,
+  alpha: 1,
+};
+
+/** UixTextOutline.Of for the default credits outline at GUI scale s: { color (rgba hex), width (device px) }. */
+export function creditsOutline(s) {
+  return { color: C.toHex(C.withAlpha(C.parseHex('#000000'), CREDITS_OUTLINE.alpha)), width: line(CREDITS_OUTLINE.width, safeScale(s)) };
+}
 
 /** The style classes of the column, in line-part order (reused: .heading, .name; new: .title, .subtitle, .subheading, .role). */
 export const MAIN_MENU_CREDITS_STYLE_CLASSES = [

@@ -1080,7 +1080,7 @@ public class UixVanillaUiConfigJsonTests
             "RestyleScrollbars", "RestyleSlotTints", "RestyleInsets", "RestyleSwitches", "RestyleDialogBackgrounds", "RestyleGameOverlays",
             "RestyleStatbars", "RestyleItemTooltips", "RestyleKeyHints", "HideVanillaFocusOverlay", "RestyleBlockInfoHud",
             "RestyleTutorialHud", "RestyleBossBarLabel", "RestyleDevToolDialogs", "RestyleTextButtons", "RestyleSliders",
-            "RestyleDropDowns", "RestyleToggleButtons", "RestyleTextInputs",
+            "RestyleDropDowns", "RestyleToggleButtons", "RestyleTextInputs", "RestyleSlotGrids",
         };
 
     private static readonly UixVanillaUiConfig RestyleOff = new()
@@ -1104,6 +1104,7 @@ public class UixVanillaUiConfigJsonTests
         RestyleDropDowns = false,
         RestyleToggleButtons = false,
         RestyleTextInputs = false,
+        RestyleSlotGrids = false,
     };
 
     /// <summary>
@@ -1152,6 +1153,7 @@ public class UixVanillaUiConfigJsonTests
         "RestyleDropDowns" => c with { RestyleDropDowns = value },
         "RestyleToggleButtons" => c with { RestyleToggleButtons = value },
         "RestyleTextInputs" => c with { RestyleTextInputs = value },
+        "RestyleSlotGrids" => c with { RestyleSlotGrids = value },
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, null),
     };
 

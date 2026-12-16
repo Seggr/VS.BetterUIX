@@ -132,21 +132,21 @@ public class UixCharacterEnvironmentLayoutTests
     // ---------- Compute ----------
 
     [Fact]
-    public void Compute_ThreeLines_Window482()
+    public void Compute_ThreeLines_Window527()
     {
         UixCharacterDialogGeometry window = Window;
-        Near(378f, window.Height); // vanilla character window without the strip
+        Near(423f, window.Height); // character window without the strip
         UixCharacterEnvironmentGeometry g = UixCharacterEnvironmentLayout.Compute(window, 3);
-        Near(482f, g.WindowHeight);
-        // The panel spans the content: 391 wide (385 + 2 x VanillaTabBleed).
-        NearRect(new UixRect(10f, 376f, 391f, 96f), g.Panel);
-        NearRect(new UixRect(18f, 384f, 375f, 20f), g.Header);
+        Near(527f, g.WindowHeight);
+        // The panel spans the content: 440 wide (UixCharacterDialogLayout.ContentWidth), 8 below its bottom (413).
+        NearRect(new UixRect(10f, 421f, 440f, 96f), g.Panel);
+        NearRect(new UixRect(18f, 429f, 424f, 20f), g.Header);
         Assert.Equal(3, g.Rows.Length);
-        NearRect(new UixRect(18f, 404f, 150f, 20f), g.Rows[0].Label);
-        NearRect(new UixRect(176f, 404f, 217f, 20f), g.Rows[0].Value);
-        Near(424f, g.Rows[1].Label.Y);
-        Near(444f, g.Rows[2].Label.Y);
-        Near(444f, g.Rows[2].Value.Y);
+        NearRect(new UixRect(18f, 449f, 150f, 20f), g.Rows[0].Label);
+        NearRect(new UixRect(176f, 449f, 266f, 20f), g.Rows[0].Value);
+        Near(469f, g.Rows[1].Label.Y);
+        Near(489f, g.Rows[2].Label.Y);
+        Near(489f, g.Rows[2].Value.Y);
         Near(g.Panel.Bottom - UixCharacterEnvironmentLayout.Padding, g.Rows[2].Label.Bottom);
     }
 
@@ -157,7 +157,7 @@ public class UixCharacterEnvironmentLayoutTests
     {
         UixCharacterEnvironmentGeometry g = UixCharacterEnvironmentLayout.Compute(Window, lines);
         Near(36f, g.Panel.Height);
-        Near(422f, g.WindowHeight);
+        Near(467f, g.WindowHeight);
         Assert.Empty(g.Rows);
     }
 
@@ -165,20 +165,20 @@ public class UixCharacterEnvironmentLayoutTests
     public void Compute_NoteRow_SpansInnerWidth()
     {
         UixCharacterEnvironmentGeometry g = UixCharacterEnvironmentLayout.Compute(Window, 4, new[] { false, false, false, true });
-        Near(502f, g.WindowHeight);
-        NearRect(new UixRect(18f, 464f, 0f, 20f), g.Rows[3].Label);
-        NearRect(new UixRect(18f, 464f, 375f, 20f), g.Rows[3].Value);
-        NearRect(new UixRect(18f, 404f, 150f, 20f), g.Rows[0].Label);
+        Near(547f, g.WindowHeight);
+        NearRect(new UixRect(18f, 509f, 0f, 20f), g.Rows[3].Label);
+        NearRect(new UixRect(18f, 509f, 424f, 20f), g.Rows[3].Value);
+        NearRect(new UixRect(18f, 449f, 150f, 20f), g.Rows[0].Label);
     }
 
     [Fact]
     public void Compute_ShortNotesList_MissingAreLabelRows()
     {
         UixCharacterEnvironmentGeometry g = UixCharacterEnvironmentLayout.Compute(Window, 3, new[] { true });
-        NearRect(new UixRect(18f, 404f, 375f, 20f), g.Rows[0].Value);
+        NearRect(new UixRect(18f, 449f, 424f, 20f), g.Rows[0].Value);
         Near(0f, g.Rows[0].Label.Width);
-        NearRect(new UixRect(18f, 424f, 150f, 20f), g.Rows[1].Label);
-        NearRect(new UixRect(176f, 444f, 217f, 20f), g.Rows[2].Value);
+        NearRect(new UixRect(18f, 469f, 150f, 20f), g.Rows[1].Label);
+        NearRect(new UixRect(176f, 489f, 266f, 20f), g.Rows[2].Value);
     }
 
     [Fact]

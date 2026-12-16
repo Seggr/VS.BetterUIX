@@ -364,6 +364,26 @@ public class InventoryPlaygroundJsSyncTests
         Assert.Equal("slot.tinted", m.Groups["v"].Value);
     }
 
+    /// <summary>SLOT_CLASS (a string scalar) = <see cref="UixSlotStyles.ClassName"/>.</summary>
+    [Fact]
+    public void SlotClass_MatchesUixSlotStylesClassName()
+    {
+        Match m = Regex.Match(ReadInventoryJs(), @"(?m)^export\s+const\s+SLOT_CLASS\s*=\s*'(?<v>[^']*)'\s*;");
+        Assert.True(m.Success, $"{InventoryJsRelativePath}: could not find \"export const SLOT_CLASS = '...';\".");
+        Assert.Equal(UixSlotStyles.ClassName, m.Groups["v"].Value);
+        Assert.Equal("slot", m.Groups["v"].Value);
+    }
+
+    /// <summary>SLOT_SELECTED_CLASS (a string scalar) = <see cref="UixSlotStyles.SelectedClass"/>.</summary>
+    [Fact]
+    public void SlotSelectedClass_MatchesUixSlotStylesSelectedClass()
+    {
+        Match m = Regex.Match(ReadInventoryJs(), @"(?m)^export\s+const\s+SLOT_SELECTED_CLASS\s*=\s*'(?<v>[^']*)'\s*;");
+        Assert.True(m.Success, $"{InventoryJsRelativePath}: could not find \"export const SLOT_SELECTED_CLASS = '...';\".");
+        Assert.Equal(UixSlotStyles.SelectedClass, m.Groups["v"].Value);
+        Assert.Equal("slot.selected", m.Groups["v"].Value);
+    }
+
     /// <summary>SLOT_STATES is derived (Object.keys(SLOT_STATE_BORDER), whose keys are pinned to UixSlotState above), not a literal.</summary>
     [Fact]
     public void SlotStates_IsDerivedFromSlotStateBorder()
@@ -375,7 +395,8 @@ public class InventoryPlaygroundJsSyncTests
             new[]
             {
                 "SLOT_GRID", "SLOT_STYLE", "SLOT_STATE_BORDER", "SLOT_STATE_BORDER_WIDTH", "SLOT_STATE_FILL", "HOTBAR_LAYOUT", "HOTBAR_PANEL",
-                "CHOICE_GRID", "WAYPOINT_CELLS", "SLOT_TAG", "VANILLA_UI_SWITCHES", "SLOT_TINTED_CLASS",
+                "CHOICE_GRID", "WAYPOINT_CELLS", "SLOT_TAG", "VANILLA_UI_SWITCHES", "SLOT_TINTED_CLASS", "SLOT_CLASS",
+                "SLOT_SELECTED_CLASS",
             },
             // Intentionally unsynced: SLOT_STATES is derived from SLOT_STATE_BORDER's keys (no literal; pinned by
             // SlotStates_IsDerivedFromSlotStateBorder and SlotStateBorder_MatchesResolveBorderColour).

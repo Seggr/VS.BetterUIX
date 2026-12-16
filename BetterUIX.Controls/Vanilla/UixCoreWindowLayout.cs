@@ -252,8 +252,9 @@ public sealed record UixCharacterDialogGeometry(
 /// Pure layout and tab mapping of the BetterUIX character window: a compact tab strip (<see cref="TabHeight"/> tabs plus the
 /// underline) at the shell's content top right under the compact title bar, then, <see cref="TabsContentGap"/> below the
 /// underline, the character tab (armour column, left gear column, the entity preview well, right gear column; vanilla's
-/// columns and 10-unit gaps) centred in a content area wide enough for mod tabs (vanilla's traits text is 385 wide). All
-/// values are unscaled GUI units.
+/// columns and 10-unit gaps, vanilla's size) centred both ways in a content area of at least <see cref="ContentWidth"/> x
+/// <see cref="ContentHeight"/>, roomier than the columns and vanilla's 385 wide traits text need (the tab strip fits more tabs, mod
+/// tabs get more room). All values are unscaled GUI units.
 /// </summary>
 public static class UixCharacterDialogLayout
 {
@@ -271,7 +272,8 @@ public static class UixCharacterDialogLayout
 
     /// <summary>
     /// Minimum width of the mod tab area (<see cref="UixCharacterDialogGeometry.ModTabArea"/>; vanilla's traits tab puts its rich
-    /// text 385 wide at x 0). The content is this plus <see cref="VanillaTabBleed"/> on both sides.
+    /// text 385 wide at x 0). The content is at least this plus <see cref="VanillaTabBleed"/> on both sides (in practice
+    /// <see cref="ContentWidth"/> is wider, so the area is 434).
     /// </summary>
     public const float ModTabContentWidth = 385f;
 
@@ -299,6 +301,20 @@ public static class UixCharacterDialogLayout
     /// <summary>Gap between the tab underline and the tab content.</summary>
     public const float TabsContentGap = 4f;
 
+    /// <summary>
+    /// Width of the content area (every tab; the tab strip is as wide). About 12 % wider than the 391 the columns and vanilla's 385 traits
+    /// text needed, so the tab strip has room for the vanilla tabs plus a mod tab or two (Gourmand was clipped) and mod tabs get more room;
+    /// tabs that still do not fit scroll between the strip's overflow arrows (<see cref="UixTabOverflow"/>). Window 460 wide.
+    /// </summary>
+    public const float ContentWidth = 440f;
+
+    /// <summary>
+    /// Height of the content area (every tab). About 12 % taller than the gear columns (<see cref="ColumnsHeight"/>, 303); the Character
+    /// tab's columns and preview well keep their vanilla size and are centred in it vertically (vanilla draws the player model at fixed
+    /// offsets from the well's top-left, so the well does not grow). Window 423 high with the compact tab strip.
+    /// </summary>
+    public const float ContentHeight = 348f;
+
     /// <summary>Character inventory slot ids of the left gear column (vanilla order).</summary>
     public static int[] LeftSlotIds() => new[] { 0, 1, 2, 11, 3, 4 };
 
@@ -316,15 +332,62 @@ public static class UixCharacterDialogLayout
         return showArmorSlots ? width + slot + ColumnGap : width;
     }
 
+    /// <summary>Height of the character tab's columns and preview well: <see cref="SlotRows"/> slots (303, vanilla's).</summary>
+    public static float ColumnsHeight() => SlotRows * UixSlotGridDialogLayout.Pitch - UixSlotGridDialogLayout.SlotPadding;
+
     /// <summary>
     /// The window geometry; <paramref name="tabsHeight"/> is the height of the tab strip (normally <see cref="TabStripHeight"/>;
     /// negative / NaN → 0). The tabs start at <see cref="UixDialogShellLayout.ContentTop"/>, the content
     /// <see cref="TabsContentGap"/> below them. The mod tab area starts <see cref="VanillaTabContentTop"/> above the content, so a
     /// vanilla tab handler's y 25 lands right under the tabs, and is inset by <see cref="VanillaTabBleed"/> from the content's left,
     /// right and bottom edge (at least <see cref="ModTabContentWidth"/> wide), so content that bleeds past <c>fixedWidth</c> /
-    /// <c>fixedHeight</c> like in vanilla's padded area stays inside the content.
+    /// <c>fixedHeight</c> like in vanilla's padded area stays inside the content. The content is at least <see cref="ContentWidth"/> x
+    /// <see cref="ContentHeight"/> (and at least the columns); the Character tab's block is centred in it both ways.
     /// </summary>
     public static UixCharacterDialogGeometry Compute(float tabsHeight, bool showArmorSlots)
+    {
+        float contentWidth = Math.Max(ContentWidth, Math.Max(ModTabContentWidth + 2f * VanillaTabBleed, ColumnsWidth(showArmorSlots)));
+        float contentHeight = Math.Max(ContentHeight, ColumnsHeight());
+        return Build(tabsHeight, showArmorSlots, contentWidth, contentHeight);
+    }
+
+    /// <summary>
+    /// The window geometry sized for a hosted tab (another mod's tab, or the dialog's own patched <c>ComposeCharacterTab</c> hosted in the
+    /// tab area): <see cref="UixCharacterDialogGeometry.ModTabArea"/> is <paramref name="areaWidth"/> x <paramref name="areaHeight"/> (the
+    /// measured extent of the tab's content, <see cref="UixHostedTabLayout.Extent"/>), rounded up to whole units, at least the
+    /// <see cref="Compute"/> area (the Character tab's size, so small tabs keep today's window) and at most what keeps the whole window
+    /// within <paramref name="maxWindowWidth"/> x <paramref name="maxWindowHeight"/> (the screen, unscaled; when even the minimum does not
+    /// fit, the minimum wins). The content grows by the same amount (the area keeps its vanilla offsets: <see cref="VanillaTabContentTop"/>
+    /// above the content, <see cref="VanillaTabBleed"/> inside its sides and bottom); everything else follows <see cref="Compute"/>. Non-finite
+    /// or negative sizes count as 0 (the minimum); non-finite or non-positive maxima as no limit.
+    /// </summary>
+    public static UixCharacterDialogGeometry ComputeForTabArea(float tabsHeight, bool showArmorSlots, float areaWidth, float areaHeight,
+        float maxWindowWidth = float.PositiveInfinity, float maxWindowHeight = float.PositiveInfinity)
+    {
+        UixCharacterDialogGeometry min = Compute(tabsHeight, showArmorSlots);
+        float minW = min.ModTabArea.Width;
+        float minH = min.ModTabArea.Height;
+        float maxW = Limit(maxWindowWidth, min.Width - minW, minW);
+        float maxH = Limit(maxWindowHeight, min.Height - minH, minH);
+        float w = Math.Clamp(WholeUp(areaWidth), minW, maxW);
+        float h = Math.Clamp(WholeUp(areaHeight), minH, maxH);
+        if (w == minW && h == minH)
+        {
+            return min;
+        }
+        // Inverse of ModTabArea: the area is the content minus the bleed on both sides, and reaches from VanillaTabContentTop above the
+        // content to the bleed above the content's bottom.
+        return Build(tabsHeight, showArmorSlots, w + 2f * VanillaTabBleed, h - VanillaTabContentTop + VanillaTabBleed);
+    }
+
+    /// <summary>The largest area size that keeps the window within <paramref name="maxWindow"/> (chrome subtracted), never below <paramref name="min"/>.</summary>
+    private static float Limit(float maxWindow, float chrome, float min)
+        => float.IsFinite(maxWindow) && maxWindow > 0f ? Math.Max(min, MathF.Floor(maxWindow - chrome)) : float.PositiveInfinity;
+
+    /// <summary>Rounded up to a whole unit (R9); non-finite or negative → 0.</summary>
+    private static float WholeUp(float value) => float.IsFinite(value) && value > 0f ? MathF.Ceiling(value) : 0f;
+
+    private static UixCharacterDialogGeometry Build(float tabsHeight, bool showArmorSlots, float contentWidth, float contentHeight)
     {
         const float pitch = UixSlotGridDialogLayout.Pitch;
         const float slot = pitch - UixSlotGridDialogLayout.SlotPadding;
@@ -332,14 +395,14 @@ public static class UixCharacterDialogLayout
         float tabsH = float.IsFinite(tabsHeight) ? Math.Max(0f, tabsHeight) : 0f;
 
         float columns = ColumnsWidth(showArmorSlots);
-        float contentWidth = Math.Max(ModTabContentWidth + 2f * VanillaTabBleed, columns);
-        float contentHeight = SlotRows * pitch - UixSlotGridDialogLayout.SlotPadding;
         var tabs = new UixRect(p, UixDialogShellLayout.ContentTop, contentWidth, tabsH);
         var content = new UixRect(p, tabs.Bottom + TabsContentGap, contentWidth, contentHeight);
         var modArea = ModTabArea(content);
 
+        // The Character tab's block (armour, gear columns, preview well) keeps its vanilla size, centred in the content both ways.
+        float columnsHeight = ColumnsHeight();
         float x = content.X + MathF.Floor((contentWidth - columns) / 2f);
-        float y = content.Y;
+        float y = content.Y + Math.Max(0f, MathF.Floor((contentHeight - columnsHeight) / 2f));
         UixRect head = default;
         UixRect body = default;
         UixRect legs = default;
@@ -351,7 +414,7 @@ public static class UixCharacterDialogLayout
             x += slot + ColumnGap;
         }
         var left = new UixRect(x, y, pitch, SlotRows * pitch);
-        var inset = new UixRect(x + slot + ColumnGap, y, InsetWidth, contentHeight);
+        var inset = new UixRect(x + slot + ColumnGap, y, InsetWidth, columnsHeight);
         var right = new UixRect(inset.Right + ColumnGap, y, pitch, SlotRows * pitch);
         return new UixCharacterDialogGeometry(contentWidth + 2f * p, content.Bottom + p, tabs, content, modArea, showArmorSlots,
             head, body, legs, left, inset, right);
@@ -361,7 +424,7 @@ public static class UixCharacterDialogLayout
     /// The parent area handed to mod tab handlers for <paramref name="content"/> (dialog-relative, unscaled): x inset by
     /// <see cref="VanillaTabBleed"/>, y <see cref="VanillaTabContentTop"/> above the content, width the content's minus the bleed on
     /// both sides, bottom the bleed above the content's bottom (sizes never negative): content width − 6 by content height + 22
-    /// (385 x 325 in the window, armour slots or not). Vanilla's 1.22.7 equivalent is the padded area of
+    /// (434 x 370 in the window, armour slots or not). Vanilla's 1.22.7 equivalent is the padded area of
     /// <c>GuiDialogCharacter.ComposeGuis</c>: fixed sizing, <c>fixedWidth</c> / <c>fixedHeight</c> = the character tab's inner size
     /// (373 x 326 with armour slots, 312 x 326 without), 20 units of padding around it. The size differs; what is kept is vanilla's
     /// convention: content from y 25, laid out from <c>fixedWidth</c> / <c>fixedHeight</c>, with room for a small bleed past them.

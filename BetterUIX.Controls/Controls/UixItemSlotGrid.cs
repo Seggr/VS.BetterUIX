@@ -1,7 +1,10 @@
 using System;
 using BetterUIX.Controls.Core;
+using BetterUIX.Controls.Rendering;
+using BetterUIX.Controls.Theme;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.API.Config;
 
 namespace BetterUIX.Controls.Controls;
 
@@ -55,12 +58,95 @@ public class UixItemSlotGrid : GuiElementItemSlotGrid
     /// <summary>The grid's layout (slot count = rendered slots).</summary>
     public UixSlotGridLayout Layout => new(renderedSlots.Count, cols);
 
+    /// <summary>
+    /// Optional hint for EMPTY slots of this grid (e.g. a pot icon and "Cooking container" on a slot that only takes cooking
+    /// containers): a faint icon in the well (style class <c>slot.hint</c>) and a tooltip while the empty slot is hovered. Slots with a
+    /// vanilla <c>BackgroundIcon</c> keep that icon instead. Null = none. Drawn only on the themed path.
+    /// </summary>
+    public UixSlotHint? EmptySlotHint
+    {
+        get => emptySlotHint;
+        set
+        {
+            emptySlotHint = value;
+            hintTooltip?.Dispose();
+            hintTooltip = null;
+        }
+    }
+
+    private UixSlotHint? emptySlotHint;
+    private UixIconTexture? hintIcon;
+    private UixIcon? hintIconKind;
+    private int hintScaleKey;
+    private UixTooltipPresenter? hintTooltip;
+    private UixTheme? hintTheme;
+    private int hintTooltipScaleKey;
+
     public override void RenderInteractiveElements(float deltaTime)
     {
         if (!renderer.Render(this, scissorBounds, SelectedSlotId, deltaTime, SlotTag, SlotTagIcon, cols, ZDepth))
         {
             base.RenderInteractiveElements(deltaTime);
+            return;
         }
+        if (emptySlotHint is { } hint && UixRuntime.Current is { } runtime)
+        {
+            RenderEmptySlotHint(runtime, hint, deltaTime);
+        }
+    }
+
+    /// <summary>The hint icon in every drawn empty slot (above the well) and the hint tooltip over a hovered empty slot.</summary>
+    private void RenderEmptySlotHint(UixRuntime runtime, UixSlotHint hint, float deltaTime)
+    {
+        ElementBounds[]? slotBounds = SlotBounds;
+        if (slotBounds is null)
+        {
+            return;
+        }
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
+        int scaleKey = (int)Math.Round(scale * 100f);
+        hintIcon ??= new UixIconTexture(api);
+        if (hintIconKind != hint.Icon || hintScaleKey != scaleKey || hintIcon.IsEmpty)
+        {
+            hintIcon.Generate(hint.Icon, UixSlotHint.IconSize);
+            hintIconKind = hint.Icon;
+            hintScaleKey = scaleKey;
+        }
+        UixTheme theme = runtime.Theme;
+        ElementBounds clip = Bounds.ParentBounds;
+        int count = Math.Min(renderedSlots.Count, slotBounds.Length);
+        UixRect? hoveredEmpty = null;
+        for (int index = 0; index < count; index++)
+        {
+            ElementBounds bounds = slotBounds[index];
+            ItemSlot slot = renderedSlots.GetValueAtIndex(index);
+            if (!UixSlotHint.ShowsIn(slot.Itemstack is null, slot.BackgroundIcon) || !bounds.PartiallyInside(clip))
+            {
+                continue;
+            }
+            bool hovered = hoverSlotId == renderedSlots.GetKeyAtIndex(index);
+            var rect = new UixRect((float)bounds.renderX, (float)bounds.renderY, (float)bounds.OuterWidth, (float)bounds.OuterHeight);
+            hintIcon.RenderCentered(rect.CenterX, rect.CenterY, UixSlotHintStyles.IconColor(theme, hovered), ZDepth + 1f);
+            if (hovered && hint.ShowsTooltip(true, slot.BackgroundIcon))
+            {
+                hoveredEmpty = rect;
+            }
+        }
+        if (string.IsNullOrEmpty(hint.Tooltip))
+        {
+            return;
+        }
+        if (hintTooltip is null || !ReferenceEquals(hintTheme, theme) || hintTooltipScaleKey != scaleKey)
+        {
+            // Fonts are baked at Generate at the GUI scale: a new theme, scale (or a new hint) regenerates the tooltip.
+            hintTooltip?.Dispose();
+            hintTooltip = new UixTooltipPresenter(api, hint.Tooltip);
+            hintTooltip.Generate();
+            hintTheme = theme;
+            hintTooltipScaleKey = scaleKey;
+        }
+        bool show = hoveredEmpty.HasValue && !UixOverlays.IsPointerCovered;
+        hintTooltip.Render(runtime, hoveredEmpty ?? default, show, false, UixSafeApi.IsLeftMouseDown(api), deltaTime);
     }
 
     /// <summary>
@@ -71,5 +157,11 @@ public class UixItemSlotGrid : GuiElementItemSlotGrid
     {
         base.Dispose();
         renderer?.Dispose();
+        hintIcon?.Dispose();
+        hintIcon = null;
+        hintIconKind = null;
+        hintTooltip?.Dispose();
+        hintTooltip = null;
+        hintTheme = null;
     }
 }

@@ -13,7 +13,7 @@ namespace BetterUIX.Tests.Vanilla;
 /// <c>CinematicHudFade</c>, <c>CinematicChatFade</c>, <c>CinematicTitleCards</c>, <c>CinematicWelcomeText</c>,
 /// <c>CinematicFadeTransitions</c> and <c>CinematicLetterbox</c> switches, then the idle seconds and the two critical fractions), written
 /// after the
-/// mod-workaround keys and before <c>HotbarIncompatibleMods</c>, with their own <see cref="UixVanillaUiConfigResult.MissingCinematicKeys"/>
+/// mod-workaround keys and before the vanilla fix keys (<see cref="UixVanillaUiConfigJson.VanillaFixKeys"/>) and <c>HotbarIncompatibleMods</c>, with their own <see cref="UixVanillaUiConfigResult.MissingCinematicKeys"/>
 /// rewrite flag, plus <see cref="UixVanillaUiConfig.CinematicHudSettings"/> and the retired <c>CinematicHudStabilityCritical</c> key
 /// (<see cref="UixVanillaUiConfigJson.RetiredKeys"/>, <see cref="UixVanillaUiConfigResult.HasRetiredKeys"/>).
 /// </summary>
@@ -275,7 +275,14 @@ public class UixVanillaUiConfigCinematicKeysTests
             Assert.StartsWith($"\"{AllKeys[i]}\"", lines[at + 1 + i]);
             Assert.Equal(1, lines.Count(l => l.StartsWith($"\"{AllKeys[i]}\"", StringComparison.Ordinal)));
         }
-        Assert.StartsWith($"\"{UixVanillaUiConfigJson.HotbarIncompatibleModsKey}\"", lines[at + 1 + AllKeys.Length]);
+        // The vanilla fix switches (VanillaFixKeys) follow the cinematic block, then HotbarIncompatibleMods.
+        int after = at + 1 + AllKeys.Length;
+        for (int i = 0; i < UixVanillaUiConfigJson.VanillaFixKeys.Count; i++)
+        {
+            Assert.StartsWith($"\"{UixVanillaUiConfigJson.VanillaFixKeys[i]}\"", lines[after + i]);
+        }
+        Assert.StartsWith($"\"{UixVanillaUiConfigJson.HotbarIncompatibleModsKey}\"",
+            lines[after + UixVanillaUiConfigJson.VanillaFixKeys.Count]);
     }
 
     [Fact]

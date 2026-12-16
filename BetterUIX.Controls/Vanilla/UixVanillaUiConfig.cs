@@ -426,6 +426,14 @@ public sealed record UixVanillaUiConfig
     /// </summary>
     public bool RestyleTextInputs { get; init; } = true;
 
+    /// <summary>
+    /// Global restyle (tier B): vanilla and mod item slot grids (<c>GuiElementItemSlotGrid</c>, <c>GuiElementItemSlotGridExcl</c> and other
+    /// <c>GuiElementItemSlotGridBase</c> subclasses that keep vanilla's slot drawing) draw their slot wells like BetterUIX's own
+    /// <c>UixItemSlotGrid</c> (style classes <c>slot</c> / <c>slot.selected</c>, a slot's own background colour through <c>slot.tinted</c>).
+    /// Clicks, packets, tooltips, items and overlays stay vanilla; a subclass that overrides the drawing keeps its own.
+    /// </summary>
+    public bool RestyleSlotGrids { get; init; } = true;
+
     /// <summary>The in-game error HUD (vanilla <c>HudIngameError</c>): a themed danger toast in vanilla's lane.</summary>
     public bool ReplaceIngameError { get; init; } = true;
 
@@ -493,6 +501,30 @@ public sealed record UixVanillaUiConfig
     /// fallback when the API is missing or fails. False: BetterMods' tabs are reachable through the hand-off page only, as before.
     /// </summary>
     public bool SettingsNativeModTabs { get; init; } = true;
+
+    /// <summary>
+    /// Compat bridge (only while another mod patches <c>GuiDialogCharacter.ComposeCharacterTab</c>; without such a patch nothing changes):
+    /// the BetterUIX character window (<see cref="ReplaceCharacterDialog"/>) stays, and its Character tab is the dialog's real (patched)
+    /// <c>ComposeCharacterTab</c> hosted in the window's tab area like other mods' tabs (the window sizes itself to that tab), instead of
+    /// BetterUIX's native Character tab. False: such a patch makes the whole character window yield to vanilla, as before.
+    /// </summary>
+    public bool HostForeignCharacterTab { get; init; } = true;
+
+    /// <summary>
+    /// Native conversion of another mod's window (only while A Culinary Artillery, mod id <c>aculinaryartillery</c>, is loaded; without it
+    /// nothing changes): its mixing bowl dialog becomes a BetterUIX window like the quern (recipe preview well with a lock badge, themed
+    /// progress arrow, cooking-container hint on the empty pot slot), keeping ACA's element keys so its own updates keep working
+    /// (<see cref="UixMixingBowlCompat"/>). False: ACA's own dialog (with the global restyles).
+    /// </summary>
+    public bool ReplaceMixingBowlDialog { get; init; } = true;
+
+    /// <summary>
+    /// Vanilla fix (backport, client only; VS 1.22.7): a left-drag even split of a held stack across the crafting grid runs a full recipe
+    /// scan for every slot change of the split (about 72 scans for a 9-slot sweep). True: the changes of one split step are batched and
+    /// the grid matches once afterwards, like VS 1.23's <c>BeginMultiUpdate</c> / <c>EndMultiUpdate</c> (<see cref="UixCraftingMatchBatch"/>;
+    /// not applied when the game has that API). Yields to the mod <c>itemsyncfixes</c> (it patches the same drag path). False: vanilla.
+    /// </summary>
+    public bool CoalesceCraftingGridMatching { get; init; } = true;
 
     /// <summary>
     /// Cinematic mode, contextual HUD fade (<see cref="UixCinematicHudFade"/>): vanilla's status HUDs (the vitals bars of
@@ -778,6 +810,7 @@ public sealed record UixVanillaUiConfig
             && RestyleDropDowns == other.RestyleDropDowns
             && RestyleToggleButtons == other.RestyleToggleButtons
             && RestyleTextInputs == other.RestyleTextInputs
+            && RestyleSlotGrids == other.RestyleSlotGrids
             && ReplaceIngameError == other.ReplaceIngameError
             && ReplaceIngameDiscovery == other.ReplaceIngameDiscovery
             && MoveBlockInfoHud == other.MoveBlockInfoHud
@@ -788,6 +821,9 @@ public sealed record UixVanillaUiConfig
             && BridgeHydrateOrDiedrateStats == other.BridgeHydrateOrDiedrateStats
             && SettingsModTabsPage == other.SettingsModTabsPage
             && SettingsNativeModTabs == other.SettingsNativeModTabs
+            && HostForeignCharacterTab == other.HostForeignCharacterTab
+            && ReplaceMixingBowlDialog == other.ReplaceMixingBowlDialog
+            && CoalesceCraftingGridMatching == other.CoalesceCraftingGridMatching
             && CinematicHudFade == other.CinematicHudFade
             && CinematicHudIdleSeconds.Equals(other.CinematicHudIdleSeconds)
             && CinematicHudHealthCritical.Equals(other.CinematicHudHealthCritical)
@@ -876,6 +912,7 @@ public sealed record UixVanillaUiConfig
         hash.Add(RestyleDropDowns);
         hash.Add(RestyleToggleButtons);
         hash.Add(RestyleTextInputs);
+        hash.Add(RestyleSlotGrids);
         hash.Add(ReplaceIngameError);
         hash.Add(ReplaceIngameDiscovery);
         hash.Add(MoveBlockInfoHud);
@@ -886,6 +923,9 @@ public sealed record UixVanillaUiConfig
         hash.Add(BridgeHydrateOrDiedrateStats);
         hash.Add(SettingsModTabsPage);
         hash.Add(SettingsNativeModTabs);
+        hash.Add(HostForeignCharacterTab);
+        hash.Add(ReplaceMixingBowlDialog);
+        hash.Add(CoalesceCraftingGridMatching);
         hash.Add(CinematicHudFade);
         hash.Add(CinematicHudIdleSeconds);
         hash.Add(CinematicHudHealthCritical);
@@ -1055,6 +1095,12 @@ public sealed record UixVanillaUiConfigResult(UixVanillaUiConfig Config, bool Ne
     public bool MissingCinematicKeys { get; init; }
 
     /// <summary>
+    /// True when the file parsed but lacks some <see cref="UixVanillaUiConfigJson.VanillaFixKeys"/> (written before that fix existed).
+    /// Independent of the other flags; the host rewrites the file when any flag is set.
+    /// </summary>
+    public bool MissingVanillaFixKeys { get; init; }
+
+    /// <summary>
     /// True when the file holds a <see cref="UixVanillaUiConfigJson.RetiredKeys"/> key (a setting a newer version dropped). It is ignored
     /// without a warning; the host rewrites the file, which drops it.
     /// </summary>
@@ -1134,6 +1180,7 @@ public static class UixVanillaUiConfigJson
     public const string RestyleDropDownsKey = nameof(UixVanillaUiConfig.RestyleDropDowns);
     public const string RestyleToggleButtonsKey = nameof(UixVanillaUiConfig.RestyleToggleButtons);
     public const string RestyleTextInputsKey = nameof(UixVanillaUiConfig.RestyleTextInputs);
+    public const string RestyleSlotGridsKey = nameof(UixVanillaUiConfig.RestyleSlotGrids);
     public const string ReplaceIngameErrorKey = nameof(UixVanillaUiConfig.ReplaceIngameError);
     public const string ReplaceIngameDiscoveryKey = nameof(UixVanillaUiConfig.ReplaceIngameDiscovery);
     public const string MoveBlockInfoHudKey = nameof(UixVanillaUiConfig.MoveBlockInfoHud);
@@ -1144,6 +1191,9 @@ public static class UixVanillaUiConfigJson
     public const string BridgeHydrateOrDiedrateStatsKey = nameof(UixVanillaUiConfig.BridgeHydrateOrDiedrateStats);
     public const string SettingsModTabsPageKey = nameof(UixVanillaUiConfig.SettingsModTabsPage);
     public const string SettingsNativeModTabsKey = nameof(UixVanillaUiConfig.SettingsNativeModTabs);
+    public const string HostForeignCharacterTabKey = nameof(UixVanillaUiConfig.HostForeignCharacterTab);
+    public const string ReplaceMixingBowlDialogKey = nameof(UixVanillaUiConfig.ReplaceMixingBowlDialog);
+    public const string CoalesceCraftingGridMatchingKey = nameof(UixVanillaUiConfig.CoalesceCraftingGridMatching);
     public const string CinematicHudFadeKey = nameof(UixVanillaUiConfig.CinematicHudFade);
     public const string CinematicHudIdleSecondsKey = nameof(UixVanillaUiConfig.CinematicHudIdleSeconds);
     public const string CinematicHudHealthCriticalKey = nameof(UixVanillaUiConfig.CinematicHudHealthCritical);
@@ -1223,6 +1273,7 @@ public static class UixVanillaUiConfigJson
         RestyleDevToolDialogsKey,
         RestyleTextButtonsKey, RestyleSlidersKey,
         RestyleDropDownsKey, RestyleToggleButtonsKey, RestyleTextInputsKey,
+        RestyleSlotGridsKey,
     };
 
     /// <summary>
@@ -1251,10 +1302,11 @@ public static class UixVanillaUiConfigJson
     public static IReadOnlyList<string> ModWorkaroundKeys { get; } = new[]
     {
         FixGourmandSummaryAlignmentKey, BridgeHydrateOrDiedrateStatsKey, SettingsModTabsPageKey, SettingsNativeModTabsKey,
+        HostForeignCharacterTabKey, ReplaceMixingBowlDialogKey,
     };
 
     /// <summary>
-    /// The cinematic mode settings, in file order after <see cref="ModWorkaroundKeys"/> and before <see cref="HotbarIncompatibleModsKey"/>:
+    /// The cinematic mode settings, in file order after <see cref="ModWorkaroundKeys"/> and before <see cref="VanillaFixKeys"/>:
     /// the switches <see cref="CinematicHudFadeKey"/>, <see cref="CinematicChatFadeKey"/>, <see cref="CinematicTitleCardsKey"/>,
     /// <see cref="CinematicWelcomeTextKey"/>, <see cref="CinematicFadeTransitionsKey"/> and <see cref="CinematicLetterboxKey"/>, then the HUD
     /// fade's numeric tunables (idle seconds, critical fractions; out-of-range numbers are clamped with a warning, non-numbers keep the default
@@ -1264,6 +1316,18 @@ public static class UixVanillaUiConfigJson
     {
         CinematicHudFadeKey, CinematicChatFadeKey, CinematicTitleCardsKey, CinematicWelcomeTextKey, CinematicFadeTransitionsKey,
         CinematicLetterboxKey, CinematicHudIdleSecondsKey, CinematicHudHealthCriticalKey, CinematicHudSatietyCriticalKey,
+    };
+
+    /// <summary>
+    /// The vanilla fix switches (backports of fixes from later game versions, each acting on its own vanilla code path; not UI looks), in
+    /// file order after <see cref="CinematicKeys"/> and before <see cref="HotbarIncompatibleModsKey"/>. Read and written like the other
+    /// switches; a missing one sets <see cref="UixVanillaUiConfigResult.MissingVanillaFixKeys"/> only. A file without
+    /// <see cref="CoalesceCraftingGridMatchingKey"/> (written before it existed) also gets that feature's default
+    /// <see cref="IncompatibleModsKey"/> entry when its <c>IncompatibleMods</c> object has none, so the rewrite adds it.
+    /// </summary>
+    public static IReadOnlyList<string> VanillaFixKeys { get; } = new[]
+    {
+        CoalesceCraftingGridMatchingKey,
     };
 
     /// <summary>
@@ -1342,6 +1406,8 @@ public static class UixVanillaUiConfigJson
             bool missingCompat = false;
             bool missingFont = false;
             bool missingCinematic = false;
+            bool missingVanillaFix = false;
+            bool missingCoalesce = false;
 
             bool Find(string key, out JsonElement value)
             {
@@ -1440,6 +1506,21 @@ public static class UixVanillaUiConfigJson
                 if (missing)
                 {
                     missingModWorkaround = true;
+                }
+                missing = before;
+                return value;
+            }
+
+            bool ReadVanillaFix(string key, bool fallback)
+            {
+                // A missing vanilla fix key sets missingVanillaFix only.
+                bool before = missing;
+                missing = false;
+                bool value = Read(key, fallback);
+                if (missing)
+                {
+                    missingVanillaFix = true;
+                    missingCoalesce |= string.Equals(key, CoalesceCraftingGridMatchingKey, StringComparison.Ordinal);
                 }
                 missing = before;
                 return value;
@@ -1807,6 +1888,7 @@ public static class UixVanillaUiConfigJson
                 RestyleDropDowns = ReadRestyle(RestyleDropDownsKey, defaults.RestyleDropDowns),
                 RestyleToggleButtons = ReadRestyle(RestyleToggleButtonsKey, defaults.RestyleToggleButtons),
                 RestyleTextInputs = ReadRestyle(RestyleTextInputsKey, defaults.RestyleTextInputs),
+                RestyleSlotGrids = ReadRestyle(RestyleSlotGridsKey, defaults.RestyleSlotGrids),
                 ReplaceIngameError = ReadHud(ReplaceIngameErrorKey, defaults.ReplaceIngameError),
                 ReplaceIngameDiscovery = ReadHud(ReplaceIngameDiscoveryKey, defaults.ReplaceIngameDiscovery),
                 MoveBlockInfoHud = ReadHud(MoveBlockInfoHudKey, defaults.MoveBlockInfoHud),
@@ -1817,6 +1899,8 @@ public static class UixVanillaUiConfigJson
                 BridgeHydrateOrDiedrateStats = ReadModWorkaround(BridgeHydrateOrDiedrateStatsKey, defaults.BridgeHydrateOrDiedrateStats),
                 SettingsModTabsPage = ReadModWorkaround(SettingsModTabsPageKey, defaults.SettingsModTabsPage),
                 SettingsNativeModTabs = ReadModWorkaround(SettingsNativeModTabsKey, defaults.SettingsNativeModTabs),
+                HostForeignCharacterTab = ReadModWorkaround(HostForeignCharacterTabKey, defaults.HostForeignCharacterTab),
+                ReplaceMixingBowlDialog = ReadModWorkaround(ReplaceMixingBowlDialogKey, defaults.ReplaceMixingBowlDialog),
                 CinematicHudFade = ReadCinematic(CinematicHudFadeKey, defaults.CinematicHudFade),
                 CinematicChatFade = ReadCinematic(CinematicChatFadeKey, defaults.CinematicChatFade),
                 CinematicTitleCards = ReadCinematic(CinematicTitleCardsKey, defaults.CinematicTitleCards),
@@ -1827,6 +1911,7 @@ public static class UixVanillaUiConfigJson
                     UixCinematicHudSettings.MinIdleDelaySeconds, UixCinematicHudSettings.MaxIdleDelaySeconds),
                 CinematicHudHealthCritical = ReadCinematicNumber(CinematicHudHealthCriticalKey, defaults.CinematicHudHealthCritical, 0f, 1f),
                 CinematicHudSatietyCritical = ReadCinematicNumber(CinematicHudSatietyCriticalKey, defaults.CinematicHudSatietyCritical, 0f, 1f),
+                CoalesceCraftingGridMatching = ReadVanillaFix(CoalesceCraftingGridMatchingKey, defaults.CoalesceCraftingGridMatching),
                 HotbarIncompatibleMods = ReadModList(HotbarIncompatibleModsKey, defaults.HotbarIncompatibleMods),
                 AnimatedMainMenuBackground = ReadBackground(AnimatedMainMenuBackgroundKey, defaults.AnimatedMainMenuBackground),
                 MainMenuBackgroundMotion = ReadBackground(MainMenuBackgroundMotionKey, defaults.MainMenuBackgroundMotion),
@@ -1838,6 +1923,16 @@ public static class UixVanillaUiConfigJson
                 CompatIgnoreOwners = ReadOwners(CompatIgnoreOwnersKey),
                 IncompatibleMods = ReadIncompatible(IncompatibleModsKey, defaults.IncompatibleMods),
             };
+
+            if (missingCoalesce)
+            {
+                // A file from before the crafting grid batching: its IncompatibleMods object (if any) gets that feature's default entry
+                // (itemsyncfixes) unless it names the feature already; the rewrite then shows it in the file.
+                config = config with
+                {
+                    IncompatibleMods = WithDefaultEntry(config.IncompatibleMods, UixCompatFeatures.CoalesceCraftingGridMatching),
+                };
+            }
 
             bool retired = false;
             foreach (JsonProperty property in obj.EnumerateObject())
@@ -1861,6 +1956,7 @@ public static class UixVanillaUiConfigJson
                 MissingCompatKeys = missingCompat,
                 MissingFontKeys = missingFont,
                 MissingCinematicKeys = missingCinematic,
+                MissingVanillaFixKeys = missingVanillaFix,
                 HasRetiredKeys = retired,
             };
         }
@@ -2008,6 +2104,7 @@ public static class UixVanillaUiConfigJson
             [RestyleDropDownsKey] = config.RestyleDropDowns,
             [RestyleToggleButtonsKey] = config.RestyleToggleButtons,
             [RestyleTextInputsKey] = config.RestyleTextInputs,
+            [RestyleSlotGridsKey] = config.RestyleSlotGrids,
             [ReplaceIngameErrorKey] = config.ReplaceIngameError,
             [ReplaceIngameDiscoveryKey] = config.ReplaceIngameDiscovery,
             [MoveBlockInfoHudKey] = config.MoveBlockInfoHud,
@@ -2018,6 +2115,8 @@ public static class UixVanillaUiConfigJson
             [BridgeHydrateOrDiedrateStatsKey] = config.BridgeHydrateOrDiedrateStats,
             [SettingsModTabsPageKey] = config.SettingsModTabsPage,
             [SettingsNativeModTabsKey] = config.SettingsNativeModTabs,
+            [HostForeignCharacterTabKey] = config.HostForeignCharacterTab,
+            [ReplaceMixingBowlDialogKey] = config.ReplaceMixingBowlDialog,
             [CinematicHudFadeKey] = config.CinematicHudFade,
             [CinematicChatFadeKey] = config.CinematicChatFade,
             [CinematicTitleCardsKey] = config.CinematicTitleCards,
@@ -2030,6 +2129,7 @@ public static class UixVanillaUiConfigJson
                 UixCinematicHudSettings.DefaultHealthCriticalFraction, 0f, 1f),
             [CinematicHudSatietyCriticalKey] = SanitizeNumber(config.CinematicHudSatietyCritical,
                 UixCinematicHudSettings.DefaultSatietyCriticalFraction, 0f, 1f),
+            [CoalesceCraftingGridMatchingKey] = config.CoalesceCraftingGridMatching,
             [HotbarIncompatibleModsKey] = mods,
             [AnimatedMainMenuBackgroundKey] = config.AnimatedMainMenuBackground,
             [MainMenuBackgroundMotionKey] = config.MainMenuBackgroundMotion,
@@ -2114,8 +2214,37 @@ public static class UixVanillaUiConfigJson
                 return true;
             }
         }
+        foreach (string known in VanillaFixKeys)
+        {
+            if (string.Equals(known, key, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
         return string.Equals(HotbarIncompatibleModsKey, key, StringComparison.OrdinalIgnoreCase)
             || string.Equals(MainMenuBackgroundFileKey, key, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// <paramref name="map"/> with <paramref name="feature"/>'s <see cref="UixCompatFeatures.DefaultIncompatibleMods"/> entry added when
+    /// it has no entry for that feature (case-insensitive) and the feature has a default; otherwise <paramref name="map"/> unchanged.
+    /// </summary>
+    public static IReadOnlyDictionary<string, IReadOnlyList<string>> WithDefaultEntry(
+        IReadOnlyDictionary<string, IReadOnlyList<string>>? map, string feature)
+    {
+        IReadOnlyDictionary<string, IReadOnlyList<string>> source = map ?? UixCompatFeatures.DefaultIncompatibleMods;
+        if (!UixCompatFeatures.DefaultIncompatibleMods.TryGetValue(feature, out IReadOnlyList<string>? defaults)
+            || source.Keys.Any(k => string.Equals(k, feature, StringComparison.OrdinalIgnoreCase)))
+        {
+            return source;
+        }
+        var merged = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (KeyValuePair<string, IReadOnlyList<string>> pair in source)
+        {
+            merged[pair.Key] = pair.Value;
+        }
+        merged[feature] = defaults;
+        return new System.Collections.ObjectModel.ReadOnlyDictionary<string, IReadOnlyList<string>>(merged);
     }
 
     /// <summary>Whether <paramref name="key"/> is a <see cref="RetiredKeys"/> entry (case-insensitive).</summary>

@@ -222,6 +222,23 @@ public static class UixSafeApi
         }
     }
 
+    /// <summary>
+    /// Whether the key <paramref name="keyCode"/> (a <c>GlKeys</c> value) is held according to <paramref name="input"/>'s raw key state
+    /// (<c>KeyboardKeyStateRaw</c>, set before the game dispatches the key event); false when unknown or out of range. Never throws.
+    /// </summary>
+    public static bool IsKeyDown(IInputAPI? input, int keyCode)
+    {
+        try
+        {
+            bool[]? state = TryGet(input, nameof(IInputAPI.KeyboardKeyStateRaw), i => i.KeyboardKeyStateRaw);
+            return state is not null && keyCode >= 0 && keyCode < state.Length && state[keyCode];
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
     /// <summary>The state of <paramref name="button"/> in <paramref name="state"/> (only left / middle / right are tracked there).</summary>
     internal static bool Read(MouseButtonState? state, EnumMouseButton button) => state is not null && button switch
     {

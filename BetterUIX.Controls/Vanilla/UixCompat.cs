@@ -49,6 +49,13 @@ public enum UixTargetRole
 
     /// <summary>Anything else (input routing, helpers, packet handlers).</summary>
     Other,
+
+    /// <summary>
+    /// A vanilla method the code BetterUIX replaces would have called and the replacement does not (a skipped callee, e.g.
+    /// <c>GuiElementItemSlotGridBase.DrawSlotBackgrounds</c> under the slot grid restyle): every foreign patch on it is bypassed, so
+    /// every kind conflicts (prefix, postfix, transpiler and finalizer).
+    /// </summary>
+    Skipped,
 }
 
 /// <summary>How a feature ended up: the compat report's verb.</summary>
@@ -114,6 +121,7 @@ public sealed record UixCompatDecision(UixCompatOutcome Outcome, string? Owner, 
 /// <item>an enabled mod from the feature's <c>IncompatibleMods</c> list = yield to that mod;</item>
 /// <item>a foreign prefix or transpiler on a target = yield; a foreign postfix on a <see cref="UixTargetRole.Compose"/> target (a
 /// method BetterUIX replaces entirely) = yield, and so does a foreign event handler (<see cref="UixPatchKind.EventHandler"/>) on one;
+/// any foreign patch on a <see cref="UixTargetRole.Skipped"/> target (a callee the replacement never calls) = yield;
 /// postfixes on render / other targets and finalizers coexist;</item>
 /// <item>BetterUIX's own id (<see cref="OwnHarmonyId"/>), blank owners and ignored owners are skipped, and so are hooks the feature
 /// honours (<paramref name="honoured"/> in <see cref="Decide"/>: a compat bridge reproduces them, <see cref="IsHonoured"/>).</item>
@@ -171,31 +179,72 @@ public static class UixCompatClassifier
         List<UixHonouredHook>? bridged = honoured?.ToList();
         foreach (UixForeignPatch patch in patches)
         {
-            if (string.IsNullOrWhiteSpace(patch.Owner))
+            if (IsConflict(patch, ignored, bridged))
             {
-                continue;
-            }
-            string owner = patch.Owner.Trim();
-            if (string.Equals(owner, OwnHarmonyId, StringComparison.OrdinalIgnoreCase) || ignored.Contains(owner)
-                || (bridged is { Count: > 0 } && IsHonoured(patch, bridged)))
-            {
-                continue;
-            }
-            if (Conflicts(patch))
-            {
-                return UixCompatDecision.Yield(owner, Reason(patch));
+                return UixCompatDecision.Yield(patch.Owner.Trim(), Reason(patch));
             }
         }
         return UixCompatDecision.Applied;
     }
 
+    /// <summary>
+    /// Every patch of <paramref name="patches"/> that would make an Auto feature yield (the same rules as <see cref="Decide"/>, mode and
+    /// incompatible mods aside), in input order with the owner trimmed: BetterUIX's own id, blank owners, <paramref name="ignoreOwners"/>
+    /// and <paramref name="honoured"/> hooks are left out, and so is every patch <see cref="Conflicts"/> says coexists. For one log line
+    /// per owner when a feature steps aside (<see cref="Decide"/> only names the first). Null <paramref name="patches"/>: empty.
+    /// </summary>
+    public static IReadOnlyList<UixForeignPatch> ConflictingPatches(IEnumerable<UixForeignPatch>? patches,
+        IEnumerable<string>? ignoreOwners = null, IEnumerable<UixHonouredHook>? honoured = null)
+    {
+        if (patches is null)
+        {
+            return Array.Empty<UixForeignPatch>();
+        }
+        var ignored = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (ignoreOwners is not null)
+        {
+            foreach (string owner in ignoreOwners)
+            {
+                if (!string.IsNullOrWhiteSpace(owner))
+                {
+                    ignored.Add(owner.Trim());
+                }
+            }
+        }
+        List<UixHonouredHook>? bridged = honoured?.ToList();
+        var result = new List<UixForeignPatch>();
+        foreach (UixForeignPatch patch in patches)
+        {
+            if (IsConflict(patch, ignored, bridged))
+            {
+                result.Add(patch with { Owner = patch.Owner.Trim() });
+            }
+        }
+        return result;
+    }
+
     /// <summary>Whether one foreign patch conflicts with a BetterUIX feature on that target (ownership not considered).</summary>
-    public static bool Conflicts(UixForeignPatch patch) => patch.Kind switch
+    public static bool Conflicts(UixForeignPatch patch) => patch.Role == UixTargetRole.Skipped || patch.Kind switch
     {
         UixPatchKind.Prefix or UixPatchKind.Transpiler => true,
         UixPatchKind.Postfix or UixPatchKind.EventHandler => patch.Role == UixTargetRole.Compose,
         _ => false,
     };
+
+    private static bool IsConflict(UixForeignPatch patch, HashSet<string> ignored, List<UixHonouredHook>? bridged)
+    {
+        if (string.IsNullOrWhiteSpace(patch.Owner))
+        {
+            return false;
+        }
+        string owner = patch.Owner.Trim();
+        if (string.Equals(owner, OwnHarmonyId, StringComparison.OrdinalIgnoreCase) || ignored.Contains(owner)
+            || (bridged is { Count: > 0 } && IsHonoured(patch, bridged)))
+        {
+            return false;
+        }
+        return Conflicts(patch);
+    }
 
     /// <summary>
     /// Whether <paramref name="patch"/> is one of the <paramref name="honoured"/> hooks: same owner (case-insensitive, trimmed; a blank
@@ -245,6 +294,10 @@ public static class UixCompatClassifier
     {
         string target = string.IsNullOrWhiteSpace(patch.Target) ? "the target" : patch.Target;
         string kind = patch.Kind.ToString().ToLowerInvariant();
+        if (patch.Role == UixTargetRole.Skipped)
+        {
+            return $"{kind} on {target} (a vanilla method BetterUIX's replacement does not call)";
+        }
         return patch.Kind switch
         {
             UixPatchKind.Postfix => $"{kind} on {target} (a method BetterUIX replaces)",
@@ -279,6 +332,7 @@ public static class UixCompatFeatures
     public const string RestyleTutorialHud = UixVanillaUiConfigJson.RestyleTutorialHudKey;
     public const string RestyleScrollbars = UixVanillaUiConfigJson.RestyleScrollbarsKey;
     public const string RestyleSlotTints = UixVanillaUiConfigJson.RestyleSlotTintsKey;
+    public const string RestyleSlotGrids = UixVanillaUiConfigJson.RestyleSlotGridsKey;
     public const string RestyleInsets = UixVanillaUiConfigJson.RestyleInsetsKey;
     public const string RestyleDialogBackgrounds = UixVanillaUiConfigJson.RestyleDialogBackgroundsKey;
     public const string RestyleGameOverlays = UixVanillaUiConfigJson.RestyleGameOverlaysKey;
@@ -327,6 +381,18 @@ public static class UixCompatFeatures
     public const string ReplaceSpawnerDialog = "ReplaceSpawnerDialog";
     public const string ReplaceJsonDialogs = UixVanillaUiConfigJson.ReplaceJsonDialogsKey;
 
+    /// <summary>
+    /// Native conversion of A Culinary Artillery's mixing bowl dialog (another mod's window, registered only while that mod is loaded): yields
+    /// like the vanilla machine dialogs when a third mod patches ACA's <c>SetupDialog</c>.
+    /// </summary>
+    public const string ReplaceMixingBowlDialog = UixVanillaUiConfigJson.ReplaceMixingBowlDialogKey;
+
+    /// <summary>
+    /// VS 1.22.7 backport of 1.23's crafting grid batching (not a UI look): one recipe match per left-drag split step instead of one per
+    /// slot change (<see cref="UixCraftingMatchBatch"/>). Yields to <c>itemsyncfixes</c> by default (it patches the same drag path).
+    /// </summary>
+    public const string CoalesceCraftingGridMatching = UixVanillaUiConfigJson.CoalesceCraftingGridMatchingKey;
+
     /// <summary>The theme written into vanilla's GuiStyle statics (per field: a field another mod changed is left to it).</summary>
     public const string GuiStyleBridge = "GuiStyleBridge";
 
@@ -337,7 +403,7 @@ public static class UixCompatFeatures
         ReplaceWorldMapFrame, ReplaceInventoryDialog, ReplaceCharacterDialog, ReplaceDeathScreen, ReplaceSettingsWindow,
         ReplaceHandbookDialog, ReplaceNpcDialogue, RouteEscapeToPopups, RestyleTutorialHud, RestyleScrollbars, RestyleSlotTints,
         RestyleInsets, RestyleDialogBackgrounds, RestyleGameOverlays, RestyleStatbars, RestyleItemTooltips, RestyleKeyHints,
-        RestyleInteractionHelp, RestyleBlockInfoHud, MoveBlockInfoHud, MoveToolModeIcon, MoveHeldItemName, ReplaceAddWaypointDialog,
+        RestyleInteractionHelp, RestyleBlockInfoHud, RestyleSlotGrids, MoveBlockInfoHud, MoveToolModeIcon, MoveHeldItemName, ReplaceAddWaypointDialog,
         ReplaceEditWaypointDialog, ReplaceToolModeDialog,
         ReplaceRecipeSelectorDialog, ReplaceCharacterStatsPanel, MergeEnvironmentPanel, ReplaceTextInputDialog, ReplaceSignPostDialog,
         ReplaceReadonlyBookDialog, ReplaceEditableBookDialog, ReplaceJournalDialog, ReplaceConfirmDialog, ReplaceCharacterCreation,
@@ -345,7 +411,8 @@ public static class UixCompatFeatures
         ReplaceTraderDialog, ReplaceAuctionPurchaseDialog, ReplaceCreateAuctionDialog, ReplaceChatDialog, ReplaceCreativeInventory,
         ReplaceCommandBlockDialog, ReplaceConditionalBlockDialog, ReplaceTickerBlockDialog, ReplaceLootRandomizerDialog,
         ReplaceStackRandomizerDialog, ReplaceTiledDungeonDialog, ReplaceMacroEditorDialog, ReplaceScrollToolModeDialog,
-        ReplaceConfirmAcceptFileDialog, ReplaceSpawnerDialog, ReplaceJsonDialogs, GuiStyleBridge,
+        ReplaceConfirmAcceptFileDialog, ReplaceSpawnerDialog, ReplaceJsonDialogs, ReplaceMixingBowlDialog, CoalesceCraftingGridMatching,
+        GuiStyleBridge,
     });
 
     /// <summary>
@@ -445,6 +512,7 @@ public static class UixCompatFeatures
             [RestyleSlotTints] = L("esconfiggui"),
             [RestyleItemTooltips] = L("esconfiggui"),
             [RestyleDialogBackgrounds] = L("esconfiggui"),
+            [CoalesceCraftingGridMatching] = L("itemsyncfixes"),
         };
         return new System.Collections.ObjectModel.ReadOnlyDictionary<string, IReadOnlyList<string>>(map);
     }

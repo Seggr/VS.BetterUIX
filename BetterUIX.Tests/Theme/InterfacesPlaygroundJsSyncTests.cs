@@ -417,7 +417,97 @@ public class InterfacesPlaygroundJsSyncTests
     [Fact]
     public void SelectorDialog_MatchesUixSelectorDialogLayout()
     {
-        AssertConstBlock("SELECTOR_DIALOG", typeof(UixSelectorDialogLayout), 17);
+        AssertConstBlock("SELECTOR_DIALOG", typeof(UixSelectorDialogLayout), 20);
+    }
+
+    /// <summary>
+    /// recipeSelectorLayout mirrors <see cref="UixSelectorDialogLayout.RecipeSelector"/>: at most recipeMaxVisibleRows rows shown, the
+    /// scrollbar part added to the content width only when the grid scrolls, the clip ending at the last visible row's slots, and the
+    /// scroll helpers (<see cref="UixRecipeSelectorLayout.MaxScroll"/>, <c>ClampScroll</c>, <c>VisibleRowRange</c>).
+    /// </summary>
+    [Fact]
+    public void RecipeSelectorLayout_JsPort_MirrorsScrollingRecipeSelector()
+    {
+        AssertJsContains("recipeSelectorLayout", JsFunctionBody("recipeSelectorLayout"),
+            "const visibleRows = Math.min(rows, SD.recipeMaxVisibleRows);",
+            "const scrolls = rows > visibleRows;",
+            "const scrollPart = scrolls ? SD.recipeScrollbarGap + SD.recipeScrollbarWidth : 0;",
+            "const contentWidth = Math.max(SD.recipeMinContentWidth, gridWidth + 2 * SD.recipeInsetPadding + scrollPart);",
+            "const insetWidth = contentWidth - scrollPart;",
+            "const inset = rect(SD.recipePadding, SD.recipePadding + SD.recipeContentTop, insetWidth, visibleGridHeight + 2 * SD.recipeInsetPadding);",
+            "const grid = rect(inset.x + centerUnscaled(insetWidth, visibleWidth), inset.y + SD.recipeInsetPadding, gridWidth, gridHeight);",
+            "const clip = scrolls ? rect(grid.x, grid.y, gridWidth, visibleGridHeight - (SD.pitch - 48)) : grid;",
+            "const scrollbar = rect(inset.x + inset.w + (scrolls ? SD.recipeScrollbarGap : 0), inset.y, scrolls ? SD.recipeScrollbarWidth : 0, inset.h);",
+            "const maxScroll = scrolls ? (rows - visibleRows) * SD.pitch : 0;",
+            "const clampScroll = (o) => (Number.isNaN(o) ? 0 : Math.min(maxScroll, Math.max(0, o)));",
+            "const first = clamp(Math.floor(sc / SD.pitch), 0, rows);",
+            "return { first, end: clamp(Math.ceil((sc + clip.h) / SD.pitch), first, rows) };");
+        Assert.Equal(6, UixSelectorDialogLayout.RecipeMaxVisibleRows);
+        Assert.Equal(4f, UixSelectorDialogLayout.RecipeScrollbarGap);
+        Assert.Equal(14f, UixSelectorDialogLayout.RecipeScrollbarWidth);
+    }
+
+    // ---------- Mixing bowl (A Culinary Artillery, converted natively) ----------
+
+    /// <summary>MIXING_BOWL = the 7 public consts of <see cref="UixMixingBowlLayout"/> (3 int, 4 float).</summary>
+    [Fact]
+    public void MixingBowl_MatchesUixMixingBowlLayout()
+    {
+        AssertConstBlock("MIXING_BOWL", typeof(UixMixingBowlLayout), 7);
+    }
+
+    /// <summary>RECIPE_PREVIEW = the 3 public consts of <see cref="UixRecipePreviewLayout"/> (paddingX 8, paddingY 6, badgeGap 6).</summary>
+    [Fact]
+    public void RecipePreview_MatchesUixRecipePreviewLayout()
+    {
+        AssertConstBlock("RECIPE_PREVIEW", typeof(UixRecipePreviewLayout), 3);
+    }
+
+    /// <summary>SLOT_HINT = <see cref="UixSlotHint.IconSize"/> plus the 2 alphas of <see cref="UixSlotHintStyles"/>.</summary>
+    [Fact]
+    public void SlotHint_MatchesUixSlotHintAndStyles()
+    {
+        Dictionary<string, string> js = Entries("SLOT_HINT", NumberPattern).ToDictionary(e => e.Key, e => e.Value, StringComparer.Ordinal);
+        Assert.Equal(new[] { "hoverAlpha", "iconSize", "restAlpha" }, js.Keys.OrderBy(k => k, StringComparer.Ordinal).ToArray());
+        Assert.Equal(UixSlotHint.IconSize, float.Parse(js["iconSize"], CultureInfo.InvariantCulture));
+        Assert.Equal(UixSlotHintStyles.RestAlpha, float.Parse(js["restAlpha"], CultureInfo.InvariantCulture));
+        Assert.Equal(UixSlotHintStyles.HoverAlpha, float.Parse(js["hoverAlpha"], CultureInfo.InvariantCulture));
+        Assert.Single(NumericConsts(typeof(UixSlotHint)));
+        Assert.Equal(2, NumericConsts(typeof(UixSlotHintStyles)).Count);
+    }
+
+    [Fact]
+    public void MixingBowlClasses_MatchRecipePreviewAndSlotHintClassesInOrder()
+    {
+        Match m = Regex.Match(ReadInterfacesJs(), @"(?m)^export\s+const\s+MIXING_BOWL_CLASSES\s*=\s*\[(?<body>[^\]]*)\]\s*;");
+        Assert.True(m.Success, $"{InterfacesJsRelativePath}: could not find 'export const MIXING_BOWL_CLASSES = [ ... ];'.");
+        string[] entries = m.Groups["body"].Value.Split(',').Select(e => e.Trim()).Where(e => e.Length > 0).ToArray();
+        Assert.All(entries, e => Assert.Matches(@"^'[a-z.]+'$", e));
+        Assert.Equal(UixRecipePreviewStyles.AllClasses.Concat(UixSlotHintStyles.AllClasses).ToArray(), entries.Select(Unquote).ToArray());
+    }
+
+    /// <summary>mixingBowlLayout / recipePreviewGeometry mirror <see cref="UixMixingBowlLayout.Compute"/> / <see cref="UixRecipePreviewLayout.Compute"/>.</summary>
+    [Fact]
+    public void MixingBowl_JsPorts_MirrorTheCSharpGeometry()
+    {
+        AssertJsContains("mixingBowlLayout", JsFunctionBody("mixingBowlLayout"),
+            "const rowWidth = B.ingredientColumns * M.pitch;",
+            "const preview = rect(M.padding, M.padding + M.contentTop, rowWidth - (M.pitch - M.slotSize), B.previewHeight);",
+            "const ingredientSlots = rect(M.padding, preview.y + preview.h + B.previewGap, rowWidth, M.pitch);",
+            "const machineTop = ingredientSlots.y + ingredientSlots.h + B.machineRowGap;",
+            "const potSlot = rect(M.padding + B.potColumn * M.pitch, machineTop, M.pitch, M.pitch);",
+            "const outputSlot = rect(M.padding + B.outputColumn * M.pitch, machineTop, M.pitch, M.pitch);",
+            "const progressLeft = potSlot.x + M.slotSize + B.progressGap;",
+            "Math.max(0, outputSlot.x - B.progressGap - progressLeft), M.progressHeight);");
+        string preview = JsFunctionBody("recipePreviewGeometry");
+        AssertJsContains("recipePreviewGeometry", preview,
+            "const s = safeScale(scale);",
+            "const padX = Math.min(Math.floor(RECIPE_PREVIEW.paddingX * s), Math.floor(w * 0.5));",
+            "const padY = Math.min(Math.floor(RECIPE_PREVIEW.paddingY * s), Math.floor(h * 0.5));",
+            "bw = Math.min(Math.ceil(bw), Math.max(0, right - left));",
+            "bh = Math.min(Math.ceil(bh), innerHeight);",
+            "const badge = rect(right - bw, top + Math.floor((innerHeight - bh) * 0.5), bw, bh);",
+            "const textRight = Math.max(left, badge.x - Math.floor(RECIPE_PREVIEW.badgeGap * s));");
     }
 
     [Fact]
@@ -469,13 +559,15 @@ public class InterfacesPlaygroundJsSyncTests
     [Fact]
     public void CharacterDialog_MatchesUixCharacterDialogLayout()
     {
-        AssertConstBlock("CHARACTER_DIALOG", typeof(UixCharacterDialogLayout), 10);
+        AssertConstBlock("CHARACTER_DIALOG", typeof(UixCharacterDialogLayout), 12);
     }
 
     /// <summary>
     /// characterModTabArea mirrors <see cref="UixCharacterDialogLayout.ModTabArea"/> (bleed inset, top 25 above the content, sizes
-    /// clamped at 0) and characterDialogLayout mirrors <see cref="UixCharacterDialogLayout.Compute"/>'s content width
-    /// (385 + 2 x bleed) and uses it for modTabArea.
+    /// clamped at 0) and characterDialogLayout mirrors <see cref="UixCharacterDialogLayout.Compute"/>'s content size (at least
+    /// <see cref="UixCharacterDialogLayout.ContentWidth"/> x <see cref="UixCharacterDialogLayout.ContentHeight"/>, 385 + 2 x bleed and the
+    /// columns), centres the Character tab's block both ways (the well keeps the vanilla columns height) and uses the content for
+    /// modTabArea.
     /// </summary>
     [Fact]
     public void CharacterDialog_JsPorts_ModTabAreaInsetByBleed()
@@ -484,7 +576,12 @@ public class InterfacesPlaygroundJsSyncTests
             "const top = content.y - C2.vanillaTabContentTop;",
             "return rect(content.x + C2.vanillaTabBleed, top, Math.max(0, content.w - 2 * C2.vanillaTabBleed), Math.max(0, bottom(content) - C2.vanillaTabBleed - top));");
         AssertJsContains("characterDialogLayout", JsFunctionBody("characterDialogLayout"),
-            "const contentWidth = Math.max(C2.modTabContentWidth + 2 * C2.vanillaTabBleed, columns);",
+            "const contentWidth = Math.max(C2.contentWidth, Math.max(C2.modTabContentWidth + 2 * C2.vanillaTabBleed, columns));",
+            "const columnsHeight = C2.slotRows * G.pitch - G.slotPadding;",
+            "const contentHeight = Math.max(C2.contentHeight, columnsHeight);",
+            "let x = content.x + Math.floor((contentWidth - columns) / 2);",
+            "const y = content.y + Math.max(0, Math.floor((contentHeight - columnsHeight) / 2));",
+            "const inset = rect(x + slot + C2.columnGap, y, C2.insetWidth, columnsHeight);",
             "modTabArea: characterModTabArea(content),");
     }
 
@@ -751,17 +848,25 @@ public class InterfacesPlaygroundJsSyncTests
         Assert.DoesNotMatch(@"scale\s*>\s*0\s*\?", body);
     }
 
-    /// <summary>mainMenuWorldTabs / mainMenuWorldTabStrip mirror <see cref="UixMainMenuLayout.WorldTabs"/> / <c>WorldTabStrip</c> (R13 row).</summary>
+    /// <summary>
+    /// mainMenuWorldTabs / mainMenuWorldTabStrip mirror <see cref="UixMainMenuLayout.WorldTabs(UixRect, IReadOnlyList{float}, float)"/> /
+    /// <c>WorldTabStrip</c> (R13 row): a count or a list of content widths, each tab the design width grown to its content (rowGrow),
+    /// width and spacing rounded each and accumulated on whole px.
+    /// </summary>
     [Fact]
-    public void MainMenuWorldTabs_JsPort_UsesPixelStack()
+    public void MainMenuWorldTabs_JsPort_GrowsToContent_WholePxRow()
     {
         string tabs = JsFunctionBody("mainMenuWorldTabs");
         AssertJsContains("mainMenuWorldTabs", tabs,
             "const s = safeScale(scale);",
+            "const contents = Array.isArray(countOrWidths) ? countOrWidths : Array.from({ length: Math.max(0, countOrWidths | 0) }, () => 0);",
             "const y = roundHalfUp(Math.max(0, dialog.y - (M.worldTabDialogGap + M.worldTabStripPadding + M.worldTabHeight) * s - pad) + pad);",
             "const h = roundHalfUp(y + M.worldTabHeight * s) - y;",
-            "const row = stack(dialog.x + (M.worldTabIndent + M.worldTabStripPadding) * s, M.worldTabWidth, M.worldTabSpacing, s);",
-            "rect(stackStart(row, i), y, row.size, h)");
+            "let x = roundHalfUp(dialog.x + (M.worldTabIndent + M.worldTabStripPadding) * s);",
+            "const gap = roundHalfUp(M.worldTabSpacing * s);",
+            "const w = roundHalfUp(rowGrow(M.worldTabWidth, c) * s);",
+            "const r = rect(x, y, w, h);",
+            "x += w + gap;");
         Assert.DoesNotMatch(@"scale\s*>\s*0\s*\?", tabs);
 
         string strip = JsFunctionBody("mainMenuWorldTabStrip");
@@ -820,7 +925,7 @@ public class InterfacesPlaygroundJsSyncTests
     {
         "UixCharacterCreationLayout.cs", "UixChatLayout.cs", "UixCreativeToolDialogLayout.cs", "UixHandbookLayout.cs",
         "UixMachineDialogLayout.cs", "UixNpcDialogueLayout.cs", "UixSelectorDialogLayout.cs", "UixSpawnerLayout.cs",
-        "UixSystemDialogLayout.cs",
+        "UixSystemDialogLayout.cs", "UixMixingBowl.cs",
     };
 
     /// <summary>
@@ -1116,6 +1221,8 @@ public class InterfacesPlaygroundJsSyncTests
             "CHARACTER_ENVIRONMENT", "NUTRITION_BAR", "NUTRITION_BAR_STYLE", "MAIN_MENU", "MAIN_MENU_SCREEN", "CREDITS_ROLL",
             "MAIN_MENU_STYLE", "CLOSE_BUTTON", "TUTORIAL_HUD", "TUTORIAL_HUD_STYLE", "DEV_TOOL_TABS",
             "NUTRITION_CATEGORIES", // array, synced by NutritionCategories_MatchUixNutritionCategoryInOrder
+            "MIXING_BOWL", "RECIPE_PREVIEW", "SLOT_HINT",
+            "MIXING_BOWL_CLASSES", // array, synced by MixingBowlClasses_MatchRecipePreviewAndSlotHintClassesInOrder
         };
         // PG-04: every exported UPPER_CASE constant (objects, arrays, scalars), not only '= {' blocks.
         string[] blocks = MainMenuPlaygroundJsSyncTests.ExportedBlockNames(ReadInterfacesJs());

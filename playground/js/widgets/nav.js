@@ -1,6 +1,7 @@
 // Tabs (underline / pill / vertical), accordion, pagination, stepper.
 
 import { icon } from '../icons.js';
+import { TAB_OVERFLOW } from '../controls-consts.js';
 import { status } from './select.js';
 
 let uid = 0;
@@ -47,6 +48,9 @@ export function initTabs(root) {
     }
   };
 
+  // Overflow arrows (.uix-tabs--overflow: UixTabs + UixTabOverflow, class tabs.scroll); null for strips without a viewport.
+  const overflow = vertical ? null : initTabOverflow(root, list, tabs);
+
   const select = (i, focus) => {
     tabs.forEach((t, j) => {
       t.setAttribute('aria-selected', String(i === j));
@@ -54,8 +58,9 @@ export function initTabs(root) {
       t.tabIndex = i === j ? 0 : -1;
       if (panels[j]) panels[j].hidden = i !== j;
     });
-    if (focus) tabs[i].focus();
+    if (focus) tabs[i].focus(overflow ? { preventScroll: true } : undefined);
     moveIndicator(false);
+    overflow?.reveal(i);
   };
   tabs.forEach((t, i) => t.addEventListener('click', () => { if (!t.disabled) select(i, false); }));
   list.addEventListener('keydown', (e) => {
@@ -80,9 +85,84 @@ export function initTabs(root) {
     t.tabIndex = j === initial ? 0 : -1;
     if (panels[j]) panels[j].hidden = j !== initial;
   });
-  requestAnimationFrame(() => moveIndicator(true));
-  new ResizeObserver(() => moveIndicator(true)).observe(list);
-  document.fonts?.ready.then(() => moveIndicator(true));
+  requestAnimationFrame(() => { moveIndicator(true); overflow?.sync(); overflow?.reveal(initial, true); });
+  new ResizeObserver(() => { moveIndicator(true); overflow?.sync(); }).observe(list);
+  document.fonts?.ready.then(() => { moveIndicator(true); overflow?.sync(); });
+}
+
+/**
+ * Horizontal tab strip overflow (port of UixTabs + UixTabOverflow): when the tabs are wider than the strip (.uix-tabs__strip), the root
+ * gets .is-overflowing, the two tabs.scroll arrows show, the tabs scroll in .uix-tabs__viewport between them. An arrow click scrolls by one
+ * tab (tabOverflowStep), an arrow is disabled at its end, the wheel scrolls freely (UixScrollLogic.WheelStep 48 per notch), a selected or
+ * keyboard-focused tab is scrolled into view (tabOverflowScrollIntoView). Returns null when the markup has no viewport.
+ */
+function initTabOverflow(root, list, tabs) {
+  const strip = root.querySelector(':scope > .uix-tabs__strip');
+  const viewport = strip?.querySelector('.uix-tabs__viewport');
+  if (!viewport) return null;
+  const arrows = [...strip.querySelectorAll('[data-tab-step]')];
+  const tol = TAB_OVERFLOW.endTolerance;
+  const starts = () => tabs.map((t) => t.offsetLeft);
+  const sizes = () => tabs.map((t) => t.offsetWidth);
+  const content = () => list.scrollWidth;
+  const sync = () => {
+    root.classList.toggle('is-overflowing', content() > strip.clientWidth + tol);
+    const max = Math.max(0, content() - viewport.clientWidth);
+    for (const a of arrows) {
+      a.disabled = Number(a.dataset.tabStep) < 0 ? viewport.scrollLeft <= tol : viewport.scrollLeft >= max - tol;
+    }
+  };
+  const reveal = (i, instant) => {
+    if (!root.classList.contains('is-overflowing')) return;
+    const left = tabOverflowScrollIntoView(viewport.scrollLeft, i, starts(), sizes(), viewport.clientWidth, content());
+    viewport.scrollTo({ left, behavior: instant ? 'instant' : 'smooth' });
+  };
+  arrows.forEach((a) => a.addEventListener('click', () => {
+    const left = tabOverflowStep(viewport.scrollLeft, Number(a.dataset.tabStep), starts(), sizes(), viewport.clientWidth, content());
+    viewport.scrollTo({ left, behavior: 'smooth' });
+  }));
+  strip.addEventListener('wheel', (e) => {
+    if (!root.classList.contains('is-overflowing') || !e.deltaY) return;
+    e.preventDefault();
+    viewport.scrollBy({ left: Math.sign(e.deltaY) * 48, behavior: 'smooth' });
+  }, { passive: false });
+  viewport.addEventListener('scroll', sync);
+  new ResizeObserver(sync).observe(strip);
+  return { sync, reveal };
+}
+
+/** Port of UixTabOverflow.Step: one arrow click; the next cut-off tab aligned at that edge (first tab 0, last tab the end), clamped. */
+export function tabOverflowStep(offset, direction, starts, sizes, viewportWidth, contentWidth) {
+  const tol = TAB_OVERFLOW.endTolerance;
+  const max = Math.max(0, contentWidth - Math.max(0, viewportWidth));
+  const current = Number.isFinite(offset) ? Math.min(Math.max(offset, 0), max) : 0;
+  const count = Math.min(starts.length, sizes.length);
+  if (!direction || !count) return current;
+  if (direction > 0) {
+    for (let i = 0; i < count; i++) {
+      const end = starts[i] + sizes[i];
+      if (end > current + viewportWidth + tol) return i === count - 1 ? max : Math.min(Math.max(end - viewportWidth, 0), max);
+    }
+    return max;
+  }
+  for (let i = count - 1; i >= 0; i--) {
+    if (starts[i] < current - tol) return i === 0 ? 0 : Math.min(Math.max(starts[i], 0), max);
+  }
+  return 0;
+}
+
+/** Port of UixTabOverflow.ScrollIntoView: the smallest scroll that shows tab i completely (first tab from 0, last tab to the end). */
+export function tabOverflowScrollIntoView(offset, i, starts, sizes, viewportWidth, contentWidth) {
+  const max = Math.max(0, contentWidth - Math.max(0, viewportWidth));
+  const current = Number.isFinite(offset) ? Math.min(Math.max(offset, 0), max) : 0;
+  const count = Math.min(starts.length, sizes.length);
+  if (i < 0 || i >= count) return current;
+  const start = i === 0 ? 0 : starts[i];
+  const end = i === count - 1 ? Math.max(starts[i] + sizes[i], contentWidth) : starts[i] + sizes[i];
+  let o = current;
+  if (start < o || end - start > viewportWidth) o = start;
+  else if (end > o + viewportWidth) o = end - viewportWidth;
+  return Math.min(Math.max(o, 0), max);
 }
 
 export function initAccordion(root) {

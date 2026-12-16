@@ -90,6 +90,44 @@ public static class UixWorldsWindowLayout
     /// <summary>Space between a tab's glyph, label and count (unscaled; PG-02).</summary>
     public const float TabInnerGap = 8f;
 
+    /// <summary>A tab's count pill is its count text plus this much (unscaled, both sides together; the playground's .uix-tab__count).</summary>
+    public const float TabCountPadding = 8f;
+
+    /// <summary>
+    /// The width a Singleplayer / Multiplayer tab's content needs (unscaled): <paramref name="sidePadding"/> on both sides, the glyph,
+    /// <see cref="TabInnerGap"/>, the label measured at the drawn font and, with a count (<paramref name="countTextWidth"/> &gt; 0),
+    /// another gap and the count pill (count text + <see cref="TabCountPadding"/>). Non-finite / negative inputs count as 0.
+    /// </summary>
+    public static float TabContentWidth(float sidePadding, float labelWidth, float countTextWidth)
+    {
+        float count = Fin(countTextWidth);
+        return 2f * Fin(sidePadding) + TabGlyphSize + TabInnerGap + Fin(labelWidth) + (count > 0f ? TabInnerGap + count + TabCountPadding : 0f);
+    }
+
+    /// <summary>
+    /// The mode tabs on the <paramref name="strip"/> (window-relative, unscaled), <see cref="UixMainMenuLayout.WorldTabSpacing"/> apart
+    /// from its left edge: each the design width <see cref="UixMainMenuLayout.WorldTabWidth"/> grown to its
+    /// <paramref name="contentWidths"/> (<see cref="TabContentWidth"/>, measured at the drawn font: a heavier UI font weight widens the
+    /// tabs instead of cutting their labels), squeezed into the strip only when they do not fit it (<see cref="UixRowFit.Fit"/>: spare
+    /// room first, content as a last resort).
+    /// </summary>
+    public static UixRect[] Tabs(UixRect strip, IReadOnlyList<float> contentWidths)
+    {
+        ArgumentNullException.ThrowIfNull(contentWidths);
+        var preferred = new float[contentWidths.Count];
+        Array.Fill(preferred, UixMainMenuLayout.WorldTabWidth);
+        float[] grown = UixRowFit.Grow(preferred, contentWidths);
+        float[] widths = UixRowFit.Fit(grown, contentWidths, strip.Width, UixMainMenuLayout.WorldTabSpacing);
+        var tabs = new UixRect[widths.Length];
+        float x = strip.X;
+        for (int i = 0; i < tabs.Length; i++)
+        {
+            tabs[i] = new UixRect(x, strip.Y, widths[i], strip.Height);
+            x += widths[i] + UixMainMenuLayout.WorldTabSpacing;
+        }
+        return tabs;
+    }
+
     /// <summary>
     /// The window rect on the main menu in GUI units (multiply by <paramref name="scale"/> for pixels). The free area is right of
     /// the button column (vanilla's sidebar width <paramref name="sidebarW"/>, pixels) and above the bottom bar
@@ -168,9 +206,14 @@ public static class UixWorldsWindowLayout
 
     /// <summary>
     /// The footer row: utility buttons from the left, create + primary from the right (the primary is the rightmost, given last).
-    /// When everything does not fit the utilities collapse to <see cref="IconButtonSize"/> icon buttons (label in the tooltip).
+    /// The widths are the buttons' widths at the drawn font (design width grown to the measured label, <see cref="UixRowFit.Grow"/>, so
+    /// a heavier UI font weight widens them instead of cutting the labels). When everything does not fit the utilities collapse to
+    /// <see cref="IconButtonSize"/> icon buttons (label in the tooltip); when even then the right group does not fit the room left of
+    /// it, it is squeezed by <see cref="UixRowFit.Fit"/> (spare room above <paramref name="rightRequired"/> first, the labels' own
+    /// width only as a last resort; <paramref name="rightRequired"/> null = no spare room known: shrunk in proportion).
     /// </summary>
-    public static UixWorldsFooter Footer(UixRect footer, IReadOnlyList<float> leftWidths, IReadOnlyList<float> rightWidths)
+    public static UixWorldsFooter Footer(UixRect footer, IReadOnlyList<float> leftWidths, IReadOnlyList<float> rightWidths,
+        IReadOnlyList<float>? rightRequired = null)
     {
         ArgumentNullException.ThrowIfNull(leftWidths);
         ArgumentNullException.ThrowIfNull(rightWidths);
@@ -182,18 +225,30 @@ public static class UixWorldsWindowLayout
         for (int i = 0; i < left.Length; i++)
         {
             float w = compact ? IconButtonSize : Fin(leftWidths[i]);
-            left[i] = new UixRect(x, footer.Y, w, footer.Height);
+            left[i] = InFooter(footer, x, w);
             x += w + g;
         }
-        var right = new UixRect[rightWidths.Count];
-        x = footer.Right - Sum(rightWidths, g);
+        // The room right of the (collapsed) utilities; the right group never overlaps them.
+        float leftEnd = left.Length > 0 ? left[^1].Right + g : footer.X;
+        float rightRoom = Math.Max(0f, footer.Right - leftEnd);
+        float[] rw = UixRowFit.Fit(rightWidths.Select(Fin).ToArray(), rightRequired ?? rightWidths, rightRoom, g);
+        var right = new UixRect[rw.Length];
+        // Right-aligned; when the room is no more than the gaps (every width 0) the gaps alone would reach back over the utilities,
+        // so the group starts no further left than leftEnd and collapses against the footer's right edge.
+        x = Math.Max(footer.Right - Sum(rw, g), leftEnd);
         for (int i = 0; i < right.Length; i++)
         {
-            float w = Fin(rightWidths[i]);
-            right[i] = new UixRect(x, footer.Y, w, footer.Height);
-            x += w + g;
+            right[i] = InFooter(footer, x, rw[i]);
+            x += rw[i] + g;
         }
         return new UixWorldsFooter(compact, left, right);
+    }
+
+    /// <summary>A footer button rect at <paramref name="x"/>, clipped to the footer's right edge (zero width past it).</summary>
+    private static UixRect InFooter(UixRect footer, float x, float w)
+    {
+        float cx = Math.Min(x, footer.Right);
+        return new UixRect(cx, footer.Y, Math.Max(0f, Math.Min(w, footer.Right - cx)), footer.Height);
     }
 
     private static float Sum(IReadOnlyList<float> widths, float gap)

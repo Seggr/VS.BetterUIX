@@ -30,8 +30,9 @@ internal enum CoreWindowKind
 /// dialog's private state and returns false. Only the exact vanilla type is converted (mods derive from these dialogs). Any
 /// exception while building is logged (once per window, then as warnings), the instance stays vanilla for the rest of the
 /// session and the prefix returns true so the vanilla method runs (its composer creation disposes anything we created
-/// under the same key). The character window is also left vanilla when another Harmony owner patches <c>ComposeGuis</c>
-/// or <c>ComposeCharacterTab</c>. A BetterUIX theme change recomposes the open converted windows; the death screen also
+/// under the same key). The character window is also left vanilla when another Harmony owner patches <c>ComposeGuis</c>, or
+/// <c>ComposeCharacterTab</c> with <see cref="UixVanillaUiConfig.HostForeignCharacterTab"/> off (on: that patched tab is hosted in the
+/// BetterUIX window, <see cref="CharacterTabHosting"/>). A BetterUIX theme change recomposes the open converted windows; the death screen also
 /// recomposes after a window resize or GUI-scale change (<see cref="RecomposeAfterResize"/>, SC-01).
 /// </para>
 /// </summary>
@@ -81,6 +82,11 @@ internal static class CoreWindowPatch
         if (kind == CoreWindowKind.Character)
         {
             VanillaUiHost.AddCompatTargets(feature, UixTargetRole.Compose, UixCharacterWindow.CharacterTabMethod);
+            if (VanillaUiHost.Current?.Config is { } config)
+            {
+                // HostForeignCharacterTab: patches on ComposeCharacterTab are hosted (honoured), not a yield reason.
+                CharacterTabHosting.Register(config);
+            }
         }
         harmony.Patch(target, prefix: VanillaCompat.LastPrefix(typeof(CoreWindowPatch), prefix));
         return target;
@@ -188,9 +194,10 @@ internal static class CoreWindowPatch
             return true;
         }
         ICoreClientAPI capi = VanillaUiHost.Current!.Api;
+        bool nativeCharacterTab;
         try
         {
-            UixCharacterWindow.Compose(__instance, capi, ex => VanillaDialogPatchKit.LogElementFailure(CharacterName, ex));
+            nativeCharacterTab = UixCharacterWindow.Compose(__instance, capi, ex => VanillaDialogPatchKit.LogElementFailure(CharacterName, ex));
             Kit.EnsureThemeSubscription();
         }
         catch (Exception ex)
@@ -205,6 +212,8 @@ internal static class CoreWindowPatch
         // is recomposed once with vanilla's stats window; BetterUIX's own handlers log an Error without the fallback
         // (UixCharacterWindow.AfterCompose).
         UixCharacterWindow.AfterCompose(__instance, capi);
+        // CLAUDE.md replacing-prefix rule: other mods' hooks on the vanilla callees this replacement skips (logged once per owner).
+        UixCharacterWindow.ReportBypassedHooks(nativeCharacterTab);
         return false;
     }
 

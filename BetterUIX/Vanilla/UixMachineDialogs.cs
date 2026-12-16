@@ -316,7 +316,7 @@ internal static class UixMachineDialogs
     }
 
     /// <summary>Composes, installs as <c>SingleComposer</c> and re-hovers a hovered slot of this inventory (tooltip continuity).</summary>
-    private static void Finish(GuiDialog dialog, ICoreClientAPI capi, GuiComposer composer, IInventory inventory)
+    internal static void Finish(GuiDialog dialog, ICoreClientAPI capi, GuiComposer composer, IInventory inventory)
     {
         dialog.SingleComposer = composer.Compose();
         ItemSlot? hovered = capi.World?.Player?.InventoryManager?.CurrentHoveredSlot;

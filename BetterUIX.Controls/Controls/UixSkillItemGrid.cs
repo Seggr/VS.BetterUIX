@@ -22,6 +22,13 @@ namespace BetterUIX.Controls.Controls;
 /// under the mouse) are vanilla's (<see cref="UixSkillItemGridLayout.HoverIndex"/>). Without a running
 /// <see cref="UixRuntime"/> at compose time the vanilla rendering is used for the element's life.
 /// </para>
+/// <para>
+/// Inside a clip (<c>BeginClip</c>, <see cref="GuiElement.InsideClipBounds"/>; the scrolling recipe selector moves the grid's bounds
+/// under it) only the rows in the clip are drawn (<see cref="UixSkillItemGridLayout.RowsInView"/>) and a cell counts as hovered only
+/// while the mouse is inside the clip too, so a row scrolled out of view is neither drawn nor reported to
+/// <see cref="GuiElementSkillItemGrid.OnSlotOver"/>. Clicks need nothing extra: vanilla only delivers them inside the clip
+/// (<see cref="GuiElement.IsPositionInside"/>) and computes the cell from the moved bounds.
+/// </para>
 /// </summary>
 public class UixSkillItemGrid : GuiElementSkillItemGrid
 {
@@ -73,11 +80,17 @@ public class UixSkillItemGrid : GuiElementSkillItemGrid
 
         int mouseX = api.Input.MouseX - (int)Bounds.absX;
         int mouseY = api.Input.MouseY - (int)Bounds.absY;
-        int hover = layout.HoverIndex(mouseX, mouseY, scale);
+        ElementBounds? clipBounds = InsideClipBounds;
+        bool mouseInClip = clipBounds is null || clipBounds.PointInside(api.Input.MouseX, api.Input.MouseY);
+        int hover = mouseInClip ? layout.HoverIndex(mouseX, mouseY, scale) : -1;
         HoveredIndex = hover;
 
-        int cells = layout.CellCount;
-        for (int i = 0; i < cells; i++)
+        // In a clip: only the rows that show (a long scrolled grid draws a handful of rows, not every cell).
+        (int firstRow, int endRow) = clipBounds is null
+            ? (0, layout.Rows)
+            : layout.RowsInView(clipBounds.renderY - Bounds.renderY, clipBounds.OuterHeight, scale);
+        int cells = Math.Min(layout.CellCount, endRow * layout.Columns);
+        for (int i = firstRow * layout.Columns; i < cells; i++)
         {
             double offsetX = i % layout.Columns * pitchPx;
             double offsetY = i / layout.Columns * pitchPx;

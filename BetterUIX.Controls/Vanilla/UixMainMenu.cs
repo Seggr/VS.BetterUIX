@@ -290,18 +290,31 @@ public static class UixMainMenuLayout
     /// <see cref="WorldTabStripPadding"/> around the tabs. The panel never goes above the window's top (y >= 0).
     /// </summary>
     public static UixRect[] WorldTabs(UixRect dialog, int count, float guiScale)
+        => WorldTabs(dialog, new float[Math.Max(0, count)], guiScale);
+
+    /// <summary>
+    /// <see cref="WorldTabs(UixRect, int, float)"/> with one tab per <paramref name="contentWidths"/> entry, each <see cref="WorldTabWidth"/>
+    /// grown to its content (unscaled: the label measured at the drawn font plus the side padding; <see cref="UixRowFit.Grow"/>), so a
+    /// heavier UI font weight or a long translation widens the tab instead of cutting its label. Contents within the design width give
+    /// exactly the equal-width row. Each width and the spacing are rounded to whole px and accumulated (R13: every space equal).
+    /// </summary>
+    public static UixRect[] WorldTabs(UixRect dialog, IReadOnlyList<float> contentWidths, float guiScale)
     {
+        ArgumentNullException.ThrowIfNull(contentWidths);
         float s = UixPixel.SafeScale(guiScale);
-        var tabs = new UixRect[Math.Max(0, count)];
+        var tabs = new UixRect[contentWidths.Count];
         float pad = WorldTabStripPadding * s;
-        // Top and bottom edges snapped (R2); the tabs stacked left to right by the whole-px pitch (R13: width and spacing rounded
+        // Top and bottom edges snapped (R2); the tabs placed left to right on whole px (R13: each width and the spacing rounded
         // each), so every space between two tabs is equal.
         float y = UixPixel.RoundHalfUp(Math.Max(0f, dialog.Y - (WorldTabDialogGap + WorldTabStripPadding + WorldTabHeight) * s - pad) + pad);
         float height = UixPixel.RoundHalfUp(y + WorldTabHeight * s) - y;
-        UixPixelStack row = UixPixel.Stack(dialog.X + (WorldTabIndent + WorldTabStripPadding) * s, WorldTabWidth, WorldTabSpacing, s);
+        float x = UixPixel.RoundHalfUp(dialog.X + (WorldTabIndent + WorldTabStripPadding) * s);
+        float gap = UixPixel.RoundHalfUp(WorldTabSpacing * s);
         for (int i = 0; i < tabs.Length; i++)
         {
-            tabs[i] = new UixRect(row.Start(i), y, row.Size, height);
+            float width = UixPixel.RoundHalfUp(UixRowFit.Grow(WorldTabWidth, contentWidths[i]) * s);
+            tabs[i] = new UixRect(x, y, width, height);
+            x += width + gap;
         }
         return tabs;
     }
@@ -673,7 +686,7 @@ public enum UixStripKey
 /// <summary>
 /// The main menu welcome screen's style classes (<see cref="UixStyleRegistry"/>; a <c>betteruix-styles</c> document can restyle them):
 /// <c>mainmenu.credits.name</c> / <c>mainmenu.credits.heading</c> (text colours of the scrolling credits; <see cref="UixVisual.Opacity"/>
-/// multiplies them; the movie credits add <c>mainmenu.credits.title</c> / <c>.subtitle</c> (title card), <c>.subheading</c> (translator
+/// multiplies them; the border fields are the text outline, black by default, <see cref="UixCreditsOutline"/>; the movie credits add <c>mainmenu.credits.title</c> / <c>.subtitle</c> (title card), <c>.subheading</c> (translator
 /// language) and <c>.role</c>, <see cref="CreditsClasses"/>; the roll's fade is applied per line at draw time, never baked in), <c>mainmenu.footer</c> (the account text's colour), <c>mainmenu.greeting</c> (vanilla's greeting box, translucent
 /// over the logo), <c>mainmenu.greeting.close</c> (its "hide until the message changes" close button), <c>mainmenu.bar</c> (the edge-to-edge bottom bar; its text colour draws the quote and the version),
 /// <c>mainmenu.worldtabs</c> (the Worlds tab strip panel) and
@@ -803,12 +816,13 @@ public static class UixMainMenuStyles
     }
 
     /// <summary>
-    /// Credit name: white at <see cref="NameAlpha"/> (theme-independent), nothing else drawn. The roll's fade multiplies the alpha.
+    /// Credit name: white at <see cref="NameAlpha"/> (theme-independent) with the black credits outline (<see cref="UixCreditsOutline"/>,
+    /// border fields = text outline, <see cref="UixTextOutline"/>). The roll's fade multiplies the alpha of both.
     /// </summary>
     public static UixStateStyles CreditsName(UixTheme theme)
     {
         ArgumentNullException.ThrowIfNull(theme);
-        return UixStateStyles.Uniform(new UixVisual { TextColor = UixColor.White.WithAlpha(NameAlpha) });
+        return UixStateStyles.Uniform(UixCreditsOutline.Apply(new UixVisual { TextColor = UixColor.White.WithAlpha(NameAlpha) }));
     }
 
     /// <summary>
@@ -819,35 +833,35 @@ public static class UixMainMenuStyles
     public static UixStateStyles CreditsHeading(UixTheme theme)
     {
         ArgumentNullException.ThrowIfNull(theme);
-        return UixStateStyles.Uniform(new UixVisual { TextColor = theme.Colors.Primary.Lighten(HeadingTextMix).WithAlpha(1f) });
+        return UixStateStyles.Uniform(UixCreditsOutline.Apply(new UixVisual { TextColor = theme.Colors.Primary.Lighten(HeadingTextMix).WithAlpha(1f) }));
     }
 
     /// <summary>Movie-credits title ("Vintage Story"): the theme primary lightened <see cref="UixCreditsMovieStyle.TitleTextMix"/>, opaque.</summary>
     public static UixStateStyles CreditsTitle(UixTheme theme)
     {
         ArgumentNullException.ThrowIfNull(theme);
-        return UixStateStyles.Uniform(new UixVisual { TextColor = theme.Colors.Primary.Lighten(UixCreditsMovieStyle.TitleTextMix).WithAlpha(1f) });
+        return UixStateStyles.Uniform(UixCreditsOutline.Apply(new UixVisual { TextColor = theme.Colors.Primary.Lighten(UixCreditsMovieStyle.TitleTextMix).WithAlpha(1f) }));
     }
 
     /// <summary>Movie-credits subtitle ("by Anego Studios"): the muted text colour at <see cref="UixCreditsMovieStyle.SubtitleAlpha"/>.</summary>
     public static UixStateStyles CreditsSubtitle(UixTheme theme)
     {
         ArgumentNullException.ThrowIfNull(theme);
-        return UixStateStyles.Uniform(new UixVisual { TextColor = theme.Colors.TextMuted.MultiplyAlpha(UixCreditsMovieStyle.SubtitleAlpha) });
+        return UixStateStyles.Uniform(UixCreditsOutline.Apply(new UixVisual { TextColor = theme.Colors.TextMuted.MultiplyAlpha(UixCreditsMovieStyle.SubtitleAlpha) }));
     }
 
     /// <summary>Movie-credits sub-heading (a translator language): the theme primary lightened <see cref="UixCreditsMovieStyle.SubheadingTextMix"/>, opaque.</summary>
     public static UixStateStyles CreditsSubheading(UixTheme theme)
     {
         ArgumentNullException.ThrowIfNull(theme);
-        return UixStateStyles.Uniform(new UixVisual { TextColor = theme.Colors.Primary.Lighten(UixCreditsMovieStyle.SubheadingTextMix).WithAlpha(1f) });
+        return UixStateStyles.Uniform(UixCreditsOutline.Apply(new UixVisual { TextColor = theme.Colors.Primary.Lighten(UixCreditsMovieStyle.SubheadingTextMix).WithAlpha(1f) }));
     }
 
     /// <summary>Movie-credits role (right-aligned left of the gutter): the muted text colour at <see cref="UixCreditsMovieStyle.RoleAlpha"/>.</summary>
     public static UixStateStyles CreditsRole(UixTheme theme)
     {
         ArgumentNullException.ThrowIfNull(theme);
-        return UixStateStyles.Uniform(new UixVisual { TextColor = theme.Colors.TextMuted.MultiplyAlpha(UixCreditsMovieStyle.RoleAlpha) });
+        return UixStateStyles.Uniform(UixCreditsOutline.Apply(new UixVisual { TextColor = theme.Colors.TextMuted.MultiplyAlpha(UixCreditsMovieStyle.RoleAlpha) }));
     }
 
     /// <summary>

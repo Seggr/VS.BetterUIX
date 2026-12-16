@@ -511,7 +511,21 @@ internal static class WorldsTabsPatch
             return strip;
         }
 
-        UixRect[] tabs = UixMainMenuLayout.WorldTabs(dialogRect, Screens.Length, scale);
+        string[] labels =
+        {
+            MainMenuHost.Text("betteruix:mainmenu-tab-singleplayer", Lang.Get("mainmenu-sp")),
+            MainMenuHost.Text("betteruix:mainmenu-tab-multiplayer", Lang.Get("mainmenu-mp")),
+        };
+        // Each tab grows to its label measured at the drawn font (the player's UI font weight included; DrawTabs' font) plus the side
+        // padding, so a heavier weight never cuts "Singleplayer"; the theme is part of the rebuild key, so a weight change re-lays it out.
+        CairoFont measureFont = MainMenuUi.Font(UixMainMenuLayout.WorldTabFontSize, MainMenuUi.Theme.Typography.BodyWeight);
+        float side = 2f * MainMenuHost.Theme.Spacing.Get(3);
+        var contentWidths = new float[Math.Min(Screens.Length, labels.Length)];
+        for (int i = 0; i < contentWidths.Length; i++)
+        {
+            contentWidths[i] = (float)measureFont.GetTextExtents(labels[i]).Width / scale + side;
+        }
+        UixRect[] tabs = UixMainMenuLayout.WorldTabs(dialogRect, contentWidths, scale);
         UixRect area = UixMainMenuLayout.WorldTabStrip(tabs, scale);
 
         strip.Api = screen.ScreenManager.api;
@@ -530,11 +544,7 @@ internal static class WorldsTabsPatch
         // clamped to the tab count: the release still belongs to the strip (vanilla never saw the press) and hit-tests the new tab rects.
         strip.Focus = strip.Focus >= 0 ? Math.Min(strip.Focus, tabs.Length - 1) : -1;
         strip.Pressed = strip.Pressed >= 0 && strip.Pressed < tabs.Length ? strip.Pressed : -1;
-        strip.Labels = new[]
-        {
-            MainMenuHost.Text("betteruix:mainmenu-tab-singleplayer", Lang.Get("mainmenu-sp")),
-            MainMenuHost.Text("betteruix:mainmenu-tab-multiplayer", Lang.Get("mainmenu-mp")),
-        };
+        strip.Labels = labels;
         GuiComposer composer = ScreenManager.GuiComposers.Create(ComposerNames[index],
                 UixFixedBounds.OfScreen(area, scale)) // §9.4 rounded conversion (PX-08)
             .AddDynamicCustomDraw(ElementBounds.Fill, strip.DrawTabs, "tabs")
@@ -640,8 +650,9 @@ internal static class WorldsTabsPatch
                 CairoFont font = MainMenuUi.Font(UixMainMenuLayout.WorldTabFontSize, MainMenuUi.Theme.Typography.BodyWeight); // theme face (TY-04)
                 font.Color = visual.TextColor.MultiplyAlpha(opacity).ToDoubles();
                 font.SetupContext(ctx);
-                // TY-06: the label ellipsizes in the fixed-width tab (side padding space-3) and shows its full text on hover.
-                float room = tab.Width - 2f * theme.Spacing.Get(3) * scale;
+                // TY-06: the tab was sized to its label (UixMainMenuLayout.WorldTabs); only a label that still does not fit ellipsizes
+                // (side padding space-3) and shows its full text on hover. + 0.5 device px: rounding noise never cuts a fitting label.
+                float room = tab.Width - 2f * theme.Spacing.Get(3) * scale + 0.5f;
                 UixFittedText fit = UixTextFit.Label(Labels[i], room, UixMainMenuLayout.WorldTabFontSize, s => (float)font.GetTextExtents(s).Width);
                 if (fit.Text.Length == 0)
                 {

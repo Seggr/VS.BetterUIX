@@ -36,6 +36,9 @@ internal static class ModCompat
     /// <summary>Whether <paramref name="modId"/> is loaded and enabled this session (cached per session; a failed lookup is false).</summary>
     public static bool IsActive(string modId) => State(modId).Loaded;
 
+    /// <summary>The loaded version of <paramref name="modId"/> (modinfo), or null when it is not loaded or unknown (cached like <see cref="IsActive"/>).</summary>
+    public static string? VersionOf(string modId) => State(modId).Version;
+
     /// <summary>
     /// Logs one use of <paramref name="workaround"/> (rate-limited per <see cref="UixWorkaround.Id"/>): a Notification with what we
     /// did and an Error with what the offending mod does wrong. <paramref name="logOverride"/>: a logger for paths that run after the

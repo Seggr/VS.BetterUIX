@@ -13,6 +13,10 @@
 //   RESIZE_GRIP       <- UixResizeGripLayout
 //   SLOT_GRID_DIALOG  <- UixSlotGridDialogLayout
 //   MACHINE_DIALOG    <- UixMachineDialogLayout
+//   MIXING_BOWL       <- UixMixingBowlLayout             (A Culinary Artillery mixing bowl, converted natively; int + float consts)
+//   RECIPE_PREVIEW    <- UixRecipePreviewLayout          (recipe preview well: padding, badge gap)
+//   SLOT_HINT         <- UixSlotHint.IconSize, UixSlotHintStyles.RestAlpha / HoverAlpha (empty-slot hint icon) [subset; keys iconSize,
+//                        restAlpha, hoverAlpha]
 //   SELECTOR_DIALOG   <- UixSelectorDialogLayout
 //   WAYPOINT_DIALOG   <- UixWaypointDialogLayout         (consts; DialogWidth is a property = contentWidth + 2 * padding)
 //   MAP_SIZING        <- UixWorldMapSizing
@@ -69,6 +73,7 @@
 import * as C from './color.js';
 import { SLOT_STYLE, slotTintColor } from './inventory.js';
 import { centerUnscaled, line, roundHalfUp, safeScale, stack, stackStart, stackTotal } from './pixel.js';
+import { rowGrow } from './controls-consts.js';
 
 export const DIALOG_SHELL = {
   padding: 10,
@@ -487,6 +492,31 @@ export const MACHINE_DIALOG = {
   maxSlotCount: 4096,
 };
 
+export const MIXING_BOWL = {
+  ingredientColumns: 6,
+  potColumn: 1,
+  outputColumn: 4,
+  previewHeight: 56,
+  previewGap: 8,
+  machineRowGap: 10,
+  progressGap: 12,
+};
+
+export const RECIPE_PREVIEW = {
+  paddingX: 8,
+  paddingY: 6,
+  badgeGap: 6,
+};
+
+export const SLOT_HINT = {
+  iconSize: 26,
+  restAlpha: 0.35,
+  hoverAlpha: 0.6,
+};
+
+/** Style classes of the mixing bowl conversion (UixRecipePreviewStyles / UixSlotHintStyles; badge.info and label.muted are reused). */
+export const MIXING_BOWL_CLASSES = ['recipe.preview', 'recipe.preview.error', 'slot.hint'];
+
 export const SELECTOR_DIALOG = {
   pitch: 51,
   maxCount: 4096,
@@ -505,6 +535,9 @@ export const SELECTOR_DIALOG = {
   recipeNameHeight: 24,
   recipeDescriptionHeight: 48,
   recipeIngredientHeight: 20,
+  recipeMaxVisibleRows: 6,
+  recipeScrollbarGap: 4,
+  recipeScrollbarWidth: 14,
 };
 
 export const WAYPOINT_DIALOG = {
@@ -570,6 +603,8 @@ export const CHARACTER_DIALOG = {
   tabHeight: 28,
   tabStripHeight: 29,
   tabsContentGap: 4,
+  contentWidth: 440,
+  contentHeight: 348,
 };
 
 export const CHARACTER_STATS_DRAWER = {
@@ -951,6 +986,78 @@ export function quernLayout() {
   };
 }
 
+/** Port of UixMixingBowlLayout.Compute (A Culinary Artillery mixing bowl): preview well, 6 ingredient slots, pot / arrow / output row. */
+export function mixingBowlLayout() {
+  const B = MIXING_BOWL;
+  const rowWidth = B.ingredientColumns * M.pitch;
+  const preview = rect(M.padding, M.padding + M.contentTop, rowWidth - (M.pitch - M.slotSize), B.previewHeight);
+  const ingredientSlots = rect(M.padding, preview.y + preview.h + B.previewGap, rowWidth, M.pitch);
+  const machineTop = ingredientSlots.y + ingredientSlots.h + B.machineRowGap;
+  const potSlot = rect(M.padding + B.potColumn * M.pitch, machineTop, M.pitch, M.pitch);
+  const outputSlot = rect(M.padding + B.outputColumn * M.pitch, machineTop, M.pitch, M.pitch);
+  const progressLeft = potSlot.x + M.slotSize + B.progressGap;
+  const progress = rect(progressLeft, machineTop + centerUnscaled(M.slotSize, M.progressHeight),
+    Math.max(0, outputSlot.x - B.progressGap - progressLeft), M.progressHeight);
+  return { width: rowWidth + 2 * M.padding, height: outputSlot.y + outputSlot.h + M.padding, preview, ingredientSlots, potSlot, outputSlot, progress };
+}
+
+/**
+ * Port of UixRecipePreviewLayout.Compute (render px; scale 1 in the playground): text box and lock badge inside the well. The badge sits at
+ * the right end, vertically centred; the text wraps badgeGap before it.
+ */
+export function recipePreviewGeometry(well, badgeWidth, badgeHeight, locked, scale = 1) {
+  const s = safeScale(scale);
+  const f = (v) => (Number.isFinite(v) ? v : 0);
+  const x = f(well.x);
+  const y = f(well.y);
+  const w = Math.max(0, f(well.w));
+  const h = Math.max(0, f(well.h));
+  const padX = Math.min(Math.floor(RECIPE_PREVIEW.paddingX * s), Math.floor(w * 0.5));
+  const padY = Math.min(Math.floor(RECIPE_PREVIEW.paddingY * s), Math.floor(h * 0.5));
+  const left = x + padX;
+  const top = y + padY;
+  const right = x + w - padX;
+  const innerHeight = Math.max(0, h - 2 * padY);
+  let bw = Math.max(0, f(badgeWidth));
+  let bh = Math.max(0, f(badgeHeight));
+  if (!locked || bw <= 0 || bh <= 0) return { text: rect(left, top, Math.max(0, right - left), innerHeight), badge: rect(0, 0, 0, 0), hasBadge: false };
+  bw = Math.min(Math.ceil(bw), Math.max(0, right - left));
+  bh = Math.min(Math.ceil(bh), innerHeight);
+  const badge = rect(right - bw, top + Math.floor((innerHeight - bh) * 0.5), bw, bh);
+  const textRight = Math.max(left, badge.x - Math.floor(RECIPE_PREVIEW.badgeGap * s));
+  return { text: rect(left, top, textRight - left, innerHeight), badge, hasBadge: true };
+}
+
+/**
+ * Port of UixMixingBowlCompat.ParsePreview / MatchesTemplate: A Culinary Artillery's recipe text to { kind: 'empty' | 'recipe' | 'error',
+ * locked, text }.
+ */
+export function parseMixingBowlText(text, lockedPrefix = '(Locked) ', errorTemplate = 'The item ratios are wrong for {0}') {
+  let body = text ?? '';
+  let locked = false;
+  const marker = (lockedPrefix ?? '').trim();
+  const trimmed = body.trimStart();
+  if (marker.length > 0 && trimmed.startsWith(marker)) {
+    locked = true;
+    body = trimmed.slice(marker.length);
+  }
+  body = body.trim();
+  if (body.length === 0) return { kind: 'empty', locked, text: '' };
+  return { kind: matchesTemplate(body, errorTemplate) ? 'error' : 'recipe', locked, text: body };
+}
+
+export function matchesTemplate(text, template) {
+  const t = (text ?? '').trim();
+  const p = (template ?? '').trim();
+  if (t.length === 0 || p.length === 0) return false;
+  const slot = p.indexOf('{0}');
+  if (slot < 0) return t === p;
+  const head = p.slice(0, slot);
+  const tail = p.slice(slot + 3);
+  if (head.length === 0 && tail.length === 0) return false;
+  return t.length >= head.length + tail.length && t.startsWith(head) && t.endsWith(tail);
+}
+
 export function barrelLayout() {
   const input = slotAt(0, M.contentTop);
   const seal = rect(M.padding, bottom(input) + M.sealGap, M.sealWidth, M.sealHeight);
@@ -1065,21 +1172,43 @@ export function toolModeLayout(lineItemCounts, maxNameWidth) {
   };
 }
 
-/** UixSelectorDialogLayout.RecipeSelector. */
+/**
+ * UixSelectorDialogLayout.RecipeSelector: at most recipeMaxVisibleRows rows show; with more the grid (all rows, unscrolled) scrolls
+ * inside clip (the visible rows without the last trailing padding) and a scrollbar follows the inset. visibleRows, scrolls,
+ * maxScroll (UixRecipeSelectorLayout.MaxScroll), clampScroll(o) and visibleRowRange(o) mirror the record's members.
+ */
 export function recipeSelectorLayout(recipeCount) {
   const count = clamp(recipeCount | 0, 1, SD.maxCount);
   const columns = Math.min(count, SD.recipeMaxColumns);
   const rows = Math.floor((count + columns - 1) / columns);
+  const visibleRows = Math.min(rows, SD.recipeMaxVisibleRows);
+  const scrolls = rows > visibleRows;
   const gridWidth = columns * SD.pitch;
   const gridHeight = rows * SD.pitch;
-  const contentWidth = Math.max(SD.recipeMinContentWidth, gridWidth + 2 * SD.recipeInsetPadding);
-  const inset = rect(SD.recipePadding, SD.recipePadding + SD.recipeContentTop, contentWidth, gridHeight + 2 * SD.recipeInsetPadding);
+  const visibleGridHeight = visibleRows * SD.pitch;
+  const scrollPart = scrolls ? SD.recipeScrollbarGap + SD.recipeScrollbarWidth : 0;
+  const contentWidth = Math.max(SD.recipeMinContentWidth, gridWidth + 2 * SD.recipeInsetPadding + scrollPart);
+  const insetWidth = contentWidth - scrollPart;
+  const inset = rect(SD.recipePadding, SD.recipePadding + SD.recipeContentTop, insetWidth, visibleGridHeight + 2 * SD.recipeInsetPadding);
   const visibleWidth = gridWidth - (SD.pitch - 48);
-  const grid = rect(inset.x + centerUnscaled(contentWidth, visibleWidth), inset.y + SD.recipeInsetPadding, gridWidth, gridHeight);
+  const grid = rect(inset.x + centerUnscaled(insetWidth, visibleWidth), inset.y + SD.recipeInsetPadding, gridWidth, gridHeight);
+  const clip = scrolls ? rect(grid.x, grid.y, gridWidth, visibleGridHeight - (SD.pitch - 48)) : grid;
+  const scrollbar = rect(inset.x + inset.w + (scrolls ? SD.recipeScrollbarGap : 0), inset.y, scrolls ? SD.recipeScrollbarWidth : 0, inset.h);
   const name = rect(SD.recipePadding, bottom(inset) + SD.recipeNameGap, contentWidth, SD.recipeNameHeight);
   const description = rect(SD.recipePadding, bottom(name) + SD.recipeTextGap, contentWidth, SD.recipeDescriptionHeight);
   const ingredient = rect(SD.recipePadding, bottom(description) + SD.recipeTextGap, contentWidth, SD.recipeIngredientHeight);
-  return { width: contentWidth + 2 * SD.recipePadding, height: bottom(ingredient) + SD.recipePadding, columns, rows, inset, grid, name, description, ingredient };
+  const maxScroll = scrolls ? (rows - visibleRows) * SD.pitch : 0;
+  const clampScroll = (o) => (Number.isNaN(o) ? 0 : Math.min(maxScroll, Math.max(0, o)));
+  const visibleRowRange = (o) => {
+    if (!scrolls) return { first: 0, end: rows };
+    const sc = clampScroll(o);
+    const first = clamp(Math.floor(sc / SD.pitch), 0, rows);
+    return { first, end: clamp(Math.ceil((sc + clip.h) / SD.pitch), first, rows) };
+  };
+  return {
+    width: contentWidth + 2 * SD.recipePadding, height: bottom(ingredient) + SD.recipePadding, columns, rows, visibleRows, scrolls,
+    inset, grid, clip, scrollbar, name, description, ingredient, maxScroll, clampScroll, visibleRowRange,
+  };
 }
 
 // ---------- world map (UixWorldMapSizing, UixMapSidebarLayout) ----------
@@ -1693,12 +1822,14 @@ export function characterDialogLayout(tabsHeight, showArmorSlots) {
   const slot = G.pitch - G.slotPadding;
   const tabsH = Number.isFinite(tabsHeight) ? Math.max(0, tabsHeight) : 0;
   const columns = characterColumnsWidth(showArmorSlots);
-  const contentWidth = Math.max(C2.modTabContentWidth + 2 * C2.vanillaTabBleed, columns);
-  const contentHeight = C2.slotRows * G.pitch - G.slotPadding;
+  const contentWidth = Math.max(C2.contentWidth, Math.max(C2.modTabContentWidth + 2 * C2.vanillaTabBleed, columns));
+  const columnsHeight = C2.slotRows * G.pitch - G.slotPadding;
+  const contentHeight = Math.max(C2.contentHeight, columnsHeight);
   const tabs = rect(D.padding, D.contentTop, contentWidth, tabsH);
   const content = rect(D.padding, bottom(tabs) + C2.tabsContentGap, contentWidth, contentHeight);
+  // The Character tab's block keeps its vanilla size, centred in the content both ways.
   let x = content.x + Math.floor((contentWidth - columns) / 2);
-  const y = content.y;
+  const y = content.y + Math.max(0, Math.floor((contentHeight - columnsHeight) / 2));
   const empty = rect(0, 0, 0, 0);
   let armorHead = empty;
   let armorBody = empty;
@@ -1709,7 +1840,7 @@ export function characterDialogLayout(tabsHeight, showArmorSlots) {
     armorLegs = rect(x, y + 2 * C2.armorRowStep, G.pitch, G.pitch);
     x += slot + C2.columnGap;
   }
-  const inset = rect(x + slot + C2.columnGap, y, C2.insetWidth, contentHeight);
+  const inset = rect(x + slot + C2.columnGap, y, C2.insetWidth, columnsHeight);
   return {
     width: contentWidth + 2 * D.padding,
     height: bottom(content) + D.padding,
@@ -3490,16 +3621,27 @@ export function creditsFadeAlpha(centerY, viewportHeight, fadeHeight) {
   return Math.min(smooth(centerY / fadeHeight), smooth((viewportHeight - centerY) / fadeHeight));
 }
 
-/** UixMainMenuLayout.WorldTabs: count tabs inside a strip panel above the dialog (panel padding around them), never above y 0. */
-export function mainMenuWorldTabs(dialog, count, scale = 1) {
+/**
+ * UixMainMenuLayout.WorldTabs: tabs inside a strip panel above the dialog (panel padding around them), never above y 0. countOrWidths:
+ * a tab count (every tab worldTabWidth) or the tabs' content widths (unscaled label at the drawn font + side padding): each tab
+ * worldTabWidth grown to its content (UixRowFit.Grow), so a heavier font weight widens it instead of cutting the label.
+ */
+export function mainMenuWorldTabs(dialog, countOrWidths, scale = 1) {
   const s = safeScale(scale);
   const M = MAIN_MENU;
+  const contents = Array.isArray(countOrWidths) ? countOrWidths : Array.from({ length: Math.max(0, countOrWidths | 0) }, () => 0);
   const pad = M.worldTabStripPadding * s;
-  // Top and bottom edges snapped (R2); tabs stacked by the whole-px pitch (R13: width and spacing rounded each).
+  // Top and bottom edges snapped (R2); each width and the spacing rounded, accumulated on whole px (R13: every space equal).
   const y = roundHalfUp(Math.max(0, dialog.y - (M.worldTabDialogGap + M.worldTabStripPadding + M.worldTabHeight) * s - pad) + pad);
   const h = roundHalfUp(y + M.worldTabHeight * s) - y;
-  const row = stack(dialog.x + (M.worldTabIndent + M.worldTabStripPadding) * s, M.worldTabWidth, M.worldTabSpacing, s);
-  return Array.from({ length: Math.max(0, count) }, (_, i) => rect(stackStart(row, i), y, row.size, h));
+  let x = roundHalfUp(dialog.x + (M.worldTabIndent + M.worldTabStripPadding) * s);
+  const gap = roundHalfUp(M.worldTabSpacing * s);
+  return contents.map((c) => {
+    const w = roundHalfUp(rowGrow(M.worldTabWidth, c) * s);
+    const r = rect(x, y, w, h);
+    x += w + gap;
+    return r;
+  });
 }
 
 /** UixMainMenuLayout.WorldTabStrip: the mainmenu.worldtabs panel, the tabs' bounding box grown by the strip padding. */

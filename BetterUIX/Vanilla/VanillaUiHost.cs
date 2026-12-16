@@ -362,6 +362,12 @@ internal sealed class VanillaUiHost : IDisposable
         {
             host.TryPatchMany(LegacyTextInputPatch.Name, LegacyTextInputPatch.Apply);
         }
+        if (host.Feature(UixCompatFeatures.RestyleSlotGrids, config.RestyleSlotGrids, renderPath: true))
+        {
+            // Vanilla and mod slot grids drawn like UixItemSlotGrid (replacing prefix on GuiElementItemSlotGridBase.RenderInteractiveElements,
+            // drawing only; subclasses with their own drawing and BetterUIX's grids are left alone).
+            host.TryPatchMany(LegacySlotGridPatch.Name, LegacySlotGridPatch.Apply, UixCompatFeatures.RestyleSlotGrids);
+        }
 
         // Per-HUD replacements (batch 2 HUD).
         if (config.ReplaceIngameError)
@@ -431,11 +437,28 @@ internal sealed class VanillaUiHost : IDisposable
                 (h, log) => CinematicTransitionPatch.Apply(h, log, api, fades, letterbox, titleCards));
         }
 
+        // Vanilla fixes (not UI looks). VS 1.22.7 backport of VS 1.23's crafting grid batching: a left-drag split matches the grid's recipe
+        // once per step instead of once per slot change (prefix + finalizer on GuiElementItemSlotGridBase.RedistributeStacks, skip-original
+        // prefix on InventoryCraftingGrid.OnItemSlotModified, client thread only). Not applied on 1.23+ (native batching); yields to
+        // itemsyncfixes (DefaultIncompatibleMods) and to foreign prefixes / transpilers on those two methods.
+        if (host.Feature(UixCompatFeatures.CoalesceCraftingGridMatching, config.CoalesceCraftingGridMatching, renderPath: true))
+        {
+            host.TryPatchMany(CraftingGridBatchPatch.Name, CraftingGridBatchPatch.Apply, UixCompatFeatures.CoalesceCraftingGridMatching);
+        }
+
         // Workarounds for other mods' bugs: each patched only while the offending mod is loaded (ModCompat rules).
         if (config.FixGourmandSummaryAlignment && ModCompat.IsActive(GourmandSummaryAlignmentPatch.GourmandModId))
         {
             // Gourmand 1.9.7: the character tab summary's value column misaligned at GUI scale != 1 (postfix on AddGourmandSummary).
             host.TryPatch(GourmandSummaryAlignmentPatch.Name, (h, log) => GourmandSummaryAlignmentPatch.Apply(h, log, api));
+        }
+
+        // Other mods' windows converted natively (not workarounds: the other mod does nothing wrong). Registered only while that mod is loaded.
+        if (ModCompat.IsActive(UixMixingBowlCompat.ModId)
+            && host.Feature(UixCompatFeatures.ReplaceMixingBowlDialog, config.ReplaceMixingBowlDialog))
+        {
+            // A Culinary Artillery 2.0.0-dev.33: its mixing bowl dialog as a BetterUIX window like the quern (postfix on its SetupDialog).
+            host.TryPatch(MixingBowlDialogPatch.Name, MixingBowlDialogPatch.Apply, UixCompatFeatures.ReplaceMixingBowlDialog);
         }
         return host;
     }
@@ -572,6 +595,7 @@ internal sealed class VanillaUiHost : IDisposable
         WorldMapProspectingPatch.Reset();
         TitleBarMovablePatch.Reset();
         MachineDialogPatch.Reset();
+        MixingBowlDialogPatch.Reset();
         SelectorDialogPatch.Reset();
         CoreWindowPatch.Reset();
         CharacterStatsDrawerPatch.Reset();
@@ -583,6 +607,8 @@ internal sealed class VanillaUiHost : IDisposable
         CinematicTitleCardPatch.Reset();
         CinematicTransitionPatch.Reset();
         UixCinematicOverlayHud.ResetShared();
+        CraftingGridBatchPatch.Reset();
+        LegacySlotGridPatch.Reset();
         SettingsWindowPatch.Reset();
         PauseMenuPatch.Reset();
         TextDialogPatch.Reset();

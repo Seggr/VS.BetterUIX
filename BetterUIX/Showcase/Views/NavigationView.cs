@@ -39,6 +39,15 @@ public sealed class NavigationView : IShowcaseView
         "Achievements panel.",
     };
 
+    /// <summary>Tabs of the overflow demo: wider together than <see cref="OverflowStripWidth"/>.</summary>
+    private static readonly UixTabItem[] OverflowTabs =
+    {
+        new("Character"), new("Traits"), new("Armor"), new("Collections"), new("Gourmand"), new("Journal"), new("Skills"),
+    };
+
+    /// <summary>Width of the overflow demo strip (unscaled).</summary>
+    private const double OverflowStripWidth = 380;
+
     private static readonly UixTabItem[] SettingsTabs =
     {
         new("Graphics", UixIcon.Eye),
@@ -111,6 +120,16 @@ public sealed class NavigationView : IShowcaseView
         }, ElementBounds.Fixed(0, y, 0, 0), UixTabsVariant.Pill, key: k));
         y += UixNavigationStyles.TabHeight(UixTabsVariant.Pill, context.Theme) + 2 * UixNavigationStyles.TrackInset + RowGap;
         panels.Add(0, "tabs-pill-note", k => t.Hint(composer, PillNotes[0], 0, y, width, k));
+        y += t.HintLine + SectionGap;
+
+        // Overflow arrows (tabs.scroll, UixTabOverflow): a fixed-width strip narrower than its tabs.
+        y = panels.Add(0, "tabs-h3", k => t.Header(composer, "Tab overflow arrows", 0, y, width, k));
+        double overflowWidth = Math.Min(OverflowStripWidth, width);
+        panels.Add(0, "tabs-overflow", k => composer.AddUixTabs(OverflowTabs, 0, i => report($"Overflow tab: {OverflowTabs[i].Label}"),
+            ElementBounds.Fixed(0, y, overflowWidth, 0), UixTabsVariant.Underline, key: k));
+        y += UixNavigationStyles.TabHeight(UixTabsVariant.Underline, context.Theme) + 1 + RowGap;
+        panels.Add(0, "tabs-overflow-note", k => t.Hint(composer,
+            "Arrows scroll by one tab and disable at the ends; the wheel scrolls; the selected tab scrolls into view.", 0, y, width, k));
         y += t.HintLine + SectionGap;
 
         y = panels.Add(0, "tabs-h2", k => t.Header(composer, "Vertical tabs", 0, y, width, k));

@@ -12,7 +12,7 @@ namespace BetterUIX.Tests.Controls;
 /// <summary>
 /// Style classes of the native mod-settings pages: <see cref="UixSettingsStyles"/> (<c>settings.actionbar</c>,
 /// <c>settings.status.{info,ok,warning,error}</c>) and the generic nav list additions <c>nav.heading</c> / <c>nav.scroll</c>
-/// (<see cref="UixNavigationStyles"/>). Registry state is global, hence the collection.
+/// (<see cref="UixNavigationStyles"/>), plus the tab strip's overflow arrows <c>tabs.scroll</c> (default = the <c>nav.scroll</c> look). Registry state is global, hence the collection.
 /// </summary>
 [Collection(GlobalStateCollection.Name)]
 public sealed class UixSettingsStylesTests : IDisposable
@@ -28,7 +28,7 @@ public sealed class UixSettingsStylesTests : IDisposable
     {
         UixSettingsStyles.ActionBarClass, UixSettingsStyles.StatusInfoClass, UixSettingsStyles.StatusOkClass,
         UixSettingsStyles.StatusWarningClass, UixSettingsStyles.StatusErrorClass, UixNavigationStyles.HeadingClass,
-        UixNavigationStyles.ScrollArrowClass,
+        UixNavigationStyles.ScrollArrowClass, UixNavigationStyles.TabScrollArrowClass,
     };
 
     private static UixStateStyles Factory(string name, UixTheme theme) => name switch
@@ -40,6 +40,7 @@ public sealed class UixSettingsStylesTests : IDisposable
         UixSettingsStyles.StatusErrorClass => UixSettingsStyles.StatusError(theme),
         UixNavigationStyles.HeadingClass => UixNavigationStyles.Heading(theme),
         UixNavigationStyles.ScrollArrowClass => UixNavigationStyles.ScrollArrow(theme),
+        UixNavigationStyles.TabScrollArrowClass => UixNavigationStyles.TabScrollArrow(theme),
         _ => throw new ArgumentOutOfRangeException(nameof(name)),
     };
 
@@ -58,6 +59,7 @@ public sealed class UixSettingsStylesTests : IDisposable
         Assert.Equal(0.55f, UixSettingsStyles.ActionBarFillAlpha);
         Assert.Equal("nav.heading", UixNavigationStyles.HeadingClass);
         Assert.Equal("nav.scroll", UixNavigationStyles.ScrollArrowClass);
+        Assert.Equal("tabs.scroll", UixNavigationStyles.TabScrollArrowClass);
         Assert.Equal(4f, UixNavigationStyles.HeadingBottomInset);
     }
 
@@ -202,6 +204,29 @@ public sealed class UixSettingsStylesTests : IDisposable
         Assert.Equal(C.TextMuted, s.Disabled.TextColor);
     }
 
+    [Theory]
+    [MemberData(nameof(Presets))]
+    public void TabScrollArrow_DefaultEqualsTheNavScrollLook(string presetId)
+    {
+        UixTheme theme = UixThemePresets.Get(presetId).Theme;
+        Assert.Equal(UixNavigationStyles.ScrollArrow(theme), UixNavigationStyles.TabScrollArrow(theme));
+        Assert.Equal(UixStyleRegistry.Resolve(UixNavigationStyles.ScrollArrowClass, theme),
+            UixStyleRegistry.Resolve(UixNavigationStyles.TabScrollArrowClass, theme));
+    }
+
+    public static IEnumerable<object[]> Presets() => UixThemePresets.Ids.Select(id => new object[] { id });
+
+    [Fact]
+    public void TabScrollArrow_OwnClass_OverridingNavScrollLeavesItAlone()
+    {
+        UixStateStyles tabsBefore = UixStyleRegistry.Resolve(UixNavigationStyles.TabScrollArrowClass, Theme);
+        UixStyleRegistry.Register(UixNavigationStyles.ScrollArrowClass, _ => UixStateStyles.Uniform(new UixVisual { Opacity = 0.1f }));
+
+        Assert.Equal(tabsBefore, UixStyleRegistry.Resolve(UixNavigationStyles.TabScrollArrowClass, Theme));
+        Assert.NotEqual(UixStyleRegistry.Resolve(UixNavigationStyles.ScrollArrowClass, Theme),
+            UixStyleRegistry.Resolve(UixNavigationStyles.TabScrollArrowClass, Theme));
+    }
+
     [Fact]
     public void Builders_NullTheme_Throw()
     {
@@ -212,5 +237,6 @@ public sealed class UixSettingsStylesTests : IDisposable
         Assert.Throws<ArgumentNullException>(() => UixSettingsStyles.StatusError(null!));
         Assert.Throws<ArgumentNullException>(() => UixNavigationStyles.Heading(null!));
         Assert.Throws<ArgumentNullException>(() => UixNavigationStyles.ScrollArrow(null!));
+        Assert.Throws<ArgumentNullException>(() => UixNavigationStyles.TabScrollArrow(null!));
     }
 }

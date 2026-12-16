@@ -1,5 +1,8 @@
 {
   "maplayers-title": "Map layers",
+  "mixingbowl-empty": "Add ingredients",
+  "mixingbowl-locked": "Locked",
+  "mixingbowl-pot-hint": "Cooking container",
   "settings-noresults": "No settings match \"{0}\".",
   "settings-pressakey": "Press a key...",
   "settings-restart-changed": "Changed:",

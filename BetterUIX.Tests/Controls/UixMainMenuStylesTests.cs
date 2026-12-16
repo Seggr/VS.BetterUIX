@@ -69,13 +69,19 @@ public class UixMainMenuStylesTests
     }
 
     [Fact]
-    public void CreditsName_WhiteAtNameAlpha_NothingElseDrawn_Uniform()
+    public void CreditsName_WhiteAtNameAlpha_BlackOutline_NothingElseDrawn_Uniform()
     {
         UixStateStyles s = UixMainMenuStyles.CreditsName(Theme);
         Assert.Equal(UixColor.White, s.Normal.TextColor);
         Assert.Equal(1f, s.Normal.TextColor.A);
-        Assert.Equal(new UixVisual { TextColor = UixColor.White.WithAlpha(UixMainMenuStyles.NameAlpha) }, s.Normal);
-        Assert.Equal(0f, s.Normal.BorderWidth);
+        // The border fields carry the text outline (UixTextOutline): opaque black, 1.5 unscaled (user request 2026-12-15).
+        Assert.Equal(new UixVisual
+        {
+            TextColor = UixColor.White.WithAlpha(UixMainMenuStyles.NameAlpha),
+            BorderColor = new UixColor(0f, 0f, 0f, 1f),
+            BorderWidth = 1.5f,
+        }, s.Normal);
+        Assert.Equal(1.5f, s.Normal.BorderWidth);
         Assert.Equal(1f, s.Normal.Opacity);
         AssertUniform(s);
     }

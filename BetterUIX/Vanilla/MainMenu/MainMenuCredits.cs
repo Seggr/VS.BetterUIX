@@ -202,7 +202,8 @@ internal struct MainMenuCreditsClock
 /// The plain credits list (<see cref="UixVanillaUiConfig.ShowMovieCredits"/> off; drawn by <see cref="MainMenuHomePatch"/> before
 /// vanilla's home screen, screen pixels): the visible lines scroll up (<see cref="MainMenuCreditsClock"/>: still while motion is off)
 /// and fade at both edges per <see cref="UixCreditsRoll"/>, centred in the column. Each line is a vanilla text texture in
-/// its <c>mainmenu.credits.*</c> colour, made when it scrolls into view and freed when it leaves (about 20 live); a GUI scale, theme or
+/// its <c>mainmenu.credits.*</c> colour with the class's text outline (<see cref="UixTextOutline"/>, black by default:
+/// <see cref="UixCreditsOutline"/>), made when it scrolls into view and freed when it leaves (about 20 live); a GUI scale, theme or
 /// column width change frees them all. A line wider than the column is fitted as a display label (TY-06, D6: shrinks by at most 15 %,
 /// never below <c>sm</c>, then ends in the ellipsis; no tooltip on the scrolling roll) instead of overflowing the column. Any exception
 /// logs once and stops the credits for the session.
@@ -295,6 +296,9 @@ internal sealed class MainMenuCreditsRenderer : IDisposable
 
         UixVisual nameVisual = UixStyleRegistry.Resolve(UixMainMenuStyles.CreditsNameClass, current).Normal;
         UixVisual headingVisual = UixStyleRegistry.Resolve(UixMainMenuStyles.CreditsHeadingClass, current).Normal;
+        // The classes' border fields are the text outline (black by default, UixCreditsOutline): legible over the busy background.
+        UixTextOutline nameOutline = UixTextOutline.Of(nameVisual, scale);
+        UixTextOutline headingOutline = UixTextOutline.Of(headingVisual, scale);
         float left = viewport.X;
         float width = viewport.Width;
         float top0 = viewport.Y;
@@ -303,6 +307,7 @@ internal sealed class MainMenuCreditsRenderer : IDisposable
             UixCreditLine line = lines[i];
             bool heading = line.Kind == UixCreditLineKind.Heading;
             UixVisual visual = heading ? headingVisual : nameVisual;
+            UixTextOutline outline = heading ? headingOutline : nameOutline;
             float lineHeight = UixCreditsRoll.LineHeight(line.Kind) * scale;
             float y = contentTop + tops[i];
             float alpha = UixCreditsRoll.FadeAlpha(y + lineHeight / 2f, height, fade) * Math.Clamp(visual.Opacity, 0f, 1f);
@@ -312,8 +317,10 @@ internal sealed class MainMenuCreditsRenderer : IDisposable
             }
             if (!textures.TryGetValue(i, out LoadedTexture? texture))
             {
-                UixFittedText fit = Fit(line.Text, heading, width);
-                texture = api.Gui.TextTexture.GenTextTexture(fit.Text, Font(visual, heading, fit.FontSize));
+                // The stroked texture is padded by the outline on every side (vanilla pads a stroked font's texture): fit the glyphs
+                // into the column minus that padding so the outline stays inside it too.
+                UixFittedText fit = Fit(line.Text, heading, Math.Max(0f, width - 2f * outline.Padding));
+                texture = api.Gui.TextTexture.GenTextTexture(fit.Text, outline.ApplyTo(Font(visual, heading, fit.FontSize)));
                 textures[i] = texture;
             }
             // Premultiplied texture: fade all four channels.
@@ -368,7 +375,8 @@ internal sealed class MainMenuCreditsRenderer : IDisposable
 /// the content scrolls up and loops per <see cref="UixCreditsRoll.ContentTop"/> (start just below the top fade band,
 /// <see cref="MainMenuCreditsClock"/>: still while motion is off) and every visible line gets its own opacity from the linear fade band
 /// (<see cref="UixCreditsMovieLayout.BandAlpha"/>, applied as the draw tint, never baked into a style). Each text part is a vanilla
-/// text texture in its <c>mainmenu.credits.*</c> colour (<see cref="UixMainMenuStyles.CreditsClass"/>), made when its line scrolls into
+/// text texture in its <c>mainmenu.credits.*</c> colour and text outline (<see cref="UixMainMenuStyles.CreditsClass"/>,
+/// <see cref="UixTextOutline"/>; black by default, <see cref="UixCreditsOutline"/>), made when its line scrolls into
 /// view and freed when it leaves. Any exception logs once and stops the credits for the session.
 /// </summary>
 internal sealed class MainMenuMovieCreditsRenderer : IDisposable
@@ -385,6 +393,7 @@ internal sealed class MainMenuMovieCreditsRenderer : IDisposable
     private readonly Vec4f tint = new(1f, 1f, 1f, 1f);
     private readonly CairoFont[] fonts = new CairoFont[PartCount];
     private readonly float[] opacity = new float[PartCount];
+    private readonly int[] outlinePadding = new int[PartCount];
     private UixCreditsMovieColumn? column;
     private (UixTheme? Host, UixTheme? Ui, float Scale, float Width, bool Stacked) key;
     private MainMenuCreditsClock clock;
@@ -502,7 +511,11 @@ internal sealed class MainMenuMovieCreditsRenderer : IDisposable
             var part = (UixCreditsMoviePart)p;
             UixVisual visual = UixStyleRegistry.Resolve(UixMainMenuStyles.CreditsClass(part), host).Normal;
             opacity[p] = Math.Clamp(visual.Opacity, 0f, 1f);
-            fonts[p] = MainMenuUi.Font(UixCreditsMovieSize.FontSize(typography, part), UixCreditsMovieWeight.Of(typography, part), visual.TextColor);
+            // The class's border fields are the text outline (black by default, UixCreditsOutline). Measuring ignores the stroke.
+            UixTextOutline outline = UixTextOutline.Of(visual, scale);
+            outlinePadding[p] = outline.Padding;
+            fonts[p] = outline.ApplyTo(MainMenuUi.Font(UixCreditsMovieSize.FontSize(typography, part), UixCreditsMovieWeight.Of(typography, part),
+                visual.TextColor));
         }
         using var surface = new ImageSurface(Format.Argb32, 1, 1);
         using var ctx = new Context(surface);
@@ -538,13 +551,14 @@ internal sealed class MainMenuMovieCreditsRenderer : IDisposable
             for (int k = 0; k < line.Role.Count; k++)
             {
                 LoadedTexture t = Texture(line.Role[k], UixCreditsMoviePart.Role);
-                build.Add(new Segment(t, UixCreditsMoviePart.Role, laid.RoleRight - t.Width,
+                // A stroked texture is padded by the outline on both sides: keep the glyphs (not the padding) on the gutter edge.
+                build.Add(new Segment(t, UixCreditsMoviePart.Role, laid.RoleRight - t.Width + outlinePadding[(int)UixCreditsMoviePart.Role],
                     line.RoleTop + k * line.RoleLineHeight + UixPixel.RoundHalfUp((line.RoleLineHeight - t.Height) / 2f)));
             }
             for (int k = 0; k < line.Name.Count; k++)
             {
                 LoadedTexture t = Texture(line.Name[k], UixCreditsMoviePart.Name);
-                build.Add(new Segment(t, UixCreditsMoviePart.Name, laid.NameLeft,
+                build.Add(new Segment(t, UixCreditsMoviePart.Name, laid.NameLeft - outlinePadding[(int)UixCreditsMoviePart.Name],
                     k * line.NameLineHeight + UixPixel.RoundHalfUp((line.NameLineHeight - t.Height) / 2f)));
             }
         }

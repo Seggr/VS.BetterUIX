@@ -39,6 +39,16 @@ public static class UixSlotStyles
     /// </summary>
     public const string TintedClass = "slot.tinted";
 
+    /// <summary>
+    /// Style class of the slot frame (the themed well of every BetterUIX slot grid and of vanilla / mod slot grids restyled by
+    /// <c>RestyleSlotGrids</c>): Normal, Hover, Active = highlighted (explicit highlight or drag-distribute); Disabled is unused.
+    /// Default <see cref="Slot"/>.
+    /// </summary>
+    public const string ClassName = "slot";
+
+    /// <summary>Style class of a selected slot frame (keyboard-selected slot, a bar's active slot); its Normal state is used. Default <see cref="SlotSelected"/>.</summary>
+    public const string SelectedClass = "slot.selected";
+
     /// <summary>Default fill strength of <see cref="TintedClass"/>: how strongly a slot's own colour tints the themed fill.</summary>
     public const float BackgroundTintAmount = 0.12f;
 
@@ -173,6 +183,46 @@ public static class UixSlotStyles
         ArgumentNullException.ThrowIfNull(theme);
         return theme.Colors.Primary.WithAlpha(1f);
     }
+
+    /// <summary>
+    /// Default <see cref="ClassName"/> states (the slot frame of <c>UixItemSlotGrid</c>, <c>UixItemSlotGridExcl</c> and of vanilla / mod slot
+    /// grids restyled by <c>RestyleSlotGrids</c>): Normal = <see cref="UixSlotState.Normal"/>, Hover = <see cref="UixSlotState.Hover"/>,
+    /// Active = <see cref="UixSlotState.Highlighted"/> (explicit highlight or drag-distribute), Disabled = Normal (slot grids have no
+    /// disabled state). Exactly <see cref="Resolve"/>, so the registered default looks like the frames drawn before the class existed.
+    /// </summary>
+    public static UixStateStyles Slot(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        UixVisual normal = Resolve(theme, UixSlotState.Normal);
+        return new UixStateStyles(normal, Resolve(theme, UixSlotState.Hover), Resolve(theme, UixSlotState.Highlighted), normal);
+    }
+
+    /// <summary>Default <see cref="SelectedClass"/>: <see cref="UixSlotState.Selected"/> in every state (keyboard-selected / active bar slot).</summary>
+    public static UixStateStyles SlotSelected(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return UixStateStyles.Uniform(Resolve(theme, UixSlotState.Selected));
+    }
+
+    /// <summary>
+    /// The registered frame visual for <paramref name="state"/>: <see cref="SelectedClass"/> (Normal) for selected slots, else the
+    /// <see cref="ClassName"/> state <see cref="ClassStateFor"/> maps it to. A style document overriding either class applies.
+    /// </summary>
+    public static UixVisual ResolveRegistered(UixTheme theme, UixSlotState state)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return state == UixSlotState.Selected
+            ? UixStyleRegistry.Resolve(SelectedClass, theme).Normal
+            : UixStyleRegistry.Resolve(ClassName, theme).Resolve(ClassStateFor(state));
+    }
+
+    /// <summary>The <see cref="ClassName"/> state for a slot state: hover -> Hover, highlighted -> Active, else Normal.</summary>
+    public static UixInteractionState ClassStateFor(UixSlotState state) => state switch
+    {
+        UixSlotState.Hover => UixInteractionState.Hover,
+        UixSlotState.Highlighted => UixInteractionState.Active,
+        _ => UixInteractionState.Normal,
+    };
 
     /// <summary>
     /// Default <see cref="TintedClass"/> layers: fill strength <see cref="BackgroundTintAmount"/> in every state, accent

@@ -89,13 +89,43 @@ public class ControlsPlaygroundJsSyncTests
         Assert.Equal(8f, UixTooltipPresenter.KeyGap);
     }
 
+    /// <summary>TAB_OVERFLOW = the 4 public consts of <see cref="UixTabOverflow"/> (arrowWidth 24, arrowGap 4, iconSize 16, endTolerance 0.5).</summary>
+    [Fact]
+    public void TabOverflow_MatchesUixTabOverflow()
+    {
+        M.AssertConstBlock(ControlsJs, "TAB_OVERFLOW", typeof(UixTabOverflow), 4);
+        Assert.Equal(24f, UixTabOverflow.ArrowWidth);
+        Assert.Equal(4f, UixTabOverflow.ArrowGap);
+        Assert.Equal(16f, UixTabOverflow.IconSize);
+        Assert.Equal(0.5f, UixTabOverflow.EndTolerance);
+    }
+
+    /// <summary>rowGrow / rowTotal / rowFit mirror <see cref="UixRowFit.Grow(IReadOnlyList{float}, IReadOnlyList{float})"/> / <see cref="UixRowFit.Total"/> / <see cref="UixRowFit.Fit"/>.</summary>
+    [Fact]
+    public void RowFit_JsPorts_MirrorUixRowFit()
+    {
+        M.AssertModuleContains(ControlsJs, "rowGrow", M.ModuleFunctionBody(ControlsJs, "rowGrow"),
+            "if (!Array.isArray(preferred)) return Math.max(rowFin(preferred), Math.ceil(rowFin(required)));",
+            "return preferred.map((p, i) => Math.max(rowFin(p), Math.ceil(rowFin(required?.[i] ?? 0))));");
+        M.AssertModuleContains(ControlsJs, "rowTotal", M.ModuleFunctionBody(ControlsJs, "rowTotal"),
+            "return widths.reduce((n, w) => n + rowFin(w), 0) + Math.max(0, widths.length - 1) * rowFin(gap);");
+        M.AssertModuleContains(ControlsJs, "rowFit", M.ModuleFunctionBody(ControlsJs, "rowFit"),
+            "const room = rowFin(available) - Math.max(0, n - 1) * rowFin(gap);",
+            "if (n === 0 || sum <= room) return out;",
+            "if (!(room > 0)) return out.map(() => 0);",
+            "const spare = out.map((w, i) => Math.max(0, w - Math.ceil(rowFin(required?.[i] ?? 0))));",
+            "if (slack >= excess) return out.map((w, i) => Math.floor(w - (excess * spare[i]) / slack));",
+            "const factor = total > 0 ? room / total : 0;",
+            "return atContent.map((w) => Math.max(0, Math.floor(w * factor)));");
+    }
+
     [Fact]
     public void ControlsJs_HasNoUnsyncedConstBlocks()
         => M.AssertNoUnsyncedBlocks(ControlsJs,
             new[]
             {
                 "BUTTON_METRICS", "MENU_METRICS", "NAVIGATION_METRICS", "FEEDBACK_METRICS", "DATA_METRICS", "FORM_METRICS", "ALERT_LAYOUT",
-                "TOAST_METRICS", "MODAL_LAYOUT", "TOOLTIP_PRESENTER",
+                "TOAST_METRICS", "MODAL_LAYOUT", "TOOLTIP_PRESENTER", "TAB_OVERFLOW",
             },
             Array.Empty<string>());
 }

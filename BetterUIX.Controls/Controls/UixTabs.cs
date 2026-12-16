@@ -55,11 +55,31 @@ public class UixTabs : UixElement
     private int labelTipIndex = -1;
     private int selected;
     private int focusIndex;
+
+    /// <summary>
+    /// Whether the current focus came from the keyboard (Tab into the strip, or a navigation / activation key while focused). Only then the
+    /// focus ring shows: a composer focuses its first focusable element on every compose, so a window rebuilt after a tab click (the
+    /// character window) focused the strip and outlined the selected tab although nobody used the keyboard. The underline marks selection.
+    /// </summary>
+    private bool keyboardFocus;
     private int pressedTab = -1;
     private int releasedTab = -1;
     private bool pointerRelease;
     private bool indicatorPlaced;
     private bool measured;
+
+    // Horizontal overflow (UixTabOverflow): the tabs' extent along the strip (unscaled, pill insets included), the scroll target and its
+    // animated value (unscaled content units), and the two arrows' icons and item states (index 0 = back / left, 1 = forward / right).
+    private float contentExtent;
+    private float scrollTarget;
+    private bool scrollPlaced;
+    private readonly AnimatedValue<float> scroll = AnimatedValue.Float(0f);
+    private readonly UixIconTexture backIcon;
+    private readonly UixIconTexture forwardIcon;
+    private readonly AnimatedValue<float>[] arrowHover = { AnimatedValue.Float(0f), AnimatedValue.Float(0f) };
+    private readonly AnimatedValue<float>[] arrowPress = { AnimatedValue.Float(0f), AnimatedValue.Float(0f) };
+    private readonly AnimatedValue<float>[] arrowEnabled = { AnimatedValue.Float(1f), AnimatedValue.Float(1f) };
+    private int pressedArrow = -1;
 
     public UixTabs(
         ICoreClientAPI capi,
@@ -84,9 +104,31 @@ public class UixTabs : UixElement
         selected = UixListNavigation.Initial(selectedIndex, Enabledness);
         focusIndex = selected;
         selectedness = this.items.Select((_, i) => AnimatedValue.Float(i == selected ? 1f : 0f)).ToArray();
+        backIcon = new UixIconTexture(capi);
+        forwardIcon = new UixIconTexture(capi);
     }
 
     public UixTabsVariant Variant { get; }
+
+    /// <summary>
+    /// Horizontal strips (underline, pill) whose tabs are wider than the bounds: how far the tabs are scrolled (unscaled, 0 = the first tab
+    /// at the left edge). Tabs that do not fit scroll between a left and a right arrow (class <c>tabs.scroll</c>, <see cref="UixTabOverflow"/>);
+    /// a click on an arrow scrolls by one tab, the wheel scrolls freely, a selected or keyboard-focused tab is scrolled into view. Setting
+    /// it (e.g. to carry the offset over to a rebuilt strip) applies on the next frame, clamped, with the selected tab still brought into
+    /// view; it does not animate. Always 0 when everything fits and for vertical lists.
+    /// </summary>
+    public float ScrollOffset
+    {
+        get => scrollTarget;
+        set
+        {
+            scrollTarget = float.IsFinite(value) ? Math.Max(0f, value) : 0f;
+            scrollPlaced = false;
+        }
+    }
+
+    /// <summary>Whether the tabs overflow the strip (horizontal only): the overflow arrows are shown and the tabs scroll.</summary>
+    public bool Overflows => OverflowLayout(CurrentTheme).Scrolls;
 
     public UixTabActivation Activation { get; }
 
@@ -144,6 +186,7 @@ public class UixTabs : UixElement
         }
         selected = index;
         focusIndex = index;
+        RevealTab(index);
         if (notify)
         {
             if (PlaySound)
@@ -153,6 +196,56 @@ public class UixTabs : UixElement
             OnChanged?.Invoke(index);
         }
     }
+
+    /// <summary>
+    /// The overflow split of a horizontal strip in unscaled, element-relative units (<see cref="UixTabOverflow.Layout"/>): the tab row (the
+    /// whole height for pill tabs, the tab height above the underline otherwise) against the tabs' extent. Vertical lists and an unmeasured
+    /// strip never scroll here (vertical lists scroll in a <see cref="UixScrollView"/> with <see cref="UixNavOverflow"/>).
+    /// </summary>
+    private UixTabOverflowLayout OverflowLayout(UixTheme theme)
+    {
+        float s = GuiScale;
+        var whole = new UixRect(0f, 0f, (float)(Bounds.OuterWidth / s), (float)(Bounds.OuterHeight / s));
+        if (Vertical || !measured)
+        {
+            return new UixTabOverflowLayout(default, whole, default, false);
+        }
+        float rowHeight = Variant == UixTabsVariant.Pill ? whole.Height : TabHeightFor(theme);
+        return UixTabOverflow.Layout(new UixRect(0f, 0f, whole.Width, rowHeight), contentExtent);
+    }
+
+    /// <summary>Scrolls a horizontal strip so tab <paramref name="index"/> is fully visible (no-op when everything fits or before the first frame).</summary>
+    private void RevealTab(int index)
+    {
+        if (!scrollPlaced)
+        {
+            return; // the first frame places the strip (selected tab in view)
+        }
+        UixTabOverflowLayout overflow = OverflowLayout(CurrentTheme);
+        if (overflow.Scrolls)
+        {
+            scrollTarget = UixTabOverflow.ScrollIntoView(scrollTarget, index, offsets, sizes, overflow.Viewport.Width, contentExtent);
+        }
+    }
+
+    /// <summary>One arrow click: <paramref name="arrow"/> 0 scrolls back (left), 1 forward (right) by one tab, when that arrow is enabled.</summary>
+    private void StepArrow(int arrow)
+    {
+        UixTabOverflowLayout overflow = OverflowLayout(CurrentTheme);
+        if (!overflow.Scrolls || !ArrowCanStep(arrow, overflow))
+        {
+            return;
+        }
+        scrollTarget = UixTabOverflow.Step(scrollTarget, arrow == 0 ? -1 : 1, offsets, sizes, overflow.Viewport.Width, contentExtent);
+        if (PlaySound)
+        {
+            api.Gui.PlaySound("menubutton_press");
+        }
+    }
+
+    /// <summary>Whether arrow <paramref name="arrow"/> (0 back, 1 forward) can scroll from the current target.</summary>
+    private bool ArrowCanStep(int arrow, UixTabOverflowLayout overflow)
+        => arrow == 0 ? UixTabOverflow.CanScrollBack(scrollTarget) : UixTabOverflow.CanScrollForward(scrollTarget, overflow.Viewport.Width, contentExtent);
 
     private static CairoFont LabelFont(UixTheme theme)
         => UixFonts.Create(theme.Typography, theme.Typography.Sizes.Base, theme.Typography.ButtonWeight);
@@ -193,7 +286,9 @@ public class UixTabs : UixElement
         }
         badgeSlot = UixNavItemLayout.BadgeSlotWidth(countWidths);
         float start = Variant == UixTabsVariant.Pill ? UixNavigationStyles.TrackInset : 0f;
-        offsets = UixTabsLayout.Offsets(sizes, start, UixNavigationStyles.TabGap(Variant, theme), GapsBefore);
+        float tabGap = UixNavigationStyles.TabGap(Variant, theme);
+        offsets = UixTabsLayout.Offsets(sizes, start, tabGap, GapsBefore);
+        contentExtent = UixTabsLayout.Total(sizes, tabGap, GapsBefore) + 2f * start;
         measured = true;
     }
 
@@ -305,6 +400,11 @@ public class UixTabs : UixElement
                 icons[i]!.Generate(items[i].Icon!.Value, UixNavigationStyles.IconSize);
             }
         }
+        if (!Vertical)
+        {
+            backIcon.Generate(UixIcon.ChevronLeft, UixTabOverflow.IconSize);
+            forwardIcon.Generate(UixIcon.ChevronRight, UixTabOverflow.IconSize);
+        }
     }
 
     /// <summary>Width of a vertical tab (unscaled): the list minus its right padding and rail.</summary>
@@ -314,18 +414,48 @@ public class UixTabs : UixElement
         return ShowRail ? width - UixNavigationStyles.VerticalListPaddingRight(theme) - 1f : width;
     }
 
-    /// <summary>Render-pixel rectangle of tab <paramref name="i"/>.</summary>
-    private UixRect TabRect(int i, UixTheme theme)
+    /// <summary>
+    /// Render-pixel rectangle of tab <paramref name="i"/>; horizontal tabs are placed in the overflow viewport, shifted by the current
+    /// (animated) scroll (both 0 when everything fits).
+    /// </summary>
+    private UixRect TabRect(int i, UixTheme theme) => TabRect(i, theme, OverflowLayout(theme));
+
+    private UixRect TabRect(int i, UixTheme theme, UixTabOverflowLayout overflow)
     {
         float s = GuiScale;
         UixRect r = LayoutRect;
         float tabH = TabHeightFor(theme);
+        float x = r.X + (overflow.Viewport.X + offsets[i] - (overflow.Scrolls ? scroll.Value : 0f)) * s;
         return Variant switch
         {
             UixTabsVariant.Vertical => new UixRect(r.X, r.Y + offsets[i] * s, VerticalTabWidth(theme) * s, sizes[i] * s),
-            UixTabsVariant.Pill => new UixRect(r.X + offsets[i] * s, r.Y + UixNavigationStyles.TrackInset * s, sizes[i] * s, tabH * s),
-            _ => new UixRect(r.X + offsets[i] * s, r.Y, sizes[i] * s, tabH * s),
+            UixTabsVariant.Pill => new UixRect(x, r.Y + UixNavigationStyles.TrackInset * s, sizes[i] * s, tabH * s),
+            _ => new UixRect(x, r.Y, sizes[i] * s, tabH * s),
         };
+    }
+
+    /// <summary>An unscaled, element-relative rect of the overflow layout in render pixels.</summary>
+    private UixRect ToRender(UixRect unscaled)
+    {
+        float s = GuiScale;
+        UixRect r = LayoutRect;
+        return new UixRect(r.X + unscaled.X * s, r.Y + unscaled.Y * s, unscaled.Width * s, unscaled.Height * s);
+    }
+
+    /// <summary>The overflow arrow under (x, y) in render pixels: 0 back (left), 1 forward (right), -1 none (or no arrows).</summary>
+    private int ArrowAt(int x, int y, UixTabOverflowLayout overflow)
+    {
+        if (!overflow.Scrolls)
+        {
+            return -1;
+        }
+        UixRect back = ToRender(overflow.Back);
+        if (x >= back.X && x < back.Right && y >= back.Y && y < back.Bottom)
+        {
+            return 0;
+        }
+        UixRect forward = ToRender(overflow.Forward);
+        return x >= forward.X && x < forward.Right && y >= forward.Y && y < forward.Bottom ? 1 : -1;
     }
 
     private int TabAt(int x, int y)
@@ -335,9 +465,19 @@ public class UixTabs : UixElement
             return -1;
         }
         UixTheme theme = CurrentTheme;
+        UixTabOverflowLayout overflow = OverflowLayout(theme);
+        if (overflow.Scrolls)
+        {
+            // Tabs scrolled under the arrows (or out of the strip) are not hit: only the viewport between the arrows is.
+            UixRect viewport = ToRender(overflow.Viewport);
+            if (x < viewport.X || x >= viewport.Right)
+            {
+                return -1;
+            }
+        }
         for (int i = 0; i < items.Length; i++)
         {
-            UixRect t = TabRect(i, theme);
+            UixRect t = TabRect(i, theme, overflow);
             if (x >= t.X && x < t.Right && y >= t.Y && y < t.Bottom)
             {
                 return i;
@@ -350,7 +490,11 @@ public class UixTabs : UixElement
     {
         if (args.Button == EnumMouseButton.Left)
         {
-            int tab = TabAt(args.X, args.Y);
+            UixTabOverflowLayout overflow = OverflowLayout(CurrentTheme);
+            int arrow = ArrowAt(args.X, args.Y, overflow);
+            // A press on an arrow never selects a tab; on an arrow at its end (disabled) it does nothing.
+            pressedArrow = arrow >= 0 && Enabled && ArrowCanStep(arrow, overflow) ? arrow : -1;
+            int tab = arrow >= 0 ? -1 : TabAt(args.X, args.Y);
             pressedTab = tab >= 0 && items[tab].Selectable ? tab : -1;
         }
         base.OnMouseDownOnElement(capi, args);
@@ -358,18 +502,42 @@ public class UixTabs : UixElement
 
     public override void OnMouseUp(ICoreClientAPI capi, MouseEvent args)
     {
+        // An arrow steps on release over the arrow it was pressed on (like a tab switches on release over the pressed tab).
+        int stepArrow = pressedArrow >= 0 && ArrowAt(args.X, args.Y, OverflowLayout(CurrentTheme)) == pressedArrow ? pressedArrow : -1;
+        pressedArrow = -1;
         int tab = TabAt(args.X, args.Y);
         releasedTab = pressedTab >= 0 && tab == pressedTab ? tab : -1;
         pressedTab = -1;
         pointerRelease = true;
         base.OnMouseUp(capi, args);
         pointerRelease = false;
+        if (stepArrow >= 0)
+        {
+            StepArrow(stepArrow);
+        }
+    }
+
+    /// <summary>Overflowing horizontal strips: the wheel over the strip scrolls the tabs (<see cref="UixTabOverflow.Wheel"/>); otherwise not handled.</summary>
+    public override void OnMouseWheel(ICoreClientAPI capi, MouseWheelEventArgs args)
+    {
+        UixTabOverflowLayout overflow = OverflowLayout(CurrentTheme);
+        if (!overflow.Scrolls || !Enabled || !IsPointerOver(capi.Input.MouseX, capi.Input.MouseY))
+        {
+            base.OnMouseWheel(capi, args);
+            return;
+        }
+        scrollTarget = UixTabOverflow.Wheel(scrollTarget, args.deltaPrecise, overflow.Viewport.Width, contentExtent);
+        args.SetHandled(true);
     }
 
     public override void OnKeyDown(ICoreClientAPI capi, KeyEvent args)
     {
         if (hasFocus && Enabled)
         {
+            if (IsFocusKey(args.KeyCode))
+            {
+                keyboardFocus = true;
+            }
             bool[] enabled = Enabledness;
             int next = args.KeyCode switch
             {
@@ -387,6 +555,7 @@ public class UixTabs : UixElement
                 if (next >= 0)
                 {
                     focusIndex = next;
+                    RevealTab(next);
                     OnFocusMoved?.Invoke(next);
                     if (Activation == UixTabActivation.Automatic)
                     {
@@ -403,7 +572,29 @@ public class UixTabs : UixElement
     {
         base.OnFocusGained();
         focusIndex = selected;
+        // Tab into the strip (the composer moves focus while the Tab key event is dispatched): keyboard focus. Programmatic focus (a
+        // composer's Compose focusing its first element) and pointer focus: no ring until a key is used.
+        keyboardFocus = UixSafeApi.IsKeyDown(api.Input, (int)GlKeys.Tab);
     }
+
+    public override void OnFocusLost()
+    {
+        base.OnFocusLost();
+        keyboardFocus = false;
+    }
+
+    /// <summary>Keys that make an existing focus a keyboard focus: the strip's navigation keys, Enter / Space activation and Tab.</summary>
+    private static bool IsFocusKey(int keyCode) => keyCode is (int)GlKeys.Left or (int)GlKeys.Right or (int)GlKeys.Up or (int)GlKeys.Down
+        or (int)GlKeys.Home or (int)GlKeys.End or (int)GlKeys.Enter or (int)GlKeys.KeypadEnter or (int)GlKeys.Space or (int)GlKeys.Tab;
+
+    /// <summary>The keyboard-focus ring (focus-visible), only after keyboard use (<see cref="keyboardFocus"/>); never for the selection alone.</summary>
+    protected override bool ShowFocusRing => base.ShowFocusRing && keyboardFocus;
+
+    /// <summary>
+    /// A focus that is not a keyboard focus draws no ring of ours and hides vanilla's focus overlay as well (otherwise vanilla's overlay would
+    /// outline the strip after every compose instead).
+    /// </summary>
+    public override bool DrawsOwnFocusRing => base.DrawsOwnFocusRing || (Runtime is not null && hasFocus && !keyboardFocus);
 
     protected override void OnActivated()
     {
@@ -476,91 +667,194 @@ public class UixTabs : UixElement
             indicatorPos.Update(deltaTime);
             indicatorSize.Update(deltaTime);
         }
+        UixTabOverflowLayout overflow = OverflowLayout(theme);
+        UpdateScroll(overflow, motion, standard, deltaTime);
+        // Horizontal tabs (and their indicator / thumb) sit in the overflow viewport, shifted by the scroll; both 0 when everything fits.
+        float stripX = Vertical ? r.X : r.X + (overflow.Viewport.X - (overflow.Scrolls ? scroll.Value : 0f)) * s;
         float pos = indicatorPos.Value * s;
         float size = indicatorSize.Value * s;
         float bar = UixPixel.Line(UixNavigationStyles.IndicatorThickness, s);
         float hair = UixPixel.Line(1f, s);
         float bottom = UixPixel.RoundHalfUp(r.Bottom);
         float right = UixPixel.RoundHalfUp(r.Right);
+        UixRect viewport = ToRender(overflow.Viewport);
 
-        switch (Variant)
+        // Parts that stay put under the scrolling tabs: the underline's base line (whole width) and the pill track (the viewport).
+        if (Variant == UixTabsVariant.Underline)
         {
-            case UixTabsVariant.Underline:
-                runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(r.X, bottom - hair, r.Width, hair), c.Border, 0f) with { Opacity = opacity }, ZDepth);
-                for (int i = 0; i < items.Length; i++)
-                {
-                    // tabs.item (ST-01): hover / pressed wash with sm top corners; it stays on the base line (only the content moves).
-                    UixVisual item = ItemVisual(i, theme);
-                    if (item.FillFrom.A > 0.001f || item.FillTo.A > 0.001f)
-                    {
-                        float radius = item.Radius * s;
-                        runtime.Shapes.Draw(new UixShapeStyle
-                        {
-                            Rect = UixPixel.Snap(TabRect(i, theme)),
-                            Radii = new UixCornerRadii(radius, radius, 0f, 0f),
-                            FillFrom = item.FillFrom,
-                            FillTo = item.FillTo,
-                            GradientAngleDegrees = item.GradientAngle,
-                            Opacity = opacity * item.Opacity,
-                        }, ZDepth);
-                    }
-                }
-                if (selected >= 0)
-                {
-                    runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(r.X + pos, bottom - bar, size, bar), UixNavigationStyles.IndicatorColor(theme), bar) with { Opacity = opacity }, ZDepth);
-                }
-                break;
-            case UixTabsVariant.Pill:
-                runtime.Shapes.Draw((UixNavigationStyles.ResolvedTrack(theme) with { Opacity = opacity }).ToShapeStyle(r, theme, s), ZDepth);
-                if (selected >= 0)
-                {
-                    float tabH = TabHeightFor(theme) * s;
-                    var thumb = new UixRect(r.X + pos, r.Y + UixNavigationStyles.TrackInset * s, size, tabH);
-                    runtime.Shapes.Draw((UixNavigationStyles.ResolvedThumb(theme) with { Opacity = opacity }).ToShapeStyle(thumb, theme, s), ZDepth);
-                }
-                for (int i = 0; i < items.Length; i++)
-                {
-                    // tabs.segment (ST-01): no fill at rest or on hover (the thumb marks the selection); the pressed wash over it.
-                    UixVisual item = ItemVisual(i, theme);
-                    if (item.FillFrom.A > 0.001f || item.FillTo.A > 0.001f || item.BorderWidth > 0f)
-                    {
-                        runtime.Shapes.Draw((item with { Opacity = opacity * item.Opacity }).ToShapeStyle(TabRect(i, theme), theme, s), ZDepth);
-                    }
-                }
-                break;
-            default:
-                if (ShowRail)
-                {
-                    runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(right - hair, r.Y, hair, r.Height), c.Border, 0f) with { Opacity = opacity }, ZDepth);
-                }
-                for (int i = 0; i < items.Length; i++)
-                {
-                    if (items[i].Heading)
-                    {
-                        // nav.heading: text only, no wash.
-                        continue;
-                    }
-                    // nav.item / nav.item.selected (UixNavigationStyles): hover and selection blend between the two classes.
-                    UixVisual item = VerticalItemVisual(i, theme);
-                    if (item.FillFrom.A > 0.001f || item.FillTo.A > 0.001f || item.BorderWidth > 0f)
-                    {
-                        runtime.Shapes.Draw((item with { Opacity = opacity * item.Opacity }).ToShapeStyle(TabRect(i, theme), theme, s), ZDepth);
-                    }
-                }
-                if (ShowRail && selected >= 0)
-                {
-                    runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(right - bar, r.Y + pos, bar, size), UixNavigationStyles.IndicatorColor(theme), bar * 0.5f) with { Opacity = opacity }, ZDepth);
-                }
-                break;
+            runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(r.X, bottom - hair, r.Width, hair), c.Border, 0f) with { Opacity = opacity }, ZDepth);
+        }
+        else if (Variant == UixTabsVariant.Pill)
+        {
+            UixRect track = overflow.Scrolls ? new UixRect(viewport.X, r.Y, viewport.Width, r.Height) : r;
+            runtime.Shapes.Draw((UixNavigationStyles.ResolvedTrack(theme) with { Opacity = opacity }).ToShapeStyle(track, theme, s), ZDepth);
         }
 
-        for (int i = 0; i < items.Length; i++)
+        // Overflow: the tabs are clipped to the viewport between the arrows (pill: inside the track's border).
+        bool clipped = overflow.Scrolls;
+        if (clipped)
         {
-            RenderTabContent(i, TabRect(i, theme), runtime, opacity);
+            float inset = Variant == UixTabsVariant.Pill ? UixNavigationStyles.TrackBorder * s : 0f;
+            UixScissor.Push(api, new UixRect(viewport.X + inset, r.Y, Math.Max(0f, viewport.Width - 2f * inset), r.Height));
+        }
+        try
+        {
+            switch (Variant)
+            {
+                case UixTabsVariant.Underline:
+                    for (int i = 0; i < items.Length; i++)
+                    {
+                        // tabs.item (ST-01): hover / pressed wash with sm top corners; it stays on the base line (only the content moves).
+                        UixVisual item = ItemVisual(i, theme);
+                        if (item.FillFrom.A > 0.001f || item.FillTo.A > 0.001f)
+                        {
+                            float radius = item.Radius * s;
+                            runtime.Shapes.Draw(new UixShapeStyle
+                            {
+                                Rect = UixPixel.Snap(TabRect(i, theme, overflow)),
+                                Radii = new UixCornerRadii(radius, radius, 0f, 0f),
+                                FillFrom = item.FillFrom,
+                                FillTo = item.FillTo,
+                                GradientAngleDegrees = item.GradientAngle,
+                                Opacity = opacity * item.Opacity,
+                            }, ZDepth);
+                        }
+                    }
+                    if (selected >= 0)
+                    {
+                        runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(stripX + pos, bottom - bar, size, bar), UixNavigationStyles.IndicatorColor(theme), bar) with { Opacity = opacity }, ZDepth);
+                    }
+                    break;
+                case UixTabsVariant.Pill:
+                    if (selected >= 0)
+                    {
+                        float tabH = TabHeightFor(theme) * s;
+                        var thumb = new UixRect(stripX + pos, r.Y + UixNavigationStyles.TrackInset * s, size, tabH);
+                        runtime.Shapes.Draw((UixNavigationStyles.ResolvedThumb(theme) with { Opacity = opacity }).ToShapeStyle(thumb, theme, s), ZDepth);
+                    }
+                    for (int i = 0; i < items.Length; i++)
+                    {
+                        // tabs.segment (ST-01): no fill at rest or on hover (the thumb marks the selection); the pressed wash over it.
+                        UixVisual item = ItemVisual(i, theme);
+                        if (item.FillFrom.A > 0.001f || item.FillTo.A > 0.001f || item.BorderWidth > 0f)
+                        {
+                            runtime.Shapes.Draw((item with { Opacity = opacity * item.Opacity }).ToShapeStyle(TabRect(i, theme, overflow), theme, s), ZDepth);
+                        }
+                    }
+                    break;
+                default:
+                    if (ShowRail)
+                    {
+                        runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(right - hair, r.Y, hair, r.Height), c.Border, 0f) with { Opacity = opacity }, ZDepth);
+                    }
+                    for (int i = 0; i < items.Length; i++)
+                    {
+                        if (items[i].Heading)
+                        {
+                            // nav.heading: text only, no wash.
+                            continue;
+                        }
+                        // nav.item / nav.item.selected (UixNavigationStyles): hover and selection blend between the two classes.
+                        UixVisual item = VerticalItemVisual(i, theme);
+                        if (item.FillFrom.A > 0.001f || item.FillTo.A > 0.001f || item.BorderWidth > 0f)
+                        {
+                            runtime.Shapes.Draw((item with { Opacity = opacity * item.Opacity }).ToShapeStyle(TabRect(i, theme, overflow), theme, s), ZDepth);
+                        }
+                    }
+                    if (ShowRail && selected >= 0)
+                    {
+                        runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(right - bar, r.Y + pos, bar, size), UixNavigationStyles.IndicatorColor(theme), bar * 0.5f) with { Opacity = opacity }, ZDepth);
+                    }
+                    break;
+            }
+
+            // Overflow: only the tabs at least partly in the viewport (the clip hides the rest anyway).
+            (int first, int last) = overflow.Scrolls
+                ? UixTabOverflow.VisibleRange(scroll.Value, offsets, sizes, overflow.Viewport.Width)
+                : (0, items.Length - 1);
+            for (int i = Math.Max(0, first); i <= last && i < items.Length; i++)
+            {
+                RenderTabContent(i, TabRect(i, theme, overflow), runtime, opacity);
+            }
+        }
+        finally
+        {
+            if (clipped)
+            {
+                UixScissor.Pop(api);
+            }
+        }
+        if (overflow.Scrolls)
+        {
+            RenderArrows(overflow, runtime, opacity, mx, my, deltaTime);
         }
         if (Vertical)
         {
             RenderLabelTip(UixOverlays.IsPointerCovered ? -1 : hovered, runtime, deltaTime);
+        }
+    }
+
+    /// <summary>
+    /// Places (first frame, or after <see cref="ScrollOffset"/> was set: clamped, the selected tab brought into view, no animation) and
+    /// animates the horizontal scroll toward its target (motion-normal, standard easing); the target is re-clamped every frame, so a strip
+    /// that grew or a re-measure never leaves it past the end. Everything fits: 0.
+    /// </summary>
+    private void UpdateScroll(UixTabOverflowLayout overflow, UixMotion motion, Func<float, float> standard, float deltaTime)
+    {
+        if (!overflow.Scrolls)
+        {
+            scrollTarget = 0f;
+            scroll.SnapTo(0f);
+            scrollPlaced = true;
+            return;
+        }
+        float viewportWidth = overflow.Viewport.Width;
+        scrollTarget = UixTabOverflow.Clamp(scrollTarget, contentExtent, viewportWidth);
+        if (!scrollPlaced)
+        {
+            if (selected >= 0)
+            {
+                scrollTarget = UixTabOverflow.ScrollIntoView(scrollTarget, selected, offsets, sizes, viewportWidth, contentExtent);
+            }
+            scroll.SnapTo(scrollTarget);
+            scrollPlaced = true;
+        }
+        scroll.AnimateTo(scrollTarget, motion.Seconds(UixDuration.Normal), standard);
+        scroll.Update(deltaTime);
+    }
+
+    /// <summary>
+    /// The two overflow arrows (class <c>tabs.scroll</c>, <see cref="UixNavigationStyles.TabScrollArrowClass"/>): hover / press blended like
+    /// the tabs (ST-01), faded toward the class's Disabled state at their end; the chevron in the text colour, moved by the press offset.
+    /// </summary>
+    private void RenderArrows(UixTabOverflowLayout overflow, UixRuntime runtime, float opacity, int mx, int my, float deltaTime)
+    {
+        UixTheme theme = runtime.Theme;
+        UixMotion motion = theme.Motion;
+        Func<float, float> standard = UixEasing.Resolve(motion.EasingStandard);
+        float s = GuiScale;
+        UixStateStyles styles = UixStyleRegistry.Resolve(UixNavigationStyles.TabScrollArrowClass, theme);
+        int hoveredArrow = Enabled && IsPointerOver(mx, my) ? ArrowAt(mx, my, overflow) : -1;
+        for (int a = 0; a < 2; a++)
+        {
+            bool can = Enabled && ArrowCanStep(a, overflow);
+            arrowEnabled[a].AnimateTo(can ? 1f : 0f, motion.Seconds(UixDuration.Normal), standard);
+            arrowEnabled[a].Update(deltaTime);
+            arrowHover[a].AnimateTo(can && hoveredArrow == a ? 1f : 0f, motion.Seconds(UixDuration.Normal), standard);
+            arrowHover[a].Update(deltaTime);
+            arrowPress[a].AnimateTo(can ? UixItemStates.PressTarget(a, pressedArrow, hoveredArrow) : 0f, motion.Seconds(UixDuration.Fast), standard);
+            arrowPress[a].Update(deltaTime);
+
+            UixVisual look = UixVisual.Lerp(styles.Disabled, UixItemStates.Blend(styles, arrowHover[a].Value, arrowPress[a].Value),
+                Math.Clamp(arrowEnabled[a].Value, 0f, 1f));
+            UixRect rect = UixPixel.Snap(ToRender(a == 0 ? overflow.Back : overflow.Forward));
+            float alpha = opacity * look.Opacity;
+            if (look.FillFrom.A > 0.001f || look.FillTo.A > 0.001f || look.BorderWidth > 0f)
+            {
+                runtime.Shapes.Draw((look with { Opacity = alpha }).ToShapeStyle(rect, theme, s), ZDepth);
+            }
+            UixIconTexture icon = a == 0 ? backIcon : forwardIcon;
+            icon.RenderCentered(rect.CenterX, rect.CenterY + look.OffsetPx(s), look.TextColor.MultiplyAlpha(alpha), ZDepth);
         }
     }
 
@@ -711,6 +1005,8 @@ public class UixTabs : UixElement
         {
             icon?.Dispose();
         }
+        backIcon.Dispose();
+        forwardIcon.Dispose();
     }
 }
 

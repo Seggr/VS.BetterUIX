@@ -29,6 +29,7 @@ internal sealed class UixSlotGridRenderer : IDisposable
     private readonly Dictionary<string, LoadedTexture> iconTextures = new(StringComparer.Ordinal);
     private readonly Dictionary<string, UixColor?> backgroundColors = new(StringComparer.Ordinal);
     private UixTheme? visualsTheme;
+    private int visualsGeneration = -1;
     private double[]? iconColor;
     private int iconTexturesScaleKey;
     private readonly Dictionary<string, UixTextTexture> tagTexts = new(StringComparer.Ordinal);
@@ -220,14 +221,22 @@ internal sealed class UixSlotGridRenderer : IDisposable
 
     private void EnsureVisuals(UixTheme theme)
     {
-        if (ReferenceEquals(theme, visualsTheme))
+        int generation = UixStyleRegistry.Generation;
+        if (ReferenceEquals(theme, visualsTheme) && generation == visualsGeneration)
         {
             return;
         }
+        bool themeChanged = !ReferenceEquals(theme, visualsTheme);
         visualsTheme = theme;
+        visualsGeneration = generation;
         for (int i = 0; i < visuals.Length; i++)
         {
-            visuals[i] = UixSlotStyles.Resolve(theme, (UixSlotState)i);
+            // The slot / slot.selected style classes (a style document may override them; lesson: invalidate on the registry generation).
+            visuals[i] = UixSlotStyles.ResolveRegistered(theme, (UixSlotState)i);
+        }
+        if (!themeChanged)
+        {
+            return;
         }
         UixColor muted = theme.Colors.TextMuted;
         iconColor = new double[] { muted.R, muted.G, muted.B, UixItemSlotGrid.BackgroundIconAlpha };

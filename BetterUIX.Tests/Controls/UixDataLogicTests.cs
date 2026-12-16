@@ -664,7 +664,7 @@ public class UixIconNamesTests
     {
         Assert.Equal(Enum.GetValues<UixIcon>(), UixIconNames.All);
         Assert.Equal(UixIcon.Check, UixIconNames.All[0]);
-        Assert.Equal(UixIcon.Log, UixIconNames.All[^1]);
+        Assert.Equal(UixIcon.CookingPot, UixIconNames.All[^1]);
     }
 
     [Theory]

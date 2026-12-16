@@ -48,6 +48,7 @@ internal sealed class WorldsShellElement : UixElement
     private readonly WorldsTab[] tabs;
     private readonly AnimatedValue<float> closeHover = AnimatedValue.Float(0f);
     private readonly UixTextTips textTips;
+    private UixRect[] tabRects;
     private string countText = "";
     private bool composed;
 
@@ -74,6 +75,8 @@ internal sealed class WorldsShellElement : UixElement
         textTips = new UixTextTips(capi);
         tabLabels = new UixTextTexture[this.tabs.Length];
         tabCounts = new UixTextTexture[this.tabs.Length];
+        // The design widths until the labels are measured at compose.
+        tabRects = UixWorldsWindowLayout.Tabs(shell.Tabs, new float[this.tabs.Length]);
         for (int i = 0; i < this.tabs.Length; i++)
         {
             tabLabels[i] = new UixTextTexture(capi);
@@ -114,11 +117,7 @@ internal sealed class WorldsShellElement : UixElement
         }
     }
 
-    private UixRect TabRect(int i)
-    {
-        float x = Shell.Tabs.X + i * (UixMainMenuLayout.WorldTabWidth + UixMainMenuLayout.WorldTabSpacing);
-        return new UixRect(x, Shell.Tabs.Y, UixMainMenuLayout.WorldTabWidth, Shell.Tabs.Height);
-    }
+    private UixRect TabRect(int i) => tabRects[i];
 
     public override void ComposeElements(Context ctxStatic, ImageSurface surfaceStatic)
     {
@@ -129,13 +128,24 @@ internal sealed class WorldsShellElement : UixElement
         CairoFont tabFont = WorldsFonts.Tab(theme);
         CairoFont small = UixFonts.Create(theme.Typography, theme.Typography.Sizes.Xs, theme.Typography.ButtonWeight); // xs (TY-02; was 11)
         float scale = GuiScale;
+        float side = theme.Spacing.Get(3);
+        // Each tab is as wide as its content measured at the drawn font (the player's UI font weight included; at least the design
+        // width), so a heavier weight widens the tabs instead of cutting "Singleplayer"; squeezed only when the strip cannot hold them.
+        var contentWidths = new float[tabs.Length];
         for (int i = 0; i < tabs.Length; i++)
         {
             tabCounts[i].Generate(tabs[i].Count, small);
-            // TY-06: the label ellipsizes in the fixed-width tab (side padding space-3, glyph, count pill) with its full text on hover.
-            float countW = tabCounts[i].IsEmpty ? 0f : tabCounts[i].Width + 8f * scale + TabInnerGap * scale;
-            float room = (UixMainMenuLayout.WorldTabWidth - 2f * theme.Spacing.Get(3) - TabGlyphSize - TabInnerGap) * scale - countW;
-            tabLabels[i].Generate(WorldsFonts.Fit(tabs[i].Label, tabFont, room), tabFont);
+            float labelW = (float)UixTextTexture.Measure(tabs[i].Label, tabFont).Width / scale;
+            contentWidths[i] = UixWorldsWindowLayout.TabContentWidth(side, labelW, tabCounts[i].IsEmpty ? 0f : tabCounts[i].Width / scale);
+        }
+        tabRects = UixWorldsWindowLayout.Tabs(Shell.Tabs, contentWidths);
+        for (int i = 0; i < tabs.Length; i++)
+        {
+            // TY-06: only a squeezed tab ellipsizes its label (side padding space-3, glyph, count pill), with its full text on hover.
+            float countW = tabCounts[i].IsEmpty ? 0f : tabCounts[i].Width + UixWorldsWindowLayout.TabCountPadding * scale + TabInnerGap * scale;
+            float room = (tabRects[i].Width - 2f * side - TabGlyphSize - TabInnerGap) * scale - countW;
+            // + 0.5 device px: the tab width was rounded up from this very measurement, so float noise never cuts a label that fits.
+            tabLabels[i].Generate(WorldsFonts.Fit(tabs[i].Label, tabFont, room + 0.5f), tabFont);
         }
         composed = true;
     }
@@ -238,7 +248,7 @@ internal sealed class WorldsShellElement : UixElement
                 runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(tab.X, tab.Bottom - ind, tab.Width, ind), v.BorderColor, 0f) with { Opacity = o }, ZDepth);
             }
             UixColor text = v.TextColor.MultiplyAlpha(o);
-            float countW = tabCounts[i].IsEmpty ? 0f : tabCounts[i].Width + 8f * scale;
+            float countW = tabCounts[i].IsEmpty ? 0f : tabCounts[i].Width + UixWorldsWindowLayout.TabCountPadding * scale;
             float contentW = TabGlyphSize * scale + TabInnerGap * scale + tabLabels[i].Width + (countW > 0f ? TabInnerGap * scale + countW : 0f);
             float x = UixPixel.RoundHalfUp(tab.CenterX - contentW * 0.5f);
             glyphs.Draw(tabs[i].Glyph, TabGlyphSize, x + TabGlyphSize * scale * 0.5f, tab.CenterY, text, ZDepth);

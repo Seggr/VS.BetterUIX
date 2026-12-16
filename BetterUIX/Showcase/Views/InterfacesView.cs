@@ -111,6 +111,15 @@ public sealed partial class InterfacesView : IShowcaseView
         ComposeFirepit(composer, context, row);
         y = row.End() + SectionGap;
 
+        // Other mods' machines converted natively.
+        y = t.Header(composer, "Mod machines (UixMixingBowlLayout, A Culinary Artillery)", 0, y, width);
+        y = t.Hint(composer, "Mixing bowl: recipe preview well (recipe.preview; cycles recipe, locked badge, ratio error in recipe.preview.error, empty hint), "
+                + "the empty pot slot's cooking pot hint (slot.hint; hover it for the tooltip) and the mixing arrow (gauge loops).", 0, y, width)
+            + ShowcaseText.HeaderGap;
+        row = new Flow(composer, t, width, y);
+        ComposeMixingBowl(composer, context, row);
+        y = row.End() + SectionGap;
+
         // Selectors.
         y = t.Header(composer, "Selectors (UixSelectorDialogLayout)", 0, y, width);
         y = t.Hint(composer, "Tool modes (no title bar; hover a mode for its name) and the recipe selector (hover a recipe).", 0, y, width)
@@ -194,7 +203,7 @@ public sealed partial class InterfacesView : IShowcaseView
         // Restyled vanilla elements (tier B global restyle).
         y = t.Header(composer, "Restyled vanilla elements (global restyle, tier B)", 0, y, width);
         y = t.Hint(composer, "REAL vanilla elements drawn through the RestyleX switches of betteruix-vanilla.json; a switch set to false shows vanilla's look.", 0, y, width);
-        y = t.Hint(composer, "Shaded BG: stroke 5, alpha 0.75. Scrollbars: drag or hover the thumb (it widens). Switches: off, on, disabled, disabled on (click to toggle). Buttons (button.secondary): AddButton, AddSmallButton, SetActive(true), disabled; vanilla's text and bounds. Sliders: plain with % unit, alarm above 80, disabled. Slots: plain, mining bag, sturdy mining bag, quiver and gear colours, tinted 45 % into the themed well. Dropdowns, toggle / icon buttons and text / number inputs (RestyleDropDowns, RestyleToggleButtons, RestyleTextInputs) take the UixDropDown, UixToggleButton and UixNumberEditor looks (dropdown, toggle, toggle.on, input, input.stepper).", 0, y, width)
+        y = t.Hint(composer, "Shaded BG: stroke 5, alpha 0.75. Scrollbars: drag or hover the thumb (it widens). Switches: off, on, disabled, disabled on (click to toggle). Buttons (button.secondary): AddButton, AddSmallButton, SetActive(true), disabled; vanilla's text and bounds. Sliders: plain with % unit, alarm above 80, disabled. Slots (RestyleSlotGrids: the UixItemSlotGrid frames, classes slot / slot.selected): plain, mining bag, sturdy mining bag, quiver and gear colours, their colour laid over the themed well through slot.tinted. Dropdowns, toggle / icon buttons and text / number inputs (RestyleDropDowns, RestyleToggleButtons, RestyleTextInputs) take the UixDropDown, UixToggleButton and UixNumberEditor looks (dropdown, toggle, toggle.on, input, input.stepper).", 0, y, width)
             + ShowcaseText.HeaderGap;
         row = new Flow(composer, t, width, y);
         ComposeLegacyElements(composer, context, row);
@@ -712,6 +721,50 @@ public sealed partial class InterfacesView : IShowcaseView
             UixTextSize.Sm);
         composer.AddUixLabel("Contents will seal into a recipe after the curing time.",
             ElementBounds.Fixed(x + l.ContentText.X, y + l.ContentText.Y + 3 * line, l.ContentText.Width, 0), UixTextSize.Sm, tone: UixLabelTone.Muted);
+    }
+
+    /// <summary>Sample recipe texts of the mixing bowl preview, as A Culinary Artillery writes them (cycled every <see cref="MixingBowlCycleMs"/>).</summary>
+    private static readonly string[] MixingBowlSamples =
+    {
+        "Will create 4 servings of honey bread dough",
+        "(Locked) Will create 4 servings of honey bread dough",
+        "The item ratios are wrong for honey bread dough",
+        "",
+    };
+
+    private const long MixingBowlCycleMs = 3000;
+
+    /// <summary>
+    /// A Culinary Artillery's mixing bowl as BetterUIX converts it: the real <see cref="UixRecipePreview"/> (fed sample texts through the same
+    /// parser as in game) and real display-only slot grids, the pot grid with its <see cref="UixSlotHint"/>.
+    /// </summary>
+    private static void ComposeMixingBowl(GuiComposer composer, ShowcaseViewContext context, Flow row)
+    {
+        UixMixingBowlGeometry l = UixMixingBowlLayout.Compute();
+        ICoreClientAPI capi = context.Capi;
+        (double x, double y) = row.Place("Mixing bowl", l.Width, l.Height);
+        var parts = new PreviewPart[]
+        {
+            new GaugePart(l.Progress, UixMachineGaugeKind.ProgressArrow, t => t % 4f / 4f),
+        };
+        composer.AddInteractiveElement(new ShowcaseWindowPreview(capi, ElementBounds.Fixed(x, y, l.Width, l.Height), L("aculinaryartillery:mixingbowl-dialogtitle", "Mixing bowl"),
+            l.Width, l.Height, parts, context.ReportClick));
+        string lockedPrefix = UixLang.Template(UixMixingBowlCompat.LockedLangKey, "(Locked) ");
+        string errorTemplate = UixLang.Template(UixMixingBowlCompat.RecipeErrorLangKey, UixMixingBowlCompat.RecipeErrorFallback);
+        composer.AddInteractiveElement(new UixRecipePreview(capi, At(x, y, l.Preview),
+            () => MixingBowlSamples[(int)(capi.ElapsedMilliseconds / MixingBowlCycleMs % MixingBowlSamples.Length)],
+            raw => UixMixingBowlCompat.ParsePreview(raw, lockedPrefix, errorTemplate),
+            L(UixMixingBowlDialog.EmptyLangKey, "Add ingredients"), L(UixMixingBowlDialog.LockedLangKey, "Locked")));
+        DummyInventory ingredients = Inventory(capi, UixMixingBowlCompat.IngredientSlotCount, new Sample(0, "game:flour-spelt", false, 8),
+            new Sample(1, "game:honeyportion", false, 2), new Sample(2, "game:waterportion", false, 4));
+        composer.AddInteractiveElement(new ShowcaseSlotGrid(capi, ingredients, UixMixingBowlLayout.IngredientColumns, At(x, y, l.IngredientSlots),
+            () => context.IsShowing(composer)));
+        composer.AddInteractiveElement(new ShowcaseSlotGrid(capi, Inventory(capi, 1), 1, At(x, y, l.PotSlot), () => context.IsShowing(composer))
+        {
+            EmptySlotHint = new UixSlotHint(UixIcon.CookingPot, L(UixMixingBowlDialog.PotHintLangKey, "Cooking container")),
+        });
+        composer.AddInteractiveElement(new ShowcaseSlotGrid(capi, Inventory(capi, 1), 1, At(x, y, l.OutputSlot), () => context.IsShowing(composer)));
+        GuiElementItemSlotGridBase.UpdateLastSlotGridFlag(composer);
     }
 
     private static void ComposeFirepit(GuiComposer composer, ShowcaseViewContext context, Flow row)

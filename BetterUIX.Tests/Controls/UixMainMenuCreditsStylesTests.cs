@@ -16,6 +16,9 @@ public class UixMainMenuCreditsStylesTests
 {
     private static readonly UixTheme Theme = UixDefaultTheme.Dark;
 
+    /// <summary><paramref name="v"/> with the default credits outline: opaque black, 1.5 unscaled, in the border fields.</summary>
+    private static UixVisual Outlined(UixVisual v) => v with { BorderColor = new UixColor(0f, 0f, 0f, 1f), BorderWidth = 1.5f };
+
     private static void AssertUniform(UixStateStyles s)
     {
         Assert.Equal(s.Normal, s.Hover);
@@ -66,7 +69,7 @@ public class UixMainMenuCreditsStylesTests
     public void Title_PrimaryLightened035_Opaque_Uniform()
     {
         UixStateStyles s = UixMainMenuStyles.CreditsTitle(Theme);
-        Assert.Equal(new UixVisual { TextColor = Theme.Colors.Primary.Lighten(0.35f).WithAlpha(1f) }, s.Normal);
+        Assert.Equal(Outlined(new UixVisual { TextColor = Theme.Colors.Primary.Lighten(0.35f).WithAlpha(1f) }), s.Normal);
         AssertUniform(s);
     }
 
@@ -74,7 +77,7 @@ public class UixMainMenuCreditsStylesTests
     public void Subheading_PrimaryLightened025_Opaque_Uniform()
     {
         UixStateStyles s = UixMainMenuStyles.CreditsSubheading(Theme);
-        Assert.Equal(new UixVisual { TextColor = Theme.Colors.Primary.Lighten(0.25f).WithAlpha(1f) }, s.Normal);
+        Assert.Equal(Outlined(new UixVisual { TextColor = Theme.Colors.Primary.Lighten(0.25f).WithAlpha(1f) }), s.Normal);
         AssertUniform(s);
     }
 
@@ -83,9 +86,9 @@ public class UixMainMenuCreditsStylesTests
     {
         UixStateStyles subtitle = UixMainMenuStyles.CreditsSubtitle(Theme);
         UixStateStyles role = UixMainMenuStyles.CreditsRole(Theme);
-        Assert.Equal(new UixVisual { TextColor = Theme.Colors.TextMuted.MultiplyAlpha(1f) }, subtitle.Normal);
+        Assert.Equal(Outlined(new UixVisual { TextColor = Theme.Colors.TextMuted.MultiplyAlpha(1f) }), subtitle.Normal);
         Assert.Equal(Theme.Colors.TextMuted, subtitle.Normal.TextColor);
-        Assert.Equal(new UixVisual { TextColor = Theme.Colors.TextMuted.MultiplyAlpha(1f) }, role.Normal);
+        Assert.Equal(Outlined(new UixVisual { TextColor = Theme.Colors.TextMuted.MultiplyAlpha(1f) }), role.Normal);
         AssertUniform(subtitle);
         AssertUniform(role);
     }
@@ -103,6 +106,21 @@ public class UixMainMenuCreditsStylesTests
             Assert.Equal(theme.Colors.Primary.Lighten(UixCreditsMovieStyle.TitleTextMix).WithAlpha(1f),
                 UixMainMenuStyles.CreditsTitle(theme).Normal.TextColor);
         }
+    }
+
+    [Fact]
+    public void OutlineConstants()
+    {
+        Assert.Equal(1.5f, UixCreditsOutline.Width);
+        Assert.Equal(1f, UixCreditsOutline.Alpha);
+    }
+
+    [Fact]
+    public void CreditsOutlineApply_SetsOnlyTheBorderFields()
+    {
+        var v = new UixVisual { TextColor = UixColor.White, Opacity = 0.5f, BorderColor = UixColor.White, BorderWidth = 7f };
+        UixVisual o = UixCreditsOutline.Apply(v);
+        Assert.Equal(v with { BorderColor = new UixColor(0f, 0f, 0f, 1f), BorderWidth = 1.5f }, o);
     }
 
     [Fact]
@@ -143,6 +161,51 @@ public sealed class UixMainMenuCreditsStyleRegistryTests : IDisposable
         UixTheme theme = UixThemePresets.Get(presetId).Theme;
         Assert.True(UixStyleRegistry.TryGet(name, out _), name);
         Assert.Equal(Factory(name, theme), UixStyleRegistry.Resolve(name, theme));
+    }
+
+    /// <summary>Every <c>mainmenu.credits.*</c> class resolves (via the registry) to the default black 1.5 outline, for every preset.</summary>
+    [Theory]
+    [MemberData(nameof(NamesByPreset))]
+    public void Registered_DefaultBlackOutline_ForEveryPreset(string name, string presetId)
+    {
+        UixTheme theme = UixThemePresets.Get(presetId).Theme;
+        UixStateStyles s = UixStyleRegistry.Resolve(name, theme);
+        foreach (UixVisual v in new[] { s.Normal, s.Hover, s.Active, s.Disabled })
+        {
+            Assert.Equal(new UixColor(0f, 0f, 0f, 1f), v.BorderColor);
+            Assert.Equal(1.5f, v.BorderWidth);
+        }
+        // At GUI scale 1 the outline rounds to 2 device px (R3), at 2 to 3; padding = ceil(width).
+        UixTextOutline at1 = UixTextOutline.Of(s.Normal, 1f);
+        Assert.True(at1.IsVisible);
+        Assert.Equal(new UixTextOutline(new UixColor(0f, 0f, 0f, 1f), 2f), at1);
+        Assert.Equal(3f, UixTextOutline.Of(s.Normal, 2f).Width);
+        Assert.Equal(2, at1.Padding);
+    }
+
+    [Fact]
+    public void StyleDocument_BorderWidthZero_RemovesOutline()
+    {
+        UixTheme theme = UixDefaultTheme.Dark;
+        UixStyleRegistry.Register(UixVisualJson.Parse("""
+            { "name": "mainmenu.credits.name", "base": "mainmenu.credits.name", "states": { "normal": { "border-width": 0 } } }
+            """));
+        UixStateStyles s = UixStyleRegistry.Resolve("mainmenu.credits.name", theme);
+        Assert.Equal(0f, s.Normal.BorderWidth);
+        Assert.Equal(UixTextOutline.None, UixTextOutline.Of(s.Normal, 1f));
+        Assert.Equal(UixMainMenuStyles.CreditsName(theme).Normal.TextColor, s.Normal.TextColor);
+    }
+
+    [Fact]
+    public void StyleDocument_RecoloursOutline()
+    {
+        UixTheme theme = UixDefaultTheme.Dark;
+        UixStyleRegistry.Register(UixVisualJson.Parse("""
+            { "name": "mainmenu.credits.heading", "base": "mainmenu.credits.heading", "states": { "normal": { "border-color": "#ff0000", "border-width": 3 } } }
+            """));
+        UixTextOutline o = UixTextOutline.Of(UixStyleRegistry.Resolve("mainmenu.credits.heading", theme).Normal, 1f);
+        Assert.Equal(UixColor.FromHex("#ff0000"), o.Color);
+        Assert.Equal(3f, o.Width);
     }
 
     [Fact]

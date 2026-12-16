@@ -42,7 +42,7 @@ internal static class VanillaUiConfig
             }
             if (result.NeedsRewrite || result.MissingRestyleKeys || result.MissingHudKeys || result.MissingModApiKeys
                 || result.MissingModWorkaroundKeys || result.MissingMainMenuBackgroundKeys || result.MissingCompatKeys || result.MissingFontKeys
-                || result.MissingCinematicKeys)
+                || result.MissingCinematicKeys || result.MissingVanillaFixKeys)
             {
                 Write(path, result.Config);
                 logger.Notification("[BetterUIX] Added missing settings to {0}", path);
@@ -77,7 +77,7 @@ internal static class VanillaUiConfig
             logger.Notification("[BetterUIX] Vanilla UI global restyle: scrollbars={0}, slot tints={1}, insets={2}, switches={3}, "
                 + "dialog backgrounds={4}, game overlays={5}, stat bars={6}, item tooltips={7}, key hints={8}, "
                 + "hide vanilla focus overlay={9}, block info HUD={10}, tutorial HUD={11}, boss bar label={12}, dev tool dialogs={13}, "
-                + "text buttons={14}, sliders={15}, dropdowns={16}, toggle buttons={17}, text inputs={18}; HUD: in-game error={19}, "
+                + "text buttons={14}, sliders={15}, dropdowns={16}, toggle buttons={17}, text inputs={18}, slot grids={29}; HUD: in-game error={19}, "
                 + "discovery={20}, move block info={26}, move tool-mode icon={27}, move held-item name={28}; modder API: mod toasts={21}; "
                 + "main menu background: animated={22}, vanilla motion={23}, particles={24}, file=\"{25}\"",
                 c.RestyleScrollbars, c.RestyleSlotTints, c.RestyleInsets, c.RestyleSwitches, c.RestyleDialogBackgrounds,
@@ -85,18 +85,22 @@ internal static class VanillaUiConfig
                 c.RestyleBlockInfoHud, c.RestyleTutorialHud, c.RestyleBossBarLabel, c.RestyleDevToolDialogs, c.RestyleTextButtons,
                 c.RestyleSliders, c.RestyleDropDowns, c.RestyleToggleButtons, c.RestyleTextInputs, c.ReplaceIngameError,
                 c.ReplaceIngameDiscovery, c.AllowModToasts, c.AnimatedMainMenuBackground, c.MainMenuBackgroundMotion,
-                c.MainMenuBackgroundParticles, c.MainMenuBackgroundFile, c.MoveBlockInfoHud, c.MoveToolModeIcon, c.MoveHeldItemName);
+                c.MainMenuBackgroundParticles, c.MainMenuBackgroundFile, c.MoveBlockInfoHud, c.MoveToolModeIcon, c.MoveHeldItemName,
+                c.RestyleSlotGrids);
             logger.Notification("[BetterUIX] Vanilla UI yield mode: non-Auto modes [{0}]; ignored Harmony owners [{1}]; incompatible mods [{2}]",
                 string.Join(", ", c.CompatModes.Select(p => p.Key + "=" + p.Value)), string.Join(", ", c.CompatIgnoreOwners),
                 string.Join("; ", c.IncompatibleMods.Select(p => p.Key + ": " + string.Join(", ", p.Value))));
             logger.Notification("[BetterUIX] UI font: weight={0}, italic={1}", UixUiFontWeights.Name(c.UiFontWeight), c.UiFontItalic);
             logger.Notification("[BetterUIX] Other-mod compat switches (each only while that mod is loaded): Gourmand summary alignment={0}, "
-                + "HydrateOrDiedrate stats bridge={1}, settings Mod settings page={2}, settings native BetterMods tabs={3}", c.FixGourmandSummaryAlignment,
-                c.BridgeHydrateOrDiedrateStats, c.SettingsModTabsPage, c.SettingsNativeModTabs);
+                + "HydrateOrDiedrate stats bridge={1}, settings Mod settings page={2}, settings native BetterMods tabs={3}, "
+                + "host foreign character tab={4}, A Culinary Artillery mixing bowl={5}", c.FixGourmandSummaryAlignment,
+                c.BridgeHydrateOrDiedrateStats, c.SettingsModTabsPage, c.SettingsNativeModTabs, c.HostForeignCharacterTab,
+                c.ReplaceMixingBowlDialog);
             logger.Notification("[BetterUIX] Cinematic mode: HUD fade={0}, chat fade={1}, title cards={5}, welcome text={6}, "
                 + "fade transitions={7}, letterbox={8}, idle={2} s, critical health={3}, satiety={4}",
                 c.CinematicHudFade, c.CinematicChatFade, c.CinematicHudIdleSeconds, c.CinematicHudHealthCritical, c.CinematicHudSatietyCritical,
                 c.CinematicTitleCards, c.CinematicWelcomeText, c.CinematicFadeTransitions, c.CinematicLetterbox);
+            logger.Notification("[BetterUIX] Vanilla fixes: crafting grid batching={0}", c.CoalesceCraftingGridMatching);
             return c;
         }
         catch (Exception ex)

@@ -9,7 +9,9 @@ namespace BetterUIX.Tests.Vanilla;
 
 /// <summary>
 /// The other-mod compatibility switch group (<see cref="UixVanillaUiConfigJson.ModWorkaroundKeys"/>: <c>FixGourmandSummaryAlignment</c>,
-/// <c>BridgeHydrateOrDiedrateStats</c>, <c>SettingsModTabsPage</c> then <c>SettingsNativeModTabs</c>, serialized right after
+/// <c>BridgeHydrateOrDiedrateStats</c>, <c>SettingsModTabsPage</c>, <c>SettingsNativeModTabs</c>, <c>HostForeignCharacterTab</c> then
+/// <c>ReplaceMixingBowlDialog</c>,
+/// serialized right after
 /// <c>AllowModToasts</c>) with its own
 /// <see cref="UixVanillaUiConfigResult.MissingModWorkaroundKeys"/> rewrite flag.
 /// </summary>
@@ -19,6 +21,8 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
     private const string HodKey = "BridgeHydrateOrDiedrateStats";
     private const string TabsKey = "SettingsModTabsPage";
     private const string NativeKey = "SettingsNativeModTabs";
+    private const string HostKey = "HostForeignCharacterTab";
+    private const string BowlKey = "ReplaceMixingBowlDialog";
 
     private static Regex KeyLineOf(string key) =>
         new($"^\\s*\"{key}\"\\s*:\\s*(true|false)\\s*,?\\s*\\r?$", RegexOptions.Multiline);
@@ -62,7 +66,7 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
     public void Key_NameAndGroup()
     {
         Assert.Equal(Key, UixVanillaUiConfigJson.FixGourmandSummaryAlignmentKey);
-        Assert.Equal(new[] { Key, HodKey, TabsKey, NativeKey }, UixVanillaUiConfigJson.ModWorkaroundKeys);
+        Assert.Equal(new[] { Key, HodKey, TabsKey, NativeKey, HostKey, BowlKey }, UixVanillaUiConfigJson.ModWorkaroundKeys);
         Assert.DoesNotContain(Key, UixVanillaUiConfigJson.Keys);
         Assert.DoesNotContain(Key, UixVanillaUiConfigJson.RestyleKeys);
         Assert.DoesNotContain(Key, UixVanillaUiConfigJson.HudKeys);
@@ -196,7 +200,9 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
         Assert.StartsWith($"\"{HodKey}\"", lines[toastsLine + 2]);
         Assert.StartsWith($"\"{TabsKey}\"", lines[toastsLine + 3]);
         Assert.StartsWith($"\"{NativeKey}\"", lines[toastsLine + 4]);
-        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CinematicKeys[0]}\"", lines[toastsLine + 5]);
+        Assert.StartsWith($"\"{HostKey}\"", lines[toastsLine + 5]);
+        Assert.StartsWith($"\"{BowlKey}\"", lines[toastsLine + 6]);
+        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CinematicKeys[0]}\"", lines[toastsLine + 7]);
     }
 
     public static IEnumerable<object[]> RoundTripConfigs() => new[]
@@ -366,14 +372,45 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
     }
 
     [Fact]
-    public void Hod_Parse_AllFourGroupKeysOnly_GroupNotMissing()
+    public void Hod_Parse_OlderFourGroupKeysOnly_GroupMissing()
     {
+        // A file written before HostForeignCharacterTab existed: the group is incomplete, so it is rewritten.
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(
             """{ "FixGourmandSummaryAlignment": true, "BridgeHydrateOrDiedrateStats": false, "SettingsModTabsPage": true, "SettingsNativeModTabs": false }""");
         Assert.False(r.Config.BridgeHydrateOrDiedrateStats);
         Assert.True(r.Config.FixGourmandSummaryAlignment);
         Assert.True(r.Config.SettingsModTabsPage);
         Assert.False(r.Config.SettingsNativeModTabs);
+        Assert.True(r.Config.HostForeignCharacterTab);
+        Assert.True(r.MissingModWorkaroundKeys);
+    }
+
+    [Fact]
+    public void Hod_Parse_OlderFiveGroupKeysOnly_GroupMissing()
+    {
+        // A file written before ReplaceMixingBowlDialog existed: the group is incomplete, so it is rewritten.
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(
+            """{ "FixGourmandSummaryAlignment": true, "BridgeHydrateOrDiedrateStats": false, "SettingsModTabsPage": true, "SettingsNativeModTabs": false, "HostForeignCharacterTab": false }""");
+        Assert.False(r.Config.BridgeHydrateOrDiedrateStats);
+        Assert.True(r.Config.FixGourmandSummaryAlignment);
+        Assert.True(r.Config.SettingsModTabsPage);
+        Assert.False(r.Config.SettingsNativeModTabs);
+        Assert.False(r.Config.HostForeignCharacterTab);
+        Assert.True(r.Config.ReplaceMixingBowlDialog);
+        Assert.True(r.MissingModWorkaroundKeys);
+    }
+
+    [Fact]
+    public void Hod_Parse_AllSixGroupKeysOnly_GroupNotMissing()
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(
+            """{ "FixGourmandSummaryAlignment": true, "BridgeHydrateOrDiedrateStats": false, "SettingsModTabsPage": true, "SettingsNativeModTabs": false, "HostForeignCharacterTab": false, "ReplaceMixingBowlDialog": false }""");
+        Assert.False(r.Config.BridgeHydrateOrDiedrateStats);
+        Assert.True(r.Config.FixGourmandSummaryAlignment);
+        Assert.True(r.Config.SettingsModTabsPage);
+        Assert.False(r.Config.SettingsNativeModTabs);
+        Assert.False(r.Config.HostForeignCharacterTab);
+        Assert.False(r.Config.ReplaceMixingBowlDialog);
         Assert.False(r.MissingModWorkaroundKeys);
     }
 
@@ -420,7 +457,9 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
         Assert.StartsWith($"\"{HodKey}\": false", lines[gourmandLine + 1]);
         Assert.StartsWith($"\"{TabsKey}\": true", lines[gourmandLine + 2]);
         Assert.StartsWith($"\"{NativeKey}\": true", lines[gourmandLine + 3]);
-        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CinematicKeys[0]}\"", lines[gourmandLine + 4]);
+        Assert.StartsWith($"\"{HostKey}\": true", lines[gourmandLine + 4]);
+        Assert.StartsWith($"\"{BowlKey}\": true", lines[gourmandLine + 5]);
+        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CinematicKeys[0]}\"", lines[gourmandLine + 6]);
     }
 
     public static IEnumerable<object[]> HodRoundTripConfigs() => new[]
@@ -609,7 +648,9 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
         Assert.Equal(1, lines.Count(l => l.StartsWith($"\"{TabsKey}\"", StringComparison.Ordinal)));
         Assert.StartsWith($"\"{TabsKey}\": false", lines[bridgeLine + 1]);
         Assert.StartsWith($"\"{NativeKey}\": true", lines[bridgeLine + 2]);
-        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CinematicKeys[0]}\"", lines[bridgeLine + 3]);
+        Assert.StartsWith($"\"{HostKey}\": true", lines[bridgeLine + 3]);
+        Assert.StartsWith($"\"{BowlKey}\": true", lines[bridgeLine + 4]);
+        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CinematicKeys[0]}\"", lines[bridgeLine + 5]);
     }
 
     public static IEnumerable<object[]> TabsRoundTripConfigs() => new[]
@@ -655,13 +696,14 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
     }
 
     [Fact]
-    public void Native_Key_NameAndGroup_LastAfterTabsPage()
+    public void Native_Key_NameAndGroup_AfterTabsPage_BeforeHostCharacterTab()
     {
         Assert.Equal(NativeKey, UixVanillaUiConfigJson.SettingsNativeModTabsKey);
         IReadOnlyList<string> group = UixVanillaUiConfigJson.ModWorkaroundKeys;
         Assert.Equal(1, group.Count(k => k == NativeKey));
-        Assert.Equal(NativeKey, group[group.Count - 1]);
-        Assert.Equal(TabsKey, group[group.Count - 2]);
+        int at = Array.IndexOf(group.ToArray(), NativeKey);
+        Assert.Equal(TabsKey, group[at - 1]);
+        Assert.Equal(HostKey, group[at + 1]);
         Assert.DoesNotContain(NativeKey, UixVanillaUiConfigJson.Keys);
         Assert.DoesNotContain(NativeKey, UixVanillaUiConfigJson.RestyleKeys);
         Assert.DoesNotContain(NativeKey, UixVanillaUiConfigJson.HudKeys);
@@ -753,7 +795,7 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
     {
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse("""{ "settingsnativemodtabs": false }""");
         Assert.Equal(new UixVanillaUiConfig { SettingsNativeModTabs = false }, r.Config);
-        Assert.True(r.MissingModWorkaroundKeys); // the group's other three keys are missing
+        Assert.True(r.MissingModWorkaroundKeys); // the group's other keys are missing
         Assert.True(r.NeedsRewrite);
         Assert.Empty(r.Warnings);
     }
@@ -798,7 +840,9 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
         Assert.True(tabsLine >= 0, text);
         Assert.Equal(1, lines.Count(l => l.StartsWith($"\"{NativeKey}\"", StringComparison.Ordinal)));
         Assert.StartsWith($"\"{NativeKey}\": false", lines[tabsLine + 1]);
-        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CinematicKeys[0]}\"", lines[tabsLine + 2]);
+        Assert.StartsWith($"\"{HostKey}\": true", lines[tabsLine + 2]);
+        Assert.StartsWith($"\"{BowlKey}\": true", lines[tabsLine + 3]);
+        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CinematicKeys[0]}\"", lines[tabsLine + 4]);
     }
 
     public static IEnumerable<object[]> NativeRoundTripConfigs() => new[]
@@ -829,6 +873,346 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
         Assert.True(partial.MissingModWorkaroundKeys);
         string rewritten = UixVanillaUiConfigJson.Serialize(partial.Config);
         Assert.Contains($"\"{NativeKey}\": true", rewritten);
+        UixVanillaUiConfigResult again = UixVanillaUiConfigJson.Parse(rewritten);
+        Assert.Equal(partial.Config, again.Config);
+        Assert.False(again.MissingModWorkaroundKeys);
+    }
+
+    // ---------- HostForeignCharacterTab (host a foreign-patched Character tab in the BetterUIX window, same group, last) ----------
+
+    [Fact]
+    public void Host_Default_True()
+    {
+        Assert.True(UixVanillaUiConfig.Default.HostForeignCharacterTab);
+        Assert.True(new UixVanillaUiConfig().HostForeignCharacterTab);
+    }
+
+    [Fact]
+    public void Host_Key_NameAndGroup_AfterNativeModTabs_BeforeMixingBowl()
+    {
+        Assert.Equal(HostKey, UixVanillaUiConfigJson.HostForeignCharacterTabKey);
+        Assert.Equal(HostKey, nameof(UixVanillaUiConfig.HostForeignCharacterTab));
+        IReadOnlyList<string> group = UixVanillaUiConfigJson.ModWorkaroundKeys;
+        Assert.Equal(1, group.Count(k => k == HostKey));
+        Assert.Equal(BowlKey, group[group.Count - 1]);
+        Assert.Equal(HostKey, group[group.Count - 2]);
+        Assert.Equal(NativeKey, group[group.Count - 3]);
+        Assert.DoesNotContain(HostKey, UixVanillaUiConfigJson.Keys);
+        Assert.DoesNotContain(HostKey, UixVanillaUiConfigJson.RestyleKeys);
+        Assert.DoesNotContain(HostKey, UixVanillaUiConfigJson.HudKeys);
+        Assert.DoesNotContain(HostKey, UixVanillaUiConfigJson.ModApiKeys);
+        Assert.DoesNotContain(HostKey, UixVanillaUiConfigJson.MainMenuBackgroundKeys);
+        Assert.DoesNotContain(HostKey, UixVanillaUiConfigJson.CinematicKeys);
+        Assert.DoesNotContain(HostKey, UixVanillaUiConfigJson.VanillaFixKeys);
+    }
+
+    [Theory]
+    [InlineData("HostForeignCharacterTab")]
+    [InlineData("hostforeigncharactertab")]
+    [InlineData("HOSTFOREIGNCHARACTERTAB")]
+    public void Host_IsKnownKey_CaseInsensitive(string key)
+    {
+        Assert.True(UixVanillaUiConfigJson.IsKnownKey(key));
+    }
+
+    [Theory]
+    [InlineData("HostForeignCharacterTabs")]
+    [InlineData("HostCharacterTab")]
+    [InlineData(" HostForeignCharacterTab")]
+    public void Host_IsKnownKey_NearMiss_False(string key)
+    {
+        Assert.False(UixVanillaUiConfigJson.IsKnownKey(key));
+    }
+
+    [Fact]
+    public void Host_EqualityAndHash_IncludeTheSwitch()
+    {
+        var off = UixVanillaUiConfig.Default with { HostForeignCharacterTab = false };
+        var offAgain = new UixVanillaUiConfig { HostForeignCharacterTab = false };
+        Assert.NotEqual(UixVanillaUiConfig.Default, off);
+        Assert.NotEqual(UixVanillaUiConfig.Default.GetHashCode(), off.GetHashCode());
+        Assert.Equal(off, offAgain);
+        Assert.Equal(off.GetHashCode(), offAgain.GetHashCode());
+        Assert.Equal(UixVanillaUiConfig.Default, off with { HostForeignCharacterTab = true });
+        // Independent of the group's other switches and of the character window replacement itself.
+        Assert.NotEqual(off, UixVanillaUiConfig.Default with { SettingsNativeModTabs = false });
+        Assert.NotEqual(off, UixVanillaUiConfig.Default with { ReplaceCharacterDialog = false });
+    }
+
+    [Theory]
+    [InlineData("true", true)]
+    [InlineData("false", false)]
+    public void Host_Parse_Complete_NoFlags(string raw, bool expected)
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson(HostKey, raw));
+        Assert.Equal(expected, r.Config.HostForeignCharacterTab);
+        Assert.Equal(UixVanillaUiConfig.Default with { HostForeignCharacterTab = expected }, r.Config);
+        Assert.False(r.MissingModWorkaroundKeys);
+        AssertNoOtherFlag(r);
+        Assert.False(r.MissingVanillaFixKeys);
+        Assert.Empty(r.Warnings);
+        Assert.Empty(r.Errors);
+    }
+
+    [Fact]
+    public void Host_Parse_Missing_SetsOnlyMissingModWorkaroundKeys_DefaultsOn()
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson(HostKey, null));
+        Assert.True(r.Config.HostForeignCharacterTab);
+        Assert.Equal(UixVanillaUiConfig.Default, r.Config);
+        Assert.True(r.MissingModWorkaroundKeys);
+        AssertNoOtherFlag(r);
+        Assert.False(r.MissingVanillaFixKeys);
+        Assert.Empty(r.Warnings);
+        Assert.Empty(r.Errors);
+    }
+
+    [Fact]
+    public void Host_Parse_MissingWhileNativeOff_KeepsIt_DefaultsHostOn()
+    {
+        string json = KeyLineOf(HostKey).Replace(CompleteJson(NativeKey, "false"), "");
+        Assert.DoesNotContain(HostKey, json);
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
+        Assert.False(r.Config.SettingsNativeModTabs);
+        Assert.True(r.Config.HostForeignCharacterTab);
+        Assert.True(r.MissingModWorkaroundKeys);
+    }
+
+    [Fact]
+    public void Host_Parse_OnlyTheKey_CaseInsensitive_ReadsIt()
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse("""{ "hostforeigncharactertab": false }""");
+        Assert.Equal(new UixVanillaUiConfig { HostForeignCharacterTab = false }, r.Config);
+        Assert.True(r.MissingModWorkaroundKeys); // the group's other keys are missing
+        Assert.True(r.NeedsRewrite);
+        Assert.Empty(r.Warnings);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("null")]
+    [InlineData("\"nope\"")]
+    [InlineData("[]")]
+    public void Host_Parse_InvalidValue_ErrorAndDefaultsOn(string raw)
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson(HostKey, raw));
+        Assert.True(r.Config.HostForeignCharacterTab);
+        Assert.Equal(UixVanillaUiConfig.Default, r.Config);
+        Assert.False(r.MissingModWorkaroundKeys); // present but invalid is not missing
+        Assert.Contains(HostKey, Assert.Single(r.Errors));
+        Assert.Empty(r.Warnings);
+    }
+
+    [Fact]
+    public void Host_Serialize_RightAfterNativeModTabs_BeforeCinematicKeys()
+    {
+        string text = UixVanillaUiConfigJson.Serialize(new UixVanillaUiConfig { HostForeignCharacterTab = false });
+        Assert.Contains($"\"{HostKey}\": false", text);
+        string[] lines = text.Split('\n').Select(l => l.Trim()).ToArray();
+        int nativeLine = Array.FindIndex(lines, l => l.StartsWith($"\"{NativeKey}\"", StringComparison.Ordinal));
+        Assert.True(nativeLine >= 0, text);
+        Assert.Equal(1, lines.Count(l => l.StartsWith($"\"{HostKey}\"", StringComparison.Ordinal)));
+        Assert.StartsWith($"\"{HostKey}\": false", lines[nativeLine + 1]);
+        Assert.StartsWith($"\"{BowlKey}\": true", lines[nativeLine + 2]);
+        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CinematicKeys[0]}\"", lines[nativeLine + 3]);
+    }
+
+    public static IEnumerable<object[]> HostRoundTripConfigs() => new[]
+    {
+        new object[] { new UixVanillaUiConfig { HostForeignCharacterTab = false } },
+        new object[] { new UixVanillaUiConfig { HostForeignCharacterTab = false, SettingsNativeModTabs = false } },
+        new object[] { new UixVanillaUiConfig { HostForeignCharacterTab = true, ReplaceCharacterDialog = false } },
+        new object[] { new UixVanillaUiConfig { HostForeignCharacterTab = false, ReplaceCharacterDialog = false } },
+    };
+
+    [Theory]
+    [MemberData(nameof(HostRoundTripConfigs))]
+    public void Host_Serialize_RoundTrips(UixVanillaUiConfig config)
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(UixVanillaUiConfigJson.Serialize(config));
+        Assert.Equal(config, r.Config);
+        Assert.Equal(config.HostForeignCharacterTab, r.Config.HostForeignCharacterTab);
+        Assert.False(r.MissingModWorkaroundKeys);
+        AssertNoOtherFlag(r);
+        Assert.Empty(r.Warnings);
+        Assert.Empty(r.Errors);
+    }
+
+    [Fact]
+    public void Host_Rewrite_FileMissingKey_AddsItAndClearsFlag()
+    {
+        UixVanillaUiConfigResult partial = UixVanillaUiConfigJson.Parse(CompleteJson(HostKey, null));
+        Assert.True(partial.MissingModWorkaroundKeys);
+        string rewritten = UixVanillaUiConfigJson.Serialize(partial.Config);
+        Assert.Contains($"\"{HostKey}\": true", rewritten);
+        UixVanillaUiConfigResult again = UixVanillaUiConfigJson.Parse(rewritten);
+        Assert.Equal(partial.Config, again.Config);
+        Assert.False(again.MissingModWorkaroundKeys);
+    }
+
+    // ---------- ReplaceMixingBowlDialog (A Culinary Artillery mixing bowl conversion, same group, last) ----------
+
+    [Fact]
+    public void Bowl_Default_True()
+    {
+        Assert.True(UixVanillaUiConfig.Default.ReplaceMixingBowlDialog);
+        Assert.True(new UixVanillaUiConfig().ReplaceMixingBowlDialog);
+    }
+
+    [Fact]
+    public void Bowl_Key_NameAndGroup_LastAfterHostCharacterTab()
+    {
+        Assert.Equal(BowlKey, UixVanillaUiConfigJson.ReplaceMixingBowlDialogKey);
+        Assert.Equal(BowlKey, nameof(UixVanillaUiConfig.ReplaceMixingBowlDialog));
+        IReadOnlyList<string> group = UixVanillaUiConfigJson.ModWorkaroundKeys;
+        Assert.Equal(1, group.Count(k => k == BowlKey));
+        Assert.Equal(BowlKey, group[^1]);
+        Assert.Equal(HostKey, group[^2]);
+        Assert.DoesNotContain(BowlKey, UixVanillaUiConfigJson.Keys);
+        Assert.DoesNotContain(BowlKey, UixVanillaUiConfigJson.RestyleKeys);
+        Assert.DoesNotContain(BowlKey, UixVanillaUiConfigJson.HudKeys);
+        Assert.DoesNotContain(BowlKey, UixVanillaUiConfigJson.ModApiKeys);
+        Assert.DoesNotContain(BowlKey, UixVanillaUiConfigJson.MainMenuBackgroundKeys);
+        Assert.DoesNotContain(BowlKey, UixVanillaUiConfigJson.CinematicKeys);
+        Assert.DoesNotContain(BowlKey, UixVanillaUiConfigJson.VanillaFixKeys);
+    }
+
+    [Theory]
+    [InlineData("ReplaceMixingBowlDialog")]
+    [InlineData("replacemixingbowldialog")]
+    [InlineData("REPLACEMIXINGBOWLDIALOG")]
+    public void Bowl_IsKnownKey_CaseInsensitive(string key)
+    {
+        Assert.True(UixVanillaUiConfigJson.IsKnownKey(key));
+    }
+
+    [Theory]
+    [InlineData("ReplaceMixingBowlDialogs")]
+    [InlineData("ReplaceMixingBowl")]
+    [InlineData(" ReplaceMixingBowlDialog")]
+    public void Bowl_IsKnownKey_NearMiss_False(string key)
+    {
+        Assert.False(UixVanillaUiConfigJson.IsKnownKey(key));
+    }
+
+    [Fact]
+    public void Bowl_EqualityAndHash_IncludeTheSwitch()
+    {
+        var off = UixVanillaUiConfig.Default with { ReplaceMixingBowlDialog = false };
+        var offAgain = new UixVanillaUiConfig { ReplaceMixingBowlDialog = false };
+        Assert.NotEqual(UixVanillaUiConfig.Default, off);
+        Assert.NotEqual(UixVanillaUiConfig.Default.GetHashCode(), off.GetHashCode());
+        Assert.Equal(off, offAgain);
+        Assert.Equal(off.GetHashCode(), offAgain.GetHashCode());
+        Assert.Equal(UixVanillaUiConfig.Default, off with { ReplaceMixingBowlDialog = true });
+        Assert.NotEqual(off, UixVanillaUiConfig.Default with { HostForeignCharacterTab = false });
+    }
+
+    [Theory]
+    [InlineData("true", true)]
+    [InlineData("false", false)]
+    public void Bowl_Parse_Complete_NoFlags(string raw, bool expected)
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson(BowlKey, raw));
+        Assert.Equal(expected, r.Config.ReplaceMixingBowlDialog);
+        Assert.Equal(UixVanillaUiConfig.Default with { ReplaceMixingBowlDialog = expected }, r.Config);
+        Assert.False(r.MissingModWorkaroundKeys);
+        AssertNoOtherFlag(r);
+        Assert.False(r.MissingVanillaFixKeys);
+        Assert.Empty(r.Warnings);
+        Assert.Empty(r.Errors);
+    }
+
+    [Fact]
+    public void Bowl_Parse_Missing_SetsOnlyMissingModWorkaroundKeys_DefaultsOn()
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson(BowlKey, null));
+        Assert.True(r.Config.ReplaceMixingBowlDialog);
+        Assert.Equal(UixVanillaUiConfig.Default, r.Config);
+        Assert.True(r.MissingModWorkaroundKeys);
+        AssertNoOtherFlag(r);
+        Assert.False(r.MissingVanillaFixKeys);
+        Assert.Empty(r.Warnings);
+        Assert.Empty(r.Errors);
+    }
+
+    [Fact]
+    public void Bowl_Parse_MissingWhileHostOff_KeepsIt_DefaultsBowlOn()
+    {
+        string json = KeyLineOf(BowlKey).Replace(CompleteJson(HostKey, "false"), "");
+        Assert.DoesNotContain(BowlKey, json);
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
+        Assert.False(r.Config.HostForeignCharacterTab);
+        Assert.True(r.Config.ReplaceMixingBowlDialog);
+        Assert.True(r.MissingModWorkaroundKeys);
+    }
+
+    [Fact]
+    public void Bowl_Parse_OnlyTheKey_CaseInsensitive_ReadsIt()
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse("""{ "replacemixingbowldialog": false }""");
+        Assert.Equal(new UixVanillaUiConfig { ReplaceMixingBowlDialog = false }, r.Config);
+        Assert.True(r.MissingModWorkaroundKeys); // the group's other keys are missing
+        Assert.True(r.NeedsRewrite);
+        Assert.Empty(r.Warnings);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("null")]
+    [InlineData("\"nope\"")]
+    [InlineData("[]")]
+    public void Bowl_Parse_InvalidValue_ErrorAndDefaultsOn(string raw)
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson(BowlKey, raw));
+        Assert.True(r.Config.ReplaceMixingBowlDialog);
+        Assert.Equal(UixVanillaUiConfig.Default, r.Config);
+        Assert.False(r.MissingModWorkaroundKeys); // present but invalid is not missing
+        Assert.Contains(BowlKey, Assert.Single(r.Errors));
+        Assert.Empty(r.Warnings);
+    }
+
+    [Fact]
+    public void Bowl_Serialize_RightAfterHostCharacterTab_BeforeCinematicKeys()
+    {
+        string text = UixVanillaUiConfigJson.Serialize(new UixVanillaUiConfig { ReplaceMixingBowlDialog = false });
+        Assert.Contains($"\"{BowlKey}\": false", text);
+        string[] lines = text.Split('\n').Select(l => l.Trim()).ToArray();
+        int hostLine = Array.FindIndex(lines, l => l.StartsWith($"\"{HostKey}\"", StringComparison.Ordinal));
+        Assert.True(hostLine >= 0, text);
+        Assert.Equal(1, lines.Count(l => l.StartsWith($"\"{BowlKey}\"", StringComparison.Ordinal)));
+        Assert.StartsWith($"\"{BowlKey}\": false", lines[hostLine + 1]);
+        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CinematicKeys[0]}\"", lines[hostLine + 2]);
+    }
+
+    public static IEnumerable<object[]> BowlRoundTripConfigs() => new[]
+    {
+        new object[] { new UixVanillaUiConfig { ReplaceMixingBowlDialog = false } },
+        new object[] { new UixVanillaUiConfig { ReplaceMixingBowlDialog = false, HostForeignCharacterTab = false } },
+        new object[] { new UixVanillaUiConfig { ReplaceMixingBowlDialog = true, ReplaceMachineDialogs = false } },
+        new object[] { new UixVanillaUiConfig { ReplaceMixingBowlDialog = false, ReplaceMachineDialogs = false } },
+    };
+
+    [Theory]
+    [MemberData(nameof(BowlRoundTripConfigs))]
+    public void Bowl_Serialize_RoundTrips(UixVanillaUiConfig config)
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(UixVanillaUiConfigJson.Serialize(config));
+        Assert.Equal(config, r.Config);
+        Assert.Equal(config.ReplaceMixingBowlDialog, r.Config.ReplaceMixingBowlDialog);
+        Assert.False(r.MissingModWorkaroundKeys);
+        AssertNoOtherFlag(r);
+        Assert.Empty(r.Warnings);
+        Assert.Empty(r.Errors);
+    }
+
+    [Fact]
+    public void Bowl_Rewrite_FileMissingKey_AddsItAndClearsFlag()
+    {
+        UixVanillaUiConfigResult partial = UixVanillaUiConfigJson.Parse(CompleteJson(BowlKey, null));
+        Assert.True(partial.MissingModWorkaroundKeys);
+        string rewritten = UixVanillaUiConfigJson.Serialize(partial.Config);
+        Assert.Contains($"\"{BowlKey}\": true", rewritten);
         UixVanillaUiConfigResult again = UixVanillaUiConfigJson.Parse(rewritten);
         Assert.Equal(partial.Config, again.Config);
         Assert.False(again.MissingModWorkaroundKeys);

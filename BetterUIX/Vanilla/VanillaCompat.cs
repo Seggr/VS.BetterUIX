@@ -19,7 +19,8 @@ internal readonly record struct CompatTarget(MethodBase Method, UixTargetRole Ro
 /// enabled incompatible mods (Auto: yield without patching); returns whether to patch at all;</item>
 /// <item><see cref="AddTargets"/> (the patch's Apply): the methods whose foreign patches decide;</item>
 /// <item><see cref="Yields"/> (cached) / <see cref="YieldsOnOpen"/> (re-evaluated for dialog features on each open / compose; render-path
-/// features stay cached): asked by the patches; the decision comes from <see cref="UixCompatClassifier.Decide"/> over
+/// features stay cached; <see cref="Refresh"/> re-evaluates one on a patch's own throttle): asked by the patches; the decision comes
+/// from <see cref="UixCompatClassifier.Decide"/> over
 /// <see cref="Harmony.GetPatchInfo"/> of the targets, excluding <see cref="VanillaUiHost.HarmonyId"/>;</item>
 /// <item><see cref="EvaluateAll"/> at world join (every mod has started and patched): re-evaluates everything and logs the report.</item>
 /// </list>
@@ -69,6 +70,9 @@ internal sealed class VanillaCompat
 
         /// <summary>The last runtime decision (null: not evaluated yet).</summary>
         public volatile UixCompatDecision? Decision;
+
+        /// <summary>Every foreign patch behind the last decision when it yielded to patches (empty otherwise); written before Decision.</summary>
+        public volatile IReadOnlyList<UixForeignPatch> Conflicts = Array.Empty<UixForeignPatch>();
     }
 
     /// <summary>Patch helper: a prefix that runs after every other prefix (<c>Priority.Last</c>), so it sees their <c>__runOriginal</c>.</summary>
@@ -206,6 +210,31 @@ internal sealed class VanillaCompat
         return Evaluate(feature).KeepsVanilla;
     }
 
+    /// <summary>
+    /// Like <see cref="Yields"/>, but re-evaluated now whatever the feature's kind: for a render-path feature that re-checks itself on
+    /// its own throttle (other mods may patch after world join). Unknown ids never yield.
+    /// </summary>
+    public bool Refresh(string id)
+    {
+        if (!features.TryGetValue(id, out Feature? feature))
+        {
+            return false;
+        }
+        if (feature.Fixed is { } fixedDecision)
+        {
+            return fixedDecision.KeepsVanilla;
+        }
+        return Evaluate(feature).KeepsVanilla;
+    }
+
+    /// <summary>
+    /// The foreign patches behind <paramref name="id"/>'s last decision when it yielded to patches (every conflicting one, not only the
+    /// owner the decision names; see <see cref="UixCompatClassifier.ConflictingPatches"/>); empty when applied, disabled, yielded to an
+    /// incompatible mod, not evaluated yet or unknown.
+    /// </summary>
+    public IReadOnlyList<UixForeignPatch> Conflicts(string id)
+        => features.TryGetValue(id, out Feature? feature) && feature.Fixed is null ? feature.Conflicts : Array.Empty<UixForeignPatch>();
+
     /// <summary>Re-evaluates every feature (world join: all mods have started and patched).</summary>
     public void EvaluateAll()
     {
@@ -249,9 +278,16 @@ internal sealed class VanillaCompat
     private UixCompatDecision Evaluate(Feature feature)
     {
         UixCompatDecision decision;
+        IReadOnlyList<UixForeignPatch> conflicts = Array.Empty<UixForeignPatch>();
         try
         {
-            decision = UixCompatClassifier.Decide(feature.Mode, ForeignPatches(feature), config.CompatIgnoreOwners, null, Honoured(feature));
+            List<UixForeignPatch> foreign = ForeignPatches(feature);
+            List<UixHonouredHook>? honoured = Honoured(feature);
+            decision = UixCompatClassifier.Decide(feature.Mode, foreign, config.CompatIgnoreOwners, null, honoured);
+            if (decision.Outcome == UixCompatOutcome.Yielded)
+            {
+                conflicts = UixCompatClassifier.ConflictingPatches(foreign, config.CompatIgnoreOwners, honoured);
+            }
         }
         catch (Exception ex)
         {
@@ -260,6 +296,7 @@ internal sealed class VanillaCompat
             decision = UixCompatDecision.Applied;
         }
         UixCompatDecision? previous = feature.Decision;
+        feature.Conflicts = conflicts;
         feature.Decision = decision;
         if (previous is null ? decision.KeepsVanilla : !Equals(previous, decision))
         {

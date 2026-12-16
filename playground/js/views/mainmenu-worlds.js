@@ -16,6 +16,8 @@ import { applyOrnateCapShift, loadOrnatePalettes, ornateBtn, ornateShadowVars } 
 import * as I from '../interfaces.js';
 import * as W from '../mainmenu-worlds-consts.js';
 import { safeScale } from '../pixel.js';
+import { themeToCssVars } from '../theme.js';
+import { BUTTON_METRICS, rowGrow } from '../controls-consts.js';
 
 // Own stylesheet (kept out of the shared controls.css / index.html while in showcase phase).
 const CSS_HREF = new URL('../../css/mainmenu-worlds.css', import.meta.url).href;
@@ -164,6 +166,28 @@ const glyph = (name, size = 16) => `<svg class="uix-icon" width="${size}" height
 /** An icon from the shared set or a local glyph. */
 const ico = (name, size = 16) => (GLYPHS[name] ? glyph(name, size) : icon(name, { size }));
 /** A button with any icon (shared set or local glyph); label '' = icon button (its label goes to the tooltip). */
+const measureCtx = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
+
+/**
+ * Width (unscaled px) of text at the theme's font role ('body' / 'heading' / 'button', the weight the theme draws) and size: what the
+ * mod measures (its Cairo measure goes through the UI font weight). 0 before the first render or without a canvas.
+ */
+function textWidth(text, role, size) {
+  if (!measureCtx || !lastTheme || !text) return 0;
+  const v = themeToCssVars(lastTheme);
+  measureCtx.font = `${v[`--uix-weight-${role}`]} ${size}px ${v[`--uix-font-${role}`]}`;
+  return measureCtx.measureText(text).width;
+}
+
+/** UixButton.MeasureWidth (Md): label at the button role + icon and its gap (space-2) + the padding on both sides, rounded up. */
+function buttonWidth(label, hasIcon) {
+  if (!lastTheme) return 0;
+  const base = lastTheme.spacing.base;
+  const fs = lastTheme.typography.sizes.base;
+  const iconPart = hasIcon ? 16 + 2 * base : 0; // Md icon 16 (UixIconScale.Snap(fs * iconFontRatio))
+  return Math.ceil(textWidth(label, 'button', fs) + iconPart + 2 * BUTTON_METRICS.mdPaddingStep * base);
+}
+
 const ibtn = (label, iconName, { variant = 'primary', size = 'md', disabled = false, cls = '', attrs = '', tip = '' } = {}) => {
   const html = btn(label, { variant, size, disabled, cls, attrs: `data-uix-style="button.${variant}"${tip ? ` data-tooltip="${esc(tip)}"` : ''}${!label && tip ? ` aria-label="${esc(tip)}"` : ''} ${attrs}`, iconName: GLYPHS[iconName] ? undefined : iconName });
   if (!GLYPHS[iconName]) return html;
@@ -430,22 +454,26 @@ function footerInner(st, footer) {
     const label = { play: 'Play', readonly: 'Play', upgrade: 'Upgrade...', repair: 'Repair...' }[a] ?? 'Play';
     left = [[B.openFolderWidth, T.openFolder, 'folder', 'open-folder']];
     right = [
-      [B.createWidth, ibtn(T.newWorld, 'plus', { variant: 'secondary', attrs: 'data-wd-act="new-world"' })],
-      [B.primaryWidth, ibtn(label, 'play', { disabled: !w || a === 'none', attrs: 'data-wd-act="primary"' })],
+      [B.createWidth, ibtn(T.newWorld, 'plus', { variant: 'secondary', attrs: 'data-wd-act="new-world"' }), T.newWorld],
+      [B.primaryWidth, ibtn(label, 'play', { disabled: !w || a === 'none', attrs: 'data-wd-act="primary"' }), label],
     ];
   } else if (kind === 'saved') {
     left = [[B.publicServersWidth, 'Public servers', 'globe', 'browse'], [B.directConnectWidth, 'Direct connect', 'plug', 'direct'],
       [W.WORLDS_WINDOW.iconButtonSize, '', 'external-link', 'guide', 'Guide: Host your own server (vintagestory.at/multiplayer)']];
     right = [
-      [B.addServerWidth, ibtn('Add server', 'plus', { variant: 'secondary', attrs: 'data-wd-act="add"' })],
-      [B.primaryWidth, ibtn('Join server', 'play', { disabled: !selectedServer(st), attrs: 'data-wd-act="primary"' })],
+      [B.addServerWidth, ibtn('Add server', 'plus', { variant: 'secondary', attrs: 'data-wd-act="add"' }), 'Add server'],
+      [B.primaryWidth, ibtn('Join server', 'play', { disabled: !selectedServer(st), attrs: 'data-wd-act="primary"' }), 'Join server'],
     ];
   } else {
     const e = selectedPublic(st);
     left = [[B.saveServerWidth, 'Add to my servers', 'star', 'favorite', 'Add to Favorites (vanilla): saves name, address and the typed password', !e]];
-    right = [[B.primaryWidth, ibtn('Join server', 'play', { disabled: !e, attrs: 'data-wd-act="primary"' })]];
+    right = [[B.primaryWidth, ibtn('Join server', 'play', { disabled: !e, attrs: 'data-wd-act="primary"' }), 'Join server']];
   }
-  const g = W.worldsFooterLayout(footer, left.map((b) => b[0]), right.map((b) => b[0]));
+  // C# AddFooter: every design width is a minimum, grown to the label measured at the drawn font (UixRowFit.Grow); the footer squeezes
+  // the right group only when it cannot hold it with the utilities collapsed.
+  const leftWidths = left.map(([pref, label, iconName]) => (label ? rowGrow(pref, buttonWidth(label, !!iconName)) : pref));
+  const rightRequired = right.map(([, , label]) => buttonWidth(label, true));
+  const g = W.worldsFooterLayout(footer, leftWidths, rowGrow(right.map((b) => b[0]), rightRequired), rightRequired);
   const leftHtml = left.map(([, label, iconName, act, tip, disabled], i) => {
     const iconOnly = g.compact || !label;
     return `<div class="uix-wd-slot" style="${px(g.left[i])}">${ibtn(iconOnly ? '' : label, iconName, { variant: label ? 'outline' : 'ghost', disabled, tip: iconOnly ? tip || label : tip, attrs: `data-wd-act="${act}"` })}</div>`;
@@ -524,10 +552,19 @@ function titleBarHtml(w) {
 /** Singleplayer | Multiplayer: underline tabs on a hairline (mainmenu.worldtab / .active, inside the window: no strip panel). */
 function tabsHtml(st, r, colors) {
   const M = I.MAIN_MENU;
-  const tabs = [['sp', 'Singleplayer', 'user', allWorlds(st).length], ['mp', 'Multiplayer', 'globe', allServers(st).length]].map(([mode, label, iconName, count], i) => {
+  const items = [['sp', 'Singleplayer', 'user', allWorlds(st).length], ['mp', 'Multiplayer', 'globe', allServers(st).length]];
+  // C# WorldsShellElement: each tab is its content measured at the drawn font (at least worldTabWidth), squeezed only when the
+  // strip cannot hold them (UixWorldsWindowLayout.Tabs), so a heavier font weight widens the tab instead of cutting its label.
+  const ty = lastTheme?.typography;
+  const side = 3 * (lastTheme?.spacing.base ?? 4);
+  const contents = items.map(([, label, , count]) => (ty
+    ? W.worldsTabContentWidth(side, textWidth(label, 'button', ty.sizes.base), textWidth(String(count), 'button', ty.sizes.xs))
+    : 0));
+  const rects = W.worldsTabsLayout({ x: 0, y: 0, w: r.w, h: r.h }, contents);
+  const tabs = items.map(([mode, label, iconName, count], i) => {
     const on = st.mode === mode;
     return `<button type="button" class="uix-mainmenu-tab" role="tab" aria-selected="${on}" data-uix-style="${on ? 'mainmenu.worldtab.active' : 'mainmenu.worldtab'}" data-wd-mode="${mode}" `
-      + `style="left:${i * (M.worldTabWidth + M.worldTabSpacing)}px;top:0;width:${M.worldTabWidth}px;height:${r.h}px;font-size:${M.worldTabFontSize}px">${ico(iconName, W.WORLDS_WINDOW.tabGlyphSize)}${label}<span class="uix-tab__count" data-uix-style="worlds.tab.count">${count}</span></button>`;
+      + `style="left:${rects[i].x}px;top:0;width:${rects[i].w}px;height:${r.h}px;font-size:${M.worldTabFontSize}px">${ico(iconName, W.WORLDS_WINDOW.tabGlyphSize)}${label}<span class="uix-tab__count" data-uix-style="worlds.tab.count">${count}</span></button>`;
   }).join('');
   return `<div class="uix-wd-tabs" role="tablist" style="${px(r)};--mm-tab-text:${colors.tabText};--mm-tab-hover:${colors.tabHover};--mm-tab-active:${colors.tabActiveText};`
     + `--mm-tab-indicator:${colors.tabIndicator};--mm-ind:2px;--wd-hairline:${colors.stripBorder}">${tabs}</div>`;

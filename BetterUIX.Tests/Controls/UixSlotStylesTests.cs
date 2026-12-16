@@ -764,3 +764,152 @@ public sealed class UixSlotTintedRegistryTests : IDisposable
         Assert.Equal(UixSlotStyles.Tinted(theme), UixStyleRegistry.Resolve("slot.tinted", theme));
     }
 }
+
+/// <summary>
+/// The slot frame style classes <see cref="UixSlotStyles.ClassName"/> (<c>slot</c>) and <see cref="UixSlotStyles.SelectedClass"/>
+/// (<c>slot.selected</c>): defaults equal <see cref="UixSlotStyles.Resolve"/>, <see cref="UixSlotStyles.ClassStateFor"/> mapping, and
+/// <see cref="UixSlotStyles.ResolveRegistered"/> following an override and returning to the default after a reset. Mutates the global
+/// style registry, hence the collection.
+/// </summary>
+[Collection(GlobalStateCollection.Name)]
+public sealed class UixSlotFrameRegistryTests : IDisposable
+{
+    public UixSlotFrameRegistryTests() => UixStyleRegistry.ResetToBuiltIns();
+
+    public void Dispose() => UixStyleRegistry.ResetToBuiltIns();
+
+    public static IEnumerable<object[]> PresetIds() => UixThemePresets.Ids.Select(id => new object[] { id });
+
+    public static IEnumerable<object[]> AllStates() => Enum.GetValues<UixSlotState>().Select(s => new object[] { s });
+
+    private static UixVisual Marker(float alpha) =>
+        new UixVisual { BorderColor = UixColor.White.WithAlpha(alpha), BorderWidth = 3f }.WithFill(UixColor.White.WithAlpha(alpha));
+
+    private static UixStateStyles Custom() => new(Marker(0.11f), Marker(0.22f), Marker(0.33f), Marker(0.44f));
+
+    [Fact]
+    public void ClassNames()
+    {
+        Assert.Equal("slot", UixSlotStyles.ClassName);
+        Assert.Equal("slot.selected", UixSlotStyles.SelectedClass);
+    }
+
+    [Theory]
+    [InlineData("slot")]
+    [InlineData("slot.selected")]
+    [InlineData("SLOT")]
+    [InlineData("Slot.Selected")]
+    public void BothClasses_RegisteredAsBuiltIns_CaseInsensitive(string name)
+    {
+        Assert.True(UixStyleRegistry.TryGet(name, out _));
+    }
+
+    [Theory]
+    [MemberData(nameof(PresetIds))]
+    public void SlotDefault_EqualsResolve_ForEveryPreset(string presetId)
+    {
+        UixTheme theme = UixThemePresets.Get(presetId).Theme;
+        UixStateStyles slot = UixSlotStyles.Slot(theme);
+        Assert.Equal(UixSlotStyles.Resolve(theme, UixSlotState.Normal), slot.Normal);
+        Assert.Equal(UixSlotStyles.Resolve(theme, UixSlotState.Hover), slot.Hover);
+        Assert.Equal(UixSlotStyles.Resolve(theme, UixSlotState.Highlighted), slot.Active);
+        Assert.Equal(UixSlotStyles.Resolve(theme, UixSlotState.Normal), slot.Disabled); // slot grids have no disabled state
+        Assert.Equal(slot, UixStyleRegistry.Resolve(UixSlotStyles.ClassName, theme));
+    }
+
+    [Theory]
+    [MemberData(nameof(PresetIds))]
+    public void SlotSelectedDefault_IsSelectedInEveryState(string presetId)
+    {
+        UixTheme theme = UixThemePresets.Get(presetId).Theme;
+        UixVisual selected = UixSlotStyles.Resolve(theme, UixSlotState.Selected);
+        Assert.Equal(UixStateStyles.Uniform(selected), UixSlotStyles.SlotSelected(theme));
+        Assert.Equal(UixSlotStyles.SlotSelected(theme), UixStyleRegistry.Resolve(UixSlotStyles.SelectedClass, theme));
+    }
+
+    [Theory]
+    [MemberData(nameof(AllStates))]
+    public void ResolveRegistered_Defaults_EqualResolve(UixSlotState state)
+    {
+        foreach (string id in UixThemePresets.Ids)
+        {
+            UixTheme theme = UixThemePresets.Get(id).Theme;
+            Assert.Equal(UixSlotStyles.Resolve(theme, state), UixSlotStyles.ResolveRegistered(theme, state));
+        }
+    }
+
+    [Theory]
+    [InlineData(UixSlotState.Normal, UixInteractionState.Normal)]
+    [InlineData(UixSlotState.Hover, UixInteractionState.Hover)]
+    [InlineData(UixSlotState.Highlighted, UixInteractionState.Active)]
+    [InlineData(UixSlotState.Selected, UixInteractionState.Normal)]
+    public void ClassStateFor_Mapping(UixSlotState state, UixInteractionState expected)
+    {
+        Assert.Equal(expected, UixSlotStyles.ClassStateFor(state));
+    }
+
+    [Fact]
+    public void ClassStateFor_UnknownState_Normal()
+    {
+        Assert.Equal(UixInteractionState.Normal, UixSlotStyles.ClassStateFor((UixSlotState)99));
+    }
+
+    [Fact]
+    public void ResolveRegistered_SlotOverride_IsPickedUp_SelectedUnaffected()
+    {
+        UixTheme theme = UixDefaultTheme.Dark;
+        UixStateStyles custom = Custom();
+        int before = UixStyleRegistry.Generation;
+        UixStyleRegistry.Register(UixSlotStyles.ClassName, _ => custom);
+        Assert.NotEqual(before, UixStyleRegistry.Generation); // what UixSlotGridRenderer watches to refresh
+
+        Assert.Equal(custom.Normal, UixSlotStyles.ResolveRegistered(theme, UixSlotState.Normal));
+        Assert.Equal(custom.Hover, UixSlotStyles.ResolveRegistered(theme, UixSlotState.Hover));
+        Assert.Equal(custom.Active, UixSlotStyles.ResolveRegistered(theme, UixSlotState.Highlighted));
+        // Selected reads slot.selected, which still has its default.
+        Assert.Equal(UixSlotStyles.Resolve(theme, UixSlotState.Selected), UixSlotStyles.ResolveRegistered(theme, UixSlotState.Selected));
+    }
+
+    [Fact]
+    public void ResolveRegistered_SelectedOverride_UsesItsNormalState_SlotUnaffected()
+    {
+        UixTheme theme = UixDefaultTheme.Dark;
+        UixStateStyles custom = Custom();
+        UixStyleRegistry.Register(UixSlotStyles.SelectedClass, _ => custom);
+
+        Assert.Equal(custom.Normal, UixSlotStyles.ResolveRegistered(theme, UixSlotState.Selected));
+        foreach (UixSlotState s in new[] { UixSlotState.Normal, UixSlotState.Hover, UixSlotState.Highlighted })
+        {
+            Assert.Equal(UixSlotStyles.Resolve(theme, s), UixSlotStyles.ResolveRegistered(theme, s));
+        }
+    }
+
+    [Fact]
+    public void ResolveRegistered_AfterResetToBuiltIns_ReturnsToDefault()
+    {
+        UixTheme theme = UixDefaultTheme.Dark;
+        UixStyleRegistry.Register(UixSlotStyles.ClassName, _ => Custom());
+        UixStyleRegistry.Register(UixSlotStyles.SelectedClass, _ => Custom());
+        Assert.Equal(Custom().Normal, UixSlotStyles.ResolveRegistered(theme, UixSlotState.Normal));
+
+        int before = UixStyleRegistry.Generation;
+        UixStyleRegistry.ResetToBuiltIns();
+        Assert.NotEqual(before, UixStyleRegistry.Generation);
+
+        foreach (UixSlotState s in Enum.GetValues<UixSlotState>())
+        {
+            Assert.Equal(UixSlotStyles.Resolve(theme, s), UixSlotStyles.ResolveRegistered(theme, s));
+        }
+        Assert.True(UixStyleRegistry.TryGet(UixSlotStyles.ClassName, out _));
+        Assert.True(UixStyleRegistry.TryGet(UixSlotStyles.SelectedClass, out _));
+    }
+
+    [Fact]
+    public void NullTheme_Throws()
+    {
+        Assert.Throws<ArgumentNullException>(() => UixSlotStyles.Slot(null!));
+        Assert.Throws<ArgumentNullException>(() => UixSlotStyles.SlotSelected(null!));
+        Assert.Throws<ArgumentNullException>(() => UixSlotStyles.ResolveRegistered(null!, UixSlotState.Normal));
+        Assert.Throws<ArgumentNullException>(() => UixSlotStyles.ResolveRegistered(null!, UixSlotState.Selected));
+    }
+}

@@ -133,6 +133,165 @@ public class UixCompatTests
         Assert.Equal(expected, UixCompatClassifier.Conflicts(P(UixCompatClassifier.OwnHarmonyId, kind, role)));
     }
 
+    // ---------- Skipped targets (a callee the replacement never calls, e.g. DrawSlotBackgrounds under RestyleSlotGrids) ----------
+
+    private const string SkippedCallee = "GuiElementItemSlotGridBase.DrawSlotBackgrounds";
+
+    [Fact]
+    public void TargetRole_ExistingNumericValues_AreUnchanged_SkippedAppended()
+    {
+        Assert.Equal(0, (int)UixTargetRole.Compose);
+        Assert.Equal(1, (int)UixTargetRole.Render);
+        Assert.Equal(2, (int)UixTargetRole.Other);
+        Assert.Equal(3, (int)UixTargetRole.Skipped);
+        Assert.Equal(4, Enum.GetValues<UixTargetRole>().Length);
+    }
+
+    [Theory]
+    [InlineData(UixPatchKind.Prefix)]
+    [InlineData(UixPatchKind.Postfix)]
+    [InlineData(UixPatchKind.Transpiler)]
+    [InlineData(UixPatchKind.Finalizer)]
+    public void Conflicts_SkippedTarget_EveryHarmonyKindConflicts(UixPatchKind kind)
+    {
+        Assert.True(UixCompatClassifier.Conflicts(P("x", kind, UixTargetRole.Skipped, SkippedCallee)));
+        UixCompatDecision d = UixCompatClassifier.Decide(UixCompatMode.Auto, new[] { P("other.mod", kind, UixTargetRole.Skipped, SkippedCallee) });
+        Assert.Equal(UixCompatOutcome.Yielded, d.Outcome);
+        Assert.Equal("other.mod", d.Owner);
+    }
+
+    [Theory]
+    [InlineData(UixPatchKind.Postfix, false)]
+    [InlineData(UixPatchKind.Finalizer, false)]
+    [InlineData(UixPatchKind.Prefix, true)]
+    [InlineData(UixPatchKind.Transpiler, true)]
+    public void Conflicts_RenderTarget_Unchanged_BySkippedRole(UixPatchKind kind, bool expected)
+    {
+        Assert.Equal(expected, UixCompatClassifier.Conflicts(P("x", kind, UixTargetRole.Render)));
+        UixCompatDecision d = UixCompatClassifier.Decide(UixCompatMode.Auto, new[] { P("other.mod", kind, UixTargetRole.Render) });
+        Assert.Equal(expected ? UixCompatOutcome.Yielded : UixCompatOutcome.Applied, d.Outcome);
+    }
+
+    [Fact]
+    public void Decide_PostfixOnSkippedTarget_Yields_ReasonSaysDoesNotCall()
+    {
+        UixCompatDecision d = UixCompatClassifier.Decide(UixCompatMode.Auto,
+            new[] { P("slotmod", UixPatchKind.Postfix, UixTargetRole.Skipped, SkippedCallee) });
+        Assert.Equal(UixCompatOutcome.Yielded, d.Outcome);
+        Assert.Equal("slotmod", d.Owner);
+        Assert.Contains("does not call", d.Reason);
+        Assert.Contains(SkippedCallee, d.Reason);
+        Assert.StartsWith("postfix on ", d.Reason);
+    }
+
+    [Fact]
+    public void Decide_SkippedTarget_ForceApplies_OffDisabled_IgnoredOwnerApplies()
+    {
+        UixForeignPatch[] patches = { P("slotmod", UixPatchKind.Finalizer, UixTargetRole.Skipped, SkippedCallee) };
+        Assert.Same(UixCompatDecision.Applied, UixCompatClassifier.Decide(UixCompatMode.Force, patches));
+        Assert.Same(UixCompatDecision.Disabled, UixCompatClassifier.Decide(UixCompatMode.Off, patches));
+        Assert.Same(UixCompatDecision.Applied, UixCompatClassifier.Decide(UixCompatMode.Auto, patches, new[] { "SLOTMOD" }));
+    }
+
+    // ---------- ConflictingPatches ----------
+
+    [Fact]
+    public void ConflictingPatches_NullInput_IsEmpty()
+    {
+        Assert.Empty(UixCompatClassifier.ConflictingPatches(null));
+        Assert.Empty(UixCompatClassifier.ConflictingPatches(null, new[] { "x" }, new[] { new UixHonouredHook("x", UixPatchKind.Prefix, "T.M") }));
+        Assert.Empty(UixCompatClassifier.ConflictingPatches(Array.Empty<UixForeignPatch>()));
+    }
+
+    [Fact]
+    public void ConflictingPatches_AllConflictsAcrossOwners_InInputOrder()
+    {
+        UixForeignPatch[] patches =
+        {
+            P("a.mod", UixPatchKind.Prefix, UixTargetRole.Render, "R.Render"),
+            P("b.mod", UixPatchKind.Postfix, UixTargetRole.Skipped, SkippedCallee),
+            P("a.mod", UixPatchKind.Transpiler, UixTargetRole.Other, "O.M"),
+            P("c.mod", UixPatchKind.Finalizer, UixTargetRole.Skipped, SkippedCallee),
+        };
+        IReadOnlyList<UixForeignPatch> conflicts = UixCompatClassifier.ConflictingPatches(patches);
+        Assert.Equal(patches, conflicts);
+    }
+
+    [Fact]
+    public void ConflictingPatches_DropsOwnBlankIgnoredHonouredAndCoexisting()
+    {
+        UixHonouredHook honoured = new("bridged.mod", UixPatchKind.Prefix, "R.Render");
+        UixForeignPatch[] patches =
+        {
+            P(UixCompatClassifier.OwnHarmonyId, UixPatchKind.Prefix, UixTargetRole.Skipped),
+            P(" BetterUIX.Vanilla ", UixPatchKind.Transpiler),
+            P("", UixPatchKind.Prefix),
+            P("   ", UixPatchKind.Prefix),
+            P(null!, UixPatchKind.Prefix),
+            P("Ignored.Mod", UixPatchKind.Prefix),
+            P("bridged.mod", UixPatchKind.Prefix, UixTargetRole.Render, "R.Render"),
+            P("render.mod", UixPatchKind.Postfix, UixTargetRole.Render),
+            P("other.mod", UixPatchKind.Postfix, UixTargetRole.Other),
+            P("final.mod", UixPatchKind.Finalizer, UixTargetRole.Compose),
+            P("handler.mod", UixPatchKind.EventHandler, UixTargetRole.Render),
+            P("kept.mod", UixPatchKind.Prefix, UixTargetRole.Render, "R.Render"),
+            P("bridged.mod", UixPatchKind.Postfix, UixTargetRole.Skipped, SkippedCallee), // honoured only as a prefix on R.Render
+        };
+        IReadOnlyList<UixForeignPatch> conflicts = UixCompatClassifier.ConflictingPatches(patches, new[] { "  ignored.mod " }, new[] { honoured });
+        Assert.Equal(new[] { "kept.mod", "bridged.mod" }, conflicts.Select(c => c.Owner));
+        Assert.Equal(UixPatchKind.Postfix, conflicts[1].Kind);
+        Assert.Equal(UixTargetRole.Skipped, conflicts[1].Role);
+    }
+
+    [Theory]
+    [InlineData("ignored.mod")]
+    [InlineData("IGNORED.MOD")]
+    [InlineData("  Ignored.Mod\t")]
+    public void ConflictingPatches_IgnoredOwners_CaseInsensitive(string ignore)
+    {
+        UixForeignPatch[] patches = { P("ignored.mod", UixPatchKind.Prefix), P("kept.mod", UixPatchKind.Prefix) };
+        Assert.Equal(new[] { "kept.mod" }, UixCompatClassifier.ConflictingPatches(patches, new[] { ignore, "", null! }).Select(c => c.Owner));
+    }
+
+    [Fact]
+    public void ConflictingPatches_TrimsOwners_KeepsKindRoleTarget()
+    {
+        UixForeignPatch patch = P("  spaced.mod \t", UixPatchKind.Finalizer, UixTargetRole.Skipped, SkippedCallee);
+        UixForeignPatch only = Assert.Single(UixCompatClassifier.ConflictingPatches(new[] { patch }));
+        Assert.Equal(new UixForeignPatch("spaced.mod", UixPatchKind.Finalizer, UixTargetRole.Skipped, SkippedCallee), only);
+    }
+
+    [Fact]
+    public void ConflictingPatches_FirstEntryOwner_MatchesDecideOwner()
+    {
+        UixForeignPatch[] patches =
+        {
+            P(UixCompatClassifier.OwnHarmonyId, UixPatchKind.Prefix),
+            P("ignored.mod", UixPatchKind.Prefix),
+            P("render.mod", UixPatchKind.Postfix, UixTargetRole.Render),
+            P("  first.mod ", UixPatchKind.Postfix, UixTargetRole.Skipped, SkippedCallee),
+            P("second.mod", UixPatchKind.Prefix),
+        };
+        string[] ignore = { "ignored.mod" };
+        UixCompatDecision d = UixCompatClassifier.Decide(UixCompatMode.Auto, patches, ignore);
+        IReadOnlyList<UixForeignPatch> conflicts = UixCompatClassifier.ConflictingPatches(patches, ignore);
+        Assert.Equal(2, conflicts.Count);
+        Assert.Equal(d.Owner, conflicts[0].Owner);
+        Assert.Equal("first.mod", d.Owner);
+
+        UixCompatDecision reversed = UixCompatClassifier.Decide(UixCompatMode.Auto, Enumerable.Reverse(patches), ignore);
+        Assert.Equal("second.mod", reversed.Owner);
+        Assert.Equal(reversed.Owner, UixCompatClassifier.ConflictingPatches(Enumerable.Reverse(patches), ignore)[0].Owner);
+    }
+
+    [Fact]
+    public void ConflictingPatches_NoConflict_IsEmpty_WhenDecideApplies()
+    {
+        UixForeignPatch[] patches = { P("render.mod", UixPatchKind.Postfix, UixTargetRole.Render), P("f", UixPatchKind.Finalizer) };
+        Assert.Same(UixCompatDecision.Applied, UixCompatClassifier.Decide(UixCompatMode.Auto, patches));
+        Assert.Empty(UixCompatClassifier.ConflictingPatches(patches));
+    }
+
     [Fact]
     public void Decide_Reason_NamesKindAndTarget()
     {
@@ -428,11 +587,23 @@ public class UixCompatTests
     public void Features_All_UniqueCaseInsensitive_AndNonBlank()
     {
         IReadOnlyList<string> all = UixCompatFeatures.All;
-        Assert.Equal(63, all.Count);
+        Assert.Equal(66, all.Count);
         Assert.All(all, id => Assert.False(string.IsNullOrWhiteSpace(id)));
         Assert.Equal(all.Count, all.Distinct(StringComparer.OrdinalIgnoreCase).Count());
         Assert.Contains(UixCompatFeatures.GuiStyleBridge, all);
         Assert.Equal(UixCompatFeatures.GuiStyleBridge, all[^1]);
+    }
+
+    [Fact]
+    public void Features_RestyleSlotGrids_InAll_OwnSwitch_CaseInsensitive()
+    {
+        Assert.Equal("RestyleSlotGrids", UixCompatFeatures.RestyleSlotGrids);
+        Assert.Equal(UixVanillaUiConfigJson.RestyleSlotGridsKey, UixCompatFeatures.RestyleSlotGrids);
+        Assert.Equal(1, UixCompatFeatures.All.Count(id => id == UixCompatFeatures.RestyleSlotGrids));
+        Assert.Equal(UixCompatFeatures.RestyleSlotGrids, UixCompatFeatures.Canonical("restyleslotgrids"));
+        Assert.True(UixCompatFeatures.IsKnown("RESTYLESLOTGRIDS"));
+        Assert.Equal(UixCompatFeatures.RestyleSlotGrids, UixCompatFeatures.ConfigKeyOf(UixCompatFeatures.RestyleSlotGrids));
+        Assert.Contains(UixCompatFeatures.RestyleSlotGrids, UixVanillaUiConfigJson.RestyleKeys);
     }
 
     [Fact]
@@ -543,6 +714,19 @@ public class UixCompatTests
         Assert.Null(UixCompatFeatures.ConfigKeyOf(UixCompatFeatures.GuiStyleBridge));
     }
 
+    /// <summary>The mixing bowl conversion (A Culinary Artillery) is a compat feature switched by its own config key, listed before the crafting batch.</summary>
+    [Fact]
+    public void Features_ReplaceMixingBowlDialog_ConfigKeyIsItsSwitch()
+    {
+        Assert.Equal("ReplaceMixingBowlDialog", UixCompatFeatures.ReplaceMixingBowlDialog);
+        Assert.Equal(UixVanillaUiConfigJson.ReplaceMixingBowlDialogKey, UixCompatFeatures.ConfigKeyOf(UixCompatFeatures.ReplaceMixingBowlDialog));
+        Assert.Contains(UixCompatFeatures.ReplaceMixingBowlDialog, UixCompatFeatures.All);
+        Assert.True(UixCompatFeatures.IsKnown("replacemixingbowldialog"));
+        int i = UixCompatFeatures.All.ToList().IndexOf(UixCompatFeatures.ReplaceMixingBowlDialog);
+        Assert.Equal(UixCompatFeatures.ReplaceJsonDialogs, UixCompatFeatures.All[i - 1]);
+        Assert.Equal(UixCompatFeatures.CoalesceCraftingGridMatching, UixCompatFeatures.All[i + 1]);
+    }
+
     [Fact]
     public void Features_ConfigKeyOf_EveryKey_IsABoolSwitchOfTheConfig()
     {
@@ -550,7 +734,9 @@ public class UixCompatTests
             .Concat(UixVanillaUiConfigJson.RestyleKeys)
             .Concat(UixVanillaUiConfigJson.HudKeys)
             .Concat(UixVanillaUiConfigJson.ModApiKeys)
+            .Concat(UixVanillaUiConfigJson.ModWorkaroundKeys) // ReplaceMixingBowlDialog: another mod's window
             .Concat(UixVanillaUiConfigJson.MainMenuBackgroundKeys)
+            .Concat(UixVanillaUiConfigJson.VanillaFixKeys)
             .ToHashSet(StringComparer.Ordinal);
         foreach (string feature in UixCompatFeatures.All)
         {
@@ -638,8 +824,8 @@ public class UixCompatTests
         };
         Assert.Equal(34, expected.Length);
         IReadOnlyList<string> all = UixCompatFeatures.All;
-        // The 28 earlier dialog / restyle / HUD placement ids, then the 34 converted-dialog ids in declaration order, then GuiStyleBridge.
-        Assert.Equal(expected, all.Skip(28).Take(34));
+        // The 29 earlier dialog / restyle / HUD placement ids, then the 34 converted-dialog ids in declaration order, then GuiStyleBridge.
+        Assert.Equal(expected, all.Skip(29).Take(34));
         Assert.Equal(UixCompatFeatures.GuiStyleBridge, all[^1]);
         foreach (string id in expected)
         {
@@ -742,6 +928,7 @@ public class UixCompatTests
             [UixCompatFeatures.RestyleSlotTints] = new[] { "esconfiggui" },
             [UixCompatFeatures.RestyleItemTooltips] = new[] { "esconfiggui" },
             [UixCompatFeatures.RestyleDialogBackgrounds] = new[] { "esconfiggui" },
+            [UixCompatFeatures.CoalesceCraftingGridMatching] = new[] { "itemsyncfixes" },
         };
         IReadOnlyDictionary<string, IReadOnlyList<string>> defaults = UixCompatFeatures.DefaultIncompatibleMods;
         Assert.Equal(expected.Count, defaults.Count);
@@ -758,14 +945,16 @@ public class UixCompatTests
     /// after RestyleBlockInfoHud in <see cref="UixCompatFeatures.All"/> and resolve case-insensitively.
     /// </summary>
     [Fact]
-    public void Features_HudPlacementIds_OwnSwitches_AfterRestyleBlockInfoHud()
+    public void Features_HudPlacementIds_OwnSwitches_AfterRestyleBlockInfoHudAndSlotGrids()
     {
         string[] ids = { "MoveBlockInfoHud", "MoveToolModeIcon", "MoveHeldItemName" };
         Assert.Equal(new[] { UixCompatFeatures.MoveBlockInfoHud, UixCompatFeatures.MoveToolModeIcon, UixCompatFeatures.MoveHeldItemName }, ids);
         IReadOnlyList<string> all = UixCompatFeatures.All;
         int at = all.ToList().IndexOf(UixCompatFeatures.RestyleBlockInfoHud);
         Assert.True(at >= 0);
-        Assert.Equal(ids, all.Skip(at + 1).Take(3));
+        // RestyleSlotGrids closes the restyle block (right after RestyleBlockInfoHud); the HUD placement ids follow it.
+        Assert.Equal(UixCompatFeatures.RestyleSlotGrids, all[at + 1]);
+        Assert.Equal(ids, all.Skip(at + 2).Take(3));
         foreach (string id in ids)
         {
             Assert.Equal(id, UixCompatFeatures.ConfigKeyOf(id));

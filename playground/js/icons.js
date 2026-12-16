@@ -106,6 +106,7 @@ const P = {
   refresh: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4v4.5H15"/>',
   'external-link': '<path d="M14 4.5h5.5V10M19.5 4.5l-8 8M17 14v5.5H4.5V7H10"/>',
   log: '<path d="M4 9h16M4 15h16"/><circle cx="7" cy="12" r="1"/>',
+  'cooking-pot': '<path d="M3.5 11h17M5 11v6.5a2.5 2.5 0 0 0 2.5 2.5h9a2.5 2.5 0 0 0 2.5-2.5V11M8 11a4 4 0 0 1 8 0M12 6v1M2.5 13.5H5M19 13.5h2.5"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
 };
 

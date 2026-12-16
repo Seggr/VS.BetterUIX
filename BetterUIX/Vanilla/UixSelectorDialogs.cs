@@ -29,6 +29,9 @@ internal static class UixSelectorDialogs
 {
     public const string InsetKey = "betteruix-inset";
 
+    /// <summary>The recipe selector's scrollbar (only with more than <see cref="UixSelectorDialogLayout.RecipeMaxVisibleRows"/> rows).</summary>
+    public const string ScrollbarKey = "betteruix-scrollbar";
+
     // Vanilla element keys.
     public const string ToolModeGridKeyPrefix = "skillitemgrid-";
     public const string RecipeGridKey = "skillitemgrid";
@@ -117,7 +120,9 @@ internal static class UixSelectorDialogs
     /// <summary>
     /// Recipe selector: themed title bar ("Select Recipe", like vanilla), the recipe grid (<c>"skillitemgrid"</c>, vanilla's
     /// <c>skillItems</c> list, so later <c>SetIngredientCounts</c> calls are seen) in an inset well, then the hovered
-    /// recipe's <c>"name"</c>, <c>"desc"</c> and <c>"ingredient"</c> texts (carried over on a theme recompose).
+    /// recipe's <c>"name"</c>, <c>"desc"</c> and <c>"ingredient"</c> texts (carried over on a theme recompose). At most
+    /// <see cref="UixSelectorDialogLayout.RecipeMaxVisibleRows"/> rows show; with more, the grid scrolls in a clip with a themed
+    /// scrollbar (<see cref="ScrollbarKey"/>) and the mouse wheel; the scroll position survives a theme recompose.
     /// </summary>
     public static void ComposeRecipeSelector(GuiDialogBlockEntityRecipeSelector dialog, ICoreClientAPI capi, ElementBounds vanillaBounds,
         Action<Exception> log)
@@ -132,21 +137,71 @@ internal static class UixSelectorDialogs
         string description = UixMachineDialogs.TextOf(previous, DescriptionKey);
         string ingredient = UixMachineDialogs.TextOf(previous, IngredientKey);
         UixRecipeSelectorLayout layout = UixSelectorDialogLayout.RecipeSelector(items.Count);
+        // A theme recompose keeps the scroll position.
+        float scroll = previous?.GetElement(ScrollbarKey) is GuiElementScrollbar previousScrollbar ? previousScrollbar.CurrentYPosition : 0f;
 
         GuiComposer composer = UixMachineDialogs.BeginShell(dialog, capi, vanillaBounds, layout.Width, layout.Height,
             Lang.Get("Select Recipe"), log);
         composer.AddUixPanel(UixMachineDialogs.Bounds(layout.Inset), key: InsetKey);
-        var grid = new UixSkillItemGrid(capi, items, layout.Columns, layout.Rows, click, UixMachineDialogs.Bounds(layout.Grid))
+        if (layout.IsScrollable)
         {
-            OnSlotOver = over,
-        };
-        composer.AddInteractiveElement(grid, RecipeGridKey);
+            // More than RecipeMaxVisibleRows rows: the whole grid scrolls inside the clip (scrollbar drag, mouse wheel anywhere over the
+            // dialog: the composer offers unhandled wheel events to the scrollbar). Vanilla's click / hover maths follow the moved bounds.
+            var scrolled = new UixSkillItemGrid(capi, items, layout.Columns, layout.Rows, click,
+                ElementBounds.Fixed(0, 0, layout.Grid.Width, layout.Grid.Height))
+            {
+                OnSlotOver = over,
+            };
+            composer.AddUixScrollbar(value => ApplyRecipeScroll(composer, layout, value), UixMachineDialogs.Bounds(layout.Scrollbar), ScrollbarKey)
+                .BeginClip(UixMachineDialogs.Bounds(layout.Clip));
+            composer.AddInteractiveElement(scrolled, RecipeGridKey);
+            composer.EndClip();
+        }
+        else
+        {
+            var grid = new UixSkillItemGrid(capi, items, layout.Columns, layout.Rows, click, UixMachineDialogs.Bounds(layout.Grid))
+            {
+                OnSlotOver = over,
+            };
+            composer.AddInteractiveElement(grid, RecipeGridKey);
+        }
         composer.AddDynamicText(name, NameFont(theme), UixMachineDialogs.Bounds(layout.Name), NameKey);
         composer.AddDynamicText(description, UixMachineDialogs.BodyFont(theme, theme.Typography.Sizes.Sm, theme.Colors.TextMuted),
             UixMachineDialogs.Bounds(layout.Description), DescriptionKey);
         composer.AddDynamicText(ingredient, UixMachineDialogs.BodyFont(theme, theme.Typography.Sizes.Sm, theme.Colors.Text),
             UixMachineDialogs.Bounds(layout.Ingredient), IngredientKey);
         dialog.SingleComposer = composer.Compose();
+        InitRecipeScroll(composer, layout, scroll);
+    }
+
+    /// <summary>
+    /// After composing a scrolling recipe selector: the scrollbar's range (visible = the clip, total = every row without the last
+    /// trailing padding, so the value runs 0..<see cref="UixRecipeSelectorLayout.MaxScroll"/>) and the restored position.
+    /// </summary>
+    private static void InitRecipeScroll(GuiComposer composer, UixRecipeSelectorLayout layout, float scroll)
+    {
+        if (!layout.IsScrollable || composer.GetElement(ScrollbarKey) is not GuiElementScrollbar scrollbar)
+        {
+            return;
+        }
+        scrollbar.SetHeights(layout.Clip.Height, layout.Clip.Height + layout.MaxScroll);
+        float clamped = layout.ClampScroll(scroll);
+        if (clamped > 0f)
+        {
+            scrollbar.CurrentYPosition = clamped;
+            scrollbar.TriggerChanged();
+        }
+    }
+
+    /// <summary>Moves the recipe grid up by the scroll value (clamped) inside its clip.</summary>
+    private static void ApplyRecipeScroll(GuiComposer composer, UixRecipeSelectorLayout layout, float value)
+    {
+        if (composer.GetElement(RecipeGridKey) is not GuiElement grid)
+        {
+            return;
+        }
+        grid.Bounds.fixedY = -layout.ClampScroll(value);
+        grid.Bounds.CalcWorldBounds();
     }
 
     /// <summary>The hovered entry's name: theme Base size, medium weight, text colour.</summary>

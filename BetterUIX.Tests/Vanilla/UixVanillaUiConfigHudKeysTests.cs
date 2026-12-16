@@ -116,7 +116,7 @@ public class UixVanillaUiConfigHudKeysTests
     internal static readonly string[] AppendedRestyleOrder =
     {
         "RestyleBlockInfoHud", "RestyleTutorialHud", "RestyleBossBarLabel", "RestyleDevToolDialogs", "RestyleTextButtons",
-        "RestyleSliders", "RestyleDropDowns", "RestyleToggleButtons", "RestyleTextInputs",
+        "RestyleSliders", "RestyleDropDowns", "RestyleToggleButtons", "RestyleTextInputs", "RestyleSlotGrids",
     };
 
     private static int IndexOf(IReadOnlyList<string> keys, string key)
@@ -171,7 +171,7 @@ public class UixVanillaUiConfigHudKeysTests
     public void RestyleKeys_Tail_IsTheCompleteAppendOrderTable()
     {
         IReadOnlyList<string> keys = UixVanillaUiConfigJson.RestyleKeys;
-        Assert.Equal(19, keys.Count);
+        Assert.Equal(20, keys.Count);
         Assert.Equal(AppendedRestyleOrder, keys.Skip(10));
         foreach (string key in AppendedRestyleOrder)
         {

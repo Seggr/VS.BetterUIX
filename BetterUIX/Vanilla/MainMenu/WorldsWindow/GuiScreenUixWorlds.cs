@@ -351,13 +351,16 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
         };
         c.AddInteractiveElement(shell, "shell");
 
-        // Toolbar.
+        // Toolbar. The back button's design width grows to its label at the drawn font (UI font weight included, UixRowFit.Grow).
+        string backLabel = T("worlds-yourservers", "Your servers");
         UixWorldsToolbar tb = kind == ListKind.Public
-            ? UixWorldsWindowLayout.Toolbar(pane.Toolbar, UixWorldsButtonWidths.BackWidth, UixWorldsPublicLayout.SearchWidth, UixWorldsWindowLayout.IconButtonSize)
+            ? UixWorldsWindowLayout.Toolbar(pane.Toolbar,
+                UixRowFit.Grow(UixWorldsButtonWidths.BackWidth, (float)UixButton.MeasureWidth(backLabel, UixIcon.ChevronLeft, UixButtonSize.Md, theme)),
+                UixWorldsPublicLayout.SearchWidth, UixWorldsWindowLayout.IconButtonSize)
             : UixWorldsWindowLayout.Toolbar(pane.Toolbar);
         if (kind == ListKind.Public)
         {
-            c.AddUixButton(T("worlds-yourservers", "Your servers"), () => { BackToSaved(); return true; }, B(tb.Lead), UixButtonVariant.Ghost, icon: UixIcon.ChevronLeft, key: "back");
+            c.AddUixButton(backLabel, () => { BackToSaved(); return true; }, B(tb.Lead), UixButtonVariant.Ghost, icon: UixIcon.ChevronLeft, key: "back");
             c.AddUixTooltipForLast(T("worlds-yourservers-tip", "Back to your servers (Escape)"));
         }
         string query = kind switch { ListKind.Worlds => spQuery, ListKind.Saved => mpQuery, _ => pubQuery };
@@ -602,7 +605,14 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
                 right.Add((UixWorldsButtonWidths.PrimaryWidth, L("Join Server"), null, UixButtonVariant.Primary, Primary, SelectedPublic() is not null, "primary"));
                 break;
         }
-        UixWorldsFooter layout = UixWorldsWindowLayout.Footer(footer, left.Select(b => b.Width).ToArray(), right.Select(b => b.Width).ToArray());
+        // The design widths are minimums: every button grows to its label measured at the drawn font (the player's UI font weight
+        // included), so a heavier weight widens the buttons instead of ellipsizing them; the footer squeezes the right group only when
+        // the row cannot hold it even with the utilities collapsed (UixRowFit).
+        float[] leftWidths = left.Select(b => b.IconOnly ? b.Width
+            : UixRowFit.Grow(b.Width, (float)UixButton.MeasureWidth(b.Label, b.Icon, UixButtonSize.Md, theme))).ToArray();
+        float[] rightRequired = right.Select(b => (float)UixButton.MeasureWidth(b.Label, b.Icon, UixButtonSize.Md, theme)).ToArray();
+        float[] rightWidths = UixRowFit.Grow(right.Select(b => b.Width).ToArray(), rightRequired);
+        UixWorldsFooter layout = UixWorldsWindowLayout.Footer(footer, leftWidths, rightWidths, rightRequired);
         favoriteButton = null;
         for (int i = 0; i < left.Count; i++)
         {

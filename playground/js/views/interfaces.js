@@ -68,6 +68,8 @@ const TOOL_MODES = [
 ];
 const RECIPES = ['Knife blade', 'Axe head', 'Shovel head', 'Spear head', 'Arrowhead', 'Hoe head', 'Scythe head', 'Hammer head', 'Saw blade'];
 const RECIPE_ICONS = ['sword', 'axe', 'shovel', 'arrow-up', 'arrow-up', 'leaf', 'moon', 'hammer', 'sliders'];
+/** A clay-forming sized recipe list: 8 rows of 7, more than RECIPE_MAX_VISIBLE_ROWS, so the second demo scrolls. */
+const RECIPE_SCROLL_SAMPLE = 52;
 
 const WAYPOINT_COLORS = [
   '#e6194b', '#f58231', '#ffe119', '#bfef45', '#3cb44b', '#42d4f4', '#4363d8', '#911eb4', '#f032e6', '#a9a9a9', '#ffffff', '#000000',
@@ -261,6 +263,48 @@ function barrel() {
   return item('Barrel', windowHtml('barrel', l.width, l.height, 'Barrel', body));
 }
 
+/**
+ * UixRecipePreview: a recipe.preview well (recipe.preview.error for a ratio error) with the text wrapping before an optional badge.info
+ * lock badge (right end, vertically centred) and the label.muted empty hint. Text parsed like the C# (parseMixingBowlText).
+ */
+function recipePreview(r, raw) {
+  const c = I.parseMixingBowlText(raw);
+  const P = I.RECIPE_PREVIEW;
+  const cls = c.kind === 'error' ? 'recipe.preview.error' : 'recipe.preview';
+  const body = c.kind === 'empty'
+    ? '<span class="uix-recipe-preview__text uix-recipe-preview__text--hint" data-uix-style="label.muted">Add ingredients</span>'
+    : `<span class="uix-recipe-preview__text">${esc(c.text)}</span>`;
+  const badge = c.locked ? '<span class="uix-badge uix-badge--info uix-recipe-preview__badge" data-uix-style="badge.info">Locked</span>' : '';
+  return `<div class="uix-recipe-preview${c.kind === 'error' ? ' uix-recipe-preview--error' : ''}" data-uix-style="${cls}" style="${px(r)};padding:${P.paddingY}px ${P.paddingX}px;gap:${P.badgeGap}px">${body}${badge}</div>`;
+}
+
+/** An empty slot with a UixSlotHint: faint slot.hint icon, tooltip on hover. */
+function hintSlot(r, tooltip, iconName) {
+  return `<div class="uix-slot" style="left:${r.x}px;top:${r.y}px" data-tooltip="${esc(tooltip)}" aria-label="${esc(tooltip)}"><span class="uix-slot__hint" data-uix-style="slot.hint">${icon(iconName, { size: I.SLOT_HINT.iconSize })}</span></div>`;
+}
+
+/** A Culinary Artillery's mixing bowl as BetterUIX converts it (UixMixingBowlLayout). */
+function mixingBowl() {
+  const l = I.mixingBowlLayout();
+  const { pitch } = I.MACHINE_DIALOG;
+  const cells = [['flour', 8], ['blueberry', 2], null, null, null, null]
+    .map((e, i) => slot({ x: l.ingredientSlots.x + i * pitch, y: l.ingredientSlots.y }, e)).join('');
+  const body = recipePreview(l.preview, '(Locked) Will create 4 servings of honey bread dough') + cells + arrowGauge(l.progress, 4)
+    + hintSlot(l.potSlot, 'Cooking container', 'cooking-pot') + slot(l.outputSlot, null);
+  return item(`Mixing bowl (${l.width} x ${l.height}; hover the empty pot slot)`, windowHtml('mixing-bowl', l.width, l.height, 'Mixing bowl', body));
+}
+
+/** The other recipe preview states, each in a well of the mixing bowl's preview size. */
+function recipePreviewStates() {
+  const l = I.mixingBowlLayout();
+  const r = { x: 0, y: 0, w: l.preview.w, h: l.preview.h };
+  return [
+    ['Recipe', 'Will create 4 servings of honey bread dough'],
+    ['Ratio error (recipe.preview.error)', 'The item ratios are wrong for honey bread dough'],
+    ['Empty (label.muted hint)', ''],
+  ].map(([caption, raw]) => item(caption, `<div style="position:relative;width:${r.w}px;height:${r.h}px">${recipePreview(r, raw)}</div>`)).join('');
+}
+
 function firepit() {
   const l = I.firepitLayout(4, true);
   const { pitch } = I.MACHINE_DIALOG;
@@ -286,18 +330,52 @@ function toolMode(f) {
   return item('Tool mode', windowHtml('toolmode', l.width, l.height, null, cells.join('') + name));
 }
 
-function recipeSelector() {
-  const l = I.recipeSelectorLayout(RECIPES.length);
+/**
+ * The recipe selector for count recipes (the RECIPES samples repeated). Up to RECIPE_MAX_VISIBLE_ROWS rows as before; with more, the
+ * grid scrolls inside its clip (wheel over the window; the thumb follows) next to a themed scrollbar (UixRecipeSelectorLayout).
+ */
+function recipeSelector(count = RECIPES.length, label = 'Recipe selector') {
+  const l = I.recipeSelectorLayout(count);
   const { pitch } = I.SELECTOR_DIALOG;
-  const cells = RECIPES.map((name, i) => {
-    const r = { x: l.grid.x + (i % l.columns) * pitch, y: l.grid.y + Math.floor(i / l.columns) * pitch };
-    return `<div class="uix-slot" style="left:${r.x}px;top:${r.y}px" data-name="${esc(name)}" title="${esc(name)}"><span class="uix-slot__item">${icon(RECIPE_ICONS[i], { size: 26 })}</span></div>`;
-  });
-  const body = inset(l.inset) + cells.join('')
-    + `<span class="uix-iface-name" style="${px(l.name)}" data-hover-name data-fallback="${esc(RECIPES[0])}">${esc(RECIPES[0])}</span>`
+  const names = Array.from({ length: count }, (_, i) => RECIPES[i % RECIPES.length]);
+  // Scrolling: cells relative to the clip's content (moved by the wheel), else at their dialog position.
+  const origin = l.scrolls ? { x: 0, y: 0 } : { x: l.grid.x, y: l.grid.y };
+  const cells = names.map((name, i) => {
+    const r = { x: origin.x + (i % l.columns) * pitch, y: origin.y + Math.floor(i / l.columns) * pitch };
+    return `<div class="uix-slot" style="left:${r.x}px;top:${r.y}px" data-name="${esc(name)}" title="${esc(name)}"><span class="uix-slot__item">${icon(RECIPE_ICONS[i % RECIPE_ICONS.length], { size: 26 })}</span></div>`;
+  }).join('');
+  const grid = l.scrolls
+    ? `<div class="uix-iface-recipe-clip" data-recipe-clip data-max-scroll="${l.maxScroll}" style="position:absolute;overflow:hidden;${px(l.clip)}">`
+      + `<div data-recipe-content style="position:absolute;left:0;top:0;width:${l.grid.w}px;height:${l.grid.h}px">${cells}</div></div>`
+      + `<div data-recipe-scrollbar data-fraction="${l.clip.h / (l.clip.h + l.maxScroll)}">${staticScrollbar(l.scrollbar, l.clip.h / (l.clip.h + l.maxScroll))}</div>`
+    : cells;
+  const body = inset(l.inset) + grid
+    + `<span class="uix-iface-name" style="${px(l.name)}" data-hover-name data-fallback="${esc(names[0])}">${esc(names[0])}</span>`
     + text(l.description, 'Knap a flint stone into the outlined shape.', { muted: true })
     + text(l.ingredient, 'Requires 1 x Flint');
-  return item('Recipe selector', windowHtml('recipe', l.width, l.height, 'Select Recipe', body));
+  return item(label, windowHtml(l.scrolls ? 'recipe-scroll' : 'recipe', l.width, l.height, 'Select Recipe', body));
+}
+
+/** Mouse wheel over a scrolling recipe selector: moves the grid in its clip (clamped to maxScroll, one row per notch) and the thumb. */
+function wireRecipeScroll(root) {
+  root.querySelectorAll('[data-recipe-clip]').forEach((clip) => {
+    const win = clip.parentElement;
+    const content = clip.querySelector('[data-recipe-content]');
+    const thumb = win.querySelector('[data-recipe-scrollbar] .uix-iface-scrollbar__thumb');
+    const track = win.querySelector('[data-recipe-scrollbar] .uix-iface-scrollbar__track');
+    const max = Number(clip.dataset.maxScroll) || 0;
+    let scroll = 0;
+    win.addEventListener('wheel', (e) => {
+      if (max <= 0) return;
+      e.preventDefault();
+      scroll = Math.min(max, Math.max(0, scroll + Math.sign(e.deltaY) * I.SELECTOR_DIALOG.pitch));
+      content.style.transform = `translateY(${-scroll}px)`;
+      if (thumb && track) {
+        const room = track.offsetHeight - thumb.offsetHeight;
+        thumb.style.transform = `translateY(${room * (scroll / max)}px)`;
+      }
+    }, { passive: false });
+  });
 }
 
 // ---------- core windows (UixInventoryDialogLayout / UixCharacterDialogLayout / UixDeathScreenLayout) ----------
@@ -1967,9 +2045,14 @@ function mainMenuRightScreen(size, colors) {
     return `<div class="uix-mainmenu__dialog" style="${px(dialog)};font-size:${14 * s}px;padding:${16 * s}px ${20 * s}px"><b style="font-size:${18 * s}px">${MM_SCREEN_NAMES[mmScreen]}</b>`
       + `<p>Vanilla ${MM_SCREEN_NAMES[mmScreen].toLowerCase()} screen (stand-in), drawn over the dimmed home layer (logo and credits under mainmenu.home.scrim).</p></div>`;
   }
-  const tabs = I.mainMenuWorldTabs(dialog, 2, s);
-  const strip = I.mainMenuWorldTabStrip(tabs, s);
   const labels = ['Singleplayer', 'Multiplayer'];
+  // C# WorldsTabsPatch: each tab grows to its label at the drawn font (theme body weight, worldTabFontSize) + space-3 on both sides.
+  const v = lastTheme ? themeToCssVars(lastTheme) : null;
+  const contents = labels.map((l) => (v
+    ? measure(l, `${v['--uix-weight-body']} ${I.MAIN_MENU.worldTabFontSize}px ${v['--uix-font-body']}`) + 6 * lastTheme.spacing.base
+    : 0));
+  const tabs = I.mainMenuWorldTabs(dialog, contents, s);
+  const strip = I.mainMenuWorldTabStrip(tabs, s);
   const tabHtml = tabs.map((r, i) => {
     const on = i === mmTab;
     return `<button type="button" class="uix-mainmenu-tab" role="tab" aria-selected="${on}" data-uix-style="${on ? 'mainmenu.worldtab.active' : 'mainmenu.worldtab'}" data-mm-tab="${i}" `
@@ -2648,8 +2731,10 @@ export default {
         `<div class="uix-iface-row">${reserve('container', 'Container (resizable)', containerWidth, CONTAINER_TITLE, CONTAINER, containerSize)}${reserve('creature', 'Creature contents', creatureWidth, 'Pack goat', CREATURE, creatureSize)}</div>`)
       + section('Machines (UixMachineDialogLayout)', 'Quern progress arrow, barrel liquid meter + Seal, firepit fuel flame, cooking arrow and temperatures (gauges loop).',
         `<div class="uix-iface-row">${quern()}${barrel()}${firepit()}</div>`)
-      + section('Selectors (UixSelectorDialogLayout)', 'Tool modes (no title bar; hover a mode for its name) and the recipe selector (hover a recipe).',
-        `<div class="uix-iface-row">${toolMode(fonts)}${recipeSelector()}</div>`)
+      + section('Mod machines (UixMixingBowlLayout, A Culinary Artillery)', 'The mixing bowl of A Culinary Artillery, converted natively like the quern: the recipe text in a recipe.preview well ("(Locked)" becomes a badge.info badge, a ratio error turns the well to recipe.preview.error, no text shows the label.muted hint), the empty pot slot shows a faint slot.hint cooking pot (hover: "Cooking container") and the mixing arrow loops. Pick a well, the badge or the hint icon with the Style exporter.',
+        `<div class="uix-iface-row">${mixingBowl()}</div><div class="uix-iface-row">${recipePreviewStates()}</div>`)
+      + section('Selectors (UixSelectorDialogLayout)', `Tool modes (no title bar; hover a mode for its name) and the recipe selector (hover a recipe). The recipe selector shows at most ${I.SELECTOR_DIALOG.recipeMaxVisibleRows} rows; with more recipes the grid scrolls (mouse wheel over the window, themed scrollbar right of the inset).`,
+        `<div class="uix-iface-row">${toolMode(fonts)}${recipeSelector()}${recipeSelector(RECIPE_SCROLL_SAMPLE, `Recipe selector, ${RECIPE_SCROLL_SAMPLE} recipes (${I.SELECTOR_DIALOG.recipeMaxVisibleRows} rows shown, scrolls)`)}</div>`)
       + section('Core windows (UixInventoryDialogLayout / UixCharacterDialogLayout / UixDeathScreenLayout)', `Survival inventory: backpack ${I.INVENTORY_DIALOG.columns} x ${I.INVENTORY_DIALOG.defaultVisibleRows} visible (bag slots excluded) with its scrollbar, crafting grid and output slot. Character window: compact ${I.CHARACTER_DIALOG.tabHeight}px tabs right under the title bar (mod tabs keep their own content, vanilla y 25 lands ${I.CHARACTER_DIALOG.tabsContentGap}px under the tab line), armour + gear columns, player model well ${I.CHARACTER_DIALOG.insetWidth} wide; the stats panel is a ${I.CHARACTER_STATS_DRAWER.width} wide drawer on the window's right edge (shown open and closed; the edge tab toggles it in game and the state is remembered); vanilla's separate Environment window is merged as a strip under the content (MergeEnvironmentPanel: date, temperature, rainfall and mod lines, refreshed every ${I.CHARACTER_ENVIRONMENT.refreshSeconds} s). Death screen: centred card on the overlay backdrop, ${I.DEATH_SCREEN.preferredOffsetY} below centre when the screen allows.`,
         `<div class="uix-iface-row">${inventoryWindow()}${characterWindow(theme, true)}${characterWindow(theme, false)}${deathScreen(theme, fonts, CONTENT_WIDTH)}</div>`)
       + section('Settings window (UixSettingsWindowLayout / UixHotkeyInput)', `In-game settings (escape menu → Settings; the main-menu screen stays vanilla): search across all pages, page list ${I.SETTINGS_WINDOW.navWidth}px wide and Back on the left; on the right the restart banner and the rows (section headers; label + short description, the control right-aligned in a ${I.SETTINGS_WINDOW.controlWidth}px column; in game hover a label for the full help). At most ${I.SETTINGS_WINDOW.defaultWidth} × ${I.SETTINGS_WINDOW.defaultHeight} (fits 1280 × 720 at GUI scale 1), shown here for a ${SETTINGS_SCREEN.w} × ${SETTINGS_SCREEN.h} screen. Key fields capture like the game: click, press a combination, release; Escape cancels; a conflict gets a warning border and a note. Preview only: nothing is saved.`,
@@ -2712,6 +2797,7 @@ export default {
     wireSettingsMods(root, report);
     wireCharacterCreation(root, report);
     wireSystemDialogs(root);
+    wireRecipeScroll(root);
     wireTrader(root);
     wireCreativeTools(root, report);
     wireJsonDialogs(root, report);

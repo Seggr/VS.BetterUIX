@@ -97,6 +97,9 @@ public enum UixIcon
     Download,
     Upload,
     Log,
+
+    /// <summary>Cooking pot (empty-slot hint of slots that take cooking containers, e.g. the A Culinary Artillery mixing bowl).</summary>
+    CookingPot,
 }
 
 /// <summary>
@@ -170,6 +173,7 @@ public static class UixIconPaths
         [UixIcon.Download] = """<path d="M12 4v11M7 10.5l5 5 5-5M4.5 19.5h15"/>""",
         [UixIcon.Upload] = """<path d="M12 15V4M7 8.5l5-5 5 5M4.5 19.5h15"/>""",
         [UixIcon.Log] = """<path d="M4 9h16M4 15h16"/><circle cx="7" cy="12" r="1"/>""",
+        [UixIcon.CookingPot] = """<path d="M3.5 11h17M5 11v6.5a2.5 2.5 0 0 0 2.5 2.5h9a2.5 2.5 0 0 0 2.5-2.5V11M8 11a4 4 0 0 1 8 0M12 6v1M2.5 13.5H5M19 13.5h2.5"/>""",
     };
 
     private static readonly Dictionary<UixIcon, IReadOnlyList<UixPathCommand>> Parsed = new();

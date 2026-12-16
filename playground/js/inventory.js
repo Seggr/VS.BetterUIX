@@ -190,6 +190,12 @@ export const SLOT_STATES = Object.keys(SLOT_STATE_BORDER);
 
 const rgb = (theme, token) => C.parseHex(theme.colors[token]);
 
+/** Style class of the slot frame (UixSlotStyles.ClassName): normal / hover / active = highlighted; demo slots carry it as data-uix-style. */
+export const SLOT_CLASS = 'slot';
+
+/** Style class of a selected slot frame (UixSlotStyles.SelectedClass; its normal state is used). */
+export const SLOT_SELECTED_CLASS = 'slot.selected';
+
 /** Style class of the bag-colour tint layer (UixSlotStyles.TintedClass); the demo element carries it as data-uix-style. */
 export const SLOT_TINTED_CLASS = 'slot.tinted';
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
+using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Theme;
 
@@ -711,4 +712,23 @@ public static class UixCreditsMovieStyle
     public const float SubheadingTextMix = 0.25f;
     public const float SubtitleAlpha = 1f;
     public const float RoleAlpha = 1f;
+}
+
+/// <summary>
+/// The default text outline of every credits class (<c>mainmenu.credits.*</c>, both the plain list and the movie credits; playground
+/// <c>CREDITS_OUTLINE</c>, user request 2026-12-15: the credits must read over the busy logo / background art). Black at
+/// <see cref="Alpha"/>, <see cref="Width"/> unscaled (rounded per GUI scale), theme-independent like the white names. Carried in the
+/// classes' border fields (<see cref="UixTextOutline"/> convention), so a style document can recolour, thin or remove it
+/// (border width 0).
+/// </summary>
+public static class UixCreditsOutline
+{
+    /// <summary>Unscaled outline width (2 device px at GUI scale 1, rounded per scale like the boss bar label's 1.5).</summary>
+    public const float Width = 1.5f;
+
+    /// <summary>Alpha of the black outline (opaque).</summary>
+    public const float Alpha = 1f;
+
+    /// <summary><paramref name="visual"/> with the default credits outline in its border fields.</summary>
+    public static UixVisual Apply(UixVisual visual) => visual with { BorderColor = UixColor.Black.WithAlpha(Alpha), BorderWidth = Width };
 }

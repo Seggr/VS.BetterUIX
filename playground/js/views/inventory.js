@@ -1,6 +1,6 @@
 import { esc, header, icon, section } from './_html.js';
 import {
-  CHOICE_GRID, HOTBAR_LAYOUT, SLOT_GRID, SLOT_STATES, SLOT_STYLE, SLOT_TINTED_CLASS, VANILLA_UI_SWITCHES, WAYPOINT_CELLS, choiceColumns,
+  CHOICE_GRID, HOTBAR_LAYOUT, SLOT_CLASS, SLOT_GRID, SLOT_SELECTED_CLASS, SLOT_STATES, SLOT_STYLE, SLOT_TINTED_CLASS, VANILLA_UI_SWITCHES, WAYPOINT_CELLS, choiceColumns,
   hotbarGeometry,
 } from '../inventory.js';
 
@@ -61,7 +61,9 @@ function slot(id, { cls = '', style = '', tint = null } = {}) {
       + (item.dur !== undefined ? `<span class="uix-slot__durability" style="--d:${item.dur * 100}%;--h:${Math.round(item.dur * 120)}"></span>` : '')
     : '');
   const title = item ? ` title="${esc(item.name)}${item.qty > 1 ? ` ×${item.qty}` : ''}"` : '';
-  return `<div class="uix-slot ${cls}"${style ? ` style="${style}"` : ''}${title}>${body}</div>`;
+  // Frame class (exportable): slot, or slot.selected for the selected state (UixSlotStyles.ResolveRegistered).
+  const frameClass = /is-selected/.test(cls) ? SLOT_SELECTED_CLASS : SLOT_CLASS;
+  return `<div class="uix-slot ${cls}" data-uix-style="${frameClass}"${style ? ` style="${style}"` : ''}${title}>${body}</div>`;
 }
 
 function slotGrid() {
@@ -155,7 +157,7 @@ export default {
     const g = hotbarGeometry();
     return header('Inventory', 'The vanilla-replacement controls (DES-0010): UixItemSlotGrid frames, the themed hotbar and UixChoiceGrid. Geometry and the slot style recipe live in <code>js/inventory.js</code> (synced with C#).')
       + section('Item slot grid (UixItemSlotGrid)', `Display-only sample inventory: ${SAMPLE_SLOTS} slots, ${SAMPLE_COLUMNS} columns, ${SLOT_GRID.slotSize}px slots + ${SLOT_GRID.slotPadding}px padding = ${SLOT_GRID.pitch}px pitch. Slot ${HIGHLIGHTED_SLOT + 1} highlighted, slot ${ACTIVE_SLOT + 1} active (selected), slot ${TINTED_SLOT + 1} tinted by its background colour <code>${TINT_HEX}</code> (UixSlotStyles.Tint). Hover any slot.`, slotGrid())
-      + section('Slot frame states (UixSlotStyles)', 'Forced states; priority selected &gt; highlighted &gt; hover &gt; normal. Borders: border / text-muted / primary (2px) / focus-ring (2px).', slotStates())
+      + section(`Slot frame states (style classes ${SLOT_CLASS} / ${SLOT_SELECTED_CLASS})`, `Forced states; priority selected &gt; highlighted &gt; hover &gt; normal. Borders: border / text-muted / primary (2px) / focus-ring (2px). Class <code>${SLOT_CLASS}</code>: normal, hover, active = highlighted; <code>${SLOT_SELECTED_CLASS}</code>: the selected frame. The same frames draw BetterUIX slot grids and, with RestyleSlotGrids, vanilla and mod slot grids. Export a slot to restyle its class.`, slotStates())
       + section(`Bag-tinted slots (style class ${SLOT_TINTED_CLASS})`, `A slot with its own colour (ItemSlot.HexBackgroundColor: bags, quiver, gear hint) keeps the themed well; the colour is composited over the fill at ${pct(SLOT_STYLE.backgroundTintAmount)} plus a ${SLOT_STYLE.tintBorderWidth}px accent over the border at ${pct(SLOT_STYLE.tintBorderAmount)} (hover ${pct(SLOT_STYLE.tintHoverBorderAmount)}; highlighted / selected keep their emphasis border). States per row: normal, hover, highlighted, selected. Export the <code>.uix-slot__tint</code> overlay to restyle <code>${SLOT_TINTED_CLASS}</code>: only its fill / border alpha (strengths) and border width are used, the colour comes from each slot.`, slotTints())
       + section('Hotbar (UixHotbarStyles / UixHotbarLayout)', `Static preview: offhand, ${g.offhandGap}px skill-item gap, ${HOTBAR_LAYOUT.hotbarSlotCount} slots, slot ${HOTBAR_ACTIVE + 1} active; panel = raised surface, radius lg, elevation 3, ${HOTBAR_LAYOUT.panelPadding}px padding. Backpack slots omitted (they sit at the far right of the ${HOTBAR_LAYOUT.vanillaBarWidth}px bar).`, hotbar())
       + section('Choice grid (UixChoiceGrid)', 'Colour swatches (22px, gap 6) and glyphs (30px, gap 4) like the waypoint dialogs. Arrows move, Home / End jump, Enter / Space / click choose. Glyphs here are stand-ins for the game\'s waypoint icons.',

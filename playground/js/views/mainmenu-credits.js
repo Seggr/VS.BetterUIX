@@ -11,7 +11,7 @@ import { roundHalfUp } from '../pixel.js';
 import { CREDITS_ROLL, creditsContentTop, mainMenuColors } from '../interfaces.js';
 import {
   CREDITS_DATA_FILE, CREDITS_MOVIE, CREDITS_MOVIE_SIZE, CREDITS_MOVIE_WEIGHT,
-  creditsBandAlpha, creditsClass, creditsFadeBand, creditsMovieColors, creditsMovieLayout, creditsMovieLines,
+  creditsBandAlpha, creditsClass, creditsFadeBand, creditsMovieColors, creditsMovieLayout, creditsMovieLines, creditsOutline,
 } from '../mainmenu-credits-consts.js';
 
 const CSS_HREF = new URL('../../css/mainmenu-credits.css', import.meta.url).href;
@@ -76,31 +76,35 @@ function partFonts(theme, s) {
 
 const measureCtx = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
 
-/** One classed text block (wrapped lines joined by <br>). */
-function textSpan(part, lines, font, color, lineHeight, style) {
+/**
+ * One classed text block (wrapped lines joined by <br>). The class's text outline (CREDITS_OUTLINE, C# UixTextOutline: stroke under
+ * the fill) is -webkit-text-stroke with paint-order: stroke fill, so the Style exporter reads it back into the border fields.
+ */
+function textSpan(part, lines, font, color, lineHeight, style, outline) {
+  const stroke = outline && outline.width > 0 ? `;-webkit-text-stroke:${outline.width}px ${outline.color};paint-order:stroke fill` : '';
   return `<span class="uix-mmc__text" data-uix-style="${creditsClass(part)}" `
-    + `style="${style};font-family:var(--uix-font-${font.role});font-weight:${font.weight};font-size:${font.size}px;line-height:${lineHeight}px;color:${color}">`
+    + `style="${style};font-family:var(--uix-font-${font.role});font-weight:${font.weight};font-size:${font.size}px;line-height:${lineHeight}px;color:${color}${stroke}">`
     + lines.map(esc).join('<br>') + '</span>';
 }
 
-function lineHtml(line, i, fonts, colors, stacked) {
+function lineHtml(line, i, fonts, colors, stacked, outline) {
   const wrap = (inner) => `<div class="uix-mmc__line" data-mmc-line="${i}" style="top:${line.top}px;height:${line.height}px">${inner}</div>`;
   if (line.kind === 'credit' && stacked) {
     // Narrow column: the role centred from the line top, the names centred nameTop below it.
     const role = line.role.length
-      ? textSpan('role', line.role, fonts.role, colors.role, line.roleLineHeight, 'left:0;top:0;right:0;text-align:center')
+      ? textSpan('role', line.role, fonts.role, colors.role, line.roleLineHeight, 'left:0;top:0;right:0;text-align:center', outline)
       : '';
-    const name = textSpan('name', line.name, fonts.name, colors.name, line.nameLineHeight, `left:0;top:${line.nameTop}px;right:0;text-align:center`);
+    const name = textSpan('name', line.name, fonts.name, colors.name, line.nameLineHeight, `left:0;top:${line.nameTop}px;right:0;text-align:center`, outline);
     return wrap(role + name);
   }
   if (line.kind === 'credit') {
     const role = line.role.length
-      ? textSpan('role', line.role, fonts.role, colors.role, line.roleLineHeight, `left:0;top:${line.roleTop}px;width:${line.roleRight}px;text-align:right`)
+      ? textSpan('role', line.role, fonts.role, colors.role, line.roleLineHeight, `left:0;top:${line.roleTop}px;width:${line.roleRight}px;text-align:right`, outline)
       : '';
-    const name = textSpan('name', line.name, fonts.name, colors.name, line.nameLineHeight, `left:${line.nameLeft}px;top:0;right:0;text-align:left`);
+    const name = textSpan('name', line.name, fonts.name, colors.name, line.nameLineHeight, `left:${line.nameLeft}px;top:0;right:0;text-align:left`, outline);
     return wrap(role + name);
   }
-  return wrap(textSpan(line.kind, line.text, fonts[line.kind], colors[line.kind], line.lineHeight, 'left:0;top:0;right:0;text-align:center'));
+  return wrap(textSpan(line.kind, line.text, fonts[line.kind], colors[line.kind], line.lineHeight, 'left:0;top:0;right:0;text-align:center', outline));
 }
 
 /**
@@ -126,7 +130,8 @@ export async function wireCreditsColumn(root, theme) {
   const W = parseFloat(col.style.width);
   const layout = creditsMovieLayout(creditsMovieLines(doc), W, s, measure, col.hasAttribute('data-stacked'));
   const colors = creditsMovieColors(theme, mainMenuColors(theme));
-  content.innerHTML = layout.lines.map((l, i) => lineHtml(l, i, fonts, colors, layout.stacked)).join('');
+  const outline = creditsOutline(s);
+  content.innerHTML = layout.lines.map((l, i) => lineHtml(l, i, fonts, colors, layout.stacked, outline)).join('');
   content.style.height = `${layout.height}px`;
   const wrappers = [...content.querySelectorAll('[data-mmc-line]')];
   const alphas = wrappers.map(() => -1);

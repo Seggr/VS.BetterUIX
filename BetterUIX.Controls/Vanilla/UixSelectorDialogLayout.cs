@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Rendering;
 
 namespace BetterUIX.Controls.Vanilla;
@@ -41,8 +42,18 @@ public readonly record struct UixToolModeLayout(float Width, float Height, int C
 /// <summary>
 /// Layout of the BetterUIX recipe selector (vanilla <c>GuiDialogBlockEntityRecipeSelector</c>); dialog-relative,
 /// unscaled. The recipe grid sits in an inset well below the title bar; the hovered recipe's name, description and
-/// ingredient line follow below it.
+/// ingredient line follow below it. At most <see cref="UixSelectorDialogLayout.RecipeMaxVisibleRows"/> rows are shown; with
+/// more the grid scrolls inside <see cref="Clip"/> and a scrollbar (<see cref="Scrollbar"/>) sits right of the inset.
 /// </summary>
+/// <param name="Width">Dialog width.</param>
+/// <param name="Height">Dialog height.</param>
+/// <param name="Columns">Grid columns (vanilla: min(n, 7)).</param>
+/// <param name="Rows">All grid rows (vanilla: ceil(n / columns)), visible or not.</param>
+/// <param name="Inset">The inset well around the visible rows.</param>
+/// <param name="Grid">The whole grid element (all <see cref="Rows"/>), at its unscrolled position (top = <see cref="Clip"/> top).</param>
+/// <param name="Name">The hovered recipe's name text.</param>
+/// <param name="Description">The hovered recipe's description text.</param>
+/// <param name="Ingredient">The hovered recipe's ingredient text.</param>
 public readonly record struct UixRecipeSelectorLayout(
     float Width,
     float Height,
@@ -52,7 +63,53 @@ public readonly record struct UixRecipeSelectorLayout(
     UixRect Grid,
     UixRect Name,
     UixRect Description,
-    UixRect Ingredient);
+    UixRect Ingredient)
+{
+    /// <summary>Rows shown at once: min(<see cref="Rows"/>, <see cref="UixSelectorDialogLayout.RecipeMaxVisibleRows"/>).</summary>
+    public int VisibleRows { get; init; } = Math.Min(Rows, UixSelectorDialogLayout.RecipeMaxVisibleRows);
+
+    /// <summary>Whether more rows exist than are shown (the grid scrolls; a scrollbar is added).</summary>
+    public bool IsScrollable => Rows > VisibleRows;
+
+    /// <summary>
+    /// The viewport of the grid: the visible rows without the last row's trailing slot padding while it scrolls (the grid is clipped
+    /// to it); the grid rect itself otherwise.
+    /// </summary>
+    public UixRect Clip { get; init; } = Grid;
+
+    /// <summary>The scrollbar right of the inset, as tall as the inset; zero width when nothing scrolls.</summary>
+    public UixRect Scrollbar { get; init; }
+
+    /// <summary>Height of every row (unscaled, trailing padding included): <see cref="Rows"/> x pitch.</summary>
+    public float ContentHeight => Rows * UixSelectorDialogLayout.Pitch;
+
+    /// <summary>
+    /// The largest scroll offset (unscaled): the hidden rows' height, so at the end the last row's slots end exactly at the clip's
+    /// bottom; 0 when nothing scrolls. Also the scrollbar's value range (visible <see cref="Clip"/> height, total
+    /// <see cref="ContentHeight"/> minus the trailing padding).
+    /// </summary>
+    public float MaxScroll => IsScrollable ? (Rows - VisibleRows) * UixSelectorDialogLayout.Pitch : 0f;
+
+    /// <summary><paramref name="offset"/> clamped to 0..<see cref="MaxScroll"/>; NaN gives 0.</summary>
+    public float ClampScroll(float offset) => float.IsNaN(offset) ? 0f : Math.Clamp(offset, 0f, MaxScroll);
+
+    /// <summary>
+    /// The rows at least partly inside the viewport at scroll <paramref name="offset"/> (clamped first): first row and the row after the
+    /// last (exclusive end). All rows when nothing scrolls.
+    /// </summary>
+    public (int First, int End) VisibleRowRange(float offset)
+    {
+        if (!IsScrollable)
+        {
+            return (0, Rows);
+        }
+        const float pitch = UixSelectorDialogLayout.Pitch;
+        float scroll = ClampScroll(offset);
+        int first = Math.Clamp((int)MathF.Floor(scroll / pitch), 0, Rows);
+        int end = Math.Clamp((int)MathF.Ceiling((scroll + Clip.Height) / pitch), first, Rows);
+        return (first, end);
+    }
+}
 
 /// <summary>
 /// Pure geometry of the BetterUIX selector dialogs (tool modes, recipe selector). Grid metrics follow vanilla (slot 48 +
@@ -116,6 +173,18 @@ public static class UixSelectorDialogLayout
     public const float RecipeIngredientHeight = 20f;
 
     /// <summary>
+    /// Recipe selector: at most this many recipe rows are shown (user request 2026-12-15; vanilla grows the dialog for every row);
+    /// more rows scroll (scrollbar + mouse wheel).
+    /// </summary>
+    public const int RecipeMaxVisibleRows = 6;
+
+    /// <summary>Recipe selector: gap between the inset and the scrollbar (<see cref="UixGapRoles.ScrollbarGutter"/>).</summary>
+    public const float RecipeScrollbarGap = UixGapRoles.ScrollbarGutter;
+
+    /// <summary>Recipe selector: scrollbar width (the named full lane, <see cref="UixScrollbarStyles.FullLane"/>).</summary>
+    public const float RecipeScrollbarWidth = UixScrollbarStyles.FullLane;
+
+    /// <summary>
     /// The tool mode dialog for lines of <paramref name="lineItemCounts"/> modes (vanilla splits the modes at
     /// <c>SkillItem.Linebreak</c>). Content width = max(longest line × <see cref="Pitch"/>, widest name + 1) like vanilla
     /// (<paramref name="maxNameWidth"/> unscaled; negative / non-finite counts as 0). Null or empty → one empty line. Lines
@@ -173,25 +242,41 @@ public static class UixSelectorDialogLayout
 
     /// <summary>
     /// The recipe selector for <paramref name="recipeCount"/> recipes: min(n, 7) columns, ceil(n / columns) rows
-    /// (n = max(1, count), vanilla), the grid centred in an inset well spanning the content width
-    /// (max(300, grid + inset padding)), then the name, description and ingredient texts.
+    /// (n = max(1, count), vanilla), at most <see cref="RecipeMaxVisibleRows"/> of them visible. The visible rows sit centred in an
+    /// inset well; with more rows the grid scrolls inside <see cref="UixRecipeSelectorLayout.Clip"/> (the visible rows without the last
+    /// trailing padding) and a <see cref="RecipeScrollbarWidth"/> scrollbar follows the inset after <see cref="RecipeScrollbarGap"/>.
+    /// Content width = max(300, inset (grid + inset padding) + scrollbar part); the inset spans it minus the scrollbar part. Then the
+    /// name, description and ingredient texts across the content width. Up to <see cref="RecipeMaxVisibleRows"/> rows nothing changes.
     /// </summary>
     public static UixRecipeSelectorLayout RecipeSelector(int recipeCount)
     {
         int count = Math.Clamp(recipeCount, 1, MaxCount);
         int columns = Math.Min(count, RecipeMaxColumns);
         int rows = (count + columns - 1) / columns;
+        int visibleRows = Math.Min(rows, RecipeMaxVisibleRows);
+        bool scrolls = rows > visibleRows;
         float gridWidth = columns * Pitch;
         float gridHeight = rows * Pitch;
-        float contentWidth = Math.Max(RecipeMinContentWidth, gridWidth + 2 * RecipeInsetPadding);
-        var inset = new UixRect(RecipePadding, RecipePadding + RecipeContentTop, contentWidth, gridHeight + 2 * RecipeInsetPadding);
+        float visibleGridHeight = visibleRows * Pitch;
+        float scrollPart = scrolls ? RecipeScrollbarGap + RecipeScrollbarWidth : 0f;
+        float contentWidth = Math.Max(RecipeMinContentWidth, gridWidth + 2 * RecipeInsetPadding + scrollPart);
+        float insetWidth = contentWidth - scrollPart;
+        var inset = new UixRect(RecipePadding, RecipePadding + RecipeContentTop, insetWidth, visibleGridHeight + 2 * RecipeInsetPadding);
         // Centre the visible slots (the grid's last pitch includes a trailing padding).
         float visibleWidth = gridWidth - (Pitch - 48f);
-        var grid = new UixRect(inset.X + UixPixel.CenterUnscaled(contentWidth, visibleWidth), inset.Y + RecipeInsetPadding, gridWidth, gridHeight);
+        var grid = new UixRect(inset.X + UixPixel.CenterUnscaled(insetWidth, visibleWidth), inset.Y + RecipeInsetPadding, gridWidth, gridHeight);
+        // Scrolling: the viewport ends where the last visible row's slots end (its trailing padding is not shown).
+        UixRect clip = scrolls ? new UixRect(grid.X, grid.Y, gridWidth, visibleGridHeight - (Pitch - 48f)) : grid;
+        var scrollbar = new UixRect(inset.Right + (scrolls ? RecipeScrollbarGap : 0f), inset.Y, scrolls ? RecipeScrollbarWidth : 0f, inset.Height);
         var name = new UixRect(RecipePadding, inset.Bottom + RecipeNameGap, contentWidth, RecipeNameHeight);
         var description = new UixRect(RecipePadding, name.Bottom + RecipeTextGap, contentWidth, RecipeDescriptionHeight);
         var ingredient = new UixRect(RecipePadding, description.Bottom + RecipeTextGap, contentWidth, RecipeIngredientHeight);
         return new UixRecipeSelectorLayout(contentWidth + 2 * RecipePadding, ingredient.Bottom + RecipePadding, columns, rows, inset, grid,
-            name, description, ingredient);
+            name, description, ingredient)
+        {
+            VisibleRows = visibleRows,
+            Clip = clip,
+            Scrollbar = scrollbar,
+        };
     }
 }

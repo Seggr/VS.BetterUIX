@@ -413,6 +413,20 @@ public static class UixNavigationStyles
         return new UixStateStyles(normal, hovered, UixItemStates.Pressed(hovered), normal with { Opacity = UixSelectionStyles.DisabledOpacity });
     }
 
+    /// <summary>
+    /// Style class of a horizontal tab strip's overflow arrows (<see cref="UixTabs"/>: left and right of tabs that do not fit, pure
+    /// <see cref="UixTabOverflow"/>): fill = the arrow wash, <see cref="UixVisual.TextColor"/> = the chevron, Disabled = at that end.
+    /// </summary>
+    public const string TabScrollArrowClass = "tabs.scroll";
+
+    /// <summary>
+    /// <c>tabs.scroll</c>: a tab strip overflow arrow, by default the look of <c>nav.scroll</c> (<see cref="ScrollArrow"/>): no fill and a
+    /// muted chevron at rest; hover <see cref="HoverFill"/> and the text colour; pressed that fill darkened 20 % and the chevron 1 px down;
+    /// disabled (the strip is scrolled to that end) the muted chevron at <see cref="UixSelectionStyles.DisabledOpacity"/>; radius md. Its
+    /// own class so a style document can restyle the strip arrows apart from the nav list arrows.
+    /// </summary>
+    public static UixStateStyles TabScrollArrow(UixTheme theme) => ScrollArrow(theme);
+
     /// <summary>Style class of an underline tab (<see cref="TabItem"/>), audit ST-01.</summary>
     public const string TabItemClass = "tabs.item";
 

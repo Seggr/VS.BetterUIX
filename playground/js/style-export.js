@@ -673,6 +673,7 @@ const SNAPSHOT_PROPS = [
   'box-shadow', 'opacity', 'color', 'transform', 'translate', 'scale', 'rotate',
   'text-shadow', 'filter', 'backdrop-filter', 'clip-path', 'mask-image', '-webkit-mask-image', 'mix-blend-mode',
   'outline-style', 'outline-width', 'outline-color',
+  '-webkit-text-stroke-width', '-webkit-text-stroke-color',
 ];
 const PSEUDO_PROPS = ['content', 'background-color', 'background-image', 'border-top-width', 'box-shadow'];
 
@@ -954,6 +955,19 @@ export function mapSnapshot(snap, theme, report) {
       report('box-shadow', 'unsupported', `ring shadow ${ringText(ring)} not exported (the element already has a border; UixVisual has one)`);
     }
     rest.forEach((s) => report('box-shadow', 'unsupported', `ring shadow ${ringText(s)} not exported (only one ring maps to the border)`));
+  }
+  // A text outline (-webkit-text-stroke) on an element without a border: text classes draw their border fields as the glyph outline
+  // (C# UixTextOutline: mainmenu.credits.*, bossbar.label), so it is exported there.
+  const strokeW = px(snap['-webkit-text-stroke-width'] ?? '0');
+  const strokeC = strokeW > 0 ? parseCssColor(snap['-webkit-text-stroke-color'] ?? 'transparent') : null;
+  if (strokeC && strokeC.a > 0) {
+    if (v.borderWidth === 0) {
+      v.borderWidth = round(strokeW);
+      v.borderColor = strokeC;
+      report('-webkit-text-stroke', 'info', `text outline ${round(strokeW)}px ${C.toHex(strokeC)} exported as the border (a text class draws its border as the glyph outline)`);
+    } else {
+      report('-webkit-text-stroke', 'unsupported', 'text outline not exported (the element already has a border; UixVisual has one)');
+    }
   }
   // Elevation from the layer with the most depth (largest blur, then offset); the others are dropped.
   const depth = (s) => s.blur + Math.abs(s.y) + Math.abs(s.x);

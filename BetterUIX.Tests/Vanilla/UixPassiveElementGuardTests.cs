@@ -40,6 +40,7 @@ public sealed class UixPassiveElementGuardTests : IDisposable
         "BetterUIX.Showcase.Views.ShowcaseStatbarValues",
         "BetterUIX.Showcase.Views.ShowcaseNutritionStrip",
         "BetterUIX.Vanilla.UixSettingsWindow+SettingsTicker",
+        "BetterUIX.Vanilla.ComposerStaticLayer",
     };
 
     /// <summary>

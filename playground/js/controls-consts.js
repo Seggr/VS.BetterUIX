@@ -13,8 +13,11 @@
 //   TOAST_METRICS      <- UixToastMetrics      (toast padding, close, stack; .uix-toast)
 //   MODAL_LAYOUT       <- UixModalLayout       (modal width, title bar, body, footer; .uix-modal)
 //   TOOLTIP_PRESENTER  <- UixTooltipPresenter  (tooltip depth, padding, key gap; .uix-tooltip)
+//   TAB_OVERFLOW       <- UixTabOverflow       (horizontal tab strip overflow arrows: class tabs.scroll; .uix-tabs--overflow)
 // controls.css still writes these values as tokens / px (the shipped C# wins on disagreement, playground/README.md); a view that
 // computes control geometry in JS reads it from here.
+// Functions: rowGrow / rowFit / rowTotal = UixRowFit.Grow / .Fit / .Total (a button / tab row sized from labels measured at the drawn
+// font: a design width is a minimum; a row that does not fit gives back spare room first, the labels' own width only as a last resort).
 
 export const BUTTON_METRICS = {
   smHeightStep: 7,
@@ -190,3 +193,44 @@ export const TOOLTIP_PRESENTER = {
   paddingY: 4,
   keyGap: 8,
 };
+
+export const TAB_OVERFLOW = {
+  arrowWidth: 24,
+  arrowGap: 4,
+  iconSize: 16,
+  endTolerance: 0.5,
+};
+
+const rowFin = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
+
+/** UixRowFit.Grow: per item max(preferred, ceil(required)) (a missing required entry counts as 0). One number each: one width. */
+export function rowGrow(preferred, required) {
+  if (!Array.isArray(preferred)) return Math.max(rowFin(preferred), Math.ceil(rowFin(required)));
+  return preferred.map((p, i) => Math.max(rowFin(p), Math.ceil(rowFin(required?.[i] ?? 0))));
+}
+
+/** UixRowFit.Total: the widths plus gap between neighbours. */
+export function rowTotal(widths, gap) {
+  return widths.reduce((n, w) => n + rowFin(w), 0) + Math.max(0, widths.length - 1) * rowFin(gap);
+}
+
+/**
+ * UixRowFit.Fit: widths fitted into available (gap between neighbours). Fits: unchanged. Too wide: spare room above required first (in
+ * proportion to it), then every item at its content width shrunk in proportion (last resort). Whole units (floored); no room: zeros.
+ */
+export function rowFit(widths, required, available, gap) {
+  const n = widths.length;
+  const out = widths.map(rowFin);
+  const room = rowFin(available) - Math.max(0, n - 1) * rowFin(gap);
+  const sum = out.reduce((a, w) => a + w, 0);
+  if (n === 0 || sum <= room) return out;
+  if (!(room > 0)) return out.map(() => 0);
+  const excess = sum - room;
+  const spare = out.map((w, i) => Math.max(0, w - Math.ceil(rowFin(required?.[i] ?? 0))));
+  const slack = spare.reduce((a, w) => a + w, 0);
+  if (slack >= excess) return out.map((w, i) => Math.floor(w - (excess * spare[i]) / slack));
+  const atContent = out.map((w, i) => w - spare[i]);
+  const total = atContent.reduce((a, w) => a + w, 0);
+  const factor = total > 0 ? room / total : 0;
+  return atContent.map((w) => Math.max(0, Math.floor(w * factor)));
+}

@@ -106,6 +106,46 @@ public static class UixBypassedHooks
         return text;
     }
 
+    /// <summary>
+    /// The Notification line for one owner whose hooks a BetterUIX skip-original prefix DEFERS rather than bypasses: the vanilla code that
+    /// calls them is skipped while <paramref name="replacement"/> batches and runs once afterwards, so they run once per batch (for the
+    /// last change only) instead of once per change. <paramref name="restore"/> (optional) says how to get vanilla behaviour back.
+    /// </summary>
+    public static string CoalescedMessage(string replacement, UixBypassedHookGroup group, string? restore = null)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+        bool one = group.Methods.Count == 1;
+        string text = $"[BetterUIX] '{group.Owner}' patches {string.Join(", ", group.Methods)}; {Trim(replacement)} defers the vanilla code "
+            + $"that calls {(one ? "that method" : "those methods")} and runs it once afterwards, so {(one ? "this hook runs" : "these hooks run")} "
+            + "once per batch (for the last change only) instead of once per change.";
+        if (!string.IsNullOrWhiteSpace(restore))
+        {
+            text += " " + Trim(restore) + ".";
+        }
+        return text;
+    }
+
+    /// <summary>
+    /// The Notification line for one owner whose hooks made a BetterUIX replacement STEP ASIDE (yield mode: vanilla runs, so the hooks
+    /// do too): <c>[BetterUIX] Stepped aside for &lt;owner&gt;'s &lt;hooks&gt; on &lt;methods&gt;: &lt;outcome&gt;, so this hook runs /
+    /// these hooks run.</c> plus an optional <paramref name="hint"/> (how to apply BetterUIX anyway). <paramref name="hooks"/> names the
+    /// kind ("slot drawing hooks"), <paramref name="outcome"/> what the player sees ("slot grids draw like vanilla").
+    /// </summary>
+    public static string SteppedAsideMessage(string hooks, UixBypassedHookGroup group, string outcome, string? hint = null)
+    {
+        ArgumentNullException.ThrowIfNull(group);
+        bool one = group.Methods.Count == 1;
+        string text = $"[BetterUIX] Stepped aside for {group.Owner}'s {Trim(hooks)} on {string.Join(", ", group.Methods)}: {Trim(outcome)}, "
+            + $"so {(one ? "this hook runs" : "these hooks run")}.";
+        if (!string.IsNullOrWhiteSpace(hint))
+        {
+            text += " " + Capitalize(Trim(hint)) + ".";
+        }
+        return text;
+    }
+
+    private static string Capitalize(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
+
     private static string Trim(string? text) => (text ?? string.Empty).Trim().TrimEnd('.');
 }
 
