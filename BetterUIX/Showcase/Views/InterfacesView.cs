@@ -139,8 +139,8 @@ public sealed partial class InterfacesView : IShowcaseView
         ComposeInventoryWindow(composer, context, row);
         ComposeCharacterWindow(composer, context, row, drawerOpen: true);
         ComposeCharacterWindow(composer, context, row, drawerOpen: false);
-        ComposeCombatOverhaulWindow(composer, context, row, vanity: false);
-        ComposeCombatOverhaulWindow(composer, context, row, vanity: true);
+        ComposeCombatOverhaulWindow(composer, context, row);
+        ComposeCombatOverhaulArmorWindow(composer, context, row);
         ComposeDeathScreen(composer, context, row, width);
         y = row.End() + SectionGap;
 
@@ -298,93 +298,167 @@ public sealed partial class InterfacesView : IShowcaseView
         ComposeStatsDrawer(composer, context, d, x + g.Width, y, toggle);
     }
 
-    /// <summary>Sample size of Overhaul lib legacy compat's vanity inventory as its Vanity view lists it (vanilla armour filtered out).</summary>
-    private const int CombatOverhaulVanitySlots = 38;
-
     /// <summary>
     /// BetterUIX's native version of Overhaul lib legacy compat's Character tab (<see cref="UixCombatOverhaulTabLayout"/>, every slot group of
-    /// <see cref="UixCombatOverhaulSlotFlags.All"/>): the uniform grid in its panel with the environment card on the panel's edges, or (with
-    /// <paramref name="vanity"/>) its Vanity tab: model well, "Hide backpack" switch, the 4-column vanity grid with its scrollbar (a hidden slot
-    /// tinted with their #776666). Display only; the gear, belt and backpack slots show their hover label (their lang).
+    /// <see cref="UixCombatOverhaulSlotFlags.All"/>): the uniform grid in its panel with the environment card on the panel's edges. Display
+    /// only; the gear, belt and backpack slots show their hover label (their lang). No Vanity view (unfinished in that mod, see
+    /// <see cref="UixCombatOverhaulCompat"/>).
     /// </summary>
-    private static void ComposeCombatOverhaulWindow(GuiComposer composer, ShowcaseViewContext context, Flow row, bool vanity)
+    private static void ComposeCombatOverhaulWindow(GuiComposer composer, ShowcaseViewContext context, Flow row)
     {
         UixTheme theme = context.Theme;
         (UixCharacterDialogGeometry g, UixCombatOverhaulTabGeometry t) = UixCombatOverhaulTabLayout.Window(UixCharacterDialogLayout.TabStripHeight,
-            true, UixCombatOverhaulSlotFlags.All, vanityTab: true);
+            true, UixCombatOverhaulSlotFlags.All);
         UixEnvironmentLine[] envLines = UixCharacterEnvironmentLayout.Parse(SampleEnvironmentText());
         UixCharacterEnvironmentGeometry env = UixCharacterEnvironmentLayout.Compute(g, envLines.Length, envLines.Select(l => l.IsNote).ToArray());
         float height = env.WindowHeight;
         var parts = new List<PreviewPart> { new InsetPart(t.Container) };
         const float pitch = UixSlotGridDialogLayout.Pitch;
-        if (vanity)
-        {
-            DummyInventory clothes = Inventory(context.Capi, CombatOverhaulVanitySlots,
-                new Sample(1, "game:clothes-upperbody-tailor-shirt-linen", false, 1), new Sample(4, "game:clothes-lowerbody-tailor-trousers-linen", false, 1));
-            clothes[2].HexBackgroundColor = "#776666";
-            parts.Add(new InsetPart(t.VanityWell));
-            // The rows that fit the clip whole (in game the grid scrolls pixel-wise inside it).
-            int rows = (int)((t.VanityClip.Height + UixSlotGridDialogLayout.SlotPadding) / pitch);
-            int shown = Math.Min(CombatOverhaulVanitySlots, rows * UixCombatOverhaulTabLayout.VanityColumns);
-            for (int i = 0; i < shown; i++)
-            {
-                parts.Add(new SlotPart(new UixRect(t.VanityClip.X + i % UixCombatOverhaulTabLayout.VanityColumns * pitch,
-                    t.VanityClip.Y + i / UixCombatOverhaulTabLayout.VanityColumns * pitch, pitch, pitch), clothes[i]));
-            }
-            float content = UixCombatOverhaulTabLayout.VanityContentHeight(CombatOverhaulVanitySlots);
-            parts.Add(new ScrollbarPart(t.VanityScrollbar, Math.Min(1f, t.VanityClip.Height / content)));
-        }
-        else
-        {
-            DummyInventory gear = Inventory(context.Capi, 15,
-                new Sample(1, "game:clothes-upperbody-tailor-shirt-linen", false, 1), new Sample(4, "game:clothes-lowerbody-tailor-trousers-linen", false, 1),
-                new Sample(12, "game:armor-head-chain-copper", false, 1), new Sample(13, "game:armor-body-chain-copper", false, 1));
-            int[] armor = UixCombatOverhaulCompat.ArmorSlotIds();
-            parts.Add(new SlotPart(t.ArmorHead, gear[armor[0]]));
-            parts.Add(new SlotPart(t.ArmorBody, gear[armor[1]]));
-            parts.Add(new SlotPart(t.ArmorLegs, gear[armor[2]]));
-            parts.AddRange(t.Misc.Select(r => (PreviewPart)new SlotPart(r)));
-            AddColumn(parts, t.LeftSlots, gear, UixCombatOverhaulCompat.LeftSlotIds());
-            parts.Add(new InsetPart(t.Well));
-            AddColumn(parts, t.RightSlots, gear, UixCombatOverhaulCompat.RightSlotIds());
-            parts.AddRange(t.Gear.Concat(t.Belt).Concat(t.Backpack).Select(r => (PreviewPart)new SlotPart(r)));
-        }
-        string caption = vanity ? "Combat Overhaul: Vanity tab (ReplaceCombatOverhaulCharacterTab)" : "Combat Overhaul: native Character tab (ReplaceCombatOverhaulCharacterTab)";
-        (double x, double y) = row.Place(caption, g.Width, height);
+        DummyInventory gear = Inventory(context.Capi, 15,
+            new Sample(1, "game:clothes-upperbody-tailor-shirt-linen", false, 1), new Sample(4, "game:clothes-lowerbody-tailor-trousers-linen", false, 1),
+            new Sample(12, "game:armor-head-chain-copper", false, 1), new Sample(13, "game:armor-body-chain-copper", false, 1));
+        int[] armor = UixCombatOverhaulCompat.ArmorSlotIds();
+        parts.Add(new SlotPart(t.ArmorHead, gear[armor[0]]));
+        parts.Add(new SlotPart(t.ArmorBody, gear[armor[1]]));
+        parts.Add(new SlotPart(t.ArmorLegs, gear[armor[2]]));
+        parts.AddRange(t.Misc.Select(r => (PreviewPart)new SlotPart(r)));
+        AddColumn(parts, t.LeftSlots, gear, UixCombatOverhaulCompat.LeftSlotIds());
+        parts.Add(new InsetPart(t.Well));
+        AddColumn(parts, t.RightSlots, gear, UixCombatOverhaulCompat.RightSlotIds());
+        parts.AddRange(t.Gear.Concat(t.Belt).Concat(t.Backpack).Select(r => (PreviewPart)new SlotPart(r)));
+        (double x, double y) = row.Place("Combat Overhaul: native Character tab (ReplaceCombatOverhaulCharacterTab)", g.Width, height);
         composer.AddInteractiveElement(new ShowcaseWindowPreview(context.Capi, ElementBounds.Fixed(x, y, g.Width, height),
             "Tyron - Commoner", g.Width, height, parts, context.ReportClick));
-        string[] tabNames = { L("charactertab-character", "Character"), L(UixCombatOverhaulCompat.VanityTabLangKey, "Vanity"), L("charactertab-traits", "Traits") };
-        composer.AddUixTabs(tabNames.Select(n => new UixTabItem(n)).ToArray(), vanity ? 1 : 0,
+        string[] tabNames = { L("charactertab-character", "Character"), L("charactertab-traits", "Traits") };
+        composer.AddUixTabs(tabNames.Select(n => new UixTabItem(n)).ToArray(), 0,
             i => context.ReportClick($"Combat Overhaul character tab: tab {tabNames[i]} (preview only)"), At(x, y, g.Tabs), UixTabsVariant.Underline,
             tabHeight: UixCharacterDialogLayout.TabHeight);
-        UixRect well = vanity ? t.VanityWell : t.Well;
+        UixRect well = t.Well;
         AddCentredLabel(composer, theme, "(player model)", x, y, well with { Y = well.Y + well.Height / 2f - 10f, Height = 20f },
             UixTextSize.Sm, UixLabelTone.Muted);
-        if (vanity)
+        // Their hover labels (their lang keys; English fallback) on the gear, belt and backpack slots.
+        string[] fallbacks =
         {
-            float switchY = t.VanityToggle.Y + MathF.Floor((t.VanityToggle.Height - UixFormMetrics.SwitchHeight) / 2f);
-            composer.AddUixSwitch(L(UixCombatOverhaulCompat.HideBackpackLangKey, "Hide backpack"), false,
-                on => context.ReportClick($"Combat Overhaul Vanity: Hide backpack {(on ? "on" : "off")} (preview only)"),
-                At(x, y, t.VanityToggle with { Y = switchY, Height = UixFormMetrics.SwitchHeight }));
+            "head equipment", "front equipment", "back equipment", "right shoulder equipment", "left shoulder equipment", "waist equipment",
+            "belt left attachment", "belt right attachment", "belt back attachment", "belt front attachment",
+            "backpack first attachment", "backpack second attachment", "backpack third attachment", "backpack fourth attachment",
+        };
+        string[] keys = UixCombatOverhaulCompat.GearLangKeys.Concat(UixCombatOverhaulCompat.BeltLangKeys)
+            .Concat(UixCombatOverhaulCompat.BackpackLangKeys).ToArray();
+        UixRect[] cells = t.Gear.Concat(t.Belt).Concat(t.Backpack).ToArray();
+        for (int i = 0; i < cells.Length; i++)
+        {
+            UixRect cell = cells[i];
+            composer.AddInteractiveElement(new ShowcaseHoverArea(context.Capi, At(x, y, cell with { Width = pitch - UixSlotGridDialogLayout.SlotPadding,
+                Height = pitch - UixSlotGridDialogLayout.SlotPadding })));
+            composer.AddUixTooltipForLast(L(keys[i], fallbacks[i]));
         }
-        else
+        ComposeEnvironmentStrip(composer, theme, env, envLines, x, y);
+    }
+
+    /// <summary>
+    /// BetterUIX's native version of Overhaul lib legacy compat's Armor tab (<see cref="UixCombatOverhaulArmorTabLayout"/>) in the Combat
+    /// Overhaul character window: the panel as wide as the content (never a sideways scrollbar), the real attack tier slider, mode button
+    /// (cycles their four modes here) and texts (<see cref="UixStaticText"/>, aligned like theirs), the Outer / Middle / Skin slots per zone
+    /// and sample stats. Taller than the window: shown scrolled to the top (the rows that fit whole) with the tab viewport's thumb.
+    /// </summary>
+    private static void ComposeCombatOverhaulArmorWindow(GuiComposer composer, ShowcaseViewContext context, Flow row)
+    {
+        UixTheme theme = context.Theme;
+        (UixCharacterDialogGeometry g, _) = UixCombatOverhaulTabLayout.Window(UixCharacterDialogLayout.TabStripHeight, true,
+            UixCombatOverhaulSlotFlags.All);
+        UixEnvironmentLine[] envLines = UixCharacterEnvironmentLayout.Parse(SampleEnvironmentText());
+        UixCharacterEnvironmentGeometry env = UixCharacterEnvironmentLayout.Compute(g, envLines.Length, envLines.Select(l => l.IsNote).ToArray());
+        float height = env.WindowHeight;
+
+        string[] zoneFallbacks = { "Head:", "Face:", "Neck:", "Torso:", "Arms:", "Hands:", "Legs:", "Feet:" };
+        string[] zones = UixCombatOverhaulArmorCompat.ZoneLangKeys.Select((k, i) => L(k, zoneFallbacks[i])).ToArray();
+        string[] modeFallbacks = { "Armor protection", "Damage received", "Hit chance", "Average damage" };
+        string[] modes = UixCombatOverhaulArmorCompat.Modes.Select((mo, i) => L(UixCombatOverhaulArmorCompat.ModeLangKey(mo), modeFallbacks[i])).ToArray();
+        string tierText = L(UixCombatOverhaulArmorCompat.TierLangKey, "Attack tier");
+        string bodyParts = L(UixCombatOverhaulArmorCompat.LegendLeftLangKey, "Body parts");
+        IReadOnlyList<string> damage = UixCombatOverhaulArmorCompat.SplitDamageLegend(L(UixCombatOverhaulArmorCompat.LegendRightLangKey,
+            "Piercing  Slashing  Blunt"));
+        var measures = new UixCombatOverhaulArmorMeasures((float)UixLabel.Measure(tierText, UixTextSize.Sm, null, 0, theme).Width,
+            modes.Max(mo => (float)UixButton.MeasureWidth(mo, null, UixButtonSize.Sm, theme)),
+            zones.Append(bodyParts).Max(z => (float)UixLabel.Measure(z, UixTextSize.Sm, null, 0, theme).Width));
+        UixCombatOverhaulArmorTabGeometry t = UixCombatOverhaulArmorTabLayout.InViewport(g, measures);
+        UixRect v = UixCharacterDialogLayout.Viewport(g);
+        UixRect W(UixRect r) => r with { X = r.X + v.X, Y = r.Y + v.Y };
+        bool Shown(UixRect r) => r.Y + r.Height <= v.Height;
+
+        DummyInventory armor = Inventory(context.Capi, 4, new Sample(0, "game:armor-head-chain-copper", false, 1),
+            new Sample(1, "game:armor-body-chain-copper", false, 1), new Sample(2, "game:clothes-upperbody-tailor-shirt-linen", false, 1));
+        var placed = new Dictionary<(int Zone, int Column), ItemSlot> { [(0, 0)] = armor[0], [(3, 0)] = armor[1], [(3, 2)] = armor[2] };
+        UixRect panel = W(t.Panel);
+        var parts = new List<PreviewPart> { new InsetPart(panel with { Height = v.Bottom - panel.Y }) };
+        for (int zone = 0; zone < UixCombatOverhaulArmorCompat.Zones; zone++)
         {
-            // Their hover labels (their lang keys; English fallback) on the gear, belt and backpack slots.
-            string[] fallbacks =
+            for (int column = 0; column < UixCombatOverhaulArmorCompat.Layers; column++)
             {
-                "head equipment", "front equipment", "back equipment", "right shoulder equipment", "left shoulder equipment", "waist equipment",
-                "belt left attachment", "belt right attachment", "belt back attachment", "belt front attachment",
-                "backpack first attachment", "backpack second attachment", "backpack third attachment", "backpack fourth attachment",
-            };
-            string[] keys = UixCombatOverhaulCompat.GearLangKeys.Concat(UixCombatOverhaulCompat.BeltLangKeys)
-                .Concat(UixCombatOverhaulCompat.BackpackLangKeys).ToArray();
-            UixRect[] cells = t.Gear.Concat(t.Belt).Concat(t.Backpack).ToArray();
-            for (int i = 0; i < cells.Length; i++)
+                if (Shown(t.Slot(zone, column)))
+                {
+                    parts.Add(new SlotPart(W(t.Slot(zone, column)), placed.GetValueOrDefault((zone, column)),
+                        Name: $"Slot {UixCombatOverhaulArmorCompat.SlotId(zone, column)}"));
+                }
+            }
+        }
+        float content = UixCombatOverhaulArmorTabLayout.ScrollContentHeight(g, t);
+        parts.Add(new ScrollbarPart(new UixRect(v.Right - UixCharacterDialogLayout.ScrollbarOverhang, v.Y, UixCharacterDialogLayout.ScrollbarOverhang,
+            v.Height), v.Height / content));
+        (double x, double y) = row.Place("Combat Overhaul: native Armor tab (ReplaceCombatOverhaulArmorTab)", g.Width, height);
+        composer.AddInteractiveElement(new ShowcaseWindowPreview(context.Capi, ElementBounds.Fixed(x, y, g.Width, height),
+            "Tyron - Commoner", g.Width, height, parts, context.ReportClick));
+        string[] tabNames = { L("charactertab-character", "Character"), L("charactertab-traits", "Traits"),
+            L(UixCombatOverhaulArmorCompat.TabLangKey, "Armor") };
+        composer.AddUixTabs(tabNames.Select(n => new UixTabItem(n)).ToArray(), 2,
+            i => context.ReportClick($"Combat Overhaul armor tab: tab {tabNames[i]} (preview only)"), At(x, y, g.Tabs), UixTabsVariant.Underline,
+            tabHeight: UixCharacterDialogLayout.TabHeight);
+
+        void Text(string text, UixRect r, string cls, EnumTextOrientation orientation)
+        {
+            if (Shown(r))
             {
-                UixRect cell = cells[i];
-                composer.AddInteractiveElement(new ShowcaseHoverArea(context.Capi, At(x, y, cell with { Width = pitch - UixSlotGridDialogLayout.SlotPadding,
-                    Height = pitch - UixSlotGridDialogLayout.SlotPadding })));
-                composer.AddUixTooltipForLast(L(keys[i], fallbacks[i]));
+                composer.AddInteractiveElement(new UixStaticText(context.Capi, text, At(x, y, W(r)), UixTextSize.Sm, styleClass: cls, wrap: false)
+                {
+                    Orientation = orientation,
+                });
+            }
+        }
+        Text(tierText, t.TierLabel, UixFormStyles.LabelClass, EnumTextOrientation.Left);
+        composer.AddUixSlider(UixCombatOverhaulArmorCompat.MinTier, UixCombatOverhaulArmorCompat.MaxTier, UixCombatOverhaulArmorCompat.DefaultTier,
+            tier => context.ReportClick($"Combat Overhaul armor tab: attack tier {tier:0} (preview only)"), At(x, y, W(t.TierSlider)),
+            UixCombatOverhaulArmorCompat.TierStep, "{v}", UixSliderTooltip.Auto, UixCombatOverhaulArmorTabLayout.TierValueWidth);
+        int mode = 0;
+        UixButton? button = null;
+        button = new UixButton(context.Capi, modes[0], () =>
+        {
+            mode = (mode + 1) % modes.Length;
+            button!.Text = modes[mode];
+            return true;
+        }, At(x, y, W(t.ModeButton)), UixButtonVariant.Secondary, UixButtonSize.Sm);
+        composer.AddInteractiveElement(button);
+        Text(bodyParts, t.BodyPartsLegend, UixFormStyles.LabelMutedClass, EnumTextOrientation.Center);
+        Text(L(UixCombatOverhaulArmorCompat.LegendMiddleLangKey, "Layers"), t.LayersLegend, UixFormStyles.LabelMutedClass, EnumTextOrientation.Center);
+        for (int i = 0; i < damage.Count; i++)
+        {
+            Text(damage[i], damage.Count == UixCombatOverhaulArmorCompat.StatColumns ? t.DamageLegends[i] : t.DamageLegendSpan,
+                UixFormStyles.LabelMutedClass, EnumTextOrientation.Center);
+        }
+        // Sample raw factors (their GetDamageReductionFactor per piercing / slashing / blunt), shown as "Armor protection".
+        float[][] factors =
+        {
+            new[] { 0.38f, 0.42f, 0.59f }, new[] { 1f, 1f, 1f }, new[] { 1f, 1f, 1f }, new[] { 0.26f, 0.30f, 0.48f },
+            new[] { 0.88f, 0.88f, 0.92f }, new[] { 1f, 1f, 1f }, new[] { 0.88f, 0.88f, 0.92f }, new[] { 1f, 1f, 1f },
+        };
+        for (int zone = 0; zone < UixCombatOverhaulArmorCompat.Zones; zone++)
+        {
+            Text(zones[zone], t.ZoneLabels[zone], UixFormStyles.LabelClass, EnumTextOrientation.Right);
+            string[] stats = UixCombatOverhaulArmorCompat.FormatStats(UixCombatOverhaulDamageMode.OnlyArmor, factors[zone][0], factors[zone][1],
+                factors[zone][2]);
+            for (int column = 0; column < stats.Length; column++)
+            {
+                Text(stats[column], t.Stat(zone, column), UixFormStyles.LabelClass, EnumTextOrientation.Center);
             }
         }
         ComposeEnvironmentStrip(composer, theme, env, envLines, x, y);

@@ -4,12 +4,12 @@ using Xunit;
 namespace BetterUIX.Tests.Controls;
 
 /// <summary>
-/// <see cref="UixTabIndexMap"/>: a tab strip with one extra BetterUIX tab (e.g. the Combat Overhaul Vanity tab after Character) mapped
+/// <see cref="UixTabIndexMap"/>: a tab strip with one extra BetterUIX tab (e.g. a second view of the Character tab right after it) mapped
 /// to the dialog's vanilla tab list.
 /// </summary>
 public class UixTabIndexMapTests
 {
-    private static readonly UixTabIndexMap Vanity = new(ExtraStripIndex: 1, HostVanillaIndex: 0);
+    private static readonly UixTabIndexMap Extra = new(ExtraStripIndex: 1, HostVanillaIndex: 0);
 
     [Fact]
     public void Identity_NoExtra()
@@ -61,15 +61,15 @@ public class UixTabIndexMapTests
 
     [Theory]
     [InlineData(0, 0)] // Character
-    [InlineData(1, 0)] // Vanity -> its host, Character
+    [InlineData(1, 0)] // the extra tab -> its host, Character
     [InlineData(2, 1)] // Traits
     [InlineData(3, 2)] // Gourmand
     [InlineData(-1, -1)]
     [InlineData(int.MinValue, int.MinValue)]
     public void ToVanilla(int strip, int expected)
     {
-        Assert.True(Vanity.HasExtra);
-        Assert.Equal(expected, Vanity.ToVanilla(strip));
+        Assert.True(Extra.HasExtra);
+        Assert.Equal(expected, Extra.ToVanilla(strip));
     }
 
     [Theory]
@@ -80,8 +80,8 @@ public class UixTabIndexMapTests
     [InlineData(int.MinValue, int.MinValue)]
     public void ToStrip_NeverTheExtraTab(int vanilla, int expected)
     {
-        Assert.Equal(expected, Vanity.ToStrip(vanilla));
-        Assert.NotEqual(Vanity.ExtraStripIndex, Vanity.ToStrip(vanilla));
+        Assert.Equal(expected, Extra.ToStrip(vanilla));
+        Assert.NotEqual(Extra.ExtraStripIndex, Extra.ToStrip(vanilla));
     }
 
     [Theory]
@@ -91,7 +91,7 @@ public class UixTabIndexMapTests
     [InlineData(5)]
     public void ToStrip_ThenToVanilla_RoundTrips(int vanilla)
     {
-        Assert.Equal(vanilla, Vanity.ToVanilla(Vanity.ToStrip(vanilla)));
+        Assert.Equal(vanilla, Extra.ToVanilla(Extra.ToStrip(vanilla)));
     }
 
     [Theory]
@@ -101,7 +101,7 @@ public class UixTabIndexMapTests
     [InlineData(-3, 1)]
     public void StripCount_OneMore(int vanillaCount, int expected)
     {
-        Assert.Equal(expected, Vanity.StripCount(vanillaCount));
+        Assert.Equal(expected, Extra.StripCount(vanillaCount));
     }
 
     [Fact]

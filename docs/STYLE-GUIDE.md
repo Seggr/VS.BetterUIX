@@ -1289,11 +1289,19 @@ checks stay as guards.
   and its element keys (`armorSlots*`, `miscSlot1-3`, `leftSlots`, `rightSlots`, `gearSlots1-6`, `additionalSlots10-13` / `20-23`), on
   one uniform grid in a `panel` (10 from the panel edge on every side, 10 between columns and around the model well, 10 before the
   belt / backpack row; their hover labels as tooltips); the window content is the panel (442 x 381 with every group, window 462 wide)
-  and the environment card follows it; its Vanity view (only while its `VanityTabEnabled` is set) is its own "Vanity" tab right after
-  Character (`curTab` stays 0, strip mapped by `UixTabIndexMap`, mods see vanilla indices): model well, "Hide backpack" `UixSwitch`
-  calling its own `IsBackpackHidden` / `SetHideBackpack`, the 4-column vanity grid (its slot filter, recolour and click callback,
-  client-network packets) with a scrollbar; its prefix is an honoured hook; another foreign patch there or a missing member (one
-  Warning with its version) hosts its own tab instead (`HostForeignCharacterTab`); off = its own tab, hosted). Groups `HudKeys` / `ModApiKeys` / `ModWorkaroundKeys` report
+  and the environment card follows it; its prefix is an honoured hook; another foreign patch there or a missing member (one
+  Warning with its version) hosts its own tab instead (`HostForeignCharacterTab`); off = its own tab, hosted), `ReplaceCombatOverhaulArmorTab`
+  (native version of the same mod's Armor tab, not a workaround: acts only while `overhaulliblegacycompat` is loaded and adds its
+  "Armor" tab (Combat Overhaul or its fork present), the current tab's handler is its `GuiDialogPatches.composeArmorTab` (matched by
+  method) and no foreign mod patches that handler; `CombatOverhaulArmorTab`, pure `UixCombatOverhaulArmorTabLayout` /
+  `UixCombatOverhaulArmorCompat` (built against 1.2.18): a `panel` exactly as wide as the window content in the tab viewport (vertical
+  scrolling only, never a sideways scrollbar), the attack tier `UixSlider` (0..12, their `_currentAttackTier`) and mode `UixButton`
+  (`button.secondary`, their `_calculationType`, both read and written so the choice is shared with their tab), legends and zone labels
+  as `UixStaticText` (`label.muted` / `label`, aligned like theirs; their lang keys and hover texts), the Outer / Middle / Skin slots per
+  zone (their `IndexFromArmorType`, client-network packets) and the piercing / slashing / blunt stats from their
+  `GetDamageReductionFactor`, formatted like their `SetStatsValues`, refreshed on the slider, the button and their inventory's
+  `OnSlotModified`; a foreign patch on the handler (one Notification) or a missing member (one Warning with its version) hosts its own
+  tab; a failure turns it off for the session and hosts its tab in the same compose; off = its own tab, hosted). Groups `HudKeys` / `ModApiKeys` / `ModWorkaroundKeys` report
   missing keys (`MissingRestyleKeys`, `MissingHudKeys`, `MissingModApiKeys`, `MissingModWorkaroundKeys`) and the host rewrites
   the file.
 - **Vanilla fixes** (`VanillaFixKeys`, written after `CinematicKeys`; a missing one sets `MissingVanillaFixKeys` and the host rewrites
@@ -1434,7 +1442,7 @@ checks stay as guards.
 | `js/mainmenu-login-consts.js` | `LOGIN_SCREEN` <- `UixLoginScreenLayout` (login / update card: M width 480, label-above-field rows, ornate button gap 10, status below the buttons up to 100, art canvas 2322 x 1187, login card at art left 0.035 / art top 0.493 of the art rect, edge margin 16; no demo, D16) |
 | `js/mainmenu-credits-consts.js`, `js/views/mainmenu-credits.js`, `css/mainmenu-credits.css` | FEAT-0057 movie credits (approved; C# `Vanilla/UixMainMenuCredits.cs`): `CREDITS_MOVIE` <- `UixCreditsMovieLayout` (column width 400 = `MAIN_MENU_SCREEN.creditsWidth`; narrow fallback 240 = `MAIN_MENU_SCREEN.creditsNarrowWidth` when the wide column would reach the button column, `mainMenuScreen` `creditsMode` / C# `UixMainMenuCreditsMode`, rows stacked role over names with `stackedRoleGap`; gaps, `fadeBandRows` 9, `fadeEdgeAlpha` 0.1), `CREDITS_MOVIE_SIZE` <- `UixCreditsMovieSize`, `CREDITS_MOVIE_WEIGHT` <- `UixCreditsMovieWeight`, `CREDITS_MOVIE_STYLE` <- `UixCreditsMovieStyle`, `CREDITS_OUTLINE` <- `UixCreditsOutline` (text outline of every credits class, drawn as `-webkit-text-stroke` with `paint-order: stroke fill`; the Style exporter reads a text stroke back into the border fields); reads the shipped data file `BetterUIX/assets/betteruix/config/mainmenu-credits.json` (C# `UixCreditsData`); mounted by the main-menu home mock in `views/interfaces.js` |
 | `playground/fantasy-buttons.html` | Standalone source mock-up of the ornate button art (`UixOrnatePalette`, `button.ornate.*`); playground-only by design, uses web font Cinzel which is not shipped; `ornate-palettes.json` + `OrnatePlaygroundJsSyncTests` carry the synced values |
-| `js/interfaces.js`, `inventory.js`, `ornate.js` | Synced const mirrors (windows + legacy restyle, slots, ornate); `interfaces.js` `GAP_ROLES` <- `UixGapRoles` (§7.3), `BLOCK_INFO_HUD` <- `UixBlockInfoHudStyles`, `TUTORIAL_HUD` / `TUTORIAL_HUD_STYLE` <- `UixTutorialHudLayout` / `UixTutorialHudStyles` (Interfaces > HUD), `BOSS_BAR_LABEL` / `BOSS_BAR_LABEL_CLASS` <- `UixBossBarLabelStyles`, `HUD_PLACEMENT` / `HUD_TOOL_MODE_CLASS` <- `UixHudPlacement` / `UixHudToolModeStyles` (read by the HUD layout mockup `views/mockups/hud-layout.js`), `DEV_TOOL_TABS` <- `UixDevToolTabsLayout` (Interfaces view: Restyled vanilla elements, 'AddVerticalTabs (dev tool dialogs)'), `MIXING_BOWL` / `RECIPE_PREVIEW` / `SLOT_HINT` / `MIXING_BOWL_CLASSES` <- `UixMixingBowlLayout` / `UixRecipePreviewLayout` / `UixSlotHint` + `UixSlotHintStyles` / the classes `recipe.preview`, `recipe.preview.error`, `slot.hint` (ports `mixingBowlLayout`, `recipePreviewGeometry`, `parseMixingBowlText`; Interfaces view: 'Mod machines'), `COMBAT_OVERHAUL_TAB` <- `UixCombatOverhaulTabLayout` (ports `coWindowLayout`, `coTabLayout`, `coContainerSize`, `coVanityMaxScroll`; Interfaces view: 'Core windows', Combat Overhaul Character and Vanity tabs; reuses `panel`, `slot`, `slot.tinted`, `tabs.*`, switch and tooltip classes) |
+| `js/interfaces.js`, `inventory.js`, `ornate.js` | Synced const mirrors (windows + legacy restyle, slots, ornate); `interfaces.js` `GAP_ROLES` <- `UixGapRoles` (§7.3), `BLOCK_INFO_HUD` <- `UixBlockInfoHudStyles`, `TUTORIAL_HUD` / `TUTORIAL_HUD_STYLE` <- `UixTutorialHudLayout` / `UixTutorialHudStyles` (Interfaces > HUD), `BOSS_BAR_LABEL` / `BOSS_BAR_LABEL_CLASS` <- `UixBossBarLabelStyles`, `HUD_PLACEMENT` / `HUD_TOOL_MODE_CLASS` <- `UixHudPlacement` / `UixHudToolModeStyles` (read by the HUD layout mockup `views/mockups/hud-layout.js`), `DEV_TOOL_TABS` <- `UixDevToolTabsLayout` (Interfaces view: Restyled vanilla elements, 'AddVerticalTabs (dev tool dialogs)'), `MIXING_BOWL` / `RECIPE_PREVIEW` / `SLOT_HINT` / `MIXING_BOWL_CLASSES` <- `UixMixingBowlLayout` / `UixRecipePreviewLayout` / `UixSlotHint` + `UixSlotHintStyles` / the classes `recipe.preview`, `recipe.preview.error`, `slot.hint` (ports `mixingBowlLayout`, `recipePreviewGeometry`, `parseMixingBowlText`; Interfaces view: 'Mod machines'), `COMBAT_OVERHAUL_TAB` <- `UixCombatOverhaulTabLayout` (ports `coWindowLayout`, `coTabLayout`, `coContainerSize`; Interfaces view: 'Core windows', Combat Overhaul Character tab; reuses `panel`, `slot`, `tabs.*` and tooltip classes) |
 | `js/controls-consts.js` | Synced mirrors of the core control metric classes (PG-03, `ControlsPlaygroundJsSyncTests`): `BUTTON_METRICS` <- `UixButtonStyles`, `MENU_METRICS` <- `UixMenuMetrics`, `NAVIGATION_METRICS` <- `UixNavigationStyles`, `FEEDBACK_METRICS` <- `UixFeedbackStyles`, `DATA_METRICS` <- `UixDataMetrics`, `FORM_METRICS` <- `UixFormMetrics` (switch values in `interfaces.js` `FORM_SWITCH`), `ALERT_LAYOUT`, `TOAST_METRICS`, `MODAL_LAYOUT`, `TOOLTIP_PRESENTER`, `TAB_OVERFLOW` <- `UixTabOverflow` (tab strip overflow arrows; the `tabOverflowStep` / `tabOverflowScrollIntoView` ports live in `js/widgets/nav.js`); controls.css still writes the values as tokens / px |
 | `js/theme.js`, `presets.js`, `color.js`, `easing.js`, `icons.js`, `editor.js`, `section-nav.js` | Theme maths (float32 mirror), presets, colour, easing, icons (`ICON_SCALE` const block + `snapIconSize` / `iconStrokePx` / `iconViewBoxStroke`, port of `UixIconScale`), toolbar, section nav |
 | `js/pixel.js` | Port of `UixPixel` (§8.2): `PIXEL` const block + `roundHalfUp`, `snap`, `line`, `strokeInset`, `position`, `center`, `centerUnscaled`, `safeScale`, `isAtRest`, `stack` |
@@ -1503,10 +1511,21 @@ checks stay as guards.
   Overhaul lib legacy compat's Character tab (`ReplaceCombatOverhaulCharacterTab`): rebuilt natively by `CombatOverhaulCharacterTab`
   (`BetterUIX/Vanilla`; reflection into the mod's own assembly, honoured-hook source, per-session failure switch) at
   `UixCombatOverhaulTabLayout.Window` (pure: `EdgeGap` / `ColumnGap` / `RowGap` 10 = compact section / column roles, `WellWidth` 190,
-  `VanityColumns` 4, `MinVanityWellWidth` 174; content = the panel via `UixCharacterDialogLayout.ComputeForContent`, `Column` = the
-  panel); slot ids, keys, lang keys and the patch check in `UixCombatOverhaulCompat`; the extra Vanity strip tab maps to vanilla tab 0
-  through `UixTabIndexMap` (`UixHorizontalTabsBridge` takes the map). Lang `betteruix:charactertab-vanity`,
-  `betteruix:co-vanity-hidebackpack`. Playground `COMBAT_OVERHAUL_TAB`, `coWindowLayout`, `coTabLayout`, `coVanityMaxScroll`.
+  content = the panel via `UixCharacterDialogLayout.ComputeForContent`, `Column` = the panel); slot ids, keys, lang keys and the patch
+  check in `UixCombatOverhaulCompat`. Playground `COMBAT_OVERHAUL_TAB`, `coWindowLayout`, `coTabLayout`.
+  Vanity is not supported: overhaulliblegacycompat 1.2.18 never registers its VanityInventory (CombatOverhaulSystem.cs:184-199), so the
+  feature does nothing in the source mod. Revisit if a later version registers it.
+  Overhaul lib legacy compat's Armor tab (`ReplaceCombatOverhaulArmorTab`): rebuilt natively by `CombatOverhaulArmorTab`
+  (`BetterUIX/Vanilla`; reflection into the mod's own assembly, foreign patch check on its handler, per-session failure switch with a
+  hosted fallback, bypassed-hook report of its callees) inside the window's tab viewport (`UixCharacterDialogLayout.Viewport`, the
+  scroll view under `ScrollKey`, `HorizontalScroll` off) at `UixCombatOverhaulArmorTabLayout.InViewport` (pure: `EdgeGap` /
+  `ColumnGap` / `RowGap` 10 = compact section / column roles, `LegendGap` 4, `HeaderHeight` 28, `TextHeight` 20, `TierLabelGap` 8 =
+  switch label role, `TierValueWidth` 24, `MinSliderWidth` 96, `MinLabelColumnWidth` 48, `MinStatWidth` 44; panel = the content width,
+  stat columns share what is left after the measured label column and the 150 wide slots, the label column gives way first, content
+  487 high); slot ids, lang keys, mode cycle and stat formatting in `UixCombatOverhaulArmorCompat`. No new style class (`panel`,
+  `label`, `label.muted`, `button.secondary`, the slider and slot classes). `UixStaticText.Orientation` (Left / Center / Right) added
+  for the aligned texts. Playground `COMBAT_OVERHAUL_ARMOR_TAB`, `COMBAT_OVERHAUL_ARMOR`, `coArmorTabLayout`, `coArmorInViewport`,
+  `coArmorScrollContentHeight`, `coArmorSlotId` (Core windows: "Combat Overhaul: native Armor tab").
 - Modal card: `UixWorldsModalLayout.Card(preferredWidth, contentHeight, area)` / `Footer(...)`: the one modal card layout
   of the Worlds window and the world edit screens (clamped by `UixModalLayout.Width` / `ClampHeight`, §7.5).
   `UixFocusRing.ShrinkFor`: an inset focus ring at a CSS outline-offset.

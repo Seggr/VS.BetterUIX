@@ -56,6 +56,9 @@ internal enum CharacterTabContent
 
     /// <summary>BetterUIX's native version of Overhaul lib legacy compat's Character tab (<see cref="CombatOverhaulCharacterTab"/>).</summary>
     CombatOverhaul,
+
+    /// <summary>BetterUIX's native version of Overhaul lib legacy compat's Armor tab (<see cref="CombatOverhaulArmorTab"/>; their handler skipped).</summary>
+    CombatOverhaulArmor,
 }
 
 internal static class UixCharacterWindow
@@ -199,10 +202,25 @@ internal static class UixCharacterWindow
         string characterKey = CharacterTabHosting.TabKey(0, characterHandler, characterOwn && !characterNative);
         (float maxWidth, float maxHeight) = characterNative ? (float.PositiveInfinity, float.PositiveInfinity) : MaxWindowSize(dialog, capi, showArmor);
         UixCharacterDialogGeometry g = co?.Window ?? WindowGeometry(showArmor, characterNative, characterKey, maxWidth, maxHeight);
+        // Overhaul lib legacy compat's Armor tab (its composeArmorTab handler) is rebuilt natively when it can be; otherwise it is hosted.
+        CombatOverhaulArmorTab.Plan? armor = ownTab ? null : CombatOverhaulArmorTab.TryPlan(capi, logger, handler);
 
         if (ownTab && !hostOwnTab)
         {
             Build(dialog, capi, log, inventory, tabs, curTab, null, g, tabKey, co);
+        }
+        else if (armor is not null)
+        {
+            try
+            {
+                Build(dialog, capi, log, inventory, tabs, curTab, null, g, tabKey, co, armor);
+            }
+            catch (Exception) when (CombatOverhaulArmorTab.HasFailed)
+            {
+                // The native Armor tab failed (off for the session, logged once): this compose hosts their tab instead.
+                armor = null;
+                Build(dialog, capi, log, inventory, tabs, curTab, new HostedTab(handler, false, logger), g, tabKey, co);
+            }
         }
         else
         {
@@ -220,7 +238,8 @@ internal static class UixCharacterWindow
             size.Width = g.ModTabArea.Width;
             size.Height = g.ModTabArea.Height;
         }
-        return !ownTab || hostOwnTab ? CharacterTabContent.Hosted
+        return armor is not null ? CharacterTabContent.CombatOverhaulArmor
+            : !ownTab || hostOwnTab ? CharacterTabContent.Hosted
             : co is not null ? CharacterTabContent.CombatOverhaul : CharacterTabContent.Native;
     }
 
@@ -316,13 +335,17 @@ internal static class UixCharacterWindow
     }
 
     /// <summary>
-    /// One build of the window at geometry <paramref name="g"/>: shell, tab strip, the current tab's content (BetterUIX's native Character
-    /// tab when <paramref name="hosted"/> is null, else the hosted handler inside the tab area of a scroll view), environment strip and collapsed
-    /// drawer tab; composed and installed as <see cref="ComposerKey"/>. <paramref name="tabKey"/> names the tab whose scroll position is kept.
+    /// One build of the window at geometry <paramref name="g"/>: shell, tab strip, the current tab's content (BetterUIX's native Armor tab with
+    /// <paramref name="armor"/>, else BetterUIX's native Character tab when <paramref name="hosted"/> is null, else the hosted handler inside the
+    /// tab area of a scroll view), environment strip and collapsed drawer tab; composed and installed as <see cref="ComposerKey"/>.
+    /// <paramref name="tabKey"/> names the tab whose scroll position is kept.
     /// </summary>
     private static void Build(GuiDialogCharacter dialog, ICoreClientAPI capi, Action<Exception> log, IInventory inventory, List<GuiTab> tabs,
-        int curTab, HostedTab? hosted, UixCharacterDialogGeometry g, string tabKey, CombatOverhaulCharacterTab.Plan? co = null)
+        int curTab, HostedTab? hosted, UixCharacterDialogGeometry g, string tabKey, CombatOverhaulCharacterTab.Plan? co = null,
+        CombatOverhaulArmorTab.Plan? armor = null)
     {
+        // The previous build's native Armor tab (if any) stops listening to the armour inventory.
+        CombatOverhaulArmorTab.Detach();
         // Merged environment panel: the window grows by the strip under its content (vanilla's Environment window is skipped).
         UixCharacterEnvironment? environment = CharacterEnvironmentPatch.BeginStrip(dialog, capi);
         UixCharacterEnvironmentGeometry? envGeometry = environment?.Layout(g);
@@ -345,18 +368,9 @@ internal static class UixCharacterWindow
         GuiTab[] tabArray = tabs.ToArray();
         int[] dataInts = tabArray.Select(t => t.DataInt).ToArray();
         int selected = Math.Max(0, UixCharacterDialogLayout.TabIndexForData(dataInts, curTab));
-        // Combat Overhaul's Vanity view is its own strip tab right after the Character tab (strip index 1, standing for vanilla tab 0).
-        UixTabIndexMap map = co is { VanityEnabled: true } && dataInts.Length > 0 ? new UixTabIndexMap(1, 0) : UixTabIndexMap.Identity;
-        bool vanity = co is not null && curTab == 0 && hosted is null && CombatOverhaulCharacterTab.ShowsVanity(co);
-        var names = tabArray.Select(t => t.Name ?? "").ToList();
-        if (map.HasExtra)
-        {
-            names.Insert(map.ExtraStripIndex, Lang.Get(UixCombatOverhaulCompat.VanityTabLangKey));
-        }
-        var items = names.Select(n => new UixTabItem(n)).ToArray();
-        int stripSelected = vanity && map.HasExtra ? map.ExtraStripIndex : map.ToStrip(selected);
-        var strip = new UixTabs(capi, UixMachineDialogs.Bounds(g.Tabs), items, stripSelected,
-            index => QueueStripTab(dialog, capi, dataInts, map, index), UixTabsVariant.Underline)
+        var items = tabArray.Select(t => new UixTabItem(t.Name ?? "")).ToArray();
+        var strip = new UixTabs(capi, UixMachineDialogs.Bounds(g.Tabs), items, selected,
+            index => QueueTab(dialog, capi, dataInts, index), UixTabsVariant.Underline)
         {
             TabHeightOverride = UixCharacterDialogLayout.TabHeight,
             ScrollOffset = tabScroll,
@@ -364,16 +378,15 @@ internal static class UixCharacterWindow
         // Vanilla's "tabs" key for mods (GetHorizontalTabs("tabs") is a hard cast; Gourmand redraws its tab with
         // SetValue(activeElement, true) from its own mouse handlers). Its bounds are their own instance, attached to the shell like
         // the strip's (AddInteractiveElement → parent WithChild, calculated by Compose); DrawOrder −1 runs its sync before the strip.
-        // Mods only see vanilla tab indices (the Vanity tab reads as the Character tab); a tab they select shows its Character view.
         composer.AddInteractiveElement(new UixHorizontalTabsBridge(capi, tabArray, UixMachineDialogs.Bounds(g.Tabs),
-            data =>
-            {
-                CombatOverhaulCharacterTab.SetVanity(dialog, false);
-                QueueTabData(dialog, capi, data);
-            }, strip, map), VanillaTabsKey);
+            data => QueueTabData(dialog, capi, data), strip), VanillaTabsKey);
         composer.AddInteractiveElement(strip, TabsKey);
 
-        if (hosted is null && co is not null)
+        if (armor is not null)
+        {
+            CombatOverhaulArmorTab.Compose(dialog, capi, composer, armor, g, VanillaUiHost.Current?.Logger ?? capi.Logger);
+        }
+        else if (hosted is null && co is not null)
         {
             Action<object> send = UixMachineDialogs.Bind<Action<object>>(dialog, SendMethod!);
             // Their prefix registers the armour icons on every compose, armour slots shown or not (same icons as vanilla's method).
@@ -381,7 +394,7 @@ internal static class UixCharacterWindow
             {
                 RegisterArmorIconsMethod!.Invoke(dialog, null);
             }
-            CombatOverhaulCharacterTab.Compose(capi, composer, inventory, send, bounds => InsetField!.SetValue(dialog, bounds), co, vanity,
+            CombatOverhaulCharacterTab.Compose(composer, inventory, send, bounds => InsetField!.SetValue(dialog, bounds), co,
                 VanillaUiHost.Current?.Logger ?? capi.Logger);
         }
         else if (hosted is null)
@@ -414,9 +427,9 @@ internal static class UixCharacterWindow
         {
             InitHostedScroll(composer, hosted, g, tabKey);
         }
-        else if (vanity)
+        else if (armor is not null)
         {
-            CombatOverhaulCharacterTab.AfterCompose(composer, co!);
+            CombatOverhaulArmorTab.AfterCompose(composer, g, tabKey);
         }
         shownTabKey = tabKey;
     }
@@ -558,6 +571,11 @@ internal static class UixCharacterWindow
             skipped.Add(new VanillaSkippedMethod(ToggleButtonMethod));
             skipped.Add(new VanillaSkippedMethod(HoverTextMethod));
             skipped.Add(new VanillaSkippedMethod(ScrollbarMethod));
+        }
+        else if (content == CharacterTabContent.CombatOverhaulArmor)
+        {
+            // Not calling Overhaul lib legacy compat's composeArmorTab skips its callees (reported by the tab, its own log and restore hint).
+            CombatOverhaulArmorTab.ReportBypassedHooks();
         }
         VanillaBypassedHooks.Report(VanillaUiHost.Current?.Logger, BypassLog, "BetterUIX's character window",
             $"Set \"{UixVanillaUiConfigJson.ReplaceCharacterDialogKey}\": false in {VanillaUiConfig.FileName} for the vanilla character window",
@@ -842,6 +860,7 @@ internal static class UixCharacterWindow
         BypassLog.Reset();
         CharacterTabHosting.Reset();
         CombatOverhaulCharacterTab.Reset();
+        CombatOverhaulArmorTab.Reset();
         shownTabKey = null;
         statsFallbackQueued = false;
         lock (ModIdsGate)
@@ -914,16 +933,6 @@ internal static class UixCharacterWindow
     private static bool IsOwnCharacterTab(GuiDialogCharacter dialog, Action<GuiComposer> handler)
         => CharacterTabMethod is not null && ReferenceEquals(handler.Target, dialog)
             && handler.Method.MethodHandle == CharacterTabMethod.MethodHandle;
-
-    /// <summary>
-    /// A click on strip item <paramref name="index"/>: the extra Vanity tab (<paramref name="map"/>) shows the Character tab's Vanity view, any
-    /// other item its vanilla tab (Character view); both through <see cref="QueueTab"/> with the vanilla index.
-    /// </summary>
-    private static void QueueStripTab(GuiDialogCharacter dialog, ICoreClientAPI capi, IReadOnlyList<int> dataInts, UixTabIndexMap map, int index)
-    {
-        CombatOverhaulCharacterTab.SetVanity(dialog, map.HasExtra && index == map.ExtraStripIndex);
-        QueueTab(dialog, capi, dataInts, map.ToVanilla(index));
-    }
 
     /// <summary>
     /// A tab click: vanilla's <c>OnTabClicked(tab.DataInt)</c> (TabClicked event, curTab, ComposeGuis), queued to the next

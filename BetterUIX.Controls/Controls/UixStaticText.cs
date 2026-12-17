@@ -39,6 +39,7 @@ public class UixStaticText : GuiElementStaticText
     private readonly UixStaticTextPainter painter = new();
     private bool composedVanilla;
     private string styleClass;
+    private EnumTextOrientation orientation = EnumTextOrientation.Left;
 
     /// <param name="capi">The client API.</param>
     /// <param name="text">The text (vanilla lang text where mods compare it).</param>
@@ -71,6 +72,24 @@ public class UixStaticText : GuiElementStaticText
     {
         get => styleClass;
         set => styleClass = ClassOrDefault(value);
+    }
+
+    /// <summary>
+    /// Horizontal alignment of the text in its box (default <see cref="EnumTextOrientation.Left"/>; <see cref="EnumTextOrientation.Center"/> and
+    /// <see cref="EnumTextOrientation.Right"/> as in vanilla; anything else draws left-aligned). Also set on <see cref="GuiElementTextBase.Font"/>
+    /// for the vanilla bake without a runtime.
+    /// </summary>
+    public EnumTextOrientation Orientation
+    {
+        get => orientation;
+        set
+        {
+            orientation = value;
+            if (Font is not null)
+            {
+                Font.Orientation = value;
+            }
+        }
     }
 
     private static string ClassOrDefault(string? cls) => string.IsNullOrWhiteSpace(cls) ? UixFormStyles.LabelClass : cls;
@@ -108,7 +127,7 @@ public class UixStaticText : GuiElementStaticText
         {
             return;
         }
-        painter.Render(api, runtime, this, Bounds, Text, StyleClass, TextSize, Weight, Wrap, EnumTextOrientation.Left, offsetX, offsetY, deltaTime);
+        painter.Render(api, runtime, this, Bounds, Text, StyleClass, TextSize, Weight, Wrap, orientation, offsetX, offsetY, deltaTime);
     }
 
     /// <summary>Draw-only: presses go on to later elements (DES-0012 c46).</summary>

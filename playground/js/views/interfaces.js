@@ -630,8 +630,6 @@ function characterWideTabWindow(theme) {
     `<div class="uix-iface-drawer-host" style="width:${g.width}px;height:${height}px">${win}</div>`);
 }
 
-/** Sample vanity inventory size (Overhaul lib legacy compat: clothes + modded armour + gear slots, vanilla armour filtered out). */
-const CO_VANITY_SLOTS = 38;
 /** Their gear / belt / backpack hover labels (their lang, en). */
 const CO_GEAR_LABELS = ['head equipment', 'front equipment', 'back equipment', 'right shoulder equipment', 'left shoulder equipment', 'waist equipment'];
 const CO_BELT_LABELS = ['belt left attachment', 'belt right attachment', 'belt back attachment', 'belt front attachment'];
@@ -640,54 +638,107 @@ const CO_BACKPACK_LABELS = ['backpack first attachment', 'backpack second attach
 /**
  * BetterUIX's native version of Overhaul lib legacy compat's Character tab (UixCombatOverhaulTabLayout, ReplaceCombatOverhaulCharacterTab):
  * one uniform grid in a panel (edge gap on every side, column gaps around the well, row gap before the belt / backpack row), the window's
- * content = the panel and the environment card on its edges; the Vanity view is its own tab (model well, Hide backpack switch, scrolling
- * 4-column vanity grid). Every group shown here (CO_ALL_FLAGS, vanilla armour column included for the sample).
+ * content = the panel and the environment card on its edges. Every group shown here (CO_ALL_FLAGS, vanilla armour column included for the
+ * sample). No Vanity view: unfinished in that mod (UixCombatOverhaulCompat).
  */
-function combatOverhaulWindow(theme, vanity) {
+function combatOverhaulWindow(theme) {
   const C2 = I.CHARACTER_DIALOG;
-  const { window: g, tab: t } = I.coWindowLayout(C2.tabStripHeight, true, I.CO_ALL_FLAGS, true);
+  const { window: g, tab: t } = I.coWindowLayout(C2.tabStripHeight, true, I.CO_ALL_FLAGS);
   const envLines = I.environmentParse(ENV_SAMPLE_TEXT);
   const env = I.environmentLayout(g, envLines);
   const height = env.windowHeight;
   const { pitch } = I.SLOT_GRID_DIALOG;
-  const names = ['Character', 'Vanity', 'Traits'];
-  const selected = vanity ? 1 : 0;
+  const names = ['Character', 'Traits'];
+  const selected = 0;
   const tabs = `<div class="uix-tabs uix-iface-tabs" data-uix="tabs" style="${px(g.tabs)};--uix-iface-tab-height:${C2.tabHeight}px"><div class="uix-tabs__list" role="tablist">`
     + names.map((name, i) => `<button type="button" class="uix-tab" role="tab" aria-selected="${i === selected}" data-report="Combat Overhaul character tab: tab ${name}">${name}</button>`).join('')
     + '</div></div>';
   const hint = (label) => ` data-tooltip="${esc(label)}" aria-label="${esc(label)}"`;
   const column = (r, ids) => ids.map((id, i) => slot({ x: r.x, y: r.y + i * pitch }, GEAR[id] ?? null)).join('');
   let content = `<div class="uix-panel" data-uix-style="panel" style="${px(t.container)}"></div>`;
-  if (vanity) {
-    const T = I.COMBAT_OVERHAUL_TAB;
-    const cells = [];
-    // The rows that fit the clip whole (in game the grid scrolls pixel-wise inside it).
-    const visibleRows = Math.floor((t.vanityClip.h + I.SLOT_GRID_DIALOG.slotPadding) / pitch);
-    for (let i = 0; i < Math.min(CO_VANITY_SLOTS, visibleRows * T.vanityColumns); i++) {
-      const r = { x: t.vanityClip.x + (i % T.vanityColumns) * pitch, y: t.vanityClip.y + Math.floor(i / T.vanityColumns) * pitch };
-      // Slot 2: a hidden vanity slot (their #776666 background colour, drawn through slot.tinted like every slot colour).
-      cells.push(i === 2
-        ? `<div class="uix-slot uix-slot--tinted" style="left:${r.x}px;top:${r.y}px;--slot-tint:#776666" title="Hidden (click an empty vanity slot to hide / show)"><span class="uix-slot__tint" data-uix-style="slot.tinted"></span></div>`
-        : slot(r, i === 1 ? GEAR[1] : i === 4 ? GEAR[4] : null));
-    }
-    const contentH = I.coSlotsWidth(Math.ceil(CO_VANITY_SLOTS / T.vanityColumns));
-    content += inset(t.vanityWell) + text({ ...t.vanityWell, y: t.vanityWell.y + t.vanityWell.h / 2 - 10 }, '(player model)', { muted: true, center: true })
-      + `<div style="${px({ ...t.vanityToggle, y: t.vanityToggle.y + Math.floor((t.vanityToggle.h - 20) / 2), h: 20 })};position:absolute">${sw('Hide backpack')}</div>`
-      + cells.join('')
-      + staticScrollbar(t.vanityScrollbar, t.vanityClip.h / contentH);
-  } else {
-    content += slot(t.armorHead, GEAR[12]) + slot(t.armorBody, GEAR[13]) + slot(t.armorLegs, null)
-      + t.misc.map((r) => slot(r, null)).join('')
-      + column(t.leftSlots, [0, 1, 2, 11, 3, 4])
-      + inset(t.well) + text({ ...t.well, y: t.well.y + t.well.h / 2 - 10 }, '(player model)', { muted: true, center: true })
-      + column(t.rightSlots, [6, 7, 8, 10, 5, 9])
-      + t.gear.map((r, i) => slot(r, null, { attrs: hint(CO_GEAR_LABELS[i]) })).join('')
-      + t.belt.map((r, i) => slot(r, null, { attrs: hint(CO_BELT_LABELS[i]) })).join('')
-      + t.backpack.map((r, i) => slot(r, null, { attrs: hint(CO_BACKPACK_LABELS[i]) })).join('');
-  }
+  content += slot(t.armorHead, GEAR[12]) + slot(t.armorBody, GEAR[13]) + slot(t.armorLegs, null)
+    + t.misc.map((r) => slot(r, null)).join('')
+    + column(t.leftSlots, [0, 1, 2, 11, 3, 4])
+    + inset(t.well) + text({ ...t.well, y: t.well.y + t.well.h / 2 - 10 }, '(player model)', { muted: true, center: true })
+    + column(t.rightSlots, [6, 7, 8, 10, 5, 9])
+    + t.gear.map((r, i) => slot(r, null, { attrs: hint(CO_GEAR_LABELS[i]) })).join('')
+    + t.belt.map((r, i) => slot(r, null, { attrs: hint(CO_BELT_LABELS[i]) })).join('')
+    + t.backpack.map((r, i) => slot(r, null, { attrs: hint(CO_BACKPACK_LABELS[i]) })).join('');
   const body = tabs + content + environmentStrip(theme, env, envLines);
-  const win = windowHtml(vanity ? 'co-vanity' : 'co-character', g.width, height, 'Tyron - Commoner', body);
-  return item(vanity ? `Combat Overhaul: Vanity tab (${g.width} x ${height})` : `Combat Overhaul: native Character tab (${g.width} x ${height})`,
+  const win = windowHtml('co-character', g.width, height, 'Tyron - Commoner', body);
+  return item(`Combat Overhaul: native Character tab (${g.width} x ${height})`,
+    `<div class="uix-iface-drawer-host" style="width:${g.width}px;height:${height}px">${win}</div>`);
+}
+
+/** Their Armor tab's texts (their lang, en). */
+const CO_ARMOR_ZONES = ['Head:', 'Face:', 'Neck:', 'Torso:', 'Arms:', 'Hands:', 'Legs:', 'Feet:'];
+const CO_ARMOR_MODES = ['Armor protection', 'Damage received', 'Hit chance', 'Average damage'];
+/** Sample armour: [zone, column, gear entry] (column 0 Outer, 1 Middle, 2 Skin) and sample "Armor protection" stats per zone. */
+const CO_ARMOR_SAMPLE = [[0, 0, GEAR[12]], [3, 0, GEAR[13]], [3, 2, GEAR[1]], [6, 2, GEAR[4]]];
+const CO_ARMOR_STATS = [['62%', '58%', '41%'], ['0%', '0%', '0%'], ['0%', '0%', '0%'], ['74%', '70%', '52%'], ['12%', '12%', '8%'],
+  ['0%', '0%', '0%'], ['12%', '12%', '8%'], ['0%', '0%', '0%']];
+/** A slot their armour inventory reports unavailable (blocked by a worn piece): their #777777 tint (zone, column). */
+const CO_ARMOR_BLOCKED = [3, 1];
+
+/**
+ * BetterUIX's native version of Overhaul lib legacy compat's Armor tab (UixCombatOverhaulArmorTabLayout, ReplaceCombatOverhaulArmorTab) in the
+ * Combat Overhaul character window (the Character tab's size): a panel exactly as wide as the content (no sideways scrolling), the attack tier
+ * slider and the mode button, the legends, one row per body zone (label, Outer / Middle / Skin slots, piercing / slashing / blunt). Taller than
+ * the window: it scrolls vertically in the tab viewport (thumb in the shell padding); shown at the top.
+ */
+function combatOverhaulArmorWindow(theme) {
+  const C2 = I.CHARACTER_DIALOG;
+  const A = I.COMBAT_OVERHAUL_ARMOR;
+  const { window: g } = I.coWindowLayout(C2.tabStripHeight, true, I.CO_ALL_FLAGS);
+  const envLines = I.environmentParse(ENV_SAMPLE_TEXT);
+  const env = I.environmentLayout(g, envLines);
+  const height = env.windowHeight;
+  const names = ['Character', 'Traits', 'Armor'];
+  const tabs = `<div class="uix-tabs uix-iface-tabs" data-uix="tabs" style="${px(g.tabs)};--uix-iface-tab-height:${C2.tabHeight}px"><div class="uix-tabs__list" role="tablist">`
+    + names.map((name, i) => `<button type="button" class="uix-tab" role="tab" aria-selected="${i === 2}" data-report="Combat Overhaul armor tab: tab ${name}">${name}</button>`).join('')
+    + '</div></div>';
+  // Measured like the C# (UixLabel.Measure at Sm, UixButton.MeasureWidth at Sm for the widest mode).
+  const labelFont = fonts?.label ?? '14px sans-serif';
+  const m = {
+    tierLabelWidth: measure('Attack tier', labelFont),
+    modeButtonWidth: Math.max(...CO_ARMOR_MODES.map((t) => buttonWidth(t, 'sm'))),
+    labelColumnWidth: Math.max(...[...CO_ARMOR_ZONES, 'Body parts'].map((t) => measure(t, labelFont))),
+  };
+  const t = I.coArmorInViewport(g, m);
+  const v = I.characterViewport(g);
+  const at = (r) => ({ ...r, x: v.x + r.x, y: v.y + r.y });
+  const legend = ['Piercing', 'Slashing', 'Blunt'];
+  const cells = [];
+  for (let zone = 0; zone < A.zones; zone++) {
+    cells.push(text(at(t.zoneLabels[zone]), CO_ARMOR_ZONES[zone], { style: 'text-align:right' }));
+    for (let c = 0; c < A.layers; c++) {
+      const r = at(t.slots[zone * A.layers + c]);
+      const sample = CO_ARMOR_SAMPLE.find(([z, col]) => z === zone && col === c);
+      const id = I.coArmorSlotId(zone, c);
+      cells.push(zone === CO_ARMOR_BLOCKED[0] && c === CO_ARMOR_BLOCKED[1]
+        ? `<div class="uix-slot uix-slot--tinted" style="left:${r.x}px;top:${r.y}px;--slot-tint:#777777" title="Slot ${id}: unavailable (blocked by a worn piece)"><span class="uix-slot__tint" data-uix-style="slot.tinted"></span></div>`
+        : slot(r, sample ? sample[2] : null, { attrs: ` data-slot-id="${id}"` }));
+    }
+    for (let c = 0; c < A.statColumns; c++) cells.push(text(at(t.stats[zone * A.statColumns + c]), CO_ARMOR_STATS[zone][c], { center: true }));
+  }
+  const header = text(at(t.tierLabel), 'Attack tier', { style: 'white-space:nowrap' })
+    + `<div style="${px(at(t.tierSlider))};position:absolute">${slider({ label: 'Attack tier', min: A.minTier, max: A.maxTier, step: A.tierStep, value: A.defaultTier })}</div>`
+    + `<div style="${px(at(t.modeButton))};position:absolute;display:flex" title="${esc(CO_ARMOR_MODES.join(' / '))}">${btn(CO_ARMOR_MODES[0], { variant: 'secondary', size: 'sm', attrs: 'data-report="Combat Overhaul armor tab: mode button (cycles the four modes)" style="width:100%"' })}</div>`;
+  const legends = text(at(t.bodyPartsLegend), 'Body parts', { muted: true, center: true })
+    + text(at(t.layersLegend), 'Layers', { muted: true, center: true })
+    + legend.map((l, i) => text(at(t.damageLegends[i]), l, { muted: true, center: true })).join('');
+  // Clipped to the viewport (scrolled to the top); the vertical thumb sits in the shell padding (ScrollbarOverhang).
+  const total = I.coArmorScrollContentHeight(g, t);
+  const edge = Sc.SCROLL_EDGE_INSET;
+  const thumbW = I.SCROLLBAR.thumbWidth;
+  const track = v.h - 2 * edge;
+  const thumb = { x: v.x + v.w - edge - thumbW, y: v.y + edge, w: thumbW, h: Math.max(16, track * v.h / total) };
+  const content = `<div style="${px({ x: 0, y: 0, w: g.width, h: v.y + v.h })};position:absolute;overflow:hidden;clip-path:inset(${v.y}px 0 0 ${v.x}px)">`
+    + `<div class="uix-panel" data-uix-style="panel" style="${px(at(t.panel))}"></div>${header}${legends}${cells.join('')}</div>`
+    + `<i class="uix-iface-scrollbar__thumb" data-uix-style="scrollbar.thumb" style="${px(thumb)}"></i>`;
+  const body = tabs + content + environmentStrip(theme, env, envLines);
+  const win = windowHtml('co-armor', g.width, height, 'Tyron - Commoner', body);
+  return item(`Combat Overhaul: native Armor tab, ${t.panel.w} wide in a ${g.content.w} content, scrolls ${total - v.h}px (${g.width} x ${height})`,
     `<div class="uix-iface-drawer-host" style="width:${g.width}px;height:${height}px">${win}</div>`);
 }
 
@@ -2957,8 +3008,8 @@ export default {
         `<div class="uix-iface-row">${mixingBowl()}</div><div class="uix-iface-row">${recipePreviewStates()}</div>`)
       + section('Selectors (UixSelectorDialogLayout)', `Tool modes (no title bar; hover a mode for its name) and the recipe selector (hover a recipe). The recipe selector shows at most ${I.SELECTOR_DIALOG.recipeMaxVisibleRows} rows; with more recipes the grid scrolls (mouse wheel over the window, themed scrollbar right of the inset).`,
         `<div class="uix-iface-row">${toolMode(fonts)}${recipeSelector()}${recipeSelector(RECIPE_SCROLL_SAMPLE, `Recipe selector, ${RECIPE_SCROLL_SAMPLE} recipes (${I.SELECTOR_DIALOG.recipeMaxVisibleRows} rows shown, scrolls)`)}</div>`)
-      + section('Core windows (UixInventoryDialogLayout / UixCharacterDialogLayout / UixDeathScreenLayout)', `Survival inventory: backpack ${I.INVENTORY_DIALOG.columns} x ${I.INVENTORY_DIALOG.defaultVisibleRows} visible (bag slots excluded) with its scrollbar, crafting grid and output slot. Character window: compact ${I.CHARACTER_DIALOG.tabHeight}px tabs right under the title bar (mod tabs keep their own content, vanilla y 25 lands ${I.CHARACTER_DIALOG.tabsContentGap}px under the tab line), armour + gear columns, player model well ${I.CHARACTER_DIALOG.insetWidth} wide; the stats panel is a ${I.CHARACTER_STATS_DRAWER.width} wide drawer on the window's right edge (shown open and closed; the edge tab toggles it in game and the state is remembered); vanilla's separate Environment window is merged as a strip under the content (MergeEnvironmentPanel: date, temperature, rainfall and mod lines, refreshed every ${I.CHARACTER_ENVIRONMENT.refreshSeconds} s). The window keeps the Character tab's size for every tab: a hosted Character tab (another mod's patched ComposeCharacterTab) sizes it (area at least ${I.CHARACTER_DIALOG.minCharacterTabAreaWidth} x ${I.CHARACTER_DIALOG.minCharacterTabAreaHeight}) and the environment card lines up with its frame; longer tabs scroll inside the content (thumb ${I.CHARACTER_DIALOG.scrollbarOverhang}px into the right padding). With Overhaul lib legacy compat (Combat Overhaul fork, armoryfork) its Character tab is rebuilt natively (ReplaceCombatOverhaulCharacterTab): its armour / misc / gear / belt / backpack slots on one grid in a panel (${I.COMBAT_OVERHAUL_TAB.edgeGap}px from the panel edge on every side, ${I.COMBAT_OVERHAUL_TAB.columnGap}px between columns and around the well, ${I.COMBAT_OVERHAUL_TAB.rowGap}px before the belt / backpack row; hover a gear, belt or backpack slot for its label), the environment card on the panel's edges, and its Vanity view as its own tab next to Character (model well, Hide backpack switch, ${I.COMBAT_OVERHAUL_TAB.vanityColumns}-column vanity grid that scrolls; a tinted slot = hidden). Death screen: centred card on the overlay backdrop, ${I.DEATH_SCREEN.preferredOffsetY} below centre when the screen allows.`,
-        `<div class="uix-iface-row">${inventoryWindow()}${characterWindow(theme, true)}${characterWindow(theme, false)}${characterHostedWindow(theme, false)}${characterHostedWindow(theme, true)}${characterWideTabWindow(theme)}${combatOverhaulWindow(theme, false)}${combatOverhaulWindow(theme, true)}${deathScreen(theme, fonts, CONTENT_WIDTH)}</div>`)
+      + section('Core windows (UixInventoryDialogLayout / UixCharacterDialogLayout / UixDeathScreenLayout)', `Survival inventory: backpack ${I.INVENTORY_DIALOG.columns} x ${I.INVENTORY_DIALOG.defaultVisibleRows} visible (bag slots excluded) with its scrollbar, crafting grid and output slot. Character window: compact ${I.CHARACTER_DIALOG.tabHeight}px tabs right under the title bar (mod tabs keep their own content, vanilla y 25 lands ${I.CHARACTER_DIALOG.tabsContentGap}px under the tab line), armour + gear columns, player model well ${I.CHARACTER_DIALOG.insetWidth} wide; the stats panel is a ${I.CHARACTER_STATS_DRAWER.width} wide drawer on the window's right edge (shown open and closed; the edge tab toggles it in game and the state is remembered); vanilla's separate Environment window is merged as a strip under the content (MergeEnvironmentPanel: date, temperature, rainfall and mod lines, refreshed every ${I.CHARACTER_ENVIRONMENT.refreshSeconds} s). The window keeps the Character tab's size for every tab: a hosted Character tab (another mod's patched ComposeCharacterTab) sizes it (area at least ${I.CHARACTER_DIALOG.minCharacterTabAreaWidth} x ${I.CHARACTER_DIALOG.minCharacterTabAreaHeight}) and the environment card lines up with its frame; longer tabs scroll inside the content (thumb ${I.CHARACTER_DIALOG.scrollbarOverhang}px into the right padding). With Overhaul lib legacy compat (Combat Overhaul fork, armoryfork) its Character tab is rebuilt natively (ReplaceCombatOverhaulCharacterTab): its armour / misc / gear / belt / backpack slots on one grid in a panel (${I.COMBAT_OVERHAUL_TAB.edgeGap}px from the panel edge on every side, ${I.COMBAT_OVERHAUL_TAB.columnGap}px between columns and around the well, ${I.COMBAT_OVERHAUL_TAB.rowGap}px before the belt / backpack row; hover a gear, belt or backpack slot for its label) and the environment card on the panel's edges (its unfinished Vanity view is not rebuilt). Its Armor tab is rebuilt natively too (ReplaceCombatOverhaulArmorTab): a panel exactly as wide as the content (never a sideways scrollbar) with the attack tier slider (${I.COMBAT_OVERHAUL_ARMOR.minTier}..${I.COMBAT_OVERHAUL_ARMOR.maxTier}) and the mode button, the legends, and one row per body zone (label, Outer / Middle / Skin slots ${I.SLOT_GRID_DIALOG.slotPadding}px apart, ${I.COMBAT_OVERHAUL_ARMOR_TAB.columnGap}px between the columns, the piercing / slashing / blunt stats sharing the rest); taller than the window, it scrolls vertically (a grey slot = unavailable, their tint). Death screen: centred card on the overlay backdrop, ${I.DEATH_SCREEN.preferredOffsetY} below centre when the screen allows.`,
+        `<div class="uix-iface-row">${inventoryWindow()}${characterWindow(theme, true)}${characterWindow(theme, false)}${characterHostedWindow(theme, false)}${characterHostedWindow(theme, true)}${characterWideTabWindow(theme)}${combatOverhaulWindow(theme)}${combatOverhaulArmorWindow(theme)}${deathScreen(theme, fonts, CONTENT_WIDTH)}</div>`)
       + section('Settings window (UixSettingsWindowLayout / UixHotkeyInput)', `In-game settings (escape menu → Settings; the main-menu screen stays vanilla): search across all pages, page list ${I.SETTINGS_WINDOW.navWidth}px wide and Back on the left; on the right the restart banner and the rows (section headers; label + short description, the control right-aligned in a ${I.SETTINGS_WINDOW.controlWidth}px column; in game hover a label for the full help). At most ${I.SETTINGS_WINDOW.defaultWidth} × ${I.SETTINGS_WINDOW.defaultHeight} (fits 1280 × 720 at GUI scale 1), shown here for a ${SETTINGS_SCREEN.w} × ${SETTINGS_SCREEN.h} screen. Key fields capture like the game: click, press a combination, release; Escape cancels; a conflict gets a warning border and a note. Preview only: nothing is saved.`,
         `<div class="uix-iface-row">${item('Settings: graphics page (restart banner)', settingsWindow(0, SETTINGS_GRAPHICS, ['Please restart the game for changes to take effect.', 'Changed: Language']))}${item('Settings: controls page (key capture, one conflict)', settingsWindow(2, SETTINGS_CONTROLS, null))}${item('Settings: a BetterMods tab as a native page ("Mods" heading nav.heading, overflow arrows nav.scroll, File select, (?) hint, reset buttons, a JSON error, Save / Revert bar settings.actionbar + settings.status.*)', settingsWindow(12, SETTINGS_MOD, null, { pages: SETTINGS_MOD_PAGES, overflow: true, bar: { status: 'Unsaved changes', kind: 'warning', applies: 'Applies on the next world load', dirty: true } }))}</div>`)
       + section('Text dialogs (UixTextDialogLayout)', `Batch 5: sign / label / block name text (the editor keeps vanilla's box, MaxWidth + ${I.TEXT_DIALOG.editorExtraWidth} x MaxHeight - ${I.TEXT_DIALOG.editorHeightTrim}, so the in-world wrap is unchanged; signs show the held ink), the sign post (labels left of the eight direction inputs), books (page ${I.TEXT_DIALOG.bookPageWidth} wide, ${BOOK_LINES} lines: vanilla's pagination), the journal (entry list + reading window ${I.TEXT_DIALOG.journalPageWidth} x ${I.TEXT_DIALOG.journalPageHeight}) and the confirm dialog (text ${I.TEXT_DIALOG.confirmTextWidth} wide). Buttons only report the click.`,

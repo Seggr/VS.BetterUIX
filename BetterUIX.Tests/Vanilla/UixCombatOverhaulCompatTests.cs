@@ -7,8 +7,8 @@ using Xunit;
 namespace BetterUIX.Tests.Vanilla;
 
 /// <summary>
-/// <see cref="UixCombatOverhaulCompat"/>: names, slot id formulas, the vanity slot filter, the patch check and the missing-member warning of
-/// BetterUIX's native version of Overhaul lib legacy compat 1.2.18's Character tab.
+/// <see cref="UixCombatOverhaulCompat"/>: names, slot id formulas, the patch check and the missing-member warning of BetterUIX's native
+/// version of Overhaul lib legacy compat 1.2.18's Character tab (its Vanity view is deliberately not rebuilt: unfinished in the source mod).
 /// </summary>
 public class UixCombatOverhaulCompatTests
 {
@@ -23,7 +23,7 @@ public class UixCombatOverhaulCompatTests
         Assert.Equal("1.2.18", UixCombatOverhaulCompat.BuiltAgainstVersion);
         Assert.Equal("CombatOverhaul.Integration.CharacterTabPatch", UixCombatOverhaulCompat.TabPatchTypeName);
         Assert.Equal("GuiDialogCharacter_ComposeCharacterTab", UixCombatOverhaulCompat.ComposePrefixName);
-        Assert.Equal("combatoverhaul:vanity", UixCombatOverhaulCompat.VanityInventoryCode);
+        Assert.Equal("OverhaulLib:GuiDialog", UixCombatOverhaulCompat.HarmonyOwner);
     }
 
     [Fact]
@@ -43,8 +43,6 @@ public class UixCombatOverhaulCompatTests
         Assert.Equal("armorSlotsLegs", UixCombatOverhaulCompat.ArmorLegsKey);
         Assert.Equal("leftSlots", UixCombatOverhaulCompat.LeftSlotsKey);
         Assert.Equal("rightSlots", UixCombatOverhaulCompat.RightSlotsKey);
-        Assert.Equal("vanitySlots", UixCombatOverhaulCompat.VanitySlotsKey);
-        Assert.Equal("scrollbar", UixCombatOverhaulCompat.VanityScrollbarKey);
     }
 
     [Theory]
@@ -71,8 +69,7 @@ public class UixCombatOverhaulCompatTests
             .Concat(new[]
             {
                 UixCombatOverhaulCompat.ArmorHeadKey, UixCombatOverhaulCompat.ArmorBodyKey, UixCombatOverhaulCompat.ArmorLegsKey,
-                UixCombatOverhaulCompat.LeftSlotsKey, UixCombatOverhaulCompat.RightSlotsKey, UixCombatOverhaulCompat.VanitySlotsKey,
-                UixCombatOverhaulCompat.VanityScrollbarKey,
+                UixCombatOverhaulCompat.LeftSlotsKey, UixCombatOverhaulCompat.RightSlotsKey,
             })
             .ToArray();
         Assert.Equal(keys.Length, keys.Distinct(StringComparer.Ordinal).Count());
@@ -86,24 +83,19 @@ public class UixCombatOverhaulCompatTests
         Assert.Equal(4, UixCombatOverhaulCompat.BackpackLangKeys.Count);
         Assert.All(UixCombatOverhaulCompat.GearLangKeys.Concat(UixCombatOverhaulCompat.BeltLangKeys).Concat(UixCombatOverhaulCompat.BackpackLangKeys),
             k => Assert.StartsWith("combatoverhaul:slot-", k));
-        Assert.Equal("betteruix:charactertab-vanity", UixCombatOverhaulCompat.VanityTabLangKey);
-        Assert.Equal("betteruix:co-vanity-hidebackpack", UixCombatOverhaulCompat.HideBackpackLangKey);
     }
 
-    /// <summary>BetterUIX's own lang keys of the tab (domain betteruix) exist in en.json with the showcase's fallback texts.</summary>
+    /// <summary>The removed Vanity tab left no BetterUIX lang keys behind in en.json.</summary>
     [Theory]
-    [InlineData(UixCombatOverhaulCompat.VanityTabLangKey, "Vanity")]
-    [InlineData(UixCombatOverhaulCompat.HideBackpackLangKey, "Hide backpack")]
-    public void OwnLangKeys_InEnJson(string key, string expected)
+    [InlineData("charactertab-vanity")]
+    [InlineData("co-vanity-hidebackpack")]
+    public void RemovedVanityLangKeys_NotInEnJson(string local)
     {
         string path = System.IO.Path.Combine(BetterUIX.Tests.Theme.MainMenuPlaygroundJsSyncTests.FindRepoRoot(),
             "BetterUIX", "assets", "betteruix", "lang", "en.json");
         using var doc = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(path),
             new System.Text.Json.JsonDocumentOptions { CommentHandling = System.Text.Json.JsonCommentHandling.Skip, AllowTrailingCommas = true });
-        Assert.StartsWith("betteruix:", key);
-        string local = key["betteruix:".Length..];
-        Assert.True(doc.RootElement.TryGetProperty(local, out System.Text.Json.JsonElement value), $"en.json lacks '{local}'.");
-        Assert.Equal(expected, value.GetString());
+        Assert.False(doc.RootElement.TryGetProperty(local, out _), $"en.json still has '{local}'.");
     }
 
     // ---------- Slot ids ----------
@@ -157,53 +149,6 @@ public class UixCombatOverhaulCompatTests
         Assert.Equal(36, UixCombatOverhaulCompat.BackpackSlotId(20, 3));
         Assert.Equal(26, UixCombatOverhaulCompat.MiscSlotId(37, 0));
         Assert.Equal(28, UixCombatOverhaulCompat.MiscSlotId(37, 2));
-    }
-
-    // ---------- Vanity slot filter ----------
-
-    private static bool IsVanillaArmor(int id) => id is 12 or 13 or 14;
-
-    private static bool IsModdedArmor(int id) => id is >= 15 and <= 17;
-
-    [Fact]
-    public void VanitySlotIds_VanillaArmorDisabled_DropsVanillaArmour_KeepsModded()
-    {
-        int[] ids = UixCombatOverhaulCompat.VanitySlotIds(20, disableVanillaArmorSlots: true, IsVanillaArmor, IsModdedArmor);
-        Assert.Equal(Enumerable.Range(0, 20).Where(i => !IsVanillaArmor(i)).ToArray(), ids);
-        Assert.Contains(15, ids);
-    }
-
-    [Fact]
-    public void VanitySlotIds_VanillaArmorEnabled_DropsModdedArmour_KeepsVanilla()
-    {
-        int[] ids = UixCombatOverhaulCompat.VanitySlotIds(20, disableVanillaArmorSlots: false, IsVanillaArmor, IsModdedArmor);
-        Assert.Equal(Enumerable.Range(0, 20).Where(i => !IsModdedArmor(i)).ToArray(), ids);
-        Assert.Contains(12, ids);
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void VanitySlotIds_NullPredicates_KeepEverything(bool disable)
-    {
-        Assert.Equal(Enumerable.Range(0, 10).ToArray(), UixCombatOverhaulCompat.VanitySlotIds(10, disable, null, null));
-    }
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(-1)]
-    [InlineData(int.MinValue)]
-    public void VanitySlotIds_NonPositiveCount_None(int count)
-    {
-        Assert.Empty(UixCombatOverhaulCompat.VanitySlotIds(count, true, IsVanillaArmor, IsModdedArmor));
-    }
-
-    [Fact]
-    public void VanitySlotIds_InSlotOrder()
-    {
-        int[] ids = UixCombatOverhaulCompat.VanitySlotIds(38, true, IsVanillaArmor, IsModdedArmor);
-        Assert.Equal(ids.OrderBy(i => i).ToArray(), ids);
-        Assert.Equal(35, ids.Length);
     }
 
     // ---------- Patch check ----------

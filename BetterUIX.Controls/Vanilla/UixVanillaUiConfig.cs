@@ -521,12 +521,22 @@ public sealed record UixVanillaUiConfig
     /// <summary>
     /// Native version of another mod's Character tab (only while Overhaul lib legacy compat, mod id <c>overhaulliblegacycompat</c>, is loaded;
     /// without it nothing changes): its Character tab (armour, gear, belt, backpack and misc slots, the player model) is rebuilt with BetterUIX
-    /// elements on one uniform grid, bound to its inventories and slot ids, and its Vanity view becomes its own "Vanity" tab (while the mod
-    /// offers it). Only while that mod's prefix is the only foreign patch on <c>ComposeCharacterTab</c>; otherwise, or when a member it
+    /// elements on one uniform grid, bound to its inventory and slot ids (its Vanity view is not rebuilt: unfinished in that mod, see
+    /// <see cref="UixCombatOverhaulCompat"/>). Only while that mod's prefix is the only foreign patch on <c>ComposeCharacterTab</c>; otherwise, or when a member it
     /// needs is missing, its own tab is hosted (<see cref="HostForeignCharacterTab"/>) (<see cref="UixCombatOverhaulCompat"/>). False: its
     /// own tab, hosted as is.
     /// </summary>
     public bool ReplaceCombatOverhaulCharacterTab { get; init; } = true;
+
+    /// <summary>
+    /// Native version of another mod's Armor character tab (only while Overhaul lib legacy compat, mod id <c>overhaulliblegacycompat</c>, is
+    /// loaded and adds its "Armor" tab, i.e. with Combat Overhaul or its fork; without it nothing changes): the tab's attack tier slider, mode
+    /// button, legends, the Outer / Middle / Skin armour slots per body zone and the protection stats are rebuilt with BetterUIX elements sized
+    /// to the character window (no sideways scrolling; taller than the window it scrolls vertically), bound to the same inventory, slot ids,
+    /// stat calculation, attack tier and mode (<see cref="UixCombatOverhaulArmorCompat"/>). Only while no other mod patches that mod's tab
+    /// handler; otherwise, when a member it needs is missing or after a failure, its own tab is hosted as before. False: its own tab, hosted as is.
+    /// </summary>
+    public bool ReplaceCombatOverhaulArmorTab { get; init; } = true;
 
     /// <summary>
     /// Vanilla fix (backport, client only; VS 1.22.7): a left-drag even split of a held stack across the crafting grid runs a full recipe
@@ -834,6 +844,7 @@ public sealed record UixVanillaUiConfig
             && HostForeignCharacterTab == other.HostForeignCharacterTab
             && ReplaceMixingBowlDialog == other.ReplaceMixingBowlDialog
             && ReplaceCombatOverhaulCharacterTab == other.ReplaceCombatOverhaulCharacterTab
+            && ReplaceCombatOverhaulArmorTab == other.ReplaceCombatOverhaulArmorTab
             && CoalesceCraftingGridMatching == other.CoalesceCraftingGridMatching
             && CinematicHudFade == other.CinematicHudFade
             && CinematicHudIdleSeconds.Equals(other.CinematicHudIdleSeconds)
@@ -937,6 +948,7 @@ public sealed record UixVanillaUiConfig
         hash.Add(HostForeignCharacterTab);
         hash.Add(ReplaceMixingBowlDialog);
         hash.Add(ReplaceCombatOverhaulCharacterTab);
+        hash.Add(ReplaceCombatOverhaulArmorTab);
         hash.Add(CoalesceCraftingGridMatching);
         hash.Add(CinematicHudFade);
         hash.Add(CinematicHudIdleSeconds);
@@ -1206,6 +1218,7 @@ public static class UixVanillaUiConfigJson
     public const string HostForeignCharacterTabKey = nameof(UixVanillaUiConfig.HostForeignCharacterTab);
     public const string ReplaceMixingBowlDialogKey = nameof(UixVanillaUiConfig.ReplaceMixingBowlDialog);
     public const string ReplaceCombatOverhaulCharacterTabKey = nameof(UixVanillaUiConfig.ReplaceCombatOverhaulCharacterTab);
+    public const string ReplaceCombatOverhaulArmorTabKey = nameof(UixVanillaUiConfig.ReplaceCombatOverhaulArmorTab);
     public const string CoalesceCraftingGridMatchingKey = nameof(UixVanillaUiConfig.CoalesceCraftingGridMatching);
     public const string CinematicHudFadeKey = nameof(UixVanillaUiConfig.CinematicHudFade);
     public const string CinematicHudIdleSecondsKey = nameof(UixVanillaUiConfig.CinematicHudIdleSeconds);
@@ -1315,7 +1328,7 @@ public static class UixVanillaUiConfigJson
     public static IReadOnlyList<string> ModWorkaroundKeys { get; } = new[]
     {
         FixGourmandSummaryAlignmentKey, BridgeHydrateOrDiedrateStatsKey, SettingsModTabsPageKey, SettingsNativeModTabsKey,
-        HostForeignCharacterTabKey, ReplaceMixingBowlDialogKey, ReplaceCombatOverhaulCharacterTabKey,
+        HostForeignCharacterTabKey, ReplaceMixingBowlDialogKey, ReplaceCombatOverhaulCharacterTabKey, ReplaceCombatOverhaulArmorTabKey,
     };
 
     /// <summary>
@@ -1915,6 +1928,7 @@ public static class UixVanillaUiConfigJson
                 HostForeignCharacterTab = ReadModWorkaround(HostForeignCharacterTabKey, defaults.HostForeignCharacterTab),
                 ReplaceMixingBowlDialog = ReadModWorkaround(ReplaceMixingBowlDialogKey, defaults.ReplaceMixingBowlDialog),
                 ReplaceCombatOverhaulCharacterTab = ReadModWorkaround(ReplaceCombatOverhaulCharacterTabKey, defaults.ReplaceCombatOverhaulCharacterTab),
+                ReplaceCombatOverhaulArmorTab = ReadModWorkaround(ReplaceCombatOverhaulArmorTabKey, defaults.ReplaceCombatOverhaulArmorTab),
                 CinematicHudFade = ReadCinematic(CinematicHudFadeKey, defaults.CinematicHudFade),
                 CinematicChatFade = ReadCinematic(CinematicChatFadeKey, defaults.CinematicChatFade),
                 CinematicTitleCards = ReadCinematic(CinematicTitleCardsKey, defaults.CinematicTitleCards),
@@ -2132,6 +2146,7 @@ public static class UixVanillaUiConfigJson
             [HostForeignCharacterTabKey] = config.HostForeignCharacterTab,
             [ReplaceMixingBowlDialogKey] = config.ReplaceMixingBowlDialog,
             [ReplaceCombatOverhaulCharacterTabKey] = config.ReplaceCombatOverhaulCharacterTab,
+            [ReplaceCombatOverhaulArmorTabKey] = config.ReplaceCombatOverhaulArmorTab,
             [CinematicHudFadeKey] = config.CinematicHudFade,
             [CinematicChatFadeKey] = config.CinematicChatFade,
             [CinematicTitleCardsKey] = config.CinematicTitleCards,

@@ -694,11 +694,11 @@ public class InterfacesPlaygroundJsSyncTests
 
     // ---------- Combat Overhaul Character tab (Overhaul lib legacy compat, native) ----------
 
-    /// <summary>COMBAT_OVERHAUL_TAB = the 8 public consts of <see cref="UixCombatOverhaulTabLayout"/> (3 int, 5 float).</summary>
+    /// <summary>COMBAT_OVERHAUL_TAB = the 6 public consts of <see cref="UixCombatOverhaulTabLayout"/> (2 int, 4 float; no Vanity view).</summary>
     [Fact]
     public void CombatOverhaulTab_MatchesUixCombatOverhaulTabLayout()
     {
-        AssertConstBlock("COMBAT_OVERHAUL_TAB", typeof(UixCombatOverhaulTabLayout), 8);
+        AssertConstBlock("COMBAT_OVERHAUL_TAB", typeof(UixCombatOverhaulTabLayout), 6);
     }
 
     /// <summary>CO_ALL_FLAGS (nested: gear is an array) = <see cref="UixCombatOverhaulSlotFlags.All"/>: every group on, 6 gear slots.</summary>
@@ -721,19 +721,19 @@ public class InterfacesPlaygroundJsSyncTests
     /// <summary>
     /// The JS ports mirror <see cref="UixCombatOverhaulTabLayout"/>: coSlotsWidth (<see cref="UixCombatOverhaulTabLayout.SlotsWidth"/>),
     /// coContainerSize (<see cref="UixCombatOverhaulTabLayout.ContainerSize"/>), coTabLayout (<see cref="UixCombatOverhaulTabLayout.Compute"/>:
-    /// the approved bottom row - belt from the inner left edge, backpack flush with the inner right edge - and the Vanity view with its
-    /// scrollbar on the inner right edge), coWindowLayout (<see cref="UixCombatOverhaulTabLayout.Window"/>) and coVanityMaxScroll
-    /// (<see cref="UixCombatOverhaulTabLayout.VanityMaxScroll"/>).
+    /// the approved bottom row - belt from the inner left edge, backpack flush with the inner right edge) and coWindowLayout
+    /// (<see cref="UixCombatOverhaulTabLayout.Window"/>). No Vanity view (removed: unfinished in the source mod).
     /// </summary>
     [Fact]
     public void CombatOverhaulTab_JsPorts_MirrorTheCSharpGeometry()
     {
         string js = ReadInterfacesJs();
         Assert.Matches(@"(?m)^export\s+function\s+coSlotsWidth\s*\(\s*count\s*\)", js);
-        Assert.Matches(@"(?m)^export\s+function\s+coContainerSize\s*\(\s*f\s*,\s*vanityTab\s*\)", js);
-        Assert.Matches(@"(?m)^export\s+function\s+coTabLayout\s*\(\s*f\s*,\s*x\s*,\s*y\s*,\s*vanityTab\s*\)", js);
-        Assert.Matches(@"(?m)^export\s+function\s+coWindowLayout\s*\(\s*tabsHeight\s*,\s*showArmorSlots\s*,\s*f\s*,\s*vanityTab\s*\)", js);
-        Assert.Matches(@"(?m)^export\s+function\s+coVanityMaxScroll\s*\(\s*slotCount\s*,\s*clipHeight\s*\)", js);
+        Assert.Matches(@"(?m)^export\s+function\s+coContainerSize\s*\(\s*f\s*\)", js);
+        Assert.Matches(@"(?m)^export\s+function\s+coTabLayout\s*\(\s*f\s*,\s*x\s*,\s*y\s*\)", js);
+        Assert.Matches(@"(?m)^export\s+function\s+coWindowLayout\s*\(\s*tabsHeight\s*,\s*showArmorSlots\s*,\s*f\s*\)", js);
+        Assert.DoesNotMatch(@"(?m)^export\s+function\s+coVanityMaxScroll\b", js);
+        Assert.DoesNotContain("vanity", js, StringComparison.OrdinalIgnoreCase);
         Assert.Matches(@"(?m)^const\s+coAnyGear\s*=\s*\(f\)\s*=>\s*f\.gear\.some\(Boolean\);", js);
         Assert.Matches(@"(?m)^const\s+coFirstColumn\s*=\s*\(f\)\s*=>\s*f\.vanillaArmor\s*\|\|\s*f\.misc;", js);
         Assert.Matches(@"(?m)^const\s+coAttachmentRow\s*=\s*\(f\)\s*=>\s*f\.belt\s*\|\|\s*f\.backpack;", js);
@@ -746,9 +746,7 @@ public class InterfacesPlaygroundJsSyncTests
             "if (coFirstColumn(f)) columns += slot + T.columnGap;",
             "if (coAnyGear(f)) columns += T.columnGap + slot;",
             "const row = f.belt && f.backpack ? group + T.columnGap + group : coAttachmentRow(f) ? group : 0;",
-            "const vanityGrid = T.columnGap + coSlotsWidth(T.vanityColumns) + SLOT_GRID_DIALOG.scrollbarGap + SLOT_GRID_DIALOG.scrollbarWidth;",
-            "let inner = Math.max(columns, row);",
-            "if (vanityTab) inner = Math.max(inner, T.minVanityWellWidth + vanityGrid);",
+            "const inner = Math.max(columns, row);",
             "const innerH = coSlotsWidth(T.columnRows) + (coAttachmentRow(f) ? T.rowGap + slot : 0);",
             "return { w: inner + 2 * T.edgeGap, h: innerH + 2 * T.edgeGap };");
 
@@ -756,7 +754,6 @@ public class InterfacesPlaygroundJsSyncTests
             "const left = x + T.edgeGap;",
             "const top = y + T.edgeGap;",
             "const innerRight = right(container) - T.edgeGap;",
-            "const innerBottom = bottom(container) - T.edgeGap;",
             "const cell = (cx, row) => rect(cx, top + row * G.pitch, G.pitch, G.pitch);",
             "if (f.vanillaArmor) { armorHead = cell(cursor, 0); armorBody = cell(cursor, 1); armorLegs = cell(cursor, 2); }",
             "if (f.misc) for (let i = 0; i < 3; i++) misc[i] = cell(cursor, 3 + i);",
@@ -768,45 +765,214 @@ public class InterfacesPlaygroundJsSyncTests
             "const rowY = top + coSlotsWidth(T.columnRows) + T.rowGap;",
             "if (f.belt) for (let i = 0; i < T.attachmentSlots; i++) belt[i] = rect(left + i * G.pitch, rowY, G.pitch, G.pitch);",
             "const rowX = f.belt ? innerRight - coSlotsWidth(T.attachmentSlots) : left;",
-            "const vanityScrollbar = rect(innerRight - G.scrollbarWidth, top, G.scrollbarWidth, innerH);",
-            "const gridX = vanityScrollbar.x - G.scrollbarGap - coSlotsWidth(T.vanityColumns);",
-            "const vanityClip = rect(gridX, top, T.vanityColumns * G.pitch, innerH);",
-            "const wellW = Math.max(0, gridX - T.columnGap - left);",
-            "const vanityToggle = rect(left, innerBottom - slot, wellW, slot);",
-            "const vanityWell = rect(left, top, wellW, Math.max(0, vanityToggle.y - T.rowGap - top));");
+            "return { container, armorHead, armorBody, armorLegs, misc, leftSlots, well, rightSlots, gear, belt, backpack };");
 
         AssertJsContains("coWindowLayout", JsFunctionBody("coWindowLayout"),
             "const contentW = Math.ceil(Math.max(size.w, C2.modTabContentWidth + 2 * C2.vanillaTabBleed));",
             "const g = characterDialogResized(characterDialogLayout(tabsHeight, showArmorSlots), contentW, Math.ceil(size.h));",
-            "const tab = coTabLayout(f, g.content.x, g.content.y, vanityTab);",
+            "const tab = coTabLayout(f, g.content.x, g.content.y);",
             "return { window: { ...g, column: tab.container }, tab };");
-
-        AssertJsContains("coVanityMaxScroll", JsFunctionBody("coVanityMaxScroll"),
-            "const content = slotCount > 0 ? coSlotsWidth(rowsFor(slotCount, COMBAT_OVERHAUL_TAB.vanityColumns)) : 0;",
-            "const clip = Number.isFinite(clipHeight) ? Math.max(0, clipHeight) : 0;",
-            "return Math.max(0, content - clip);");
     }
 
     /// <summary>
-    /// The playground sample is the C# showcase's: every group (CO_ALL_FLAGS) with the Vanity tab offered, 38 vanity slots
-    /// (InterfacesView's CombatOverhaulVanitySlots); the C# window for it is the pinned 442 x 381 panel at the content's top-left.
+    /// The playground sample is the C# showcase's: every group (CO_ALL_FLAGS, UixCombatOverhaulSlotFlags.All); the C# window for it is the
+    /// pinned 442 x 381 panel at the content's top-left. Neither side has a Vanity sample any more.
     /// </summary>
     [Fact]
     public void CombatOverhaulSample_PlaygroundMatchesTheShowcase()
     {
         string view = ReadRepoFile("playground", "js", "views", "interfaces.js");
-        Assert.Contains("I.coWindowLayout(C2.tabStripHeight, true, I.CO_ALL_FLAGS, true)", view);
-        Assert.Matches(@"(?m)^const\s+CO_VANITY_SLOTS\s*=\s*38;", view);
+        Assert.Contains("I.coWindowLayout(C2.tabStripHeight, true, I.CO_ALL_FLAGS)", view);
+        Assert.DoesNotContain("CO_VANITY_SLOTS", view);
         string showcase = ReadRepoFile("BetterUIX", "Showcase", "Views", "InterfacesView.cs");
-        Assert.Matches(@"private\s+const\s+int\s+CombatOverhaulVanitySlots\s*=\s*38;", showcase);
-        Assert.Matches(@"UixCombatOverhaulTabLayout\.Window\(UixCharacterDialogLayout\.TabStripHeight,\s*true,\s*UixCombatOverhaulSlotFlags\.All,\s*vanityTab:\s*true\)",
+        Assert.DoesNotContain("CombatOverhaulVanitySlots", showcase);
+        Assert.Matches(@"UixCombatOverhaulTabLayout\.Window\(UixCharacterDialogLayout\.TabStripHeight,\s*true,\s*UixCombatOverhaulSlotFlags\.All\)",
             showcase);
 
         (UixCharacterDialogGeometry g, UixCombatOverhaulTabGeometry t) =
-            UixCombatOverhaulTabLayout.Window(UixCharacterDialogLayout.TabStripHeight, true, UixCombatOverhaulSlotFlags.All, vanityTab: true);
+            UixCombatOverhaulTabLayout.Window(UixCharacterDialogLayout.TabStripHeight, true, UixCombatOverhaulSlotFlags.All);
         Assert.Equal(new UixRect(10, 65, 442, 381), t.Container);
         Assert.Equal(t.Container, g.Column);
-        Assert.Equal(146f, UixCombatOverhaulTabLayout.VanityMaxScroll(38, t.VanityClip.Height));
+    }
+
+    // ---------- Combat Overhaul Armor tab (Overhaul lib legacy compat, native) ----------
+
+    /// <summary>COMBAT_OVERHAUL_ARMOR_TAB = the 11 public float consts of <see cref="UixCombatOverhaulArmorTabLayout"/>.</summary>
+    [Fact]
+    public void CombatOverhaulArmorTab_MatchesUixCombatOverhaulArmorTabLayout()
+    {
+        AssertConstBlock("COMBAT_OVERHAUL_ARMOR_TAB", typeof(UixCombatOverhaulArmorTabLayout), 11);
+    }
+
+    /// <summary>COMBAT_OVERHAUL_ARMOR = the 8 public int consts of <see cref="UixCombatOverhaulArmorCompat"/> (zones, layers, stat columns, first slot id, tier range).</summary>
+    [Fact]
+    public void CombatOverhaulArmor_MatchesUixCombatOverhaulArmorCompat()
+    {
+        AssertConstBlock("COMBAT_OVERHAUL_ARMOR", typeof(UixCombatOverhaulArmorCompat), 8);
+    }
+
+    /// <summary>
+    /// The JS ports mirror the Armor tab's C#: coArmorSlotId (<see cref="UixCombatOverhaulArmorCompat.SlotId"/>), coArmorSlotsWidth /
+    /// coArmorRowsHeight / coArmorContentHeight (<see cref="UixCombatOverhaulArmorTabLayout.SlotsWidth"/>, <see cref="UixCombatOverhaulArmorTabLayout.RowsHeight"/>,
+    /// <see cref="UixCombatOverhaulArmorTabLayout.ContentHeight"/>), coArmorTabLayout (<see cref="UixCombatOverhaulArmorTabLayout.Compute"/>: the
+    /// header, the label column giving up room first, stats sharing the rest, the panel exactly the given width), coArmorInViewport
+    /// (<see cref="UixCombatOverhaulArmorTabLayout.InViewport"/>) and coArmorScrollContentHeight (<see cref="UixCombatOverhaulArmorTabLayout.ScrollContentHeight"/>).
+    /// </summary>
+    [Fact]
+    public void CombatOverhaulArmorTab_JsPorts_MirrorTheCSharpGeometry()
+    {
+        string js = ReadInterfacesJs();
+        Assert.Matches(@"(?m)^export\s+function\s+coArmorSlotId\s*\(\s*zone\s*,\s*column\s*\)", js);
+        Assert.Matches(@"(?m)^export\s+function\s+coArmorSlotsWidth\s*\(\s*\)", js);
+        Assert.Matches(@"(?m)^export\s+function\s+coArmorRowsHeight\s*\(\s*\)", js);
+        Assert.Matches(@"(?m)^export\s+function\s+coArmorContentHeight\s*\(\s*\)", js);
+        Assert.Matches(@"(?m)^export\s+function\s+coArmorTabLayout\s*\(\s*x\s*,\s*y\s*,\s*width\s*,\s*minHeight\s*,\s*m\s*\)", js);
+        Assert.Matches(@"(?m)^export\s+function\s+coArmorInViewport\s*\(\s*g\s*,\s*m\s*\)", js);
+        Assert.Matches(@"(?m)^export\s+function\s+coArmorScrollContentHeight\s*\(\s*g\s*,\s*tab\s*\)", js);
+
+        AssertJsContains("coArmorSlotId", JsFunctionBody("coArmorSlotId"),
+            "return zone >= 0 && zone < A.zones && column >= 0 && column < A.layers ? A.firstArmorSlotId + (A.layers - 1 - column) * A.zones + zone : -1;");
+        AssertJsContains("coArmorSlotsWidth", JsFunctionBody("coArmorSlotsWidth"),
+            "return COMBAT_OVERHAUL_ARMOR.layers * SLOT_GRID_DIALOG.pitch - SLOT_GRID_DIALOG.slotPadding;");
+        AssertJsContains("coArmorRowsHeight", JsFunctionBody("coArmorRowsHeight"),
+            "return COMBAT_OVERHAUL_ARMOR.zones * SLOT_GRID_DIALOG.pitch - SLOT_GRID_DIALOG.slotPadding;");
+        AssertJsContains("coArmorContentHeight", JsFunctionBody("coArmorContentHeight"),
+            "return T.edgeGap + T.headerHeight + T.rowGap + T.textHeight + T.legendGap + coArmorRowsHeight() + T.edgeGap;");
+
+        // The JS hard-codes the slider height: it must stay UixFormMetrics.SliderHeight.
+        Assert.Equal(20f, UixFormMetrics.SliderHeight);
+        AssertJsContains("coArmorTabLayout", JsFunctionBody("coArmorTabLayout"),
+            "const up = (v) => (Number.isFinite(v) && v > 0 ? Math.ceil(v) : 0);",
+            "const sliderHeight = 20;",
+            "const w = Number.isFinite(width) && width > 0 ? Math.floor(width) : 0;",
+            "const left = x + T.edgeGap;",
+            "const rightEdge = Math.max(left, x + w - T.edgeGap);",
+            "const inner = rightEdge - left;",
+            "const top = y + T.edgeGap;",
+            "const tierWidth = Math.min(up(m.tierLabelWidth), inner);",
+            "let buttonWidth = up(m.modeButtonWidth);",
+            "const sliderX = left + tierWidth + T.tierLabelGap;",
+            "let sliderWidth = rightEdge - T.columnGap - buttonWidth - sliderX;",
+            "if (sliderWidth < T.minSliderWidth) {",
+            "buttonWidth = Math.max(0, buttonWidth - (T.minSliderWidth - sliderWidth));",
+            "sliderWidth = Math.max(0, rightEdge - T.columnGap - buttonWidth - sliderX);",
+            "const headerTextY = top + Math.floor((T.headerHeight - T.textHeight) / 2);",
+            "const tierLabel = rect(left, headerTextY, tierWidth, T.textHeight);",
+            "const tierSlider = rect(sliderX, top + Math.floor((T.headerHeight - sliderHeight) / 2), sliderWidth, sliderHeight);",
+            "const modeButton = rect(rightEdge - buttonWidth, top, buttonWidth, T.headerHeight);",
+            "const measuredLabel = Math.max(T.minLabelColumnWidth, up(m.labelColumnWidth));",
+            "const statWidthFor = (label) => Math.floor(Math.max(0, rightEdge - (left + label + T.columnGap + coArmorSlotsWidth() + T.columnGap)) / A.statColumns);",
+            "if (statWidth < T.minStatWidth) {",
+            "const deficit = (T.minStatWidth - statWidth) * A.statColumns;",
+            "labelWidth = Math.max(T.minLabelColumnWidth, labelWidth - deficit);",
+            "const slotsX = left + labelWidth + T.columnGap;",
+            "const statsX = slotsX + coArmorSlotsWidth() + T.columnGap;",
+            "const fits = statWidth >= T.minStatWidth && labelWidth >= measuredLabel && sliderWidth >= T.minSliderWidth && buttonWidth >= up(m.modeButtonWidth);",
+            "const legendY = top + T.headerHeight + T.rowGap;",
+            "const bodyPartsLegend = rect(left, legendY, labelWidth, T.textHeight);",
+            "const layersLegend = rect(slotsX, legendY, coArmorSlotsWidth(), T.textHeight);",
+            "const damageLegends = [0, 1, 2].map((i) => rect(statsX + i * statWidth, legendY, statWidth, T.textHeight));",
+            "const damageLegendSpan = rect(statsX, legendY, A.statColumns * statWidth, T.textHeight);",
+            "const bodyTop = legendY + T.textHeight + T.legendGap;",
+            "const textOffset = Math.floor((slot - T.textHeight) / 2);",
+            "const rowY = bodyTop + zone * G.pitch;",
+            "zoneLabels.push(rect(left, rowY + textOffset, labelWidth, T.textHeight));",
+            "for (let c = 0; c < A.layers; c++) slots.push(rect(slotsX + c * G.pitch, rowY, G.pitch, G.pitch));",
+            "for (let c = 0; c < A.statColumns; c++) stats.push(rect(statsX + c * statWidth, rowY + textOffset, statWidth, T.textHeight));",
+            "const height = Math.max(coArmorContentHeight(), up(minHeight));",
+            "panel: rect(x, y, w, height)");
+        AssertJsContains("coArmorInViewport", JsFunctionBody("coArmorInViewport"),
+            "const v = characterViewport(g);",
+            "return coArmorTabLayout(g.content.x - v.x, g.content.y - v.y, g.content.w, g.content.h, m);");
+        AssertJsContains("coArmorScrollContentHeight", JsFunctionBody("coArmorScrollContentHeight"),
+            "return Math.max(characterViewport(g).h, bottom(tab.panel));");
+
+        // The formulas above, evaluated in C#: 150 / 405 / 487, slot ids 31 / 23 / 15 for the head row.
+        Assert.Equal(150f, UixCombatOverhaulArmorTabLayout.SlotsWidth());
+        Assert.Equal(405f, UixCombatOverhaulArmorTabLayout.RowsHeight());
+        Assert.Equal(487f, UixCombatOverhaulArmorTabLayout.ContentHeight());
+        Assert.Equal(new[] { 31, 23, 15 }, Enumerable.Range(0, 3).Select(c => UixCombatOverhaulArmorCompat.SlotId(0, c)).ToArray());
+    }
+
+    /// <summary>
+    /// The playground's Armor tab demo (views/interfaces.js combatOverhaulArmorWindow) is the showcase's (InterfacesView
+    /// ComposeCombatOverhaulArmorWindow): the same Combat Overhaul window (every group), the tab through InViewport and its scroll height, their
+    /// zone / mode / legend texts (the showcase's lang fallbacks) and the same sample stats (the showcase's raw factors through
+    /// <see cref="UixCombatOverhaulArmorCompat.FormatStats"/> as "Armor protection", en-US), and the panel is exactly the content's width.
+    /// </summary>
+    [Fact]
+    public void CombatOverhaulArmorSample_PlaygroundMatchesTheShowcase()
+    {
+        string view = ReadRepoFile("playground", "js", "views", "interfaces.js");
+        string viewFlat = Regex.Replace(view, @"\s+", " ");
+        Assert.Contains("function combatOverhaulArmorWindow(theme)", view);
+        Assert.Contains("${combatOverhaulArmorWindow(theme)}", view);
+        Assert.Contains("const { window: g } = I.coWindowLayout(C2.tabStripHeight, true, I.CO_ALL_FLAGS);", viewFlat);
+        Assert.Contains("const t = I.coArmorInViewport(g, m);", viewFlat);
+        Assert.Contains("const total = I.coArmorScrollContentHeight(g, t);", viewFlat);
+        Assert.Contains("I.coArmorSlotId(zone, c)", viewFlat);
+
+        string showcase = ReadRepoFile("BetterUIX", "Showcase", "Views", "InterfacesView.cs");
+        string showcaseFlat = Regex.Replace(showcase, @"\s+", " ");
+        Assert.Contains("ComposeCombatOverhaulArmorWindow(composer, context, row);", showcaseFlat);
+        Assert.Contains("(UixCharacterDialogGeometry g, _) = UixCombatOverhaulTabLayout.Window(UixCharacterDialogLayout.TabStripHeight, true, "
+            + "UixCombatOverhaulSlotFlags.All);", showcaseFlat);
+        Assert.Contains("UixCombatOverhaulArmorTabGeometry t = UixCombatOverhaulArmorTabLayout.InViewport(g, measures);", showcaseFlat);
+        Assert.Contains("float content = UixCombatOverhaulArmorTabLayout.ScrollContentHeight(g, t);", showcaseFlat);
+
+        // Texts: the playground's lists are the showcase's lang fallbacks.
+        string[] JsStrings(string name)
+        {
+            Match m = Regex.Match(view, @"(?m)^const\s+" + Regex.Escape(name) + @"\s*=\s*\[(?<body>[^\]]*)\]\s*;");
+            Assert.True(m.Success, $"views/interfaces.js: const {name} = [ ... ]; not found.");
+            return m.Groups["body"].Value.Split(',').Select(e => e.Trim()).Where(e => e.Length > 0).Select(Unquote).ToArray();
+        }
+        string[] CsStrings(string name)
+        {
+            Match m = Regex.Match(showcase, @"string\[\]\s+" + Regex.Escape(name) + @"\s*=\s*\{(?<body>[^}]*)\}\s*;");
+            Assert.True(m.Success, $"InterfacesView.cs: string[] {name} = {{ ... }}; not found.");
+            return m.Groups["body"].Value.Split(',').Select(e => e.Trim()).Where(e => e.Length > 0).Select(Unquote).ToArray();
+        }
+        string[] zones = JsStrings("CO_ARMOR_ZONES");
+        Assert.Equal(UixCombatOverhaulArmorCompat.Zones, zones.Length);
+        Assert.Equal(CsStrings("zoneFallbacks"), zones);
+        string[] modes = JsStrings("CO_ARMOR_MODES");
+        Assert.Equal(UixCombatOverhaulArmorCompat.Modes.Count, modes.Length);
+        Assert.Equal(CsStrings("modeFallbacks"), modes);
+        Assert.Contains("const legend = ['Piercing', 'Slashing', 'Blunt'];", viewFlat);
+        Assert.Equal(new[] { "Piercing", "Slashing", "Blunt" }, UixCombatOverhaulArmorCompat.SplitDamageLegend("Piercing  Slashing  Blunt"));
+        Assert.Contains("\"Piercing  Slashing  Blunt\"", showcase);
+
+        // Sample stats: the playground's strings are the showcase's factors formatted like theirs (en-US, "Armor protection").
+        Match statsJs = Regex.Match(view, @"(?ms)^const\s+CO_ARMOR_STATS\s*=\s*\[(?<body>.*?)\]\s*;");
+        Assert.True(statsJs.Success, "views/interfaces.js: const CO_ARMOR_STATS = [ ... ]; not found.");
+        string[][] jsStats = Regex.Matches(statsJs.Groups["body"].Value, @"\[(?<row>[^\[\]]*)\]")
+            .Select(r => r.Groups["row"].Value.Split(',').Select(e => Unquote(e.Trim())).ToArray()).ToArray();
+        Match factorsCs = Regex.Match(showcase, @"(?s)float\[\]\[\]\s+factors\s*=\s*\{(?<body>.*?)\};");
+        Assert.True(factorsCs.Success, "InterfacesView.cs: float[][] factors = { ... }; not found.");
+        float[][] factors = Regex.Matches(factorsCs.Groups["body"].Value, @"new\[\]\s*\{(?<row>[^}]*)\}")
+            .Select(r => r.Groups["row"].Value.Split(',').Select(e => float.Parse(e.Trim().TrimEnd('f'), CultureInfo.InvariantCulture)).ToArray())
+            .ToArray();
+        Assert.Equal(UixCombatOverhaulArmorCompat.Zones, jsStats.Length);
+        Assert.Equal(UixCombatOverhaulArmorCompat.Zones, factors.Length);
+        var enUs = CultureInfo.GetCultureInfo("en-US");
+        for (int zone = 0; zone < factors.Length; zone++)
+        {
+            Assert.Equal(3, factors[zone].Length);
+            Assert.Equal(UixCombatOverhaulArmorCompat.FormatStats(UixCombatOverhaulDamageMode.OnlyArmor, factors[zone][0], factors[zone][1],
+                factors[zone][2], enUs), jsStats[zone]);
+        }
+
+        // The sample window: the panel at the content's top-left (viewport-relative 0 / 3), exactly 442 wide, scrolling 490 - 384 = 106.
+        (UixCharacterDialogGeometry g, _) = UixCombatOverhaulTabLayout.Window(UixCharacterDialogLayout.TabStripHeight, true,
+            UixCombatOverhaulSlotFlags.All);
+        var measures = new UixCombatOverhaulArmorMeasures(70f, 130f, 72f);
+        UixCombatOverhaulArmorTabGeometry t = UixCombatOverhaulArmorTabLayout.InViewport(g, measures);
+        UixRect v = UixCharacterDialogLayout.Viewport(g);
+        Assert.Equal(new UixRect(0, UixCharacterDialogLayout.VanillaTabBleed, 442, 487), t.Panel);
+        Assert.Equal(g.Content.Width, t.Panel.Width);
+        Assert.Equal(384f, v.Height);
+        Assert.Equal(490f, UixCombatOverhaulArmorTabLayout.ScrollContentHeight(g, t));
     }
 
     [Fact]
@@ -1743,7 +1909,7 @@ public class InterfacesPlaygroundJsSyncTests
             "BLOCK_INFO_HUD", "HUD_PLACEMENT", "HUD_TOOL_MODE_CLASS", "SETTINGS_WINDOW", "NAV_OVERFLOW", "SETTINGS_STYLES", "HOTKEY_INPUT", "TEXT_DIALOG", "HANDBOOK", "FLAT_LIST", "FLAT_LIST_STYLE",
             "CHARACTER_CREATION", "VTML_COLORS", "NPC_DIALOGUE", "SYSTEM_DIALOGS", "TRADER", "CHAT",
             "CREATIVE_INVENTORY", "CREATIVE_TOOLS", "JSON_DIALOG", "SPAWNER", "VANILLA_CONTROLS",
-            "CHARACTER_ENVIRONMENT", "COMBAT_OVERHAUL_TAB",
+            "CHARACTER_ENVIRONMENT", "COMBAT_OVERHAUL_TAB", "COMBAT_OVERHAUL_ARMOR_TAB", "COMBAT_OVERHAUL_ARMOR",
             "CO_ALL_FLAGS", // nested object, synced by CoAllFlags_MatchesUixCombatOverhaulSlotFlagsAll
             "NUTRITION_BAR", "NUTRITION_BAR_STYLE", "MAIN_MENU", "MAIN_MENU_SCREEN", "CREDITS_ROLL",
             "MAIN_MENU_STYLE", "CLOSE_BUTTON", "TUTORIAL_HUD", "TUTORIAL_HUD_STYLE", "DEV_TOOL_TABS",

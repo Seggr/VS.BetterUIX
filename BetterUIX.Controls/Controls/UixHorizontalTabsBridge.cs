@@ -43,7 +43,7 @@ public static class UixTabSelectionSync
 }
 
 /// <summary>
-/// Maps a tab strip that shows one extra tab (BetterUIX's own, e.g. the Combat Overhaul Vanity view) to the dialog's tab list: strip index
+/// Maps a tab strip that shows one extra tab (BetterUIX's own, e.g. a second view of an existing tab) to the dialog's tab list: strip index
 /// <see cref="ExtraStripIndex"/> is the extra tab and stands for vanilla tab <see cref="HostVanillaIndex"/> (the tab whose content it
 /// switches, e.g. the Character tab); the strip's other indices are the vanilla tabs in order, shifted by one after the extra tab.
 /// <see cref="ExtraStripIndex"/> below 0 = no extra tab (identity). Pure.

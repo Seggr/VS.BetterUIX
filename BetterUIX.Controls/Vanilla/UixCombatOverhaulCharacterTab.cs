@@ -9,9 +9,16 @@ namespace BetterUIX.Controls.Vanilla;
 /// armoryfork depend on it), which BetterUIX rebuilds natively (<see cref="UixCombatOverhaulTabLayout"/>, config
 /// <see cref="UixVanillaUiConfig.ReplaceCombatOverhaulCharacterTab"/>). Built and checked against <see cref="BuiltAgainstVersion"/>:
 /// its <c>CombatOverhaul.Integration.CharacterTabPatch.GuiDialogCharacter_ComposeCharacterTab</c> is a replacing prefix on
-/// <c>GuiDialogCharacter.ComposeCharacterTab</c> (Harmony id <see cref="HarmonyOwner"/>) that draws either its Character view or, after its
-/// "to vanity tab" button (shown while its public static <c>VanityTabEnabled</c> is set), its Vanity view. Not a workaround: the mod does
-/// nothing wrong; BetterUIX shows the same slots, bound to the same inventories and slot ids, with its own elements. Pure, Harmony-free.
+/// <c>GuiDialogCharacter.ComposeCharacterTab</c> (Harmony id <see cref="HarmonyOwner"/>) that draws its Character view (or, behind its
+/// "to vanity tab" button, a Vanity view). Not a workaround: the mod does nothing wrong; BetterUIX shows the same slots, bound to the same
+/// inventory and slot ids, with its own elements. Pure, Harmony-free.
+/// <para>
+/// Vanity is deliberately NOT supported (checked in overhaulliblegacycompat 1.2.18): the mod never registers its <c>VanityInventory</c> as an
+/// inventory class (<c>CombatOverhaulSystem.cs:184-199</c> registers only "character" and "backpack"), so <c>GeneralUtils.GetVanityInventory</c>
+/// is always null on client and server, its <c>VanityBehavior</c> is never registered and nothing renders vanity items; the feature is
+/// unfinished in the source mod and does nothing whatever <c>VanityTabEnabled</c> says. Do not re-add a Vanity tab unless a later version
+/// registers that inventory.
+/// </para>
 /// </summary>
 public static class UixCombatOverhaulCompat
 {
@@ -24,7 +31,7 @@ public static class UixCombatOverhaulCompat
     /// <summary>The Harmony id its <c>GuiDialogPatches.Patch</c> patches the character dialog with (informational; the patch is matched by type).</summary>
     public const string HarmonyOwner = "OverhaulLib:GuiDialog";
 
-    /// <summary>Full name of the static class holding the Character tab prefix, its slot flags and its vanity switch.</summary>
+    /// <summary>Full name of the static class holding the Character tab prefix and its slot flags.</summary>
     public const string TabPatchTypeName = "CombatOverhaul.Integration.CharacterTabPatch";
 
     /// <summary>The prefix on <c>GuiDialogCharacter.ComposeCharacterTab</c> (public static, returns false).</summary>
@@ -32,18 +39,6 @@ public static class UixCombatOverhaulCompat
 
     /// <summary>Public static property: <c>CharacterSlotsStatus</c> (which optional slot groups exist; set while the mod loads its gear config).</summary>
     public const string SlotsStatusPropertyName = "SlotsStatus";
-
-    /// <summary>Public static bool property: whether the Vanity view is offered (its "to vanity tab" button).</summary>
-    public const string VanityTabEnabledPropertyName = "VanityTabEnabled";
-
-    /// <summary>Private static <c>bool IsBackpackHidden()</c> of the tab patch (the player's <c>combatoverhaul:hide-backpack</c> attribute).</summary>
-    public const string IsBackpackHiddenMethodName = "IsBackpackHidden";
-
-    /// <summary>Private static <c>void SetHideBackpack(bool)</c> of the tab patch (sends the mod's backpack vanity packet).</summary>
-    public const string SetHideBackpackMethodName = "SetHideBackpack";
-
-    /// <summary>Private static slot-click callback the Vanity view assigns to every <c>IClickableSlot</c> of the vanity inventory.</summary>
-    public const string OnSlotClickedMethodName = "OnSlotClicked";
 
     /// <summary>The armour inventory type (the player's "character" inventory while the mod is loaded).</summary>
     public const string ArmorInventoryTypeName = "CombatOverhaul.Armor.ArmorInventory";
@@ -56,27 +51,6 @@ public static class UixCombatOverhaulCompat
 
     /// <summary>Internal static readonly int: one past the last gear slot id.</summary>
     public const string GearSlotsLastIndexFieldName = "_gearSlotsLastIndex";
-
-    /// <summary>Internal static <c>bool IsVanillaArmorSlot(int)</c>.</summary>
-    public const string IsVanillaArmorSlotMethodName = "IsVanillaArmorSlot";
-
-    /// <summary>Internal static <c>bool IsModdedArmorSlot(int)</c>.</summary>
-    public const string IsModdedArmorSlotMethodName = "IsModdedArmorSlot";
-
-    /// <summary>The vanity inventory type (<c>RecolorSlots()</c> tints hidden slots before the Vanity view composes).</summary>
-    public const string VanityInventoryTypeName = "CombatOverhaul.Vanity.VanityInventory";
-
-    /// <summary>Public <c>void RecolorSlots()</c> of the vanity inventory.</summary>
-    public const string RecolorSlotsMethodName = "RecolorSlots";
-
-    /// <summary>The vanity inventory's class name (<c>GeneralUtils.GetVanityInventory</c>: the player's own inventory of this code).</summary>
-    public const string VanityInventoryCode = "combatoverhaul:vanity";
-
-    /// <summary>The clickable-slot interface (property <c>OnSlotClicked</c> of delegate type <c>SlotClickedDelegate</c>).</summary>
-    public const string ClickableSlotTypeName = "CombatOverhaul.Armor.IClickableSlot";
-
-    /// <summary>The clickable-slot callback property.</summary>
-    public const string OnSlotClickedPropertyName = "OnSlotClicked";
 
     /// <summary>The slot-flag properties of <c>CharacterSlotsStatus</c>, in <see cref="UixCombatOverhaulSlotFlags"/> order (their spelling, "WaistHear" included).</summary>
     public static IReadOnlyList<string> SlotsStatusPropertyNames { get; } = Array.AsReadOnly(new[]
@@ -91,8 +65,6 @@ public static class UixCombatOverhaulCompat
     public const string ArmorLegsKey = "armorSlotsLegs";
     public const string LeftSlotsKey = "leftSlots";
     public const string RightSlotsKey = "rightSlots";
-    public const string VanitySlotsKey = "vanitySlots";
-    public const string VanityScrollbarKey = "scrollbar";
 
     /// <summary>The misc slot key of misc slot <paramref name="index"/> (0..2): <c>miscSlot1</c>..<c>miscSlot3</c>.</summary>
     public static string MiscSlotKey(int index) => "miscSlot" + (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -127,12 +99,6 @@ public static class UixCombatOverhaulCompat
         "combatoverhaul:slot-addBackpack1", "combatoverhaul:slot-addBackpack2", "combatoverhaul:slot-addBackpack3", "combatoverhaul:slot-addBackpack4",
     });
 
-    /// <summary>BetterUIX's lang key of the Vanity tab label (domain betteruix).</summary>
-    public const string VanityTabLangKey = "betteruix:charactertab-vanity";
-
-    /// <summary>BetterUIX's lang key of the Vanity view's "Hide backpack" switch (theirs is an untranslated "Hide backpack").</summary>
-    public const string HideBackpackLangKey = "betteruix:co-vanity-hidebackpack";
-
     // ---------- slot ids (their formulas) ----------
 
     /// <summary>Character inventory ids of the vanilla head, body and legs armour slots.</summary>
@@ -155,30 +121,6 @@ public static class UixCombatOverhaulCompat
 
     /// <summary>Backpack attachment slot <paramref name="index"/> (0..3): <c>_armorSlotsLastIndex + 13 + index</c>.</summary>
     public static int BackpackSlotId(int armorSlotsLastIndex, int index) => armorSlotsLastIndex + 13 + index;
-
-    /// <summary>
-    /// The vanity inventory slot ids the Vanity view shows (their filter, in slot order): every id of 0..<paramref name="slotCount"/>-1 except
-    /// the vanilla armour slots while those are disabled (<paramref name="disableVanillaArmorSlots"/>) and the modded armour slots while they
-    /// are not. Null predicates count as false; a negative count gives none.
-    /// </summary>
-    public static int[] VanitySlotIds(int slotCount, bool disableVanillaArmorSlots, Func<int, bool>? isVanillaArmorSlot,
-        Func<int, bool>? isModdedArmorSlot)
-    {
-        var ids = new List<int>();
-        for (int id = 0; id < slotCount; id++)
-        {
-            if (disableVanillaArmorSlots && isVanillaArmorSlot?.Invoke(id) == true)
-            {
-                continue;
-            }
-            if (!disableVanillaArmorSlots && isModdedArmorSlot?.Invoke(id) == true)
-            {
-                continue;
-            }
-            ids.Add(id);
-        }
-        return ids.ToArray();
-    }
 
     /// <summary>
     /// Whether the patches on <c>GuiDialogCharacter.ComposeCharacterTab</c> are exactly what the native tab replaces: at least one patch whose
@@ -266,10 +208,6 @@ public sealed record UixCombatOverhaulSlotFlags(
 /// <param name="Gear">The 6 gear slots (last column, row = gear index).</param>
 /// <param name="Belt">The 4 belt slots (attachment row, from the left edge).</param>
 /// <param name="Backpack">The 4 backpack attachment slots (attachment row, after the belt).</param>
-/// <param name="VanityWell">Vanity view: the player model well.</param>
-/// <param name="VanityToggle">Vanity view: the band under the well holding the "Hide backpack" switch.</param>
-/// <param name="VanityClip">Vanity view: the clip of the scrolling vanity slot grid (<see cref="UixCombatOverhaulTabLayout.VanityColumns"/> pitch cells wide).</param>
-/// <param name="VanityScrollbar">Vanity view: the scrollbar lane right of the grid.</param>
 public sealed record UixCombatOverhaulTabGeometry(
     UixRect Container,
     UixRect ArmorHead,
@@ -281,11 +219,7 @@ public sealed record UixCombatOverhaulTabGeometry(
     UixRect RightSlots,
     UixRect[] Gear,
     UixRect[] Belt,
-    UixRect[] Backpack,
-    UixRect VanityWell,
-    UixRect VanityToggle,
-    UixRect VanityClip,
-    UixRect VanityScrollbar);
+    UixRect[] Backpack);
 
 /// <summary>
 /// Pure geometry of BetterUIX's native version of Overhaul lib legacy compat's Character tab, on one uniform grid inside a panel
@@ -294,9 +228,8 @@ public sealed record UixCombatOverhaulTabGeometry(
 /// right gear column; gear column), all <see cref="ColumnRows"/> rows high, and, <see cref="RowGap"/> below them, the attachment row
 /// (the 4 belt slots from the inner left edge, the 4 backpack slots ending on the inner right edge, so both groups keep the edge gap; with
 /// every column present they are 20 apart, at least <see cref="ColumnGap"/>). The mod's own layout hard-codes positions (2 px between the first two columns, no gap before the gear column,
-/// misc at x 0, backpack row at x 2 / +161). The Vanity view fills the same panel: model well and "Hide backpack" band on the left, the
-/// vanity slot grid (<see cref="VanityColumns"/> columns) with its scrollbar on the right, the scrollbar on the panel's inner right edge.
-/// The window takes the panel as its content (<see cref="Window"/>), the same size for every tab. All values are unscaled GUI units.
+/// misc at x 0, backpack row at x 2 / +161). The mod's Vanity view is not rebuilt (see <see cref="UixCombatOverhaulCompat"/>: unfinished in
+/// the source mod). The window takes the panel as its content (<see cref="Window"/>), the same size for every tab. All values are unscaled GUI units.
 /// </summary>
 public static class UixCombatOverhaulTabLayout
 {
@@ -315,17 +248,8 @@ public static class UixCombatOverhaulTabLayout
     /// <summary>Slots per attachment group (belt, backpack).</summary>
     public const int AttachmentSlots = 4;
 
-    /// <summary>Columns of the Vanity view's slot grid (theirs).</summary>
-    public const int VanityColumns = 4;
-
     /// <summary>Width of the model well (vanilla's <c>insetSlotBounds</c>, <see cref="UixCharacterDialogLayout.InsetWidth"/>).</summary>
     public const float WellWidth = UixCharacterDialogLayout.InsetWidth;
-
-    /// <summary>
-    /// Narrowest Vanity view model well (theirs is 174): the panel is widened when the slot grid and scrollbar would leave less (only with
-    /// optional columns missing; with every column the Vanity well is 193).
-    /// </summary>
-    public const float MinVanityWellWidth = 174f;
 
     private const float Pitch = UixSlotGridDialogLayout.Pitch;
     private const float Slot = UixSlotGridDialogLayout.Pitch - UixSlotGridDialogLayout.SlotPadding;
@@ -360,19 +284,9 @@ public static class UixCombatOverhaulTabLayout
         return flags.Belt && flags.Backpack ? group + ColumnGap + group : flags.AttachmentRow ? group : 0f;
     }
 
-    /// <summary>The Vanity view's grid, scrollbar gap and lane: what sits right of the Vanity well plus its <see cref="ColumnGap"/>.</summary>
-    public static float VanityGridWidth()
-        => ColumnGap + SlotsWidth(VanityColumns) + UixSlotGridDialogLayout.ScrollbarGap + UixSlotGridDialogLayout.ScrollbarWidth;
-
-    /// <summary>
-    /// The panel's inner width (inside <see cref="EdgeGap"/>): the widest of the columns, the attachment row and the narrowest Vanity view
-    /// (<see cref="MinVanityWellWidth"/> + <see cref="VanityGridWidth"/>, only with <paramref name="vanityTab"/>).
-    /// </summary>
-    public static float InnerWidth(UixCombatOverhaulSlotFlags flags, bool vanityTab)
-    {
-        float width = Math.Max(ColumnsWidth(flags), AttachmentRowWidth(flags));
-        return vanityTab ? Math.Max(width, MinVanityWellWidth + VanityGridWidth()) : width;
-    }
+    /// <summary>The panel's inner width (inside <see cref="EdgeGap"/>): the wider of the columns and the attachment row.</summary>
+    public static float InnerWidth(UixCombatOverhaulSlotFlags flags)
+        => Math.Max(ColumnsWidth(flags), AttachmentRowWidth(flags));
 
     /// <summary>The panel's inner height: the columns, plus <see cref="RowGap"/> and a slot row when the attachment row exists.</summary>
     public static float InnerHeight(UixCombatOverhaulSlotFlags flags)
@@ -382,23 +296,22 @@ public static class UixCombatOverhaulTabLayout
     }
 
     /// <summary>The panel size: the inner size plus <see cref="EdgeGap"/> on every side (442 x 381 with every group).</summary>
-    public static (float Width, float Height) ContainerSize(UixCombatOverhaulSlotFlags flags, bool vanityTab)
-        => (InnerWidth(flags, vanityTab) + 2f * EdgeGap, InnerHeight(flags) + 2f * EdgeGap);
+    public static (float Width, float Height) ContainerSize(UixCombatOverhaulSlotFlags flags)
+        => (InnerWidth(flags) + 2f * EdgeGap, InnerHeight(flags) + 2f * EdgeGap);
 
     /// <summary>
     /// The tab with its panel's top-left at (<paramref name="x"/>, <paramref name="y"/>). Rows are left-aligned on the panel's inner left
     /// edge; columns that do not exist take no room (the ones after them move left); gear slot i sits in row i whether the earlier gear
     /// slots exist or not (their positions stay put).
     /// </summary>
-    public static UixCombatOverhaulTabGeometry Compute(UixCombatOverhaulSlotFlags flags, float x, float y, bool vanityTab)
+    public static UixCombatOverhaulTabGeometry Compute(UixCombatOverhaulSlotFlags flags, float x, float y)
     {
         ArgumentNullException.ThrowIfNull(flags);
-        (float width, float height) = ContainerSize(flags, vanityTab);
+        (float width, float height) = ContainerSize(flags);
         var container = new UixRect(x, y, width, height);
         float left = x + EdgeGap;
         float top = y + EdgeGap;
         float innerRight = container.Right - EdgeGap;
-        float innerBottom = container.Bottom - EdgeGap;
         UixRect Cell(float cx, int row) => new(cx, top + row * Pitch, Pitch, Pitch);
 
         float cursor = left;
@@ -460,18 +373,7 @@ public static class UixCombatOverhaulTabLayout
             }
         }
 
-        // Vanity view: the scrollbar lane on the inner right edge, the grid a scrollbar gap left of it, the well fills the rest; the
-        // "Hide backpack" band is a slot row high at the bottom (the attachment row's line), the well above it a row gap apart.
-        float innerHeight = innerBottom - top;
-        var scrollbar = new UixRect(innerRight - UixSlotGridDialogLayout.ScrollbarWidth, top, UixSlotGridDialogLayout.ScrollbarWidth, innerHeight);
-        float gridX = scrollbar.X - UixSlotGridDialogLayout.ScrollbarGap - SlotsWidth(VanityColumns);
-        var clip = new UixRect(gridX, top, VanityColumns * Pitch, innerHeight);
-        float wellWidth = Math.Max(0f, gridX - ColumnGap - left);
-        var toggle = new UixRect(left, innerBottom - Slot, wellWidth, Slot);
-        var vanityWell = new UixRect(left, top, wellWidth, Math.Max(0f, toggle.Y - RowGap - top));
-
-        return new UixCombatOverhaulTabGeometry(container, head, body, legs, misc, leftSlots, well, rightSlots, gear, belt, backpack,
-            vanityWell, toggle, clip, scrollbar);
+        return new UixCombatOverhaulTabGeometry(container, head, body, legs, misc, leftSlots, well, rightSlots, gear, belt, backpack);
     }
 
     /// <summary>
@@ -480,31 +382,12 @@ public static class UixCombatOverhaulTabLayout
     /// and the environment card follows the panel through <see cref="UixCharacterDialogGeometry.Column"/>). Every tab uses this window size.
     /// </summary>
     public static (UixCharacterDialogGeometry Window, UixCombatOverhaulTabGeometry Tab) Window(float tabsHeight, bool showArmorSlots,
-        UixCombatOverhaulSlotFlags flags, bool vanityTab)
+        UixCombatOverhaulSlotFlags flags)
     {
-        (float width, float height) = ContainerSize(flags, vanityTab);
+        (float width, float height) = ContainerSize(flags);
         float contentWidth = Math.Max(width, UixCharacterDialogLayout.ModTabContentWidth + 2f * UixCharacterDialogLayout.VanillaTabBleed);
         UixCharacterDialogGeometry g = UixCharacterDialogLayout.ComputeForContent(tabsHeight, showArmorSlots, contentWidth, height);
-        UixCombatOverhaulTabGeometry tab = Compute(flags, g.Content.X, g.Content.Y, vanityTab);
+        UixCombatOverhaulTabGeometry tab = Compute(flags, g.Content.X, g.Content.Y);
         return (g with { Column = tab.Container }, tab);
     }
-
-    /// <summary>
-    /// How far the Vanity grid of <paramref name="slotCount"/> slots scrolls in a clip <paramref name="clipHeight"/> high: the grid's visible
-    /// height (rows x pitch minus the last row's padding) minus the clip, at least 0. Non-finite or negative input counts as 0.
-    /// </summary>
-    public static float VanityMaxScroll(int slotCount, float clipHeight)
-    {
-        float content = VanityContentHeight(slotCount);
-        float clip = float.IsFinite(clipHeight) ? Math.Max(0f, clipHeight) : 0f;
-        return Math.Max(0f, content - clip);
-    }
-
-    /// <summary>The visible height of the Vanity grid of <paramref name="slotCount"/> slots (0 for none).</summary>
-    public static float VanityContentHeight(int slotCount)
-        => slotCount <= 0 ? 0f : SlotsWidth(UixSlotGridDialogLayout.RowsFor(slotCount, VanityColumns));
-
-    /// <summary>A Vanity scroll offset clamped to 0..<see cref="VanityMaxScroll"/> (NaN: 0).</summary>
-    public static float ClampVanityScroll(float offset, int slotCount, float clipHeight)
-        => float.IsNaN(offset) ? 0f : Math.Clamp(offset, 0f, VanityMaxScroll(slotCount, clipHeight));
 }

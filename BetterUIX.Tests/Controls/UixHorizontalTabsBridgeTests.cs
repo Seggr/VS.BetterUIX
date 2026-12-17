@@ -114,19 +114,19 @@ public sealed class UixHorizontalTabsBridgeTests : IDisposable
     }
 
     /// <summary>
-    /// A strip with an extra BetterUIX tab: Character, Vanity (extra, strip 1, stands for vanilla 0), Traits, Gourmand over the 3 vanilla
+    /// A strip with an extra BetterUIX tab: Character, Extra (extra, strip 1, stands for vanilla 0), Traits, Gourmand over the 3 vanilla
     /// tabs Character (0), Traits (1), Gourmand (2, DataInt 7).
     /// </summary>
-    private static readonly UixTabIndexMap VanityMap = new(ExtraStripIndex: 1, HostVanillaIndex: 0);
+    private static readonly UixTabIndexMap ExtraMap = new(ExtraStripIndex: 1, HostVanillaIndex: 0);
 
     private (UixHorizontalTabsBridge Bridge, UixTabs Strip) CreateMapped(int stripSelected = 0, bool gourmandEnabled = true)
     {
         var items = new[]
         {
-            new UixTabItem("Character"), new UixTabItem("Vanity"), new UixTabItem("Traits"), new UixTabItem("Gourmand", Enabled: gourmandEnabled),
+            new UixTabItem("Character"), new UixTabItem("Extra"), new UixTabItem("Traits"), new UixTabItem("Gourmand", Enabled: gourmandEnabled),
         };
         var strip = new UixTabs(capi, Bounds(), items, stripSelected, stripChanges.Add);
-        return (Bridge(Tabs(), strip, VanityMap), strip);
+        return (Bridge(Tabs(), strip, ExtraMap), strip);
     }
 
     [Fact]

@@ -28,7 +28,9 @@
 //   CHARACTER_DIALOG  <- UixCharacterDialogLayout        (character window: compact tabs, columns, preview well, mod tab area)
 //   CHARACTER_STATS_DRAWER <- UixCharacterStatsDrawerLayout (character window's stats drawer + toggle tab; numeric consts)
 //   CHARACTER_ENVIRONMENT <- UixCharacterEnvironmentLayout (environment strip merged into the character window)
-//   COMBAT_OVERHAUL_TAB <- UixCombatOverhaulTabLayout    (native version of Overhaul lib legacy compat's Character tab + Vanity tab)
+//   COMBAT_OVERHAUL_TAB <- UixCombatOverhaulTabLayout    (native version of Overhaul lib legacy compat's Character tab)
+//   COMBAT_OVERHAUL_ARMOR_TAB <- UixCombatOverhaulArmorTabLayout (native version of its Armor tab: header, legends, zone rows)
+//   COMBAT_OVERHAUL_ARMOR <- UixCombatOverhaulArmorCompat (numeric consts: zones, layers, stat columns, first slot id, tier range)
 //   DEATH_SCREEN      <- UixDeathScreenLayout            (death screen card)
 //   HUD_PANEL         <- UixHudPanelStyles               (batch 2: restyled AddGameOverlay / UixHudPanel)
 //   HUD_STATBAR       <- UixStatbarLayout                (batch 2: restyled GuiElementStatbar geometry + flash timing)
@@ -643,9 +645,34 @@ export const COMBAT_OVERHAUL_TAB = {
   rowGap: 10,
   columnRows: 6,
   attachmentSlots: 4,
-  vanityColumns: 4,
   wellWidth: 190,
-  minVanityWellWidth: 174,
+};
+
+/** UixCombatOverhaulArmorTabLayout (native version of Overhaul lib legacy compat's Armor tab; every public numeric const). */
+export const COMBAT_OVERHAUL_ARMOR_TAB = {
+  edgeGap: 10,
+  columnGap: 10,
+  rowGap: 10,
+  legendGap: 4,
+  headerHeight: 28,
+  textHeight: 20,
+  tierLabelGap: 8,
+  tierValueWidth: 24,
+  minSliderWidth: 96,
+  minLabelColumnWidth: 48,
+  minStatWidth: 44,
+};
+
+/** UixCombatOverhaulArmorCompat (their Armor tab: rows, slot columns, stat columns, their first armour slot id, attack tier range). */
+export const COMBAT_OVERHAUL_ARMOR = {
+  zones: 8,
+  layers: 3,
+  statColumns: 3,
+  firstArmorSlotId: 15,
+  minTier: 0,
+  maxTier: 12,
+  tierStep: 1,
+  defaultTier: 1,
 };
 
 export const DEATH_SCREEN = {
@@ -1975,8 +2002,8 @@ const coAnyGear = (f) => f.gear.some(Boolean);
 const coFirstColumn = (f) => f.vanillaArmor || f.misc;
 const coAttachmentRow = (f) => f.belt || f.backpack;
 
-/** UixCombatOverhaulTabLayout.ContainerSize: inner size (columns / attachment row / narrowest Vanity view) plus the edge gap on every side. */
-export function coContainerSize(f, vanityTab) {
+/** UixCombatOverhaulTabLayout.ContainerSize: inner size (the wider of the columns and the attachment row) plus the edge gap on every side. */
+export function coContainerSize(f) {
   const T = COMBAT_OVERHAUL_TAB;
   const slot = SLOT_GRID_DIALOG.pitch - SLOT_GRID_DIALOG.slotPadding;
   let columns = slot + T.columnGap + T.wellWidth + T.columnGap + slot;
@@ -1984,28 +2011,25 @@ export function coContainerSize(f, vanityTab) {
   if (coAnyGear(f)) columns += T.columnGap + slot;
   const group = coSlotsWidth(T.attachmentSlots);
   const row = f.belt && f.backpack ? group + T.columnGap + group : coAttachmentRow(f) ? group : 0;
-  const vanityGrid = T.columnGap + coSlotsWidth(T.vanityColumns) + SLOT_GRID_DIALOG.scrollbarGap + SLOT_GRID_DIALOG.scrollbarWidth;
-  let inner = Math.max(columns, row);
-  if (vanityTab) inner = Math.max(inner, T.minVanityWellWidth + vanityGrid);
+  const inner = Math.max(columns, row);
   const innerH = coSlotsWidth(T.columnRows) + (coAttachmentRow(f) ? T.rowGap + slot : 0);
   return { w: inner + 2 * T.edgeGap, h: innerH + 2 * T.edgeGap };
 }
 
 /**
- * UixCombatOverhaulTabLayout.Compute: { container, armorHead/Body/Legs, misc[3], leftSlots, well, rightSlots, gear[6], belt[4], backpack[4],
- * vanityWell, vanityToggle, vanityClip, vanityScrollbar } with the panel's top-left at (x, y); missing groups are empty rects.
+ * UixCombatOverhaulTabLayout.Compute: { container, armorHead/Body/Legs, misc[3], leftSlots, well, rightSlots, gear[6], belt[4], backpack[4] }
+ * with the panel's top-left at (x, y); missing groups are empty rects.
  */
-export function coTabLayout(f, x, y, vanityTab) {
+export function coTabLayout(f, x, y) {
   const T = COMBAT_OVERHAUL_TAB;
   const G = SLOT_GRID_DIALOG;
   const slot = G.pitch - G.slotPadding;
   const empty = rect(0, 0, 0, 0);
-  const size = coContainerSize(f, vanityTab);
+  const size = coContainerSize(f);
   const container = rect(x, y, size.w, size.h);
   const left = x + T.edgeGap;
   const top = y + T.edgeGap;
   const innerRight = right(container) - T.edgeGap;
-  const innerBottom = bottom(container) - T.edgeGap;
   const cell = (cx, row) => rect(cx, top + row * G.pitch, G.pitch, G.pitch);
   let cursor = left;
   let armorHead = empty; let armorBody = empty; let armorLegs = empty;
@@ -2032,34 +2056,115 @@ export function coTabLayout(f, x, y, vanityTab) {
       for (let i = 0; i < T.attachmentSlots; i++) backpack[i] = rect(rowX + i * G.pitch, rowY, G.pitch, G.pitch);
     }
   }
-  const innerH = innerBottom - top;
-  const vanityScrollbar = rect(innerRight - G.scrollbarWidth, top, G.scrollbarWidth, innerH);
-  const gridX = vanityScrollbar.x - G.scrollbarGap - coSlotsWidth(T.vanityColumns);
-  const vanityClip = rect(gridX, top, T.vanityColumns * G.pitch, innerH);
-  const wellW = Math.max(0, gridX - T.columnGap - left);
-  const vanityToggle = rect(left, innerBottom - slot, wellW, slot);
-  const vanityWell = rect(left, top, wellW, Math.max(0, vanityToggle.y - T.rowGap - top));
-  return { container, armorHead, armorBody, armorLegs, misc, leftSlots, well, rightSlots, gear, belt, backpack, vanityWell, vanityToggle, vanityClip, vanityScrollbar };
+  return { container, armorHead, armorBody, armorLegs, misc, leftSlots, well, rightSlots, gear, belt, backpack };
 }
 
 /**
  * UixCombatOverhaulTabLayout.Window: the character window whose content is exactly the panel (at least the mod tab width plus the bleed;
  * UixCharacterDialogLayout.ComputeForContent) and the tab; column = the panel (the environment card follows it).
  */
-export function coWindowLayout(tabsHeight, showArmorSlots, f, vanityTab) {
+export function coWindowLayout(tabsHeight, showArmorSlots, f) {
   const C2 = CHARACTER_DIALOG;
-  const size = coContainerSize(f, vanityTab);
+  const size = coContainerSize(f);
   const contentW = Math.ceil(Math.max(size.w, C2.modTabContentWidth + 2 * C2.vanillaTabBleed));
   const g = characterDialogResized(characterDialogLayout(tabsHeight, showArmorSlots), contentW, Math.ceil(size.h));
-  const tab = coTabLayout(f, g.content.x, g.content.y, vanityTab);
+  const tab = coTabLayout(f, g.content.x, g.content.y);
   return { window: { ...g, column: tab.container }, tab };
 }
 
-/** UixCombatOverhaulTabLayout.VanityMaxScroll: the Vanity grid's visible height minus the clip, at least 0. */
-export function coVanityMaxScroll(slotCount, clipHeight) {
-  const content = slotCount > 0 ? coSlotsWidth(rowsFor(slotCount, COMBAT_OVERHAUL_TAB.vanityColumns)) : 0;
-  const clip = Number.isFinite(clipHeight) ? Math.max(0, clipHeight) : 0;
-  return Math.max(0, content - clip);
+/** UixCombatOverhaulArmorCompat.SlotId: their slot id of zone row z (0 Head .. 7 Feet) and slot column c (0 Outer, 1 Middle, 2 Skin); out of range -1. */
+export function coArmorSlotId(zone, column) {
+  const A = COMBAT_OVERHAUL_ARMOR;
+  return zone >= 0 && zone < A.zones && column >= 0 && column < A.layers ? A.firstArmorSlotId + (A.layers - 1 - column) * A.zones + zone : -1;
+}
+
+/** UixCombatOverhaulArmorTabLayout.SlotsWidth / RowsHeight / ContentHeight: 150, 405, 487. */
+export function coArmorSlotsWidth() {
+  return COMBAT_OVERHAUL_ARMOR.layers * SLOT_GRID_DIALOG.pitch - SLOT_GRID_DIALOG.slotPadding;
+}
+export function coArmorRowsHeight() {
+  return COMBAT_OVERHAUL_ARMOR.zones * SLOT_GRID_DIALOG.pitch - SLOT_GRID_DIALOG.slotPadding;
+}
+export function coArmorContentHeight() {
+  const T = COMBAT_OVERHAUL_ARMOR_TAB;
+  return T.edgeGap + T.headerHeight + T.rowGap + T.textHeight + T.legendGap + coArmorRowsHeight() + T.edgeGap;
+}
+
+/**
+ * UixCombatOverhaulArmorTabLayout.Compute: the Armor tab with its panel's top-left at (x, y), exactly `width` wide (floored), at least
+ * `minHeight` high. `m` = { tierLabelWidth, modeButtonWidth, labelColumnWidth } (measured). Returns { panel, tierLabel, tierSlider, modeButton,
+ * bodyPartsLegend, layersLegend, damageLegends[3], damageLegendSpan, zoneLabels[8], slots[24] (zone * 3 + column), stats[24], statColumnWidth, fits }.
+ */
+export function coArmorTabLayout(x, y, width, minHeight, m) {
+  const T = COMBAT_OVERHAUL_ARMOR_TAB;
+  const A = COMBAT_OVERHAUL_ARMOR;
+  const G = SLOT_GRID_DIALOG;
+  const up = (v) => (Number.isFinite(v) && v > 0 ? Math.ceil(v) : 0);
+  const sliderHeight = 20; // UixFormMetrics.SliderHeight
+  const slot = G.pitch - G.slotPadding;
+  const w = Number.isFinite(width) && width > 0 ? Math.floor(width) : 0;
+  const left = x + T.edgeGap;
+  const rightEdge = Math.max(left, x + w - T.edgeGap);
+  const inner = rightEdge - left;
+  const top = y + T.edgeGap;
+
+  const tierWidth = Math.min(up(m.tierLabelWidth), inner);
+  let buttonWidth = up(m.modeButtonWidth);
+  const sliderX = left + tierWidth + T.tierLabelGap;
+  let sliderWidth = rightEdge - T.columnGap - buttonWidth - sliderX;
+  if (sliderWidth < T.minSliderWidth) {
+    buttonWidth = Math.max(0, buttonWidth - (T.minSliderWidth - sliderWidth));
+    sliderWidth = Math.max(0, rightEdge - T.columnGap - buttonWidth - sliderX);
+  }
+  const headerTextY = top + Math.floor((T.headerHeight - T.textHeight) / 2);
+  const tierLabel = rect(left, headerTextY, tierWidth, T.textHeight);
+  const tierSlider = rect(sliderX, top + Math.floor((T.headerHeight - sliderHeight) / 2), sliderWidth, sliderHeight);
+  const modeButton = rect(rightEdge - buttonWidth, top, buttonWidth, T.headerHeight);
+
+  const measuredLabel = Math.max(T.minLabelColumnWidth, up(m.labelColumnWidth));
+  let labelWidth = measuredLabel;
+  const statWidthFor = (label) => Math.floor(Math.max(0, rightEdge - (left + label + T.columnGap + coArmorSlotsWidth() + T.columnGap)) / A.statColumns);
+  let statWidth = statWidthFor(labelWidth);
+  if (statWidth < T.minStatWidth) {
+    const deficit = (T.minStatWidth - statWidth) * A.statColumns;
+    labelWidth = Math.max(T.minLabelColumnWidth, labelWidth - deficit);
+    statWidth = statWidthFor(labelWidth);
+  }
+  const slotsX = left + labelWidth + T.columnGap;
+  const statsX = slotsX + coArmorSlotsWidth() + T.columnGap;
+  const fits = statWidth >= T.minStatWidth && labelWidth >= measuredLabel && sliderWidth >= T.minSliderWidth && buttonWidth >= up(m.modeButtonWidth);
+
+  const legendY = top + T.headerHeight + T.rowGap;
+  const bodyPartsLegend = rect(left, legendY, labelWidth, T.textHeight);
+  const layersLegend = rect(slotsX, legendY, coArmorSlotsWidth(), T.textHeight);
+  const damageLegends = [0, 1, 2].map((i) => rect(statsX + i * statWidth, legendY, statWidth, T.textHeight));
+  const damageLegendSpan = rect(statsX, legendY, A.statColumns * statWidth, T.textHeight);
+
+  const bodyTop = legendY + T.textHeight + T.legendGap;
+  const textOffset = Math.floor((slot - T.textHeight) / 2);
+  const zoneLabels = [];
+  const slots = [];
+  const stats = [];
+  for (let zone = 0; zone < A.zones; zone++) {
+    const rowY = bodyTop + zone * G.pitch;
+    zoneLabels.push(rect(left, rowY + textOffset, labelWidth, T.textHeight));
+    for (let c = 0; c < A.layers; c++) slots.push(rect(slotsX + c * G.pitch, rowY, G.pitch, G.pitch));
+    for (let c = 0; c < A.statColumns; c++) stats.push(rect(statsX + c * statWidth, rowY + textOffset, statWidth, T.textHeight));
+  }
+  const height = Math.max(coArmorContentHeight(), up(minHeight));
+  return { panel: rect(x, y, w, height), tierLabel, tierSlider, modeButton, bodyPartsLegend, layersLegend, damageLegends, damageLegendSpan,
+    zoneLabels, slots, stats, statColumnWidth: statWidth, fits };
+}
+
+/** UixCombatOverhaulArmorTabLayout.InViewport: the tab viewport-relative (characterViewport), the panel on the window content. */
+export function coArmorInViewport(g, m) {
+  const v = characterViewport(g);
+  return coArmorTabLayout(g.content.x - v.x, g.content.y - v.y, g.content.w, g.content.h, m);
+}
+
+/** UixCombatOverhaulArmorTabLayout.ScrollContentHeight: down to the panel's bottom, at least the viewport. */
+export function coArmorScrollContentHeight(g, tab) {
+  return Math.max(characterViewport(g).h, bottom(tab.panel));
 }
 
 /** UixCharacterStatsDrawerLayout.ToggleRect: the toggle tab just outside the host's right edge, vertically centred (floored). */
