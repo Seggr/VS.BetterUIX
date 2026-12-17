@@ -11,8 +11,9 @@
 # BetterUIX.Controls sources are compiled into BetterUIX.dll, and BetterMods' early-load hook needs
 # exactly ONE .dll at the mod root.
 #
-# Fails when an expected file is missing, when the zip root does not hold exactly one .dll, or when a
-# built binary carries a local absolute path (i.e. the Release PathMap did not apply).
+# Fails when an expected file is missing, when the zip root does not hold exactly one .dll, when a
+# built binary carries a local absolute path (i.e. the Release PathMap did not apply), or when
+# BetterUIX.dll lacks one of the embedded Lucene.NET dependency resources.
 #
 # Writes to GITHUB_OUTPUT (when set): version, zip-name, zip-path, artifact-name.
 set -euo pipefail
@@ -53,6 +54,13 @@ if [ -n "${GITHUB_WORKSPACE:-}" ]; then needles+=(-e "$GITHUB_WORKSPACE"); fi
 for f in BetterUIX.dll BetterUIX.pdb; do
   hits="$(LC_ALL=C tr -d '\000' < "$out/$f" | LC_ALL=C grep -a -o -i -F "${needles[@]}" | sort -u || true)"
   [ -z "$hits" ] || fail "$f contains local absolute paths (PathMap did not apply): $(printf '%s' "$hits" | tr '\n' ' ')"
+done
+
+# The handbook search's Lucene.NET dlls are embedded in BetterUIX.dll as resources BetterUIX.Deps.<file>.dll (BetterUIX.csproj
+# target BetterUixEmbedDependencies), never shipped as files. Their names sit in the metadata string heap (UTF-8).
+for dep in J2N Lucene.Net Lucene.Net.Analysis.Common Microsoft.Extensions.Configuration.Abstractions Microsoft.Extensions.Primitives; do
+  LC_ALL=C grep -a -q -F "BetterUIX.Deps.${dep}.dll" "$out/BetterUIX.dll" \
+    || fail "BetterUIX.dll does not embed BetterUIX.Deps.${dep}.dll"
 done
 
 mkdir -p "$dest"

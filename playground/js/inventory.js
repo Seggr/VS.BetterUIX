@@ -184,6 +184,7 @@ export const VANILLA_UI_SWITCHES = {
   replaceMainMenuLoginUpdate: true,
   replaceMainMenuServerDashboard: true,
   restyleMainMenuDevLog: true,
+  enableLuceneHandbook: true,
 };
 
 export const SLOT_STATES = Object.keys(SLOT_STATE_BORDER);

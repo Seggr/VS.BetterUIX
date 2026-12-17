@@ -9,6 +9,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BetterUIX", "BetterUIX\Bett
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BetterUIX.Tests", "BetterUIX.Tests\BetterUIX.Tests.csproj", "{83E86BBF-F28E-4FA5-AC74-B8168A86263E}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BetterUIX.Search", "BetterUIX.Search\BetterUIX.Search.csproj", "{3EB9384F-7456-4331-812A-EB5BCE16684B}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -55,6 +57,18 @@ Global
 		{83E86BBF-F28E-4FA5-AC74-B8168A86263E}.Release|x64.Build.0 = Release|Any CPU
 		{83E86BBF-F28E-4FA5-AC74-B8168A86263E}.Release|x86.ActiveCfg = Release|Any CPU
 		{83E86BBF-F28E-4FA5-AC74-B8168A86263E}.Release|x86.Build.0 = Release|Any CPU
+		{3EB9384F-7456-4331-812A-EB5BCE16684B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3EB9384F-7456-4331-812A-EB5BCE16684B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3EB9384F-7456-4331-812A-EB5BCE16684B}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{3EB9384F-7456-4331-812A-EB5BCE16684B}.Debug|x64.Build.0 = Debug|Any CPU
+		{3EB9384F-7456-4331-812A-EB5BCE16684B}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{3EB9384F-7456-4331-812A-EB5BCE16684B}.Debug|x86.Build.0 = Debug|Any CPU
+		{3EB9384F-7456-4331-812A-EB5BCE16684B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3EB9384F-7456-4331-812A-EB5BCE16684B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3EB9384F-7456-4331-812A-EB5BCE16684B}.Release|x64.ActiveCfg = Release|Any CPU
+		{3EB9384F-7456-4331-812A-EB5BCE16684B}.Release|x64.Build.0 = Release|Any CPU
+		{3EB9384F-7456-4331-812A-EB5BCE16684B}.Release|x86.ActiveCfg = Release|Any CPU
+		{3EB9384F-7456-4331-812A-EB5BCE16684B}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

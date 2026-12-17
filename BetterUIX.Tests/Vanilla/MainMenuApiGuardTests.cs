@@ -67,6 +67,10 @@ public sealed class MainMenuApiGuardTests
         ["BetterUIX.Vanilla.UixDeathScreen"] = "in-game dialog",
         ["BetterUIX.Vanilla.UixEntityPortraitElement"] = "in-game character window element",
         ["BetterUIX.Vanilla.UixHandbookDialog"] = "in-game dialog",
+        ["BetterUIX.Vanilla.LuceneHandbook."] =
+            "handbook search preview: started only from BetterUixModSystem.StartClientSide (in-world client session, never the main menu) "
+            + "and ended by its Dispose / LeftWorld; every type in the namespace is reached only from that session (hotkey, .uixhandbook, "
+            + "LevelFinalize, its renderer and dialog)",
         ["BetterUIX.Vanilla.HandbookLoadWatcher"] =
             "in-game handbook only: RegisterRenderer runs in Watch, called solely from HandbookDialogPatch.OverviewPrefix on an open GuiDialogHandbook; "
             + "UnregisterRenderer only after that registration (Finish / Reset via VanillaUiHost, which BetterUixModSystem starts in a world only)",

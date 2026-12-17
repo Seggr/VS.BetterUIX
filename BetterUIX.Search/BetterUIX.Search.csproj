@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    BetterUIX.Search: the Lucene.NET backed handbook search (pure: no Vintage Story, no Harmony references).
+    Its sources are compiled into BetterUIX.dll (one dll, DES-0013) and the Lucene.NET dlls are embedded there as resources
+    (BetterUIX.Deps.<file>.dll); this project still builds on its own so the unit tests load Lucene normally.
+  -->
+  <PropertyGroup>
+    <AssemblyName>BetterUIX.Search</AssemblyName>
+    <RootNamespace>BetterUIX.Search</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <Import Project="BetterUIX.Search.Packages.props" />
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="BetterUIX.Tests" />
+  </ItemGroup>
+
+</Project>

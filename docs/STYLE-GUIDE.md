@@ -1234,7 +1234,7 @@ checks stay as guards.
   at most every 5 s while grids draw; off = vanilla slot textures, still tinted by `RestyleSlotTints`).
 - File order: `Keys` (replacements and feature toggles; the main-menu tail runs `... ShowHomeLayerBehindScreens`,
   `ReplaceMainMenuConfirm`, `ReplaceMainMenuMessage`, `ReplaceMainMenuModDownloads`, `ReplaceMainMenuLoginUpdate`,
-  `ReplaceMainMenuServerDashboard`, `RestyleMainMenuDevLog`), then `RestyleKeys` (`RestyleScrollbars` ...
+  `ReplaceMainMenuServerDashboard`, `RestyleMainMenuDevLog`, `EnableLuceneHandbook`), then `RestyleKeys` (`RestyleScrollbars` ...
   `HideVanillaFocusOverlay`, `RestyleBlockInfoHud`, `RestyleTutorialHud`, `RestyleBossBarLabel`, `RestyleDevToolDialogs`,
   `RestyleTextButtons`, `RestyleSliders`, `RestyleDropDowns`, `RestyleToggleButtons`, `RestyleTextInputs`, `RestyleSlotGrids`), `HudKeys`
   (`ReplaceIngameError`, `ReplaceIngameDiscovery`, `MoveBlockInfoHud`, `MoveToolModeIcon`, `MoveHeldItemName`),
@@ -1249,7 +1249,9 @@ checks stay as guards.
   There is no live re-read; `HideVanillaFocusOverlay` follows the same rule. Exception: `UiFontWeight` / `UiFontItalic` are written
   by the settings window (`VanillaUiConfig.SaveFontChoice`) and applied live, in game and on the main menu (`UiFontLive`,
   `ThemeHost.SetFontChoice`; the choice is process-wide, so the menu and the next world share it).
-- **Feature toggles**: `RouteEscapeToPopups`, `ShowNutritionBar`, `MergeEnvironmentPanel`, `CustomizePlaystyleAsDialog` (needs `ReplaceMainMenuWorldEdit`),
+- **Feature toggles**: `EnableLuceneHandbook` (handbook search preview, DES-0018: a second handbook window on its own hotkey
+  `betteruix-handbook2`, Ctrl+H, and `.uixhandbook [text]`; no Harmony; off = no hotkey, command or index; last in `Keys`),
+  `RouteEscapeToPopups`, `ShowNutritionBar`, `MergeEnvironmentPanel`, `CustomizePlaystyleAsDialog` (needs `ReplaceMainMenuWorldEdit`),
   `ShowMovieCredits` (main-menu movie credits from `assets/betteruix/config/mainmenu-credits.json`, falling back to the game's
   credits in the same look; off = the plain list of the game's names; needs `ReplaceMainMenu`),
   `QuickReturnHome` (going home switches back like vanilla's logo click instead of rebuilding the menu, §9.4; also patches its
@@ -1590,6 +1592,21 @@ checks stay as guards.
 - Modder API (`BetterUIX.Controls/Api/`, namespace `BetterUIX.Api`): `BetterUixApi`, `BetterUixEvents`,
   `UixApiValidation`, `UixApiRateLimiter`, `UixApiToastLedger`, `UixApiEventCodec`, `UixApiText`; started/stopped by
   `BetterUixModSystem`; guide `docs/MODDER-API.md`; showcase demo in the Feedback view, "Modder API" section.
+- Handbook search (prototype, `BetterUIX.Search/`, pure, compiled into BetterUIX.dll like Controls): `UixHandbookIndex`
+  (Lucene.NET candidates re-ranked to vanilla order), `UixHandbookIndexer` (single background writer queue), `UixHandbookRanking`
+  / `UixHandbookLinearSearch` / `UixHandbookSearchText` (vanilla-exact matching), `UixHandbookSearchStatus`. Lucene.NET dlls are
+  embedded resources `BetterUIX.Deps.*.dll` (csproj target `BetterUixEmbedDependencies`, checked by `build.ps1`), loaded by
+  `UixEmbeddedAssemblies`, installed by the module initializer in `BetterUIX/Deps/EmbeddedDependencies.cs`; licence texts in
+  `BetterUIX/assets/betteruix/licenses/`. Pure UI logic there too: `UixHandbookBrowseHistory` (vanilla Back / Overview / search
+  history), `UixHandbookTabs` (vanilla tab order), `UixHandbookIngestPlan` + `UixHandbookStatusLine` (ingestion stages, generations,
+  status line).
+- Handbook search preview window (`EnableLuceneHandbook`, `BetterUIX/Vanilla/LuceneHandbook/`): `LuceneHandbookFeature` (hotkey
+  `betteruix-handbook2`, command `.uixhandbook`, session per world), `LuceneHandbookSession` (index, link protocol wrappers for
+  `handbook://` / `handbooksearch://` while open), `LuceneHandbookIngest` (main-thread per-frame ingestion, phase A names / phase B
+  full text), `LuceneHandbookPages`, `LuceneStackListItem`, `LuceneHandbookVanilla` (read-only reflection), `UixLuceneHandbookDialog`
+  (composers `betteruix-handbook2-overview` / `-detail`). Visuals: the converted handbook's builders and classes
+  (`UixHandbookDialog.AddFrame` / `AddOverviewContent` / `AddDetailContent`, `UixHandbookLayout`, `UixFlatList`); no new style class.
+  Lang keys `handbook2-*`, `command-uixhandbook-desc`.
 
 ### 13.7 Design items (scribe only)
 
