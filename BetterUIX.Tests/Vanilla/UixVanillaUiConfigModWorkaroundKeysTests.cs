@@ -11,6 +11,7 @@ namespace BetterUIX.Tests.Vanilla;
 /// The other-mod compatibility switch group (<see cref="UixVanillaUiConfigJson.ModWorkaroundKeys"/>: <c>FixGourmandSummaryAlignment</c>,
 /// <c>BridgeHydrateOrDiedrateStats</c>, <c>SettingsModTabsPage</c>, <c>SettingsNativeModTabs</c>, <c>HostForeignCharacterTab</c> then
 /// <c>ReplaceMixingBowlDialog</c>, <c>ReplaceCombatOverhaulCharacterTab</c>, <c>ReplaceCombatOverhaulArmorTab</c>,
+/// <c>FixOverhaulLibUnpatchAll</c>,
 /// serialized right after
 /// <c>AllowModToasts</c>) with its own
 /// <see cref="UixVanillaUiConfigResult.MissingModWorkaroundKeys"/> rewrite flag.
@@ -25,6 +26,7 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
     private const string BowlKey = "ReplaceMixingBowlDialog";
     private const string CoKey = "ReplaceCombatOverhaulCharacterTab";
     private const string CoArmorKey = "ReplaceCombatOverhaulArmorTab";
+    private const string OlUnpatchKey = "FixOverhaulLibUnpatchAll";
 
     private static Regex KeyLineOf(string key) =>
         new($"^\\s*\"{key}\"\\s*:\\s*(true|false)\\s*,?\\s*\\r?$", RegexOptions.Multiline);
@@ -68,7 +70,8 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
     public void Key_NameAndGroup()
     {
         Assert.Equal(Key, UixVanillaUiConfigJson.FixGourmandSummaryAlignmentKey);
-        Assert.Equal(new[] { Key, HodKey, TabsKey, NativeKey, HostKey, BowlKey, CoKey, CoArmorKey }, UixVanillaUiConfigJson.ModWorkaroundKeys);
+        Assert.Equal(new[] { Key, HodKey, TabsKey, NativeKey, HostKey, BowlKey, CoKey, CoArmorKey, OlUnpatchKey },
+            UixVanillaUiConfigJson.ModWorkaroundKeys);
         Assert.DoesNotContain(Key, UixVanillaUiConfigJson.Keys);
         Assert.DoesNotContain(Key, UixVanillaUiConfigJson.RestyleKeys);
         Assert.DoesNotContain(Key, UixVanillaUiConfigJson.HudKeys);
@@ -206,7 +209,8 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
         Assert.StartsWith($"\"{BowlKey}\"", lines[toastsLine + 6]);
         Assert.StartsWith($"\"{CoKey}\"", lines[toastsLine + 7]);
         Assert.StartsWith($"\"{CoArmorKey}\"", lines[toastsLine + 8]);
-        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CinematicKeys[0]}\"", lines[toastsLine + 9]);
+        Assert.StartsWith($"\"{OlUnpatchKey}\"", lines[toastsLine + 9]);
+        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CinematicKeys[0]}\"", lines[toastsLine + 10]);
     }
 
     public static IEnumerable<object[]> RoundTripConfigs() => new[]
@@ -438,8 +442,9 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
     }
 
     [Fact]
-    public void Hod_Parse_AllEightGroupKeysOnly_GroupNotMissing()
+    public void Hod_Parse_OlderEightGroupKeysOnly_GroupMissing()
     {
+        // A file written before FixOverhaulLibUnpatchAll existed: the group is incomplete, so it is rewritten.
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(
             """{ "FixGourmandSummaryAlignment": true, "BridgeHydrateOrDiedrateStats": false, "SettingsModTabsPage": true, "SettingsNativeModTabs": false, "HostForeignCharacterTab": false, "ReplaceMixingBowlDialog": false, "ReplaceCombatOverhaulCharacterTab": false, "ReplaceCombatOverhaulArmorTab": false }""");
         Assert.False(r.Config.BridgeHydrateOrDiedrateStats);
@@ -450,6 +455,24 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
         Assert.False(r.Config.ReplaceMixingBowlDialog);
         Assert.False(r.Config.ReplaceCombatOverhaulCharacterTab);
         Assert.False(r.Config.ReplaceCombatOverhaulArmorTab);
+        Assert.True(r.Config.FixOverhaulLibUnpatchAll);
+        Assert.True(r.MissingModWorkaroundKeys);
+    }
+
+    [Fact]
+    public void Hod_Parse_AllNineGroupKeysOnly_GroupNotMissing()
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(
+            """{ "FixGourmandSummaryAlignment": true, "BridgeHydrateOrDiedrateStats": false, "SettingsModTabsPage": true, "SettingsNativeModTabs": false, "HostForeignCharacterTab": false, "ReplaceMixingBowlDialog": false, "ReplaceCombatOverhaulCharacterTab": false, "ReplaceCombatOverhaulArmorTab": false, "FixOverhaulLibUnpatchAll": false }""");
+        Assert.False(r.Config.BridgeHydrateOrDiedrateStats);
+        Assert.True(r.Config.FixGourmandSummaryAlignment);
+        Assert.True(r.Config.SettingsModTabsPage);
+        Assert.False(r.Config.SettingsNativeModTabs);
+        Assert.False(r.Config.HostForeignCharacterTab);
+        Assert.False(r.Config.ReplaceMixingBowlDialog);
+        Assert.False(r.Config.ReplaceCombatOverhaulCharacterTab);
+        Assert.False(r.Config.ReplaceCombatOverhaulArmorTab);
+        Assert.False(r.Config.FixOverhaulLibUnpatchAll);
         Assert.False(r.MissingModWorkaroundKeys);
     }
 
@@ -500,7 +523,8 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
         Assert.StartsWith($"\"{BowlKey}\": true", lines[gourmandLine + 5]);
         Assert.StartsWith($"\"{CoKey}\": true", lines[gourmandLine + 6]);
         Assert.StartsWith($"\"{CoArmorKey}\": true", lines[gourmandLine + 7]);
-        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CinematicKeys[0]}\"", lines[gourmandLine + 8]);
+        Assert.StartsWith($"\"{OlUnpatchKey}\": true", lines[gourmandLine + 8]);
+        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CinematicKeys[0]}\"", lines[gourmandLine + 9]);
     }
 
     public static IEnumerable<object[]> HodRoundTripConfigs() => new[]
@@ -693,7 +717,8 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
         Assert.StartsWith($"\"{BowlKey}\": true", lines[bridgeLine + 4]);
         Assert.StartsWith($"\"{CoKey}\": true", lines[bridgeLine + 5]);
         Assert.StartsWith($"\"{CoArmorKey}\": true", lines[bridgeLine + 6]);
-        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CinematicKeys[0]}\"", lines[bridgeLine + 7]);
+        Assert.StartsWith($"\"{OlUnpatchKey}\": true", lines[bridgeLine + 7]);
+        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CinematicKeys[0]}\"", lines[bridgeLine + 8]);
     }
 
     public static IEnumerable<object[]> TabsRoundTripConfigs() => new[]
@@ -887,7 +912,8 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
         Assert.StartsWith($"\"{BowlKey}\": true", lines[tabsLine + 3]);
         Assert.StartsWith($"\"{CoKey}\": true", lines[tabsLine + 4]);
         Assert.StartsWith($"\"{CoArmorKey}\": true", lines[tabsLine + 5]);
-        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CinematicKeys[0]}\"", lines[tabsLine + 6]);
+        Assert.StartsWith($"\"{OlUnpatchKey}\": true", lines[tabsLine + 6]);
+        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CinematicKeys[0]}\"", lines[tabsLine + 7]);
     }
 
     public static IEnumerable<object[]> NativeRoundTripConfigs() => new[]
@@ -939,11 +965,12 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
         Assert.Equal(HostKey, nameof(UixVanillaUiConfig.HostForeignCharacterTab));
         IReadOnlyList<string> group = UixVanillaUiConfigJson.ModWorkaroundKeys;
         Assert.Equal(1, group.Count(k => k == HostKey));
-        Assert.Equal(CoArmorKey, group[group.Count - 1]);
-        Assert.Equal(CoKey, group[group.Count - 2]);
-        Assert.Equal(BowlKey, group[group.Count - 3]);
-        Assert.Equal(HostKey, group[group.Count - 4]);
-        Assert.Equal(NativeKey, group[group.Count - 5]);
+        Assert.Equal(OlUnpatchKey, group[group.Count - 1]);
+        Assert.Equal(CoArmorKey, group[group.Count - 2]);
+        Assert.Equal(CoKey, group[group.Count - 3]);
+        Assert.Equal(BowlKey, group[group.Count - 4]);
+        Assert.Equal(HostKey, group[group.Count - 5]);
+        Assert.Equal(NativeKey, group[group.Count - 6]);
         Assert.DoesNotContain(HostKey, UixVanillaUiConfigJson.Keys);
         Assert.DoesNotContain(HostKey, UixVanillaUiConfigJson.RestyleKeys);
         Assert.DoesNotContain(HostKey, UixVanillaUiConfigJson.HudKeys);
@@ -1063,7 +1090,8 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
         Assert.StartsWith($"\"{BowlKey}\": true", lines[nativeLine + 2]);
         Assert.StartsWith($"\"{CoKey}\": true", lines[nativeLine + 3]);
         Assert.StartsWith($"\"{CoArmorKey}\": true", lines[nativeLine + 4]);
-        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CinematicKeys[0]}\"", lines[nativeLine + 5]);
+        Assert.StartsWith($"\"{OlUnpatchKey}\": true", lines[nativeLine + 5]);
+        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CinematicKeys[0]}\"", lines[nativeLine + 6]);
     }
 
     public static IEnumerable<object[]> HostRoundTripConfigs() => new[]
@@ -1115,10 +1143,11 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
         Assert.Equal(BowlKey, nameof(UixVanillaUiConfig.ReplaceMixingBowlDialog));
         IReadOnlyList<string> group = UixVanillaUiConfigJson.ModWorkaroundKeys;
         Assert.Equal(1, group.Count(k => k == BowlKey));
-        Assert.Equal(CoArmorKey, group[^1]);
-        Assert.Equal(CoKey, group[^2]);
-        Assert.Equal(BowlKey, group[^3]);
-        Assert.Equal(HostKey, group[^4]);
+        Assert.Equal(OlUnpatchKey, group[^1]);
+        Assert.Equal(CoArmorKey, group[^2]);
+        Assert.Equal(CoKey, group[^3]);
+        Assert.Equal(BowlKey, group[^4]);
+        Assert.Equal(HostKey, group[^5]);
         Assert.DoesNotContain(BowlKey, UixVanillaUiConfigJson.Keys);
         Assert.DoesNotContain(BowlKey, UixVanillaUiConfigJson.RestyleKeys);
         Assert.DoesNotContain(BowlKey, UixVanillaUiConfigJson.HudKeys);
@@ -1235,7 +1264,8 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
         Assert.StartsWith($"\"{BowlKey}\": false", lines[hostLine + 1]);
         Assert.StartsWith($"\"{CoKey}\": true", lines[hostLine + 2]);
         Assert.StartsWith($"\"{CoArmorKey}\": true", lines[hostLine + 3]);
-        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CinematicKeys[0]}\"", lines[hostLine + 4]);
+        Assert.StartsWith($"\"{OlUnpatchKey}\": true", lines[hostLine + 4]);
+        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CinematicKeys[0]}\"", lines[hostLine + 5]);
     }
 
     public static IEnumerable<object[]> BowlRoundTripConfigs() => new[]
@@ -1286,11 +1316,12 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
         Assert.Equal(CoKey, UixVanillaUiConfigJson.ReplaceCombatOverhaulCharacterTabKey);
         Assert.Equal(CoKey, nameof(UixVanillaUiConfig.ReplaceCombatOverhaulCharacterTab));
         IReadOnlyList<string> group = UixVanillaUiConfigJson.ModWorkaroundKeys;
-        Assert.Equal(8, group.Count);
+        Assert.Equal(9, group.Count);
         Assert.Equal(1, group.Count(k => k == CoKey));
-        Assert.Equal(CoArmorKey, group[^1]);
-        Assert.Equal(CoKey, group[^2]);
-        Assert.Equal(BowlKey, group[^3]);
+        Assert.Equal(OlUnpatchKey, group[^1]);
+        Assert.Equal(CoArmorKey, group[^2]);
+        Assert.Equal(CoKey, group[^3]);
+        Assert.Equal(BowlKey, group[^4]);
         Assert.DoesNotContain(CoKey, UixVanillaUiConfigJson.Keys);
         Assert.DoesNotContain(CoKey, UixVanillaUiConfigJson.RestyleKeys);
         Assert.DoesNotContain(CoKey, UixVanillaUiConfigJson.HudKeys);
@@ -1421,7 +1452,8 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
         Assert.Equal(1, lines.Count(l => l.StartsWith($"\"{CoKey}\"", StringComparison.Ordinal)));
         Assert.StartsWith($"\"{CoKey}\": false", lines[bowlLine + 1]);
         Assert.StartsWith($"\"{CoArmorKey}\": true", lines[bowlLine + 2]);
-        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CinematicKeys[0]}\"", lines[bowlLine + 3]);
+        Assert.StartsWith($"\"{OlUnpatchKey}\": true", lines[bowlLine + 3]);
+        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CinematicKeys[0]}\"", lines[bowlLine + 4]);
     }
 
     public static IEnumerable<object[]> CoRoundTripConfigs() => new[]
@@ -1457,7 +1489,7 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
         Assert.False(again.MissingModWorkaroundKeys);
     }
 
-    // ---------- ReplaceCombatOverhaulArmorTab (Overhaul lib legacy compat's Armor tab, native; same group, last) ----------
+    // ---------- ReplaceCombatOverhaulArmorTab (Overhaul lib legacy compat's Armor tab, native; same group, before the UnpatchAll scope) ----------
 
     [Fact]
     public void CoArmor_Default_True()
@@ -1467,14 +1499,15 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
     }
 
     [Fact]
-    public void CoArmor_Key_NameAndGroup_LastAfterCharacterTab()
+    public void CoArmor_Key_NameAndGroup_AfterCharacterTab_BeforeUnpatchAllScope()
     {
         Assert.Equal(CoArmorKey, UixVanillaUiConfigJson.ReplaceCombatOverhaulArmorTabKey);
         Assert.Equal(CoArmorKey, nameof(UixVanillaUiConfig.ReplaceCombatOverhaulArmorTab));
         IReadOnlyList<string> group = UixVanillaUiConfigJson.ModWorkaroundKeys;
         Assert.Equal(1, group.Count(k => k == CoArmorKey));
-        Assert.Equal(CoArmorKey, group[^1]);
-        Assert.Equal(CoKey, group[^2]);
+        Assert.Equal(OlUnpatchKey, group[^1]);
+        Assert.Equal(CoArmorKey, group[^2]);
+        Assert.Equal(CoKey, group[^3]);
         Assert.DoesNotContain(CoArmorKey, UixVanillaUiConfigJson.Keys);
         Assert.DoesNotContain(CoArmorKey, UixVanillaUiConfigJson.RestyleKeys);
         Assert.DoesNotContain(CoArmorKey, UixVanillaUiConfigJson.HudKeys);
@@ -1595,7 +1628,7 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
     }
 
     [Fact]
-    public void CoArmor_Serialize_RightAfterCharacterTab_BeforeCinematicKeys()
+    public void CoArmor_Serialize_RightAfterCharacterTab_BeforeUnpatchAllScope()
     {
         string text = UixVanillaUiConfigJson.Serialize(new UixVanillaUiConfig { ReplaceCombatOverhaulArmorTab = false });
         Assert.Contains($"\"{CoArmorKey}\": false", text);
@@ -1604,7 +1637,8 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
         Assert.True(coLine >= 0, text);
         Assert.Equal(1, lines.Count(l => l.StartsWith($"\"{CoArmorKey}\"", StringComparison.Ordinal)));
         Assert.StartsWith($"\"{CoArmorKey}\": false", lines[coLine + 1]);
-        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CinematicKeys[0]}\"", lines[coLine + 2]);
+        Assert.StartsWith($"\"{OlUnpatchKey}\": true", lines[coLine + 2]);
+        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CinematicKeys[0]}\"", lines[coLine + 3]);
     }
 
     public static IEnumerable<object[]> CoArmorRoundTripConfigs() => new[]
@@ -1635,6 +1669,207 @@ public class UixVanillaUiConfigModWorkaroundKeysTests
         Assert.True(partial.MissingModWorkaroundKeys);
         string rewritten = UixVanillaUiConfigJson.Serialize(partial.Config);
         Assert.Contains($"\"{CoArmorKey}\": true", rewritten);
+        UixVanillaUiConfigResult again = UixVanillaUiConfigJson.Parse(rewritten);
+        Assert.Equal(partial.Config, again.Config);
+        Assert.False(again.MissingModWorkaroundKeys);
+    }
+
+    // ---------- FixOverhaulLibUnpatchAll (Overhaul lib legacy compat 1.2.18's UnpatchAll(null) scoped to its own id; same group, last) ----------
+
+    [Fact]
+    public void Ol_Default_True()
+    {
+        Assert.True(UixVanillaUiConfig.Default.FixOverhaulLibUnpatchAll);
+        Assert.True(new UixVanillaUiConfig().FixOverhaulLibUnpatchAll);
+    }
+
+    [Fact]
+    public void Ol_Key_NameAndGroup_LastAfterArmorTab()
+    {
+        Assert.Equal(OlUnpatchKey, UixVanillaUiConfigJson.FixOverhaulLibUnpatchAllKey);
+        Assert.Equal(OlUnpatchKey, nameof(UixVanillaUiConfig.FixOverhaulLibUnpatchAll));
+        IReadOnlyList<string> group = UixVanillaUiConfigJson.ModWorkaroundKeys;
+        Assert.Equal(9, group.Count);
+        Assert.Equal(1, group.Count(k => k == OlUnpatchKey));
+        Assert.Equal(OlUnpatchKey, group[^1]);
+        Assert.Equal(CoArmorKey, group[^2]);
+        Assert.Equal(group.Count, group.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.DoesNotContain(OlUnpatchKey, UixVanillaUiConfigJson.Keys);
+        Assert.DoesNotContain(OlUnpatchKey, UixVanillaUiConfigJson.RestyleKeys);
+        Assert.DoesNotContain(OlUnpatchKey, UixVanillaUiConfigJson.HudKeys);
+        Assert.DoesNotContain(OlUnpatchKey, UixVanillaUiConfigJson.ModApiKeys);
+        Assert.DoesNotContain(OlUnpatchKey, UixVanillaUiConfigJson.MainMenuBackgroundKeys);
+        Assert.DoesNotContain(OlUnpatchKey, UixVanillaUiConfigJson.CinematicKeys);
+        Assert.DoesNotContain(OlUnpatchKey, UixVanillaUiConfigJson.VanillaFixKeys);
+    }
+
+    [Theory]
+    [InlineData("FixOverhaulLibUnpatchAll")]
+    [InlineData("fixoverhaullibunpatchall")]
+    [InlineData("FIXOVERHAULLIBUNPATCHALL")]
+    public void Ol_IsKnownKey_CaseInsensitive(string key)
+    {
+        Assert.True(UixVanillaUiConfigJson.IsKnownKey(key));
+    }
+
+    [Theory]
+    [InlineData("FixOverhaulLibUnpatchAlls")]
+    [InlineData("FixOverhaulLibUnpatch")]
+    [InlineData("FixOverhaulLib")]
+    [InlineData(" FixOverhaulLibUnpatchAll")]
+    public void Ol_IsKnownKey_NearMiss_False(string key)
+    {
+        Assert.False(UixVanillaUiConfigJson.IsKnownKey(key));
+    }
+
+    [Fact]
+    public void Ol_EqualityAndHash_IncludeTheSwitch()
+    {
+        var off = UixVanillaUiConfig.Default with { FixOverhaulLibUnpatchAll = false };
+        var offAgain = new UixVanillaUiConfig { FixOverhaulLibUnpatchAll = false };
+        Assert.NotEqual(UixVanillaUiConfig.Default, off);
+        Assert.NotEqual(UixVanillaUiConfig.Default.GetHashCode(), off.GetHashCode());
+        Assert.Equal(off, offAgain);
+        Assert.Equal(off.GetHashCode(), offAgain.GetHashCode());
+        Assert.Equal(UixVanillaUiConfig.Default, off with { FixOverhaulLibUnpatchAll = true });
+        // Independent of the same mod's Character / Armor tab switches and of the main menu replacement.
+        Assert.NotEqual(off, UixVanillaUiConfig.Default with { ReplaceCombatOverhaulArmorTab = false });
+        Assert.NotEqual(off, UixVanillaUiConfig.Default with { ReplaceCombatOverhaulCharacterTab = false });
+        Assert.NotEqual(off, UixVanillaUiConfig.Default with { ReplaceMainMenu = false });
+    }
+
+    [Theory]
+    [InlineData("true", true)]
+    [InlineData("false", false)]
+    public void Ol_Parse_Complete_NoFlags(string raw, bool expected)
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson(OlUnpatchKey, raw));
+        Assert.Equal(expected, r.Config.FixOverhaulLibUnpatchAll);
+        Assert.Equal(UixVanillaUiConfig.Default with { FixOverhaulLibUnpatchAll = expected }, r.Config);
+        Assert.False(r.MissingModWorkaroundKeys);
+        AssertNoOtherFlag(r);
+        Assert.False(r.MissingVanillaFixKeys);
+        Assert.Empty(r.Warnings);
+        Assert.Empty(r.Errors);
+    }
+
+    [Fact]
+    public void Ol_Parse_Missing_SetsOnlyMissingModWorkaroundKeys_DefaultsOn()
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson(OlUnpatchKey, null));
+        Assert.True(r.Config.FixOverhaulLibUnpatchAll);
+        Assert.Equal(UixVanillaUiConfig.Default, r.Config);
+        Assert.True(r.MissingModWorkaroundKeys);
+        AssertNoOtherFlag(r);
+        Assert.False(r.MissingVanillaFixKeys);
+        Assert.Empty(r.Warnings);
+        Assert.Empty(r.Errors);
+    }
+
+    [Fact]
+    public void Ol_Parse_MissingWhileArmorTabOff_KeepsIt_DefaultsScopeOn()
+    {
+        string json = KeyLineOf(OlUnpatchKey).Replace(CompleteJson(CoArmorKey, "false"), "");
+        Assert.DoesNotContain(OlUnpatchKey, json);
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
+        Assert.False(r.Config.ReplaceCombatOverhaulArmorTab);
+        Assert.True(r.Config.FixOverhaulLibUnpatchAll);
+        Assert.True(r.MissingModWorkaroundKeys);
+    }
+
+    [Fact]
+    public void Ol_Parse_EmptyObject_DefaultsOn()
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse("{}");
+        Assert.True(r.MissingModWorkaroundKeys);
+        Assert.True(r.Config.FixOverhaulLibUnpatchAll);
+    }
+
+    [Fact]
+    public void Ol_Parse_OnlyTheKey_CaseInsensitive_ReadsIt()
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse("""{ "fixoverhaullibunpatchall": false }""");
+        Assert.Equal(new UixVanillaUiConfig { FixOverhaulLibUnpatchAll = false }, r.Config);
+        Assert.True(r.MissingModWorkaroundKeys); // the group's other keys are missing
+        Assert.True(r.NeedsRewrite);
+        Assert.Empty(r.Warnings);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("1")]
+    [InlineData("null")]
+    [InlineData("\"nope\"")]
+    [InlineData("{}")]
+    [InlineData("[]")]
+    public void Ol_Parse_InvalidValue_ErrorAndDefaultsOn(string raw)
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson(OlUnpatchKey, raw));
+        Assert.True(r.Config.FixOverhaulLibUnpatchAll);
+        Assert.Equal(UixVanillaUiConfig.Default, r.Config);
+        Assert.False(r.MissingModWorkaroundKeys); // present but invalid is not missing
+        Assert.Contains(OlUnpatchKey, Assert.Single(r.Errors));
+        Assert.Empty(r.Warnings);
+    }
+
+    [Theory]
+    [InlineData("\"false\"", false)]
+    [InlineData("\" TRUE \"", true)]
+    public void Ol_Parse_QuotedBool_LenientWarning_NoError(string raw, bool expected)
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson(OlUnpatchKey, raw));
+        Assert.Equal(expected, r.Config.FixOverhaulLibUnpatchAll);
+        Assert.False(r.MissingModWorkaroundKeys);
+        Assert.Empty(r.Errors);
+        Assert.Contains(OlUnpatchKey, Assert.Single(r.Warnings));
+    }
+
+    [Fact]
+    public void Ol_Serialize_RightAfterArmorTab_BeforeCinematicKeys()
+    {
+        string text = UixVanillaUiConfigJson.Serialize(new UixVanillaUiConfig { FixOverhaulLibUnpatchAll = false });
+        Assert.Contains($"\"{OlUnpatchKey}\": false", text);
+        string[] lines = text.Split('\n').Select(l => l.Trim()).ToArray();
+        int armorLine = Array.FindIndex(lines, l => l.StartsWith($"\"{CoArmorKey}\"", StringComparison.Ordinal));
+        Assert.True(armorLine >= 0, text);
+        Assert.Equal(1, lines.Count(l => l.StartsWith($"\"{OlUnpatchKey}\"", StringComparison.Ordinal)));
+        Assert.StartsWith($"\"{CoArmorKey}\": true", lines[armorLine]);
+        Assert.StartsWith($"\"{OlUnpatchKey}\": false", lines[armorLine + 1]);
+        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CinematicKeys[0]}\"", lines[armorLine + 2]);
+    }
+
+    public static IEnumerable<object[]> OlRoundTripConfigs() => new[]
+    {
+        new object[] { new UixVanillaUiConfig { FixOverhaulLibUnpatchAll = false } },
+        new object[] { new UixVanillaUiConfig { FixOverhaulLibUnpatchAll = false, ReplaceCombatOverhaulArmorTab = false } },
+        new object[] { new UixVanillaUiConfig { FixOverhaulLibUnpatchAll = true, ReplaceCombatOverhaulArmorTab = false } },
+        new object[] { new UixVanillaUiConfig { FixOverhaulLibUnpatchAll = false, ReplaceMainMenu = false } },
+    };
+
+    [Theory]
+    [MemberData(nameof(OlRoundTripConfigs))]
+    public void Ol_Serialize_RoundTrips(UixVanillaUiConfig config)
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(UixVanillaUiConfigJson.Serialize(config));
+        Assert.Equal(config, r.Config);
+        Assert.Equal(config.FixOverhaulLibUnpatchAll, r.Config.FixOverhaulLibUnpatchAll);
+        Assert.False(r.MissingModWorkaroundKeys);
+        AssertNoOtherFlag(r);
+        Assert.Empty(r.Warnings);
+        Assert.Empty(r.Errors);
+    }
+
+    [Fact]
+    public void Ol_Rewrite_FileMissingKey_AddsItAndClearsFlag()
+    {
+        UixVanillaUiConfigResult partial = UixVanillaUiConfigJson.Parse(CompleteJson(OlUnpatchKey, null));
+        Assert.True(partial.MissingModWorkaroundKeys);
+        string rewritten = UixVanillaUiConfigJson.Serialize(partial.Config);
+        Assert.Contains($"\"{OlUnpatchKey}\": true", rewritten);
+        // Put back right after the Armor tab key, where a fresh file has it.
+        string[] lines = rewritten.Split('\n').Select(l => l.Trim()).ToArray();
+        int armorLine = Array.FindIndex(lines, l => l.StartsWith($"\"{CoArmorKey}\"", StringComparison.Ordinal));
+        Assert.StartsWith($"\"{OlUnpatchKey}\": true", lines[armorLine + 1]);
         UixVanillaUiConfigResult again = UixVanillaUiConfigJson.Parse(rewritten);
         Assert.Equal(partial.Config, again.Config);
         Assert.False(again.MissingModWorkaroundKeys);

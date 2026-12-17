@@ -1301,7 +1301,13 @@ checks stay as guards.
   zone (their `IndexFromArmorType`, client-network packets) and the piercing / slashing / blunt stats from their
   `GetDamageReductionFactor`, formatted like their `SetStatsValues`, refreshed on the slider, the button and their inventory's
   `OnSlotModified`; a foreign patch on the handler (one Notification) or a missing member (one Warning with its version) hosts its own
-  tab; a failure turns it off for the session and hosts its tab in the same compose; off = its own tab, hosted). Groups `HudKeys` / `ModApiKeys` / `ModWorkaroundKeys` report
+  tab; a failure turns it off for the session and hosts its tab in the same compose; off = its own tab, hosted), `FixOverhaulLibUnpatchAll`
+  (workaround, `ModCompat` rules: only while `overhaulliblegacycompat` is loaded; found in 1.2.18, whose `CombatOverhaulSystem.Dispose`
+  runs `new Harmony("OverhaulLib:Transpilers").UnpatchAll(null)` on world exit and so removes every mod's Harmony patches, BetterUIX's
+  process-lifetime main menu / loading screen patches included; `OverhaulLibUnpatchAllScope`, a process-lifetime prefix on HarmonyLib's
+  `Harmony.UnpatchAll(string)` installed at `StartClientSide`, pure `UixUnpatchAllScope`: that one call is scoped to its own id, every
+  other `UnpatchAll` runs unchanged; workaround id `olc-unpatchall-null`; off = the call runs as written and the main menu's world exit
+  re-check heals afterwards). Groups `HudKeys` / `ModApiKeys` / `ModWorkaroundKeys` report
   missing keys (`MissingRestyleKeys`, `MissingHudKeys`, `MissingModApiKeys`, `MissingModWorkaroundKeys`) and the host rewrites
   the file.
 - **Vanilla fixes** (`VanillaFixKeys`, written after `CinematicKeys`; a missing one sets `MissingVanillaFixKeys` and the host rewrites

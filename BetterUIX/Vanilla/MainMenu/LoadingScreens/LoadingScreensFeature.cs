@@ -227,6 +227,61 @@ internal static class LoadingScreensFeature
         }
     }
 
+    /// <summary>
+    /// Repaints a loading screen that vanilla composed while the menu's patches were missing (another mod removed them while a world
+    /// closed; <see cref="MainMenuWorldExitRecheck"/> calls this right after re-applying them): the singleplayer log screens
+    /// (<see cref="ExitingCode"/>, <see cref="StartingCode"/>; not in developer mode, whose dialog title is not recoverable) and the
+    /// multiplayer connect screen (<see cref="ConnectingCode"/>), with the same state their postfixes build; the current text and Cancel
+    /// state carry over (<see cref="Restyle"/>). A screen that already shows our composer is rebuilt like after a window change. The
+    /// disconnected screen is left as it is (its reason VTML is not recoverable from the composed screen). Returns the composer code
+    /// repainted, or null when nothing was. Never throws.
+    /// </summary>
+    internal static string? RestyleComposed(GuiScreen? screen)
+    {
+        MethodInfo? cancel = onCancel, logs = onOpenLogs;
+        if (screen is null || !Active || cancel is null || logs is null || cancel.DeclaringType?.IsInstanceOfType(screen) != true)
+        {
+            return null;
+        }
+        string? code = null;
+        try
+        {
+            code = screen.ElementComposer?.DialogName;
+            LoadingScreenState state;
+            if (code == ExitingCode || code == StartingCode)
+            {
+                if (ClientSettings.DeveloperMode)
+                {
+                    return null;
+                }
+                state = new LoadingScreenState(UixLoadingScreenKind.Log, code)
+                {
+                    Exit = code == ExitingCode,
+                    Cancel = Handler(screen, cancel),
+                    OpenLogs = Handler(screen, logs),
+                };
+            }
+            else if (code == ConnectingCode)
+            {
+                state = new LoadingScreenState(UixLoadingScreenKind.Message, ConnectingCode)
+                {
+                    Cancel = Handler(screen, cancel),
+                };
+            }
+            else
+            {
+                return null;
+            }
+            Restyle(screen, state);
+            return Failed ? null : code;
+        }
+        catch (Exception ex)
+        {
+            Fail("repainting the " + (code ?? "loading") + " screen composed while the patches were missing", ex);
+            return null;
+        }
+    }
+
     internal static ActionConsumable Handler(GuiScreen screen, MethodInfo method)
         => (ActionConsumable)Delegate.CreateDelegate(typeof(ActionConsumable), screen, method);
 

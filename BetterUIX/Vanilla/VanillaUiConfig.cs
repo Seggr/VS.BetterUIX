@@ -93,9 +93,11 @@ internal static class VanillaUiConfig
             logger.Notification("[BetterUIX] UI font: weight={0}, italic={1}", UixUiFontWeights.Name(c.UiFontWeight), c.UiFontItalic);
             logger.Notification("[BetterUIX] Other-mod compat switches (each only while that mod is loaded): Gourmand summary alignment={0}, "
                 + "HydrateOrDiedrate stats bridge={1}, settings Mod settings page={2}, settings native BetterMods tabs={3}, "
-                + "host foreign character tab={4}, A Culinary Artillery mixing bowl={5}, Combat Overhaul character tab={6}, Combat Overhaul armor tab={7}",
+                + "host foreign character tab={4}, A Culinary Artillery mixing bowl={5}, Combat Overhaul character tab={6}, Combat Overhaul armor tab={7}, "
+                + "Overhaul lib UnpatchAll(null) scope={8}",
                 c.FixGourmandSummaryAlignment, c.BridgeHydrateOrDiedrateStats, c.SettingsModTabsPage, c.SettingsNativeModTabs,
-                c.HostForeignCharacterTab, c.ReplaceMixingBowlDialog, c.ReplaceCombatOverhaulCharacterTab, c.ReplaceCombatOverhaulArmorTab);
+                c.HostForeignCharacterTab, c.ReplaceMixingBowlDialog, c.ReplaceCombatOverhaulCharacterTab, c.ReplaceCombatOverhaulArmorTab,
+                c.FixOverhaulLibUnpatchAll);
             logger.Notification("[BetterUIX] Cinematic mode: HUD fade={0}, chat fade={1}, title cards={5}, welcome text={6}, "
                 + "fade transitions={7}, letterbox={8}, idle={2} s, critical health={3}, satiety={4}",
                 c.CinematicHudFade, c.CinematicChatFade, c.CinematicHudIdleSeconds, c.CinematicHudHealthCritical, c.CinematicHudSatietyCritical,

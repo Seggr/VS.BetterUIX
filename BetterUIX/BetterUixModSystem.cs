@@ -73,6 +73,9 @@ public sealed class BetterUixModSystem : ModSystem
         // Read before the runtime starts and the GuiStyle write: the UI font choice shapes the session theme, and the GuiStyle yield mode
         // (CompatModes "GuiStyleBridge") lives in the vanilla UI config too.
         UixVanillaUiConfig vanillaConfig = VanillaUiConfig.Load(logger);
+        // As early as the config allows, long before this world can close: Overhaul lib legacy compat 1.2.18's UnpatchAll(null) on world
+        // exit is scoped to its own Harmony id, so it cannot strip every mod's patches (process-lifetime prefix; gate per session).
+        OverhaulLibUnpatchAllScope.Install(logger, vanillaConfig);
         // After the font registration: a weight Cairo cannot resolve falls back to Regular.
         themeHost.SetFontChoice(vanillaConfig.UiFontWeight, vanillaConfig.UiFontItalic, live: false);
         UixTheme theme = themeHost.Theme;

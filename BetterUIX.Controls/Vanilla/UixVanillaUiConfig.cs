@@ -539,6 +539,15 @@ public sealed record UixVanillaUiConfig
     public bool ReplaceCombatOverhaulArmorTab { get; init; } = true;
 
     /// <summary>
+    /// Workaround for another mod's bug (only while Overhaul lib legacy compat, mod id <c>overhaulliblegacycompat</c>, is loaded; found in
+    /// 1.2.18): its <c>CombatOverhaulSystem.Dispose</c> calls <c>new Harmony("OverhaulLib:Transpilers").UnpatchAll(null)</c>, and a null id
+    /// removes every mod's Harmony patches in the process (BetterUIX's main menu and world exit screens then show vanilla until re-applied).
+    /// True: that one call is scoped to its own Harmony id (<see cref="UixUnpatchAllScope"/>), so other mods' patches stay. False: the call
+    /// runs as the mod wrote it.
+    /// </summary>
+    public bool FixOverhaulLibUnpatchAll { get; init; } = true;
+
+    /// <summary>
     /// Vanilla fix (backport, client only; VS 1.22.7): a left-drag even split of a held stack across the crafting grid runs a full recipe
     /// scan for every slot change of the split (about 72 scans for a 9-slot sweep). True: the changes of one split step are batched and
     /// the grid matches once afterwards, like VS 1.23's <c>BeginMultiUpdate</c> / <c>EndMultiUpdate</c> (<see cref="UixCraftingMatchBatch"/>;
@@ -845,6 +854,7 @@ public sealed record UixVanillaUiConfig
             && ReplaceMixingBowlDialog == other.ReplaceMixingBowlDialog
             && ReplaceCombatOverhaulCharacterTab == other.ReplaceCombatOverhaulCharacterTab
             && ReplaceCombatOverhaulArmorTab == other.ReplaceCombatOverhaulArmorTab
+            && FixOverhaulLibUnpatchAll == other.FixOverhaulLibUnpatchAll
             && CoalesceCraftingGridMatching == other.CoalesceCraftingGridMatching
             && CinematicHudFade == other.CinematicHudFade
             && CinematicHudIdleSeconds.Equals(other.CinematicHudIdleSeconds)
@@ -949,6 +959,7 @@ public sealed record UixVanillaUiConfig
         hash.Add(ReplaceMixingBowlDialog);
         hash.Add(ReplaceCombatOverhaulCharacterTab);
         hash.Add(ReplaceCombatOverhaulArmorTab);
+        hash.Add(FixOverhaulLibUnpatchAll);
         hash.Add(CoalesceCraftingGridMatching);
         hash.Add(CinematicHudFade);
         hash.Add(CinematicHudIdleSeconds);
@@ -1219,6 +1230,7 @@ public static class UixVanillaUiConfigJson
     public const string ReplaceMixingBowlDialogKey = nameof(UixVanillaUiConfig.ReplaceMixingBowlDialog);
     public const string ReplaceCombatOverhaulCharacterTabKey = nameof(UixVanillaUiConfig.ReplaceCombatOverhaulCharacterTab);
     public const string ReplaceCombatOverhaulArmorTabKey = nameof(UixVanillaUiConfig.ReplaceCombatOverhaulArmorTab);
+    public const string FixOverhaulLibUnpatchAllKey = nameof(UixVanillaUiConfig.FixOverhaulLibUnpatchAll);
     public const string CoalesceCraftingGridMatchingKey = nameof(UixVanillaUiConfig.CoalesceCraftingGridMatching);
     public const string CinematicHudFadeKey = nameof(UixVanillaUiConfig.CinematicHudFade);
     public const string CinematicHudIdleSecondsKey = nameof(UixVanillaUiConfig.CinematicHudIdleSeconds);
@@ -1329,6 +1341,7 @@ public static class UixVanillaUiConfigJson
     {
         FixGourmandSummaryAlignmentKey, BridgeHydrateOrDiedrateStatsKey, SettingsModTabsPageKey, SettingsNativeModTabsKey,
         HostForeignCharacterTabKey, ReplaceMixingBowlDialogKey, ReplaceCombatOverhaulCharacterTabKey, ReplaceCombatOverhaulArmorTabKey,
+        FixOverhaulLibUnpatchAllKey,
     };
 
     /// <summary>
@@ -1929,6 +1942,7 @@ public static class UixVanillaUiConfigJson
                 ReplaceMixingBowlDialog = ReadModWorkaround(ReplaceMixingBowlDialogKey, defaults.ReplaceMixingBowlDialog),
                 ReplaceCombatOverhaulCharacterTab = ReadModWorkaround(ReplaceCombatOverhaulCharacterTabKey, defaults.ReplaceCombatOverhaulCharacterTab),
                 ReplaceCombatOverhaulArmorTab = ReadModWorkaround(ReplaceCombatOverhaulArmorTabKey, defaults.ReplaceCombatOverhaulArmorTab),
+                FixOverhaulLibUnpatchAll = ReadModWorkaround(FixOverhaulLibUnpatchAllKey, defaults.FixOverhaulLibUnpatchAll),
                 CinematicHudFade = ReadCinematic(CinematicHudFadeKey, defaults.CinematicHudFade),
                 CinematicChatFade = ReadCinematic(CinematicChatFadeKey, defaults.CinematicChatFade),
                 CinematicTitleCards = ReadCinematic(CinematicTitleCardsKey, defaults.CinematicTitleCards),
@@ -2147,6 +2161,7 @@ public static class UixVanillaUiConfigJson
             [ReplaceMixingBowlDialogKey] = config.ReplaceMixingBowlDialog,
             [ReplaceCombatOverhaulCharacterTabKey] = config.ReplaceCombatOverhaulCharacterTab,
             [ReplaceCombatOverhaulArmorTabKey] = config.ReplaceCombatOverhaulArmorTab,
+            [FixOverhaulLibUnpatchAllKey] = config.FixOverhaulLibUnpatchAll,
             [CinematicHudFadeKey] = config.CinematicHudFade,
             [CinematicChatFadeKey] = config.CinematicChatFade,
             [CinematicTitleCardsKey] = config.CinematicTitleCards,
