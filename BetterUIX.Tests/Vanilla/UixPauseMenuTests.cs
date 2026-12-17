@@ -558,7 +558,6 @@ public class UixVanillaUiConfigPauseMenuKeyTests
             "RestyleLoadingScreens", "RestylePauseMenu", "CustomizePlaystyleAsDialog", "ShowMovieCredits", "ReplaceMainMenuWorldEdit",
             "QuickReturnHome", "ShowHomeLayerBehindScreens", "ReplaceMainMenuConfirm", "ReplaceMainMenuMessage",
             "ReplaceMainMenuModDownloads", "ReplaceMainMenuLoginUpdate", "ReplaceMainMenuServerDashboard", "RestyleMainMenuDevLog",
-            "EnableLuceneHandbook",
         };
         Assert.Equal(chain, keys.SkipWhile(k => k != chain[0]).Take(chain.Length));
         Assert.Single(keys, k => string.Equals(k, "RestylePauseMenu", StringComparison.OrdinalIgnoreCase));

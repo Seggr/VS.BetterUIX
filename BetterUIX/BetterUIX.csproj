@@ -61,29 +61,6 @@
     <EmbeddedResource Include="../playground/themes/ash-blood.json" LogicalName="BetterUIX.Controls.Theme.Presets.ash-blood.json" Link="BetterUIX.Controls/Theme/Presets/ash-blood.json" />
   </ItemGroup>
 
-  <!--
-    Handbook search (BetterUIX.Search, Lucene.NET), still one dll: its sources are compiled in like BetterUIX.Controls', and the
-    Lucene.NET packages' runtime dlls are EMBEDDED as resources "BetterUIX.Deps.<file>.dll" (target below) and loaded at run time
-    by UixEmbeddedAssemblies (installed by BetterUIX/Deps/EmbeddedDependencies.cs). VS refuses dlls in mod subfolders other than
-    native/, and BetterMods' early load needs exactly one root dll, so they cannot ship as files. As a library this project does
-    not copy package dlls to its output (CopyLocalLockFileAssemblies is false), and the zip is an allowlist anyway.
-    build.ps1 verifies the five resources (Lucene.Net, Lucene.Net.Analysis.Common, J2N, Microsoft.Extensions.Configuration.Abstractions,
-    Microsoft.Extensions.Primitives).
-  -->
-  <Import Project="../BetterUIX.Search/BetterUIX.Search.Packages.props" />
-  <ItemGroup>
-    <Compile Include="../BetterUIX.Search/**/*.cs" Exclude="../BetterUIX.Search/obj/**;../BetterUIX.Search/bin/**" LinkBase="BetterUIX.Search" />
-  </ItemGroup>
-  <!-- Before AssignTargetPaths, so the resources go through the normal naming / culture split like any EmbeddedResource. -->
-  <Target Name="BetterUixEmbedDependencies" BeforeTargets="AssignTargetPaths" DependsOnTargets="ResolvePackageAssets">
-    <ItemGroup>
-      <_UixEmbeddedDependency Include="@(RuntimeCopyLocalItems)" Condition="'%(RuntimeCopyLocalItems.AssetType)' == 'runtime' and '%(RuntimeCopyLocalItems.Extension)' == '.dll'" />
-      <EmbeddedResource Include="@(_UixEmbeddedDependency)" LogicalName="BetterUIX.Deps.%(_UixEmbeddedDependency.Filename)%(_UixEmbeddedDependency.Extension)" WithCulture="false" Type="Non-Resx" Link="Deps/%(_UixEmbeddedDependency.Filename)%(_UixEmbeddedDependency.Extension)" />
-    </ItemGroup>
-    <Error Condition="'@(_UixEmbeddedDependency)' == ''" Text="BetterUixEmbedDependencies: no package runtime dlls found to embed (restore problem?)." />
-    <Message Importance="normal" Text="BetterUIX embeds: @(_UixEmbeddedDependency->'%(NuGetPackageId) %(NuGetPackageVersion) %(Filename)%(Extension)', ', ')" />
-  </Target>
-
   <ItemGroup>
     <Content Include="assets/**">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

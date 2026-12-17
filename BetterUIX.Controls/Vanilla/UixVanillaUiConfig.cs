@@ -291,15 +291,6 @@ public sealed record UixVanillaUiConfig
     public bool RestyleMainMenuDevLog { get; init; } = true;
 
     /// <summary>
-    /// Handbook search preview (prototype, DES-0018): a second, BetterUIX-only survival handbook whose search runs on an in-memory
-    /// Lucene.NET index built in the background while the world loads (names first, full text once the game finished its own page
-    /// load), opened with its own hotkey (Ctrl+H by default) or <c>.uixhandbook</c>. Same pages, tabs, links, history and pause rule
-    /// as vanilla's handbook, which stays untouched. Needs the embedded Lucene.NET dependencies (off for the session when they fail to
-    /// load). False: no hotkey, no command, no index.
-    /// </summary>
-    public bool EnableLuceneHandbook { get; init; } = true;
-
-    /// <summary>
     /// Main menu round 2: BetterMods' Mods screen (cards, detail pane, profiles, notices) restyled with BetterUIX elements. Needs the
     /// main-menu gate. False: the Mods screen as BetterMods draws it.
     /// </summary>
@@ -826,7 +817,6 @@ public sealed record UixVanillaUiConfig
             && ReplaceMainMenuLoginUpdate == other.ReplaceMainMenuLoginUpdate
             && ReplaceMainMenuServerDashboard == other.ReplaceMainMenuServerDashboard
             && RestyleMainMenuDevLog == other.RestyleMainMenuDevLog
-            && EnableLuceneHandbook == other.EnableLuceneHandbook
             && RestyleBetterModsScreen == other.RestyleBetterModsScreen
             && RestyleLoadingScreens == other.RestyleLoadingScreens
             && RestylePauseMenu == other.RestylePauseMenu
@@ -932,7 +922,6 @@ public sealed record UixVanillaUiConfig
         hash.Add(ReplaceMainMenuLoginUpdate);
         hash.Add(ReplaceMainMenuServerDashboard);
         hash.Add(RestyleMainMenuDevLog);
-        hash.Add(EnableLuceneHandbook);
         hash.Add(RestyleBetterModsScreen);
         hash.Add(RestyleLoadingScreens);
         hash.Add(RestylePauseMenu);
@@ -1207,7 +1196,6 @@ public static class UixVanillaUiConfigJson
     public const string ReplaceMainMenuLoginUpdateKey = nameof(UixVanillaUiConfig.ReplaceMainMenuLoginUpdate);
     public const string ReplaceMainMenuServerDashboardKey = nameof(UixVanillaUiConfig.ReplaceMainMenuServerDashboard);
     public const string RestyleMainMenuDevLogKey = nameof(UixVanillaUiConfig.RestyleMainMenuDevLog);
-    public const string EnableLuceneHandbookKey = nameof(UixVanillaUiConfig.EnableLuceneHandbook);
     public const string RestyleScrollbarsKey = nameof(UixVanillaUiConfig.RestyleScrollbars);
     public const string RestyleSlotTintsKey = nameof(UixVanillaUiConfig.RestyleSlotTints);
     public const string RestyleInsetsKey = nameof(UixVanillaUiConfig.RestyleInsets);
@@ -1305,7 +1293,7 @@ public static class UixVanillaUiConfigJson
         ReplaceMainMenuSettingsKey, RestyleBetterModsScreenKey, RestyleLoadingScreensKey, RestylePauseMenuKey,
         CustomizePlaystyleAsDialogKey, ShowMovieCreditsKey, ReplaceMainMenuWorldEditKey, QuickReturnHomeKey,
         ShowHomeLayerBehindScreensKey, ReplaceMainMenuConfirmKey, ReplaceMainMenuMessageKey, ReplaceMainMenuModDownloadsKey,
-        ReplaceMainMenuLoginUpdateKey, ReplaceMainMenuServerDashboardKey, RestyleMainMenuDevLogKey, EnableLuceneHandbookKey,
+        ReplaceMainMenuLoginUpdateKey, ReplaceMainMenuServerDashboardKey, RestyleMainMenuDevLogKey,
     };
 
     /// <summary>
@@ -1920,7 +1908,6 @@ public static class UixVanillaUiConfigJson
                 ReplaceMainMenuLoginUpdate = Read(ReplaceMainMenuLoginUpdateKey, defaults.ReplaceMainMenuLoginUpdate),
                 ReplaceMainMenuServerDashboard = Read(ReplaceMainMenuServerDashboardKey, defaults.ReplaceMainMenuServerDashboard),
                 RestyleMainMenuDevLog = Read(RestyleMainMenuDevLogKey, defaults.RestyleMainMenuDevLog),
-                EnableLuceneHandbook = Read(EnableLuceneHandbookKey, defaults.EnableLuceneHandbook),
                 RestyleScrollbars = ReadRestyle(RestyleScrollbarsKey, defaults.RestyleScrollbars),
                 RestyleSlotTints = ReadRestyle(RestyleSlotTintsKey, defaults.RestyleSlotTints),
                 RestyleInsets = ReadRestyle(RestyleInsetsKey, defaults.RestyleInsets),
@@ -2140,7 +2127,6 @@ public static class UixVanillaUiConfigJson
             [ReplaceMainMenuLoginUpdateKey] = config.ReplaceMainMenuLoginUpdate,
             [ReplaceMainMenuServerDashboardKey] = config.ReplaceMainMenuServerDashboard,
             [RestyleMainMenuDevLogKey] = config.RestyleMainMenuDevLog,
-            [EnableLuceneHandbookKey] = config.EnableLuceneHandbook,
             [RestyleScrollbarsKey] = config.RestyleScrollbars,
             [RestyleSlotTintsKey] = config.RestyleSlotTints,
             [RestyleInsetsKey] = config.RestyleInsets,

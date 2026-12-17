@@ -164,9 +164,8 @@ public class UixDevLogLayoutTests
 }
 
 /// <summary>
-/// The <c>RestyleMainMenuDevLog</c> switch of <c>betteruix-vanilla.json</c> (developer log screen): default on, appended after
-/// ReplaceMainMenuServerDashboard (EnableLuceneHandbook follows it), a plain replacement key (a missing one requests a rewrite), not
-/// in the restyle / HUD / mod API groups.
+/// The <c>RestyleMainMenuDevLog</c> switch of <c>betteruix-vanilla.json</c> (developer log screen): default on, appended last after
+/// ShowHomeLayerBehindScreens, a plain replacement key (a missing one requests a rewrite), not in the restyle / HUD / mod API groups.
 /// </summary>
 public class UixVanillaUiConfigDevLogKeyTests
 {

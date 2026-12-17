@@ -6,11 +6,9 @@ using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Theme;
 using BetterUIX.Controls.Vanilla;
-using BetterUIX.Deps;
 using BetterUIX.Fonts;
 using BetterUIX.Showcase;
 using BetterUIX.Vanilla;
-using BetterUIX.Vanilla.LuceneHandbook;
 using BetterUIX.Vanilla.MainMenu;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -48,10 +46,6 @@ public sealed class BetterUixModSystem : ModSystem
         // different checkouts share one zip name, so this line is the only way to tell them apart in client-main.log.
         logger.Notification("[BetterUIX] Starting {0}",
             UixBuildStamp.Describe("BetterUIX", Mod.Info?.Version, UixBuildStamp.Read(typeof(BetterUixModSystem).Assembly)));
-
-        // Lucene.NET ships inside BetterUIX.dll (resources BetterUIX.Deps.*.dll); the module initializer already installed the resolver,
-        // this binds the logger (a load failure only disables the Lucene handbook search).
-        EmbeddedDependencies.Bind(logger);
 
         // Workarounds for other mods' mistakes ask ModCompat whether the offending mod is loaded: bind this session first.
         ModCompat.Init(api, logger);
@@ -119,10 +113,6 @@ public sealed class BetterUixModSystem : ModSystem
 
         RegisterThemeCommand(api);
         RegisterCompatCommand(api);
-
-        // Handbook search preview (DES-0018, EnableLuceneHandbook): hotkey + .uixhandbook now, the index from LevelFinalize on (only
-        // when the embedded Lucene.NET dependencies load). Never throws.
-        LuceneHandbookFeature.Start(api, logger, vanillaConfig);
 
         // Modder API (BetterUIX.Api): typed facade + event bus listeners (betteruix:toast, ...). A failure only disables the API.
         try
@@ -259,7 +249,6 @@ public sealed class BetterUixModSystem : ModSystem
             showcase = null;
         }
         BetterUixApi.Stop();
-        LuceneHandbookFeature.Dispose();
         vanillaUi?.Dispose();
         vanillaUi = null;
         UixToasts.Reset();

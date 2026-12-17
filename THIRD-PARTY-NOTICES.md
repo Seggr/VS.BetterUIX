@@ -12,31 +12,13 @@ which anyone using, modifying or redistributing BetterUIX must also follow.
 
 A release zip (`Releases/betteruix_<version>.zip`) holds an allowlist only: `BetterUIX.dll`, `BetterUIX.pdb`,
 `modinfo.json`, `modicon.png` (when present), `LICENSE`, this file and the `assets/` folder. Everything in it is
-BetterUIX's own work except the fonts and the embedded libraries below.
+BetterUIX's own work except the fonts below.
 
 | Component | Files | Owner | Licence |
 |---|---|---|---|
 | **Alegreya Sans** (version 2.004) - Thin, Light, Regular, Medium, Bold, ExtraBold, Black, each with its Italic (14 static cuts) | `assets/betteruix/fonts/AlegreyaSans-*.ttf` | Copyright 2013 The Alegreya Sans Project Authors (<https://github.com/huertatipografica/Alegreya-Sans>) | SIL Open Font License, Version 1.1. The full licence text ships beside the fonts in `assets/betteruix/fonts/OFL.txt`. |
-| **Lucene.Net** (4.8.0-beta00018) | Embedded in `BetterUIX.dll` as the resource `BetterUIX.Deps.Lucene.Net.dll` | The Apache Software Foundation (<https://lucenenet.apache.org/>) | Apache License 2.0. Full text, including the licences of code Lucene.Net incorporates (Unicode, Python, Brics automaton, Snowball, ...), in `assets/betteruix/licenses/Lucene.Net-LICENSE.txt`; NOTICE in `assets/betteruix/licenses/Lucene.Net-NOTICE.txt` and below. |
-| **Lucene.Net.Analysis.Common** (4.8.0-beta00018) | Embedded in `BetterUIX.dll` as the resource `BetterUIX.Deps.Lucene.Net.Analysis.Common.dll` | The Apache Software Foundation (<https://lucenenet.apache.org/>) | Apache License 2.0. The package ships the same LICENSE and NOTICE as Lucene.Net (same files as above). |
-| **J2N** (2.1.0) | Embedded in `BetterUIX.dll` as the resource `BetterUIX.Deps.J2N.dll` | Copyright 2019-2024 J2N (author NightOwl888, <https://github.com/NightOwl888/J2N>) | Apache License 2.0. Full text in `assets/betteruix/licenses/J2N-LICENSE.txt`. The package has no NOTICE file. |
-| **Microsoft.Extensions.Configuration.Abstractions** (8.0.0) | Embedded in `BetterUIX.dll` as the resource `BetterUIX.Deps.Microsoft.Extensions.Configuration.Abstractions.dll` | .NET Foundation and Contributors / Microsoft Corporation (<https://github.com/dotnet/runtime>) | MIT License. Full text in `assets/betteruix/licenses/Microsoft.Extensions-LICENSE.txt`. |
-| **Microsoft.Extensions.Primitives** (8.0.0) | Embedded in `BetterUIX.dll` as the resource `BetterUIX.Deps.Microsoft.Extensions.Primitives.dll` | .NET Foundation and Contributors / Microsoft Corporation (<https://github.com/dotnet/runtime>) | MIT License. Full text in `assets/betteruix/licenses/Microsoft.Extensions-LICENSE.txt` (the same text as above). |
 
 The fonts are redistributed unmodified and are not sold on their own.
-
-The five libraries are the unmodified release assemblies of their NuGet packages. They are embedded as resources in
-`BetterUIX.dll` (a mod must ship as one dll) and loaded from there at run time; they power the handbook search. Their
-licence texts are copied unmodified from the packages into `assets/betteruix/licenses/`. The NOTICE of Lucene.Net and
-Lucene.Net.Analysis.Common, as required by section 4(d) of the Apache License 2.0, reads:
-
-```text
-Apache Lucene.Net
-Copyright 2006-2026 The Apache Software Foundation
-
-This product includes software developed at
-The Apache Software Foundation (http://www.apache.org/).
-```
 
 ## Components BetterUIX builds against but does not redistribute
 
