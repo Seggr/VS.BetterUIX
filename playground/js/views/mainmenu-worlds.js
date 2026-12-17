@@ -17,6 +17,7 @@ import * as I from '../interfaces.js';
 import * as W from '../mainmenu-worlds-consts.js';
 import { safeScale } from '../pixel.js';
 import { themeToCssVars } from '../theme.js';
+import { relayoutWhenFontsReady } from '../font-load.js';
 import { BUTTON_METRICS, rowGrow } from '../controls-consts.js';
 
 // Own stylesheet (kept out of the shared controls.css / index.html while in showcase phase).
@@ -737,7 +738,7 @@ export function worldsWelcomeScreen(theme, { w, h, scale, sidebarW, barH }) {
     if (!host) return;
     initWidgets(host);
     afterRender('mm');
-    document.fonts?.ready.then(() => relayout(host));
+    relayoutWhenFontsReady([host], relayout);
   }, 0);
   return `<div class="uix-wd-ctx__win" data-wd-host="mm" style="left:${win.x * s}px;top:${win.y * s}px;transform:scale(${s})">${windowHtml(lastTheme ?? theme, st, win.w, win.h)}</div>`;
 }
@@ -765,15 +766,14 @@ function rerender(id, focus) {
 }
 
 /**
- * Lays a window out again in place once the theme's web fonts are loaded: the toolbar and footer button widths are measured at those
- * fonts (a first render before they load measures the fallback font). No focus moves (unlike rerender, nothing was interacted with): a
- * window the user already focused into keeps its layout until its next re-render, which measures again.
+ * Lays a window out again in place once the theme's web fonts are loaded (relayoutWhenFontsReady: skips a window holding the focus):
+ * the toolbar and footer button widths are measured at those fonts. No focus moves (unlike rerender, nothing was interacted with).
  */
 function relayout(host) {
   const id = host.dataset.wdHost;
   const st = instances.get(id);
   const size = sizes.get(id);
-  if (!host.isConnected || !st || !size || !lastTheme || host.contains(document.activeElement)) return;
+  if (!st || !size || !lastTheme) return;
   hideTip(id, true);
   host.innerHTML = windowHtml(lastTheme, st, size.w, size.h);
   initWidgets(host);
@@ -1222,9 +1222,7 @@ export function wireWorlds(root, report) {
   }, true);
 
   instances.forEach((_, id) => afterRender(id));
-  document.fonts?.ready.then(() => {
-    if (root.isConnected) root.querySelectorAll('[data-wd-host]').forEach(relayout);
-  });
+  relayoutWhenFontsReady(() => root.querySelectorAll('[data-wd-host]'), relayout);
   applyOrnateCapShift(ctxRoot);
   loadOrnatePalettes().then(() => { if (root.isConnected) applyOrnateCapShift(ctxRoot); }).catch(() => {});
   fit();

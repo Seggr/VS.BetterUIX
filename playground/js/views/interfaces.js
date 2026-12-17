@@ -1,6 +1,7 @@
 import { btn, esc, header, icon, search, section, select, slider, sw } from './_html.js';
 import { themeToCssVars } from '../theme.js';
 import { initWidgets } from '../widgets/index.js';
+import * as Sc from '../widgets/scroll.js';
 import { SLOT_GRID, SLOT_STYLE, SLOT_TAG, hotbarGeometry } from '../inventory.js';
 import { wireChoiceGrid } from './inventory.js';
 import { applyOrnateCapShift, loadOrnatePalettes, ornateBtn, ornateShadowVars } from '../ornate.js';
@@ -575,6 +576,57 @@ function characterHostedWindow(theme, scrolledTab) {
   const body = tabs + content + environmentStrip(theme, env, envLines);
   const win = windowHtml(scrolledTab ? 'character-scroll' : 'character-hosted', g.width, height, 'Tyron - Commoner', body);
   return item(scrolledTab ? `Fixed size: a long tab scrolls (${g.width} x ${height})` : `Hosted Character tab sizes the window, card on its frame (${g.width} x ${height})`,
+    `<div class="uix-iface-drawer-host" style="width:${g.width}px;height:${height}px">${win}</div>`);
+}
+
+/** A wide hosted tab (a mod's table, columns x rows) and the scroll position shown (both axes, TODO-0436). */
+const WIDE_COLUMNS = 9;
+const WIDE_COLUMN_WIDTH = 72;
+const WIDE_ROWS = 18;
+const WIDE_OFFSET = { x: 110, y: 64 };
+
+/**
+ * The fixed-size character window with a hosted tab wider and taller than its content: it scrolls both ways (UixScrollView with
+ * HorizontalScroll; ScrollContentWidth / ScrollContentHeight; UixScrollAxes.Bars with no vertical bar space, the vertical thumb sits in the
+ * ScrollbarOverhang): the vertical thumb in the shell padding, the horizontal thumb along the content's bottom edge, the corner left empty.
+ */
+function characterWideTabWindow(theme) {
+  const C2 = I.CHARACTER_DIALOG;
+  const g = I.characterLayoutForCharacterTab(C2.tabStripHeight, true, HOSTED_AREA.w, HOSTED_AREA.h, HOSTED_FRAME);
+  const envLines = I.environmentParse(ENV_SAMPLE_TEXT);
+  const env = I.environmentLayout(g, envLines);
+  const height = env.windowHeight;
+  const names = ['Character', 'Traits', 'Ledger'];
+  const tabs = `<div class="uix-tabs uix-iface-tabs" data-uix="tabs" style="${px(g.tabs)};--uix-iface-tab-height:${C2.tabHeight}px"><div class="uix-tabs__list" role="tablist">`
+    + names.map((name, i) => `<button type="button" class="uix-tab" role="tab" aria-selected="${i === 2}" data-report="Character window (wide tab): tab ${name}">${name}</button>`).join('')
+    + '</div></div>';
+  const v = I.characterViewport(g);
+  const a = I.characterAreaInViewport(g);
+  const extent = { w: WIDE_COLUMNS * WIDE_COLUMN_WIDTH, h: C2.vanillaTabContentTop + WIDE_ROWS * SCROLL_ROW_HEIGHT };
+  const bars = Sc.scrollBars(I.characterScrollContentWidth(g, extent.w), I.characterScrollContentHeight(g, extent.h), v.w, v.h, true, 0);
+  const ox = Math.min(WIDE_OFFSET.x, Sc.scrollMaxOffset(bars.extentWidth, v.w));
+  const oy = Math.min(WIDE_OFFSET.y, Sc.scrollMaxOffset(bars.extentHeight, v.h));
+  const cells = [];
+  for (let r = 0; r < WIDE_ROWS; r++) {
+    for (let c = 0; c < WIDE_COLUMNS; c++) {
+      const cell = { x: a.x + c * WIDE_COLUMN_WIDTH - ox, y: a.y + C2.vanillaTabContentTop + r * SCROLL_ROW_HEIGHT - oy, w: WIDE_COLUMN_WIDTH, h: SCROLL_ROW_HEIGHT };
+      cells.push(text(cell, c === 0 ? `Entry ${r + 1}` : `${(r + 1) * (c + 3)}`, { muted: c > 0, style: 'position:absolute' }));
+    }
+  }
+  const edge = Sc.SCROLL_EDGE_INSET;
+  const t = I.SCROLLBAR.thumbWidth;
+  const vTrack = Sc.scrollVerticalTrack(v.h, bars.horizontal);
+  const vLen = Sc.scrollThumbLength(v.h, bars.extentHeight, vTrack);
+  const vThumb = { x: v.x + v.w - edge - t, y: v.y + edge + Sc.scrollThumbStart(oy, bars.extentHeight, v.h, vTrack, vLen), w: t, h: vLen };
+  const hTrack = Sc.scrollHorizontalTrack(v.w, bars.vertical);
+  const hLen = Sc.scrollThumbLength(v.w, bars.extentWidth, hTrack);
+  const hThumb = { x: v.x + edge + Sc.scrollThumbStart(ox, bars.extentWidth, v.w, hTrack, hLen), y: v.y + v.h - edge - t, w: hLen, h: t };
+  const content = `<div style="${px(v)};position:absolute;overflow:hidden">${cells.join('')}</div>`
+    + (bars.vertical ? `<i class="uix-iface-scrollbar__thumb" data-uix-style="scrollbar.thumb" style="${px(vThumb)}"></i>` : '')
+    + (bars.horizontal ? `<i class="uix-iface-scrollbar__thumb" data-uix-style="scrollbar.thumb" style="${px(hThumb)}"></i>` : '');
+  const body = tabs + content + environmentStrip(theme, env, envLines);
+  const win = windowHtml('character-wide', g.width, height, 'Tyron - Commoner', body);
+  return item(`Fixed size: a wide tab scrolls both ways, shift + wheel sideways (${g.width} x ${height})`,
     `<div class="uix-iface-drawer-host" style="width:${g.width}px;height:${height}px">${win}</div>`);
 }
 
@@ -2906,7 +2958,7 @@ export default {
       + section('Selectors (UixSelectorDialogLayout)', `Tool modes (no title bar; hover a mode for its name) and the recipe selector (hover a recipe). The recipe selector shows at most ${I.SELECTOR_DIALOG.recipeMaxVisibleRows} rows; with more recipes the grid scrolls (mouse wheel over the window, themed scrollbar right of the inset).`,
         `<div class="uix-iface-row">${toolMode(fonts)}${recipeSelector()}${recipeSelector(RECIPE_SCROLL_SAMPLE, `Recipe selector, ${RECIPE_SCROLL_SAMPLE} recipes (${I.SELECTOR_DIALOG.recipeMaxVisibleRows} rows shown, scrolls)`)}</div>`)
       + section('Core windows (UixInventoryDialogLayout / UixCharacterDialogLayout / UixDeathScreenLayout)', `Survival inventory: backpack ${I.INVENTORY_DIALOG.columns} x ${I.INVENTORY_DIALOG.defaultVisibleRows} visible (bag slots excluded) with its scrollbar, crafting grid and output slot. Character window: compact ${I.CHARACTER_DIALOG.tabHeight}px tabs right under the title bar (mod tabs keep their own content, vanilla y 25 lands ${I.CHARACTER_DIALOG.tabsContentGap}px under the tab line), armour + gear columns, player model well ${I.CHARACTER_DIALOG.insetWidth} wide; the stats panel is a ${I.CHARACTER_STATS_DRAWER.width} wide drawer on the window's right edge (shown open and closed; the edge tab toggles it in game and the state is remembered); vanilla's separate Environment window is merged as a strip under the content (MergeEnvironmentPanel: date, temperature, rainfall and mod lines, refreshed every ${I.CHARACTER_ENVIRONMENT.refreshSeconds} s). The window keeps the Character tab's size for every tab: a hosted Character tab (another mod's patched ComposeCharacterTab) sizes it (area at least ${I.CHARACTER_DIALOG.minCharacterTabAreaWidth} x ${I.CHARACTER_DIALOG.minCharacterTabAreaHeight}) and the environment card lines up with its frame; longer tabs scroll inside the content (thumb ${I.CHARACTER_DIALOG.scrollbarOverhang}px into the right padding). With Overhaul lib legacy compat (Combat Overhaul fork, armoryfork) its Character tab is rebuilt natively (ReplaceCombatOverhaulCharacterTab): its armour / misc / gear / belt / backpack slots on one grid in a panel (${I.COMBAT_OVERHAUL_TAB.edgeGap}px from the panel edge on every side, ${I.COMBAT_OVERHAUL_TAB.columnGap}px between columns and around the well, ${I.COMBAT_OVERHAUL_TAB.rowGap}px before the belt / backpack row; hover a gear, belt or backpack slot for its label), the environment card on the panel's edges, and its Vanity view as its own tab next to Character (model well, Hide backpack switch, ${I.COMBAT_OVERHAUL_TAB.vanityColumns}-column vanity grid that scrolls; a tinted slot = hidden). Death screen: centred card on the overlay backdrop, ${I.DEATH_SCREEN.preferredOffsetY} below centre when the screen allows.`,
-        `<div class="uix-iface-row">${inventoryWindow()}${characterWindow(theme, true)}${characterWindow(theme, false)}${characterHostedWindow(theme, false)}${characterHostedWindow(theme, true)}${combatOverhaulWindow(theme, false)}${combatOverhaulWindow(theme, true)}${deathScreen(theme, fonts, CONTENT_WIDTH)}</div>`)
+        `<div class="uix-iface-row">${inventoryWindow()}${characterWindow(theme, true)}${characterWindow(theme, false)}${characterHostedWindow(theme, false)}${characterHostedWindow(theme, true)}${characterWideTabWindow(theme)}${combatOverhaulWindow(theme, false)}${combatOverhaulWindow(theme, true)}${deathScreen(theme, fonts, CONTENT_WIDTH)}</div>`)
       + section('Settings window (UixSettingsWindowLayout / UixHotkeyInput)', `In-game settings (escape menu → Settings; the main-menu screen stays vanilla): search across all pages, page list ${I.SETTINGS_WINDOW.navWidth}px wide and Back on the left; on the right the restart banner and the rows (section headers; label + short description, the control right-aligned in a ${I.SETTINGS_WINDOW.controlWidth}px column; in game hover a label for the full help). At most ${I.SETTINGS_WINDOW.defaultWidth} × ${I.SETTINGS_WINDOW.defaultHeight} (fits 1280 × 720 at GUI scale 1), shown here for a ${SETTINGS_SCREEN.w} × ${SETTINGS_SCREEN.h} screen. Key fields capture like the game: click, press a combination, release; Escape cancels; a conflict gets a warning border and a note. Preview only: nothing is saved.`,
         `<div class="uix-iface-row">${item('Settings: graphics page (restart banner)', settingsWindow(0, SETTINGS_GRAPHICS, ['Please restart the game for changes to take effect.', 'Changed: Language']))}${item('Settings: controls page (key capture, one conflict)', settingsWindow(2, SETTINGS_CONTROLS, null))}${item('Settings: a BetterMods tab as a native page ("Mods" heading nav.heading, overflow arrows nav.scroll, File select, (?) hint, reset buttons, a JSON error, Save / Revert bar settings.actionbar + settings.status.*)', settingsWindow(12, SETTINGS_MOD, null, { pages: SETTINGS_MOD_PAGES, overflow: true, bar: { status: 'Unsaved changes', kind: 'warning', applies: 'Applies on the next world load', dirty: true } }))}</div>`)
       + section('Text dialogs (UixTextDialogLayout)', `Batch 5: sign / label / block name text (the editor keeps vanilla's box, MaxWidth + ${I.TEXT_DIALOG.editorExtraWidth} x MaxHeight - ${I.TEXT_DIALOG.editorHeightTrim}, so the in-world wrap is unchanged; signs show the held ink), the sign post (labels left of the eight direction inputs), books (page ${I.TEXT_DIALOG.bookPageWidth} wide, ${BOOK_LINES} lines: vanilla's pagination), the journal (entry list + reading window ${I.TEXT_DIALOG.journalPageWidth} x ${I.TEXT_DIALOG.journalPageHeight}) and the confirm dialog (text ${I.TEXT_DIALOG.confirmTextWidth} wide). Buttons only report the click.`,

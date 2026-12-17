@@ -4,6 +4,7 @@ import * as F from './forms.js';
 import * as S from './select.js';
 import * as N from './nav.js';
 import * as D from './data.js';
+import * as Sc from './scroll.js';
 
 const INIT = {
   slider: F.initSlider,
@@ -25,6 +26,7 @@ const INIT = {
   table: D.initTable,
   colorpicker: D.initColorPicker,
   iconpick: D.initIconPicker,
+  scrollview: Sc.initScrollView,
 };
 
 /**

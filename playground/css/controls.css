@@ -3608,6 +3608,45 @@ button.uix-chip:hover {
   background: var(--uix-color-border);
 }
 
+/* UixScrollView (widgets/scroll.js): viewport, moved content, thin bars on the right and (horizontal axis on) the bottom edge. Track =
+ * scrollbar.track (border 25 %, faded in while the bar is hovered / dragged), thumb = scrollbar.thumb (border, lightened 18 % hot),
+ * 6 -> 8 px thick. The corner between two bars stays empty. */
+.uix-scrollview {
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  border: 1px solid var(--uix-color-border);
+  border-radius: var(--uix-radius-md);
+  background: var(--uix-color-surface);
+}
+
+.uix-scrollview__content {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: max-content;
+}
+
+.uix-scrollview__track,
+.uix-scrollview__thumb {
+  position: absolute;
+  border-radius: var(--uix-radius-full);
+  transition: width var(--uix-motion-fast) var(--uix-ease-standard), height var(--uix-motion-fast) var(--uix-ease-standard),
+    opacity var(--uix-motion-fast) var(--uix-ease-standard), background-color var(--uix-motion-fast) var(--uix-ease-standard);
+}
+
+.uix-scrollview__track {
+  background: color-mix(in srgb, var(--uix-color-border) 25%, transparent);
+}
+
+.uix-scrollview__thumb {
+  background: var(--uix-color-border);
+}
+
+.uix-scrollview__thumb.is-hot {
+  background: color-mix(in srgb, var(--uix-color-border) 82%, white);
+}
+
 /* Resize grip dots (UixResizeGrip: 3 + 2 + 1 dots, muted 55% -> text while hovered / dragged). */
 .uix-iface-grip {
   border-radius: 50%;

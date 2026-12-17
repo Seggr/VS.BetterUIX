@@ -120,12 +120,80 @@ public sealed class UixPassiveElementGuardTests : IDisposable
     /// <summary>A fake client API whose <c>Input</c> is a fake too (MouseButton null = no button held), as the guard reads it.</summary>
     private static ICoreClientAPI InputApi => InputClientApi.Create();
 
-    /// <summary>The mod's HostedInputGuard.Pair(capi, viewport): [Begin, End].</summary>
-    private static GuiElement[] HostedInputGuardPair(ElementBounds viewport)
+    /// <summary>The mod's HostedInputGuard.Pair(capi, viewport, view): [Begin, End] (<paramref name="view"/>: the mod's UixScrollView or null).</summary>
+    private static GuiElement[] HostedInputGuardPair(ElementBounds viewport, object? view = null)
     {
-        object pair = CrashReproHost.Static(ModType(HostedInputGuardName), "Pair", InputApi, viewport)!;
+        object pair = CrashReproHost.Static(ModType(HostedInputGuardName), "Pair", InputApi, viewport, view)!;
         var tuple = (System.Runtime.CompilerServices.ITuple)pair;
         return new[] { (GuiElement)tuple[0]!, (GuiElement)tuple[1]! };
+    }
+
+    /// <summary>
+    /// A UixScrollView of the SHIPPED mod over <paramref name="viewport"/> with the bars the render loop would have measured
+    /// (<c>lastBars</c> injected: the per-frame measure needs a GL runtime). The mod carries its own copy of the Controls types.
+    /// </summary>
+    private static GuiElement ModScrollView(ElementBounds viewport, bool vertical, bool horizontal)
+    {
+        Type viewType = ModType("BetterUIX.Controls.Controls.UixScrollView");
+        Type barsType = ModType("BetterUIX.Controls.Controls.UixScrollBars");
+        var view = (GuiElement)Activator.CreateInstance(viewType, InputApi, viewport, 0d, null)!;
+        viewType.GetProperty("HorizontalScroll")!.SetValue(view, horizontal);
+        FieldInfo? lastBars = viewType.GetField("lastBars", BindingFlags.Instance | BindingFlags.NonPublic);
+        Assert.True(lastBars is not null, "UixScrollView.lastBars not found (the bars measured by the render loop).");
+        lastBars!.SetValue(view, Activator.CreateInstance(barsType, vertical, horizontal, 0f, 0f));
+        return view;
+    }
+
+    /// <summary>
+    /// The guard with the scroll view (TODO-0436): a point counts as inside only when it is in the viewport and not over a shown bar or
+    /// the corner between two; over a bar the content does not hover or take presses (hidden), the content beside it does.
+    /// </summary>
+    [GameInstalledTheory]
+    [InlineData(true, true, 50, 50, false)]   // content
+    [InlineData(true, true, 95, 50, true)]    // vertical bar
+    [InlineData(true, true, 50, 95, true)]    // horizontal bar
+    [InlineData(true, true, 95, 95, true)]    // corner
+    [InlineData(true, true, 150, 40, true)]   // outside the viewport
+    [InlineData(true, false, 95, 50, true)]   // vertical bar only
+    [InlineData(true, false, 50, 95, false)]  // no horizontal bar: the bottom strip is content
+    [InlineData(false, true, 95, 50, false)]  // no vertical bar: the right strip is content
+    [InlineData(false, true, 50, 95, true)]
+    [InlineData(false, false, 95, 50, false)] // no bars at all
+    [InlineData(false, false, 50, 95, false)]
+    public void HostedInputGuard_WithScrollView_PointerOverAShownBarOrTheCorner_Hidden(bool vertical, bool horizontal, int x, int y, bool hidden)
+    {
+        ElementBounds viewport = Calculated(0, 0, 100, 100);
+        GuiElement view = ModScrollView(Calculated(0, 0, 100, 100), vertical, horizontal);
+        GuiElement[] pair = HostedInputGuardPair(viewport, view);
+        int offscreen = (int)CrashReproHost.Static(ModType(HostedInputGuardName), "Offscreen")!;
+
+        var press = new MouseEvent(x, y);
+        pair[0].OnMouseDown(InputApi, press);
+        Assert.Equal(hidden ? offscreen : x, press.X);
+        Assert.Equal(hidden ? offscreen : y, press.Y);
+        Assert.False(press.Handled);
+        pair[1].OnMouseDown(InputApi, press);
+        Assert.Equal(x, press.X);
+        Assert.Equal(y, press.Y);
+        Assert.False(press.Handled);
+
+        var move = new MouseEvent(x, y);
+        pair[0].OnMouseMove(InputApi, move); // no button held
+        Assert.Equal(hidden ? offscreen : x, move.X);
+        pair[1].OnMouseMove(InputApi, move);
+        Assert.Equal(x, move.X);
+    }
+
+    [GameInstalledFact]
+    public void HostedInputGuard_WithHiddenScrollView_BarsNoLongerHide()
+    {
+        GuiElement view = ModScrollView(Calculated(0, 0, 100, 100), true, true);
+        view.GetType().GetProperty("Visible")!.SetValue(view, false);
+        GuiElement[] pair = HostedInputGuardPair(Calculated(0, 0, 100, 100), view);
+        var press = new MouseEvent(95, 95);
+        pair[0].OnMouseDown(InputApi, press);
+        Assert.Equal(95, press.X);
+        Assert.Equal(95, press.Y);
     }
 
     [GameInstalledFact]

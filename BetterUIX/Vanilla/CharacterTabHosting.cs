@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Vanilla;
@@ -25,8 +26,9 @@ namespace BetterUIX.Vanilla;
 /// <item>Sizing: the window has one size for every tab, the Character tab's. A hosted Character tab is measured after it composed
 /// (<see cref="Measure"/>, its frame <see cref="Frame"/>) and the window is sized to it (<see cref="UixCharacterDialogLayout.ComputeForCharacterTab"/>),
 /// remembered for the session (<see cref="RememberedArea"/>); every hosted tab scrolls inside the fixed content (a <c>UixScrollView</c> over
-/// <see cref="UixCharacterDialogLayout.Viewport"/>): its measured height is the scroll range, elements left without a clip get the viewport
-/// (<see cref="AdoptClip"/>), pointer events outside the viewport are hidden from it (<see cref="HostedInputGuard"/>).</item>
+/// <see cref="UixCharacterDialogLayout.Viewport"/>, vertical and horizontal): its measured height and width are the scroll ranges, elements
+/// left without a clip get the viewport (<see cref="AdoptClip"/>), pointer events outside the viewport or over its scrollbars are hidden from it
+/// (<see cref="HostedInputGuard"/>).</item>
 /// <item>Static elements of hosted content (static texts, insets, static custom draws) are baked into the composer's static texture, which
 /// vanilla draws before the per-frame BetterUIX card: <see cref="ComposerStaticLayer"/> draws that texture right after the card instead,
 /// clipped to the viewport and moved with the scroll.</item>
@@ -45,7 +47,7 @@ internal static class CharacterTabHosting
 
     private static readonly Dictionary<string, (UixTabExtent Area, int Growths, UixRect? Frame)> Areas = new(StringComparer.Ordinal);
 
-    private static readonly Dictionary<string, float> ScrollOffsets = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, (float Y, float X)> ScrollOffsets = new(StringComparer.Ordinal);
 
     private static readonly object Gate = new();
 
@@ -191,22 +193,26 @@ internal static class CharacterTabHosting
         }
     }
 
-    /// <summary>The scroll position remembered for <paramref name="tabKey"/> this session (unscaled), 0 when none.</summary>
-    public static float RememberedScroll(string tabKey)
+    /// <summary>The scroll position remembered for <paramref name="tabKey"/> this session (unscaled, vertical and horizontal), (0, 0) when none.</summary>
+    public static (float Y, float X) RememberedScroll(string tabKey)
     {
         lock (Gate)
         {
-            return ScrollOffsets.TryGetValue(tabKey, out float offset) ? offset : 0f;
+            return ScrollOffsets.TryGetValue(tabKey, out (float Y, float X) offset) ? offset : (0f, 0f);
         }
     }
 
-    /// <summary>Remembers <paramref name="tabKey"/>'s scroll position (the window is rebuilt on every tab click); non-finite or negative: 0.</summary>
-    public static void RememberScroll(string tabKey, float offset)
+    /// <summary>
+    /// Remembers <paramref name="tabKey"/>'s scroll position on both axes (the window is rebuilt on every tab click); non-finite or negative: 0.
+    /// </summary>
+    public static void RememberScroll(string tabKey, float offsetY, float offsetX)
     {
         lock (Gate)
         {
-            ScrollOffsets[tabKey] = float.IsFinite(offset) ? Math.Max(0f, offset) : 0f;
+            ScrollOffsets[tabKey] = (Sanitize(offsetY), Sanitize(offsetX));
         }
+
+        static float Sanitize(float value) => float.IsFinite(value) ? Math.Max(0f, value) : 0f;
     }
 
     /// <summary>A session key for a tab: its handler index and the handler method (stable while the mod set is).</summary>
@@ -407,7 +413,7 @@ internal sealed class ComposerStaticLayer : UixPassiveElement
     /// <summary>
     /// Adds the layer to <paramref name="composer"/> (not composed yet) and turns its static pass off; false (nothing changed) when the texture
     /// field is missing. With <paramref name="clip"/> (a hosted tab's scroll viewport) the texture is scissored to it and moved by how far
-    /// <paramref name="scrolled"/> (the scroll view's content bounds, at the viewport's top-left when composed) has moved from it: the static
+    /// <paramref name="scrolled"/> (the scroll view's content bounds, at the viewport's top-left when composed) has moved from it (both axes): the static
     /// texture is baked once, at scroll 0, and holds only the hosted tab's static elements (the window draws itself with per-frame elements).
     /// </summary>
     public static bool TryInstall(ICoreClientAPI capi, GuiComposer composer, ElementBounds? clip = null, ElementBounds? scrolled = null)
@@ -438,12 +444,13 @@ internal sealed class ComposerStaticLayer : UixPassiveElement
             api.Render.Render2DTexture(texture.TextureId, (int)b.renderX, (int)b.renderY, width, height, composer.zDepth, composer.Color);
             return;
         }
-        // The scroll view moves its content bounds by whole render pixels; the baked texture follows by the same amount.
+        // The scroll view moves its content bounds by whole render pixels (both axes); the baked texture follows by the same amount.
         int offsetY = scrolled is null ? 0 : (int)Math.Round(scrolled.renderY - clip.renderY);
+        int offsetX = scrolled is null ? 0 : (int)Math.Round(scrolled.renderX - clip.renderX);
         api.Render.PushScissor(clip);
         try
         {
-            api.Render.Render2DTexture(texture.TextureId, (int)b.renderX, (int)b.renderY + offsetY, width, height, composer.zDepth, composer.Color);
+            api.Render.Render2DTexture(texture.TextureId, (int)b.renderX + offsetX, (int)b.renderY + offsetY, width, height, composer.zDepth, composer.Color);
         }
         finally
         {
@@ -471,7 +478,9 @@ internal sealed class ComposerStaticLayer : UixPassiveElement
 /// <summary>
 /// Hides pointer events outside a hosted tab's scroll viewport from the hosted content (<see cref="UixHostedTabLayout.HidesPointer"/>):
 /// vanilla elements hover by their own bounds (slot grids test their parent bounds, not the clip), so content scrolled out of view would
-/// still highlight slots, show tooltips and take presses. A pair is added around the hosted content (composers hand mouse events to their
+/// still highlight slots, show tooltips and take presses. The viewport is two-dimensional (content scrolled out at the left or right is hidden
+/// like content above or below), and the view's shown scrollbars and their corner (<see cref="UixScrollView.IsOverScrollbar"/>) count as
+/// outside, so the content under a bar does not hover or take presses. A pair is added around the hosted content (composers hand mouse events to their
 /// interactive elements in insertion order): <see cref="Begin"/> moves the event's position far off screen when it is hidden, the matching
 /// end element puts it back, so the window's own later elements (environment strip, drawer tab) and the dialog see the real position. A
 /// hosted element that handles a hidden event stops the composer before the end element; the next event or the next frame restores the
@@ -502,21 +511,26 @@ internal sealed class HostedInputGuard : UixPassiveElement
 
     private readonly Shared shared;
     private readonly ElementBounds viewport;
+    private readonly UixScrollView? view;
     private readonly bool begin;
 
-    private HostedInputGuard(ICoreClientAPI capi, Shared shared, ElementBounds viewport, bool begin)
+    private HostedInputGuard(ICoreClientAPI capi, Shared shared, ElementBounds viewport, UixScrollView? view, bool begin)
         : base(capi, ElementBounds.Fixed(0, 0, 0, 0))
     {
         this.shared = shared;
         this.viewport = viewport;
+        this.view = view;
         this.begin = begin;
     }
 
-    /// <summary>The guard pair for <paramref name="viewport"/>: add <c>Begin</c> right before the hosted content, <c>End</c> right after it.</summary>
-    public static (HostedInputGuard Begin, HostedInputGuard End) Pair(ICoreClientAPI capi, ElementBounds viewport)
+    /// <summary>
+    /// The guard pair for <paramref name="viewport"/> (and the scrollbars of <paramref name="view"/>, the scroll view over it): add <c>Begin</c>
+    /// right before the hosted content, <c>End</c> right after it.
+    /// </summary>
+    public static (HostedInputGuard Begin, HostedInputGuard End) Pair(ICoreClientAPI capi, ElementBounds viewport, UixScrollView? view = null)
     {
         var shared = new Shared();
-        return (new HostedInputGuard(capi, shared, viewport, true), new HostedInputGuard(capi, shared, viewport, false));
+        return (new HostedInputGuard(capi, shared, viewport, view, true), new HostedInputGuard(capi, shared, viewport, view, false));
     }
 
     public override void ComposeElements(Context ctxStatic, ImageSurface surface) => Bounds.CalcWorldBounds();
@@ -545,7 +559,8 @@ internal sealed class HostedInputGuard : UixPassiveElement
         // Safe wrapper (never throws; the main-menu input API leaves MouseButton unimplemented): same buttons as before.
         bool held = UixSafeApi.IsMouseButtonDown(api, EnumMouseButton.Left) || UixSafeApi.IsMouseButtonDown(api, EnumMouseButton.Middle)
             || UixSafeApi.IsMouseButtonDown(api, EnumMouseButton.Right);
-        if (UixHostedTabLayout.HidesPointer(viewport.PointInside(args.X, args.Y), isPress, held))
+        bool inside = viewport.PointInside(args.X, args.Y) && view?.IsOverScrollbar(args.X, args.Y) != true;
+        if (UixHostedTabLayout.HidesPointer(inside, isPress, held))
         {
             shared.Hidden = args;
             shared.X = args.X;

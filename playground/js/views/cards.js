@@ -56,6 +56,16 @@ export default {
       </div>
     </div>`;
 
+    // UixScrollView (widgets/scroll.js): vertical only (content laid out the 12 px gutter narrower) and both axes (HorizontalScroll).
+    const rows = Array.from({ length: 18 }, (_, i) => `<p style="margin:0;padding:4px 10px;width:${268 - 12}px;box-sizing:border-box">Entry ${i + 1}: rows scroll under the thin bar.</p>`).join('');
+    const cells = Array.from({ length: 12 }, (_, r) => `<div style="display:flex;gap:6px;margin-bottom:6px">${Array.from({ length: 10 }, (__, c) => `<span class="uix-badge uix-badge--outline" style="width:64px;justify-content:center">R${r + 1} C${c + 1}</span>`).join('')}</div>`).join('');
+    const scroll = `<div class="pg-row" style="align-items:flex-start;gap:24px;flex-wrap:wrap">
+      <div><div class="uix-scrollview" data-uix="scrollview" style="width:268px;height:180px"><div class="uix-scrollview__content">${rows}</div></div>
+        <p class="pg-note">Vertical only (default): wheel, drag the thumb, press the track to page.</p></div>
+      <div><div class="uix-scrollview" data-uix="scrollview" data-horizontal style="width:320px;height:180px"><div class="uix-scrollview__content" style="padding:8px">${cells}</div></div>
+        <p class="pg-note">Both axes (HorizontalScroll): shift + wheel scrolls sideways, each bar takes the other's gutter, the corner stays empty.</p></div>
+    </div>`;
+
     const shadowNote = `<div class="uix-alert uix-alert--callout" data-tone="info">${icon('info')}
       <p class="uix-alert__title">Shadow mapping</p>
       <p class="uix-alert__body">Each elevation level (blur, offset-y, alpha) becomes <code>box-shadow: 0 offset-y blur 0 rgba(shadow, shadow.a × alpha)</code>. The SDF shader is 50% at the shape edge and fades over ±blur with smoothstep; a CSS blur radius is a Gaussian with σ = blur / 2 over the same ±blur band, so the falloff is very close but not identical (CSS is slightly softer in the tail).</p>
@@ -66,6 +76,7 @@ export default {
       + section('Hover-lift, raised, gradient, disabled', '', lift)
       + section('Anatomy, panel & inset', '', anatomy)
       + section('Divider', '', dividers)
+      + section('Scroll view (UixScrollView)', 'Thin themed bars (scrollbar.track / scrollbar.thumb, 6 px, 8 px hot) at the right edge and, with the horizontal axis on (opt-in), the bottom edge. A bar only shows while its axis overflows; a shown bar takes a 12 px gutter from the other axis.', scroll)
       + section('How elevation maps to CSS', '', shadowNote);
   },
 };

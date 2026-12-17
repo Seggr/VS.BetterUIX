@@ -8,6 +8,7 @@ import { initWidgets } from './widgets/index.js';
 import { closeAllFloating, closeAllModals } from './widgets/overlay.js';
 import { icon } from './icons.js';
 import { mountSectionNav, sectionFromHash } from './section-nav.js';
+import { loadThemeFonts } from './font-load.js';
 
 import buttons from './views/buttons.js';
 import ornate from './views/ornate.js';
@@ -96,7 +97,10 @@ function setTheme(theme, reason) {
   persistTimer = setTimeout(() => localStorage.setItem(THEME_KEY, serializeTheme(theme, '\n')), 250);
   if (state.view?.themeDependent && reason !== 'init') {
     clearTimeout(rerenderTimer);
-    rerenderTimer = setTimeout(() => renderView(state.view, { keepScroll: true }), 120);
+    // The view measures text at the theme's fonts: load them first (a font change would otherwise measure the fallback font).
+    rerenderTimer = setTimeout(() => loadThemeFonts(theme).then(() => {
+      if (state.theme === theme) renderView(state.view, { keepScroll: true });
+    }), 120);
   }
 }
 
@@ -277,6 +281,8 @@ async function boot() {
     else renderView(view);
   });
   setStatus(IDLE_STATUS);
+  // Views measure labels on a canvas at the theme's web fonts, which nothing has loaded yet on a fresh page (TODO-0435).
+  await loadThemeFonts(state.theme);
   renderView(viewFromHash());
   await document.fonts?.ready;
   document.body.classList.add('is-ready');

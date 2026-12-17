@@ -755,6 +755,76 @@ public class UixCharacterDialogLayoutTests
         Near(351f, UixCharacterDialogLayout.ScrollContentHeight(UixCharacterDialogLayout.Compute(Tabs, true), extent));
     }
 
+    // ---------- ScrollContentWidth (TODO-0436): viewport 448 wide, area at x 3, overhang 8 ----------
+
+    [Fact]
+    public void ScrollContentWidth_NullGeometry_Throws()
+    {
+        Assert.Throws<ArgumentNullException>(() => UixCharacterDialogLayout.ScrollContentWidth(null!, 100f));
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(300f)]
+    [InlineData(434f)] // the native area
+    [InlineData(437f)] // reaches exactly the content's right edge (3 + 437 = 440; + 8 overhang = 448)
+    public void ScrollContentWidth_Fits_ViewportWidth(float extent)
+    {
+        Near(448f, UixCharacterDialogLayout.ScrollContentWidth(UixCharacterDialogLayout.Compute(Tabs, true), extent));
+    }
+
+    [Theory]
+    [InlineData(438f, 449f)]
+    [InlineData(500f, 511f)]
+    [InlineData(648f, 659f)] // 9 columns x 72 (the playground's wide tab)
+    public void ScrollContentWidth_Wider_AreaXPlusExtentPlusOverhang(float extent, float expected)
+    {
+        UixCharacterDialogGeometry g = UixCharacterDialogLayout.Compute(Tabs, true);
+        Near(expected, UixCharacterDialogLayout.ScrollContentWidth(g, extent));
+        Near(UixCharacterDialogLayout.AreaInViewport(g).X + extent + UixCharacterDialogLayout.ScrollbarOverhang,
+            UixCharacterDialogLayout.ScrollContentWidth(g, extent));
+    }
+
+    [Theory]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    [InlineData(float.NegativeInfinity)]
+    [InlineData(-1f)]
+    [InlineData(-1000f)]
+    public void ScrollContentWidth_NonFiniteOrNegative_ViewportWidth(float extent)
+    {
+        Near(448f, UixCharacterDialogLayout.ScrollContentWidth(UixCharacterDialogLayout.Compute(Tabs, true), extent));
+    }
+
+    [Theory]
+    [InlineData(413f, 427f)] // the hosted window's own area: fits its 427 wide viewport
+    [InlineData(416f, 427f)] // reaches its content's right edge exactly
+    [InlineData(500f, 511f)]
+    public void ScrollContentWidth_FollowsTheHostedWindow(float extent, float expected)
+    {
+        UixCharacterDialogGeometry g = UixCharacterDialogLayout.ComputeForCharacterTab(Tabs, true, 413f, 375f);
+        Near(expected, UixCharacterDialogLayout.ScrollContentWidth(g, extent));
+    }
+
+    /// <summary>
+    /// The window scrolls horizontally (UixScrollAxes.Bars with no vertical bar space: the overhang holds that bar) only when the content
+    /// reaches past the content's right edge by more than half a pixel; a taller tab's vertical bar never tips it.
+    /// </summary>
+    [Theory]
+    [InlineData(437f, 370f, false)]
+    [InlineData(437f, 600f, false)] // vertical bar shown: still no horizontal scroll
+    [InlineData(437.4f, 370f, false)]
+    [InlineData(438f, 370f, true)]
+    [InlineData(648f, 600f, true)]
+    public void ScrollContentWidth_ScrollsHorizontally_OnlyPastTheContentsRightEdge(float extentW, float extentH, bool scrolls)
+    {
+        UixCharacterDialogGeometry g = UixCharacterDialogLayout.Compute(Tabs, true);
+        UixRect v = UixCharacterDialogLayout.Viewport(g);
+        var bars = BetterUIX.Controls.Controls.UixScrollAxes.Bars(UixCharacterDialogLayout.ScrollContentWidth(g, extentW),
+            UixCharacterDialogLayout.ScrollContentHeight(g, extentH), v.Width, v.Height, true, verticalBarSpace: 0f);
+        Assert.Equal(scrolls, bars.Horizontal);
+    }
+
     // ---------- TabIndexForData ----------
 
     [Theory]

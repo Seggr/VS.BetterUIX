@@ -472,6 +472,21 @@ public static class UixCharacterDialogLayout
     }
 
     /// <summary>
+    /// The scrolled content width of a hosted tab whose measured content reaches <paramref name="extentWidth"/> right of the area's left
+    /// (<see cref="UixHostedTabLayout.Extent"/>; TODO-0436): from the viewport's left to that right edge plus <see cref="ScrollbarOverhang"/>
+    /// (the strip right of the content where the vertical thumb sits, so at full horizontal scroll the content's right edge lands on the
+    /// content's right, clear of the thumb), at least the viewport's width. It scrolls (<see cref="UixScrollAxes.Bars"/>, with no extra
+    /// vertical bar space: the overhang already holds that bar) only when the content reaches past the content's right edge. Non-finite or
+    /// negative → the viewport's width.
+    /// </summary>
+    public static float ScrollContentWidth(UixCharacterDialogGeometry g, float extentWidth)
+    {
+        UixRect v = Viewport(g);
+        float right = AreaInViewport(g).X + (float.IsFinite(extentWidth) ? Math.Max(0f, extentWidth) : 0f);
+        return Math.Max(v.Width, right + ScrollbarOverhang);
+    }
+
+    /// <summary>
     /// The window for a tab area of <paramref name="areaWidth"/> x <paramref name="areaHeight"/> (whole units up), at least
     /// <paramref name="minW"/> x <paramref name="minH"/>, at most what fits <paramref name="maxWindowWidth"/> x <paramref name="maxWindowHeight"/>;
     /// <paramref name="min"/> itself when that is exactly its area.

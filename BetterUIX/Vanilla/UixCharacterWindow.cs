@@ -32,8 +32,9 @@ namespace BetterUIX.Vanilla;
 /// area laid out like vanilla's padded area (<see cref="UixCharacterDialogGeometry.ModTabArea"/>: content at y 25, fixed width / height,
 /// room for vanilla's small bleed past it), its legacy elements restyled by tiers A / B, its static elements drawn above the card
 /// (<see cref="ComposerStaticLayer"/>), inside a scroll view over the content (<see cref="UixCharacterDialogLayout.Viewport"/>, key
-/// <see cref="ScrollKey"/>): content taller than the window scrolls (wheel, thumb), clipped, with no pointer outside the viewport
-/// (<see cref="HostedInputGuard"/>); the scroll position is kept per tab for the session.</item>
+/// <see cref="ScrollKey"/>): content taller than the window scrolls (wheel, thumb), content wider than it scrolls horizontally (shift + wheel,
+/// bottom thumb), clipped, with no pointer outside the viewport or over its bars (<see cref="HostedInputGuard"/>); the scroll position (both
+/// axes) is kept per tab for the session.</item>
 /// </list>
 /// The window has one size for every tab, so switching tabs never resizes it: the Character tab's (BetterUIX's own:
 /// <see cref="UixCharacterDialogLayout.Compute"/>; a hosted Character tab: its measured size, <see cref="UixCharacterDialogLayout.ComputeForCharacterTab"/>,
@@ -332,7 +333,7 @@ internal static class UixCharacterWindow
         float tabScroll = (previous?.GetElement(TabsKey) as UixTabs)?.ScrollOffset ?? 0f;
         if (previous?.GetElement(ScrollKey) is UixScrollView previousView && shownTabKey is { } shown)
         {
-            CharacterTabHosting.RememberScroll(shown, previousView.TargetOffset);
+            CharacterTabHosting.RememberScroll(shown, previousView.TargetOffset, previousView.HorizontalTargetOffset);
         }
         shownTabKey = null;
 
@@ -425,8 +426,9 @@ internal static class UixCharacterWindow
 
     /// <summary>
     /// After composing a hosted tab: its extent and frame are measured (<see cref="HostedTab.Extent"/>, <see cref="HostedTab.Frame"/>), the
-    /// scroll view's range set from the extent (<see cref="UixCharacterDialogLayout.ScrollContentHeight"/>) and the tab's remembered scroll
-    /// position restored at once (the content bounds are moved before the first frame, so nothing jumps).
+    /// scroll view's ranges set from the extent (<see cref="UixCharacterDialogLayout.ScrollContentHeight"/>,
+    /// <see cref="UixCharacterDialogLayout.ScrollContentWidth"/>) and the tab's remembered scroll position (both axes) restored at once (the
+    /// content bounds are moved before the first frame, so nothing jumps).
     /// </summary>
     private static void InitHostedScroll(GuiComposer composer, HostedTab hosted, UixCharacterDialogGeometry g, string tabKey)
     {
@@ -440,13 +442,22 @@ internal static class UixCharacterWindow
         {
             return;
         }
-        float viewport = UixCharacterDialogLayout.Viewport(g).Height;
+        UixRect viewport = UixCharacterDialogLayout.Viewport(g);
         float content = UixCharacterDialogLayout.ScrollContentHeight(g, hosted.Extent.Height);
+        float contentWidth = UixCharacterDialogLayout.ScrollContentWidth(g, hosted.Extent.Width);
         view.ContentHeight = content;
-        float offset = UixScrollLogic.Clamp(CharacterTabHosting.RememberedScroll(tabKey), content, viewport);
+        view.ContentWidth = contentWidth;
+        // The ranges the view will clamp to on its first frame (the horizontal bar takes room below the content while it shows).
+        UixScrollBars bars = UixScrollAxes.Bars(contentWidth, content, viewport.Width, viewport.Height, view.HorizontalScroll,
+            view.VerticalBarSpace, view.HorizontalBarSpace);
+        (float rememberedY, float rememberedX) = CharacterTabHosting.RememberedScroll(tabKey);
+        float offset = UixScrollLogic.Clamp(rememberedY, bars.ExtentHeight, viewport.Height);
+        float offsetX = view.HorizontalScroll ? UixScrollLogic.Clamp(rememberedX, bars.ExtentWidth, viewport.Width) : 0f;
         view.ScrollTo(offset, animate: false);
+        view.ScrollHorizontallyTo(offsetX, animate: false);
         float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
         view.ContentBounds.fixedY = -UixPixel.RoundHalfUp(offset * scale) / scale;
+        view.ContentBounds.fixedX = -UixPixel.RoundHalfUp(offsetX * scale) / scale;
         view.ContentBounds.CalcWorldBounds();
     }
 
@@ -465,7 +476,11 @@ internal static class UixCharacterWindow
         ElementBounds viewport = UixMachineDialogs.Bounds(UixCharacterDialogLayout.Viewport(g));
         composer.BeginUixScroll(viewport, 0, ScrollKey);
         var view = (UixScrollView)composer.GetElement(ScrollKey);
-        (HostedInputGuard guardBegin, HostedInputGuard guardEnd) = HostedInputGuard.Pair(capi, viewport);
+        // Wide hosted content scrolls horizontally (TODO-0436). The vertical thumb sits in the viewport's overhang right of the content, which
+        // ScrollContentWidth already counts, so the vertical bar needs no extra room.
+        view.HorizontalScroll = true;
+        view.VerticalBarSpace = 0f;
+        (HostedInputGuard guardBegin, HostedInputGuard guardEnd) = HostedInputGuard.Pair(capi, viewport, view);
         composer.AddInteractiveElement(guardBegin, GuardBeginKey);
         ElementBounds area = UixMachineDialogs.Bounds(UixCharacterDialogLayout.AreaInViewport(g));
         hosted.Area = area;

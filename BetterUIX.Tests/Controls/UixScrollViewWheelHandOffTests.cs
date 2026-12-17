@@ -254,10 +254,11 @@ public sealed class UixScrollViewWheelHandOffTests : IDisposable
 
     /// <summary>
     /// Source shape of OnMouseWheel: Visible, then the pointer / popup check, then the hand-off loop (skipping a hidden UixElement target
-    /// before calling it), and only then CanScroll.
+    /// before calling it), and only then the axis choice (TODO-0436: shift read through UixSafeApi.IsKeyDown, only while the horizontal
+    /// axis is on; <see cref="UixScrollAxes.WheelAxis"/> replaces the old CanScroll check) and the scroll of that axis.
     /// </summary>
     [Fact]
-    public void OnMouseWheel_Source_HandOffBetweenPointerCheckAndCanScroll()
+    public void OnMouseWheel_Source_HandOffBetweenPointerCheckAndAxisChoice()
     {
         string path = Path.Combine(BetterUIX.Tests.Theme.MainMenuPlaygroundJsSyncTests.FindRepoRoot(), "BetterUIX.Controls", "Controls",
             "UixScrollView.cs");
@@ -271,12 +272,19 @@ public sealed class UixScrollViewWheelHandOffTests : IDisposable
         int loop = body.IndexOf("foreach ((ElementBounds area, GuiElement target) in wheelHandOffs)", StringComparison.Ordinal);
         int skipHidden = body.IndexOf("if (target is UixElement { Visible: false }) { continue; }", StringComparison.Ordinal);
         int call = body.IndexOf("target.OnMouseWheel(capi, args);", StringComparison.Ordinal);
-        int canScroll = body.IndexOf("if (!CanScroll) { return; }", StringComparison.Ordinal);
-        int scroll = body.IndexOf("SetTarget(UixScrollLogic.Wheel(", StringComparison.Ordinal);
+        int shift = body.IndexOf("bool shift = HorizontalScroll && (UixSafeApi.IsKeyDown(capi.Input, (int)GlKeys.ShiftLeft) "
+            + "|| UixSafeApi.IsKeyDown(capi.Input, (int)GlKeys.ShiftRight));", StringComparison.Ordinal);
+        int axis = body.IndexOf("switch (UixScrollAxes.WheelAxis(shift, HorizontalScroll, lastBars))", StringComparison.Ordinal);
+        int scroll = body.IndexOf("SetTarget(UixScrollLogic.Wheel(target, args.deltaPrecise, lastContent, lastViewport));", StringComparison.Ordinal);
+        int scrollX = body.IndexOf("SetTargetX(UixScrollLogic.Wheel(targetX, args.deltaPrecise, lastContentWidth, lastViewportWidth));",
+            StringComparison.Ordinal);
         Assert.True(visible >= 0 && pointer > visible, $"Visible check must precede the pointer check; body: {body}");
         Assert.True(loop > pointer, $"The hand-off loop must run after the pointer / popup check; body: {body}");
         Assert.True(skipHidden > loop && call > skipHidden, $"A hidden UixElement target must be skipped before it is called; body: {body}");
-        Assert.True(canScroll > call && scroll > canScroll, $"CanScroll must be checked only after the hand-off loop; body: {body}");
+        Assert.True(shift > call && axis > shift, $"The shift state and the wheel axis must be resolved only after the hand-off loop; body: {body}");
+        Assert.True(scroll > axis && scrollX > axis, $"Both axes must scroll through UixScrollLogic.Wheel after the axis choice; body: {body}");
         Assert.DoesNotContain("if (!Visible || !CanScroll)", body);
+        Assert.DoesNotContain("if (!CanScroll) { return; }", body); // the plain wheel scrolls horizontally when only that axis overflows
+        Assert.DoesNotContain("KeyboardKeyStateRaw", body); // key state only through the never-throwing safe wrapper
     }
 }

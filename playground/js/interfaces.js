@@ -1953,6 +1953,16 @@ export function characterScrollContentHeight(g, extentHeight) {
   return Math.max(v.h, characterAreaInViewport(g).y + h);
 }
 
+/**
+ * UixCharacterDialogLayout.ScrollContentWidth: viewport left to the measured extent's right plus the scrollbar overhang (the vertical thumb's
+ * strip), at least the viewport width; it scrolls horizontally only when the content reaches past the content's right edge.
+ */
+export function characterScrollContentWidth(g, extentWidth) {
+  const v = characterViewport(g);
+  const w = Number.isFinite(extentWidth) ? Math.max(0, extentWidth) : 0;
+  return Math.max(v.w, characterAreaInViewport(g).x + w + CHARACTER_DIALOG.scrollbarOverhang);
+}
+
 /** UixCombatOverhaulTabLayout.SlotsWidth: visible width of n slots in a row (the last slot's trailing padding excluded). */
 export function coSlotsWidth(count) {
   return count <= 0 ? 0 : count * SLOT_GRID_DIALOG.pitch - SLOT_GRID_DIALOG.slotPadding;

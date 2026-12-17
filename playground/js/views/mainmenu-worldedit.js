@@ -17,6 +17,7 @@ import * as W from '../mainmenu-worlds-consts.js';
 import * as E from '../mainmenu-worldedit-consts.js';
 import { BUTTON_METRICS, NAVIGATION_METRICS, navListPreferredWidth, rowGrow } from '../controls-consts.js';
 import { themeToCssVars } from '../theme.js';
+import { relayoutWhenFontsReady } from '../font-load.js';
 
 // Own stylesheet (kept out of the shared controls.css / index.html while in showcase phase).
 const CSS_HREF = new URL('../../css/mainmenu-worldedit.css', import.meta.url).href;
@@ -1003,18 +1004,15 @@ export function wireWorldEdit(root, report) {
   const idOf = (el) => el.closest?.('[data-we]')?.dataset.we;
   root.querySelectorAll('[data-we]').forEach((w) => afterRender(w.dataset.we));
   // The button and nav widths are measured at the theme's web fonts: lay the galleries out again once they are loaded.
-  // (No focus moves: unlike rerender, nothing was interacted with.)
-  document.fonts?.ready.then(() => {
-    if (!root.isConnected) return;
-    root.querySelectorAll('[data-we-host]').forEach((host) => {
-      const id = host.dataset.weHost;
-      const st = instances.get(id);
-      const size = sizes.get(id);
-      if (!st || !size) return;
-      host.innerHTML = windowHtml(st, size.w, size.h);
-      initWidgets(host);
-      afterRender(id);
-    });
+  // (No focus moves: unlike rerender, nothing was interacted with; a gallery holding the focus is skipped.)
+  relayoutWhenFontsReady(() => root.querySelectorAll('[data-we-host]'), (host) => {
+    const id = host.dataset.weHost;
+    const st = instances.get(id);
+    const size = sizes.get(id);
+    if (!st || !size) return;
+    host.innerHTML = windowHtml(st, size.w, size.h);
+    initWidgets(host);
+    afterRender(id);
   });
 
   // The welcome mock's Worlds window: pen / Create New World open these screens in place (capture: before the Worlds module).

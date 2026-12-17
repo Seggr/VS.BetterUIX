@@ -642,6 +642,38 @@ public class InterfacesPlaygroundJsSyncTests
     }
 
     /// <summary>
+    /// characterScrollContentWidth ports <see cref="UixCharacterDialogLayout.ScrollContentWidth"/> (TODO-0436): viewport left to the extent's
+    /// right plus the scrollbar overhang, at least the viewport width, non-finite / negative extents 0. The wide-tab sample in
+    /// views/interfaces.js uses it with the two-axis bars at no vertical bar space, like the C# window (VerticalBarSpace 0).
+    /// </summary>
+    [Fact]
+    public void CharacterScrollContentWidth_PortsScrollContentWidth_WideTabSampleUsesIt()
+    {
+        Assert.Matches(@"(?m)^export\s+function\s+characterScrollContentWidth\s*\(\s*g\s*,\s*extentWidth\s*\)", ReadInterfacesJs());
+        AssertJsContains("characterScrollContentWidth", JsFunctionBody("characterScrollContentWidth"),
+            "const v = characterViewport(g);",
+            "const w = Number.isFinite(extentWidth) ? Math.max(0, extentWidth) : 0;",
+            "return Math.max(v.w, characterAreaInViewport(g).x + w + CHARACTER_DIALOG.scrollbarOverhang);");
+
+        string view = Regex.Replace(ReadRepoFile("playground", "js", "views", "interfaces.js"), @"\s+", " ");
+        Assert.Contains("import * as Sc from '../widgets/scroll.js';", view);
+        Assert.Contains("const bars = Sc.scrollBars(I.characterScrollContentWidth(g, extent.w), I.characterScrollContentHeight(g, extent.h), v.w, v.h, true, 0);", view);
+        Assert.Contains("const ox = Math.min(WIDE_OFFSET.x, Sc.scrollMaxOffset(bars.extentWidth, v.w));", view);
+        Assert.Contains("const oy = Math.min(WIDE_OFFSET.y, Sc.scrollMaxOffset(bars.extentHeight, v.h));", view);
+
+        // The C# side of the same sample: 9 x 72 columns in the hosted window scroll horizontally.
+        string csWindow = Regex.Replace(ReadRepoFile("BetterUIX", "Vanilla", "UixCharacterWindow.cs"), @"\s+", " ");
+        Assert.Contains("float contentWidth = UixCharacterDialogLayout.ScrollContentWidth(g, hosted.Extent.Width);", csWindow);
+        Assert.Contains("view.HorizontalScroll = true; view.VerticalBarSpace = 0f;", csWindow);
+        UixCharacterDialogGeometry g = UixCharacterDialogLayout.ComputeForCharacterTab(UixCharacterDialogLayout.TabStripHeight, true, 413f, 375f,
+            frame: new UixRect(0, 22, 414, 356));
+        UixRect vp = UixCharacterDialogLayout.Viewport(g);
+        float width = UixCharacterDialogLayout.ScrollContentWidth(g, 9 * 72f);
+        Assert.Equal(UixCharacterDialogLayout.AreaInViewport(g).X + 9 * 72f + UixCharacterDialogLayout.ScrollbarOverhang, width);
+        Assert.True(UixScrollAxes.Bars(width, vp.Height, vp.Width, vp.Height, true, 0f).Horizontal);
+    }
+
+    /// <summary>
     /// The playground's hosted Character tab sample (views/interfaces.js HOSTED_FRAME / HOSTED_AREA) is the case the C# tests pin:
     /// a 414 x 356 inset at y 22 and a 413 x 375 area give the window 439 wide and the column (13, 65, 414, 353).
     /// </summary>
@@ -1441,7 +1473,8 @@ public class InterfacesPlaygroundJsSyncTests
 
     /// <summary>
     /// views/mainmenu-worlds.js lays its windows out again once the web fonts load (button widths are measured), without stealing focus:
-    /// relayout skips a host that holds the focused element and a detached host.
+    /// through font-load.js relayoutWhenFontsReady (TODO-0435), which skips a detached host and a host that holds the focused element, so
+    /// relayout itself no longer checks either (covered by <see cref="FontLoadPlaygroundJsSyncTests"/>).
     /// </summary>
     [Fact]
     public void WorldsView_RelaysOutOnFontsReady_SkippingFocusedHosts()
@@ -1450,15 +1483,19 @@ public class InterfacesPlaygroundJsSyncTests
         Match fn = Regex.Match(raw, @"(?ms)^function\s+relayout\s*\(\s*host\s*\)\s*\{(?<body>.*?)^\}");
         Assert.True(fn.Success, "views/mainmenu-worlds.js: function relayout(host) { ... } not found.");
         string body = Regex.Replace(fn.Groups["body"].Value, @"\s+", " ").Trim();
-        Assert.Contains("if (!host.isConnected || !st || !size || !lastTheme || host.contains(document.activeElement)) return;", body);
+        Assert.Contains("if (!st || !size || !lastTheme) return;", body);
         Assert.Contains("host.innerHTML = windowHtml(lastTheme, st, size.w, size.h);", body);
         Assert.Contains("initWidgets(host);", body);
         Assert.Contains("afterRender(id);", body);
         Assert.DoesNotContain(".focus(", body);
 
         string view = Regex.Replace(raw, @"\s+", " ");
-        Assert.Contains("document.fonts?.ready.then(() => relayout(host));", view);
-        Assert.Contains("document.fonts?.ready.then(() => { if (root.isConnected) root.querySelectorAll('[data-wd-host]').forEach(relayout); });", view);
+        Assert.Contains("import { relayoutWhenFontsReady } from '../font-load.js';", view);
+        Assert.Contains("relayoutWhenFontsReady([host], relayout);", view);
+        Assert.Contains("relayoutWhenFontsReady(() => root.querySelectorAll('[data-wd-host]'), relayout);", view);
+        // Every font-ready relayout goes through the shared helper (its connected / focus checks).
+        Assert.DoesNotContain("document.fonts", view);
+        Assert.DoesNotMatch(@"\.forEach\(relayout\)", view);
     }
 
     /// <summary>
