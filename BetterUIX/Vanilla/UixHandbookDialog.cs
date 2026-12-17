@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Theme;
@@ -129,6 +130,13 @@ internal static class UixHandbookDialog
     private static readonly FieldInfo? AllPagesField = AccessTools.Field(H, "allHandbookPages");
     private static readonly FieldInfo? LoadingField = AccessTools.Field(H, "loadingPagesAsync");
 
+    /// <summary>
+    /// Allocation-free read of <c>loadingPagesAsync</c> (polled every frame by <see cref="HandbookLoadWatcher"/> while a converted
+    /// handbook is open and its pages are loading; written by vanilla's worker thread).
+    /// </summary>
+    private static readonly AccessTools.FieldRef<GuiDialogHandbook, bool>? LoadingRef =
+        LoadingField?.FieldType == typeof(bool) ? AccessTools.FieldRefAccess<GuiDialogHandbook, bool>(LoadingField) : null;
+
     /// <summary>Vanilla's tab + search filter (public); the item category filter is applied in a postfix.</summary>
     public static readonly MethodInfo FilterItemsMethod = typeof(GuiDialogHandbook).GetMethod(nameof(GuiDialogHandbook.FilterItems), Type.EmptyTypes)!;
 
@@ -176,7 +184,8 @@ internal static class UixHandbookDialog
         HandbookCategoryContent? category = filter is null ? null : CategoryContent(dialog, capi, filter);
         UixSearchInput search = AddOverviewContent(composer, capi, g, HandbookOrigin.Dialog, searchText,
             Bind<Action<string>>(dialog, SearchChangedMethod!), shown, Bind<Action<int>>(dialog, ListClickMethod!),
-            Bind<Action<float>>(dialog, OverviewScrollMethod!), Bind<ActionConsumable>(dialog, CloseMethod!), theme, frame.OnBack, category);
+            Bind<Action<float>>(dialog, OverviewScrollMethod!), Bind<ActionConsumable>(dialog, CloseMethod!), theme, frame.OnBack, category,
+            () => IsLoading(dialog));
         composer.Compose();
 
         GuiElementFlatList list = composer.GetFlatList(ListKey);
@@ -206,7 +215,8 @@ internal static class UixHandbookDialog
         bool loaded = pages is not null;
         if (!loaded || !ReferenceEquals(filter.OptionsSource, pages) || filter.OptionsSourceCount != pages!.Count)
         {
-            IEnumerable<string?> codes = pages?.Where(p => p is GuiHandbookItemStackPage { IsDuplicate: false }).SelectMany(TabsOf)
+            IEnumerable<string?> codes = pages?.Where(p => p is { IsDuplicate: false }).Select(PageTabs)
+                    .Where(t => t.Known && t.Tabs is not null).SelectMany(t => t.Tabs!)
                 ?? Enumerable.Empty<string?>();
             filter.Options = UixHandbookCategoryFilter.Options(codes, TabName, loaded ? null : filter.Code);
             filter.OptionsSource = pages;
@@ -253,7 +263,7 @@ internal static class UixHandbookDialog
         {
             return;
         }
-        int removed = shown.RemoveAll(item => !UixHandbookCategoryFilter.Keeps(nav, code, item is GuiHandbookItemStackPage, TabsOf(item)));
+        int removed = shown.RemoveAll(item => !UixHandbookCategoryFilter.Keeps(nav, code, PageTabs(item)));
         if (removed == 0)
         {
             return;
@@ -272,10 +282,26 @@ internal static class UixHandbookDialog
         }
     }
 
-    /// <summary>The creative inventory tabs of an item page's collectible (its tab list and its tab-specific stack lists).</summary>
-    private static IEnumerable<string?> TabsOf(object? page)
+    /// <summary>
+    /// The creative tabs of a page for the category filter: an item page's stack; else, generically, the stacks a page exposes as a
+    /// public <c>Stacks</c> member (<see cref="UixHandbookPageStacks{TStack}"/>: vanilla's grouped item page, mods' grouped /
+    /// cycling item pages such as overhaulliblegacycompat's weapon pages); otherwise unknown (guides, meal / pie recipe pages: kept).
+    /// </summary>
+    private static UixHandbookPageTabs PageTabs(object? page)
     {
-        if (page is not GuiHandbookItemStackPage { Stack.Collectible: { } collectible })
+        if (page is GuiHandbookItemStackPage { Stack: { } stack })
+        {
+            return UixHandbookPageTabs.Of(TabsOf(stack.Collectible));
+        }
+        return UixHandbookPageStacks<ItemStack>.Read(page) is { } stacks
+            ? UixHandbookPageTabs.Of(stacks.SelectMany(s => TabsOf(s?.Collectible)))
+            : UixHandbookPageTabs.Unknown;
+    }
+
+    /// <summary>The creative inventory tabs of a collectible (its tab list and its tab-specific stack lists).</summary>
+    private static IEnumerable<string?> TabsOf(CollectibleObject? collectible)
+    {
+        if (collectible is null)
         {
             yield break;
         }
@@ -309,6 +335,34 @@ internal static class UixHandbookDialog
     }
 
     public static string AllCategoriesText() => UixSettingsPages.L("handbook-allcategories", "All categories");
+
+    /// <summary>Whether the handbook's pages are still loading on vanilla's worker thread (<c>loadingPagesAsync</c>; false when unknown).</summary>
+    public static bool IsLoading(GuiDialogHandbook dialog) => LoadingRef is not null && Volatile.Read(ref LoadingRef(dialog));
+
+    /// <summary>
+    /// After the pages finished loading while the converted handbook was open (<see cref="HandbookLoadWatcher"/>): recomposes the
+    /// overview (the category dropdown is rebuilt from the loaded pages and enabled; search text and selection kept) and re-runs
+    /// vanilla's filter, which showed nothing while loading and is not re-run by vanilla when the load completes. Main thread.
+    /// </summary>
+    public static void RefreshAfterLoad(GuiDialogHandbook dialog)
+    {
+        OverviewMethod!.Invoke(dialog, null);
+        dialog.FilterItems();
+    }
+
+    /// <summary>One diagnostic line of the handbook's list state (VerboseDebug: open, filter runs, load completion).</summary>
+    public static string DescribeState(GuiDialogHandbook dialog, HandbookItemFilter? filter)
+    {
+        string search = SearchTextField?.GetValue(dialog) as string ?? "";
+        return $"loading={IsLoading(dialog)}, allHandbookPages={PageCount(dialog)}, shownHandbookPages={ShownCount(dialog)}, nav='{dialog.currentCatgoryCode ?? "(everything)"}', "
+            + $"category='{filter?.Code ?? "(all)"}', search='{search}', open={dialog.IsOpened()}";
+    }
+
+    /// <summary>The number of pages in the dialog's shown list (-1 when it cannot be read).</summary>
+    public static int ShownCount(GuiDialogHandbook dialog) => (ShownPagesField?.GetValue(dialog) as List<IFlatListItem>)?.Count ?? -1;
+
+    /// <summary>The number of loaded pages (-1 when it cannot be read).</summary>
+    public static int PageCount(GuiDialogHandbook dialog) => (AllPagesField?.GetValue(dialog) as List<GuiHandbookPage>)?.Count ?? -1;
 
     /// <summary>
     /// Replaces <c>initDetailGui</c>: builds <c>handbook-detail</c> around the page of the top browse-history entry. The page is
@@ -480,11 +534,13 @@ internal static class UixHandbookDialog
     /// The overview page: search field (its editor under <c>searchField</c>), the item category dropdown (when
     /// <paramref name="category"/> is given), result count, list well, the themed flat list (<c>stacklist</c>, clipped in the
     /// dialog), its scrollbar, Back (<c>backButton</c>) and Close Handbook. Returns the search field. The dropdown is added
-    /// before the list so its open popup (over the list) gets presses first.
+    /// before the list so its open popup (over the list) gets presses first. While <paramref name="isLoading"/> says the pages
+    /// are still loading, the result count reads "Loading…" instead of "0 results" (the overview is recomposed when they finish).
     /// </summary>
     internal static UixSearchInput AddOverviewContent(GuiComposer composer, ICoreClientAPI capi, UixHandbookGeometry g, HandbookOrigin o,
         string searchText, Action<string> onSearch, List<IFlatListItem> pages, Action<int> onClickPage, Action<float> onScroll,
-        ActionConsumable onClose, UixTheme theme, ActionConsumable? onBack = null, HandbookCategoryContent? category = null)
+        ActionConsumable onClose, UixTheme theme, ActionConsumable? onBack = null, HandbookCategoryContent? category = null,
+        Func<bool>? isLoading = null)
     {
         var search = new UixSearchInput(capi, o.Bounds(g.Search), searchText, Lang.Get("Search..."), onSearch);
         composer.AddInteractiveElement(search.Editor, o.Key(SearchKey));
@@ -504,7 +560,7 @@ internal static class UixHandbookDialog
         ElementBounds listBounds = o.Bounds(g.List);
         var list = new UixFlatList(capi, listBounds, onClickPage, pages)
         {
-            VisibleCountChanged = n => count.Text = ResultCountText(n),
+            VisibleCountChanged = n => count.Text = n == 0 && isLoading?.Invoke() == true ? LoadingText() : ResultCountText(n),
         };
         if (o.Clip)
         {
@@ -544,6 +600,9 @@ internal static class UixHandbookDialog
         => count == 1
             ? UixSettingsPages.L("handbook-result", "1 result")
             : UixSettingsPages.L("handbook-results", "{0} results").Replace("{0}", count.ToString());
+
+    /// <summary>The result count while the handbook pages are still loading (BetterUIX lang key, English fallback).</summary>
+    public static string LoadingText() => UixSettingsPages.L("handbook-loading", "Loading…");
 
     private static T Bind<T>(object target, MethodInfo method) where T : Delegate => UixMachineDialogs.Bind<T>(target, method);
 }

@@ -67,6 +67,9 @@ public sealed class MainMenuApiGuardTests
         ["BetterUIX.Vanilla.UixDeathScreen"] = "in-game dialog",
         ["BetterUIX.Vanilla.UixEntityPortraitElement"] = "in-game character window element",
         ["BetterUIX.Vanilla.UixHandbookDialog"] = "in-game dialog",
+        ["BetterUIX.Vanilla.HandbookLoadWatcher"] =
+            "in-game handbook only: RegisterRenderer runs in Watch, called solely from HandbookDialogPatch.OverviewPrefix on an open GuiDialogHandbook; "
+            + "UnregisterRenderer only after that registration (Finish / Reset via VanillaUiHost, which BetterUixModSystem starts in a world only)",
         ["BetterUIX.Vanilla.UixHotbarHud"] = "in-game HUD",
         ["BetterUIX.Vanilla.UixMachineDialogs"] = "in-game block-entity dialogs",
         ["BetterUIX.Vanilla.UixSpawnerDialog"] = "in-game dialog",

@@ -19,8 +19,10 @@ namespace BetterUIX.Vanilla;
 /// Any exception while building is logged (once per page kind, then as warnings), the instance stays vanilla for the rest of the session and the
 /// prefix returns true so vanilla's method runs (its <c>CreateCompo</c> disposes our partial composer: same name). A BetterUIX theme
 /// change recomposes an open converted handbook on the next tick. A POSTFIX on <c>GuiDialogHandbook.FilterItems</c> narrows the
-/// converted handbook's list to the overview's item category dropdown (<see cref="UixHandbookCategoryFilter"/>). Shared
-/// scaffolding: <see cref="VanillaDialogPatchKit{TState}"/>.
+/// converted handbook's list to the overview's item category dropdown (<see cref="UixHandbookCategoryFilter"/>). A converted
+/// handbook opened while its pages are still loading (vanilla loads them on a worker thread and never re-filters afterwards) is
+/// refreshed when they finish (<see cref="HandbookLoadWatcher"/>, no Harmony target); its result count reads "Loading…" until then.
+/// Shared scaffolding: <see cref="VanillaDialogPatchKit{TState}"/>.
 /// </summary>
 internal static class HandbookDialogPatch
 {
@@ -39,6 +41,12 @@ internal static class HandbookDialogPatch
 
     /// <summary>The item category filter failed once this session (logged once; the list then keeps vanilla's results).</summary>
     private static bool filterFailureLogged;
+
+    /// <summary>Refreshing after the page load failed once this session (logged once as a warning, then VerboseDebug).</summary>
+    private static bool refreshFailureLogged;
+
+    /// <summary>Refreshes an open converted handbook whose pages finish loading (vanilla never re-filters after the load).</summary>
+    private static readonly HandbookLoadWatcher LoadWatcher = new(OnPagesLoaded);
 
     private sealed class HandbookState : VanillaDialogState
     {
@@ -107,9 +115,20 @@ internal static class HandbookDialogPatch
         }
         try
         {
-            UixHandbookDialog.ComposeOverview(__instance, VanillaUiHost.Current!.Api, ex => VanillaDialogPatchKit.LogElementFailure(Name, ex),
-                HasItemFilter(__instance) ? state.Filter : null);
+            ICoreClientAPI capi = VanillaUiHost.Current!.Api;
+            HandbookItemFilter? filter = HasItemFilter(__instance) ? state.Filter : null;
+            UixHandbookDialog.ComposeOverview(__instance, capi, ex => VanillaDialogPatchKit.LogElementFailure(Name, ex), filter);
             Kit.EnsureThemeSubscription();
+            // Vanilla's OnGuiOpened composes the overview (the dialog already counts as opened) before FilterItems.
+            if (__instance.IsOpened())
+            {
+                capi.Logger.VerboseDebug("[BetterUIX] {0}: overview composed on open ({1}): {2}", Name, __instance.GetType().Name,
+                    UixHandbookDialog.DescribeState(__instance, filter));
+                if (UixHandbookDialog.IsLoading(__instance))
+                {
+                    LoadWatcher.Watch(capi, __instance);
+                }
+            }
             return false;
         }
         catch (Exception ex)
@@ -156,7 +175,14 @@ internal static class HandbookDialogPatch
         }
         try
         {
+            int vanillaShown = UixHandbookDialog.ShownCount(__instance);
             UixHandbookDialog.ApplyItemFilter(__instance, state.Filter);
+            if (__instance.IsOpened())
+            {
+                // Diagnostics for "empty handbook" reports: vanilla's result vs. after the category filter, and why.
+                VanillaUiHost.Current?.Logger.VerboseDebug("[BetterUIX] {0}: FilterItems: vanilla shown={1}, after category filter: {2}", Name,
+                    vanillaShown, UixHandbookDialog.DescribeState(__instance, state.Filter));
+            }
         }
         catch (Exception ex)
         {
@@ -164,6 +190,37 @@ internal static class HandbookDialogPatch
             {
                 filterFailureLogged = true;
                 VanillaUiHost.Current?.Logger.Error("[BetterUIX] {0}: the item category filter failed; the list shows vanilla's results: {1}", Name, ex);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The watched handbook's pages finished loading while it was open (main thread, <see cref="HandbookLoadWatcher"/>): rebuild the
+    /// overview (category dropdown from the loaded pages) and re-run the filter. Skipped when the handbook is no longer converted.
+    /// </summary>
+    private static void OnPagesLoaded(GuiDialogHandbook dialog)
+    {
+        if (!Enabled(dialog) || !Kit.TryGetLive(dialog, out HandbookState? state))
+        {
+            return;
+        }
+        try
+        {
+            UixHandbookDialog.RefreshAfterLoad(dialog);
+            VanillaUiHost.Current?.Logger.VerboseDebug("[BetterUIX] {0}: refreshed after the page load: {1}", Name,
+                UixHandbookDialog.DescribeState(dialog, HasItemFilter(dialog) ? state.Filter : null));
+        }
+        catch (Exception ex)
+        {
+            ILogger? logger = VanillaUiHost.Current?.Logger;
+            if (!refreshFailureLogged)
+            {
+                refreshFailureLogged = true;
+                logger?.Warning("[BetterUIX] {0}: refreshing the list after the pages loaded failed; reopen the handbook to see them: {1}", Name, ex);
+            }
+            else
+            {
+                logger?.VerboseDebug("[BetterUIX] {0}: refreshing the list after the pages loaded failed again: {1}", Name, ex.Message);
             }
         }
     }
@@ -192,6 +249,8 @@ internal static class HandbookDialogPatch
     public static void Reset()
     {
         Kit.Reset();
+        LoadWatcher.Reset();
         filterFailureLogged = false;
+        refreshFailureLogged = false;
     }
 }

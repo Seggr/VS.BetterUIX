@@ -13,7 +13,7 @@ public readonly record struct UixHandbookCategory(string Code, string Name);
 /// Pure rules of the BetterUIX handbook's item category filter (a dropdown next to the overview's search field): which item
 /// categories it offers (the creative inventory tabs of the item pages in the handbook, "All categories" first), which nav
 /// categories it applies to (Everything and Blocks and Items; guides / tutorials / mod categories have no item pages) and
-/// which pages it keeps. It narrows vanilla's own tab + search filter (<c>GuiDialogHandbook.FilterItems</c>), never widens it.
+/// which pages it keeps (pages it cannot classify always stay). It narrows vanilla's own tab + search filter (<c>GuiDialogHandbook.FilterItems</c>), never widens it.
 /// </summary>
 public static class UixHandbookCategoryFilter
 {
@@ -129,15 +129,36 @@ public static class UixHandbookCategoryFilter
 
     /// <summary>
     /// Whether a page vanilla's filter already shows stays in the list: always without a selected category
-    /// (<paramref name="code"/> null) or on nav categories the filter does not apply to; otherwise only item pages
-    /// (<paramref name="isItemPage"/>) in that category (guides and other pages are hidden on Everything).
+    /// (<paramref name="code"/> null) or on nav categories the filter does not apply to; otherwise a page whose creative tabs are
+    /// known (<see cref="UixHandbookPageTabs.Known"/>: item pages, pages exposing their stacks) stays when one of them is the
+    /// category, and a page whose tabs are unknown (guides, recipe pages, mod pages without readable stacks) always stays: the
+    /// filter cannot tell, and hiding pages it cannot classify made them vanish from Everything.
     /// </summary>
-    public static bool Keeps(string? navCategoryCode, string? code, bool isItemPage, IEnumerable<string?>? pageTabs)
+    public static bool Keeps(string? navCategoryCode, string? code, UixHandbookPageTabs page)
     {
         if (string.IsNullOrEmpty(code) || !AppliesTo(navCategoryCode))
         {
             return true;
         }
-        return isItemPage && InCategory(pageTabs, code);
+        return !page.Known || InCategory(page.Tabs, code);
     }
+
+    /// <summary>
+    /// <see cref="Keeps(string?, string?, UixHandbookPageTabs)"/> for an item page with <paramref name="pageTabs"/>
+    /// (<paramref name="isItemPage"/> true) or a page whose tabs are unknown (false: kept).
+    /// </summary>
+    public static bool Keeps(string? navCategoryCode, string? code, bool isItemPage, IEnumerable<string?>? pageTabs)
+        => Keeps(navCategoryCode, code, isItemPage ? UixHandbookPageTabs.Of(pageTabs) : UixHandbookPageTabs.Unknown);
+}
+
+/// <summary>The creative inventory tabs of one handbook page, as far as the category filter can know them.</summary>
+/// <param name="Tabs">The tabs of the page's stacks (may repeat; null = none).</param>
+/// <param name="Known">Whether the page's stacks could be read at all; false = unknown (the filter keeps the page).</param>
+public readonly record struct UixHandbookPageTabs(IEnumerable<string?>? Tabs, bool Known)
+{
+    /// <summary>A page whose stacks cannot be read (guides, recipe pages, mod pages without a readable stack list).</summary>
+    public static UixHandbookPageTabs Unknown => default;
+
+    /// <summary>A page whose stacks were read: <paramref name="tabs"/> are their creative tabs (null / empty = in no category).</summary>
+    public static UixHandbookPageTabs Of(IEnumerable<string?>? tabs) => new(tabs, true);
 }
