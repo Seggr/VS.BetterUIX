@@ -9,9 +9,9 @@ namespace BetterUIX.Vanilla.EvenBetterHandbook;
 /// <summary>
 /// One row of the EvenBetterHandbook skin's list: an EvenBetterHandbook page (<see cref="GuiHandbookPage"/>, which draws its own row
 /// exactly like the game's handbook) behind a guard. EvenBetterHandbook owns the page, so <see cref="Dispose"/> does nothing (the flat
-/// list or a composer disposing its items must never dispose a page EvenBetterHandbook still lists); <see cref="ResetTexture"/> drops the
-/// page's row texture on a theme change (every vanilla page type and EvenBetterHandbook's stand-in rows rebuild it lazily on the next
-/// draw). A page whose row drawing throws (a mod's page type) is logged once per process and draws nothing from then on, instead of
+/// list or a composer disposing its items must never dispose a page EvenBetterHandbook still lists). Nothing here disposes the page
+/// either: on a theme change the window asks EvenBetterHandbook to drop its row textures (optional <c>HandbookApi.ResetRowTextures</c>,
+/// see <see cref="EvenBetterHandbookApi.ResetRowTextures"/>). A page whose row drawing throws (a mod's page type) is logged once per process and draws nothing from then on, instead of
 /// taking the window down.
 /// <para>
 /// Look: no own style class on purpose. The rows are the game's handbook rows (vanilla <c>CairoFont.WhiteSmallText</c> from GuiStyle,
@@ -64,19 +64,6 @@ internal sealed class EbhHandbookListItem : IFlatListItem
                 logger.Error("[BetterUIX] EvenBetterHandbook skin: drawing the list row of the page {0} ({1}) failed; the row stays empty: {2}",
                     code, Page.GetType().FullName, ex);
             }
-        }
-    }
-
-    /// <summary>Drops the page's row texture (theme change: fonts and colours are baked into it). Contained.</summary>
-    public void ResetTexture()
-    {
-        try
-        {
-            Page.Dispose();
-        }
-        catch (Exception ex)
-        {
-            logger.VerboseDebug("[BetterUIX] EvenBetterHandbook skin: resetting a row texture failed: {0}", ex.Message);
         }
     }
 

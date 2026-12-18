@@ -16,7 +16,8 @@ namespace BetterUIX.Vanilla.EvenBetterHandbook;
 /// (<see cref="Delegate.CreateDelegate(Type, MethodInfo)"/>: a missing member or a changed signature fails the bind). Missing type = not
 /// available (no log). A wrong version or a missing required member logs ONE Warning per session and the skin stays off (EvenBetterHandbook's
 /// own window is used). The bookmark members (<c>IsBookmarked</c>, <c>SetBookmarked</c>) are optional: without them
-/// <see cref="HasBookmarks"/> is false and the window shows no bookmark toggle. Every signature uses BCL and Vintage Story types only.
+/// <see cref="HasBookmarks"/> is false and the window shows no bookmark toggle. <c>ResetRowTextures</c> is optional too (without it a
+/// theme change leaves the row textures stale until EvenBetterHandbook rebuilds them). Every signature uses BCL and Vintage Story types only.
 /// Main thread only (EvenBetterHandbook's rule). Not a workaround: a compat bridge behind
 /// <see cref="UixVanillaUiConfig.SkinEvenBetterHandbook"/>.
 /// </summary>
@@ -70,6 +71,13 @@ internal sealed class EvenBetterHandbookApi
 
     /// <summary>Optional <c>HandbookApi.SetBookmarked(pageCode, bookmarked)</c>; null when this EvenBetterHandbook has no bookmarks.</summary>
     public Action<string, bool>? SetBookmarked { get; private init; }
+
+    /// <summary>
+    /// Optional <c>HandbookApi.ResetRowTextures()</c>: EvenBetterHandbook drops the list row textures of its pages (safely per page type;
+    /// they rebuild on the next draw), for a theme change. Null when this EvenBetterHandbook lacks it: rows keep their textures until
+    /// EvenBetterHandbook rebuilds them. BetterUIX never disposes EvenBetterHandbook's pages itself.
+    /// </summary>
+    public Action? ResetRowTextures { get; private init; }
 
     /// <summary>Whether the bookmark members are bound (the window then shows the bookmark toggle on a page).</summary>
     public bool HasBookmarks => IsBookmarked is not null && SetBookmarked is not null;
@@ -151,6 +159,7 @@ internal sealed class EvenBetterHandbookApi
                     typeof(Action)),
                 IsBookmarked = Optional<Func<string, bool>>(type, "IsBookmarked", typeof(string)),
                 SetBookmarked = Optional<Action<string, bool>>(type, "SetBookmarked", typeof(string), typeof(bool)),
+                ResetRowTextures = Optional<Action>(type, "ResetRowTextures"),
             };
             if (!api.HasBookmarks)
             {

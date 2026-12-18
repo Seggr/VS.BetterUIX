@@ -24,16 +24,22 @@ namespace BetterUIX.Vanilla.EvenBetterHandbook;
 /// the selection is remembered in its own client setting (<see cref="CategorySettingKey"/>).</item>
 /// <item>List: <c>Search(text, tab, all)</c> (vanilla's matching and order); EvenBetterHandbook's pages draw their own rows
 /// (<see cref="EbhHandbookListItem"/>). The list and the status line (<c>GetStatus().Line</c>, where the converted handbook has its
-/// item category dropdown) refresh while the window is open when EvenBetterHandbook reports a change (<c>Changed</c> / <c>Revision</c>),
-/// at most every <see cref="RefilterIntervalMs"/>, scroll kept; changed tabs recompose the overview.</item>
+/// item category dropdown) refresh while the window is open when EvenBetterHandbook reports a change (<c>Changed</c> / <c>Revision</c>):
+/// the status line at most every <see cref="PollIntervalMs"/>, the list (scroll kept) by <see cref="UixEvenBetterHandbook.ShouldRefilter"/>
+/// (immediately once the build settled or when its phase changes, else at most every
+/// <see cref="UixEvenBetterHandbook.BuildingRefilterIntervalMs"/>); changed tabs recompose the overview. Pages are listed as soon as the
+/// build has any (<see cref="UixEbhBuildState.Building"/>); an empty list then shows the status line instead of "0 results".</item>
 /// <item>Detail pages: <c>TryGetPage(code).ComposePage(composer, bounds, GetAllStacks(), OpenDetailPageFor)</c>. With EvenBetterHandbook's
 /// bookmarks, a header row above the page holds the bookmark toggle (button classes <c>button.outline</c> / <c>button.primary</c>).</item>
 /// <item>History, Back, Overview, search links and the Pause game switch / pause rule (<c>noHandbookPause</c>) as in vanilla
 /// (<see cref="UixHandbookBrowseHistory"/>; this window owns its history).</item>
 /// </list>
 /// Own composer names (never vanilla's <c>handbook-overview</c>: EvenBetterHandbook's stand-in dialog may compose that one) and vanilla's
-/// toggle code <c>handbook</c> (like vanilla and EvenBetterHandbook's own window). Every failure is logged once and closes the window
-/// (the next open rebuilds it). Main thread.
+/// toggle code <c>handbook</c> (like vanilla and EvenBetterHandbook's own window). <c>SingleComposer</c> follows the current composer after
+/// every compose. Detail pages requested from a click (list, page links, Back, the bookmark toggle, EvenBetterHandbook's <c>openPage</c>) are
+/// composed at the start of the next frame, never inside the click dispatch of the composer they replace. EvenBetterHandbook's pages are
+/// never disposed here (a theme change asks EvenBetterHandbook to drop its row textures, when its API offers that). Every failure is
+/// logged once and closes the window (the next open rebuilds it). Main thread.
 /// </summary>
 internal sealed class EbhHandbookDialog : GuiDialog
 {
@@ -45,11 +51,11 @@ internal sealed class EbhHandbookDialog : GuiDialog
     /// <summary>The remembered category tab (client setting; vanilla's own handbook keeps <c>currentSurvivalHandbookCategoryCode</c>).</summary>
     public const string CategorySettingKey = "betteruixEbhCategoryCode";
 
-    /// <summary>How often the open overview compares EvenBetterHandbook's revision (ms; <c>Changed</c> is the main trigger).</summary>
+    /// <summary>
+    /// How often the open overview compares EvenBetterHandbook's revision (ms; <c>Changed</c> is the main trigger), and how often it reads
+    /// the build status while the build runs and a change is pending.
+    /// </summary>
     private const long PollIntervalMs = 250;
-
-    /// <summary>Re-filtering for EvenBetterHandbook changes happens at most this often (ms).</summary>
-    private const long RefilterIntervalMs = 500;
 
     private readonly EvenBetterHandbookApi api;
     private readonly ILogger logger;
@@ -67,13 +73,23 @@ internal sealed class EbhHandbookDialog : GuiDialog
     private UixRuntime? themeRuntime;
     private bool themeRecomposeQueued;
     private bool failureLogged;
+    private bool disposed;
+
+    /// <summary>A detail page was requested (history top) and is composed at the start of the next frame.</summary>
+    private bool detailComposePending;
 
     // EvenBetterHandbook changes (overview open).
     private bool dirty;
     private long lastPollMs;
     private long lastFilterMs;
+    private long lastStatusMs = -1;
     private long seenRevision = -1;
     private string statusText = "";
+
+    // EvenBetterHandbook's build status, as last read (ReadStatus).
+    private UixEbhBuildState buildState = UixEbhBuildState.Loading;
+    private string? seenPhase;
+    private string statusLine = "";
 
     public EbhHandbookDialog(ICoreClientAPI capi, EvenBetterHandbookApi api, ILogger logger) : base(capi)
     {
@@ -129,6 +145,7 @@ internal sealed class EbhHandbookDialog : GuiDialog
     public override void OnGuiClosed()
     {
         history.Clear();
+        detailComposePending = false;
         searchText = "";
         try
         {
@@ -217,8 +234,9 @@ internal sealed class EbhHandbookDialog : GuiDialog
         GuiComposer composer = UixMachineDialogs.BeginShell(capi, OverviewComposerKey, Placement(), g.Width, g.Height, DialogTitle,
             () => TryClose(), logElementFailure);
         UixHandbookDialog.AddFrame(composer, g, HandbookOrigin.Dialog, Frame(guiTabs, selected, onDetail: false), theme);
+        ReadStatus();
         UixSearchInput search = UixHandbookDialog.AddOverviewContent(composer, capi, g, HandbookOrigin.Dialog, searchText, OnSearchChanged,
-            shown, OnListClick, OnOverviewScroll, OnCloseButton, theme, OnBack, category: null, isLoading: IsLoading);
+            shown, OnListClick, OnOverviewScroll, OnCloseButton, theme, OnBack, category: null, emptyCountText: EmptyCountText);
 
         // EvenBetterHandbook's status line, where the converted handbook has its item category dropdown (single line, ellipsized).
         float line = (float)Math.Ceiling(UixLabel.LineHeight(UixTextSize.Sm, null, theme));
@@ -240,18 +258,36 @@ internal sealed class EbhHandbookDialog : GuiDialog
         composer.FocusElement(search.Editor.TabIndex);
     }
 
-    /// <summary>Whether EvenBetterHandbook has no world handbook yet or is still loading (the result count then reads "Loading…").</summary>
-    private bool IsLoading()
+    /// <summary>
+    /// Reads EvenBetterHandbook's build status into <see cref="buildState"/> and <see cref="statusLine"/> (contained: a failure counts as
+    /// settled with no line). True when the phase differs from the previous read.
+    /// </summary>
+    private bool ReadStatus()
     {
+        lastStatusMs = capi.ElapsedMilliseconds;
+        string? phase;
         try
         {
-            return !api.IsReady() || string.Equals(api.GetStatus().Phase, "loading", StringComparison.Ordinal);
+            bool ready = api.IsReady();
+            (string p, _, _, string line) = api.GetStatus();
+            phase = p;
+            buildState = UixEvenBetterHandbook.BuildState(ready, p);
+            statusLine = line ?? "";
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            return false;
+            LogFailure("the status", ex);
+            phase = null;
+            buildState = UixEbhBuildState.Settled;
+            statusLine = "";
         }
+        bool changed = !string.Equals(phase, seenPhase, StringComparison.Ordinal);
+        seenPhase = phase;
+        return changed;
     }
+
+    /// <summary>The result count of an empty list while the build runs (the status line, or "Loading…"); null once it settled ("0 results").</summary>
+    private string? EmptyCountText() => UixEvenBetterHandbook.EmptyCountText(buildState, statusLine, UixHandbookDialog.LoadingText());
 
     /// <summary>
     /// <see cref="ComposeOverview"/> contained: false (logged) when it failed; <see cref="overview"/> is then null and the next frame
@@ -262,6 +298,7 @@ internal sealed class EbhHandbookDialog : GuiDialog
         try
         {
             ComposeOverview();
+            SyncSingleComposer();
             return true;
         }
         catch (Exception ex)
@@ -356,8 +393,9 @@ internal sealed class EbhHandbookDialog : GuiDialog
                 capi.Gui.PlaySound("menubutton_press");
                 // The bookmarks tab's list changes with it (also signalled by Changed when EvenBetterHandbook bumps its revision).
                 dirty = true;
-                // Same page (scroll position kept by the history entry), new toggle state.
-                TryComposeDetail();
+                // Same page (scroll position kept by the history entry), new toggle state; next frame (this click runs inside the
+                // detail composer that the recompose disposes).
+                RequestDetailCompose();
             }
         }
         catch (Exception ex)
@@ -434,7 +472,7 @@ internal sealed class EbhHandbookDialog : GuiDialog
             return;
         }
         history.PushListClick(shownKeys[index]);
-        TryComposeDetail();
+        RequestDetailCompose();
     }
 
     private void OnOverviewScroll(float value)
@@ -465,7 +503,8 @@ internal sealed class EbhHandbookDialog : GuiDialog
 
     /// <summary>
     /// Vanilla <c>OpenDetailPageFor</c> (links, item slots in pages, EvenBetterHandbook's <c>openPage</c>): false when the page is unknown;
-    /// the same page already on top stays as it is.
+    /// the same page already on top stays as it is. The page is composed at the start of the next frame (a page link calls this from
+    /// inside the detail composer the compose replaces); a failure then is logged and falls back to the overview.
     /// </summary>
     public bool OpenDetailPageFor(string pageCode)
     {
@@ -474,18 +513,23 @@ internal sealed class EbhHandbookDialog : GuiDialog
         {
             return false;
         }
-        if (!history.PushPage(pageCode))
+        if (history.PushPage(pageCode))
         {
-            return true;
+            RequestDetailCompose();
         }
-        return TryComposeDetail();
+        return true;
     }
+
+    /// <summary>Composes the history's top page at the start of the next frame (<see cref="OnRenderGUI"/>), outside any click dispatch.</summary>
+    private void RequestDetailCompose() => detailComposePending = true;
 
     private bool TryComposeDetail()
     {
+        detailComposePending = false;
         try
         {
             ComposeDetail();
+            SyncSingleComposer();
             return !history.ShowsOverview;
         }
         catch (Exception ex)
@@ -496,7 +540,20 @@ internal sealed class EbhHandbookDialog : GuiDialog
             detail = null;
             detailPageElement = null;
             history.Clear();
+            SyncSingleComposer();
             return false;
+        }
+    }
+
+    /// <summary>The composer to show: the overview, or the detail page when one is on top (the overview when it is missing).</summary>
+    private GuiComposer? CurrentComposer() => history.ShowsOverview ? overview : detail ?? overview;
+
+    /// <summary>Points <c>SingleComposer</c> at <see cref="CurrentComposer"/> (after every compose: never leave it on a disposed composer).</summary>
+    private void SyncSingleComposer()
+    {
+        if (CurrentComposer() is { } current && !ReferenceEquals(SingleComposer, current))
+        {
+            SingleComposer = current;
         }
     }
 
@@ -607,7 +664,8 @@ internal sealed class EbhHandbookDialog : GuiDialog
         }
         else
         {
-            TryComposeDetail();
+            // Next frame: Back on the detail page runs inside the detail composer the recompose disposes.
+            RequestDetailCompose();
         }
     }
 
@@ -642,23 +700,26 @@ internal sealed class EbhHandbookDialog : GuiDialog
     {
         try
         {
-            GuiComposer? current = history.ShowsOverview ? overview : detail ?? overview;
+            // Composes first (a requested page, a refresh that recomposes the overview), then picks the composer to draw: base.OnRenderGUI
+            // must never draw a composer one of these just disposed.
+            if (detailComposePending)
+            {
+                TryComposeDetail(); // contained
+            }
+            if (overview is not null && ReferenceEquals(CurrentComposer(), overview))
+            {
+                Refresh(); // contained; may recompose the overview
+            }
+            GuiComposer? current = CurrentComposer();
             if (current is null)
             {
                 TryClose();
                 return;
             }
-            if (!ReferenceEquals(SingleComposer, current))
+            SyncSingleComposer();
+            if (ReferenceEquals(current, overview) && current.GetElement(UixHandbookDialog.BackKey) is GuiElementTextButton back)
             {
-                SingleComposer = current;
-            }
-            if (ReferenceEquals(current, overview))
-            {
-                if (current.GetElement(UixHandbookDialog.BackKey) is GuiElementTextButton back)
-                {
-                    back.Enabled = history.CanGoBack;
-                }
-                Refresh();
+                back.Enabled = history.CanGoBack;
             }
             base.OnRenderGUI(deltaTime);
         }
@@ -676,8 +737,10 @@ internal sealed class EbhHandbookDialog : GuiDialog
 
     /// <summary>
     /// While the overview shows: when EvenBetterHandbook reported a change (<see cref="MarkDirty"/>, or its revision moved, compared every
-    /// <see cref="PollIntervalMs"/>), the status line follows and the list is re-filtered (scroll kept), at most every
-    /// <see cref="RefilterIntervalMs"/>; changed tabs recompose the overview first. At most one refresh per frame.
+    /// <see cref="PollIntervalMs"/>), the status line follows (while the build runs at most every <see cref="PollIntervalMs"/>) and the
+    /// list is re-filtered (scroll kept) when <see cref="UixEvenBetterHandbook.ShouldRefilter"/> says so (a running build re-filters at
+    /// most every <see cref="UixEvenBetterHandbook.BuildingRefilterIntervalMs"/> or on a phase change, a settled one at once); changed
+    /// tabs recompose the overview first. At most one refresh per frame.
     /// </summary>
     private void Refresh()
     {
@@ -689,17 +752,23 @@ internal sealed class EbhHandbookDialog : GuiDialog
                 lastPollMs = now;
                 dirty = api.Revision() != seenRevision;
             }
-            if (!dirty || now - lastFilterMs < RefilterIntervalMs)
+            if (!dirty)
             {
                 return;
             }
-            dirty = false;
-            string text = StatusText();
-            if (!string.Equals(text, statusText, StringComparison.Ordinal) && overview?.GetElement(StatusKey) is UixLabel label)
+            bool statusDue = buildState == UixEbhBuildState.Settled || lastStatusMs < 0 || now < lastStatusMs
+                || now - lastStatusMs >= PollIntervalMs;
+            if (!statusDue)
             {
-                statusText = text;
-                label.Text = text;
+                return;
             }
+            bool phaseChanged = ReadStatus();
+            ShowStatus();
+            if (!UixEvenBetterHandbook.ShouldRefilter(dirty, buildState, phaseChanged, now - lastFilterMs))
+            {
+                return; // still dirty: the status is read again after PollIntervalMs
+            }
+            dirty = false;
             if (!UixEvenBetterHandbook.SameTabs(tabs, api.GetTabs()))
             {
                 if (!TryComposeOverview())
@@ -716,18 +785,42 @@ internal sealed class EbhHandbookDialog : GuiDialog
         }
     }
 
+    /// <summary>The status line text from the last <see cref="ReadStatus"/>: EvenBetterHandbook's line, else "Loading…" while nothing is listable.</summary>
     private string StatusText()
+        => statusLine.Length > 0 ? statusLine : buildState == UixEbhBuildState.Loading ? UixHandbookDialog.LoadingText() : "";
+
+    /// <summary>
+    /// Shows the last read status: the status line, and the result count of an empty list (the flat list only reports count changes,
+    /// so a list that stays empty would keep the text of the previous phase).
+    /// </summary>
+    private void ShowStatus()
     {
-        try
+        if (overview is not { } composer)
         {
-            string line = api.GetStatus().Line ?? "";
-            return line.Length > 0 ? line : IsLoading() ? UixHandbookDialog.LoadingText() : "";
+            return;
         }
-        catch (Exception ex)
+        string text = StatusText();
+        if (!string.Equals(text, statusText, StringComparison.Ordinal) && composer.GetElement(StatusKey) is UixLabel label)
         {
-            LogFailure("the status", ex);
-            return "";
+            statusText = text;
+            label.Text = text;
         }
+        if (!HasVisibleRows() && composer.GetElement(UixHandbookDialog.ResultCountKey) is UixLabel count)
+        {
+            count.Text = EmptyCountText() ?? UixHandbookDialog.ResultCountText(0);
+        }
+    }
+
+    private bool HasVisibleRows()
+    {
+        foreach (IFlatListItem row in shown)
+        {
+            if (row.Visible)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     // ---------- theme ----------
@@ -743,16 +836,17 @@ internal sealed class EbhHandbookDialog : GuiDialog
         capi.Event.EnqueueMainThreadTask(() =>
         {
             themeRecomposeQueued = false;
-            if (!IsOpened())
-            {
-                return;
-            }
             try
             {
-                // The shown rows bake the bridged text colour into their textures (like vanilla's GUI-scale watcher).
-                foreach (EbhHandbookListItem row in rows.Values)
+                // The task may run after Dispose (leaving the world): then nothing of this window is touched.
+                if (disposed)
                 {
-                    row.ResetTexture();
+                    return;
+                }
+                ResetRowTextures();
+                if (!IsOpened())
+                {
+                    return;
                 }
                 if (!TryComposeOverview())
                 {
@@ -773,6 +867,27 @@ internal sealed class EbhHandbookDialog : GuiDialog
         }, "betteruix-ebh-handbook-theme");
     }
 
+    /// <summary>
+    /// The list rows bake the bridged text colour into their textures (like vanilla's GUI-scale watcher): EvenBetterHandbook drops them
+    /// through its optional <c>ResetRowTextures</c> (safe per page type; also while this window is closed). Without that member the rows
+    /// keep their textures until EvenBetterHandbook rebuilds them; BetterUIX never disposes EvenBetterHandbook's pages. Contained.
+    /// </summary>
+    private void ResetRowTextures()
+    {
+        if (api.ResetRowTextures is not { } reset)
+        {
+            return;
+        }
+        try
+        {
+            reset();
+        }
+        catch (Exception ex)
+        {
+            LogFailure("the row textures", ex);
+        }
+    }
+
     private void LogFailure(string what, Exception ex)
     {
         if (!failureLogged)
@@ -788,6 +903,8 @@ internal sealed class EbhHandbookDialog : GuiDialog
 
     public override void Dispose()
     {
+        disposed = true;
+        detailComposePending = false;
         if (themeRuntime is not null)
         {
             themeRuntime.ThemeChanged -= OnThemeChanged;

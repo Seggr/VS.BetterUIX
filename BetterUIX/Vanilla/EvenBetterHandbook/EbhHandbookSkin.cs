@@ -12,11 +12,12 @@ namespace BetterUIX.Vanilla.EvenBetterHandbook;
 /// (H / Shift+H), the <c>handbook://</c> / <c>handbooksearch://</c> links and its vanilla dialog stand-in, and routes them to the
 /// callbacks here; BetterUIX registers no hotkey, command or link protocol of its own. No Harmony.
 /// <para>
-/// Registration (<see cref="UixEvenBetterHandbook.PresenterStep"/>): at start (EvenBetterHandbook's presenter slot is process-wide and
-/// accepts a skin before its runtime starts; its mod system starts after BetterUIX's), and again on LevelFinalize and on every
-/// <c>Changed</c> when the slot is empty (EvenBetterHandbook cleared it, or its runtime started later): "re-register if IsActive flips".
-/// Another mod's presenter is never displaced (logged once). A callback that throws is logged once here and re-thrown:
-/// EvenBetterHandbook then unregisters the presenter and its own window takes over; BetterUIX does not register again this session.
+/// Registration (<see cref="UixEvenBetterHandbook.PresenterStep"/>): at start, deliberately before EvenBetterHandbook's <c>IsActive</c>
+/// is true (its presenter slot is a static, process-wide slot that accepts a skin before its runtime starts, and its mod system starts
+/// after BetterUIX's), so registration is never gated on <c>IsActive</c> (only logged); and again on LevelFinalize and on every
+/// <c>Changed</c> when the slot is empty (EvenBetterHandbook cleared it). Another mod's presenter is never displaced (logged once).
+/// A callback that throws, or an open that leaves the window closed, is logged once here and re-thrown: EvenBetterHandbook then
+/// unregisters the presenter and its own window takes over; BetterUIX does not register again this session.
 /// </para>
 /// <para>
 /// Lifetime: in game only. Started by <see cref="BetterUixModSystem.StartClientSide"/> (a world's client session; never on the main
@@ -206,9 +207,18 @@ internal static class EbhHandbookSkin
             throw new InvalidOperationException("the EvenBetterHandbook skin is not running");
         }
         dialog ??= new EbhHandbookDialog(clientApi, a, log);
-        if (!dialog.IsOpened() && dialog.TryOpen() && HotkeyHeld(clientApi))
+        if (!dialog.IsOpened())
         {
-            dialog.ignoreNextKeyPress = true;
+            dialog.TryOpen();
+            if (!dialog.IsOpened())
+            {
+                // Thrown into Guard: logged once there, then EvenBetterHandbook unregisters us and opens its own window.
+                throw new InvalidOperationException("BetterUIX's handbook window did not open");
+            }
+            if (HotkeyHeld(clientApi))
+            {
+                dialog.ignoreNextKeyPress = true;
+            }
         }
         return dialog;
     }
@@ -267,7 +277,8 @@ internal static class EbhHandbookSkin
             }
             foreach (string code in HandbookHotkeys)
             {
-                if (clientApi.Input.GetHotKeyByCode(code)?.CurrentMapping is { } mapping && MappingHeld(keys, mapping))
+                if (clientApi.Input.GetHotKeyByCode(code)?.CurrentMapping is { } mapping
+                    && UixEvenBetterHandbook.MappingHeld(keys, mapping.KeyCode, mapping.SecondKeyCode, mapping.Ctrl, mapping.Alt, mapping.Shift))
                 {
                     return true;
                 }
@@ -279,24 +290,6 @@ internal static class EbhHandbookSkin
         }
         return false;
     }
-
-    private static bool MappingHeld(bool[] keys, KeyCombination mapping)
-    {
-        if (!IsDown(keys, mapping.KeyCode))
-        {
-            return false;
-        }
-        if (mapping.SecondKeyCode is int second && second > 0 && !IsDown(keys, second))
-        {
-            return false;
-        }
-        bool ctrl = IsDown(keys, (int)GlKeys.ControlLeft) || IsDown(keys, (int)GlKeys.ControlRight);
-        bool alt = IsDown(keys, (int)GlKeys.AltLeft) || IsDown(keys, (int)GlKeys.AltRight);
-        bool shift = IsDown(keys, (int)GlKeys.ShiftLeft) || IsDown(keys, (int)GlKeys.ShiftRight);
-        return (!mapping.Ctrl || ctrl) && (!mapping.Alt || alt) && (!mapping.Shift || shift);
-    }
-
-    private static bool IsDown(bool[] keys, int code) => code >= 0 && code < keys.Length && keys[code];
 
     // ---------- events ----------
 

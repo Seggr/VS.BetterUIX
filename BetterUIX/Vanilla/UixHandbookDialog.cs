@@ -536,11 +536,13 @@ internal static class UixHandbookDialog
     /// dialog), its scrollbar, Back (<c>backButton</c>) and Close Handbook. Returns the search field. The dropdown is added
     /// before the list so its open popup (over the list) gets presses first. While <paramref name="isLoading"/> says the pages
     /// are still loading, the result count reads "Loading…" instead of "0 results" (the overview is recomposed when they finish).
+    /// <paramref name="emptyCountText"/>, when given and returning text, replaces the count text of an empty list (it wins over
+    /// <paramref name="isLoading"/>; null = the usual text).
     /// </summary>
     internal static UixSearchInput AddOverviewContent(GuiComposer composer, ICoreClientAPI capi, UixHandbookGeometry g, HandbookOrigin o,
         string searchText, Action<string> onSearch, List<IFlatListItem> pages, Action<int> onClickPage, Action<float> onScroll,
         ActionConsumable onClose, UixTheme theme, ActionConsumable? onBack = null, HandbookCategoryContent? category = null,
-        Func<bool>? isLoading = null)
+        Func<bool>? isLoading = null, Func<string?>? emptyCountText = null)
     {
         var search = new UixSearchInput(capi, o.Bounds(g.Search), searchText, Lang.Get("Search..."), onSearch);
         composer.AddInteractiveElement(search.Editor, o.Key(SearchKey));
@@ -560,7 +562,8 @@ internal static class UixHandbookDialog
         ElementBounds listBounds = o.Bounds(g.List);
         var list = new UixFlatList(capi, listBounds, onClickPage, pages)
         {
-            VisibleCountChanged = n => count.Text = n == 0 && isLoading?.Invoke() == true ? LoadingText() : ResultCountText(n),
+            VisibleCountChanged = n => count.Text = n == 0 && emptyCountText?.Invoke() is { } empty ? empty
+                : n == 0 && isLoading?.Invoke() == true ? LoadingText() : ResultCountText(n),
         };
         if (o.Clip)
         {

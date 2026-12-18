@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Vintagestory.API.Client;
 
 namespace BetterUIX.Controls.Vanilla;
 
@@ -14,6 +15,25 @@ public enum UixEbhPresenterStep
 
     /// <summary>Another mod presents the handbook: leave it (the newest registration wins; never fight over the slot).</summary>
     Yield,
+}
+
+/// <summary>
+/// How far EvenBetterHandbook's handbook build is (<see cref="UixEvenBetterHandbook.BuildState"/>), from <c>HandbookApi.IsReady</c> and
+/// <c>HandbookApi.GetStatus().Phase</c>.
+/// </summary>
+public enum UixEbhBuildState
+{
+    /// <summary>Nothing is listable yet: no world handbook (<c>IsReady</c> false) or phase <c>loading</c>.</summary>
+    Loading,
+
+    /// <summary>
+    /// The build runs and pages are listable meanwhile (phases <c>names</c>, <c>recipes</c>, <c>pages</c>, <c>modpages</c>,
+    /// <c>cached</c>): search results exist (possibly stand-in rows) but may still grow.
+    /// </summary>
+    Building,
+
+    /// <summary>The build settled (<c>ready</c>, <c>incomplete</c>, <c>failed</c>, or a phase this BetterUIX does not know).</summary>
+    Settled,
 }
 
 /// <summary>
@@ -40,6 +60,94 @@ public static class UixEvenBetterHandbook
 
     /// <summary>The tab code of EvenBetterHandbook's bookmarks tab (present when its API offers bookmarks).</summary>
     public const string BookmarksTabCode = "bookmarks";
+
+    /// <summary>
+    /// While the build runs (<see cref="UixEbhBuildState.Loading"/> / <see cref="UixEbhBuildState.Building"/>) the open list is
+    /// re-filtered for EvenBetterHandbook's changes at most this often (ms), unless the phase changed (<see cref="ShouldRefilter"/>).
+    /// </summary>
+    public const long BuildingRefilterIntervalMs = 2000;
+
+    /// <summary>
+    /// The build state for <c>HandbookApi.IsReady</c> (<paramref name="isReady"/>) and <c>GetStatus().Phase</c> (<paramref name="phase"/>,
+    /// ordinal): <see cref="UixEbhBuildState.Loading"/> when not ready or <c>loading</c>; <see cref="UixEbhBuildState.Building"/> for
+    /// <c>names</c>, <c>recipes</c>, <c>pages</c>, <c>modpages</c>, <c>cached</c>; else <see cref="UixEbhBuildState.Settled"/> (an unknown
+    /// or missing phase counts as settled: the list then behaves as with a finished handbook).
+    /// </summary>
+    public static UixEbhBuildState BuildState(bool isReady, string? phase)
+    {
+        if (!isReady || string.Equals(phase, "loading", StringComparison.Ordinal))
+        {
+            return UixEbhBuildState.Loading;
+        }
+        return phase switch
+        {
+            "names" or "recipes" or "pages" or "modpages" or "cached" => UixEbhBuildState.Building,
+            _ => UixEbhBuildState.Settled,
+        };
+    }
+
+    /// <summary>
+    /// The result count text when the list shows no rows: null = the usual "0 results" (the build settled); while it runs the status
+    /// line <paramref name="statusLine"/> (the empty list may only mean the index has nothing yet), or <paramref name="loadingText"/>
+    /// when the status line is empty.
+    /// </summary>
+    public static string? EmptyCountText(UixEbhBuildState state, string? statusLine, string loadingText)
+    {
+        if (state == UixEbhBuildState.Settled)
+        {
+            return null;
+        }
+        return string.IsNullOrEmpty(statusLine) ? loadingText : statusLine;
+    }
+
+    /// <summary>
+    /// Whether the open list re-filters for EvenBetterHandbook's changes now: only when a change is pending (<paramref name="dirty"/>);
+    /// then immediately when the build settled or the phase changed (<paramref name="phaseChanged"/>), else (build running) at most every
+    /// <see cref="BuildingRefilterIntervalMs"/> since the last filter (<paramref name="msSinceLastFilter"/>; a negative value, a clock
+    /// reset, re-filters). Tab, search text and opening re-filter on their own, not through this rule.
+    /// </summary>
+    public static bool ShouldRefilter(bool dirty, UixEbhBuildState state, bool phaseChanged, long msSinceLastFilter)
+    {
+        if (!dirty)
+        {
+            return false;
+        }
+        if (phaseChanged || state == UixEbhBuildState.Settled)
+        {
+            return true;
+        }
+        return msSinceLastFilter < 0 || msSinceLastFilter >= BuildingRefilterIntervalMs;
+    }
+
+    /// <summary>
+    /// Whether a hotkey mapping is held in the raw key state <paramref name="keys"/> (indexed by key code): its key, its optional second
+    /// key (<paramref name="secondKeyCode"/> null or &lt;= 0 = none) and every modifier it requires (<paramref name="ctrl"/>,
+    /// <paramref name="alt"/>, <paramref name="shift"/>: the left or the right <see cref="GlKeys"/> key); extra modifiers held do not
+    /// matter. A key code outside the array counts as not held. Values of a <c>KeyCombination</c> (<c>KeyCode</c>, <c>SecondKeyCode</c>,
+    /// <c>Ctrl</c>, <c>Alt</c>, <c>Shift</c>).
+    /// </summary>
+    public static bool MappingHeld(IReadOnlyList<bool> keys, int keyCode, int? secondKeyCode, bool ctrl, bool alt, bool shift)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        if (!IsDown(keys, keyCode))
+        {
+            return false;
+        }
+        if (secondKeyCode is int second && second > 0 && !IsDown(keys, second))
+        {
+            return false;
+        }
+        return (!ctrl || IsDown(keys, (int)GlKeys.ControlLeft) || IsDown(keys, (int)GlKeys.ControlRight))
+            && (!alt || IsDown(keys, (int)GlKeys.AltLeft) || IsDown(keys, (int)GlKeys.AltRight))
+            && (!shift || IsDown(keys, (int)GlKeys.ShiftLeft) || IsDown(keys, (int)GlKeys.ShiftRight));
+    }
+
+    /// <summary>Whether <paramref name="code"/> is a key code inside <paramref name="keys"/> whose state is down.</summary>
+    public static bool IsDown(IReadOnlyList<bool> keys, int code)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        return code >= 0 && code < keys.Count && keys[code];
+    }
 
     /// <summary>
     /// The presenter step for the current state: <see cref="UixEbhPresenterStep.Register"/> when the skin is enabled, has not failed
