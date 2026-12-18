@@ -295,6 +295,7 @@ public class UixEvenBetterHandbookTests
     [InlineData("recipes")]
     [InlineData("pages")]
     [InlineData("modpages")]
+    [InlineData("components")]
     [InlineData("cached")]
     [InlineData("ready")]
     [InlineData("incomplete")]
@@ -313,6 +314,7 @@ public class UixEvenBetterHandbookTests
     [InlineData("recipes")]
     [InlineData("pages")]
     [InlineData("modpages")]
+    [InlineData("components")] // contract v2: the recipe components pass after the pages
     [InlineData("cached")]
     public void BuildState_RunningPhases_Building(string phase)
         => Assert.Equal(UixEbhBuildState.Building, UixEvenBetterHandbook.BuildState(isReady: true, phase));
@@ -334,6 +336,7 @@ public class UixEvenBetterHandbookTests
     [InlineData("NAMES")]
     [InlineData("Pages")]
     [InlineData("Cached")]
+    [InlineData("Components")]
     [InlineData("Loading")]
     [InlineData("LOADING")]
     [InlineData(" names")] // no trimming

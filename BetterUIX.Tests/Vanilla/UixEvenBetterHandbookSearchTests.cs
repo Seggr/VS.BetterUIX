@@ -9,9 +9,10 @@ namespace BetterUIX.Tests.Vanilla;
 /// <summary>
 /// The EvenBetterHandbook API v2 search rules of <see cref="UixEvenBetterHandbook"/>: contract version gates
 /// (<see cref="UixEvenBetterHandbook.IsSupportedVersion"/>, <see cref="UixEvenBetterHandbook.OffersSearchGroups"/>), the search scope
-/// choice (<see cref="UixEvenBetterHandbook.ResolveScope"/>), the item category passed to <c>SearchGroups</c>
+/// choice (<see cref="UixEvenBetterHandbook.ResolveScope"/>), the tabs the item category filter applies to
+/// (<see cref="UixEvenBetterHandbook.ItemCategoryAppliesTo"/>) and the category passed to <c>SearchGroups</c>
 /// (<see cref="UixEvenBetterHandbook.ItemCategoryFor"/>), the (code, label) list comparison (<see cref="UixEvenBetterHandbook.SameEntries"/>),
-/// the grouped rows (<see cref="UixEvenBetterHandbook.ListRows"/>), the re-filter scroll anchor (<see cref="UixEvenBetterHandbook.AnchorScroll"/>)
+/// the group header rule (<see cref="UixEvenBetterHandbook.ShowHeaders"/>), the grouped rows (<see cref="UixEvenBetterHandbook.ListRows"/>), the re-filter scroll anchor (<see cref="UixEvenBetterHandbook.AnchorScroll"/>)
 /// and the result count text (<see cref="UixEvenBetterHandbook.CountText"/>).
 /// </summary>
 public class UixEvenBetterHandbookSearchTests
@@ -133,6 +134,28 @@ public class UixEvenBetterHandbookSearchTests
     public void ResolveScope_NullCodes_Throws()
         => Assert.Throws<ArgumentNullException>(() => UixEvenBetterHandbook.ResolveScope(null!, "all"));
 
+    // ---------- ItemCategoryAppliesTo ----------
+
+    [Theory]
+    [InlineData(null)] // Everything
+    [InlineData("stack")] // Blocks and Items
+    [InlineData("bookmarks")]
+    public void ItemCategoryAppliesTo_ItemPageTabs_True(string? tab)
+        => Assert.True(UixEvenBetterHandbook.ItemCategoryAppliesTo(tab));
+
+    [Theory]
+    [InlineData("Bookmarks")] // ordinal
+    [InlineData("STACK")]
+    [InlineData("")] // empty is not Everything (null)
+    [InlineData("tutorial")]
+    [InlineData("guide")]
+    public void ItemCategoryAppliesTo_OtherTabs_False(string tab)
+        => Assert.False(UixEvenBetterHandbook.ItemCategoryAppliesTo(tab));
+
+    [Fact]
+    public void ItemCategoryAppliesTo_UsesTheBookmarksTabCode()
+        => Assert.True(UixEvenBetterHandbook.ItemCategoryAppliesTo(UixEvenBetterHandbook.BookmarksTabCode));
+
     // ---------- ItemCategoryFor ----------
 
     [Theory]
@@ -211,6 +234,75 @@ public class UixEvenBetterHandbookSearchTests
     public void SameEntries_OrderDiffers_False()
         => Assert.False(UixEvenBetterHandbook.SameEntries(Entries(("a", "A"), ("b", "B")), Entries(("b", "B"), ("a", "A"))));
 
+    // ---------- ShowHeaders ----------
+
+    private static bool Headers(string?[] codes, params int[] sizes) => UixEvenBetterHandbook.ShowHeaders(codes, sizes);
+
+    [Fact]
+    public void ShowHeaders_NoGroups_False() => Assert.False(Headers(Array.Empty<string?>()));
+
+    [Fact]
+    public void ShowHeaders_AllEmpty_False()
+        => Assert.False(Headers(new string?[] { "title", "body", "components" }, 0, -2, 0));
+
+    [Fact]
+    public void ShowHeaders_OnlyPages_False() => Assert.False(Headers(new string?[] { "pages" }, 4));
+
+    [Fact]
+    public void ShowHeaders_OnlyPagesNonEmptyAmongEmptyGroups_False()
+        => Assert.False(Headers(new string?[] { "title", "pages", "body" }, 0, 3, -1));
+
+    [Fact]
+    public void ShowHeaders_EmptyGroupsWithOtherCodesIgnored_OnlyPagesNonEmpty_False()
+        => Assert.False(Headers(new string?[] { "title", "components", "body", "tutorials", "pages" }, 0, 0, -5, 0, 1));
+
+    [Theory]
+    [InlineData("body")]
+    [InlineData("title")]
+    [InlineData("components")]
+    [InlineData("tutorials")]
+    public void ShowHeaders_OnlyOneSearchGroupNonEmpty_True(string code)
+    {
+        Assert.True(Headers(new string?[] { code }, 2));
+        Assert.True(Headers(new string?[] { "pages", code, "title" }, 0, 2, 0));
+    }
+
+    [Theory]
+    [InlineData("Pages")] // ordinal: not the plain-browse code
+    [InlineData("PAGES")]
+    [InlineData(" pages")]
+    public void ShowHeaders_PagesCodeIsOrdinal_True(string code)
+        => Assert.True(Headers(new string?[] { code }, 1));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void ShowHeaders_OneNonEmptyGroupWithNullOrEmptyCode_True(string? code)
+        => Assert.True(Headers(new string?[] { code }, 3));
+
+    [Fact]
+    public void ShowHeaders_TwoNonEmptyGroups_True()
+        => Assert.True(Headers(new string?[] { "title", "body" }, 1, 1));
+
+    [Fact]
+    public void ShowHeaders_TwoNonEmptyPagesGroups_True()
+        => Assert.True(Headers(new string?[] { "pages", "pages" }, 1, 2));
+
+    [Fact]
+    public void ShowHeaders_LengthMismatch_Throws()
+    {
+        Assert.Throws<ArgumentException>(() => UixEvenBetterHandbook.ShowHeaders(new string?[] { "pages" }, new[] { 1, 2 }));
+        Assert.Throws<ArgumentException>(() => UixEvenBetterHandbook.ShowHeaders(new string?[] { "pages", "body" }, new[] { 1 }));
+        Assert.Throws<ArgumentException>(() => UixEvenBetterHandbook.ShowHeaders(new string?[] { "pages" }, Array.Empty<int>()));
+    }
+
+    [Fact]
+    public void ShowHeaders_Nulls_Throw()
+    {
+        Assert.Throws<ArgumentNullException>(() => UixEvenBetterHandbook.ShowHeaders(null!, new[] { 1 }));
+        Assert.Throws<ArgumentNullException>(() => UixEvenBetterHandbook.ShowHeaders(new string?[] { "pages" }, null!));
+    }
+
     // ---------- ListRows ----------
 
     private static UixEbhListRow H(int g) => new(g, -1);
@@ -255,7 +347,28 @@ public class UixEvenBetterHandbookSearchTests
     }
 
     [Fact]
-    public void ListRows_NullSizes_Throws() => Assert.Throws<ArgumentNullException>(() => UixEvenBetterHandbook.ListRows(new string?[] { "pages" }, null!));
+    public void ListRows_SingleBodyGroup_HeaderThenItsPages()
+        => Assert.Equal(new[] { H(0), R(0, 0), R(0, 1) }, UixEvenBetterHandbook.ListRows(new string?[] { "body" }, new[] { 2 }));
+
+    [Fact]
+    public void ListRows_SingleBodyGroupAmongEmpties_HeaderThenItsPages()
+        => Assert.Equal(new[] { H(1), R(1, 0) },
+            UixEvenBetterHandbook.ListRows(new string?[] { "title", "body", "components" }, new[] { 0, 1, 0 }));
+
+    [Fact]
+    public void ListRows_SinglePagesGroupAmongEmptySearchGroups_NoHeader()
+        => Assert.Equal(new[] { R(3, 0), R(3, 1), R(3, 2) },
+            UixEvenBetterHandbook.ListRows(new string?[] { "title", "components", "body", "pages" }, new[] { 0, 0, -1, 3 }));
+
+    [Fact]
+    public void ListRows_LengthMismatch_Throws()
+    {
+        Assert.Throws<ArgumentException>(() => UixEvenBetterHandbook.ListRows(new string?[] { "pages" }, new[] { 1, 2 }));
+        Assert.Throws<ArgumentException>(() => UixEvenBetterHandbook.ListRows(new string?[] { "pages", "body" }, new[] { 1 }));
+    }
+
+    [Fact]
+    public void ListRows_NullSizes_Throws() =>Assert.Throws<ArgumentNullException>(() => UixEvenBetterHandbook.ListRows(new string?[] { "pages" }, null!));
 
     [Theory]
     [InlineData(-1, true)]
