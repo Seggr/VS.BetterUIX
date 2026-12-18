@@ -63,13 +63,23 @@ public static class UixEvenBetterHandbook
     public const string ApiAssemblyName = "EvenBetterHandbook";
 
     /// <summary>
-    /// The base API contract version BetterUIX understands (<c>HandbookApi.Version</c>): every version from this one up to
-    /// <see cref="MaxApiVersion"/> binds (<see cref="IsSupportedVersion"/>).
+    /// The base API contract version BetterUIX needs (<c>HandbookApi.Version</c>): this one and every later version binds
+    /// (<see cref="IsSupportedVersion"/>; EvenBetterHandbook keeps every earlier member's signature in later contracts, its docs/API.md).
     /// </summary>
     public const int ApiVersion = 1;
 
-    /// <summary>The newest API contract version BetterUIX understands (v2 adds categories, search scopes and grouped search).</summary>
-    public const int MaxApiVersion = 2;
+    /// <summary>
+    /// The newest API contract version BetterUIX knows the additions of (v2: categories, search scopes and grouped search; v3: the
+    /// <c>RegisterPresenter</c> overload with <c>openSearch</c>, <see cref="OpenSearchApiVersion"/>, and custom categories / scopes). Newer
+    /// versions still bind (forward compatible): their additions are simply not used.
+    /// </summary>
+    public const int MaxApiVersion = 3;
+
+    /// <summary>
+    /// The contract version that adds the <c>RegisterPresenter</c> overload with <c>openSearch</c> (search links with state,
+    /// <c>OpenSearch</c>); bound only from it on, optionally.
+    /// </summary>
+    public const int OpenSearchApiVersion = 3;
 
     /// <summary>The contract version that adds <c>GetCategories</c>, <c>GetSearchScopes</c> and <c>SearchGroups</c> (bound only from it on).</summary>
     public const int SearchGroupsApiVersion = 2;
@@ -115,6 +125,13 @@ public static class UixEvenBetterHandbook
     public const string ModCategoryPrefix = "mod:";
 
     /// <summary>
+    /// The code prefix of the custom categories other mods register with EvenBetterHandbook (contract 3, <c>custom:&lt;owner&gt;:&lt;code&gt;</c>,
+    /// ordinal): like the mod entries they keep only their own pages of every kind, so they apply on the Guides tab too
+    /// (<see cref="CategoriesFor"/>).
+    /// </summary>
+    public const string CustomCategoryPrefix = "custom:";
+
+    /// <summary>
     /// While the build runs (<see cref="UixEbhBuildState.Loading"/> / <see cref="UixEbhBuildState.Building"/>) the open list is
     /// re-filtered for EvenBetterHandbook's changes at most this often (ms), unless the phase changed (<see cref="ShouldRefilter"/>).
     /// </summary>
@@ -141,13 +158,47 @@ public static class UixEvenBetterHandbook
     }
 
     /// <summary>
-    /// Whether EvenBetterHandbook's <c>HandbookApi.Version</c> <paramref name="version"/> binds (<see cref="ApiVersion"/> ..
-    /// <see cref="MaxApiVersion"/>).
+    /// Whether EvenBetterHandbook's <c>HandbookApi.Version</c> <paramref name="version"/> binds: <see cref="ApiVersion"/> or later. Forward
+    /// compatible on purpose (EvenBetterHandbook's rule: accept <c>Version &gt;=</c> the lowest one needed; later contracts keep every
+    /// earlier signature and only add members). Capping it at the newest known version made contract 3 fall back to EvenBetterHandbook's
+    /// own window.
     /// </summary>
-    public static bool IsSupportedVersion(int version) => version >= ApiVersion && version <= MaxApiVersion;
+    public static bool IsSupportedVersion(int version) => version >= ApiVersion;
 
     /// <summary>Whether a bound contract <paramref name="version"/> offers the v2 members (<see cref="SearchGroupsApiVersion"/>).</summary>
     public static bool OffersSearchGroups(int version) => version >= SearchGroupsApiVersion;
+
+    /// <summary>
+    /// Whether a bound contract <paramref name="version"/> offers the <c>RegisterPresenter</c> overload with <c>openSearch</c>
+    /// (<see cref="OpenSearchApiVersion"/>).
+    /// </summary>
+    public static bool OffersOpenSearch(int version) => version >= OpenSearchApiVersion;
+
+    /// <summary>
+    /// One value of EvenBetterHandbook's <c>OpenSearch(query, tabCode, category, scope)</c> / presenter <c>openSearch</c> (contract 3)
+    /// applied to the window's <paramref name="current"/> value: null keeps it, <c>""</c> resets it to <paramref name="reset"/>, a code
+    /// among <paramref name="known"/> (ordinal) is taken, an unknown code is ignored (keeps <paramref name="current"/>).
+    /// </summary>
+    public static string? OpenSearchValue(string? requested, string? current, IEnumerable<string?> known, string? reset)
+    {
+        ArgumentNullException.ThrowIfNull(known);
+        if (requested is null)
+        {
+            return current;
+        }
+        if (requested.Length == 0)
+        {
+            return reset;
+        }
+        foreach (string? code in known)
+        {
+            if (string.Equals(code, requested, StringComparison.Ordinal))
+            {
+                return requested;
+            }
+        }
+        return current;
+    }
 
     /// <summary>
     /// The search scope to use among the offered scope codes <paramref name="codes"/> (ordinal; null / empty codes ignored):
@@ -191,7 +242,7 @@ public static class UixEvenBetterHandbook
     /// The item category passed to <c>SearchGroups</c>: <paramref name="itemCategory"/> (null when empty; any code EvenBetterHandbook
     /// offers, e.g. a creative tab code or <c>mod:&lt;modid&gt;</c>, unchanged) on the nav tabs the item category filter applies to
     /// (<see cref="ItemCategoryAppliesTo"/>: Everything, Blocks and Items, Bookmarks, Guides), else null (no category filter; the dropdown
-    /// is disabled there). On Guides only a mod entry (<see cref="IsModCategory"/>) applies: a remembered creative item category counts as
+    /// is disabled there). On Guides only a mod or custom entry (<see cref="AppliesOnGuides"/>) applies: a remembered creative item category counts as
     /// "All categories" there (EvenBetterHandbook's rule: item categories do nothing on Guides) and stays remembered for the other tabs.
     /// </summary>
     public static string? ItemCategoryFor(string? tabCode, string? itemCategory)
@@ -200,16 +251,30 @@ public static class UixEvenBetterHandbook
         {
             return null;
         }
-        return string.Equals(tabCode, GuidesTabCode, StringComparison.Ordinal) && !IsModCategory(itemCategory) ? null : itemCategory;
+        return string.Equals(tabCode, GuidesTabCode, StringComparison.Ordinal) && !AppliesOnGuides(itemCategory) ? null : itemCategory;
     }
 
     /// <summary>Whether <paramref name="code"/> is one of EvenBetterHandbook's mod entries (starts with <see cref="ModCategoryPrefix"/>, ordinal).</summary>
     public static bool IsModCategory(string? code) => code is not null && code.StartsWith(ModCategoryPrefix, StringComparison.Ordinal);
 
     /// <summary>
+    /// Whether <paramref name="code"/> is a custom category (contract 3): longer than <see cref="CustomCategoryPrefix"/> and starting with it
+    /// (ordinal), EvenBetterHandbook's <c>HandbookCustomCodes.IsCustom</c>.
+    /// </summary>
+    public static bool IsCustomCategory(string? code)
+        => code is not null && code.Length > CustomCategoryPrefix.Length && code.StartsWith(CustomCategoryPrefix, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Whether the category entry <paramref name="code"/> means something on the Guides tab: a mod entry (<see cref="IsModCategory"/>) or a
+    /// custom category (<see cref="IsCustomCategory"/>); a creative item category keeps every guide there (EvenBetterHandbook's
+    /// <c>HandbookItemCategories.ShowsOn</c>).
+    /// </summary>
+    public static bool AppliesOnGuides(string? code) => IsModCategory(code) || IsCustomCategory(code);
+
+    /// <summary>
     /// The item category dropdown's entries on the nav tab <paramref name="tabCode"/> (EvenBetterHandbook's rule; "All categories" is the
-    /// caller's first option and not part of the result): on Guides (<see cref="GuidesTabCode"/>, ordinal) only the mod entries of
-    /// <paramref name="entries"/> (<see cref="IsModCategory"/>; creative item categories do nothing there), on every other tab all of them.
+    /// caller's first option and not part of the result): on Guides (<see cref="GuidesTabCode"/>, ordinal) only the mod and custom entries
+    /// of <paramref name="entries"/> (<see cref="AppliesOnGuides"/>; creative item categories do nothing there), on every other tab all of them.
     /// Order and entries unchanged; returns <paramref name="entries"/> itself when nothing is left out.
     /// </summary>
     public static IReadOnlyList<(string Code, string Label)> CategoriesFor(string? tabCode, IReadOnlyList<(string Code, string Label)> entries)
@@ -222,7 +287,7 @@ public static class UixEvenBetterHandbook
         var mods = new List<(string Code, string Label)>(entries.Count);
         foreach ((string Code, string Label) entry in entries)
         {
-            if (IsModCategory(entry.Code))
+            if (AppliesOnGuides(entry.Code))
             {
                 mods.Add(entry);
             }
@@ -277,6 +342,37 @@ public static class UixEvenBetterHandbook
             }
         }
         return nonEmpty > 1 || (nonEmpty == 1 && !string.Equals(only, PagesGroupCode, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The pages of grouped search results without repeats, per group in order: null groups and null pages are left out, and a page that
+    /// already appeared (same <paramref name="key"/>, or the same instance when its key is null) in an earlier group or earlier in the same
+    /// group is dropped, so it lists once, in its first (highest) tier. EvenBetterHandbook's <c>SearchGroups</c> documents no disjointness
+    /// between its tiers. A group whose pages all repeat comes back empty (no header row, <see cref="ListRows"/>).
+    /// </summary>
+    public static List<T>[] DistinctGroupPages<T>(IReadOnlyList<IReadOnlyList<T?>?> groups, Func<T, string?> key) where T : class
+    {
+        ArgumentNullException.ThrowIfNull(groups);
+        ArgumentNullException.ThrowIfNull(key);
+        var result = new List<T>[groups.Count];
+        var seenKeys = new HashSet<string>(StringComparer.Ordinal);
+        var seenUnkeyed = new HashSet<T>(ReferenceEqualityComparer.Instance);
+        for (int g = 0; g < groups.Count; g++)
+        {
+            var pages = new List<T>();
+            if (groups[g] is { } source)
+            {
+                foreach (T? page in source)
+                {
+                    if (page is not null && (key(page) is { } k ? seenKeys.Add(k) : seenUnkeyed.Add(page)))
+                    {
+                        pages.Add(page);
+                    }
+                }
+            }
+            result[g] = pages;
+        }
+        return result;
     }
 
     /// <summary>

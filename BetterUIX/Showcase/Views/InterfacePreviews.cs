@@ -242,7 +242,7 @@ internal class ShowcaseWindowPreview : UixElement
         switchLayout = UixTitleBarMovableLayout.Compute(barW, barH, UixWorldMapFrameLayout.CloseIconRect(barW, s), labelText.Width,
             labelText.Height, titleLeft, s);
         CairoFont titleFont = UixTitleBar.TitleFont(theme);
-        string shown = UixTitleBarMovableLayout.Ellipsize(title, switchLayout.TitleMaxWidth, t => titleFont.GetTextExtents(t).XAdvance);
+        string shown = UixTitleBarMovableLayout.Ellipsize(title, switchLayout.TitleMaxWidth, t => UixTextTexture.Measure(t, titleFont).Width);
         titleText.Generate(shown, titleFont);
         titleTooltip.Update(title, shown, titleLeft, titleText.Width, barH);
         status.Layout(titleLeft, titleText.Width, switchLayout.TitleMaxWidth, barH, s);

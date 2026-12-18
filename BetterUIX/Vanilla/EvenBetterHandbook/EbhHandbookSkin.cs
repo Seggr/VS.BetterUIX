@@ -40,6 +40,7 @@ internal static class EbhHandbookSkin
     private static bool registering;
     private static bool yieldLogged;
     private static bool? lastActive;
+    private static int mainThreadId = -1;
 
     /// <summary>Whether BetterUIX's window is EvenBetterHandbook's presenter right now (diagnostics).</summary>
     public static bool IsPresenting => api is { } a && registration is not null && SafeOwner(a) == UixEvenBetterHandbook.PresenterOwnerId;
@@ -57,13 +58,18 @@ internal static class EbhHandbookSkin
             {
                 return;
             }
-            if (EvenBetterHandbookApi.TryBind(log) is not { } bound)
+            if (EvenBetterHandbookApi.TryBind(log, out bool apiFound) is not { } bound)
             {
-                log.Notification("[BetterUIX] EvenBetterHandbook skin: EvenBetterHandbook is enabled but its API ({0}) was not found; "
-                    + "EvenBetterHandbook keeps its own handbook window.", UixEvenBetterHandbook.ApiTypeName);
+                // Found but rejected (unsupported version, missing member): TryBind already logged one Warning with the reason.
+                if (!apiFound)
+                {
+                    log.Notification("[BetterUIX] EvenBetterHandbook skin: EvenBetterHandbook is enabled but its API ({0}) was not found; "
+                        + "EvenBetterHandbook keeps its own handbook window.", UixEvenBetterHandbook.ApiTypeName);
+                }
                 return;
             }
             capi = clientApi;
+            mainThreadId = Environment.CurrentManagedThreadId; // StartClientSide runs on the main thread
             logger = log;
             api = bound;
             failed = false;
@@ -91,11 +97,12 @@ internal static class EbhHandbookSkin
         }
         try
         {
-            bool active = a.IsActive();
+            bool? active = SafeIsActive(a);
             if (lastActive != active)
             {
                 lastActive = active;
-                log.VerboseDebug("[BetterUIX] EvenBetterHandbook skin: EvenBetterHandbook active = {0} ({1}).", active, reason);
+                log.VerboseDebug("[BetterUIX] EvenBetterHandbook skin: EvenBetterHandbook active = {0} ({1}).",
+                    active?.ToString() ?? "unknown", reason);
             }
             string? owner = a.PresenterOwner();
             switch (UixEvenBetterHandbook.PresenterStep(enabled: true, failed, owner))
@@ -125,8 +132,12 @@ internal static class EbhHandbookSkin
         registering = true;
         try
         {
-            registration = a.RegisterPresenter(UixEvenBetterHandbook.PresenterOwnerId, PresenterIsOpened, PresenterOpen, PresenterOpenPage,
-                PresenterSelectTab, PresenterClose);
+            // Contract 3: the overload with openSearch gets OpenSearch / search links with state (tab, category, scope) in full.
+            registration = a.RegisterPresenterWithSearch is { } withSearch
+                ? withSearch(UixEvenBetterHandbook.PresenterOwnerId, PresenterIsOpened, PresenterOpen, PresenterOpenPage, PresenterSelectTab,
+                    PresenterClose, PresenterOpenSearch)
+                : a.RegisterPresenter(UixEvenBetterHandbook.PresenterOwnerId, PresenterIsOpened, PresenterOpen, PresenterOpenPage,
+                    PresenterSelectTab, PresenterClose);
         }
         finally
         {
@@ -147,6 +158,19 @@ internal static class EbhHandbookSkin
         catch (Exception ex)
         {
             logger?.VerboseDebug("[BetterUIX] EvenBetterHandbook skin: unregistering failed: {0}", ex.Message);
+        }
+    }
+
+    /// <summary>EvenBetterHandbook's <c>IsActive</c> for the diagnostics log; null when it lacks the member or the read failed.</summary>
+    private static bool? SafeIsActive(EvenBetterHandbookApi a)
+    {
+        try
+        {
+            return a.IsActive?.Invoke();
+        }
+        catch (Exception)
+        {
+            return null;
         }
     }
 
@@ -178,6 +202,14 @@ internal static class EbhHandbookSkin
         });
 
     private static bool PresenterOpenPage(string pageCode) => Guard("openPage", () => EnsureOpen().OpenDetailPageFor(pageCode));
+
+    /// <summary>Contract 3 <c>openSearch(query, tabCode, category, scope)</c>: null keeps a value, <c>""</c> resets it, unknown codes are ignored.</summary>
+    private static void PresenterOpenSearch(string? query, string? tabCode, string? category, string? scope)
+        => Guard("openSearch", () =>
+        {
+            EnsureOpen().OpenSearch(query, tabCode, category, scope);
+            return true;
+        });
 
     private static void PresenterSelectTab(string tabCode)
         => Guard("selectTab", () =>
@@ -293,7 +325,30 @@ internal static class EbhHandbookSkin
 
     // ---------- events ----------
 
+    /// <summary>
+    /// EvenBetterHandbook's static <c>Changed</c> event: its raising thread is not guaranteed (index builds run off-thread), so the
+    /// handling (registration sync, which may close a window, and the dialog's dirty flag) is marshalled to the main thread.
+    /// </summary>
     private static void OnChanged()
+    {
+        try
+        {
+            if (Environment.CurrentManagedThreadId == mainThreadId)
+            {
+                HandleChanged();
+            }
+            else if (capi is { } clientApi)
+            {
+                clientApi.Event.EnqueueMainThreadTask(HandleChanged, "betteruix-ebh-changed");
+            }
+        }
+        catch (Exception ex)
+        {
+            logger?.VerboseDebug("[BetterUIX] EvenBetterHandbook skin: handling Changed failed: {0}", ex.Message);
+        }
+    }
+
+    private static void HandleChanged()
     {
         try
         {

@@ -9,10 +9,11 @@ using ItemStack = Vintagestory.API.Common.ItemStack;
 namespace BetterUIX.Vanilla.EvenBetterHandbook;
 
 /// <summary>
-/// Reflection adapter over EvenBetterHandbook's public API (<c>EvenBetterHandbook.Api.HandbookApi</c>, contract v1 or v2; no compile
+/// Reflection adapter over EvenBetterHandbook's public API (<c>EvenBetterHandbook.Api.HandbookApi</c>, contract v1 or later; no compile
 /// reference), same pattern as <see cref="BetterModsSettingsApi"/>: found with <c>Type.GetType("EvenBetterHandbook.Api.HandbookApi,
-/// EvenBetterHandbook")</c>, else by scanning the loaded assemblies for the full name. <c>Version</c> must be one BetterUIX understands
-/// (<see cref="UixEvenBetterHandbook.IsSupportedVersion"/>: 1 or 2); then every member the skin uses is bound ONCE to a typed delegate
+/// EvenBetterHandbook")</c>, else by scanning the loaded assemblies for the full name. <c>Version</c> must be 1 or later
+/// (<see cref="UixEvenBetterHandbook.IsSupportedVersion"/>, forward compatible: later contracts keep every earlier signature; v3 adds the
+/// optional <see cref="RegisterPresenterWithSearch"/>); then every member the skin uses is bound ONCE to a typed delegate
 /// (<see cref="Delegate.CreateDelegate(Type, MethodInfo)"/>: a missing member or a changed signature fails the bind). Missing type = not
 /// available (no log). A wrong version or a missing required member logs ONE Warning per session and the skin stays off (EvenBetterHandbook's
 /// own window is used). The bookmark members (<c>IsBookmarked</c>, <c>SetBookmarked</c>) are optional: without them
@@ -31,8 +32,11 @@ internal sealed class EvenBetterHandbookApi
     {
     }
 
-    /// <summary><c>HandbookApi.IsActive</c>: EvenBetterHandbook replaces the vanilla handbook this game session.</summary>
-    public Func<bool> IsActive { get; private init; } = null!;
+    /// <summary>
+    /// Optional <c>HandbookApi.IsActive</c>: EvenBetterHandbook replaces the vanilla handbook this game session. Diagnostics only (logged,
+    /// never gates registration), so a build without it keeps the skin; null = unknown.
+    /// </summary>
+    public Func<bool>? IsActive { get; private init; }
 
     /// <summary><c>HandbookApi.IsReady</c>: the world's handbook exists (possibly still building).</summary>
     public Func<bool> IsReady { get; private init; } = null!;
@@ -70,6 +74,15 @@ internal sealed class EvenBetterHandbookApi
     /// <summary><c>HandbookApi.RegisterPresenter(ownerModId, isOpened, open, openPage, selectTab, close)</c>.</summary>
     public Func<string, Func<bool>, Action<string?>, Func<string, bool>, Action<string>, Action, IDisposable> RegisterPresenter { get; private init; } = null!;
 
+    /// <summary>
+    /// Optional (contract 3) <c>HandbookApi.RegisterPresenter(ownerModId, isOpened, open, openPage, selectTab, close, openSearch)</c>: the
+    /// overload whose <c>openSearch(query, tabCode, category, scope)</c> receives <c>OpenSearch</c> and <c>handbooksearch://?q=..&amp;tab=..</c>
+    /// links with their full state (null keeps a value, <c>""</c> resets it). Null before contract 3 or when missing: EvenBetterHandbook then
+    /// falls back to <c>open(query)</c> + <c>selectTab(tabCode)</c> and drops category and scope.
+    /// </summary>
+    public Func<string, Func<bool>, Action<string?>, Func<string, bool>, Action<string>, Action, Action<string?, string?, string?, string?>, IDisposable>?
+        RegisterPresenterWithSearch { get; private init; }
+
     /// <summary>Optional <c>HandbookApi.IsBookmarked(pageCode)</c>; null when this EvenBetterHandbook has no bookmarks.</summary>
     public Func<string, bool>? IsBookmarked { get; private init; }
 
@@ -83,7 +96,7 @@ internal sealed class EvenBetterHandbookApi
     /// </summary>
     public Action? ResetRowTextures { get; private init; }
 
-    /// <summary>The bound contract version (<c>HandbookApi.Version</c>: 1 or 2).</summary>
+    /// <summary>The bound contract version (<c>HandbookApi.Version</c>: 1 or later).</summary>
     public int Version { get; private init; }
 
     /// <summary>
@@ -126,12 +139,14 @@ internal sealed class EvenBetterHandbookApi
     public bool HasBookmarks => IsBookmarked is not null && SetBookmarked is not null;
 
     /// <summary>
-    /// Finds and binds the API: null when EvenBetterHandbook's assembly or API type is not loaded (no log), or when the version or a
-    /// required member does not match (one Warning). Never throws. Call once per game session.
+    /// Finds and binds the API: null when EvenBetterHandbook's assembly or API type is not loaded (no log, <paramref name="found"/> false),
+    /// or when the version or a required member does not match (<paramref name="found"/> true; one Warning naming the reason, e.g. the
+    /// unsupported version number). Never throws. Call once per game session.
     /// </summary>
-    public static EvenBetterHandbookApi? TryBind(ILogger logger)
+    public static EvenBetterHandbookApi? TryBind(ILogger logger, out bool found)
     {
         Type? type = FindType();
+        found = type is not null;
         return type is null ? null : Bind(type, logger);
     }
 
@@ -179,8 +194,7 @@ internal sealed class EvenBetterHandbookApi
             object? value = version is { IsLiteral: true } ? version.GetRawConstantValue() : version?.GetValue(null);
             if (value is not int v || !UixEvenBetterHandbook.IsSupportedVersion(v))
             {
-                Warn(logger, $"its Version is {value ?? "missing"}, BetterUIX understands {UixEvenBetterHandbook.ApiVersion} to "
-                    + UixEvenBetterHandbook.MaxApiVersion);
+                Warn(logger, $"unsupported API version {value ?? "(missing)"}, BetterUIX needs {UixEvenBetterHandbook.ApiVersion} or later");
                 return null;
             }
             bool v2 = UixEvenBetterHandbook.OffersSearchGroups(v);
@@ -188,7 +202,7 @@ internal sealed class EvenBetterHandbookApi
             var api = new EvenBetterHandbookApi
             {
                 Version = v,
-                IsActive = Getter<Func<bool>>(type, "IsActive"),
+                IsActive = OptionalGetter<Func<bool>>(type, "IsActive"),
                 IsReady = Getter<Func<bool>>(type, "IsReady"),
                 Revision = Getter<Func<long>>(type, "Revision"),
                 AddChanged = Create<Action<Action>>(changed.GetAddMethod() ?? throw new MissingMemberException("Changed has no add accessor")),
@@ -213,6 +227,11 @@ internal sealed class EvenBetterHandbookApi
                         "SearchGroups", typeof(string), typeof(string), typeof(string), typeof(string), typeof(int))
                     : null,
                 StatusRevision = v2 ? OptionalGetter<Func<long>>(type, "StatusRevision") : null,
+                RegisterPresenterWithSearch = UixEvenBetterHandbook.OffersOpenSearch(v)
+                    ? Optional<Func<string, Func<bool>, Action<string?>, Func<string, bool>, Action<string>, Action, Action<string?, string?, string?, string?>,
+                        IDisposable>>(type, "RegisterPresenter", typeof(string), typeof(Func<bool>), typeof(Action<string>), typeof(Func<string, bool>),
+                        typeof(Action<string>), typeof(Action), typeof(Action<string, string, string, string>))
+                    : null,
             };
             if (v2 && !(api.HasSearchGroups && api.HasCategories && api.HasSearchScopes))
             {

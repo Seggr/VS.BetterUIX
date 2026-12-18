@@ -116,7 +116,8 @@ internal sealed class EbhHandbookDialog : GuiDialog
     private bool detailComposePending;
 
     // EvenBetterHandbook changes (overview open).
-    private bool dirty;
+    // Volatile: also set by MarkDirty (EvenBetterHandbook's Changed event, marshalled to the main thread by EbhHandbookSkin).
+    private volatile bool dirty;
     private long lastPollMs;
     private long lastFilterMs;
     private long lastStatusMs = -1;
@@ -298,9 +299,10 @@ internal sealed class EbhHandbookDialog : GuiDialog
     }
 
     /// <summary>
-    /// Reads EvenBetterHandbook's build status into <see cref="buildState"/> and <see cref="statusLine"/> (contained: a failure counts as
-    /// settled with no line). True when the phase differs from the previous read. Remembers the contract v2 <c>StatusRevision</c> read
-    /// before the status (a change in between shows on the next poll).
+    /// Reads EvenBetterHandbook's build status into <see cref="buildState"/> and <see cref="statusLine"/> (contained: a failed read keeps
+    /// the previous state, line and phase and reports no change, so one bad poll neither drops Loading / Building nor forces a re-filter).
+    /// True when the phase differs from the previous read. Remembers the contract v2 <c>StatusRevision</c> read before the status (a change
+    /// in between shows on the next poll).
     /// </summary>
     private bool ReadStatus()
     {
@@ -308,22 +310,21 @@ internal sealed class EbhHandbookDialog : GuiDialog
         string? phase;
         try
         {
-            if (api.StatusRevision is { } statusRevision)
-            {
-                seenStatusRevision = statusRevision();
-            }
+            long? statusRev = api.StatusRevision is { } statusRevision ? statusRevision() : null;
             bool ready = api.IsReady();
             (string p, _, _, string line) = api.GetStatus();
             phase = p;
+            if (statusRev is { } rev)
+            {
+                seenStatusRevision = rev;
+            }
             buildState = UixEvenBetterHandbook.BuildState(ready, p);
             statusLine = line ?? "";
         }
         catch (Exception ex)
         {
             LogFailure("the status", ex);
-            phase = null;
-            buildState = UixEbhBuildState.Settled;
-            statusLine = "";
+            return false;
         }
         bool changed = !string.Equals(phase, seenPhase, StringComparison.Ordinal);
         seenPhase = phase;
@@ -659,30 +660,23 @@ internal sealed class EbhHandbookDialog : GuiDialog
 
     /// <summary>
     /// The grouped results in order, a header row before each group when the list shows headers (<see cref="UixEvenBetterHandbook.ShowHeaders"/>);
-    /// null pages are left out.
+    /// null pages are left out and a page listed in several tiers shows once, in its first (<see cref="UixEvenBetterHandbook.DistinctGroupPages"/>).
     /// </summary>
     private void AddGroups(IReadOnlyList<(string Group, string Label, IReadOnlyList<GuiHandbookPage> Pages)> groups,
         Dictionary<GuiHandbookPage, EbhHandbookListItem> next)
     {
-        var pagesPerGroup = new List<GuiHandbookPage>[groups.Count];
-        var sizes = new int[groups.Count];
+        var sources = new IReadOnlyList<GuiHandbookPage?>?[groups.Count];
         var codes = new string?[groups.Count];
         for (int i = 0; i < groups.Count; i++)
         {
-            var pages = new List<GuiHandbookPage>();
-            if (groups[i].Pages is { } source)
-            {
-                foreach (GuiHandbookPage page in source)
-                {
-                    if (page is not null)
-                    {
-                        pages.Add(page);
-                    }
-                }
-            }
-            pagesPerGroup[i] = pages;
-            sizes[i] = pages.Count;
+            sources[i] = groups[i].Pages;
             codes[i] = groups[i].Group;
+        }
+        List<GuiHandbookPage>[] pagesPerGroup = UixEvenBetterHandbook.DistinctGroupPages(sources, page => page.PageCode);
+        var sizes = new int[groups.Count];
+        for (int i = 0; i < groups.Count; i++)
+        {
+            sizes[i] = pagesPerGroup[i].Count;
         }
         foreach (UixEbhListRow row in UixEvenBetterHandbook.ListRows(codes, sizes))
         {
@@ -846,6 +840,52 @@ internal sealed class EbhHandbookDialog : GuiDialog
         }
         SyncOverviewTab();
         SetSearchBox(text);
+    }
+
+    /// <summary>
+    /// EvenBetterHandbook's contract 3 <c>openSearch(query, tabCode, category, scope)</c> (<c>OpenSearch</c>, <c>handbooksearch://?q=..&amp;tab=..</c>
+    /// links with state): per value null keeps the window's, <c>""</c> resets it (Everything, no item category, scope "all"), a code the
+    /// window does not offer is ignored (<see cref="UixEvenBetterHandbook.OpenSearchValue"/>). Remembered like the user's choices and pushed
+    /// as a history step, like <see cref="Search"/>.
+    /// </summary>
+    public void OpenSearch(string? query, string? tabCode, string? itemCategoryCode, string? scopeCode)
+    {
+        // The overview first: the tabs, categories and scopes it offers are read while composing it.
+        if (overview is null && !TryComposeOverview())
+        {
+            return;
+        }
+        string text = query ?? searchText ?? "";
+        category = UixEvenBetterHandbook.OpenSearchValue(tabCode, category, TabCodes(), null);
+        itemCategory = UixEvenBetterHandbook.OpenSearchValue(itemCategoryCode, itemCategory, EntryCodes(itemCategories), null);
+        string nextScope = UixEvenBetterHandbook.OpenSearchValue(scopeCode, scope, EntryCodes(scopes), UixEvenBetterHandbook.ScopeAll)
+            ?? UixEvenBetterHandbook.ScopeAll;
+        bool scopeChanged = !string.Equals(nextScope, scope, StringComparison.Ordinal);
+        scope = nextScope;
+        capi.Settings.String[CategorySettingKey] = category ?? "";
+        capi.Settings.String[ItemCategorySettingKey] = itemCategory ?? "";
+        capi.Settings.String[ScopeSettingKey] = scope;
+        if (history.PushSearch(text))
+        {
+            capi.Gui.PlaySound("menubutton_press");
+        }
+        // The scope menu's radio items are built when composing: recompose for a new scope (the search text goes in from the field).
+        searchText = text;
+        if (scopeChanged && !TryComposeOverview())
+        {
+            return; // the next frame closes the window
+        }
+        SyncOverviewTab();
+        SyncItemCategory();
+        SetSearchBox(text);
+    }
+
+    private static IEnumerable<string?> EntryCodes(IReadOnlyList<(string Code, string Label)> entries)
+    {
+        foreach ((string code, _) in entries)
+        {
+            yield return code;
+        }
     }
 
     /// <summary>
@@ -1115,7 +1155,10 @@ internal sealed class EbhHandbookDialog : GuiDialog
             }
             if (changed)
             {
-                ReadStatus();
+                if (ReadStatus())
+                {
+                    dirty = true; // a phase change: the overview re-filters as soon as it shows again, not after the next poll
+                }
                 ShowStatus();
             }
         }

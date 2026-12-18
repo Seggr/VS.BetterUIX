@@ -386,7 +386,7 @@ internal sealed class UixThemedDialogTitleBar : GuiElementDialogTitleBar
                 titleMax = Math.Max(0f, menu.X - UixTitleBarMovableLayout.TitleGap * scale - titleLeft);
             }
             CairoFont titleFont = UixTitleBar.TitleFont(theme);
-            string shown = UixTitleBarMovableLayout.Ellipsize(text ?? "", titleMax, s => titleFont.GetTextExtents(s).XAdvance);
+            string shown = UixTitleBarMovableLayout.Ellipsize(text ?? "", titleMax, s => UixTextTexture.Measure(s, titleFont).Width);
             titleText.Generate(shown, titleFont);
             titleTooltip.Update(text, shown, titleLeft, titleText.Width, (float)Bounds.OuterHeight);
             status.Layout(titleLeft, titleText.Width, titleMax, (float)Bounds.OuterHeight, scale);

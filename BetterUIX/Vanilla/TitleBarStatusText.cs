@@ -62,11 +62,13 @@ internal sealed class TitleBarStatusText : IDisposable
         if (dirty || !ReferenceEquals(theme, generatedFor))
         {
             CairoFont font = TitleBarMovableSwitch.LabelFont(theme);
-            texture.Generate(UixTitleBarMovableLayout.Ellipsize(text, slot.Width, s => font.GetTextExtents(s).XAdvance), font);
+            // Fit with the same width the bake uses (UixTextTexture.Measure -> texture width incl. slack), not the glyph advance.
+            texture.Generate(UixTitleBarMovableLayout.Ellipsize(text, slot.Width, s => UixTextTexture.Measure(s, font).Width), font);
             generatedFor = theme;
             dirty = false;
         }
-        if (texture.IsEmpty)
+        // Never draw past the slot's right edge (into the Movable label): StatusX only clamps the left edge.
+        if (texture.IsEmpty || texture.Width > slot.Width)
         {
             return;
         }
