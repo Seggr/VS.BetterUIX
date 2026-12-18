@@ -87,6 +87,12 @@ public static class UixHandbookLayout
     /// <summary>Width of the item category filter (dropdown).</summary>
     public const float CategoryWidth = 180f;
 
+    /// <summary>
+    /// Gap between the search field and the search options button at the end of the search slot (<see cref="SplitSearch"/>; the
+    /// EvenBetterHandbook skin's scope menu): the button-row gap role.
+    /// </summary>
+    public const float SearchOptionsGap = UixGapRoles.ButtonRow;
+
     /// <summary>Gap between the search row and the list well.</summary>
     public const float SearchGap = 8f;
 
@@ -182,6 +188,20 @@ public static class UixHandbookLayout
     /// </summary>
     public static UixHandbookGeometry WithDetailHeader(UixHandbookGeometry g)
         => g with { PageWell = g.ListWell, Page = g.List, PageScrollbar = g.ListScrollbar };
+
+    /// <summary>
+    /// The search slot <paramref name="search"/> (<see cref="UixHandbookGeometry.Search"/>) split for a search options button: a square
+    /// button as high as the slot at its right end (never wider than the slot), <see cref="SearchOptionsGap"/> left of it (less when the
+    /// slot has no room), and the search field in the rest (width never negative). Nothing else moves.
+    /// </summary>
+    public static (UixRect Field, UixRect Options) SplitSearch(UixRect search)
+    {
+        float w = Size(search.Width);
+        float size = Math.Min(Size(search.Height), w);
+        float gap = Math.Min(SearchOptionsGap, w - size);
+        float fieldW = Math.Max(0f, w - size - gap);
+        return (search with { Width = fieldW }, new UixRect(search.X + w - size, search.Y, size, size));
+    }
 
     /// <summary>
     /// The nav tab height: the theme's (<paramref name="themeTabHeight"/>) unless <paramref name="count"/> tabs with

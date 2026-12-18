@@ -4547,6 +4547,27 @@ body[data-motion="off"] .uix-tooltip {
   color: var(--uix-color-text-muted);
 }
 
+/* flatlist.group (UixFlatListGroupStyles / UixFlatListGroupLayout, FLAT_LIST_GROUP): a non-clickable group header row (EvenBetterHandbook
+   result tiers). One ordinary row band; the view places it from FLAT_LIST_GROUP (top, height cellHeight - dividerBottomInset, left /
+   right dividerInsetX, padding labelGap below and labelInsetX - dividerInsetX left): the divider is the bottom border (1 px, border
+   colour), the label (muted, heading weight, text-sm) sits just above it; the space above the label is the gap between the groups.
+   Never interactive: no hover state. */
+.uix-flatlist__group {
+  position: absolute;
+  display: flex;
+  align-items: flex-end;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--uix-color-border);
+  font-family: var(--uix-font-body);
+  font-weight: var(--uix-weight-heading);
+  font-size: var(--uix-text-sm);
+  line-height: 1;
+  color: var(--uix-color-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: default;
+}
+
 .uix-iface-handbook-nav { display: block; }
 .uix-iface-handbook-nav .uix-tabs__list { padding-right: var(--uix-space-2); }
 .uix-iface-creative-nav { display: block; }

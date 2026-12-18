@@ -54,6 +54,12 @@ internal sealed class HandbookItemFilter
 /// <summary>The item category dropdown of the overview: its options ("All categories" first), selection and handler.</summary>
 internal sealed record HandbookCategoryContent(IReadOnlyList<UixSelectOption> Options, int SelectedIndex, Action<int> OnChanged, bool Enabled);
 
+/// <summary>
+/// The search options button at the end of the overview's search slot (<see cref="UixHandbookLayout.SplitSearch"/>; the EvenBetterHandbook
+/// skin's search scope menu): its menu items, the activation handler and the button's tooltip.
+/// </summary>
+internal sealed record HandbookSearchOptionsContent(IReadOnlyList<UixMenuItem> Items, Action<UixMenuActivation> OnActivated, string Tooltip);
+
 /// <summary>The callbacks and values the handbook frame needs (the dialog's private handlers, or the showcase's reporters).</summary>
 internal sealed record HandbookFrameContent(
     IReadOnlyList<UixTabItem> Tabs,
@@ -100,6 +106,8 @@ internal static class UixHandbookDialog
     public const string OverviewKey = "betteruix-overview";
     public const string CloseKey = "betteruix-close";
     public const string CategoryKey = "betteruix-itemcategory";
+    public const string SearchOptionsKey = "betteruix-searchoptions";
+    public const string SearchOptionsTooltipKey = "betteruix-searchoptions-tip";
 
     private static readonly Type H = typeof(GuiDialogHandbook);
 
@@ -537,16 +545,33 @@ internal static class UixHandbookDialog
     /// before the list so its open popup (over the list) gets presses first. While <paramref name="isLoading"/> says the pages
     /// are still loading, the result count reads "Loading…" instead of "0 results" (the overview is recomposed when they finish).
     /// <paramref name="emptyCountText"/>, when given and returning text, replaces the count text of an empty list (it wins over
-    /// <paramref name="isLoading"/>; null = the usual text).
+    /// <paramref name="isLoading"/>; null = the usual text). <paramref name="countText"/>, when given and returning text for the number of
+    /// result rows (passive rows such as group headers are not counted), replaces the count text of any list (it wins over both).
+    /// With <paramref name="searchOptions"/> the search field shrinks and a square icon button (<c>button.outline</c>, a
+    /// <see cref="UixMenuButton"/> opening the given menu, <c>popover</c> / <c>menu.item</c>) sits at the end of the search slot
+    /// (<see cref="UixHandbookLayout.SplitSearch"/>), with its tooltip; like the dropdown it is added before the list.
     /// </summary>
     internal static UixSearchInput AddOverviewContent(GuiComposer composer, ICoreClientAPI capi, UixHandbookGeometry g, HandbookOrigin o,
         string searchText, Action<string> onSearch, List<IFlatListItem> pages, Action<int> onClickPage, Action<float> onScroll,
         ActionConsumable onClose, UixTheme theme, ActionConsumable? onBack = null, HandbookCategoryContent? category = null,
-        Func<bool>? isLoading = null, Func<string?>? emptyCountText = null)
+        Func<bool>? isLoading = null, Func<string?>? emptyCountText = null, HandbookSearchOptionsContent? searchOptions = null,
+        System.Func<int, string?>? countText = null)
     {
-        var search = new UixSearchInput(capi, o.Bounds(g.Search), searchText, Lang.Get("Search..."), onSearch);
+        UixRect searchRect = g.Search;
+        UixRect optionsRect = default;
+        if (searchOptions is not null)
+        {
+            (searchRect, optionsRect) = UixHandbookLayout.SplitSearch(g.Search);
+        }
+        var search = new UixSearchInput(capi, o.Bounds(searchRect), searchText, Lang.Get("Search..."), onSearch);
         composer.AddInteractiveElement(search.Editor, o.Key(SearchKey));
         composer.AddInteractiveElement(search, o.Key(SearchChromeKey));
+        if (searchOptions is not null)
+        {
+            composer.AddUixMenuButton("", UixIcon.Sliders, searchOptions.Items, searchOptions.OnActivated, o.Bounds(optionsRect),
+                UixButtonVariant.Outline, UixButtonSize.Md, UixPopupPlacement.BottomEnd, key: o.Key(SearchOptionsKey));
+            composer.AddUixTooltip(o.Key(SearchOptionsKey), searchOptions.Tooltip, key: o.Key(SearchOptionsTooltipKey));
+        }
         if (category is not null)
         {
             composer.AddUixSelect(o.Bounds(g.CategoryFilter), category.Options, category.SelectedIndex, category.OnChanged,
@@ -562,7 +587,8 @@ internal static class UixHandbookDialog
         ElementBounds listBounds = o.Bounds(g.List);
         var list = new UixFlatList(capi, listBounds, onClickPage, pages)
         {
-            VisibleCountChanged = n => count.Text = n == 0 && emptyCountText?.Invoke() is { } empty ? empty
+            VisibleCountChanged = n => count.Text = countText?.Invoke(n) is { } custom ? custom
+                : n == 0 && emptyCountText?.Invoke() is { } empty ? empty
                 : n == 0 && isLoading?.Invoke() == true ? LoadingText() : ResultCountText(n),
         };
         if (o.Clip)

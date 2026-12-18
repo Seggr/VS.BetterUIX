@@ -22,12 +22,19 @@ namespace BetterUIX.Vanilla.EvenBetterHandbook;
 /// <list type="bullet">
 /// <item>Tabs: <c>GetTabs</c> (Tutorials, Everything, the custom page categories, Blocks and Items, and the bookmarks tab when offered);
 /// the selection is remembered in its own client setting (<see cref="CategorySettingKey"/>).</item>
-/// <item>List: <c>Search(text, tab, all)</c> (vanilla's matching and order); EvenBetterHandbook's pages draw their own rows
-/// (<see cref="EbhHandbookListItem"/>). The list and the status line (<c>GetStatus().Line</c>, where the converted handbook has its
-/// item category dropdown) refresh while the window is open when EvenBetterHandbook reports a change (<c>Changed</c> / <c>Revision</c>):
+/// <item>List: with contract v2 <c>SearchGroups(text, tab, item category, scope, all)</c> in tiers (Tutorials, Title, Components, Text;
+/// without a query Tutorials, then the pages), a non-clickable group header row (<see cref="UixFlatListGroupHeader"/>, class
+/// <c>flatlist.group</c>) before each group when two or more groups have pages; with v1 the flat <c>Search(text, tab, all)</c> (vanilla's
+/// matching and order). EvenBetterHandbook's pages draw their own rows (<see cref="EbhHandbookListItem"/>). With v2 the overview also has
+/// the converted handbook's item category dropdown (<c>GetCategories</c>, remembered in <see cref="ItemCategorySettingKey"/>; enabled on
+/// Everything and Blocks and Items like there) and a search options button at the end of the search slot (scope menu from
+/// <c>GetSearchScopes</c>, single choice, remembered in <see cref="ScopeSettingKey"/>). The list and the build status
+/// (<c>GetStatus().Line</c>: a status line where the converted handbook has its item category dropdown, or, when that dropdown is shown,
+/// the result count slot while the build runs) refresh while the window is open when EvenBetterHandbook reports a change (<c>Changed</c> / <c>Revision</c>):
 /// the status line at most every <see cref="PollIntervalMs"/>, the list (scroll kept) by <see cref="UixEvenBetterHandbook.ShouldRefilter"/>
 /// (immediately once the build settled or when its phase changes, else at most every
-/// <see cref="UixEvenBetterHandbook.BuildingRefilterIntervalMs"/>); changed tabs recompose the overview. Pages are listed as soon as the
+/// <see cref="UixEvenBetterHandbook.BuildingRefilterIntervalMs"/>; the top page keeps its place by its code,
+/// <see cref="UixEvenBetterHandbook.AnchorScroll"/>); changed tabs, item categories or scopes recompose the overview. Pages are listed as soon as the
 /// build has any (<see cref="UixEbhBuildState.Building"/>); an empty list then shows the status line instead of "0 results".</item>
 /// <item>Detail pages: <c>TryGetPage(code).ComposePage(composer, bounds, GetAllStacks(), OpenDetailPageFor)</c>. With EvenBetterHandbook's
 /// bookmarks, a header row above the page holds the bookmark toggle (button classes <c>button.outline</c> / <c>button.primary</c>).</item>
@@ -51,6 +58,12 @@ internal sealed class EbhHandbookDialog : GuiDialog
     /// <summary>The remembered category tab (client setting; vanilla's own handbook keeps <c>currentSurvivalHandbookCategoryCode</c>).</summary>
     public const string CategorySettingKey = "betteruixEbhCategoryCode";
 
+    /// <summary>The remembered item category of the dropdown (client setting; creative tab code, empty = all categories).</summary>
+    public const string ItemCategorySettingKey = "betteruixEbhItemCategory";
+
+    /// <summary>The remembered search scope (client setting; EvenBetterHandbook's scope code, empty = everything).</summary>
+    public const string ScopeSettingKey = "betteruixEbhSearchScope";
+
     /// <summary>
     /// How often the open overview compares EvenBetterHandbook's revision (ms; <c>Changed</c> is the main trigger), and how often it reads
     /// the build status while the build runs and a change is pending.
@@ -61,7 +74,12 @@ internal sealed class EbhHandbookDialog : GuiDialog
     private readonly ILogger logger;
     private readonly UixHandbookBrowseHistory history = new();
     private readonly List<IFlatListItem> shown = new();
-    private readonly List<string> shownKeys = new();
+
+    /// <summary>The page code of every row in <see cref="shown"/>; null for a group header row (not clickable).</summary>
+    private readonly List<string?> shownKeys = new();
+
+    /// <summary>Group header rows by group code, reused across re-filters (their label texture is baked once).</summary>
+    private readonly Dictionary<string, UixFlatListGroupHeader> groupHeaders = new(StringComparer.Ordinal);
     private readonly Action<Exception> logElementFailure;
     private Dictionary<GuiHandbookPage, EbhHandbookListItem> rows = new(ReferenceEqualityComparer.Instance);
     private GuiComposer? overview;
@@ -70,6 +88,16 @@ internal sealed class EbhHandbookDialog : GuiDialog
     private IReadOnlyList<(string? Code, string Label, float GapBefore)> tabs = Array.Empty<(string?, string, float)>();
     private string searchText = "";
     private string? category;
+
+    // Contract v2: item category dropdown and search scope menu.
+    private IReadOnlyList<(string Code, string Label)> itemCategories = Array.Empty<(string, string)>();
+    private IReadOnlyList<UixHandbookCategory> itemCategoryOptions = Array.Empty<UixHandbookCategory>();
+    private string? itemCategory;
+    private IReadOnlyList<(string Code, string Label)> scopes = Array.Empty<(string, string)>();
+    private string scope = UixEvenBetterHandbook.ScopeAll;
+
+    /// <summary>The overview shows the item category dropdown: the build status goes to the result count slot.</summary>
+    private bool statusInCount;
     private UixRuntime? themeRuntime;
     private bool themeRecomposeQueued;
     private bool failureLogged;
@@ -98,6 +126,10 @@ internal sealed class EbhHandbookDialog : GuiDialog
         logElementFailure = ex => LogFailure("an element", ex);
         string? saved = capi.Settings.String[CategorySettingKey];
         category = string.IsNullOrEmpty(saved) ? null : saved;
+        string? savedItemCategory = capi.Settings.String[ItemCategorySettingKey];
+        itemCategory = string.IsNullOrEmpty(savedItemCategory) ? null : savedItemCategory;
+        string? savedScope = capi.Settings.String[ScopeSettingKey];
+        scope = string.IsNullOrEmpty(savedScope) ? UixEvenBetterHandbook.ScopeAll : savedScope;
         themeRuntime = UixRuntime.Current;
         if (themeRuntime is not null)
         {
@@ -154,6 +186,7 @@ internal sealed class EbhHandbookDialog : GuiDialog
             shown.Clear();
             shownKeys.Clear();
             rows.Clear();
+            DisposeGroupHeaders();
             if (ShowsPause && !capi.Settings.Bool["noHandbookPause"] && !UixSafeApi.OpenedGuis(capi).Any(d => d is GuiDialogCreateCharacter))
             {
                 capi.PauseGame(false);
@@ -235,19 +268,26 @@ internal sealed class EbhHandbookDialog : GuiDialog
             () => TryClose(), logElementFailure);
         UixHandbookDialog.AddFrame(composer, g, HandbookOrigin.Dialog, Frame(guiTabs, selected, onDetail: false), theme);
         ReadStatus();
+        HandbookCategoryContent? categoryContent = ItemCategoryContent();
+        HandbookSearchOptionsContent? searchOptions = SearchOptionsContent();
+        statusInCount = categoryContent is not null;
         UixSearchInput search = UixHandbookDialog.AddOverviewContent(composer, capi, g, HandbookOrigin.Dialog, searchText, OnSearchChanged,
-            shown, OnListClick, OnOverviewScroll, OnCloseButton, theme, OnBack, category: null, emptyCountText: EmptyCountText);
+            shown, OnListClick, OnOverviewScroll, OnCloseButton, theme, OnBack, categoryContent, emptyCountText: EmptyCountText,
+            searchOptions: searchOptions, countText: CountText);
 
-        // EvenBetterHandbook's status line, where the converted handbook has its item category dropdown (single line, ellipsized).
-        float line = (float)Math.Ceiling(UixLabel.LineHeight(UixTextSize.Sm, null, theme));
-        UixRect statusRect = g.CategoryFilter with
+        if (categoryContent is null)
         {
-            Y = g.CategoryFilter.Y + MathF.Floor((g.CategoryFilter.Height - line) * 0.5f),
-            Height = line,
-        };
-        statusText = StatusText();
-        composer.AddInteractiveElement(new UixLabel(capi, statusText, HandbookOrigin.Dialog.Bounds(statusRect), UixTextSize.Sm, null,
-            UixLabelTone.Muted, wrap: false), StatusKey);
+            // EvenBetterHandbook's status line, where the converted handbook has its item category dropdown (single line, ellipsized).
+            float line = (float)Math.Ceiling(UixLabel.LineHeight(UixTextSize.Sm, null, theme));
+            UixRect statusRect = g.CategoryFilter with
+            {
+                Y = g.CategoryFilter.Y + MathF.Floor((g.CategoryFilter.Height - line) * 0.5f),
+                Height = line,
+            };
+            statusText = StatusText();
+            composer.AddInteractiveElement(new UixLabel(capi, statusText, HandbookOrigin.Dialog.Bounds(statusRect), UixTextSize.Sm, null,
+                UixLabelTone.Muted, wrap: false), StatusKey);
+        }
 
         composer.Compose();
         overview = composer;
@@ -288,6 +328,131 @@ internal sealed class EbhHandbookDialog : GuiDialog
 
     /// <summary>The result count of an empty list while the build runs (the status line, or "Loading…"); null once it settled ("0 results").</summary>
     private string? EmptyCountText() => UixEvenBetterHandbook.EmptyCountText(buildState, statusLine, UixHandbookDialog.LoadingText());
+
+    /// <summary>
+    /// The result count text for <paramref name="count"/> result rows (<see cref="UixEvenBetterHandbook.CountText"/>): the build status while
+    /// it runs when the count slot doubles as the status line (<see cref="statusInCount"/>); null = the usual text.
+    /// </summary>
+    private string? CountText(int count)
+        => UixEvenBetterHandbook.CountText(buildState, statusLine, count, UixHandbookDialog.LoadingText(), statusInCount);
+
+    /// <summary>
+    /// The item category dropdown (contract v2 with <c>GetCategories</c>; null otherwise): "All categories" and EvenBetterHandbook's
+    /// categories (already sorted by label); the remembered selection is kept while the build runs and dropped (not saved) once it settled
+    /// without that category. Enabled where the filter applies (<see cref="UixEvenBetterHandbook.ItemCategoryFor"/>).
+    /// </summary>
+    private HandbookCategoryContent? ItemCategoryContent()
+    {
+        if (!api.HasCategories)
+        {
+            itemCategories = Array.Empty<(string, string)>();
+            itemCategoryOptions = Array.Empty<UixHandbookCategory>();
+            return null;
+        }
+        itemCategories = api.GetCategories!() ?? Array.Empty<(string, string)>();
+        var options = new List<UixHandbookCategory>(itemCategories.Count);
+        foreach ((string code, string label) in itemCategories)
+        {
+            if (!string.IsNullOrEmpty(code))
+            {
+                options.Add(new UixHandbookCategory(code, string.IsNullOrEmpty(label) ? code : label));
+            }
+        }
+        itemCategoryOptions = options;
+        itemCategory = UixHandbookCategoryFilter.Resolve(options, itemCategory, buildState == UixEbhBuildState.Settled);
+        var items = new List<UixSelectOption>(options.Count + 1) { new(UixHandbookDialog.AllCategoriesText()) };
+        foreach (UixHandbookCategory option in options)
+        {
+            items.Add(new UixSelectOption(option.Name));
+        }
+        return new HandbookCategoryContent(items, UixHandbookCategoryFilter.IndexOf(options, itemCategory), OnItemCategory, ItemCategoryEnabled());
+    }
+
+    private bool ItemCategoryEnabled() => itemCategoryOptions.Count != 0 && UixHandbookCategoryFilter.AppliesTo(category);
+
+    private void OnItemCategory(int index)
+    {
+        try
+        {
+            string? code = UixHandbookCategoryFilter.CodeAt(itemCategoryOptions, index);
+            if (string.Equals(code, itemCategory, StringComparison.Ordinal))
+            {
+                return;
+            }
+            itemCategory = code;
+            capi.Settings.String[ItemCategorySettingKey] = code ?? "";
+            Filter(resetScroll: true); // the list only; the dropdown's composer is not recomposed
+        }
+        catch (Exception ex)
+        {
+            LogFailure("the item category", ex);
+        }
+    }
+
+    /// <summary>Enables the item category dropdown on the tabs it applies to (after a tab change).</summary>
+    private void SyncItemCategoryEnabled()
+    {
+        if (overview?.GetElement(UixHandbookDialog.CategoryKey) is UixSelect select)
+        {
+            select.Enabled = ItemCategoryEnabled();
+        }
+    }
+
+    /// <summary>
+    /// The search options button's scope menu (contract v2 with <c>GetSearchScopes</c>; null otherwise): one radio item per scope, the
+    /// current one checked (<see cref="UixEvenBetterHandbook.ResolveScope"/>).
+    /// </summary>
+    private HandbookSearchOptionsContent? SearchOptionsContent()
+    {
+        if (!api.HasSearchScopes)
+        {
+            scopes = Array.Empty<(string, string)>();
+            return null;
+        }
+        scopes = api.GetSearchScopes!() ?? Array.Empty<(string, string)>();
+        if (scopes.Count == 0)
+        {
+            return null;
+        }
+        var codes = new string?[scopes.Count];
+        for (int i = 0; i < scopes.Count; i++)
+        {
+            codes[i] = scopes[i].Code;
+        }
+        scope = UixEvenBetterHandbook.ResolveScope(codes, scope);
+        var items = new List<UixMenuItem>(scopes.Count);
+        foreach ((string code, string label) in scopes)
+        {
+            items.Add(UixMenuItem.Radio(string.IsNullOrEmpty(label) ? code ?? "" : label, UixEvenBetterHandbook.ScopeMenuGroup,
+                string.Equals(code, scope, StringComparison.Ordinal)));
+        }
+        return new HandbookSearchOptionsContent(items, OnScope, SearchOptionsText());
+    }
+
+    private static string SearchOptionsText() => UixSettingsPages.L("ebh-searchoptions", "Search options");
+
+    private void OnScope(UixMenuActivation activation)
+    {
+        try
+        {
+            if (activation.Index < 0 || activation.Index >= scopes.Count || string.IsNullOrEmpty(scopes[activation.Index].Code))
+            {
+                return;
+            }
+            string code = scopes[activation.Index].Code;
+            if (string.Equals(code, scope, StringComparison.Ordinal))
+            {
+                return;
+            }
+            scope = code;
+            capi.Settings.String[ScopeSettingKey] = code;
+            Filter(resetScroll: true); // the list only; the menu's composer is not recomposed
+        }
+        catch (Exception ex)
+        {
+            LogFailure("the search scope", ex);
+        }
+    }
 
     /// <summary>
     /// <see cref="ComposeOverview"/> contained: false (logged) when it failed; <see cref="overview"/> is then null and the next frame
@@ -409,30 +574,33 @@ internal sealed class EbhHandbookDialog : GuiDialog
 
     /// <summary>
     /// Vanilla <c>FilterItems</c> through EvenBetterHandbook's search: the current tab's category and the search text (empty: vanilla's
-    /// page order), duplicates left out, all matches. Rows are reused per page object across refreshes.
+    /// page order), duplicates left out, all matches; with contract v2 grouped (<c>SearchGroups</c>, plus the item category and the
+    /// scope) with a header row before each group (<see cref="UixEvenBetterHandbook.ListRows"/>). Rows are reused per page object and
+    /// headers per group code across refreshes. Without <paramref name="resetScroll"/> the top page stays where it was
+    /// (<see cref="UixEvenBetterHandbook.AnchorScroll"/>).
     /// </summary>
     private void Filter(bool resetScroll)
     {
+        string?[] oldKeys = resetScroll ? Array.Empty<string?>() : shownKeys.ToArray();
         shown.Clear();
         shownKeys.Clear();
         var next = new Dictionary<GuiHandbookPage, EbhHandbookListItem>(ReferenceEqualityComparer.Instance);
         try
         {
             seenRevision = api.Revision();
-            (IReadOnlyList<GuiHandbookPage> pages, _) = api.Search(searchText ?? "", category, 0);
-            foreach (GuiHandbookPage page in pages)
+            if (api.SearchGroups is { } searchGroups)
             {
-                if (page is null)
+                (IReadOnlyList<(string Group, string Label, IReadOnlyList<GuiHandbookPage> Pages)> groups, _) = searchGroups(searchText ?? "",
+                    category, UixEvenBetterHandbook.ItemCategoryFor(category, itemCategory), scopes.Count != 0 ? scope : null, 0);
+                AddGroups(groups ?? Array.Empty<(string, string, IReadOnlyList<GuiHandbookPage>)>(), next);
+            }
+            else
+            {
+                (IReadOnlyList<GuiHandbookPage> pages, _) = api.Search(searchText ?? "", category, 0);
+                foreach (GuiHandbookPage page in pages ?? Array.Empty<GuiHandbookPage>())
                 {
-                    continue;
+                    AddPage(page, next);
                 }
-                if (!rows.TryGetValue(page, out EbhHandbookListItem? row))
-                {
-                    row = new EbhHandbookListItem(page, logger);
-                }
-                next[page] = row;
-                shown.Add(row);
-                shownKeys.Add(page.PageCode);
             }
         }
         catch (Exception ex)
@@ -445,14 +613,80 @@ internal sealed class EbhHandbookDialog : GuiDialog
         {
             return;
         }
-        list.CalcTotalHeight();
         GuiElementScrollbar scrollbar = overview.GetScrollbar(UixHandbookDialog.ScrollbarKey);
-        scrollbar.SetHeights(UixHandbookLayout.DefaultListHeight, (float)list.insideBounds.fixedHeight);
-        if (resetScroll)
-        {
-            scrollbar.CurrentYPosition = 0f;
-        }
+        float oldScroll = resetScroll ? 0f : scrollbar.CurrentYPosition;
+        list.CalcTotalHeight();
+        float total = (float)list.insideBounds.fixedHeight;
+        scrollbar.SetHeights(UixHandbookLayout.DefaultListHeight, total);
+        scrollbar.CurrentYPosition = resetScroll ? 0f : UixEvenBetterHandbook.AnchorScroll(oldKeys, oldScroll, shownKeys,
+            list.unscaledCellHeight + list.unscaledCellSpacing, total - UixHandbookLayout.DefaultListHeight);
         OnOverviewScroll(scrollbar.CurrentYPosition);
+    }
+
+    /// <summary>The grouped results in order, a header row before each group when two or more have pages; null pages are left out.</summary>
+    private void AddGroups(IReadOnlyList<(string Group, string Label, IReadOnlyList<GuiHandbookPage> Pages)> groups,
+        Dictionary<GuiHandbookPage, EbhHandbookListItem> next)
+    {
+        var pagesPerGroup = new List<GuiHandbookPage>[groups.Count];
+        var sizes = new int[groups.Count];
+        for (int i = 0; i < groups.Count; i++)
+        {
+            var pages = new List<GuiHandbookPage>();
+            if (groups[i].Pages is { } source)
+            {
+                foreach (GuiHandbookPage page in source)
+                {
+                    if (page is not null)
+                    {
+                        pages.Add(page);
+                    }
+                }
+            }
+            pagesPerGroup[i] = pages;
+            sizes[i] = pages.Count;
+        }
+        foreach (UixEbhListRow row in UixEvenBetterHandbook.ListRows(sizes))
+        {
+            if (!row.IsHeader)
+            {
+                AddPage(pagesPerGroup[row.Group][row.Page], next);
+                continue;
+            }
+            (string code, string label, _) = groups[row.Group];
+            string key = code ?? "";
+            if (!groupHeaders.TryGetValue(key, out UixFlatListGroupHeader? header))
+            {
+                header = new UixFlatListGroupHeader(capi, label ?? "");
+                groupHeaders[key] = header;
+            }
+            header.Text = label ?? "";
+            shown.Add(header);
+            shownKeys.Add(null);
+        }
+    }
+
+    private void AddPage(GuiHandbookPage? page, Dictionary<GuiHandbookPage, EbhHandbookListItem> next)
+    {
+        if (page is null)
+        {
+            return;
+        }
+        if (!next.TryGetValue(page, out EbhHandbookListItem? row) && !rows.TryGetValue(page, out row))
+        {
+            row = new EbhHandbookListItem(page, logger);
+        }
+        next[page] = row;
+        shown.Add(row);
+        shownKeys.Add(page.PageCode);
+    }
+
+    private void DisposeGroupHeaders()
+    {
+        foreach (UixFlatListGroupHeader header in groupHeaders.Values)
+        {
+            header.Dispose();
+        }
+        groupHeaders.Clear();
     }
 
     private void OnSearchChanged(string text)
@@ -467,11 +701,12 @@ internal sealed class EbhHandbookDialog : GuiDialog
 
     private void OnListClick(int index)
     {
-        if (index < 0 || index >= shownKeys.Count)
+        // Header rows have no page code (and UixFlatList does not report presses on them).
+        if (index < 0 || index >= shownKeys.Count || shownKeys[index] is not { } code)
         {
             return;
         }
-        history.PushListClick(shownKeys[index]);
+        history.PushListClick(code);
         RequestDetailCompose();
     }
 
@@ -611,6 +846,7 @@ internal sealed class EbhHandbookDialog : GuiDialog
     {
         category = code;
         capi.Settings.String[CategorySettingKey] = code ?? "";
+        SyncItemCategoryEnabled();
         Filter(resetScroll: true);
     }
 
@@ -769,7 +1005,7 @@ internal sealed class EbhHandbookDialog : GuiDialog
                 return; // still dirty: the status is read again after PollIntervalMs
             }
             dirty = false;
-            if (!UixEvenBetterHandbook.SameTabs(tabs, api.GetTabs()))
+            if (OverviewChanged())
             {
                 if (!TryComposeOverview())
                 {
@@ -783,6 +1019,23 @@ internal sealed class EbhHandbookDialog : GuiDialog
         {
             LogFailure("the refresh", ex);
         }
+    }
+
+    /// <summary>
+    /// Whether the overview must be recomposed for EvenBetterHandbook's changes: other tabs, other item categories (they appear while it
+    /// builds its pages) or other search scopes (a language change).
+    /// </summary>
+    private bool OverviewChanged()
+    {
+        if (!UixEvenBetterHandbook.SameTabs(tabs, api.GetTabs()))
+        {
+            return true;
+        }
+        if (api.HasCategories && !UixEvenBetterHandbook.SameEntries(itemCategories, api.GetCategories!()))
+        {
+            return true;
+        }
+        return api.HasSearchScopes && !UixEvenBetterHandbook.SameEntries(scopes, api.GetSearchScopes!());
     }
 
     /// <summary>The status line text from the last <see cref="ReadStatus"/>: EvenBetterHandbook's line, else "Loading…" while nothing is listable.</summary>
@@ -805,22 +1058,35 @@ internal sealed class EbhHandbookDialog : GuiDialog
             statusText = text;
             label.Text = text;
         }
-        if (!HasVisibleRows() && composer.GetElement(UixHandbookDialog.ResultCountKey) is UixLabel count)
+        if (composer.GetElement(UixHandbookDialog.ResultCountKey) is not UixLabel count)
         {
-            count.Text = EmptyCountText() ?? UixHandbookDialog.ResultCountText(0);
+            return;
+        }
+        // The flat list reports count changes only: set the text here when it depends on the status (an empty list, or the count slot
+        // doubling as the status line), so it follows phase changes and returns to "n results" once the build settled.
+        int n = VisibleResultRows();
+        if (n == 0 || statusInCount)
+        {
+            string countText = CountText(n) ?? UixHandbookDialog.ResultCountText(n);
+            if (!string.Equals(count.Text, countText, StringComparison.Ordinal))
+            {
+                count.Text = countText;
+            }
         }
     }
 
-    private bool HasVisibleRows()
+    /// <summary>The number of visible result rows (group headers do not count), as the flat list counts them.</summary>
+    private int VisibleResultRows()
     {
+        int n = 0;
         foreach (IFlatListItem row in shown)
         {
-            if (row.Visible)
+            if (row.Visible && row is not IUixFlatListPassiveRow)
             {
-                return true;
+                n++;
             }
         }
-        return false;
+        return n;
     }
 
     // ---------- theme ----------
@@ -925,6 +1191,7 @@ internal sealed class EbhHandbookDialog : GuiDialog
         shown.Clear();
         shownKeys.Clear();
         rows.Clear();
+        DisposeGroupHeaders();
         base.Dispose();
     }
 }

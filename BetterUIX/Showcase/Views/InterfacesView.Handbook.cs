@@ -45,10 +45,61 @@ public sealed partial class InterfacesView
         y = t.Hint(composer, "Overview and detail page share one frame (no jump when switching). The category tabs move inside the window as a nav column (group gap after Tutorials), the Pause game switch sits under them; the list is the themed flat list (vanilla row geometry, rows drawn by the pages), the detail page stays vanilla rich text in the well.", 0, y, width);
         y = t.Hint(composer, "Item category dropdown next to the search: All categories + the creative inventory tabs of the item pages (sorted by name), narrows the tab + search filter on Everything and Blocks and Items (disabled on other tabs), remembered across sessions.", 0, y, width);
         y = t.Hint(composer, "Preview only: list height 360 (vanilla 500), sample rows, buttons report the click.", 0, y, width) + ShowcaseText.HeaderGap;
+        y = t.Hint(composer, "EvenBetterHandbook skin (API v2): results in tiers (Tutorials, Title, Components, Text) with a non-clickable group header row (flatlist.group) between the groups; the search field shrinks for a search options button (button.outline, scope menu: Everything / Title / Components / Body, check on the current one).", 0, y, width) + ShowcaseText.HeaderGap;
         var row = new Flow(composer, t, width, y);
         ComposeHandbookOverview(composer, context, row);
         ComposeHandbookDetail(composer, context, row);
+        ComposeEbhOverview(composer, context, row);
         return row.End();
+    }
+
+    /// <summary>Sample EvenBetterHandbook result groups (in game: <c>SearchGroups</c>, labels localized by EvenBetterHandbook).</summary>
+    private static readonly (string Label, (string Name, UixIcon Icon)[] Rows)[] EbhGroups =
+    {
+        ("Tutorials", new[] { ("Smelting copper", UixIcon.Star) }),
+        ("Title", new[] { ("Copper ingot", UixIcon.Coin), ("Copper pickaxe", UixIcon.Pickaxe) }),
+        ("Components", new[] { ("Tin bronze ingot", UixIcon.Coin) }),
+    };
+
+    /// <summary>Sample EvenBetterHandbook search scopes (in game: <c>GetSearchScopes</c>).</summary>
+    private static readonly string[] EbhScopes = { "Everything", "Title", "Components", "Body" };
+
+    /// <summary>
+    /// The EvenBetterHandbook skin's overview with API v2 (<c>EbhHandbookDialog</c>), composed by the same builders: grouped rows with
+    /// <see cref="UixFlatListGroupHeader"/> rows (not counted, not clickable), the item category dropdown and the search options button.
+    /// </summary>
+    private static void ComposeEbhOverview(GuiComposer composer, ShowcaseViewContext context, Flow row)
+    {
+        UixTheme theme = context.Theme;
+        UixHandbookGeometry g = HandbookPreviewGeometry(theme);
+        (double x, double y) = row.Place("EvenBetterHandbook overview (grouped results, search options)", g.Width, g.Height);
+        Frame(composer, context, x, y, L("Survival Handbook", "Survival Handbook"), g.Width, g.Height);
+        var origin = new HandbookOrigin(x, y, "-preview-ebh", Clip: false);
+        HandbookFrameContent frame = HandbookFrame(context, "EvenBetterHandbook overview");
+        UixHandbookDialog.AddFrame(composer, g, origin, frame, theme);
+
+        var pages = new List<IFlatListItem>();
+        var names = new List<string?>();
+        foreach ((string label, (string Name, UixIcon Icon)[] rows) in EbhGroups)
+        {
+            pages.Add(new UixFlatListGroupHeader(context.Capi, label));
+            names.Add(null);
+            foreach ((string name, UixIcon icon) in rows)
+            {
+                pages.Add(new ShowcaseHandbookRow(context.Capi, name, icon));
+                names.Add(name);
+            }
+        }
+        var options = new List<UixSelectOption> { new(UixHandbookDialog.AllCategoriesText()) };
+        options.AddRange(UixHandbookCategoryFilter.Options(HandbookCategoryCodes,
+            code => Lang.HasTranslation("tabname-" + code) ? Lang.Get("tabname-" + code) : code).Select(c => new UixSelectOption(c.Name)));
+        var category = new HandbookCategoryContent(options, 0, i => context.ReportClick($"EvenBetterHandbook: item category {i} (preview only)"), true);
+        UixMenuItem[] scopes = EbhScopes.Select((s, i) => UixMenuItem.Radio(s, UixEvenBetterHandbook.ScopeMenuGroup, i == 0)).ToArray();
+        var searchOptions = new HandbookSearchOptionsContent(scopes,
+            a => context.ReportClick($"EvenBetterHandbook: search scope {a.Item.Label} (preview only)"), L("ebh-searchoptions", "Search options"));
+        UixHandbookDialog.AddOverviewContent(composer, context.Capi, g, origin, "copper", _ => { }, pages,
+            i => context.ReportClick(i >= 0 && i < names.Count && names[i] is { } name ? $"EvenBetterHandbook: open {name} (preview only)" : "EvenBetterHandbook: header (not clickable)"),
+            _ => { }, Report(context, "EvenBetterHandbook: Close Handbook"), theme, frame.OnBack, category, searchOptions: searchOptions);
     }
 
     private static GuiTab[] HandbookTabs() => new GuiTab[]

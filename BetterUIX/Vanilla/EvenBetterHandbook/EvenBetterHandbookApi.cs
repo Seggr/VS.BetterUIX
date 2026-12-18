@@ -9,15 +9,18 @@ using ItemStack = Vintagestory.API.Common.ItemStack;
 namespace BetterUIX.Vanilla.EvenBetterHandbook;
 
 /// <summary>
-/// Reflection adapter over EvenBetterHandbook's public API (<c>EvenBetterHandbook.Api.HandbookApi</c>, contract v1; no compile
+/// Reflection adapter over EvenBetterHandbook's public API (<c>EvenBetterHandbook.Api.HandbookApi</c>, contract v1 or v2; no compile
 /// reference), same pattern as <see cref="BetterModsSettingsApi"/>: found with <c>Type.GetType("EvenBetterHandbook.Api.HandbookApi,
-/// EvenBetterHandbook")</c>, else by scanning the loaded assemblies for the full name. <c>Version</c> must equal
-/// <see cref="UixEvenBetterHandbook.ApiVersion"/>; then every member the skin uses is bound ONCE to a typed delegate
+/// EvenBetterHandbook")</c>, else by scanning the loaded assemblies for the full name. <c>Version</c> must be one BetterUIX understands
+/// (<see cref="UixEvenBetterHandbook.IsSupportedVersion"/>: 1 or 2); then every member the skin uses is bound ONCE to a typed delegate
 /// (<see cref="Delegate.CreateDelegate(Type, MethodInfo)"/>: a missing member or a changed signature fails the bind). Missing type = not
 /// available (no log). A wrong version or a missing required member logs ONE Warning per session and the skin stays off (EvenBetterHandbook's
 /// own window is used). The bookmark members (<c>IsBookmarked</c>, <c>SetBookmarked</c>) are optional: without them
 /// <see cref="HasBookmarks"/> is false and the window shows no bookmark toggle. <c>ResetRowTextures</c> is optional too (without it a
-/// theme change leaves the row textures stale until EvenBetterHandbook rebuilds them). Every signature uses BCL and Vintage Story types only.
+/// theme change leaves the row textures stale until EvenBetterHandbook rebuilds them). From contract v2 on the members <c>GetCategories</c>,
+/// <c>GetSearchScopes</c> and <c>SearchGroups</c> are bound as optional members too (never with v1): without <c>SearchGroups</c> the window
+/// lists the flat v1 <c>Search</c> with no groups, no item category dropdown and no scope menu (<see cref="HasSearchGroups"/>,
+/// <see cref="HasCategories"/>, <see cref="HasSearchScopes"/>). Every signature uses BCL and Vintage Story types only.
 /// Main thread only (EvenBetterHandbook's rule). Not a workaround: a compat bridge behind
 /// <see cref="UixVanillaUiConfig.SkinEvenBetterHandbook"/>.
 /// </summary>
@@ -79,6 +82,38 @@ internal sealed class EvenBetterHandbookApi
     /// </summary>
     public Action? ResetRowTextures { get; private init; }
 
+    /// <summary>The bound contract version (<c>HandbookApi.Version</c>: 1 or 2).</summary>
+    public int Version { get; private init; }
+
+    /// <summary>
+    /// Optional (v2) <c>HandbookApi.GetCategories()</c>: the item categories (creative tab codes) that have pages in the current world,
+    /// sorted by label, without an "all" entry. Null with v1 or when missing.
+    /// </summary>
+    public Func<IReadOnlyList<(string Code, string Label)>>? GetCategories { get; private init; }
+
+    /// <summary>
+    /// Optional (v2) <c>HandbookApi.GetSearchScopes()</c>: the search scopes in order (<c>all</c>, <c>title</c>, <c>components</c>,
+    /// <c>body</c>; labels localized). Null with v1 or when missing.
+    /// </summary>
+    public Func<IReadOnlyList<(string Code, string Label)>>? GetSearchScopes { get; private init; }
+
+    /// <summary>
+    /// Optional (v2) <c>HandbookApi.SearchGroups(query, tabCode, category, scope, max)</c>: the matches in tiers (groups <c>tutorials</c>,
+    /// <c>title</c>, <c>components</c>, <c>body</c> with a query; <c>tutorials</c>, <c>pages</c> without; empty groups omitted; labels
+    /// localized) and the total over all groups. Null with v1 or when missing.
+    /// </summary>
+    public Func<string?, string?, string?, string?, int,
+        (IReadOnlyList<(string Group, string Label, IReadOnlyList<GuiHandbookPage> Pages)> Groups, int Total)>? SearchGroups { get; private init; }
+
+    /// <summary>Whether grouped search is bound (the list then shows group header rows; v1 lists the flat <see cref="Search"/>).</summary>
+    public bool HasSearchGroups => SearchGroups is not null;
+
+    /// <summary>Whether the item category dropdown can work (<see cref="GetCategories"/> and <see cref="SearchGroups"/>, which filters by it).</summary>
+    public bool HasCategories => GetCategories is not null && SearchGroups is not null;
+
+    /// <summary>Whether the search scope menu can work (<see cref="GetSearchScopes"/> and <see cref="SearchGroups"/>, which takes the scope).</summary>
+    public bool HasSearchScopes => GetSearchScopes is not null && SearchGroups is not null;
+
     /// <summary>Whether the bookmark members are bound (the window then shows the bookmark toggle on a page).</summary>
     public bool HasBookmarks => IsBookmarked is not null && SetBookmarked is not null;
 
@@ -134,14 +169,17 @@ internal sealed class EvenBetterHandbookApi
             const BindingFlags Static = BindingFlags.Public | BindingFlags.Static;
             FieldInfo? version = type.GetField("Version", Static);
             object? value = version is { IsLiteral: true } ? version.GetRawConstantValue() : version?.GetValue(null);
-            if (value is not int v || v != UixEvenBetterHandbook.ApiVersion)
+            if (value is not int v || !UixEvenBetterHandbook.IsSupportedVersion(v))
             {
-                Warn(logger, $"its Version is {value ?? "missing"}, BetterUIX understands {UixEvenBetterHandbook.ApiVersion}");
+                Warn(logger, $"its Version is {value ?? "missing"}, BetterUIX understands {UixEvenBetterHandbook.ApiVersion} to "
+                    + UixEvenBetterHandbook.MaxApiVersion);
                 return null;
             }
+            bool v2 = UixEvenBetterHandbook.OffersSearchGroups(v);
             EventInfo changed = type.GetEvent("Changed", Static) ?? throw new MissingMemberException(UixEvenBetterHandbook.ApiTypeName + ".Changed is missing");
             var api = new EvenBetterHandbookApi
             {
+                Version = v,
                 IsActive = Getter<Func<bool>>(type, "IsActive"),
                 IsReady = Getter<Func<bool>>(type, "IsReady"),
                 Revision = Getter<Func<long>>(type, "Revision"),
@@ -160,7 +198,18 @@ internal sealed class EvenBetterHandbookApi
                 IsBookmarked = Optional<Func<string, bool>>(type, "IsBookmarked", typeof(string)),
                 SetBookmarked = Optional<Action<string, bool>>(type, "SetBookmarked", typeof(string), typeof(bool)),
                 ResetRowTextures = Optional<Action>(type, "ResetRowTextures"),
+                GetCategories = v2 ? Optional<Func<IReadOnlyList<(string, string)>>>(type, "GetCategories") : null,
+                GetSearchScopes = v2 ? Optional<Func<IReadOnlyList<(string, string)>>>(type, "GetSearchScopes") : null,
+                SearchGroups = v2
+                    ? Optional<Func<string?, string?, string?, string?, int, (IReadOnlyList<(string, string, IReadOnlyList<GuiHandbookPage>)>, int)>>(type,
+                        "SearchGroups", typeof(string), typeof(string), typeof(string), typeof(string), typeof(int))
+                    : null,
             };
+            if (v2 && !(api.HasSearchGroups && api.HasCategories && api.HasSearchScopes))
+            {
+                logger.Notification("[BetterUIX] EvenBetterHandbook skin: this EvenBetterHandbook reports API version {0} but lacks {1}; the handbook "
+                    + "lists without {2}.", v, MissingV2(api), api.HasSearchGroups ? "the missing parts" : "result groups, item categories and search scopes");
+            }
             if (!api.HasBookmarks)
             {
                 logger.Notification("[BetterUIX] EvenBetterHandbook skin: this EvenBetterHandbook offers no bookmarks (IsBookmarked / SetBookmarked); "
@@ -173,6 +222,24 @@ internal sealed class EvenBetterHandbookApi
             Warn(logger, ex is MissingMemberException or ArgumentException ? ex.Message : ex.GetType().Name + ": " + ex.Message);
             return null;
         }
+    }
+
+    private static string MissingV2(EvenBetterHandbookApi api)
+    {
+        var missing = new List<string>(3);
+        if (api.GetCategories is null)
+        {
+            missing.Add("GetCategories");
+        }
+        if (api.GetSearchScopes is null)
+        {
+            missing.Add("GetSearchScopes");
+        }
+        if (api.SearchGroups is null)
+        {
+            missing.Add("SearchGroups");
+        }
+        return string.Join(", ", missing);
     }
 
     private static T Create<T>(MethodInfo method) where T : Delegate => (T)Delegate.CreateDelegate(typeof(T), method);

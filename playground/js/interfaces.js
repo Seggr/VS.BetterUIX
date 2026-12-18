@@ -2627,6 +2627,7 @@ export const HANDBOOK = {
   searchWidth: 230,
   categoryGap: 8,
   categoryWidth: 180,
+  searchOptionsGap: 8,
   searchGap: 8,
   resultGap: 12,
   scrollbarGap: 4,
@@ -2647,6 +2648,21 @@ export const FLAT_LIST = {
   cellSpacing: 5,
   yPad: 8,
 };
+
+/**
+ * UixFlatListGroupLayout (a group header row of the flat list, e.g. the EvenBetterHandbook skin's result tiers): a divider across the
+ * row (inset 2 px left / right) whose bottom edge is 4 px above the row band's bottom, the label (inset 10 px) 4 px above the divider;
+ * the space above the label is the gap between the groups.
+ */
+export const FLAT_LIST_GROUP = {
+  labelInsetX: 10,
+  dividerBottomInset: 4,
+  labelGap: 4,
+  dividerInsetX: 2,
+};
+
+/** UixFlatListGroupStyles.GroupClass: the group header row's style class (label = text colour, divider = border). */
+export const FLAT_LIST_GROUP_CLASS = 'flatlist.group';
 
 /** UixFlatListStyles (hovered row: raised surface 75 %, border 60 %, inset 2 px). */
 export const FLAT_LIST_STYLE = {
@@ -2694,6 +2710,17 @@ export function handbookLayout(controlHeight, listHeight, backRequired = 0, clos
     pageScrollbar: rect(scrollX, top, H.scrollbarWidth, mainH),
     overview: pageRow[1], close: pageRow[2],
   };
+}
+
+/**
+ * UixHandbookLayout.SplitSearch: the search slot split for a search options button: a square button as high as the slot at its right
+ * end (never wider than the slot), searchOptionsGap left of it (less without room), the field in the rest (never negative).
+ */
+export function handbookSearchSplit(search) {
+  const w = tdSize(search.w);
+  const size = Math.min(tdSize(search.h), w);
+  const gap = Math.min(HANDBOOK.searchOptionsGap, w - size);
+  return { field: { ...search, w: Math.max(0, w - size - gap) }, options: rect(search.x + w - size, search.y, size, size) };
 }
 
 /** UixHandbookCategoryFilter.AppliesTo: the item category filter works on Everything (null) and Blocks and Items ("stack"). */

@@ -386,5 +386,6 @@ public static class UixStyleRegistry
         UixCinematicStyles.RegisterBuiltIns();
         UixSlotHintStyles.RegisterBuiltIns();
         UixRecipePreviewStyles.RegisterBuiltIns();
+        UixFlatListGroupStyles.RegisterBuiltIns();
     }
 }

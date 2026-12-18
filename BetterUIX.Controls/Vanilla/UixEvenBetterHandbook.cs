@@ -37,6 +37,16 @@ public enum UixEbhBuildState
 }
 
 /// <summary>
+/// One row of the grouped EvenBetterHandbook result list (<see cref="UixEvenBetterHandbook.ListRows"/>): page <see cref="Page"/> of group
+/// <see cref="Group"/>, or the group's header row (<see cref="Page"/> -1).
+/// </summary>
+public readonly record struct UixEbhListRow(int Group, int Page)
+{
+    /// <summary>A non-clickable group header row (no page).</summary>
+    public bool IsHeader => Page < 0;
+}
+
+/// <summary>
 /// Pure constants and rules of BetterUIX's skin for the mod EvenBetterHandbook (mod id <see cref="ModId"/>), which replaces the vanilla
 /// survival handbook and exposes the static reflection API <see cref="ApiTypeName"/> (contract <see cref="ApiVersion"/>). BetterUIX has
 /// no compile dependency on it; config switch <see cref="UixVanillaUiConfig.SkinEvenBetterHandbook"/>.
@@ -52,8 +62,37 @@ public static class UixEvenBetterHandbook
     /// <summary>The simple name of EvenBetterHandbook's assembly.</summary>
     public const string ApiAssemblyName = "EvenBetterHandbook";
 
-    /// <summary>The API contract version BetterUIX understands (<c>HandbookApi.Version</c>).</summary>
+    /// <summary>
+    /// The base API contract version BetterUIX understands (<c>HandbookApi.Version</c>): every version from this one up to
+    /// <see cref="MaxApiVersion"/> binds (<see cref="IsSupportedVersion"/>).
+    /// </summary>
     public const int ApiVersion = 1;
+
+    /// <summary>The newest API contract version BetterUIX understands (v2 adds categories, search scopes and grouped search).</summary>
+    public const int MaxApiVersion = 2;
+
+    /// <summary>The contract version that adds <c>GetCategories</c>, <c>GetSearchScopes</c> and <c>SearchGroups</c> (bound only from it on).</summary>
+    public const int SearchGroupsApiVersion = 2;
+
+    /// <summary>Search scope code: every field (EvenBetterHandbook's tiers: tutorials, title, components, body).</summary>
+    public const string ScopeAll = "all";
+
+    /// <summary>Search scope code: page titles only.</summary>
+    public const string ScopeTitle = "title";
+
+    /// <summary>Search scope code: recipe components (ingredients either direction) only.</summary>
+    public const string ScopeComponents = "components";
+
+    /// <summary>Search scope code: page text only.</summary>
+    public const string ScopeBody = "body";
+
+    /// <summary>The radio group name of the search scope menu items.</summary>
+    public const string ScopeMenuGroup = "ebh-scope";
+
+    /// <summary>
+    /// Group headers are shown only when at least this many groups have pages (a single group needs no spacer between groups).
+    /// </summary>
+    public const int MinGroupsForHeaders = 2;
 
     /// <summary>The owner id BetterUIX registers its presenter under (<c>HandbookApi.PresenterOwner</c> reads it back).</summary>
     public const string PresenterOwnerId = "betteruix";
@@ -84,6 +123,171 @@ public static class UixEvenBetterHandbook
             "names" or "recipes" or "pages" or "modpages" or "cached" => UixEbhBuildState.Building,
             _ => UixEbhBuildState.Settled,
         };
+    }
+
+    /// <summary>
+    /// Whether EvenBetterHandbook's <c>HandbookApi.Version</c> <paramref name="version"/> binds (<see cref="ApiVersion"/> ..
+    /// <see cref="MaxApiVersion"/>).
+    /// </summary>
+    public static bool IsSupportedVersion(int version) => version >= ApiVersion && version <= MaxApiVersion;
+
+    /// <summary>Whether a bound contract <paramref name="version"/> offers the v2 members (<see cref="SearchGroupsApiVersion"/>).</summary>
+    public static bool OffersSearchGroups(int version) => version >= SearchGroupsApiVersion;
+
+    /// <summary>
+    /// The search scope to use among the offered scope codes <paramref name="codes"/> (ordinal; null / empty codes ignored):
+    /// <paramref name="saved"/> when offered, else <see cref="ScopeAll"/> when offered, else the first code; <see cref="ScopeAll"/> when
+    /// nothing is offered.
+    /// </summary>
+    public static string ResolveScope(IReadOnlyList<string?> codes, string? saved)
+    {
+        ArgumentNullException.ThrowIfNull(codes);
+        string? first = null;
+        bool hasAll = false;
+        foreach (string? code in codes)
+        {
+            if (string.IsNullOrEmpty(code))
+            {
+                continue;
+            }
+            if (string.Equals(code, saved, StringComparison.Ordinal))
+            {
+                return code;
+            }
+            first ??= code;
+            hasAll |= string.Equals(code, ScopeAll, StringComparison.Ordinal);
+        }
+        return hasAll ? ScopeAll : first ?? ScopeAll;
+    }
+
+    /// <summary>
+    /// The item category passed to <c>SearchGroups</c>: <paramref name="itemCategory"/> (null when empty) on the nav tabs the item
+    /// category filter applies to (<see cref="UixHandbookCategoryFilter.AppliesTo"/>: Everything and Blocks and Items, like the converted
+    /// handbook), else null (no category filter; the dropdown is disabled there).
+    /// </summary>
+    public static string? ItemCategoryFor(string? tabCode, string? itemCategory)
+        => UixHandbookCategoryFilter.AppliesTo(tabCode) && !string.IsNullOrEmpty(itemCategory) ? itemCategory : null;
+
+    /// <summary>Whether two (code, label) lists are equal (ordinal, in order): changed categories or search scopes recompose the overview.</summary>
+    public static bool SameEntries(IReadOnlyList<(string Code, string Label)>? a, IReadOnlyList<(string Code, string Label)>? b)
+    {
+        if (ReferenceEquals(a, b))
+        {
+            return true;
+        }
+        if (a is null || b is null || a.Count != b.Count)
+        {
+            return false;
+        }
+        for (int i = 0; i < a.Count; i++)
+        {
+            if (!string.Equals(a[i].Code, b[i].Code, StringComparison.Ordinal) || !string.Equals(a[i].Label, b[i].Label, StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// The list rows of grouped search results with <paramref name="groupSizes"/> pages per group (in order; a size &lt;= 0 adds nothing):
+    /// the pages of every non-empty group in order, each group preceded by its header row (<see cref="UixEbhListRow.IsHeader"/>) when at
+    /// least <see cref="MinGroupsForHeaders"/> groups have pages.
+    /// </summary>
+    public static IReadOnlyList<UixEbhListRow> ListRows(IReadOnlyList<int> groupSizes)
+    {
+        ArgumentNullException.ThrowIfNull(groupSizes);
+        int nonEmpty = 0;
+        int total = 0;
+        foreach (int size in groupSizes)
+        {
+            if (size > 0)
+            {
+                nonEmpty++;
+                total += size;
+            }
+        }
+        bool headers = nonEmpty >= MinGroupsForHeaders;
+        var rows = new List<UixEbhListRow>(total + (headers ? nonEmpty : 0));
+        for (int g = 0; g < groupSizes.Count; g++)
+        {
+            int size = groupSizes[g];
+            if (size <= 0)
+            {
+                continue;
+            }
+            if (headers)
+            {
+                rows.Add(new UixEbhListRow(g, -1));
+            }
+            for (int p = 0; p < size; p++)
+            {
+                rows.Add(new UixEbhListRow(g, p));
+            }
+        }
+        return rows;
+    }
+
+    /// <summary>
+    /// The scroll position that keeps the list where it was across a re-filter (group header rows may appear or vanish above it): the
+    /// first page row at or below the old top (row <c>floor(oldScroll / rowStep)</c> of <paramref name="oldKeys"/>; header rows have a
+    /// null key) is found again by its page code in <paramref name="newKeys"/> and keeps its offset from the top. A list at the top
+    /// (<paramref name="oldScroll"/> &lt;= 0 or not finite) stays at the top; when that page is gone, no page row follows the old top or
+    /// the step is not positive, the old position is kept. Clamped to 0 .. <paramref name="maxScroll"/> (0 when negative or not finite).
+    /// Unscaled units (the scrollbar's value).
+    /// </summary>
+    public static float AnchorScroll(IReadOnlyList<string?> oldKeys, float oldScroll, IReadOnlyList<string?> newKeys, float rowStep, float maxScroll)
+    {
+        ArgumentNullException.ThrowIfNull(oldKeys);
+        ArgumentNullException.ThrowIfNull(newKeys);
+        float max = float.IsFinite(maxScroll) && maxScroll > 0f ? maxScroll : 0f;
+        if (!float.IsFinite(oldScroll) || oldScroll <= 0f)
+        {
+            return 0f;
+        }
+        float kept = Math.Clamp(oldScroll, 0f, max);
+        if (!float.IsFinite(rowStep) || rowStep <= 0f || oldKeys.Count == 0)
+        {
+            return kept;
+        }
+        int first = (int)Math.Clamp(MathF.Floor(oldScroll / rowStep), 0f, oldKeys.Count - 1);
+        int anchor = -1;
+        for (int i = first; i < oldKeys.Count; i++)
+        {
+            if (!string.IsNullOrEmpty(oldKeys[i]))
+            {
+                anchor = i;
+                break;
+            }
+        }
+        if (anchor < 0)
+        {
+            return kept;
+        }
+        string key = oldKeys[anchor]!;
+        for (int j = 0; j < newKeys.Count; j++)
+        {
+            if (string.Equals(newKeys[j], key, StringComparison.Ordinal))
+            {
+                return Math.Clamp(j * rowStep + (oldScroll - anchor * rowStep), 0f, max);
+            }
+        }
+        return kept;
+    }
+
+    /// <summary>
+    /// The result count text, or null for the usual "n results" (<paramref name="count"/> page rows; group headers do not count). With
+    /// <paramref name="statusInCount"/> (the overview shows the item category dropdown where the status line used to be) the count slot
+    /// shows the build status while the build runs: the status line, or <paramref name="loadingText"/> when it is empty. Otherwise, and
+    /// once the build settled, an empty list reads <see cref="EmptyCountText"/>.
+    /// </summary>
+    public static string? CountText(UixEbhBuildState state, string? statusLine, int count, string loadingText, bool statusInCount)
+    {
+        if (statusInCount && state != UixEbhBuildState.Settled)
+        {
+            return string.IsNullOrEmpty(statusLine) ? loadingText : statusLine;
+        }
+        return count <= 0 ? EmptyCountText(state, statusLine, loadingText) : null;
     }
 
     /// <summary>

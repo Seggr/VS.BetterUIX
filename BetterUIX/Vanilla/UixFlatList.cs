@@ -5,6 +5,7 @@ using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Theme;
 using BetterUIX.Controls.Vanilla;
 using Cairo;
+using HarmonyLib;
 using Vintagestory.API.Client;
 using Vintagestory.API.Config;
 using Vintagestory.GameContent;
@@ -18,10 +19,14 @@ namespace BetterUIX.Vanilla;
 /// of vanilla's flat white hover overlay texture, the hovered row gets a themed rounded highlight (raised surface + hairline
 /// border, fading with the theme's motion), drawn with SDF shapes at exactly vanilla's row band (<see cref="UixFlatListLayout"/>),
 /// and every row's content is still drawn by the item itself (<see cref="IFlatListItem.RenderListEntryTo"/>, e.g. handbook pages
-/// from mods). Without a running <see cref="UixRuntime"/> it draws like vanilla.
+/// from mods). Without a running <see cref="UixRuntime"/> it draws like vanilla. Rows that are not results
+/// (<see cref="IUixFlatListPassiveRow"/>: group headers) are drawn but not counted, never highlighted and not clickable.
 /// </summary>
 internal sealed class UixFlatList : GuiElementFlatList
 {
+    /// <summary>Vanilla's private press flag (reset when a press on a passive row is swallowed); null when it cannot be found.</summary>
+    private static readonly AccessTools.FieldRef<GuiElementFlatList, bool>? PressRef = FindPressRef();
+
     private readonly AnimatedValue<float> hover = AnimatedValue.Float(0f);
     private int highlightIndex = -1;
     private int lastVisibleCount = -1;
@@ -32,7 +37,10 @@ internal sealed class UixFlatList : GuiElementFlatList
     {
     }
 
-    /// <summary>Raised from the render loop when the number of visible rows changed (result counts).</summary>
+    /// <summary>
+    /// Raised from the render loop when the number of visible result rows changed (result counts; passive rows such as group headers
+    /// are not counted).
+    /// </summary>
     public Action<int>? VisibleCountChanged { get; set; }
 
     /// <summary>Ortho depth of the row highlight (row contents are drawn by the items).</summary>
@@ -81,10 +89,14 @@ internal sealed class UixFlatList : GuiElementFlatList
             {
                 continue;
             }
-            visible++;
+            bool passive = element is IUixFlatListPassiveRow;
+            if (!passive)
+            {
+                visible++;
+            }
             float rowY = UixFlatListLayout.RowY(Bounds.absY, offset);
             UixRect band = UixFlatListLayout.RowBand(Bounds.absX, rowY, Bounds.InnerWidth, unscaledCellHeight, unscalledYPad, scale);
-            if (inside && UixFlatListLayout.IsOverRow(mouseX, mouseY, band))
+            if (!passive && inside && UixFlatListLayout.IsOverRow(mouseX, mouseY, band))
             {
                 hovered = i;
             }
@@ -125,9 +137,60 @@ internal sealed class UixFlatList : GuiElementFlatList
 
     public override void OnMouseUpOnElement(ICoreClientAPI api, MouseEvent args)
     {
-        if (!UixPopups.IsBlocked(this, args.X, args.Y))
+        if (UixPopups.IsBlocked(this, args.X, args.Y))
         {
-            base.OnMouseUpOnElement(api, args);
+            return;
+        }
+        if (Bounds.ParentBounds.PointInside(args.X, args.Y) && RowAt(api.Input.MouseX, api.Input.MouseY) is IUixFlatListPassiveRow)
+        {
+            // Not a result: no click sound, no onLeftClick (vanilla would treat it as any row). Vanilla clears its press flag on a
+            // click; do the same so a later release over a row does not count as a click.
+            if (PressRef is not null)
+            {
+                PressRef(this) = false;
+            }
+            return;
+        }
+        base.OnMouseUpOnElement(api, args);
+    }
+
+    /// <summary>
+    /// The visible row under the pointer with vanilla's exact hit test (<see cref="GuiElementFlatList.OnMouseUpOnElement"/>: running
+    /// offset from <c>insideBounds.absY</c>, band <c>[y - scaled(yPad), y + scaled(cellHeight) - scaled(yPad)]</c>), or null.
+    /// </summary>
+    private IFlatListItem? RowAt(int mouseX, int mouseY)
+    {
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
+        double offset = insideBounds.absY;
+        double step = UixFlatListLayout.RowStep(unscaledCellHeight, unscaledCellSpacing, scale);
+        foreach (IFlatListItem element in Elements)
+        {
+            if (!element.Visible)
+            {
+                continue;
+            }
+            float rowY = UixFlatListLayout.RowY(Bounds.absY, offset);
+            UixRect band = UixFlatListLayout.RowBand(Bounds.absX, rowY, Bounds.InnerWidth, unscaledCellHeight, unscalledYPad, scale);
+            if (UixFlatListLayout.IsOverRow(mouseX, mouseY, band))
+            {
+                return element;
+            }
+            offset += step;
+        }
+        return null;
+    }
+
+    private static AccessTools.FieldRef<GuiElementFlatList, bool>? FindPressRef()
+    {
+        try
+        {
+            return AccessTools.Field(typeof(GuiElementFlatList), "wasMouseDownOnElement")?.FieldType == typeof(bool)
+                ? AccessTools.FieldRefAccess<GuiElementFlatList, bool>("wasMouseDownOnElement")
+                : null;
+        }
+        catch (Exception)
+        {
+            return null;
         }
     }
 
