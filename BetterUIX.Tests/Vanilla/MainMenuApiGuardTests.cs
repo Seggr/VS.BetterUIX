@@ -70,6 +70,10 @@ public sealed class MainMenuApiGuardTests
         ["BetterUIX.Vanilla.HandbookLoadWatcher"] =
             "in-game handbook only: RegisterRenderer runs in Watch, called solely from HandbookDialogPatch.OverviewPrefix on an open GuiDialogHandbook; "
             + "UnregisterRenderer only after that registration (Finish / Reset via VanillaUiHost, which BetterUixModSystem starts in a world only)",
+        ["BetterUIX.Vanilla.EvenBetterHandbook."] =
+            "EvenBetterHandbook skin: started only from BetterUixModSystem.StartClientSide (in-world client session, never the main menu) "
+            + "and ended by its Dispose; every type in the namespace is reached only from that session (EvenBetterHandbook's presenter "
+            + "callbacks, its Changed event, LevelFinalize / LeftWorld and the handbook window)",
         ["BetterUIX.Vanilla.UixHotbarHud"] = "in-game HUD",
         ["BetterUIX.Vanilla.UixMachineDialogs"] = "in-game block-entity dialogs",
         ["BetterUIX.Vanilla.UixSpawnerDialog"] = "in-game dialog",

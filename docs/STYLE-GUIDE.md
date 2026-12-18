@@ -1234,7 +1234,7 @@ checks stay as guards.
   at most every 5 s while grids draw; off = vanilla slot textures, still tinted by `RestyleSlotTints`).
 - File order: `Keys` (replacements and feature toggles; the main-menu tail runs `... ShowHomeLayerBehindScreens`,
   `ReplaceMainMenuConfirm`, `ReplaceMainMenuMessage`, `ReplaceMainMenuModDownloads`, `ReplaceMainMenuLoginUpdate`,
-  `ReplaceMainMenuServerDashboard`, `RestyleMainMenuDevLog`), then `RestyleKeys` (`RestyleScrollbars` ...
+  `ReplaceMainMenuServerDashboard`, `RestyleMainMenuDevLog`, `SkinEvenBetterHandbook`), then `RestyleKeys` (`RestyleScrollbars` ...
   `HideVanillaFocusOverlay`, `RestyleBlockInfoHud`, `RestyleTutorialHud`, `RestyleBossBarLabel`, `RestyleDevToolDialogs`,
   `RestyleTextButtons`, `RestyleSliders`, `RestyleDropDowns`, `RestyleToggleButtons`, `RestyleTextInputs`, `RestyleSlotGrids`), `HudKeys`
   (`ReplaceIngameError`, `ReplaceIngameDiscovery`, `MoveBlockInfoHud`, `MoveToolModeIcon`, `MoveHeldItemName`),
@@ -1249,7 +1249,10 @@ checks stay as guards.
   There is no live re-read; `HideVanillaFocusOverlay` follows the same rule. Exception: `UiFontWeight` / `UiFontItalic` are written
   by the settings window (`VanillaUiConfig.SaveFontChoice`) and applied live, in game and on the main menu (`UiFontLive`,
   `ThemeHost.SetFontChoice`; the choice is process-wide, so the menu and the next world share it).
-- **Feature toggles**: `RouteEscapeToPopups`, `ShowNutritionBar`, `MergeEnvironmentPanel`, `CustomizePlaystyleAsDialog` (needs `ReplaceMainMenuWorldEdit`),
+- **Feature toggles**: `SkinEvenBetterHandbook` (with the mod EvenBetterHandbook, mod id `evenbetterhandbook`: BetterUIX's handbook
+  window registered as its presenter through its reflection API, contract v1; EvenBetterHandbook keeps the hotkeys and links; no
+  Harmony, no hotkey or command of our own; off or without that mod = EvenBetterHandbook's own window / nothing; last in `Keys`),
+  `RouteEscapeToPopups`, `ShowNutritionBar`, `MergeEnvironmentPanel`, `CustomizePlaystyleAsDialog` (needs `ReplaceMainMenuWorldEdit`),
   `ShowMovieCredits` (main-menu movie credits from `assets/betteruix/config/mainmenu-credits.json`, falling back to the game's
   credits in the same look; off = the plain list of the game's names; needs `ReplaceMainMenu`),
   `QuickReturnHome` (going home switches back like vanilla's logo click instead of rebuilding the menu, §9.4; also patches its
@@ -1590,6 +1593,14 @@ checks stay as guards.
 - Modder API (`BetterUIX.Controls/Api/`, namespace `BetterUIX.Api`): `BetterUixApi`, `BetterUixEvents`,
   `UixApiValidation`, `UixApiRateLimiter`, `UixApiToastLedger`, `UixApiEventCodec`, `UixApiText`; started/stopped by
   `BetterUixModSystem`; guide `docs/MODDER-API.md`; showcase demo in the Feedback view, "Modder API" section.
+- EvenBetterHandbook skin (`SkinEvenBetterHandbook`, `BetterUIX/Vanilla/EvenBetterHandbook/`): `EvenBetterHandbookApi` (reflection
+  adapter over `EvenBetterHandbook.Api.HandbookApi`, typed delegates bound once, optional bookmark members), `EbhHandbookSkin`
+  (presenter registration per session, re-registered when EvenBetterHandbook's slot is empty, never displacing another mod's
+  presenter), `EbhHandbookDialog` (composers `betteruix-ebh-overview` / `-detail`), `EbhHandbookListItem` (guarded row around an
+  EvenBetterHandbook page). Pure: `UixEvenBetterHandbook` (ids, version, presenter step, tab lookup), `UixHandbookBrowseHistory`
+  (vanilla Back / Overview / search history), `UixHandbookLayout.WithDetailHeader` (detail header row). Visuals: the converted
+  handbook's builders and classes (`UixHandbookDialog.AddFrame` / `AddOverviewContent` / `AddDetailContent`, `UixFlatList`); the
+  bookmark toggle reuses `button.outline` / `button.primary`; no new style class. Lang keys `ebh-bookmark`, `ebh-bookmarked`.
 
 ### 13.7 Design items (scribe only)
 

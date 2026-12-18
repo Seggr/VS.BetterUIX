@@ -291,6 +291,15 @@ public sealed record UixVanillaUiConfig
     public bool RestyleMainMenuDevLog { get; init; } = true;
 
     /// <summary>
+    /// EvenBetterHandbook skin: when the mod EvenBetterHandbook (mod id <c>evenbetterhandbook</c>) replaces the survival handbook,
+    /// BetterUIX registers its native handbook window (the converted handbook's frame, tabs, list and page well) as EvenBetterHandbook's
+    /// presenter through EvenBetterHandbook's public API (bound by reflection, contract version 1; no compile dependency). The hotkeys
+    /// and handbook links stay EvenBetterHandbook's; it routes them to this window. No effect without EvenBetterHandbook. False:
+    /// EvenBetterHandbook's own window.
+    /// </summary>
+    public bool SkinEvenBetterHandbook { get; init; } = true;
+
+    /// <summary>
     /// Main menu round 2: BetterMods' Mods screen (cards, detail pane, profiles, notices) restyled with BetterUIX elements. Needs the
     /// main-menu gate. False: the Mods screen as BetterMods draws it.
     /// </summary>
@@ -817,6 +826,7 @@ public sealed record UixVanillaUiConfig
             && ReplaceMainMenuLoginUpdate == other.ReplaceMainMenuLoginUpdate
             && ReplaceMainMenuServerDashboard == other.ReplaceMainMenuServerDashboard
             && RestyleMainMenuDevLog == other.RestyleMainMenuDevLog
+            && SkinEvenBetterHandbook == other.SkinEvenBetterHandbook
             && RestyleBetterModsScreen == other.RestyleBetterModsScreen
             && RestyleLoadingScreens == other.RestyleLoadingScreens
             && RestylePauseMenu == other.RestylePauseMenu
@@ -922,6 +932,7 @@ public sealed record UixVanillaUiConfig
         hash.Add(ReplaceMainMenuLoginUpdate);
         hash.Add(ReplaceMainMenuServerDashboard);
         hash.Add(RestyleMainMenuDevLog);
+        hash.Add(SkinEvenBetterHandbook);
         hash.Add(RestyleBetterModsScreen);
         hash.Add(RestyleLoadingScreens);
         hash.Add(RestylePauseMenu);
@@ -1196,6 +1207,7 @@ public static class UixVanillaUiConfigJson
     public const string ReplaceMainMenuLoginUpdateKey = nameof(UixVanillaUiConfig.ReplaceMainMenuLoginUpdate);
     public const string ReplaceMainMenuServerDashboardKey = nameof(UixVanillaUiConfig.ReplaceMainMenuServerDashboard);
     public const string RestyleMainMenuDevLogKey = nameof(UixVanillaUiConfig.RestyleMainMenuDevLog);
+    public const string SkinEvenBetterHandbookKey = nameof(UixVanillaUiConfig.SkinEvenBetterHandbook);
     public const string RestyleScrollbarsKey = nameof(UixVanillaUiConfig.RestyleScrollbars);
     public const string RestyleSlotTintsKey = nameof(UixVanillaUiConfig.RestyleSlotTints);
     public const string RestyleInsetsKey = nameof(UixVanillaUiConfig.RestyleInsets);
@@ -1293,7 +1305,7 @@ public static class UixVanillaUiConfigJson
         ReplaceMainMenuSettingsKey, RestyleBetterModsScreenKey, RestyleLoadingScreensKey, RestylePauseMenuKey,
         CustomizePlaystyleAsDialogKey, ShowMovieCreditsKey, ReplaceMainMenuWorldEditKey, QuickReturnHomeKey,
         ShowHomeLayerBehindScreensKey, ReplaceMainMenuConfirmKey, ReplaceMainMenuMessageKey, ReplaceMainMenuModDownloadsKey,
-        ReplaceMainMenuLoginUpdateKey, ReplaceMainMenuServerDashboardKey, RestyleMainMenuDevLogKey,
+        ReplaceMainMenuLoginUpdateKey, ReplaceMainMenuServerDashboardKey, RestyleMainMenuDevLogKey, SkinEvenBetterHandbookKey,
     };
 
     /// <summary>
@@ -1908,6 +1920,7 @@ public static class UixVanillaUiConfigJson
                 ReplaceMainMenuLoginUpdate = Read(ReplaceMainMenuLoginUpdateKey, defaults.ReplaceMainMenuLoginUpdate),
                 ReplaceMainMenuServerDashboard = Read(ReplaceMainMenuServerDashboardKey, defaults.ReplaceMainMenuServerDashboard),
                 RestyleMainMenuDevLog = Read(RestyleMainMenuDevLogKey, defaults.RestyleMainMenuDevLog),
+                SkinEvenBetterHandbook = Read(SkinEvenBetterHandbookKey, defaults.SkinEvenBetterHandbook),
                 RestyleScrollbars = ReadRestyle(RestyleScrollbarsKey, defaults.RestyleScrollbars),
                 RestyleSlotTints = ReadRestyle(RestyleSlotTintsKey, defaults.RestyleSlotTints),
                 RestyleInsets = ReadRestyle(RestyleInsetsKey, defaults.RestyleInsets),
@@ -2127,6 +2140,7 @@ public static class UixVanillaUiConfigJson
             [ReplaceMainMenuLoginUpdateKey] = config.ReplaceMainMenuLoginUpdate,
             [ReplaceMainMenuServerDashboardKey] = config.ReplaceMainMenuServerDashboard,
             [RestyleMainMenuDevLogKey] = config.RestyleMainMenuDevLog,
+            [SkinEvenBetterHandbookKey] = config.SkinEvenBetterHandbook,
             [RestyleScrollbarsKey] = config.RestyleScrollbars,
             [RestyleSlotTintsKey] = config.RestyleSlotTints,
             [RestyleInsetsKey] = config.RestyleInsets,

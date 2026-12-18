@@ -9,6 +9,7 @@ using BetterUIX.Controls.Vanilla;
 using BetterUIX.Fonts;
 using BetterUIX.Showcase;
 using BetterUIX.Vanilla;
+using BetterUIX.Vanilla.EvenBetterHandbook;
 using BetterUIX.Vanilla.MainMenu;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -113,6 +114,10 @@ public sealed class BetterUixModSystem : ModSystem
 
         RegisterThemeCommand(api);
         RegisterCompatCommand(api);
+
+        // EvenBetterHandbook skin (SkinEvenBetterHandbook): BetterUIX's handbook window becomes EvenBetterHandbook's presenter when that
+        // mod is enabled (its API bound by reflection, no compile dependency). No hotkey, command or link protocol of our own. Never throws.
+        EbhHandbookSkin.Start(api, logger, vanillaConfig);
 
         // Modder API (BetterUIX.Api): typed facade + event bus listeners (betteruix:toast, ...). A failure only disables the API.
         try
@@ -249,6 +254,7 @@ public sealed class BetterUixModSystem : ModSystem
             showcase = null;
         }
         BetterUixApi.Stop();
+        EbhHandbookSkin.Dispose();
         vanillaUi?.Dispose();
         vanillaUi = null;
         UixToasts.Reset();

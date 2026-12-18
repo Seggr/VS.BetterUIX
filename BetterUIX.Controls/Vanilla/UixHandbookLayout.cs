@@ -176,6 +176,14 @@ public static class UixHandbookLayout
         => float.IsFinite(preferred) && preferred > 0f ? Math.Clamp(MathF.Ceiling(preferred), NavWidth, NavMaxWidth) : NavWidth;
 
     /// <summary>
+    /// The detail page with a header row (the EvenBetterHandbook skin's bookmark toggle sits where the overview has its search field,
+    /// <see cref="UixHandbookGeometry.Search"/>): the page well, page and page scrollbar take the overview's list well, list and list
+    /// scrollbar, so the well does not move when switching between the overview and a page. Everything else is unchanged.
+    /// </summary>
+    public static UixHandbookGeometry WithDetailHeader(UixHandbookGeometry g)
+        => g with { PageWell = g.ListWell, Page = g.List, PageScrollbar = g.ListScrollbar };
+
+    /// <summary>
     /// The nav tab height: the theme's (<paramref name="themeTabHeight"/>) unless <paramref name="count"/> tabs with
     /// <paramref name="tabGap"/> between them and <paramref name="groupGaps"/> of group spacing do not fit <paramref name="available"/>;
     /// then the largest whole height that fits, never below <see cref="MinNavTabHeight"/> (the list then overflows the column).
