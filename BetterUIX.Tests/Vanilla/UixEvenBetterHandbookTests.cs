@@ -13,7 +13,8 @@ namespace BetterUIX.Tests.Vanilla;
 /// (<see cref="UixEvenBetterHandbook.TabIndex"/>: exact code, else "Everything", else 0) and the tab-list comparison
 /// (<see cref="UixEvenBetterHandbook.SameTabs"/>: code, label and gap in order, ordinal), the build-state rules
 /// (<see cref="UixEvenBetterHandbook.BuildState"/>, <see cref="UixEvenBetterHandbook.EmptyCountText"/>,
-/// <see cref="UixEvenBetterHandbook.ShouldRefilter"/>) and the raw hotkey check (<see cref="UixEvenBetterHandbook.MappingHeld"/>,
+/// <see cref="UixEvenBetterHandbook.ShouldRefilter"/>), the status-only poll rule (<see cref="UixEvenBetterHandbook.StatusOnlyChanged"/>)
+/// and the raw hotkey check (<see cref="UixEvenBetterHandbook.MappingHeld"/>,
 /// <see cref="UixEvenBetterHandbook.IsDown"/>).
 /// </summary>
 public class UixEvenBetterHandbookTests
@@ -442,6 +443,48 @@ public class UixEvenBetterHandbookTests
     [InlineData(UixEbhBuildState.Building, long.MinValue)]
     public void ShouldRefilter_Running_NegativeElapsed_Refilters(UixEbhBuildState state, long ms)
         => Assert.True(UixEvenBetterHandbook.ShouldRefilter(dirty: true, state, phaseChanged: false, ms));
+
+    // ---------- StatusOnlyChanged ----------
+
+    [Theory]
+    [InlineData(null, -1L)]
+    [InlineData(null, 0L)]
+    [InlineData(0L, -1L)]
+    [InlineData(5L, 5L)]
+    [InlineData(6L, 5L)]
+    [InlineData(4L, 5L)]
+    [InlineData(long.MaxValue, long.MinValue)]
+    public void StatusOnlyChanged_RevisionMoved_NeverStatusOnly(long? statusRevision, long seen)
+        => Assert.False(UixEvenBetterHandbook.StatusOnlyChanged(revisionMoved: true, statusRevision, seen));
+
+    [Theory]
+    [InlineData(-1L)]
+    [InlineData(0L)]
+    [InlineData(5L)]
+    [InlineData(long.MinValue)]
+    [InlineData(long.MaxValue)]
+    public void StatusOnlyChanged_NoStatusRevision_False(long seen)
+        => Assert.False(UixEvenBetterHandbook.StatusOnlyChanged(revisionMoved: false, statusRevision: null, seen));
+
+    [Theory]
+    [InlineData(-1L)]
+    [InlineData(0L)]
+    [InlineData(5L)]
+    [InlineData(long.MinValue)]
+    [InlineData(long.MaxValue)]
+    public void StatusOnlyChanged_Unchanged_False(long revision)
+        => Assert.False(UixEvenBetterHandbook.StatusOnlyChanged(revisionMoved: false, revision, revision));
+
+    [Theory]
+    [InlineData(6L, 5L)] // higher
+    [InlineData(4L, 5L)] // lower (e.g. EvenBetterHandbook restarted its counter)
+    [InlineData(0L, -1L)] // first read: nothing seen yet
+    [InlineData(5L, -1L)]
+    [InlineData(-1L, 0L)]
+    [InlineData(long.MaxValue, long.MinValue)]
+    [InlineData(long.MinValue, long.MaxValue)]
+    public void StatusOnlyChanged_Differs_True(long statusRevision, long seen)
+        => Assert.True(UixEvenBetterHandbook.StatusOnlyChanged(revisionMoved: false, statusRevision, seen));
 
     // ---------- MappingHeld / IsDown ----------
 
