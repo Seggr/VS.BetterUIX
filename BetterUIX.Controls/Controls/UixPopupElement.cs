@@ -236,43 +236,14 @@ public abstract class UixPopupElement : UixElement, IUixPopupLayerHost
         }
         if (open)
         {
-            IReadOnlyList<bool> selectable = Panel.Selectable;
-            switch (args.KeyCode)
+            if (args.KeyCode == (int)GlKeys.Tab)
             {
-                case (int)GlKeys.Down:
-                    Panel.ActiveIndex = UixListNavigation.Move(Panel.ActiveIndex, 1, selectable);
-                    break;
-                case (int)GlKeys.Up:
-                    Panel.ActiveIndex = UixListNavigation.Move(Panel.ActiveIndex, -1, selectable);
-                    break;
-                case (int)GlKeys.Home:
-                case (int)GlKeys.PageUp:
-                    Panel.ActiveIndex = UixListNavigation.First(selectable);
-                    break;
-                case (int)GlKeys.End:
-                case (int)GlKeys.PageDown:
-                    Panel.ActiveIndex = UixListNavigation.Last(selectable);
-                    break;
-                case (int)GlKeys.Enter:
-                case (int)GlKeys.KeypadEnter:
-                case (int)GlKeys.Space:
-                    if (Panel.IsSelectable(Panel.ActiveIndex))
-                    {
-                        OnRowActivated(Panel.ActiveIndex);
-                    }
-                    break;
-                case (int)GlKeys.Escape:
-                    ClosePopup();
-                    break;
-                case (int)GlKeys.Tab:
-                    // Close and let the composer move the focus.
-                    ClosePopup();
-                    return;
-                default:
-                    // Other keys feed type-ahead (OnKeyPress); consume them so they do not reach game hotkeys.
-                    break;
+                // Close and let the composer move the focus.
+                ClosePopup();
+                return;
             }
-            Panel.ScrollIntoView(Panel.ActiveIndex, CurrentTheme);
+            // Other keys feed type-ahead (OnKeyPress); consume them so they do not reach game hotkeys.
+            NavigateOpenList(args.KeyCode, spaceActivates: true);
             args.Handled = true;
             return;
         }
@@ -282,6 +253,55 @@ public abstract class UixPopupElement : UixElement, IUixPopupLayerHost
             return;
         }
         base.OnKeyDown(capi, args);
+    }
+
+    /// <summary>
+    /// The open list's navigation keys: Up / Down move the highlight (skipping disabled rows), Home / PageUp and End / PageDown jump to the
+    /// first / last row, Enter (and Space when <paramref name="spaceActivates"/>) activates the highlighted row, Escape closes the list.
+    /// True when <paramref name="keyCode"/> is one of them (handled); false for any other key or while the list is closed. Shared by the
+    /// focused control (<see cref="OnKeyDown"/>) and owners that keep the focus elsewhere (<see cref="UixFieldActionMenu.HandleFieldKey"/>).
+    /// </summary>
+    protected bool NavigateOpenList(int keyCode, bool spaceActivates)
+    {
+        if (!open)
+        {
+            return false;
+        }
+        IReadOnlyList<bool> selectable = Panel.Selectable;
+        switch (keyCode)
+        {
+            case (int)GlKeys.Down:
+                Panel.ActiveIndex = UixListNavigation.Move(Panel.ActiveIndex, 1, selectable);
+                break;
+            case (int)GlKeys.Up:
+                Panel.ActiveIndex = UixListNavigation.Move(Panel.ActiveIndex, -1, selectable);
+                break;
+            case (int)GlKeys.Home:
+            case (int)GlKeys.PageUp:
+                Panel.ActiveIndex = UixListNavigation.First(selectable);
+                break;
+            case (int)GlKeys.End:
+            case (int)GlKeys.PageDown:
+                Panel.ActiveIndex = UixListNavigation.Last(selectable);
+                break;
+            case (int)GlKeys.Space when !spaceActivates:
+                return false;
+            case (int)GlKeys.Enter:
+            case (int)GlKeys.KeypadEnter:
+            case (int)GlKeys.Space:
+                if (Panel.IsSelectable(Panel.ActiveIndex))
+                {
+                    OnRowActivated(Panel.ActiveIndex);
+                }
+                break;
+            case (int)GlKeys.Escape:
+                ClosePopup();
+                return true;
+            default:
+                return false;
+        }
+        Panel.ScrollIntoView(Panel.ActiveIndex, CurrentTheme);
+        return true;
     }
 
     public override void OnKeyUp(ICoreClientAPI capi, KeyEvent args)

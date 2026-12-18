@@ -103,9 +103,16 @@ public static class UixEvenBetterHandbook
 
     /// <summary>
     /// The tab code of the Guides tab (vanilla's guide page category <c>"guide"</c>, a custom page category EvenBetterHandbook lists as its
-    /// own tab). The item category dropdown applies there too (<see cref="ItemCategoryAppliesTo"/>); not on Tutorials (<c>"tutorial"</c>).
+    /// own tab). The item category dropdown applies there too (<see cref="ItemCategoryAppliesTo"/>), with the mod entries only
+    /// (<see cref="CategoriesFor"/>); not on Tutorials (<c>"tutorial"</c>).
     /// </summary>
     public const string GuidesTabCode = "guide";
+
+    /// <summary>
+    /// The code prefix of EvenBetterHandbook's mod entries in <c>GetCategories</c> (<c>mod:&lt;modid&gt;</c>, ordinal): the only item
+    /// categories that mean something on the Guides tab (<see cref="CategoriesFor"/>).
+    /// </summary>
+    public const string ModCategoryPrefix = "mod:";
 
     /// <summary>
     /// While the build runs (<see cref="UixEbhBuildState.Loading"/> / <see cref="UixEbhBuildState.Building"/>) the open list is
@@ -184,10 +191,44 @@ public static class UixEvenBetterHandbook
     /// The item category passed to <c>SearchGroups</c>: <paramref name="itemCategory"/> (null when empty; any code EvenBetterHandbook
     /// offers, e.g. a creative tab code or <c>mod:&lt;modid&gt;</c>, unchanged) on the nav tabs the item category filter applies to
     /// (<see cref="ItemCategoryAppliesTo"/>: Everything, Blocks and Items, Bookmarks, Guides), else null (no category filter; the dropdown
-    /// is disabled there).
+    /// is disabled there). On Guides only a mod entry (<see cref="IsModCategory"/>) applies: a remembered creative item category counts as
+    /// "All categories" there (EvenBetterHandbook's rule: item categories do nothing on Guides) and stays remembered for the other tabs.
     /// </summary>
     public static string? ItemCategoryFor(string? tabCode, string? itemCategory)
-        => ItemCategoryAppliesTo(tabCode) && !string.IsNullOrEmpty(itemCategory) ? itemCategory : null;
+    {
+        if (!ItemCategoryAppliesTo(tabCode) || string.IsNullOrEmpty(itemCategory))
+        {
+            return null;
+        }
+        return string.Equals(tabCode, GuidesTabCode, StringComparison.Ordinal) && !IsModCategory(itemCategory) ? null : itemCategory;
+    }
+
+    /// <summary>Whether <paramref name="code"/> is one of EvenBetterHandbook's mod entries (starts with <see cref="ModCategoryPrefix"/>, ordinal).</summary>
+    public static bool IsModCategory(string? code) => code is not null && code.StartsWith(ModCategoryPrefix, StringComparison.Ordinal);
+
+    /// <summary>
+    /// The item category dropdown's entries on the nav tab <paramref name="tabCode"/> (EvenBetterHandbook's rule; "All categories" is the
+    /// caller's first option and not part of the result): on Guides (<see cref="GuidesTabCode"/>, ordinal) only the mod entries of
+    /// <paramref name="entries"/> (<see cref="IsModCategory"/>; creative item categories do nothing there), on every other tab all of them.
+    /// Order and entries unchanged; returns <paramref name="entries"/> itself when nothing is left out.
+    /// </summary>
+    public static IReadOnlyList<(string Code, string Label)> CategoriesFor(string? tabCode, IReadOnlyList<(string Code, string Label)> entries)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        if (!string.Equals(tabCode, GuidesTabCode, StringComparison.Ordinal))
+        {
+            return entries;
+        }
+        var mods = new List<(string Code, string Label)>(entries.Count);
+        foreach ((string Code, string Label) entry in entries)
+        {
+            if (IsModCategory(entry.Code))
+            {
+                mods.Add(entry);
+            }
+        }
+        return mods.Count == entries.Count ? entries : mods;
+    }
 
     /// <summary>Whether two (code, label) lists are equal (ordinal, in order): changed categories or search scopes recompose the overview.</summary>
     public static bool SameEntries(IReadOnlyList<(string Code, string Label)>? a, IReadOnlyList<(string Code, string Label)>? b)
@@ -331,31 +372,6 @@ public static class UixEvenBetterHandbook
     /// </summary>
     public static string? EmptyCountText(UixEbhBuildState state, string loadingText)
         => state == UixEbhBuildState.Settled ? null : loadingText;
-
-    // ---------- superseded (the build status moved from the result count slot into the title bar) ----------
-    // Kept internal only so the existing tests still compile until they are updated; delete together with those tests.
-
-    [Obsolete("The status line is shown in the title bar now; use EmptyCountText(state, loadingText). Remove with its tests.")]
-    internal static string? CountText(UixEbhBuildState state, string? statusLine, int count, string loadingText, bool statusInCount)
-    {
-        if (statusInCount && state != UixEbhBuildState.Settled)
-        {
-            return string.IsNullOrEmpty(statusLine) ? loadingText : statusLine;
-        }
-#pragma warning disable CS0618 // the obsolete pair belongs together
-        return count <= 0 ? EmptyCountText(state, statusLine, loadingText) : null;
-#pragma warning restore CS0618
-    }
-
-    [Obsolete("The status line is shown in the title bar now; use EmptyCountText(state, loadingText). Remove with its tests.")]
-    internal static string? EmptyCountText(UixEbhBuildState state, string? statusLine, string loadingText)
-    {
-        if (state == UixEbhBuildState.Settled)
-        {
-            return null;
-        }
-        return string.IsNullOrEmpty(statusLine) ? loadingText : statusLine;
-    }
 
     /// <summary>
     /// Whether the open list re-filters for EvenBetterHandbook's changes now: only when a change is pending (<paramref name="dirty"/>);

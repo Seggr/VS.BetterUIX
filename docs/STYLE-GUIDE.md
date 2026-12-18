@@ -1603,7 +1603,9 @@ checks stay as guards.
   EvenBetterHandbook page), `UixFlatListGroupHeader` (`BetterUIX/Vanilla/`, group header row, `IUixFlatListPassiveRow`: `UixFlatList`
   neither counts, highlights nor clicks it). Pure: `UixEvenBetterHandbook` (ids, versions, presenter step, tab lookup, scope resolve,
   grouped list rows `ListRows`, scroll anchor by page code `AnchorScroll`, empty-list count text `EmptyCountText`, item category
-  gate `ItemCategoryAppliesTo` (Everything, Blocks and Items, Bookmarks, Guides)), `UixHandbookBrowseHistory`
+  gate `ItemCategoryAppliesTo` (Everything, Blocks and Items, Bookmarks, Guides), the Guides dropdown lists the `mod:` entries only,
+  `CategoriesFor` / `IsModCategory`), `UixSearchKeys` (`BetterUIX.Controls/Controls/`, search field keys: Down opens the trailing
+  action's menu, its navigation keys routed while open), `UixHandbookBrowseHistory`
   (vanilla Back / Overview / search history), `UixHandbookLayout.WithDetailHeader` (detail header row), `UixHandbookLayout.SearchOptionsIcon`
   (the search options icon inside the search field), `UixTitleBarMovableLayout.StatusSlot` / `StatusX` (title bar status line),
   `UixFlatListGroupLayout`. Visuals: the converted
@@ -1611,7 +1613,8 @@ checks stay as guards.
   bookmark toggle reuses `button.outline` / `button.primary`; with API v2 the item category dropdown is the converted handbook's
   (`UixSelect`, `input` / `popover`; EvenBetterHandbook's item and `mod:<modid>` categories, codes passed through), the search options
   icon the search field's trailing action (`UixSearchInput.ActionIcon` `Sliders`, class `input.action`, menu `UixFieldActionMenu`: radio
-  items `menu.item` in a `popover`), the build status a muted title bar line (`UixThemedDialogTitleBar.StatusText` /
+  items `menu.item` in a `popover`; keyboard through the field, `UixFieldActionMenu.HandleFieldKey`), the build status (while the
+  build runs; nothing once it settled) a muted title bar line on the overview and detail pages (`UixThemedDialogTitleBar.StatusText` /
   `TitleBarStatusText`, reuses `label.muted`; the count slot reads "n results", "Loading…" for an empty list while the build runs), and
   the group header rows the new class `flatlist.group`. Client settings `betteruixEbhCategoryCode`,
   `betteruixEbhItemCategory`, `betteruixEbhSearchScope`. Lang keys `ebh-bookmark`, `ebh-bookmarked`, `ebh-searchoptions`.

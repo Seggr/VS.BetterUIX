@@ -168,10 +168,14 @@ public class UixMenuButton : UixPopupElement
 /// <c>.uix-input-group__action</c> with <c>data-uix="menu"</c>): the field draws the icon (<c>input.action</c>) and handles the press
 /// (<see cref="UixSearchInput.OnAction"/> toggles this menu); this element only holds the menu, anchored to the icon, and draws nothing
 /// itself. Its bounds are the icon's (<see cref="UixSearchInput.ActionBounds"/>), so a second press on the icon closes the menu and a
-/// tooltip can target it. The icon shows its pressed look while the menu is open (<see cref="UixSearchInput.ActionActive"/>). Mouse
-/// driven: it takes no keyboard focus (the field keeps it); a press outside or Escape (<see cref="UixPopups.HandleEscape"/>) closes it.
-/// Commands and radio items close the menu, checkbox items toggle in place; every activation raises <see cref="OnItemActivated"/>.
-/// Add it (with its popup layer) AFTER the field: <c>AddUixFieldActionMenu</c>.
+/// tooltip can target it (the tooltip hit-tests the bounds, so it shows although this element is not clickable). The icon shows its
+/// pressed look while the menu is open (<see cref="UixSearchInput.ActionActive"/>). It takes no keyboard focus: the field's editor keeps
+/// it, and the field routes the keys (<see cref="UixSearchKeys"/>): Down / Alt+Down in the field open the menu, and while it is open Up /
+/// Down / Home / End / PageUp / PageDown move the highlight, Enter activates it, Alt+Up / Alt+Down, Escape and Tab close it
+/// (<see cref="HandleFieldKey"/>); typing stays with the field. A press outside, on the field itself (text, padding, clear button: the
+/// composer never passes those on to this element, so the field reports them, <see cref="UixSearchInput.OnActionDismiss"/>) or Escape
+/// (<see cref="UixPopups.HandleEscape"/>) closes it. Commands and radio items close the menu, checkbox items toggle in place; every
+/// activation raises <see cref="OnItemActivated"/>. Add it (with its popup layer) AFTER the field: <c>AddUixFieldActionMenu</c>.
 /// </summary>
 public class UixFieldActionMenu : UixPopupElement
 {
@@ -193,6 +197,8 @@ public class UixFieldActionMenu : UixPopupElement
         Placement = placement;
         Panel.SetItems(items);
         field.OnAction = Toggle;
+        field.ActionKeyHandler = HandleFieldKey;
+        field.OnActionDismiss = ClosePopup;
     }
 
     /// <summary>Raised for every activated item (with its checked state for checkbox / radio items).</summary>
@@ -218,6 +224,26 @@ public class UixFieldActionMenu : UixPopupElement
         {
             OpenPopup(UixListNavigation.First(Panel.Selectable));
         }
+    }
+
+    /// <summary>
+    /// A key from the field's editor while the menu is open (<see cref="UixSearchInput.ActionKeyHandler"/>; the field keeps the focus):
+    /// the open list's navigation (Up / Down / Home / End / PageUp / PageDown, Enter activates, Escape closes; not Space, which types);
+    /// Tab closes the menu and returns false so the focus moves on. False for every other key (it stays with the editor) and while closed.
+    /// </summary>
+    public bool HandleFieldKey(KeyEvent args)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        if (!IsPopupOpen)
+        {
+            return false;
+        }
+        if (args.KeyCode == (int)GlKeys.Tab)
+        {
+            ClosePopup();
+            return false;
+        }
+        return NavigateOpenList(args.KeyCode, spaceActivates: false);
     }
 
     public override void ComposeElements(Context ctxStatic, ImageSurface surfaceStatic)

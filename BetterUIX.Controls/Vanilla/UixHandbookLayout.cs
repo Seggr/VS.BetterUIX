@@ -197,24 +197,6 @@ public static class UixHandbookLayout
         return new UixRect(search.X + left, search.Y + top, size, size);
     }
 
-    // ---------- superseded (the search options button moved inside the search field) ----------
-    // Kept internal only so the existing tests still compile until they are updated; delete together with those tests.
-
-    [Obsolete("Superseded by SearchOptionsIcon (the options icon sits inside the search field); remove with its tests.")]
-    internal const float SearchOptionsGap = UixGapRoles.ButtonRow;
-
-    [Obsolete("Superseded by SearchOptionsIcon (the options icon sits inside the search field); remove with its tests.")]
-    internal static (UixRect Field, UixRect Options) SplitSearch(UixRect search)
-    {
-        float w = Size(search.Width);
-        float size = Math.Min(Size(search.Height), w);
-#pragma warning disable CS0618 // the obsolete pair belongs together
-        float gap = Math.Min(SearchOptionsGap, w - size);
-#pragma warning restore CS0618
-        float fieldW = Math.Max(0f, w - size - gap);
-        return (search with { Width = fieldW }, new UixRect(search.X + w - size, search.Y, size, size));
-    }
-
     /// <summary>
     /// The nav tab height: the theme's (<paramref name="themeTabHeight"/>) unless <paramref name="count"/> tabs with
     /// <paramref name="tabGap"/> between them and <paramref name="groupGaps"/> of group spacing do not fit <paramref name="available"/>;

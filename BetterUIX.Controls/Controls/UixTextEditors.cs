@@ -104,6 +104,12 @@ public class UixTextEditor : GuiElementTextInput, IUixFocusRingOwner
     /// <summary>Raised after the editor gained focus.</summary>
     public Action? FocusGainedHandler { get; set; }
 
+    /// <summary>
+    /// Raised after a left press on the (enabled) editor placed the caret. The composer stops at the element that handles a press, so
+    /// elements added after the editor (a field's action menu) never see it: the owning field reports it (<see cref="UixSearchInput"/>).
+    /// </summary>
+    public Action? PressedHandler { get; set; }
+
     /// <summary>Opacity applied to the caret (the owning field's opacity).</summary>
     public float CaretOpacity { get; set; } = 1f;
 
@@ -188,6 +194,7 @@ public class UixTextEditor : GuiElementTextInput, IUixFocusRingOwner
             return;
         }
         base.OnMouseDownOnElement(capi, args);
+        PressedHandler?.Invoke();
     }
 
     public override void OnKeyDown(ICoreClientAPI capi, KeyEvent args)

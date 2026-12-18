@@ -101,6 +101,22 @@ public class UixSelect : UixPopupElement
         }
     }
 
+    /// <summary>
+    /// Replaces the options in place (no recompose of the composer) and selects <paramref name="selectedIndex"/> (out of range = the
+    /// placeholder), without raising <see cref="OnChanged"/>; an open list closes first. The width stays as composed (fixed bounds keep
+    /// theirs; an auto width is not re-measured).
+    /// </summary>
+    public void SetOptions(IReadOnlyList<UixSelectOption> newOptions, int selectedIndex)
+    {
+        ArgumentNullException.ThrowIfNull(newOptions);
+        ClosePopup();
+        options = newOptions.ToArray();
+        this.selectedIndex = selectedIndex >= 0 && selectedIndex < options.Length ? selectedIndex : -1;
+        Panel.SetItems(options.Select(o => o.ToMenuItem()).ToArray());
+        SyncChecks();
+        RegenerateValue();
+    }
+
     private void SyncChecks()
     {
         for (int i = 0; i < options.Length; i++)

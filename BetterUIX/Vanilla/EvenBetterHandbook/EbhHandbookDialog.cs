@@ -29,11 +29,13 @@ namespace BetterUIX.Vanilla.EvenBetterHandbook;
 /// matching and order). EvenBetterHandbook's pages draw their own rows (<see cref="EbhHandbookListItem"/>). With v2 the overview also has
 /// the converted handbook's item category dropdown (<c>GetCategories</c>: item categories and EvenBetterHandbook's <c>mod:&lt;modid&gt;</c>
 /// mod entries, codes passed through unchanged; remembered in <see cref="ItemCategorySettingKey"/>; enabled on Everything, Blocks and Items,
-/// Bookmarks and Guides, <see cref="UixEvenBetterHandbook.ItemCategoryAppliesTo"/>) and a search options icon inside the search field (its
+/// Bookmarks and Guides, <see cref="UixEvenBetterHandbook.ItemCategoryAppliesTo"/>; on Guides only "All categories" and the mod entries,
+/// <see cref="UixEvenBetterHandbook.CategoriesFor"/>) and a search options icon inside the search field (its
 /// trailing action, <see cref="UixFieldActionMenu"/>; scope menu from <c>GetSearchScopes</c>, single choice, remembered in
-/// <see cref="ScopeSettingKey"/>). The list and the build status (<c>GetStatus().Line</c>: a single muted line in the window's title bar,
-/// <see cref="UixThemedDialogTitleBar.StatusText"/>, between the title and the Movable switch, ellipsized, updated in place) refresh while
-/// the window is open when EvenBetterHandbook reports a change (<c>Changed</c> / <c>Revision</c>): the status line at most every
+/// <see cref="ScopeSettingKey"/>). The list and the build status (<c>GetStatus().Line</c> while the build runs, nothing once it settled:
+/// a single muted line in the window's title bar, <see cref="UixThemedDialogTitleBar.StatusText"/>, between the title and the Movable
+/// switch, ellipsized, updated in place, on the detail page too) refresh while the window is open when EvenBetterHandbook reports a change
+/// (<c>Changed</c> / <c>Revision</c>): the status line at most every
 /// <see cref="PollIntervalMs"/>, the list (scroll kept) by <see cref="UixEvenBetterHandbook.ShouldRefilter"/> (immediately once the build
 /// settled or when its phase changes, else at most every <see cref="UixEvenBetterHandbook.BuildingRefilterIntervalMs"/>; the top page keeps
 /// its place by its code, <see cref="UixEvenBetterHandbook.AnchorScroll"/>); changed tabs, item categories or scopes recompose the overview.
@@ -98,6 +100,9 @@ internal sealed class EbhHandbookDialog : GuiDialog
     // Contract v2: item category dropdown and search scope menu.
     private IReadOnlyList<(string Code, string Label)> itemCategories = Array.Empty<(string, string)>();
     private IReadOnlyList<UixHandbookCategory> itemCategoryOptions = Array.Empty<UixHandbookCategory>();
+
+    /// <summary>The dropdown's options on the current tab (<see cref="UixEvenBetterHandbook.CategoriesFor"/>: Guides lists the mod entries only).</summary>
+    private IReadOnlyList<UixHandbookCategory> tabCategoryOptions = Array.Empty<UixHandbookCategory>();
     private string? itemCategory;
     private IReadOnlyList<(string Code, string Label)> scopes = Array.Empty<(string, string)>();
     private string scope = UixEvenBetterHandbook.ScopeAll;
@@ -117,6 +122,10 @@ internal sealed class EbhHandbookDialog : GuiDialog
     private long lastStatusMs = -1;
     private long seenRevision = -1;
     private long seenStatusRevision = -1;
+
+    // Detail page open: its title bar status follows EvenBetterHandbook (RefreshDetailStatus).
+    private long lastDetailPollMs = -1;
+    private long detailSeenRevision = -1;
 
     // EvenBetterHandbook's build status, as last read (ReadStatus).
     private UixEbhBuildState buildState = UixEbhBuildState.Loading;
@@ -327,8 +336,10 @@ internal sealed class EbhHandbookDialog : GuiDialog
     /// <summary>
     /// The item category dropdown (contract v2 with <c>GetCategories</c>; null otherwise): "All categories" and EvenBetterHandbook's
     /// categories in its order (item categories, then its <c>mod:&lt;modid&gt;</c> mod entries; codes and labels used as given, never read as
-    /// creative tab codes); the remembered selection is kept while the build runs and dropped (not saved) once it settled
-    /// without that category. Enabled where the filter applies (<see cref="UixEvenBetterHandbook.ItemCategoryFor"/>).
+    /// creative tab codes); on Guides only the mod entries (<see cref="UixEvenBetterHandbook.CategoriesFor"/>, EvenBetterHandbook's rule).
+    /// The remembered selection is checked against all categories: kept while the build runs and dropped (not saved) once it settled
+    /// without that category; a creative item category shows as "All categories" on Guides and stays remembered for the other tabs
+    /// (<see cref="UixEvenBetterHandbook.ItemCategoryFor"/>). Enabled where the filter applies and the tab has categories.
     /// </summary>
     private HandbookCategoryContent? ItemCategoryContent()
     {
@@ -336,35 +347,54 @@ internal sealed class EbhHandbookDialog : GuiDialog
         {
             itemCategories = Array.Empty<(string, string)>();
             itemCategoryOptions = Array.Empty<UixHandbookCategory>();
+            tabCategoryOptions = Array.Empty<UixHandbookCategory>();
             return null;
         }
         itemCategories = api.GetCategories!() ?? Array.Empty<(string, string)>();
-        var options = new List<UixHandbookCategory>(itemCategories.Count);
-        foreach ((string code, string label) in itemCategories)
+        itemCategoryOptions = CategoryOptions(itemCategories);
+        itemCategory = UixHandbookCategoryFilter.Resolve(itemCategoryOptions, itemCategory, buildState == UixEbhBuildState.Settled);
+        tabCategoryOptions = CategoryOptions(UixEvenBetterHandbook.CategoriesFor(category, itemCategories));
+        return new HandbookCategoryContent(CategorySelectOptions(tabCategoryOptions), TabCategoryIndex(), OnItemCategory, ItemCategoryEnabled());
+    }
+
+    /// <summary>The dropdown options of EvenBetterHandbook's (code, label) entries: empty codes left out, an empty label shows the code.</summary>
+    private static IReadOnlyList<UixHandbookCategory> CategoryOptions(IReadOnlyList<(string Code, string Label)> entries)
+    {
+        var options = new List<UixHandbookCategory>(entries.Count);
+        foreach ((string code, string label) in entries)
         {
             if (!string.IsNullOrEmpty(code))
             {
                 options.Add(new UixHandbookCategory(code, string.IsNullOrEmpty(label) ? code : label));
             }
         }
-        itemCategoryOptions = options;
-        itemCategory = UixHandbookCategoryFilter.Resolve(options, itemCategory, buildState == UixEbhBuildState.Settled);
+        return options;
+    }
+
+    /// <summary>"All categories" followed by <paramref name="options"/>.</summary>
+    private static List<UixSelectOption> CategorySelectOptions(IReadOnlyList<UixHandbookCategory> options)
+    {
         var items = new List<UixSelectOption>(options.Count + 1) { new(UixHandbookDialog.AllCategoriesText()) };
         foreach (UixHandbookCategory option in options)
         {
             items.Add(new UixSelectOption(option.Name));
         }
-        return new HandbookCategoryContent(items, UixHandbookCategoryFilter.IndexOf(options, itemCategory), OnItemCategory, ItemCategoryEnabled());
+        return items;
     }
 
-    private bool ItemCategoryEnabled() => itemCategoryOptions.Count != 0 && UixEvenBetterHandbook.ItemCategoryAppliesTo(category);
+    /// <summary>The dropdown index of the item category in effect on the current tab (0 = "All categories").</summary>
+    private int TabCategoryIndex()
+        => UixHandbookCategoryFilter.IndexOf(tabCategoryOptions, UixEvenBetterHandbook.ItemCategoryFor(category, itemCategory));
+
+    private bool ItemCategoryEnabled() => tabCategoryOptions.Count != 0 && UixEvenBetterHandbook.ItemCategoryAppliesTo(category);
 
     private void OnItemCategory(int index)
     {
         try
         {
-            string? code = UixHandbookCategoryFilter.CodeAt(itemCategoryOptions, index);
-            if (string.Equals(code, itemCategory, StringComparison.Ordinal))
+            string? code = UixHandbookCategoryFilter.CodeAt(tabCategoryOptions, index);
+            // Compared with the category in effect: picking "All categories" again on Guides keeps a remembered item category.
+            if (string.Equals(code, UixEvenBetterHandbook.ItemCategoryFor(category, itemCategory), StringComparison.Ordinal))
             {
                 return;
             }
@@ -378,13 +408,27 @@ internal sealed class EbhHandbookDialog : GuiDialog
         }
     }
 
-    /// <summary>Enables the item category dropdown on the tabs it applies to (after a tab change).</summary>
-    private void SyncItemCategoryEnabled()
+    /// <summary>
+    /// After a tab change: the dropdown's options for the new tab (<see cref="UixEvenBetterHandbook.CategoriesFor"/>; replaced in place when
+    /// they differ, no recompose), its selection (the item category in effect there) and whether it is enabled.
+    /// </summary>
+    private void SyncItemCategory()
     {
-        if (overview?.GetElement(UixHandbookDialog.CategoryKey) is UixSelect select)
+        if (overview?.GetElement(UixHandbookDialog.CategoryKey) is not UixSelect select)
         {
-            select.Enabled = ItemCategoryEnabled();
+            return;
         }
+        IReadOnlyList<UixHandbookCategory> next = CategoryOptions(UixEvenBetterHandbook.CategoriesFor(category, itemCategories));
+        if (!next.SequenceEqual(tabCategoryOptions))
+        {
+            tabCategoryOptions = next;
+            select.SetOptions(CategorySelectOptions(next), TabCategoryIndex());
+        }
+        else
+        {
+            select.SelectedIndex = TabCategoryIndex();
+        }
+        select.Enabled = ItemCategoryEnabled();
     }
 
     /// <summary>
@@ -841,7 +885,7 @@ internal sealed class EbhHandbookDialog : GuiDialog
     {
         category = code;
         capi.Settings.String[CategorySettingKey] = code ?? "";
-        SyncItemCategoryEnabled();
+        SyncItemCategory();
         Filter(resetScroll: true);
     }
 
@@ -941,6 +985,10 @@ internal sealed class EbhHandbookDialog : GuiDialog
             {
                 Refresh(); // contained; may recompose the overview
             }
+            else if (detail is not null && ReferenceEquals(CurrentComposer(), detail))
+            {
+                RefreshDetailStatus(); // contained; in place, never recomposes
+            }
             GuiComposer? current = CurrentComposer();
             if (current is null)
             {
@@ -1039,6 +1087,45 @@ internal sealed class EbhHandbookDialog : GuiDialog
     }
 
     /// <summary>
+    /// While a detail page shows: every <see cref="PollIntervalMs"/> the status line follows EvenBetterHandbook in the detail title bar (and
+    /// the hidden overview's, <see cref="ShowStatus"/>), in place without a recompose: with contract v2 when <c>StatusRevision</c> moved,
+    /// else (v1: the status follows <c>Revision</c>) when <c>Revision</c> moved since the last read here. The list is not re-filtered (it
+    /// is not shown); <see cref="Refresh"/> catches up from <c>Revision</c> when the overview shows again.
+    /// </summary>
+    private void RefreshDetailStatus()
+    {
+        long now = capi.ElapsedMilliseconds;
+        if (lastDetailPollMs >= 0 && now >= lastDetailPollMs && now - lastDetailPollMs < PollIntervalMs)
+        {
+            return;
+        }
+        lastDetailPollMs = now;
+        try
+        {
+            bool changed;
+            if (api.StatusRevision is { } statusRevision)
+            {
+                changed = statusRevision() != seenStatusRevision;
+            }
+            else
+            {
+                long revision = api.Revision();
+                changed = revision != detailSeenRevision;
+                detailSeenRevision = revision;
+            }
+            if (changed)
+            {
+                ReadStatus();
+                ShowStatus();
+            }
+        }
+        catch (Exception ex)
+        {
+            LogFailure("the status", ex);
+        }
+    }
+
+    /// <summary>
     /// Whether the overview must be recomposed for EvenBetterHandbook's changes: other tabs, other item categories (they appear while it
     /// builds its pages) or other search scopes (a language change).
     /// </summary>
@@ -1055,9 +1142,18 @@ internal sealed class EbhHandbookDialog : GuiDialog
         return api.HasSearchScopes && !UixEvenBetterHandbook.SameEntries(scopes, api.GetSearchScopes!());
     }
 
-    /// <summary>The status line text from the last <see cref="ReadStatus"/>: EvenBetterHandbook's line, else "Loading…" while nothing is listable.</summary>
+    /// <summary>
+    /// The status line text from the last <see cref="ReadStatus"/>: nothing once the build settled (the title bar then shows the title
+    /// only, like EvenBetterHandbook's own window), else EvenBetterHandbook's line, else "Loading…" while nothing is listable.
+    /// </summary>
     private string StatusText()
-        => statusLine.Length > 0 ? statusLine : buildState == UixEbhBuildState.Loading ? UixHandbookDialog.LoadingText() : "";
+    {
+        if (buildState == UixEbhBuildState.Settled)
+        {
+            return "";
+        }
+        return statusLine.Length > 0 ? statusLine : buildState == UixEbhBuildState.Loading ? UixHandbookDialog.LoadingText() : "";
+    }
 
     /// <summary>
     /// Shows the last read status: the status line in the title bars (<see cref="ShowStatusIn"/>), and the result count of an empty list

@@ -171,7 +171,6 @@ public class UixEvenBetterHandbookSearchTests
     [InlineData(null)]
     [InlineData("stack")]
     [InlineData("bookmarks")]
-    [InlineData("guide")]
     public void ItemCategoryFor_FilterTabs_TheCategory(string? tab)
         => Assert.Equal("ore", UixEvenBetterHandbook.ItemCategoryFor(tab, "ore"));
 

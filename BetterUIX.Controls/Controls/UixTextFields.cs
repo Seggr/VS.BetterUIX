@@ -73,7 +73,11 @@ internal sealed class UixFieldPart
 /// (<see cref="ActionIcon"/>, e.g. <see cref="UixIcon.Sliders"/> for search options) sits at the field's right end with the clear button
 /// left of it: a press raises <see cref="OnAction"/> (a menu attaches with <c>AddUixFieldActionMenu</c>, <see cref="UixFieldActionMenu"/>).
 /// Both actions resolve the <see cref="UixFormStyles.InputActionClass"/> style class; the text never runs under them
-/// (<see cref="UixInputLayout.Search(float, float, float, float, float, float, int)"/>).
+/// (<see cref="UixInputLayout.Search(float, float, float, float, float, float, int)"/>). Keys in the editor (<see cref="UixSearchKeys"/>):
+/// Down / Alt+Down raise <see cref="OnAction"/> when there is an action; while the action is active (<see cref="ActionActive"/>, its
+/// menu open) the menu's keys go to <see cref="ActionKeyHandler"/>, Alt+Up / Alt+Down raise <see cref="OnAction"/> again (toggle closed)
+/// and Escape raises <see cref="OnActionDismiss"/>; else Escape clears. The editor keeps the focus throughout (a press on the action
+/// refocuses it). A press anywhere else in the field while the action is active raises <see cref="OnActionDismiss"/>.
 /// </summary>
 public class UixSearchInput : UixTextFieldBase
 {
@@ -105,6 +109,7 @@ public class UixSearchInput : UixTextFieldBase
             UixFormMetrics.ActionSize(theme), UixFormMetrics.ActionMargin(theme), TextInset, actionIcon.HasValue ? 2 : 1);
         editor = new UixTextEditor(capi, EditorBounds(bounds, insets), EditorFont(m.FontSize));
         editor.KeyFilter = OnEditorKey;
+        editor.PressedHandler = DismissAction;
         searchIcon = new UixIconTexture(capi);
         clearIcon = new UixIconTexture(capi);
         this.actionIcon = new UixIconTexture(capi);
@@ -124,6 +129,19 @@ public class UixSearchInput : UixTextFieldBase
 
     /// <summary>Draws the trailing action in its pressed look while true (e.g. while the action's menu is open).</summary>
     public bool ActionActive { get; set; }
+
+    /// <summary>
+    /// While <see cref="ActionActive"/>: sees the editor's navigation keys first (<see cref="UixSearchKeyAction.Menu"/>; the action's menu
+    /// sets it, <see cref="UixFieldActionMenu.HandleFieldKey"/>); return true when handled.
+    /// </summary>
+    public Func<KeyEvent, bool>? ActionKeyHandler { get; set; }
+
+    /// <summary>
+    /// Raised while <see cref="ActionActive"/> when a press lands elsewhere in the field (text, padding, clear button) or Escape is pressed:
+    /// the action's menu closes (<see cref="UixFieldActionMenu"/> sets it). The composer stops at the element that handles a press, so a
+    /// menu added after the field never sees presses on the field itself.
+    /// </summary>
+    public Action? OnActionDismiss { get; set; }
 
     public override GuiElementEditableTextBase Editor => editor;
 
@@ -145,12 +163,32 @@ public class UixSearchInput : UixTextFieldBase
 
     private bool OnEditorKey(KeyEvent args)
     {
-        if (args.KeyCode == (int)GlKeys.Escape && Editor.GetText().Length > 0)
+        bool hasAction = ActionIcon.HasValue && OnAction is not null;
+        switch (UixSearchKeys.Decide(args.KeyCode, args.AltPressed, hasAction, ActionActive, Editor.GetText().Length > 0))
         {
-            Clear();
-            return true;
+            case UixSearchKeyAction.ToggleAction:
+                OnAction?.Invoke();
+                return true;
+            case UixSearchKeyAction.Menu:
+                return ActionKeyHandler?.Invoke(args) == true;
+            case UixSearchKeyAction.CloseAction:
+                OnActionDismiss?.Invoke();
+                return true;
+            case UixSearchKeyAction.Clear:
+                Clear();
+                return true;
+            default:
+                return false;
         }
-        return false;
+    }
+
+    /// <summary>A press elsewhere in the field while the action is active: <see cref="OnActionDismiss"/>.</summary>
+    private void DismissAction()
+    {
+        if (ActionActive)
+        {
+            OnActionDismiss?.Invoke();
+        }
     }
 
     /// <summary>Empties the field (raising the change callbacks) and focuses it.</summary>
@@ -211,8 +249,13 @@ public class UixSearchInput : UixTextFieldBase
         {
             actionPressed = true;
             OnAction?.Invoke();
+            // The composer took the focus off the editor (it was not the element pressed): give it back, so the menu's keys
+            // (ActionKeyHandler) and typing keep working.
+            FocusEditor();
             return true;
         }
+        // The padding (focuses the editor) or the clear button: the composer stops here, a menu added after the field never sees it.
+        DismissAction();
         if (!OverClear(mouseX, mouseY))
         {
             return false;
@@ -237,6 +280,13 @@ public class UixSearchInput : UixTextFieldBase
     {
         UixTheme theme = runtime.Theme;
         editor.CaretOpacity = visual.Opacity;
+        // A release outside this composer (another dialog, outside the window) never reaches OnMouseUp: drop the pressed look once the
+        // left button is up.
+        if ((clearPressed || actionPressed) && !UixSafeApi.IsLeftMouseDown(api))
+        {
+            clearPressed = false;
+            actionPressed = false;
+        }
         float scale = GuiScale;
         UixRect field = LayoutRect;
         UixInputMetrics m = UixFormMetrics.Input(UixInputSize.Md, theme);
