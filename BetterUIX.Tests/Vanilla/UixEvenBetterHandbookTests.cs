@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using BetterUIX.Controls.Vanilla;
+using Vintagestory.API.Client;
 using Xunit;
 
 namespace BetterUIX.Tests.Vanilla;
@@ -10,7 +11,10 @@ namespace BetterUIX.Tests.Vanilla;
 /// <see cref="UixEvenBetterHandbook"/>: the constants of EvenBetterHandbook's reflection contract, the presenter-slot rule
 /// (<see cref="UixEvenBetterHandbook.PresenterStep"/>: register into an empty slot, never displace another owner), the tab lookup
 /// (<see cref="UixEvenBetterHandbook.TabIndex"/>: exact code, else "Everything", else 0) and the tab-list comparison
-/// (<see cref="UixEvenBetterHandbook.SameTabs"/>: code, label and gap in order, ordinal).
+/// (<see cref="UixEvenBetterHandbook.SameTabs"/>: code, label and gap in order, ordinal), the build-state rules
+/// (<see cref="UixEvenBetterHandbook.BuildState"/>, <see cref="UixEvenBetterHandbook.EmptyCountText"/>,
+/// <see cref="UixEvenBetterHandbook.ShouldRefilter"/>) and the raw hotkey check (<see cref="UixEvenBetterHandbook.MappingHeld"/>,
+/// <see cref="UixEvenBetterHandbook.IsDown"/>).
 /// </summary>
 public class UixEvenBetterHandbookTests
 {
@@ -279,5 +283,355 @@ public class UixEvenBetterHandbookTests
         b[2] = (b[2].Code, "Things", b[2].GapBefore);
         Assert.Equal(UixEvenBetterHandbook.SameTabs(a, b), UixEvenBetterHandbook.SameTabs(b, a));
         Assert.Equal(UixEvenBetterHandbook.SameTabs(a, Tabs()), UixEvenBetterHandbook.SameTabs(Tabs(), a));
+    }
+
+    // ---------- BuildState ----------
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("loading")]
+    [InlineData("names")]
+    [InlineData("recipes")]
+    [InlineData("pages")]
+    [InlineData("modpages")]
+    [InlineData("cached")]
+    [InlineData("ready")]
+    [InlineData("incomplete")]
+    [InlineData("failed")]
+    [InlineData("inactive")]
+    [InlineData("unknown")]
+    public void BuildState_NotReady_LoadingForAnyPhase(string? phase)
+        => Assert.Equal(UixEbhBuildState.Loading, UixEvenBetterHandbook.BuildState(isReady: false, phase));
+
+    [Fact]
+    public void BuildState_ReadyLoadingPhase_Loading()
+        => Assert.Equal(UixEbhBuildState.Loading, UixEvenBetterHandbook.BuildState(isReady: true, "loading"));
+
+    [Theory]
+    [InlineData("names")]
+    [InlineData("recipes")]
+    [InlineData("pages")]
+    [InlineData("modpages")]
+    [InlineData("cached")]
+    public void BuildState_RunningPhases_Building(string phase)
+        => Assert.Equal(UixEbhBuildState.Building, UixEvenBetterHandbook.BuildState(isReady: true, phase));
+
+    [Theory]
+    [InlineData("ready")]
+    [InlineData("incomplete")]
+    [InlineData("failed")]
+    [InlineData("inactive")]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("unknown")]
+    [InlineData("somefuturephase")]
+    public void BuildState_SettledOrUnknownPhases_Settled(string? phase)
+        => Assert.Equal(UixEbhBuildState.Settled, UixEvenBetterHandbook.BuildState(isReady: true, phase));
+
+    [Theory]
+    [InlineData("Names")] // ordinal: a differently cased phase is unknown, so settled
+    [InlineData("NAMES")]
+    [InlineData("Pages")]
+    [InlineData("Cached")]
+    [InlineData("Loading")]
+    [InlineData("LOADING")]
+    [InlineData(" names")] // no trimming
+    [InlineData("names ")]
+    [InlineData(" loading")]
+    public void BuildState_PhaseIsOrdinalCaseSensitive_Settled(string phase)
+        => Assert.Equal(UixEbhBuildState.Settled, UixEvenBetterHandbook.BuildState(isReady: true, phase));
+
+    [Fact]
+    public void BuildState_EnumOrder_LoadingIsTheDefault()
+    {
+        Assert.Equal(UixEbhBuildState.Loading, default(UixEbhBuildState));
+        Assert.Equal(new[] { UixEbhBuildState.Loading, UixEbhBuildState.Building, UixEbhBuildState.Settled },
+            Enum.GetValues<UixEbhBuildState>());
+    }
+
+    // ---------- EmptyCountText ----------
+
+    private const string LoadingText = "Loading handbook...";
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("Building pages (12/40)")]
+    public void EmptyCountText_Settled_Null(string? statusLine)
+        => Assert.Null(UixEvenBetterHandbook.EmptyCountText(UixEbhBuildState.Settled, statusLine, LoadingText));
+
+    [Theory]
+    [InlineData(UixEbhBuildState.Loading)]
+    [InlineData(UixEbhBuildState.Building)]
+    public void EmptyCountText_Running_WithStatusLine_TheLine(UixEbhBuildState state)
+    {
+        Assert.Equal("Building pages (12/40)", UixEvenBetterHandbook.EmptyCountText(state, "Building pages (12/40)", LoadingText));
+        Assert.Equal(" ", UixEvenBetterHandbook.EmptyCountText(state, " ", LoadingText)); // whitespace is not empty: shown as is
+    }
+
+    [Theory]
+    [InlineData(UixEbhBuildState.Loading, null)]
+    [InlineData(UixEbhBuildState.Loading, "")]
+    [InlineData(UixEbhBuildState.Building, null)]
+    [InlineData(UixEbhBuildState.Building, "")]
+    public void EmptyCountText_Running_NoStatusLine_LoadingText(UixEbhBuildState state, string? statusLine)
+        => Assert.Equal(LoadingText, UixEvenBetterHandbook.EmptyCountText(state, statusLine, LoadingText));
+
+    // ---------- ShouldRefilter ----------
+
+    [Fact]
+    public void ShouldRefilter_Interval_Is2000()
+        => Assert.Equal(2000L, UixEvenBetterHandbook.BuildingRefilterIntervalMs);
+
+    [Theory]
+    [InlineData(UixEbhBuildState.Loading, false, 0L)]
+    [InlineData(UixEbhBuildState.Loading, true, 0L)]
+    [InlineData(UixEbhBuildState.Loading, false, 5000L)]
+    [InlineData(UixEbhBuildState.Loading, false, -1L)]
+    [InlineData(UixEbhBuildState.Building, false, 0L)]
+    [InlineData(UixEbhBuildState.Building, true, 0L)]
+    [InlineData(UixEbhBuildState.Building, false, 2000L)]
+    [InlineData(UixEbhBuildState.Building, true, long.MaxValue)]
+    [InlineData(UixEbhBuildState.Building, false, long.MinValue)]
+    [InlineData(UixEbhBuildState.Settled, false, 0L)]
+    [InlineData(UixEbhBuildState.Settled, true, 0L)]
+    [InlineData(UixEbhBuildState.Settled, false, 99999L)]
+    public void ShouldRefilter_NotDirty_NeverRefilters(UixEbhBuildState state, bool phaseChanged, long ms)
+        => Assert.False(UixEvenBetterHandbook.ShouldRefilter(dirty: false, state, phaseChanged, ms));
+
+    [Theory]
+    [InlineData(0L)]
+    [InlineData(1L)]
+    [InlineData(1999L)]
+    [InlineData(-5L)]
+    public void ShouldRefilter_SettledDirty_Immediately(long ms)
+        => Assert.True(UixEvenBetterHandbook.ShouldRefilter(dirty: true, UixEbhBuildState.Settled, phaseChanged: false, ms));
+
+    [Theory]
+    [InlineData(UixEbhBuildState.Loading)]
+    [InlineData(UixEbhBuildState.Building)]
+    [InlineData(UixEbhBuildState.Settled)]
+    public void ShouldRefilter_PhaseChanged_Immediately(UixEbhBuildState state)
+    {
+        Assert.True(UixEvenBetterHandbook.ShouldRefilter(dirty: true, state, phaseChanged: true, 0));
+        Assert.True(UixEvenBetterHandbook.ShouldRefilter(dirty: true, state, phaseChanged: true, 1999));
+    }
+
+    [Theory]
+    [InlineData(UixEbhBuildState.Loading)]
+    [InlineData(UixEbhBuildState.Building)]
+    public void ShouldRefilter_Running_ThrottledToTheInterval(UixEbhBuildState state)
+    {
+        Assert.False(UixEvenBetterHandbook.ShouldRefilter(dirty: true, state, phaseChanged: false, 0));
+        Assert.False(UixEvenBetterHandbook.ShouldRefilter(dirty: true, state, phaseChanged: false, 1));
+        Assert.False(UixEvenBetterHandbook.ShouldRefilter(dirty: true, state, phaseChanged: false, 1999));
+        Assert.True(UixEvenBetterHandbook.ShouldRefilter(dirty: true, state, phaseChanged: false, 2000));
+        Assert.True(UixEvenBetterHandbook.ShouldRefilter(dirty: true, state, phaseChanged: false, 2001));
+        Assert.True(UixEvenBetterHandbook.ShouldRefilter(dirty: true, state, phaseChanged: false, long.MaxValue));
+    }
+
+    [Theory]
+    [InlineData(UixEbhBuildState.Loading, -1L)]
+    [InlineData(UixEbhBuildState.Loading, long.MinValue)]
+    [InlineData(UixEbhBuildState.Building, -1L)]
+    [InlineData(UixEbhBuildState.Building, -2000L)]
+    [InlineData(UixEbhBuildState.Building, long.MinValue)]
+    public void ShouldRefilter_Running_NegativeElapsed_Refilters(UixEbhBuildState state, long ms)
+        => Assert.True(UixEvenBetterHandbook.ShouldRefilter(dirty: true, state, phaseChanged: false, ms));
+
+    // ---------- MappingHeld / IsDown ----------
+
+    private const int KeyCount = 512;
+    private static readonly int K = (int)GlKeys.H;
+    private static readonly int Second = (int)GlKeys.J;
+
+    private static bool[] Held(params GlKeys[] down)
+    {
+        var keys = new bool[KeyCount];
+        foreach (GlKeys k in down)
+        {
+            keys[(int)k] = true;
+        }
+        return keys;
+    }
+
+    private static bool[] AllHeld()
+    {
+        var keys = new bool[KeyCount];
+        Array.Fill(keys, true);
+        return keys;
+    }
+
+    [Fact]
+    public void IsDown_KeyDownAndUp()
+    {
+        bool[] keys = Held(GlKeys.H);
+        Assert.True(UixEvenBetterHandbook.IsDown(keys, K));
+        Assert.False(UixEvenBetterHandbook.IsDown(keys, Second));
+        Assert.True(UixEvenBetterHandbook.IsDown(new List<bool>(keys), K)); // list kind does not matter
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(int.MinValue)]
+    [InlineData(KeyCount)]
+    [InlineData(KeyCount + 1)]
+    [InlineData(int.MaxValue)]
+    public void IsDown_OutOfRange_NotHeld(int code) => Assert.False(UixEvenBetterHandbook.IsDown(AllHeld(), code));
+
+    [Fact]
+    public void IsDown_Bounds()
+    {
+        Assert.True(UixEvenBetterHandbook.IsDown(new[] { true }, 0));
+        Assert.False(UixEvenBetterHandbook.IsDown(new[] { false }, 0));
+        Assert.False(UixEvenBetterHandbook.IsDown(new[] { true }, 1));
+        Assert.True(UixEvenBetterHandbook.IsDown(AllHeld(), KeyCount - 1));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(5)]
+    public void IsDown_EmptyArray_NotHeld(int code) => Assert.False(UixEvenBetterHandbook.IsDown(Array.Empty<bool>(), code));
+
+    [Fact]
+    public void IsDown_NullKeys_Throws() => Assert.Throws<ArgumentNullException>(() => UixEvenBetterHandbook.IsDown(null!, K));
+
+    [Fact]
+    public void MappingHeld_KeyDown_NoModifiers_True()
+        => Assert.True(UixEvenBetterHandbook.MappingHeld(Held(GlKeys.H), K, null, ctrl: false, alt: false, shift: false));
+
+    [Fact]
+    public void MappingHeld_KeyUp_False()
+    {
+        Assert.False(UixEvenBetterHandbook.MappingHeld(Held(), K, null, false, false, false));
+        Assert.False(UixEvenBetterHandbook.MappingHeld(Held(GlKeys.J, GlKeys.ControlLeft), K, null, ctrl: true, false, false));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(int.MinValue)]
+    public void MappingHeld_NoSecondKey_Ignored(int? second)
+        => Assert.True(UixEvenBetterHandbook.MappingHeld(Held(GlKeys.H), K, second, false, false, false));
+
+    [Fact]
+    public void MappingHeld_SecondKeyPositive_Required()
+    {
+        Assert.False(UixEvenBetterHandbook.MappingHeld(Held(GlKeys.H), K, Second, false, false, false));
+        Assert.True(UixEvenBetterHandbook.MappingHeld(Held(GlKeys.H, GlKeys.J), K, Second, false, false, false));
+        Assert.False(UixEvenBetterHandbook.MappingHeld(Held(GlKeys.J), K, Second, false, false, false)); // second alone is not enough
+    }
+
+    [Theory]
+    [InlineData(KeyCount)]
+    [InlineData(int.MaxValue)]
+    public void MappingHeld_SecondKeyOutOfRange_NotHeld(int second)
+        => Assert.False(UixEvenBetterHandbook.MappingHeld(AllHeld(), K, second, false, false, false));
+
+    [Theory]
+    [InlineData(GlKeys.ControlLeft)]
+    [InlineData(GlKeys.ControlRight)]
+    public void MappingHeld_Ctrl_EitherSide(GlKeys modifier)
+    {
+        Assert.True(UixEvenBetterHandbook.MappingHeld(Held(GlKeys.H, modifier), K, null, ctrl: true, alt: false, shift: false));
+        Assert.False(UixEvenBetterHandbook.MappingHeld(Held(GlKeys.H), K, null, ctrl: true, alt: false, shift: false));
+    }
+
+    [Theory]
+    [InlineData(GlKeys.AltLeft)]
+    [InlineData(GlKeys.AltRight)]
+    public void MappingHeld_Alt_EitherSide(GlKeys modifier)
+    {
+        Assert.True(UixEvenBetterHandbook.MappingHeld(Held(GlKeys.H, modifier), K, null, ctrl: false, alt: true, shift: false));
+        Assert.False(UixEvenBetterHandbook.MappingHeld(Held(GlKeys.H), K, null, ctrl: false, alt: true, shift: false));
+    }
+
+    [Theory]
+    [InlineData(GlKeys.ShiftLeft)]
+    [InlineData(GlKeys.ShiftRight)]
+    public void MappingHeld_Shift_EitherSide(GlKeys modifier)
+    {
+        Assert.True(UixEvenBetterHandbook.MappingHeld(Held(GlKeys.H, modifier), K, null, ctrl: false, alt: false, shift: true));
+        Assert.False(UixEvenBetterHandbook.MappingHeld(Held(GlKeys.H), K, null, ctrl: false, alt: false, shift: true));
+    }
+
+    [Fact]
+    public void MappingHeld_WrongModifier_DoesNotSatisfy()
+    {
+        Assert.False(UixEvenBetterHandbook.MappingHeld(Held(GlKeys.H, GlKeys.ShiftLeft, GlKeys.AltRight), K, null, ctrl: true, false, false));
+        Assert.False(UixEvenBetterHandbook.MappingHeld(Held(GlKeys.H, GlKeys.ControlLeft, GlKeys.ShiftRight), K, null, false, alt: true, false));
+        Assert.False(UixEvenBetterHandbook.MappingHeld(Held(GlKeys.H, GlKeys.ControlRight, GlKeys.AltLeft), K, null, false, false, shift: true));
+    }
+
+    [Fact]
+    public void MappingHeld_AllModifiers_EachRequired()
+    {
+        Assert.True(UixEvenBetterHandbook.MappingHeld(Held(GlKeys.H, GlKeys.ControlLeft, GlKeys.AltRight, GlKeys.ShiftLeft), K, null, true, true, true));
+        Assert.True(UixEvenBetterHandbook.MappingHeld(Held(GlKeys.H, GlKeys.ControlRight, GlKeys.AltLeft, GlKeys.ShiftRight), K, null, true, true, true));
+        Assert.False(UixEvenBetterHandbook.MappingHeld(Held(GlKeys.H, GlKeys.AltRight, GlKeys.ShiftLeft), K, null, true, true, true));
+        Assert.False(UixEvenBetterHandbook.MappingHeld(Held(GlKeys.H, GlKeys.ControlLeft, GlKeys.ShiftLeft), K, null, true, true, true));
+        Assert.False(UixEvenBetterHandbook.MappingHeld(Held(GlKeys.H, GlKeys.ControlLeft, GlKeys.AltRight), K, null, true, true, true));
+    }
+
+    [Fact]
+    public void MappingHeld_ExtraModifiersHeld_Irrelevant()
+    {
+        bool[] keys = Held(GlKeys.H, GlKeys.ControlLeft, GlKeys.ControlRight, GlKeys.AltLeft, GlKeys.ShiftRight);
+        Assert.True(UixEvenBetterHandbook.MappingHeld(keys, K, null, false, false, false));
+        Assert.True(UixEvenBetterHandbook.MappingHeld(keys, K, null, ctrl: true, false, false));
+        Assert.True(UixEvenBetterHandbook.MappingHeld(keys, K, null, false, false, shift: true));
+        Assert.True(UixEvenBetterHandbook.MappingHeld(AllHeld(), K, Second, false, false, false));
+    }
+
+    [Fact]
+    public void MappingHeld_ModifiersAndSecondKey_Combined()
+    {
+        Assert.True(UixEvenBetterHandbook.MappingHeld(Held(GlKeys.H, GlKeys.J, GlKeys.ControlRight), K, Second, ctrl: true, false, false));
+        Assert.False(UixEvenBetterHandbook.MappingHeld(Held(GlKeys.H, GlKeys.ControlRight), K, Second, ctrl: true, false, false));
+        Assert.False(UixEvenBetterHandbook.MappingHeld(Held(GlKeys.H, GlKeys.J), K, Second, ctrl: true, false, false));
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(int.MinValue)]
+    [InlineData(KeyCount)]
+    [InlineData(int.MaxValue)]
+    public void MappingHeld_KeyCodeOutOfRange_NotHeld(int keyCode)
+        => Assert.False(UixEvenBetterHandbook.MappingHeld(AllHeld(), keyCode, null, false, false, false));
+
+    [Fact]
+    public void MappingHeld_RequiredModifierOutsideTheArray_NotHeld()
+    {
+        // An array that ends just after the key: modifier codes above it count as not held.
+        int lowestModifier = new[] { GlKeys.ControlLeft, GlKeys.ControlRight, GlKeys.AltLeft, GlKeys.AltRight, GlKeys.ShiftLeft, GlKeys.ShiftRight }
+            .Min(k => (int)k);
+        var keys = new bool[lowestModifier];
+        Array.Fill(keys, true);
+        int key = lowestModifier - 1;
+        Assert.True(key >= 0, "test assumes a key code below the modifiers");
+        Assert.True(UixEvenBetterHandbook.MappingHeld(keys, key, null, false, false, false));
+        Assert.False(UixEvenBetterHandbook.MappingHeld(keys, key, null, ctrl: true, false, false));
+        Assert.False(UixEvenBetterHandbook.MappingHeld(keys, key, null, false, alt: true, false));
+        Assert.False(UixEvenBetterHandbook.MappingHeld(keys, key, null, false, false, shift: true));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(5)]
+    public void MappingHeld_EmptyArray_False(int keyCode)
+    {
+        Assert.False(UixEvenBetterHandbook.MappingHeld(Array.Empty<bool>(), keyCode, null, false, false, false));
+        Assert.False(UixEvenBetterHandbook.MappingHeld(new List<bool>(), keyCode, null, false, false, false));
+    }
+
+    [Fact]
+    public void MappingHeld_NullKeys_Throws()
+    {
+        Assert.Throws<ArgumentNullException>(() => UixEvenBetterHandbook.MappingHeld(null!, K, null, false, false, false));
+        Assert.Throws<ArgumentNullException>(() => UixEvenBetterHandbook.MappingHeld(null!, K, Second, true, true, true));
     }
 }
