@@ -364,6 +364,16 @@ public static class UixEvenBetterHandbook
     }
 
     /// <summary>
+    /// Whether a poll saw a status-only change (contract v2 <c>HandbookApi.StatusRevision</c>): <c>Revision</c> did not move
+    /// (<paramref name="revisionMoved"/> false; when it moved the full refresh reads the status anyway) and the status revision
+    /// <paramref name="statusRevision"/> differs from the last one read (<paramref name="seenStatusRevision"/>). Null
+    /// <paramref name="statusRevision"/> (v1, or the member missing) never: the status then follows <c>Revision</c> only. The window then
+    /// refreshes only the status line and the count text, without re-filtering (unless the read shows a phase change).
+    /// </summary>
+    public static bool StatusOnlyChanged(bool revisionMoved, long? statusRevision, long seenStatusRevision)
+        => !revisionMoved && statusRevision is { } s && s != seenStatusRevision;
+
+    /// <summary>
     /// Whether a hotkey mapping is held in the raw key state <paramref name="keys"/> (indexed by key code): its key, its optional second
     /// key (<paramref name="secondKeyCode"/> null or &lt;= 0 = none) and every modifier it requires (<paramref name="ctrl"/>,
     /// <paramref name="alt"/>, <paramref name="shift"/>: the left or the right <see cref="GlKeys"/> key); extra modifiers held do not

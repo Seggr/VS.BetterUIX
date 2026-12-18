@@ -36,7 +36,8 @@ namespace BetterUIX.Vanilla.EvenBetterHandbook;
 /// (immediately once the build settled or when its phase changes, else at most every
 /// <see cref="UixEvenBetterHandbook.BuildingRefilterIntervalMs"/>; the top page keeps its place by its code,
 /// <see cref="UixEvenBetterHandbook.AnchorScroll"/>); changed tabs, item categories or scopes recompose the overview. Pages are listed as soon as the
-/// build has any (<see cref="UixEbhBuildState.Building"/>); an empty list then shows the status line instead of "0 results".</item>
+/// build has any (<see cref="UixEbhBuildState.Building"/>); an empty list then shows the status line instead of "0 results". Progress
+/// alone (contract v2 <c>StatusRevision</c> moved, <c>Revision</c> not) refreshes only the status line and count text.</item>
 /// <item>Detail pages: <c>TryGetPage(code).ComposePage(composer, bounds, GetAllStacks(), OpenDetailPageFor)</c>. With EvenBetterHandbook's
 /// bookmarks, a header row above the page holds the bookmark toggle (button classes <c>button.outline</c> / <c>button.primary</c>).</item>
 /// <item>History, Back, Overview, search links and the Pause game switch / pause rule (<c>noHandbookPause</c>) as in vanilla
@@ -113,6 +114,7 @@ internal sealed class EbhHandbookDialog : GuiDialog
     private long lastFilterMs;
     private long lastStatusMs = -1;
     private long seenRevision = -1;
+    private long seenStatusRevision = -1;
     private string statusText = "";
 
     // EvenBetterHandbook's build status, as last read (ReadStatus).
@@ -301,7 +303,8 @@ internal sealed class EbhHandbookDialog : GuiDialog
 
     /// <summary>
     /// Reads EvenBetterHandbook's build status into <see cref="buildState"/> and <see cref="statusLine"/> (contained: a failure counts as
-    /// settled with no line). True when the phase differs from the previous read.
+    /// settled with no line). True when the phase differs from the previous read. Remembers the contract v2 <c>StatusRevision</c> read
+    /// before the status (a change in between shows on the next poll).
     /// </summary>
     private bool ReadStatus()
     {
@@ -309,6 +312,10 @@ internal sealed class EbhHandbookDialog : GuiDialog
         string? phase;
         try
         {
+            if (api.StatusRevision is { } statusRevision)
+            {
+                seenStatusRevision = statusRevision();
+            }
             bool ready = api.IsReady();
             (string p, _, _, string line) = api.GetStatus();
             phase = p;
@@ -982,30 +989,52 @@ internal sealed class EbhHandbookDialog : GuiDialog
     /// <see cref="PollIntervalMs"/>), the status line follows (while the build runs at most every <see cref="PollIntervalMs"/>) and the
     /// list is re-filtered (scroll kept) when <see cref="UixEvenBetterHandbook.ShouldRefilter"/> says so (a running build re-filters at
     /// most every <see cref="UixEvenBetterHandbook.BuildingRefilterIntervalMs"/> or on a phase change, a settled one at once); changed
-    /// tabs recompose the overview first. At most one refresh per frame.
+    /// tabs recompose the overview first. With contract v2 the same poll also compares <c>StatusRevision</c>: when only it moved
+    /// (progress counts, <see cref="UixEvenBetterHandbook.StatusOnlyChanged"/>) the status line and count text follow without a
+    /// re-filter, unless that read shows a phase change (then the list re-filters at once, as on any phase change). At most one refresh per
+    /// frame.
     /// </summary>
     private void Refresh()
     {
         long now = capi.ElapsedMilliseconds;
         try
         {
+            bool statusPhaseChanged = false;
             if (!dirty && now - lastPollMs >= PollIntervalMs)
             {
                 lastPollMs = now;
                 dirty = api.Revision() != seenRevision;
+                if (UixEvenBetterHandbook.StatusOnlyChanged(dirty, api.StatusRevision?.Invoke(), seenStatusRevision))
+                {
+                    statusPhaseChanged = ReadStatus();
+                    ShowStatus();
+                    if (!statusPhaseChanged)
+                    {
+                        return; // progress only: no re-filter
+                    }
+                    dirty = true; // a phase change without a Revision move yet: re-filter now, like any phase change
+                }
             }
             if (!dirty)
             {
                 return;
             }
-            bool statusDue = buildState == UixEbhBuildState.Settled || lastStatusMs < 0 || now < lastStatusMs
-                || now - lastStatusMs >= PollIntervalMs;
-            if (!statusDue)
+            bool phaseChanged;
+            if (statusPhaseChanged)
             {
-                return;
+                phaseChanged = true; // the status was read and shown just above
             }
-            bool phaseChanged = ReadStatus();
-            ShowStatus();
+            else
+            {
+                bool statusDue = buildState == UixEbhBuildState.Settled || lastStatusMs < 0 || now < lastStatusMs
+                    || now - lastStatusMs >= PollIntervalMs;
+                if (!statusDue)
+                {
+                    return;
+                }
+                phaseChanged = ReadStatus();
+                ShowStatus();
+            }
             if (!UixEvenBetterHandbook.ShouldRefilter(dirty, buildState, phaseChanged, now - lastFilterMs))
             {
                 return; // still dirty: the status is read again after PollIntervalMs

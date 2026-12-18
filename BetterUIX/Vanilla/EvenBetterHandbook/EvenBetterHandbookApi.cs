@@ -20,7 +20,8 @@ namespace BetterUIX.Vanilla.EvenBetterHandbook;
 /// theme change leaves the row textures stale until EvenBetterHandbook rebuilds them). From contract v2 on the members <c>GetCategories</c>,
 /// <c>GetSearchScopes</c> and <c>SearchGroups</c> are bound as optional members too (never with v1): without <c>SearchGroups</c> the window
 /// lists the flat v1 <c>Search</c> with no groups, no item category dropdown and no scope menu (<see cref="HasSearchGroups"/>,
-/// <see cref="HasCategories"/>, <see cref="HasSearchScopes"/>). Every signature uses BCL and Vintage Story types only.
+/// <see cref="HasCategories"/>, <see cref="HasSearchScopes"/>). The v2 property <c>StatusRevision</c> is optional as well (without it the
+/// build status line follows <c>Revision</c> only). Every signature uses BCL and Vintage Story types only.
 /// Main thread only (EvenBetterHandbook's rule). Not a workaround: a compat bridge behind
 /// <see cref="UixVanillaUiConfig.SkinEvenBetterHandbook"/>.
 /// </summary>
@@ -104,6 +105,13 @@ internal sealed class EvenBetterHandbookApi
     /// </summary>
     public Func<string?, string?, string?, string?, int,
         (IReadOnlyList<(string Group, string Label, IReadOnlyList<GuiHandbookPage> Pages)> Groups, int Total)>? SearchGroups { get; private init; }
+
+    /// <summary>
+    /// Optional (v2) <c>HandbookApi.StatusRevision</c>: increments whenever <c>GetStatus()</c> may have changed, also on progress alone
+    /// (<c>Done</c>/<c>Total</c>), which leaves <see cref="Revision"/> alone. Null with v1 or when missing: the status line then follows
+    /// <see cref="Revision"/> only.
+    /// </summary>
+    public Func<long>? StatusRevision { get; private init; }
 
     /// <summary>Whether grouped search is bound (the list then shows group header rows; v1 lists the flat <see cref="Search"/>).</summary>
     public bool HasSearchGroups => SearchGroups is not null;
@@ -204,11 +212,17 @@ internal sealed class EvenBetterHandbookApi
                     ? Optional<Func<string?, string?, string?, string?, int, (IReadOnlyList<(string, string, IReadOnlyList<GuiHandbookPage>)>, int)>>(type,
                         "SearchGroups", typeof(string), typeof(string), typeof(string), typeof(string), typeof(int))
                     : null,
+                StatusRevision = v2 ? OptionalGetter<Func<long>>(type, "StatusRevision") : null,
             };
             if (v2 && !(api.HasSearchGroups && api.HasCategories && api.HasSearchScopes))
             {
                 logger.Notification("[BetterUIX] EvenBetterHandbook skin: this EvenBetterHandbook reports API version {0} but lacks {1}; the handbook "
                     + "lists without {2}.", v, MissingV2(api), api.HasSearchGroups ? "the missing parts" : "result groups, item categories and search scopes");
+            }
+            if (v2 && api.StatusRevision is null)
+            {
+                logger.Notification("[BetterUIX] EvenBetterHandbook skin: this EvenBetterHandbook reports API version {0} but lacks StatusRevision; "
+                    + "the build status line follows Revision only (progress counts may lag).", v);
             }
             if (!api.HasBookmarks)
             {
@@ -266,6 +280,23 @@ internal sealed class EvenBetterHandbookApi
         try
         {
             return Create<T>(method);
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>An optional static property getter: null when missing or of another type (no log).</summary>
+    private static T? OptionalGetter<T>(Type type, string name) where T : Delegate
+    {
+        if (type.GetProperty(name, BindingFlags.Public | BindingFlags.Static)?.GetGetMethod() is not { } getter)
+        {
+            return null;
+        }
+        try
+        {
+            return Create<T>(getter);
         }
         catch (ArgumentException)
         {
