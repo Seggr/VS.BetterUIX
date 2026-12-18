@@ -385,7 +385,7 @@ internal static class PauseMenuPatch
     {
         if (Warned.Add(key))
         {
-            VanillaUiHost.Current?.Logger.Warning(message);
+            VanillaUiHost.Current?.Logger.Warning("{0}", message);
         }
     }
 

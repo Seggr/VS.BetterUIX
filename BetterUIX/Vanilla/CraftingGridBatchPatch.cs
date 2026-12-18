@@ -203,7 +203,7 @@ internal static class CraftingGridBatchPatch
             {
                 if (CoalesceLog.TryReport(group.Owner))
                 {
-                    logger.Notification(UixBypassedHooks.CoalescedMessage("BetterUIX's crafting grid batching (left-drag split)", group,
+                    logger.Notification("{0}", UixBypassedHooks.CoalescedMessage("BetterUIX's crafting grid batching (left-drag split)", group,
                         $"Set \"{UixVanillaUiConfigJson.CoalesceCraftingGridMatchingKey}\": false in {VanillaUiConfig.FileName} for vanilla's "
                         + "per-change matching"));
                 }
