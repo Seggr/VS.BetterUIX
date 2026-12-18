@@ -550,15 +550,119 @@ public class MainMenuHomePlaygroundTests
         Assert.True(scrim >= 0, $"mainMenuMock no longer contains {Scrim}.");
         Assert.Equal(scrim, body.LastIndexOf(Scrim, StringComparison.Ordinal));
 
-        // The scrim sits in the non-home branch: after the home branch's credits and before the other screen's window.
-        int homeRight = body.IndexOf("right = greeting + ", StringComparison.Ordinal);
+        // The scrim sits in the non-home branch: after the home branch's greeting and before the other screen's window.
+        int homeRight = body.IndexOf("right = greeting;", StringComparison.Ordinal);
         int otherRight = body.IndexOf("right = mainMenuRightScreen(", StringComparison.Ordinal);
         Assert.True(homeRight >= 0 && otherRight >= 0, "mainMenuMock: could not find the home / other-screen 'right = ...' assignments.");
         Assert.True(homeRight < scrim && scrim < otherRight,
             $"mainMenuMock: the home scrim must be drawn in the non-home branch (home right @{homeRight}, scrim @{scrim}, other right @{otherRight}).");
 
-        // Its fill is the synced colour, and it is drawn last in the home layer (logo, credits, scrim).
+        // Its fill is the synced colour, and it is drawn last in the home layer (credits, logo over them, scrim; user decision 2026-12-18).
         Assert.Contains("background:${screenColors.homeScrim}", body);
-        Assert.Matches(@"logo\s*=\s*layerLogo\s*\+\s*mainMenuCredits\([^;]*\)\s*\+\s*scrim\s*;", body);
+        Assert.Matches(@"logo\s*=\s*mainMenuCredits\([^;]*\)\s*\+\s*layerLogo\s*\+\s*scrim\s*;", body);
+    }
+
+    [Fact]
+    public void MainMenuMock_HomeBranch_DrawsTheCreditsBeforeTheLogo()
+    {
+        // C# MainMenuHomePatch.DrawLayer (user decision 2026-12-18): the credits first, the title logo over them; the greeting stays
+        // the only thing in 'right' on the home screen.
+        string view = Read("playground", "js", "views", "interfaces.js");
+        Match fn = Regex.Match(view, @"(?ms)^function\s+mainMenuMock\s*\([^)]*\)\s*\{(?<body>.*?)^\}");
+        Assert.True(fn.Success, "playground/js/views/interfaces.js: function mainMenuMock(...) not found.");
+        string body = fn.Groups["body"].Value;
+
+        int img = body.IndexOf("<img class=\"uix-mainmenu__logo\"", StringComparison.Ordinal);
+        Match compose = Regex.Match(body, @"logo\s*=\s*mainMenuCredits\([^;]*\)\s*\+\s*logo\s*;");
+        int homeRight = body.IndexOf("right = greeting;", StringComparison.Ordinal);
+        int elseBranch = body.IndexOf("right = mainMenuRightScreen(", StringComparison.Ordinal);
+        Assert.True(img >= 0, "mainMenuMock: the home logo <img class=\"uix-mainmenu__logo\"> was not found.");
+        Assert.True(compose.Success, "mainMenuMock home branch: expected 'logo = mainMenuCredits(...) + logo;' (credits before the logo <img>).");
+        Assert.True(homeRight >= 0 && elseBranch >= 0, "mainMenuMock: could not find the home / other-screen 'right = ...' assignments.");
+        // The <img> is built first, then prefixed by the credits (so the credits come first in the markup), all in the home branch.
+        Assert.True(img < compose.Index && compose.Index < homeRight && homeRight < elseBranch,
+            $"mainMenuMock: order must be logo <img> @{img} < 'logo = mainMenuCredits(...) + logo' @{compose.Index} < 'right = greeting;' @{homeRight} < non-home @{elseBranch}.");
+        Assert.DoesNotContain("right = greeting + ", body);
+
+        // The logo lies over the credits but takes no pointer events, so the credits stay hoverable under it.
+        string css = Read("playground", "css", "controls.css");
+        Match rule = Regex.Match(css, @"\.uix-mainmenu__logo\s*\{(?<decl>[^}]*)\}");
+        Assert.True(rule.Success, "playground/css/controls.css: .uix-mainmenu__logo rule not found.");
+        Assert.Matches(@"pointer-events\s*:\s*none", rule.Groups["decl"].Value);
+    }
+}
+
+/// <summary>
+/// Credits behind the title logo (user decision 2026-12-18), checked in the mod's source (the test project does not load the mod
+/// assembly): both credits renderers draw at <c>MainMenuLogoRenderer.CreditsZ</c>, which lies between vanilla's hidden title logo
+/// (z 20) and the logo's <c>HomeZ</c>, and <c>MainMenuHomePatch.DrawLayer</c> draws the credits before the logo.
+/// </summary>
+public class MainMenuCreditsDepthSourceTests
+{
+    private const float VanillaHiddenLogoZ = 20f;
+
+    private static string Source(params string[] parts)
+    {
+        string path = Path.Combine(new[] { MainMenuPlaygroundJsSyncTests.FindRepoRoot() }.Concat(parts).ToArray());
+        Assert.True(File.Exists(path), $"Missing {string.Join('/', parts)} at '{path}'.");
+        return File.ReadAllText(path).Replace("\r\n", "\n");
+    }
+
+    private static string MainMenu(string file) => Source("BetterUIX", "Vanilla", "MainMenu", file);
+
+    /// <summary>The body of top-level class <paramref name="name"/> (from its declaration to the closing brace at column 0).</summary>
+    private static string ClassBody(string source, string name)
+    {
+        Match m = Regex.Match(source, @"(?ms)^internal\s+sealed\s+class\s+" + name + @"\b[^\n]*\n\{(?<body>.*?)^\}");
+        Assert.True(m.Success, $"class {name} not found.");
+        return m.Groups["body"].Value;
+    }
+
+    private static float FloatConst(string source, string name)
+    {
+        Match m = Regex.Match(source, @"public\s+const\s+float\s+" + name + @"\s*=\s*(?<v>[0-9]+(?:\.[0-9]+)?)f\s*;");
+        Assert.True(m.Success, $"public const float {name} = <n>f; not found.");
+        return float.Parse(m.Groups["v"].Value, System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    [Theory]
+    [InlineData("MainMenuCreditsRenderer")]
+    [InlineData("MainMenuMovieCreditsRenderer")]
+    public void CreditsRenderer_DrawsAtCreditsZ(string renderer)
+    {
+        string body = ClassBody(MainMenu("MainMenuCredits.cs"), renderer);
+        Assert.Matches(@"private\s+const\s+float\s+Z\s*=\s*MainMenuLogoRenderer\.CreditsZ\s*;", body);
+        Assert.DoesNotMatch(@"const\s+float\s+Z\s*=\s*[0-9]", body);
+        // Every texture draw uses that depth.
+        MatchCollection draws = Regex.Matches(body, @"Render2DTexture\w*\((?<args>[^;]*)\);");
+        Assert.NotEmpty(draws);
+        Assert.All(draws, d => Assert.Matches(@",\s*Z\s*,\s*tint\s*$", d.Groups["args"].Value));
+    }
+
+    [Fact]
+    public void CreditsZ_LiesBetweenVanillaHiddenLogoAndHomeZ()
+    {
+        string source = MainMenu("MainMenuOrnateButton.cs");
+        float home = FloatConst(source, "HomeZ");
+        float credits = FloatConst(source, "CreditsZ");
+        Assert.True(credits < home, $"CreditsZ ({credits}) must be behind the logo's HomeZ ({home}).");
+        Assert.True(credits > VanillaHiddenLogoZ, $"CreditsZ ({credits}) must be in front of vanilla's hidden title logo (z {VanillaHiddenLogoZ}).");
+        Assert.True(home < 50f, $"HomeZ ({home}) must stay behind the rest of the menu (z 50 and up).");
+    }
+
+    [Fact]
+    public void DrawLayer_DrawsTheCreditsBeforeTheLogo()
+    {
+        string source = MainMenu("MainMenuScreen.cs");
+        Match m = Regex.Match(source, @"private\s+static\s+void\s+DrawLayer\([^)]*\)\s*\n(?<body>    \{.*?\n    \})", RegexOptions.Singleline);
+        Assert.True(m.Success, "MainMenuScreen.cs: private static void DrawLayer(...) not found.");
+        string body = m.Groups["body"].Value;
+
+        int movie = body.IndexOf("new MainMenuMovieCreditsRenderer(", StringComparison.Ordinal);
+        int plain = body.IndexOf("new MainMenuCreditsRenderer(", StringComparison.Ordinal);
+        int logo = body.IndexOf("new MainMenuLogoRenderer(", StringComparison.Ordinal);
+        Assert.True(movie >= 0 && plain >= 0 && logo >= 0, $"DrawLayer: expected movie credits, credits and logo renderers (@{movie}, @{plain}, @{logo}).");
+        Assert.True(movie < logo && plain < logo, $"DrawLayer: both credits draws (@{movie}, @{plain}) must precede the logo draw (@{logo}).");
+        Assert.Matches(@"\.Render\(layout\.Logo,\s*MainMenuLogoRenderer\.HomeZ\)", body.Substring(logo));
     }
 }
