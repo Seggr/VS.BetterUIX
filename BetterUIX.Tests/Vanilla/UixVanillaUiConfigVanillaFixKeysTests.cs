@@ -8,8 +8,9 @@ using Xunit;
 namespace BetterUIX.Tests.Vanilla;
 
 /// <summary>
-/// The vanilla fix switches of the vanilla-UI config (<see cref="UixVanillaUiConfigJson.VanillaFixKeys"/>: today only
-/// <c>CoalesceCraftingGridMatching</c>, the VS 1.22.7 backport of 1.23's crafting grid batching), written after the cinematic keys and
+/// The vanilla fix switches of the vanilla-UI config (<see cref="UixVanillaUiConfigJson.VanillaFixKeys"/>:
+/// <c>CoalesceCraftingGridMatching</c>, the VS 1.22.7 backport of 1.23's crafting grid batching, then <c>CapMainMenuGcCatchUp</c>, covered
+/// by <see cref="UixVanillaUiConfigCapMainMenuGcCatchUpKeyTests"/>), written after the cinematic keys and
 /// before <c>HotbarIncompatibleMods</c>, with their own <see cref="UixVanillaUiConfigResult.MissingVanillaFixKeys"/> rewrite flag; the
 /// migration that gives a file from before the switch the feature's default <c>IncompatibleMods</c> entry
 /// (<see cref="UixVanillaUiConfigJson.WithDefaultEntry"/>), and the feature's place in <see cref="UixCompatFeatures"/> (yields to
@@ -70,7 +71,7 @@ public class UixVanillaUiConfigVanillaFixKeysTests
     public void Keys_NameAndGroup()
     {
         Assert.Equal(CoalesceKey, UixVanillaUiConfigJson.CoalesceCraftingGridMatchingKey);
-        Assert.Equal(new[] { CoalesceKey }, UixVanillaUiConfigJson.VanillaFixKeys);
+        Assert.Equal(new[] { CoalesceKey, UixVanillaUiConfigJson.CapMainMenuGcCatchUpKey }, UixVanillaUiConfigJson.VanillaFixKeys);
         foreach (string key in UixVanillaUiConfigJson.VanillaFixKeys)
         {
             Assert.DoesNotContain(key, UixVanillaUiConfigJson.Keys);
@@ -149,7 +150,8 @@ public class UixVanillaUiConfigVanillaFixKeysTests
         Assert.True(at >= 0, text);
 
         Assert.StartsWith($"\"{CoalesceKey}\"", lines[at + 1]);
-        Assert.StartsWith($"\"{UixVanillaUiConfigJson.HotbarIncompatibleModsKey}\"", lines[at + 2]);
+        Assert.StartsWith($"\"{UixVanillaUiConfigJson.CapMainMenuGcCatchUpKey}\"", lines[at + 2]);
+        Assert.StartsWith($"\"{UixVanillaUiConfigJson.HotbarIncompatibleModsKey}\"", lines[at + 3]);
 
         // Once at the top level (it also appears nested, as an IncompatibleMods entry), between the same neighbours.
         using var doc = System.Text.Json.JsonDocument.Parse(text);
@@ -157,7 +159,8 @@ public class UixVanillaUiConfigVanillaFixKeysTests
         Assert.Equal(1, topLevel.Count(k => k == CoalesceKey));
         int key = Array.IndexOf(topLevel, CoalesceKey);
         Assert.Equal(UixVanillaUiConfigJson.CinematicHudSatietyCriticalKey, topLevel[key - 1]);
-        Assert.Equal(UixVanillaUiConfigJson.HotbarIncompatibleModsKey, topLevel[key + 1]);
+        Assert.Equal(UixVanillaUiConfigJson.CapMainMenuGcCatchUpKey, topLevel[key + 1]);
+        Assert.Equal(UixVanillaUiConfigJson.HotbarIncompatibleModsKey, topLevel[key + 2]);
     }
 
     // ---------- Parse ----------

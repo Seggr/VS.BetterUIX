@@ -666,3 +666,77 @@ public class MainMenuCreditsDepthSourceTests
         Assert.Matches(@"\.Render\(layout\.Logo,\s*MainMenuLogoRenderer\.HomeZ\)", body.Substring(logo));
     }
 }
+
+/// <summary>
+/// Vanilla's green title logo is blanked from the CURRENT screen (<see cref="UixMainMenuHome.HidesVanillaLogo"/>), not from vanilla's
+/// one-frame-stale <c>mainMenuVisible</c>: after leaving a world the home screen's first frame got false and showed vanilla's logo.
+/// </summary>
+public class UixMainMenuHomeVanillaLogoTests
+{
+    [Fact]
+    public void ScreenShowsMenu_VanillaFlagStaleFalse_Hides()
+        => Assert.True(UixMainMenuHome.HidesVanillaLogo(true, false, false)); // the bug case: home screen's first frame after a world
+
+    [Fact]
+    public void ScreenWithoutMenu_VanillaFlagStaleTrue_Shows()
+        => Assert.False(UixMainMenuHome.HidesVanillaLogo(false, true, false));
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public void ScreenUnknown_VanillaFlagDecides(bool vanillaMenuVisible, bool expected)
+        => Assert.Equal(expected, UixMainMenuHome.HidesVanillaLogo(null, vanillaMenuVisible, false));
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    [InlineData(null, true)]
+    [InlineData(null, false)]
+    public void RestyledLoadingScreen_AlwaysHides(bool? screenShowsMenu, bool vanillaMenuVisible)
+        => Assert.True(UixMainMenuHome.HidesVanillaLogo(screenShowsMenu, vanillaMenuVisible, true));
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public void ScreenKnown_Agreeing_SameAsVanilla(bool shows, bool expected)
+        => Assert.Equal(expected, UixMainMenuHome.HidesVanillaLogo(shows, shows, false));
+}
+
+/// <summary>
+/// <c>MainMenuLeftPatch.RenderPrefix</c> (mod source; the test project does not load the mod) decides the logo blanking through
+/// <see cref="UixMainMenuHome.HidesVanillaLogo"/> with the current screen's <c>ShowMainMenu</c>, vanilla's <c>__2</c> only as the fallback.
+/// </summary>
+public class MainMenuLeftLogoSourceTests
+{
+    private static string PrefixBody()
+    {
+        string path = Path.Combine(MainMenuPlaygroundJsSyncTests.FindRepoRoot(), "BetterUIX", "Vanilla", "MainMenu", "MainMenuLeftPatch.cs");
+        Assert.True(File.Exists(path), path);
+        string source = Regex.Replace(File.ReadAllText(path).Replace("\r\n", "\n"), @"//[^\n]*", "");
+        Match m = Regex.Match(source,
+            @"(?ms)^(?<indent>[ ]+)private\s+static\s+void\s+RenderPrefix\([^)]*\)\s*\n\k<indent>\{(?<body>.*?)^\k<indent>\}");
+        Assert.True(m.Success, "RenderPrefix not found.");
+        return m.Groups["body"].Value;
+    }
+
+    [Fact]
+    public void RenderPrefix_UsesHidesVanillaLogo_WithCurrentScreen_AndVanillaFlagAsFallback()
+    {
+        string body = PrefixBody();
+        Match call = Regex.Match(body,
+            @"UixMainMenuHome\.HidesVanillaLogo\(\s*MainMenuHomeReturn\.CurrentScreen\(\s*(?<m>\w+)\s*\)\?\.ShowMainMenu\s*,\s*__2\s*,\s*"
+            + @"LoadingScreens\.LoadingScreensFeature\.HidesVanillaLogo\(\s*\k<m>\s*\)\s*\)");
+        Assert.True(call.Success, "RenderPrefix does not call UixMainMenuHome.HidesVanillaLogo(CurrentScreen(manager)?.ShowMainMenu, __2, ...).");
+        Assert.Single(Regex.Matches(body, @"UixMainMenuHome\.HidesVanillaLogo\("));
+
+        // The stale flag is no longer tested on its own (the old "!__2 && !..." short-circuit).
+        Assert.DoesNotMatch(@"!\s*__2\b", body);
+        // Early return when there is no logo field, before the screen is read.
+        int logoGuard = body.IndexOf("logoTextureRef is null", StringComparison.Ordinal);
+        Assert.True(logoGuard >= 0 && logoGuard < call.Index, "the logoTextureRef null guard should come before the decision.");
+        // Blanks only when the decision says so: the call is negated in an 'if' that returns.
+        Assert.Matches(@"if\s*\(\s*!\s*UixMainMenuHome\.HidesVanillaLogo\(", body);
+    }
+}
