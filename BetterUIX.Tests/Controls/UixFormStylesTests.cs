@@ -337,9 +337,70 @@ public class UixFormStylesTests
         Assert.Equal(C.SurfaceRaised.Darken(0.2f), UixFormStyles.PartFill(C, true, true, transparentAtRest));
     }
 
+    // ---------- input.action (InputAction) ----------
+
+    [Theory]
+    [MemberData(nameof(PresetIds))]
+    public void InputAction_FillsMatchPartFill_TransparentAtRest(string id)
+    {
+        UixTheme theme = UixThemePresets.Get(id).Theme;
+        UixColorTokens c = theme.Colors;
+        UixStateStyles s = UixFormStyles.InputAction(theme);
+        Assert.Equal(UixFormStyles.PartFill(c, hovered: false, pressed: false, transparentAtRest: true), s.Normal.FillFrom);
+        Assert.Equal(UixFormStyles.PartFill(c, hovered: false, pressed: false, transparentAtRest: true), s.Normal.FillTo);
+        Assert.Equal(0f, s.Normal.FillFrom.A, 5);
+        Assert.Equal(UixFormStyles.PartFill(c, hovered: true, pressed: false, transparentAtRest: true), s.Hover.FillFrom);
+        Assert.Equal(UixFormStyles.PartFill(c, hovered: true, pressed: false, transparentAtRest: true), s.Hover.FillTo);
+        Assert.Equal(UixFormStyles.PartFill(c, hovered: true, pressed: true, transparentAtRest: true), s.Active.FillFrom);
+        Assert.Equal(UixFormStyles.PartFill(c, hovered: true, pressed: true, transparentAtRest: true), s.Active.FillTo);
+        Assert.Equal(c.SurfaceRaised, s.Hover.FillFrom);
+        Assert.Equal(c.SurfaceRaised.Darken(0.2f), s.Active.FillFrom);
+    }
+
+    [Theory]
+    [MemberData(nameof(PresetIds))]
+    public void InputAction_IconMutedAtRest_TextOnHoverAndActive(string id)
+    {
+        UixTheme theme = UixThemePresets.Get(id).Theme;
+        UixStateStyles s = UixFormStyles.InputAction(theme);
+        Assert.Equal(theme.Colors.TextMuted, s.Normal.TextColor);
+        Assert.Equal(theme.Colors.Text, s.Hover.TextColor);
+        Assert.Equal(theme.Colors.Text, s.Active.TextColor);
+    }
+
+    [Theory]
+    [MemberData(nameof(PresetIds))]
+    public void InputAction_RadiusSm_NoBorder_DisabledFades(string id)
+    {
+        UixTheme theme = UixThemePresets.Get(id).Theme;
+        UixStateStyles s = UixFormStyles.InputAction(theme);
+        foreach (UixVisual v in new[] { s.Normal, s.Hover, s.Active, s.Disabled })
+        {
+            Assert.Equal(theme.Radii.Sm, v.Radius);
+            Assert.Equal(UixColor.Transparent, v.BorderColor);
+        }
+        Assert.Equal(1f, s.Normal.Opacity);
+        Assert.Equal(1f, s.Hover.Opacity);
+        Assert.Equal(1f, s.Active.Opacity);
+        Assert.Equal(UixFormStyles.DisabledPartOpacity, s.Disabled.Opacity);
+        Assert.Equal(0.4f, s.Disabled.Opacity);
+        Assert.Equal(s.Normal with { Opacity = 0.4f }, s.Disabled);
+    }
+
+    [Fact]
+    public void InputAction_ActiveDiffersFromHover()
+    {
+        UixStateStyles s = UixFormStyles.InputAction(Theme);
+        Assert.NotEqual(s.Hover, s.Active);
+        Assert.NotEqual(s.Normal, s.Hover);
+    }
+
+    public static IEnumerable<object[]> PresetIds() => UixThemePresets.Ids.Select(id => new object[] { id });
+
     [Fact]
     public void NullArgumentsThrow()
     {
+        Assert.Throws<ArgumentNullException>(() => UixFormStyles.InputAction(null!));
         Assert.Throws<ArgumentNullException>(() => UixFormStyles.Input(null!, false));
         Assert.Throws<ArgumentNullException>(() => UixFormStyles.Checkbox(null!, false));
         Assert.Throws<ArgumentNullException>(() => UixFormStyles.Radio(null!, true));
@@ -382,5 +443,18 @@ public sealed class UixFormStyleRegistryTests : IDisposable
         Assert.Equal("switch.checked", UixFormStyles.SwitchCheckedClass);
         Assert.Equal("slider", UixFormStyles.SliderClass);
         Assert.Equal("label", UixFormStyles.LabelClass);
+        Assert.Equal("input.action", UixFormStyles.InputActionClass);
+    }
+
+    [Fact]
+    public void InputAction_RegisteredAndResolvesToTheRecipe()
+    {
+        Assert.True(UixStyleRegistry.TryGet(UixFormStyles.InputActionClass, out _));
+        Assert.True(UixStyleRegistry.TryGet("input.action", out _));
+        foreach (string id in UixThemePresets.Ids)
+        {
+            UixTheme theme = UixThemePresets.Get(id).Theme;
+            Assert.Equal(UixFormStyles.InputAction(theme), UixStyleRegistry.Resolve("input.action", theme));
+        }
     }
 }

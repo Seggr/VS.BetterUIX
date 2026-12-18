@@ -210,6 +210,94 @@ public class InterfacesPlaygroundJsSyncTests
         }
     }
 
+    // ---------- Title bar status line (UixTitleBarMovableLayout.StatusSlot / StatusX) ----------
+
+    /// <summary>
+    /// titleBarStatusSlot ports <see cref="UixTitleBarMovableLayout.StatusSlot"/> at GUI scale 1: the JS statements asserted here are
+    /// evaluated in C# and compared against the C# slot (title gap after a drawn title, none without one, zero width when the title uses
+    /// all its room, non-finite / negative inputs as 0).
+    /// </summary>
+    [Fact]
+    public void TitleBarStatusSlot_JsPort_MatchesStatusSlot()
+    {
+        Assert.Matches(@"(?m)^export\s+function\s+titleBarStatusSlot\s*\(\s*titleLeft\s*,\s*titleWidth\s*,\s*titleMaxWidth\s*,\s*barHeight\s*\)",
+            ReadInterfacesJs());
+        AssertJsContains("titleBarStatusSlot", JsFunctionBody("titleBarStatusSlot"),
+            "const fin = (v) => (Number.isFinite(v) ? v : 0);",
+            "const left0 = Math.max(0, fin(titleLeft));",
+            "const shown = Math.max(0, fin(titleWidth));",
+            "const end = left0 + Math.max(0, fin(titleMaxWidth));",
+            "const left = Math.min(shown > 0 ? left0 + shown + TITLE_BAR_SWITCH.titleGap : left0, end);",
+            "return rect(left, 0, end - left, Math.max(0, fin(barHeight)));");
+
+        static float Fin(float v) => float.IsFinite(v) ? v : 0f;
+        var cases = new (float TitleLeft, float TitleWidth, float TitleMaxWidth, float BarHeight)[]
+        {
+            (20f, 100f, 300f, 31f), (20f, 0f, 300f, 31f), (20f, 300f, 300f, 31f), (20f, 288f, 300f, 31f), (20f, 287f, 300f, 31f),
+            (20f, 500f, 300f, 31f), (float.NaN, 100f, 300f, 31f), (-20f, 100f, 300f, 31f), (20f, -5f, 300f, 31f),
+            (20f, float.NaN, 300f, 31f), (20f, 100f, float.NaN, 31f), (20f, 100f, -50f, 31f), (20f, 100f, float.PositiveInfinity, 31f),
+            (20f, 100f, 300f, float.NaN), (20f, 100f, 300f, -31f), (0f, 0f, 0f, 0f),
+        };
+        foreach ((float titleLeft, float titleWidth, float titleMaxWidth, float barHeight) in cases)
+        {
+            // The JS statements above, evaluated in C#.
+            float left0 = Math.Max(0f, Fin(titleLeft));
+            float shown = Math.Max(0f, Fin(titleWidth));
+            float end = left0 + Math.Max(0f, Fin(titleMaxWidth));
+            float left = Math.Min(shown > 0f ? left0 + shown + UixTitleBarMovableLayout.TitleGap : left0, end);
+            var js = new UixRect(left, 0f, end - left, Math.Max(0f, Fin(barHeight)));
+            Assert.Equal(js, UixTitleBarMovableLayout.StatusSlot(titleLeft, titleWidth, titleMaxWidth, barHeight, 1f));
+        }
+    }
+
+    /// <summary>titleBarStatusX ports <see cref="UixTitleBarMovableLayout.StatusX"/>: right-aligned in the slot, never left of it.</summary>
+    [Fact]
+    public void TitleBarStatusX_JsPort_MatchesStatusX()
+    {
+        Assert.Equal(
+            "(slot, textWidth) => right(slot) - clamp(Number.isFinite(textWidth) ? textWidth : 0, 0, Math.max(0, slot.w))",
+            JsConstArrowBody("titleBarStatusX"));
+
+        var slots = new[] { new UixRect(132f, 0f, 188f, 31f), new UixRect(320f, 0f, 0f, 31f), new UixRect(20f, 0f, 300f, 31f) };
+        float[] widths = { 0f, 50f, 188f, 300f, 500f, -10f, float.NaN, float.PositiveInfinity, float.NegativeInfinity };
+        foreach (UixRect slot in slots)
+        {
+            foreach (float textWidth in widths)
+            {
+                // right(slot) - clamp(finite(textWidth), 0, max(0, slot.w)) with clamp = min(hi, max(lo, v)).
+                float js = slot.X + slot.Width - Math.Min(Math.Max(0f, slot.Width), Math.Max(0f, float.IsFinite(textWidth) ? textWidth : 0f));
+                Assert.Equal(js, UixTitleBarMovableLayout.StatusX(slot, textWidth), 4);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The playground title bar renders the status line as a muted label (<c>label.muted</c>, the class the in-game TitleBarStatusText
+    /// reuses) and positions it with the two ports.
+    /// </summary>
+    [Fact]
+    public void TitleBarStatus_PlaygroundViewUsesLabelMutedAndThePorts()
+    {
+        string view = ReadRepoFile("playground", "js", "views", "interfaces.js");
+        Assert.Equal("label.muted", UixFormStyles.LabelMutedClass);
+        Assert.Contains("<span class=\"uix-iface-titlebar__status\" data-uix-style=\"label.muted\"", view);
+        Assert.Contains("I.titleBarStatusSlot(", view);
+        Assert.Contains("I.titleBarStatusX(slot, textWidth)", view);
+    }
+
+    /// <summary>
+    /// The playground search field's actions (clear button and the optional trailing action icon) carry the
+    /// <see cref="UixFormStyles.InputActionClass"/> class, so a Style export targets <c>input.action</c>.
+    /// </summary>
+    [Fact]
+    public void SearchFieldActions_PlaygroundHtmlCarriesInputActionClass()
+    {
+        string html = ReadRepoFile("playground", "js", "views", "_html.js");
+        Assert.Equal("input.action", UixFormStyles.InputActionClass);
+        Assert.Contains("data-uix-style=\"input.action\"", html);
+        Assert.Equal(2, Regex.Matches(html, Regex.Escape("class=\"uix-input-group__action\" data-uix-style=\"input.action\"")).Count);
+    }
+
     // ---------- Form switch / scrollbar / resize grip ----------
 
     [Fact]
@@ -1737,7 +1825,7 @@ public class InterfacesPlaygroundJsSyncTests
     [Fact]
     public void Handbook_MatchesUixHandbookLayout()
     {
-        AssertConstBlock("HANDBOOK", typeof(UixHandbookLayout), 20);
+        AssertConstBlock("HANDBOOK", typeof(UixHandbookLayout), 19);
     }
 
     [Fact]
@@ -1762,38 +1850,6 @@ public class InterfacesPlaygroundJsSyncTests
     {
         string view = ReadRepoFile("playground", "js", "views", "interfaces.js");
         Assert.Contains("data-uix-style=\"${I.FLAT_LIST_GROUP_CLASS}\"", view);
-    }
-
-    /// <summary>
-    /// handbookSearchSplit ports <see cref="UixHandbookLayout.SplitSearch"/>: the JS statements asserted here are evaluated in C# and
-    /// compared against the C# split (square button at the slot's end, the options gap shrinking without room, field never negative).
-    /// </summary>
-    [Fact]
-    public void HandbookSearchSplit_JsPort_MatchesSplitSearch()
-    {
-        Assert.Matches(@"(?m)^export\s+function\s+handbookSearchSplit\s*\(\s*search\s*\)", ReadInterfacesJs());
-        AssertJsContains("handbookSearchSplit", JsFunctionBody("handbookSearchSplit"),
-            "const w = tdSize(search.w);",
-            "const size = Math.min(tdSize(search.h), w);",
-            "const gap = Math.min(HANDBOOK.searchOptionsGap, w - size);",
-            "return { field: { ...search, w: Math.max(0, w - size - gap) }, options: rect(search.x + w - size, search.y, size, size) };");
-
-        static float TdSize(float v) => float.IsFinite(v) && v > 0f ? v : 0f;
-        var slots = new[]
-        {
-            new UixRect(192f, 40f, 230f, 36f), new UixRect(0f, 0f, 30f, 36f), new UixRect(5f, 6f, 0f, 36f), new UixRect(0f, 0f, 40f, 36f),
-            new UixRect(0f, 0f, 44f, 36f), new UixRect(0f, 0f, 45f, 36f), new UixRect(1f, 2f, -10f, 36f), new UixRect(1f, 2f, 230f, float.NaN),
-            new UixRect(1f, 2f, float.PositiveInfinity, 36f),
-        };
-        foreach (UixRect slot in slots)
-        {
-            float w = TdSize(slot.Width);
-            float size = Math.Min(TdSize(slot.Height), w);
-            float gap = Math.Min(UixHandbookLayout.SearchOptionsGap, w - size);
-            (UixRect field, UixRect options) = UixHandbookLayout.SplitSearch(slot);
-            Assert.Equal(slot with { Width = Math.Max(0f, w - size - gap) }, field);
-            Assert.Equal(new UixRect(slot.X + w - size, slot.Y, size, size), options);
-        }
     }
 
     [Fact]

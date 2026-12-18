@@ -13,12 +13,11 @@ namespace BetterUIX.Tests.Vanilla;
 /// (<see cref="UixEvenBetterHandbook.ItemCategoryAppliesTo"/>) and the category passed to <c>SearchGroups</c>
 /// (<see cref="UixEvenBetterHandbook.ItemCategoryFor"/>), the (code, label) list comparison (<see cref="UixEvenBetterHandbook.SameEntries"/>),
 /// the group header rule (<see cref="UixEvenBetterHandbook.ShowHeaders"/>), the grouped rows (<see cref="UixEvenBetterHandbook.ListRows"/>), the re-filter scroll anchor (<see cref="UixEvenBetterHandbook.AnchorScroll"/>)
-/// and the result count text (<see cref="UixEvenBetterHandbook.CountText"/>).
+/// and the empty-list count text (<see cref="UixEvenBetterHandbook.EmptyCountText(UixEbhBuildState, string)"/>).
 /// </summary>
 public class UixEvenBetterHandbookSearchTests
 {
     private const float Step = 45f;
-    private const string Loading = "Loading...";
 
     // ---------- Constants ----------
 
@@ -140,6 +139,7 @@ public class UixEvenBetterHandbookSearchTests
     [InlineData(null)] // Everything
     [InlineData("stack")] // Blocks and Items
     [InlineData("bookmarks")]
+    [InlineData("guide")] // Guides
     public void ItemCategoryAppliesTo_ItemPageTabs_True(string? tab)
         => Assert.True(UixEvenBetterHandbook.ItemCategoryAppliesTo(tab));
 
@@ -148,7 +148,8 @@ public class UixEvenBetterHandbookSearchTests
     [InlineData("STACK")]
     [InlineData("")] // empty is not Everything (null)
     [InlineData("tutorial")]
-    [InlineData("guide")]
+    [InlineData("Guide")] // ordinal
+    [InlineData("guides")]
     public void ItemCategoryAppliesTo_OtherTabs_False(string tab)
         => Assert.False(UixEvenBetterHandbook.ItemCategoryAppliesTo(tab));
 
@@ -156,18 +157,43 @@ public class UixEvenBetterHandbookSearchTests
     public void ItemCategoryAppliesTo_UsesTheBookmarksTabCode()
         => Assert.True(UixEvenBetterHandbook.ItemCategoryAppliesTo(UixEvenBetterHandbook.BookmarksTabCode));
 
+    [Fact]
+    public void ItemCategoryAppliesTo_GuidesTab_True_TutorialsTab_False()
+    {
+        Assert.True(UixEvenBetterHandbook.ItemCategoryAppliesTo(UixEvenBetterHandbook.GuidesTabCode));
+        Assert.True(UixEvenBetterHandbook.ItemCategoryAppliesTo("guide"));
+        Assert.False(UixEvenBetterHandbook.ItemCategoryAppliesTo("tutorial"));
+    }
+
     // ---------- ItemCategoryFor ----------
 
     [Theory]
     [InlineData(null)]
     [InlineData("stack")]
     [InlineData("bookmarks")]
+    [InlineData("guide")]
     public void ItemCategoryFor_FilterTabs_TheCategory(string? tab)
         => Assert.Equal("ore", UixEvenBetterHandbook.ItemCategoryFor(tab, "ore"));
 
+    /// <summary>EvenBetterHandbook's mod entries (<c>mod:&lt;modid&gt;</c>) from GetCategories pass through unchanged, on Guides too.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("stack")]
+    [InlineData("bookmarks")]
+    [InlineData("guide")]
+    public void ItemCategoryFor_FilterTabs_ModCategoryUnchanged(string? tab)
+        => Assert.Equal("mod:foo", UixEvenBetterHandbook.ItemCategoryFor(tab, "mod:foo"));
+
+    [Fact]
+    public void ItemCategoryFor_Guides_ModCategory_Tutorials_Null()
+    {
+        Assert.Equal("mod:foo", UixEvenBetterHandbook.ItemCategoryFor(UixEvenBetterHandbook.GuidesTabCode, "mod:foo"));
+        Assert.Null(UixEvenBetterHandbook.ItemCategoryFor("tutorial", "mod:foo"));
+    }
+
     [Theory]
     [InlineData("tutorial")]
-    [InlineData("guide")]
+    [InlineData("Guide")] // ordinal
     [InlineData("blocks")]
     [InlineData("Stack")] // ordinal
     [InlineData("")]
@@ -501,68 +527,5 @@ public class UixEvenBetterHandbookSearchTests
     {
         Assert.Throws<ArgumentNullException>(() => UixEvenBetterHandbook.AnchorScroll(null!, 10f, K("a"), Step, 100f));
         Assert.Throws<ArgumentNullException>(() => UixEvenBetterHandbook.AnchorScroll(K("a"), 10f, null!, Step, 100f));
-    }
-
-    // ---------- CountText ----------
-
-    [Theory]
-    [InlineData(UixEbhBuildState.Loading, 0)]
-    [InlineData(UixEbhBuildState.Loading, 12)]
-    [InlineData(UixEbhBuildState.Building, 0)]
-    [InlineData(UixEbhBuildState.Building, 12)]
-    public void CountText_StatusInCount_Running_StatusLineWhateverTheCount(UixEbhBuildState state, int count)
-        => Assert.Equal("Building pages 3/9", UixEvenBetterHandbook.CountText(state, "Building pages 3/9", count, Loading, statusInCount: true));
-
-    [Theory]
-    [InlineData(UixEbhBuildState.Loading, null, 0)]
-    [InlineData(UixEbhBuildState.Loading, "", 7)]
-    [InlineData(UixEbhBuildState.Building, null, 7)]
-    [InlineData(UixEbhBuildState.Building, "", 0)]
-    public void CountText_StatusInCount_Running_EmptyStatusLine_LoadingText(UixEbhBuildState state, string? status, int count)
-        => Assert.Equal(Loading, UixEvenBetterHandbook.CountText(state, status, count, Loading, statusInCount: true));
-
-    [Theory]
-    [InlineData(0, "status")]
-    [InlineData(5, "status")]
-    [InlineData(0, null)]
-    [InlineData(5, "")]
-    [InlineData(-1, "status")]
-    public void CountText_StatusInCount_Settled_UsualCount(int count, string? status)
-        => Assert.Null(UixEvenBetterHandbook.CountText(UixEbhBuildState.Settled, status, count, Loading, statusInCount: true));
-
-    [Theory]
-    [InlineData(UixEbhBuildState.Loading)]
-    [InlineData(UixEbhBuildState.Building)]
-    [InlineData(UixEbhBuildState.Settled)]
-    public void CountText_NoStatusInCount_Rows_UsualCount(UixEbhBuildState state)
-        => Assert.Null(UixEvenBetterHandbook.CountText(state, "status", 4, Loading, statusInCount: false));
-
-    [Theory]
-    [InlineData(UixEbhBuildState.Loading, 0)]
-    [InlineData(UixEbhBuildState.Building, 0)]
-    [InlineData(UixEbhBuildState.Building, -3)]
-    public void CountText_NoStatusInCount_Running_Empty_StatusLine(UixEbhBuildState state, int count)
-        => Assert.Equal("status", UixEvenBetterHandbook.CountText(state, "status", count, Loading, statusInCount: false));
-
-    [Theory]
-    [InlineData(UixEbhBuildState.Loading, null)]
-    [InlineData(UixEbhBuildState.Building, "")]
-    public void CountText_NoStatusInCount_Running_Empty_NoStatusLine_LoadingText(UixEbhBuildState state, string? status)
-        => Assert.Equal(Loading, UixEvenBetterHandbook.CountText(state, status, 0, Loading, statusInCount: false));
-
-    [Fact]
-    public void CountText_NoStatusInCount_Settled_Empty_UsualCount()
-        => Assert.Null(UixEvenBetterHandbook.CountText(UixEbhBuildState.Settled, "status", 0, Loading, statusInCount: false));
-
-    [Theory]
-    [InlineData(UixEbhBuildState.Loading, "status", 0)]
-    [InlineData(UixEbhBuildState.Building, null, 0)]
-    [InlineData(UixEbhBuildState.Settled, "status", 0)]
-    [InlineData(UixEbhBuildState.Loading, "status", 3)]
-    [InlineData(UixEbhBuildState.Settled, "status", 3)]
-    public void CountText_NoStatusInCount_EqualsEmptyCountTextRule(UixEbhBuildState state, string? status, int count)
-    {
-        string? expected = count <= 0 ? UixEvenBetterHandbook.EmptyCountText(state, status, Loading) : null;
-        Assert.Equal(expected, UixEvenBetterHandbook.CountText(state, status, count, Loading, statusInCount: false));
     }
 }

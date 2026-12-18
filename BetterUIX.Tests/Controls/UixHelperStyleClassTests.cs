@@ -40,7 +40,7 @@ public sealed class UixHelperStyleClassTests : IDisposable
         "button.close", "label.muted", "label.danger", "tooltip", "toast", "progress.track",
         "progress.bar.info", "progress.bar.success", "progress.bar.warning", "progress.bar.danger",
         "skeleton", "skeleton.shimmer", "divider", "popover", "menu", "menu.context", "tabs.track", "tabs.thumb", "tabs.indicator",
-        "modal.scrim",
+        "modal.scrim", "input.action",
     };
 
     private static readonly string[] NewVanillaClasses =

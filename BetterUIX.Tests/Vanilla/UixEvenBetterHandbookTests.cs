@@ -12,7 +12,7 @@ namespace BetterUIX.Tests.Vanilla;
 /// (<see cref="UixEvenBetterHandbook.PresenterStep"/>: register into an empty slot, never displace another owner), the tab lookup
 /// (<see cref="UixEvenBetterHandbook.TabIndex"/>: exact code, else "Everything", else 0) and the tab-list comparison
 /// (<see cref="UixEvenBetterHandbook.SameTabs"/>: code, label and gap in order, ordinal), the build-state rules
-/// (<see cref="UixEvenBetterHandbook.BuildState"/>, <see cref="UixEvenBetterHandbook.EmptyCountText"/>,
+/// (<see cref="UixEvenBetterHandbook.BuildState"/>, <see cref="UixEvenBetterHandbook.EmptyCountText(UixEbhBuildState, string)"/>,
 /// <see cref="UixEvenBetterHandbook.ShouldRefilter"/>), the status-only poll rule (<see cref="UixEvenBetterHandbook.StatusOnlyChanged"/>)
 /// and the raw hotkey check (<see cref="UixEvenBetterHandbook.MappingHeld"/>,
 /// <see cref="UixEvenBetterHandbook.IsDown"/>).
@@ -32,6 +32,7 @@ public class UixEvenBetterHandbookTests
         Assert.Equal(1, UixEvenBetterHandbook.ApiVersion);
         Assert.Equal("betteruix", UixEvenBetterHandbook.PresenterOwnerId);
         Assert.Equal("bookmarks", UixEvenBetterHandbook.BookmarksTabCode);
+        Assert.Equal("guide", UixEvenBetterHandbook.GuidesTabCode);
     }
 
     [Fact]
@@ -358,29 +359,28 @@ public class UixEvenBetterHandbookTests
 
     private const string LoadingText = "Loading handbook...";
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("Building pages (12/40)")]
-    public void EmptyCountText_Settled_Null(string? statusLine)
-        => Assert.Null(UixEvenBetterHandbook.EmptyCountText(UixEbhBuildState.Settled, statusLine, LoadingText));
+    [Fact]
+    public void EmptyCountText_Settled_Null()
+        => Assert.Null(UixEvenBetterHandbook.EmptyCountText(UixEbhBuildState.Settled, LoadingText));
 
     [Theory]
     [InlineData(UixEbhBuildState.Loading)]
     [InlineData(UixEbhBuildState.Building)]
-    public void EmptyCountText_Running_WithStatusLine_TheLine(UixEbhBuildState state)
-    {
-        Assert.Equal("Building pages (12/40)", UixEvenBetterHandbook.EmptyCountText(state, "Building pages (12/40)", LoadingText));
-        Assert.Equal(" ", UixEvenBetterHandbook.EmptyCountText(state, " ", LoadingText)); // whitespace is not empty: shown as is
-    }
+    public void EmptyCountText_Running_LoadingText(UixEbhBuildState state)
+        => Assert.Equal(LoadingText, UixEvenBetterHandbook.EmptyCountText(state, LoadingText));
 
     [Theory]
-    [InlineData(UixEbhBuildState.Loading, null)]
-    [InlineData(UixEbhBuildState.Loading, "")]
-    [InlineData(UixEbhBuildState.Building, null)]
-    [InlineData(UixEbhBuildState.Building, "")]
-    public void EmptyCountText_Running_NoStatusLine_LoadingText(UixEbhBuildState state, string? statusLine)
-        => Assert.Equal(LoadingText, UixEvenBetterHandbook.EmptyCountText(state, statusLine, LoadingText));
+    [InlineData(UixEbhBuildState.Loading)]
+    [InlineData(UixEbhBuildState.Building)]
+    public void EmptyCountText_Running_LoadingTextAsGiven(UixEbhBuildState state)
+    {
+        Assert.Equal("", UixEvenBetterHandbook.EmptyCountText(state, ""));
+        Assert.Equal(" ", UixEvenBetterHandbook.EmptyCountText(state, " "));
+    }
+
+    [Fact]
+    public void EmptyCountText_Settled_IgnoresLoadingText()
+        => Assert.Null(UixEvenBetterHandbook.EmptyCountText(UixEbhBuildState.Settled, ""));
 
     // ---------- ShouldRefilter ----------
 

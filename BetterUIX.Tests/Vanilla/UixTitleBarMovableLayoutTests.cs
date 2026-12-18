@@ -629,4 +629,136 @@ public class UixTitleBarMovableLayoutTests
         Assert.Equal(full, UixTitleBarMovableLayout.TitleTooltip(full, UixTitleBarMovableLayout.Ellipsize(full, 60f, Len10)));
         Assert.Null(UixTitleBarMovableLayout.TitleTooltip(full, UixTitleBarMovableLayout.Ellipsize(full, 1000f, Len10)));
     }
+
+    // ---------- StatusSlot / StatusX (title bar status line) ----------
+
+    [Fact]
+    public void StatusSlot_TitleGapRightOfTheTitle_ToTheEndOfTheTitleRoom()
+    {
+        // Title from 20, 100 wide, room 300 -> slot from 20 + 100 + TitleGap to 320, full bar height.
+        NearRect(new UixRect(132f, 0f, 188f, 31f), UixTitleBarMovableLayout.StatusSlot(20f, 100f, 300f, 31f, 1f));
+        Assert.Equal(12f, UixTitleBarMovableLayout.TitleGap);
+    }
+
+    [Theory]
+    [InlineData(1.5f)]
+    [InlineData(2f)]
+    public void StatusSlot_TitleGapScales(float s)
+    {
+        UixRect slot = UixTitleBarMovableLayout.StatusSlot(20f * s, 100f * s, 300f * s, 31f * s, s);
+        Near(120f * s + UixTitleBarMovableLayout.TitleGap * s, slot.X);
+        Near(320f * s, slot.Right);
+        Near(31f * s, slot.Height);
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(-5f)]
+    [InlineData(float.NaN)]
+    [InlineData(float.NegativeInfinity)]
+    public void StatusSlot_NoTitle_NoGap_WholeTitleRoom(float titleWidth)
+        => NearRect(new UixRect(20f, 0f, 300f, 31f), UixTitleBarMovableLayout.StatusSlot(20f, titleWidth, 300f, 31f, 1f));
+
+    [Theory]
+    [InlineData(300f)] // the title uses all its room
+    [InlineData(290f)] // fits, but the gap does not
+    [InlineData(288f)] // exactly room for the gap: zero width
+    [InlineData(500f)] // wider than the room (not yet ellipsized)
+    public void StatusSlot_TitleUsingAllRoom_ZeroWidthAtTheRoomEnd(float titleWidth)
+    {
+        UixRect slot = UixTitleBarMovableLayout.StatusSlot(20f, titleWidth, 300f, 31f, 1f);
+        Near(0f, slot.Width);
+        Near(320f, slot.X);
+        Near(31f, slot.Height);
+    }
+
+    [Fact]
+    public void StatusSlot_JustOverTheGap_OnePixelSlot()
+        => NearRect(new UixRect(319f, 0f, 1f, 31f), UixTitleBarMovableLayout.StatusSlot(20f, 287f, 300f, 31f, 1f));
+
+    [Theory]
+    [InlineData(float.NaN, 100f, 300f, 31f, 112f, 0f, 188f, 31f)]               // bad title left counts as 0
+    [InlineData(-20f, 100f, 300f, 31f, 112f, 0f, 188f, 31f)]                    // negative title left counts as 0
+    [InlineData(20f, 100f, float.NaN, 31f, 20f, 0f, 0f, 31f)]                   // no room: zero width at the title left
+    [InlineData(20f, 100f, -50f, 31f, 20f, 0f, 0f, 31f)]
+    [InlineData(20f, 0f, float.PositiveInfinity, 31f, 20f, 0f, 0f, 31f)]        // infinite room counts as 0
+    [InlineData(20f, 100f, 300f, float.NaN, 132f, 0f, 188f, 0f)]                // bad bar height counts as 0
+    [InlineData(20f, 100f, 300f, -31f, 132f, 0f, 188f, 0f)]
+    public void StatusSlot_BadInputs_CountAsZero(
+        float titleLeft, float titleWidth, float titleMaxWidth, float barHeight, float x, float y, float w, float h)
+        => NearRect(new UixRect(x, y, w, h), UixTitleBarMovableLayout.StatusSlot(titleLeft, titleWidth, titleMaxWidth, barHeight, 1f));
+
+    [Theory]
+    [InlineData(float.NaN)]
+    [InlineData(0f)]
+    [InlineData(-2f)]
+    [InlineData(float.PositiveInfinity)]
+    public void StatusSlot_BadScale_CountsAsOne(float scale)
+        => NearRect(UixTitleBarMovableLayout.StatusSlot(20f, 100f, 300f, 31f, 1f), UixTitleBarMovableLayout.StatusSlot(20f, 100f, 300f, 31f, scale));
+
+    [Theory]
+    [InlineData(20f, 100f, 300f)]
+    [InlineData(20f, 0f, 300f)]
+    [InlineData(20f, 400f, 300f)]
+    [InlineData(0f, 50f, 10f)]
+    [InlineData(float.NaN, float.NaN, float.NaN)]
+    public void StatusSlot_NeverNegative_StaysInTheTitleRoom(float titleLeft, float titleWidth, float titleMaxWidth)
+    {
+        UixRect slot = UixTitleBarMovableLayout.StatusSlot(titleLeft, titleWidth, titleMaxWidth, 31f, 1f);
+        Assert.True(slot.Width >= 0f, $"width {slot.Width}");
+        Assert.True(slot.X >= 0f, $"x {slot.X}");
+        Assert.Equal(0f, slot.Y);
+        float left0 = float.IsFinite(titleLeft) ? Math.Max(0f, titleLeft) : 0f;
+        float room = float.IsFinite(titleMaxWidth) ? Math.Max(0f, titleMaxWidth) : 0f;
+        Assert.True(slot.Right <= left0 + room + Eps, $"right {slot.Right} past the title room end {left0 + room}");
+    }
+
+    [Fact]
+    public void StatusSlot_StaysClearOfTheMovableSwitch()
+    {
+        // The slot ends where the title's room ends, which keeps TitleGap clear of the Movable label / switch.
+        UixTitleBarSwitchLayout l = Vanilla();
+        UixRect slot = UixTitleBarMovableLayout.StatusSlot(20f, 60f, l.TitleMaxWidth, 31f, 1f);
+        Near(20f + l.TitleMaxWidth, slot.Right);
+        Assert.True(slot.Width > 0f);
+    }
+
+    [Theory]
+    [InlineData(50f, 270f)]   // fits: right-aligned
+    [InlineData(188f, 132f)]  // exactly the slot width
+    [InlineData(0f, 320f)]
+    public void StatusX_RightAligned(float textWidth, float expected)
+    {
+        UixRect slot = UixTitleBarMovableLayout.StatusSlot(20f, 100f, 300f, 31f, 1f);
+        Near(expected, UixTitleBarMovableLayout.StatusX(slot, textWidth));
+    }
+
+    [Theory]
+    [InlineData(500f)]
+    [InlineData(float.PositiveInfinity)]
+    public void StatusX_WiderThanTheSlot_ClampsToTheSlotLeft(float textWidth)
+    {
+        UixRect slot = UixTitleBarMovableLayout.StatusSlot(20f, 100f, 300f, 31f, 1f);
+        // Non-finite counts as 0 (right edge); a finite overflow clamps to the slot's left edge.
+        Near(float.IsFinite(textWidth) ? slot.X : slot.Right, UixTitleBarMovableLayout.StatusX(slot, textWidth));
+    }
+
+    [Theory]
+    [InlineData(-10f)]
+    [InlineData(float.NaN)]
+    [InlineData(float.NegativeInfinity)]
+    public void StatusX_BadWidth_CountsAsZero(float textWidth)
+    {
+        UixRect slot = UixTitleBarMovableLayout.StatusSlot(20f, 100f, 300f, 31f, 1f);
+        Near(slot.Right, UixTitleBarMovableLayout.StatusX(slot, textWidth));
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(-5f)]
+    public void StatusX_ZeroOrNegativeSlotWidth_AtTheSlotRight(float slotWidth)
+    {
+        var slot = new UixRect(100f, 0f, slotWidth, 31f);
+        Near(slot.Right, UixTitleBarMovableLayout.StatusX(slot, 40f));
+    }
 }

@@ -116,6 +116,33 @@ public class UixInputLayoutTests
         Assert.Equal(0f, UixInputLayout.Search(0f, 0f, 0f, 28f, 4f, 3f).Left);
     }
 
+    [Theory]
+    [InlineData(1, 32f)]
+    [InlineData(2, 64f)]
+    [InlineData(3, 96f)]
+    public void Search_TrailingActions_ReserveEverySlot(int trailingActions, float right)
+    {
+        // right inset = n * (actionSize + actionMargin); the leading side is unchanged.
+        Assert.Equal(new UixInsets(34.5f, 0f, right, 0f), UixInputLayout.Search(12f, 16f, 8f, 28f, 4f, 1.5f, trailingActions));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(int.MinValue)]
+    public void Search_TrailingActions_BelowOne_CountsAsOne(int trailingActions)
+    {
+        Assert.Equal(new UixInsets(34.5f, 0f, 32f, 0f), UixInputLayout.Search(12f, 16f, 8f, 28f, 4f, 1.5f, trailingActions));
+    }
+
+    [Fact]
+    public void Search_OneTrailingAction_EqualsTheSixArgumentOverload()
+    {
+        Assert.Equal(UixInputLayout.Search(12f, 16f, 8f, 28f, 4f, 1.5f), UixInputLayout.Search(12f, 16f, 8f, 28f, 4f, 1.5f, 1));
+        Assert.Equal(UixInputLayout.Search(0f, 0f, 0f, 28f, 4f, 3f), UixInputLayout.Search(0f, 0f, 0f, 28f, 4f, 3f, 1));
+        Assert.Equal(0f, UixInputLayout.Search(0f, 0f, 0f, 28f, 4f, 3f, 2).Left);
+    }
+
     [Fact]
     public void TextArea_PaddingOnAllSides()
     {
@@ -182,6 +209,46 @@ public class UixInputLayoutTests
     public void TrailingAction_RightAlignedAndCentred()
     {
         Assert.Equal((168f, 4f), UixInputLayout.TrailingAction(200f, 36f, 28f, 4f));
+    }
+
+    [Theory]
+    [InlineData(200f, 36f, 28f, 4f)]
+    [InlineData(230f, 30f, 24f, 2f)]
+    [InlineData(10f, 36f, 28f, 4f)]
+    public void TrailingAction_Slot0_EqualsTheExistingOverload(float width, float height, float size, float margin)
+    {
+        Assert.Equal(UixInputLayout.TrailingAction(width, height, size, margin), UixInputLayout.TrailingAction(width, height, size, margin, 0));
+    }
+
+    [Theory]
+    [InlineData(1, 136f)]
+    [InlineData(2, 104f)]
+    [InlineData(3, 72f)]
+    public void TrailingAction_EachSlotOneActionAndMarginFurtherLeft(int slot, float left)
+    {
+        Assert.Equal((left, 4f), UixInputLayout.TrailingAction(200f, 36f, 28f, 4f, slot));
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(-5)]
+    [InlineData(int.MinValue)]
+    public void TrailingAction_NegativeSlot_CountsAsZero(int slot)
+    {
+        Assert.Equal(UixInputLayout.TrailingAction(200f, 36f, 28f, 4f, 0), UixInputLayout.TrailingAction(200f, 36f, 28f, 4f, slot));
+        Assert.Equal((168f, 4f), UixInputLayout.TrailingAction(200f, 36f, 28f, 4f, slot));
+    }
+
+    [Fact]
+    public void TrailingAction_SlotsMatchTheSearchInsets()
+    {
+        // The editor's right inset with n actions ends exactly at the left edge of the last (n-1) slot.
+        for (int n = 1; n <= 3; n++)
+        {
+            UixInsets insets = UixInputLayout.Search(12f, 16f, 8f, 28f, 4f, 1.5f, n);
+            (float left, _) = UixInputLayout.TrailingAction(200f, 36f, 28f, 4f, n - 1);
+            Assert.Equal(200f - insets.Right, left, 4);
+        }
     }
 
     [Fact]
