@@ -11,7 +11,8 @@ namespace BetterUIX.Tests.Vanilla;
 /// (<see cref="UixEvenBetterHandbook.IsSupportedVersion"/>, <see cref="UixEvenBetterHandbook.OffersSearchGroups"/>), the search scope
 /// choice (<see cref="UixEvenBetterHandbook.ResolveScope"/>), the tabs the item category filter applies to
 /// (<see cref="UixEvenBetterHandbook.ItemCategoryAppliesTo"/>) and the category passed to <c>SearchGroups</c>
-/// (<see cref="UixEvenBetterHandbook.ItemCategoryFor"/>), the (code, label) list comparison (<see cref="UixEvenBetterHandbook.SameEntries"/>),
+/// (<see cref="UixEvenBetterHandbook.ItemCategoryFor"/>), the mod entry test and the Guides dropdown entries
+/// (<see cref="UixEvenBetterHandbook.IsModCategory"/>, <see cref="UixEvenBetterHandbook.CategoriesFor"/>), the (code, label) list comparison (<see cref="UixEvenBetterHandbook.SameEntries"/>),
 /// the group header rule (<see cref="UixEvenBetterHandbook.ShowHeaders"/>), the grouped rows (<see cref="UixEvenBetterHandbook.ListRows"/>), the re-filter scroll anchor (<see cref="UixEvenBetterHandbook.AnchorScroll"/>)
 /// and the empty-list count text (<see cref="UixEvenBetterHandbook.EmptyCountText(UixEbhBuildState, string)"/>).
 /// </summary>
@@ -207,6 +208,135 @@ public class UixEvenBetterHandbookSearchTests
     [InlineData("guide", "")]
     public void ItemCategoryFor_EmptyCategory_Null(string? tab, string? category)
         => Assert.Null(UixEvenBetterHandbook.ItemCategoryFor(tab, category));
+
+    [Fact]
+    public void ItemCategoryFor_Guides_EmptyOrNullCategory_Null()
+    {
+        Assert.Null(UixEvenBetterHandbook.ItemCategoryFor(UixEvenBetterHandbook.GuidesTabCode, null));
+        Assert.Null(UixEvenBetterHandbook.ItemCategoryFor(UixEvenBetterHandbook.GuidesTabCode, ""));
+    }
+
+    /// <summary>A remembered creative item category counts as "All categories" on Guides (EvenBetterHandbook's rule).</summary>
+    [Theory]
+    [InlineData("ore")]
+    [InlineData("Mod:foo")] // ordinal prefix
+    [InlineData("MOD:foo")]
+    [InlineData("modfoo")]
+    [InlineData("xmod:foo")]
+    [InlineData(" mod:foo")]
+    public void ItemCategoryFor_Guides_ItemCategory_Null(string category)
+        => Assert.Null(UixEvenBetterHandbook.ItemCategoryFor(UixEvenBetterHandbook.GuidesTabCode, category));
+
+    [Theory]
+    [InlineData("mod:foo")]
+    [InlineData("mod:")]
+    [InlineData("mod:a:b")]
+    public void ItemCategoryFor_Guides_ModCategory_Unchanged(string category)
+        => Assert.Equal(category, UixEvenBetterHandbook.ItemCategoryFor(UixEvenBetterHandbook.GuidesTabCode, category));
+
+    /// <summary>The Guides rule leaves the other filter tabs alone: a creative item category still passes there.</summary>
+    [Fact]
+    public void ItemCategoryFor_GuidesRule_OtherFilterTabsStillPassTheCategory()
+    {
+        Assert.Null(UixEvenBetterHandbook.ItemCategoryFor("guide", "ore"));
+        Assert.Equal("ore", UixEvenBetterHandbook.ItemCategoryFor(null, "ore"));
+        Assert.Equal("ore", UixEvenBetterHandbook.ItemCategoryFor("stack", "ore"));
+        Assert.Equal("ore", UixEvenBetterHandbook.ItemCategoryFor("bookmarks", "ore"));
+    }
+
+    // ---------- IsModCategory ----------
+
+    [Fact]
+    public void ModCategoryPrefix_IsModColon() => Assert.Equal("mod:", UixEvenBetterHandbook.ModCategoryPrefix);
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("", false)]
+    [InlineData("mod:", true)]
+    [InlineData("mod:foo", true)]
+    [InlineData("MOD:foo", false)] // ordinal
+    [InlineData("Mod:foo", false)]
+    [InlineData("xmod:foo", false)]
+    [InlineData("mod", false)]
+    [InlineData("modfoo", false)]
+    [InlineData(" mod:foo", false)]
+    [InlineData("ore", false)]
+    public void IsModCategory_OrdinalPrefix(string? code, bool expected)
+        => Assert.Equal(expected, UixEvenBetterHandbook.IsModCategory(code));
+
+    // ---------- CategoriesFor ----------
+
+    private static readonly List<(string Code, string Label)> Mixed = Entries(
+        ("ore", "Ores"), ("mod:alpha", "Alpha"), ("tools", "Tools"), ("mod:beta", "Beta"), ("Mod:gamma", "Gamma"),
+        ("modx", "ModX"), ("mod:", "Bare"), ("xmod:delta", "Delta"));
+
+    [Fact]
+    public void CategoriesFor_Guides_KeepsOnlyModEntries_InOrder()
+        => Assert.Equal(Entries(("mod:alpha", "Alpha"), ("mod:beta", "Beta"), ("mod:", "Bare")),
+            UixEvenBetterHandbook.CategoriesFor(UixEvenBetterHandbook.GuidesTabCode, Mixed));
+
+    [Fact]
+    public void CategoriesFor_Guides_OrdinalPrefix_FiltersLookalikes()
+    {
+        IReadOnlyList<(string Code, string Label)> result =
+            UixEvenBetterHandbook.CategoriesFor("guide", Entries(("Mod:x", "X"), ("modx", "Y"), ("MOD:z", "Z"), ("mod:ok", "Ok")));
+        Assert.Equal(Entries(("mod:ok", "Ok")), result);
+    }
+
+    [Fact]
+    public void CategoriesFor_Guides_NoModEntries_Empty()
+        => Assert.Empty(UixEvenBetterHandbook.CategoriesFor("guide", Entries(("ore", "Ores"), ("tools", "Tools"))));
+
+    [Fact]
+    public void CategoriesFor_Guides_LeavesTheInputUnchanged()
+    {
+        var input = Entries(("ore", "Ores"), ("mod:alpha", "Alpha"));
+        IReadOnlyList<(string Code, string Label)> result = UixEvenBetterHandbook.CategoriesFor("guide", input);
+        Assert.NotSame(input, result);
+        Assert.Equal(Entries(("ore", "Ores"), ("mod:alpha", "Alpha")), input);
+    }
+
+    [Fact]
+    public void CategoriesFor_Guides_AllModEntries_SameInstance()
+    {
+        var input = Entries(("mod:alpha", "Alpha"), ("mod:beta", "Beta"));
+        Assert.Same(input, UixEvenBetterHandbook.CategoriesFor("guide", input));
+    }
+
+    [Theory]
+    [InlineData(null)] // Everything
+    [InlineData("stack")]
+    [InlineData("bookmarks")]
+    [InlineData("tutorial")]
+    [InlineData("Guide")] // ordinal: not the Guides tab
+    [InlineData("guides")]
+    [InlineData("")]
+    public void CategoriesFor_OtherTabs_AllEntries_SameInstance(string? tab)
+    {
+        IReadOnlyList<(string Code, string Label)> result = UixEvenBetterHandbook.CategoriesFor(tab, Mixed);
+        Assert.Same(Mixed, result);
+        Assert.Equal(8, result.Count);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("stack")]
+    [InlineData("guide")]
+    [InlineData("tutorial")]
+    public void CategoriesFor_EmptyIn_EmptyOut(string? tab)
+    {
+        var empty = Entries();
+        IReadOnlyList<(string Code, string Label)> result = UixEvenBetterHandbook.CategoriesFor(tab, empty);
+        Assert.Empty(result);
+        Assert.Same(empty, result);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("stack")]
+    [InlineData("guide")]
+    public void CategoriesFor_NullEntries_Throws(string? tab)
+        => Assert.Throws<ArgumentNullException>(() => UixEvenBetterHandbook.CategoriesFor(tab, null!));
 
     // ---------- SameEntries ----------
 
