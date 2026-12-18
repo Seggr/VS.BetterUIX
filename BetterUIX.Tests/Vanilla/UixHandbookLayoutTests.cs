@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Vanilla;
@@ -335,4 +336,87 @@ public class UixHandbookLayoutTests
         Assert.Throws<ArgumentNullException>(() => UixHandbookLayout.InitialPageScroll(0f, 1000f, 500f, null!));
         Assert.Throws<ArgumentNullException>(() => UixHandbookLayout.InitialPageScroll(12f, 100f, 500f, null!));
     }
+
+    // ---------- WithDetailHeader (EvenBetterHandbook skin: bookmark toggle in a header row) ----------
+
+    public static IEnumerable<object[]> DetailHeaderInputs() => new[]
+    {
+        new object[] { 36f, 500f, 0f },
+        new object[] { 24f, 500f, 0f },
+        new object[] { 36f, 300f, 0f },
+        new object[] { 36f, 500f, 240f }, // wider measured nav column
+        new object[] { 0f, 0f, 0f },
+        new object[] { 36f, 99999f, 0f }, // clamped to MaxListHeight
+    };
+
+    [Fact]
+    public void WithDetailHeader_Default_ExactNumbers()
+    {
+        UixHandbookGeometry d = UixHandbookLayout.WithDetailHeader(UixHandbookLayout.Compute(36f, 500f));
+        AssertRect(new UixRect(202, 76, 508, 508), d.PageWell);
+        AssertRect(new UixRect(206, 80, 500, 500), d.Page);
+        AssertRect(new UixRect(714, 76, 14, 508), d.PageScrollbar);
+        Assert.Equal(738f, d.Width);
+        Assert.Equal(640f, d.Height);
+    }
+
+    [Theory]
+    [MemberData(nameof(DetailHeaderInputs))]
+    public void WithDetailHeader_PageTakesTheListRects(float controlHeight, float listHeight, float navPreferred)
+    {
+        UixHandbookGeometry g = UixHandbookLayout.Compute(controlHeight, listHeight, navPreferred: navPreferred);
+        UixHandbookGeometry d = UixHandbookLayout.WithDetailHeader(g);
+        Assert.Equal(g.ListWell, d.PageWell);
+        Assert.Equal(g.List, d.Page);
+        Assert.Equal(g.ListScrollbar, d.PageScrollbar);
+    }
+
+    [Theory]
+    [MemberData(nameof(DetailHeaderInputs))]
+    public void WithDetailHeader_EverythingElseUnchanged(float controlHeight, float listHeight, float navPreferred)
+    {
+        UixHandbookGeometry g = UixHandbookLayout.Compute(controlHeight, listHeight, navPreferred: navPreferred);
+        UixHandbookGeometry d = UixHandbookLayout.WithDetailHeader(g);
+        Assert.Equal(g with { PageWell = d.PageWell, Page = d.Page, PageScrollbar = d.PageScrollbar }, d);
+        Assert.Equal(g.Width, d.Width);
+        Assert.Equal(g.Height, d.Height);
+        Assert.Equal(g.Nav, d.Nav);
+        Assert.Equal(g.Pause, d.Pause);
+        Assert.Equal(g.Search, d.Search);
+        Assert.Equal(g.ListWell, d.ListWell);
+        Assert.Equal(g.List, d.List);
+        Assert.Equal(g.ListScrollbar, d.ListScrollbar);
+        Assert.Equal(g.Back, d.Back);
+        Assert.Equal(g.Overview, d.Overview);
+        Assert.Equal(g.Close, d.Close);
+        Assert.Equal(g.CloseHandbook, d.CloseHandbook);
+        Assert.Equal(g.ResultCount, d.ResultCount);
+        Assert.Equal(g.CategoryFilter, d.CategoryFilter);
+    }
+
+    [Theory]
+    [MemberData(nameof(DetailHeaderInputs))]
+    public void WithDetailHeader_Idempotent(float controlHeight, float listHeight, float navPreferred)
+    {
+        UixHandbookGeometry d = UixHandbookLayout.WithDetailHeader(UixHandbookLayout.Compute(controlHeight, listHeight, navPreferred: navPreferred));
+        Assert.Equal(d, UixHandbookLayout.WithDetailHeader(d));
+    }
+
+    [Fact]
+    public void WithDetailHeader_HeaderRowFreed_NoOverlaps()
+    {
+        UixHandbookGeometry g = UixHandbookLayout.Compute(36f, 500f);
+        Assert.True(g.Search.Intersects(g.PageWell), "without the header the page well covers the search row");
+        UixHandbookGeometry d = UixHandbookLayout.WithDetailHeader(g);
+        // The header row (where the overview's search field is) is free for the bookmark toggle.
+        AssertNoOverlaps(new[] { d.Nav, d.Pause, d.Search, d.PageWell, d.PageScrollbar, d.Back, d.Overview, d.Close });
+        Assert.True(d.Search.Bottom <= d.PageWell.Y);
+        Assert.Equal(d.PageWell.Bottom, g.PageWell.Bottom); // the well keeps its bottom edge, only its top moves down
+        Assert.True(d.Page.X >= d.PageWell.X && d.Page.Right <= d.PageWell.Right && d.Page.Y >= d.PageWell.Y
+            && d.Page.Bottom <= d.PageWell.Bottom, "the page stays inside its well");
+    }
+
+    [Fact]
+    public void WithDetailHeader_DefaultGeometry_AllZero()
+        => Assert.Equal(default, UixHandbookLayout.WithDetailHeader(default));
 }

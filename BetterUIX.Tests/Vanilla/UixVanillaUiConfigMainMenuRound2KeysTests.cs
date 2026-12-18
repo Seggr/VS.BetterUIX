@@ -60,16 +60,17 @@ public class UixVanillaUiConfigMainMenuRound2KeysTests
         // RestylePauseMenu (in-game pause menu), then CustomizePlaystyleAsDialog, then ShowMovieCredits, then ReplaceMainMenuWorldEdit
         // (audit CF-01), then QuickReturnHome and ShowHomeLayerBehindScreens (main menu continuity, 2026-12-08) are appended after the
         // round 2 keys, then the main-menu run 2 keys (ReplaceMainMenuConfirm, ReplaceMainMenuMessage, ReplaceMainMenuModDownloads,
-        // ReplaceMainMenuLoginUpdate, ReplaceMainMenuServerDashboard, RestyleMainMenuDevLog). Merge-stable: the chain from
+        // ReplaceMainMenuLoginUpdate, ReplaceMainMenuServerDashboard, RestyleMainMenuDevLog), then SkinEvenBetterHandbook (EvenBetterHandbook
+        // skin). Merge-stable: the chain from
         // ReplaceMainMenu in order (neighbours, not distances from the end).
         string[] chain = new[] { "ReplaceMainMenu" }.Concat(Round2Keys).Concat(new[]
         {
             "RestylePauseMenu", "CustomizePlaystyleAsDialog", "ShowMovieCredits", "ReplaceMainMenuWorldEdit", "QuickReturnHome",
             "ShowHomeLayerBehindScreens", "ReplaceMainMenuConfirm", "ReplaceMainMenuMessage", "ReplaceMainMenuModDownloads",
-            "ReplaceMainMenuLoginUpdate", "ReplaceMainMenuServerDashboard", "RestyleMainMenuDevLog",
+            "ReplaceMainMenuLoginUpdate", "ReplaceMainMenuServerDashboard", "RestyleMainMenuDevLog", "SkinEvenBetterHandbook",
         }).ToArray();
         Assert.Equal(chain, keys.SkipWhile(k => k != "ReplaceMainMenu").Take(chain.Length));
-        Assert.Equal(45, keys.Count);
+        Assert.Equal(46, keys.Count);
         foreach (string key in Round2Keys)
         {
             Assert.DoesNotContain(key, UixVanillaUiConfigJson.RestyleKeys);
