@@ -446,6 +446,174 @@ public class UixApiEventCodecTests
         UixApiEventCodec.WriteResult(null, 1, "x");
     }
 
+    // ---------- Title bar reserve ----------
+
+    [Fact]
+    public void ReadTitleBarReserve_NullTree_Zero()
+    {
+        Assert.Equal(new UixApiTitleBarReserveMessage(0f, 0f), UixApiEventCodec.ReadTitleBarReserve(null));
+    }
+
+    [Fact]
+    public void ReadTitleBarReserve_MissingKeys_Zero()
+    {
+        Assert.Equal(new UixApiTitleBarReserveMessage(0f, 0f), UixApiEventCodec.ReadTitleBarReserve(new TreeAttribute()));
+    }
+
+    [Fact]
+    public void ReadTitleBarReserve_Floats()
+    {
+        var t = new TreeAttribute();
+        t.SetFloat(BetterUixEvents.KeyWidth, 412.5f);
+        t.SetFloat(BetterUixEvents.KeyHeight, 31f);
+        Assert.Equal(new UixApiTitleBarReserveMessage(412.5f, 31f), UixApiEventCodec.ReadTitleBarReserve(t));
+    }
+
+    [Fact]
+    public void ReadTitleBarReserve_OnlyWidth_HeightZero()
+    {
+        var t = new TreeAttribute();
+        t.SetInt(BetterUixEvents.KeyWidth, 400);
+        Assert.Equal(new UixApiTitleBarReserveMessage(400f, 0f), UixApiEventCodec.ReadTitleBarReserve(t));
+    }
+
+    [Fact]
+    public void ReadTitleBarReserve_IntLongDouble()
+    {
+        var t = new TreeAttribute();
+        t.SetLong(BetterUixEvents.KeyWidth, 640L);
+        t.SetDouble(BetterUixEvents.KeyHeight, 26.25);
+        Assert.Equal(new UixApiTitleBarReserveMessage(640f, 26.25f), UixApiEventCodec.ReadTitleBarReserve(t));
+
+        var i = new TreeAttribute();
+        i.SetInt(BetterUixEvents.KeyWidth, 300);
+        i.SetInt(BetterUixEvents.KeyHeight, 28);
+        Assert.Equal(new UixApiTitleBarReserveMessage(300f, 28f), UixApiEventCodec.ReadTitleBarReserve(i));
+    }
+
+    [Theory]
+    [InlineData("400", 400f)]
+    [InlineData(" 412.5 ", 412.5f)]
+    [InlineData("1e2", 100f)]
+    [InlineData("0", 0f)]
+    [InlineData("-5", 0f)]
+    [InlineData("NaN", 0f)]
+    [InlineData("Infinity", 0f)]
+    [InlineData("1e300", 0f)]  // overflows float: infinite -> 0
+    [InlineData("412,5", 0f)]  // not invariant culture
+    [InlineData("wide", 0f)]
+    [InlineData("", 0f)]
+    [InlineData("   ", 0f)]
+    public void ReadTitleBarReserve_StringValues_InvariantCultureOrZero(string text, float expected)
+    {
+        var t = new TreeAttribute();
+        t.SetString(BetterUixEvents.KeyWidth, text);
+        t.SetString(BetterUixEvents.KeyHeight, text);
+        Assert.Equal(new UixApiTitleBarReserveMessage(expected, expected), UixApiEventCodec.ReadTitleBarReserve(t));
+    }
+
+    [Fact]
+    public void ReadTitleBarReserve_NullStringValue_ZeroNoThrow()
+    {
+        var t = new TreeAttribute();
+        t[BetterUixEvents.KeyWidth] = new StringAttribute(null);
+        Assert.Equal(0f, UixApiEventCodec.ReadTitleBarReserve(t).Width);
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(-1f)]
+    [InlineData(-400f)]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    [InlineData(float.NegativeInfinity)]
+    public void ReadTitleBarReserve_NotPositiveOrNotFinite_Zero(float value)
+    {
+        var t = new TreeAttribute();
+        t.SetFloat(BetterUixEvents.KeyWidth, value);
+        t.SetDouble(BetterUixEvents.KeyHeight, value);
+        Assert.Equal(new UixApiTitleBarReserveMessage(0f, 0f), UixApiEventCodec.ReadTitleBarReserve(t));
+    }
+
+    [Fact]
+    public void ReadTitleBarReserve_NegativeIntAndLong_Zero()
+    {
+        var t = new TreeAttribute();
+        t.SetInt(BetterUixEvents.KeyWidth, -400);
+        t.SetLong(BetterUixEvents.KeyHeight, -31L);
+        Assert.Equal(new UixApiTitleBarReserveMessage(0f, 0f), UixApiEventCodec.ReadTitleBarReserve(t));
+    }
+
+    [Fact]
+    public void ReadTitleBarReserve_DoubleBeyondFloat_Zero()
+    {
+        var t = new TreeAttribute();
+        t.SetDouble(BetterUixEvents.KeyWidth, 1e300);
+        Assert.Equal(0f, UixApiEventCodec.ReadTitleBarReserve(t).Width);
+    }
+
+    [Fact]
+    public void ReadTitleBarReserve_GarbageTypes_ZeroNoThrow()
+    {
+        var t = new TreeAttribute();
+        t.SetBool(BetterUixEvents.KeyWidth, true);
+        t[BetterUixEvents.KeyHeight] = new TreeAttribute();
+        Assert.Equal(new UixApiTitleBarReserveMessage(0f, 0f), UixApiEventCodec.ReadTitleBarReserve(t));
+
+        var a = new TreeAttribute();
+        a[BetterUixEvents.KeyWidth] = new StringArrayAttribute(new[] { "400" });
+        a[BetterUixEvents.KeyHeight] = new FloatArrayAttribute(new[] { 31f });
+        Assert.Equal(new UixApiTitleBarReserveMessage(0f, 0f), UixApiEventCodec.ReadTitleBarReserve(a));
+    }
+
+    [Fact]
+    public void WriteTitleBarReserve_SetsHandledVersionReserve_RemovesError()
+    {
+        var t = new TreeAttribute();
+        t.SetString(BetterUixEvents.KeyError, BetterUixEvents.ErrorNotReady);
+        t.SetFloat(BetterUixEvents.KeyWidth, 400f);
+        UixApiEventCodec.WriteTitleBarReserve(t, 118.2f);
+        Assert.True(t.GetBool(BetterUixEvents.KeyHandled));
+        Assert.Equal(BetterUixApi.ApiVersion, t.GetInt(BetterUixEvents.KeyApiVersion));
+        Assert.False(t.HasAttribute(BetterUixEvents.KeyError));
+        Assert.False(t.HasAttribute(BetterUixEvents.KeyId));
+        Assert.IsType<FloatAttribute>(t[BetterUixEvents.KeyReserve]);
+        Assert.Equal(118.2f, t.GetFloat(BetterUixEvents.KeyReserve));
+        Assert.Equal(400f, t.GetFloat(BetterUixEvents.KeyWidth)); // request keys left alone
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(-3f)]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    [InlineData(float.NegativeInfinity)]
+    public void WriteTitleBarReserve_NotPositiveOrNotFinite_WritesZero(float reserve)
+    {
+        var t = new TreeAttribute();
+        UixApiEventCodec.WriteTitleBarReserve(t, reserve);
+        Assert.True(t.GetBool(BetterUixEvents.KeyHandled));
+        Assert.True(t.HasAttribute(BetterUixEvents.KeyReserve));
+        float written = t.GetFloat(BetterUixEvents.KeyReserve, -1f);
+        Assert.Equal(0f, written);
+        Assert.False(float.IsNegative(written)); // not -0
+    }
+
+    [Fact]
+    public void WriteTitleBarReserve_OverwritesAnEarlierReserve()
+    {
+        var t = new TreeAttribute();
+        UixApiEventCodec.WriteTitleBarReserve(t, 50f);
+        UixApiEventCodec.WriteTitleBarReserve(t, 62.2f);
+        Assert.Equal(62.2f, t.GetFloat(BetterUixEvents.KeyReserve));
+    }
+
+    [Fact]
+    public void WriteTitleBarReserve_NullTree_NoThrow()
+    {
+        UixApiEventCodec.WriteTitleBarReserve(null, 10f);
+    }
+
     // ---------- Theme ----------
 
     [Fact]
@@ -584,10 +752,28 @@ public class UixApiEventCodecTests
     [Fact]
     public void EventNames_AllInReservedNamespace()
     {
-        foreach (string name in new[] { BetterUixEvents.Toast, BetterUixEvents.ToastDismiss, BetterUixEvents.Modal, BetterUixEvents.Theme, BetterUixEvents.ThemeChanged })
+        foreach (string name in new[] { BetterUixEvents.Toast, BetterUixEvents.ToastDismiss, BetterUixEvents.Modal, BetterUixEvents.Theme, BetterUixEvents.ThemeChanged,
+                     BetterUixEvents.TitleBarReserve })
         {
             Assert.StartsWith(UixApiValidation.ReservedEventPrefix, name);
             Assert.False(UixApiValidation.IsValidEventName(name)); // a mod can never make BetterUIX push its own events
         }
+    }
+
+    [Fact]
+    public void TitleBarReserve_NameAndKeys_DocumentedValues()
+    {
+        Assert.Equal("betteruix:title-bar-reserve", BetterUixEvents.TitleBarReserve);
+        Assert.Equal("width", BetterUixEvents.KeyWidth);
+        Assert.Equal("height", BetterUixEvents.KeyHeight);
+        Assert.Equal("reserve", BetterUixEvents.KeyReserve);
+    }
+
+    [Fact]
+    public void TitleBarReserve_KeysDistinctFromTheReplyKeys()
+    {
+        string[] keys = { BetterUixEvents.KeyWidth, BetterUixEvents.KeyHeight, BetterUixEvents.KeyReserve, BetterUixEvents.KeyHandled,
+            BetterUixEvents.KeyApiVersion, BetterUixEvents.KeyError, BetterUixEvents.KeyId };
+        Assert.Equal(keys.Length, keys.Distinct().Count());
     }
 }

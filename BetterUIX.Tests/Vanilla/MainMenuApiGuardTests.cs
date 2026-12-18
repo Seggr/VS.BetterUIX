@@ -98,6 +98,8 @@ public sealed class MainMenuApiGuardTests
             "only reachable after BetterUixApi.Start, which runs in BetterUixModSystem.StartClientSide (in-world client API, never main menu)",
         ["BetterUIX.Api.UixApiEventBus::.ctor -> Vintagestory.API.Common.IEventAPI.RegisterEventBusListener"] =
             "only reachable after BetterUixApi.Start, which runs in BetterUixModSystem.StartClientSide (in-world client API, never main menu)",
+        ["BetterUIX.Vanilla.TitleBarMovablePatch::RegisterReserveQuery -> Vintagestory.API.Common.IEventAPI.RegisterEventBusListener"] =
+            "only called by VanillaUiHost.Start, which BetterUixModSystem.StartClientSide runs in a world only (in-world client API, never main menu)",
     };
 
     [GameInstalledFact]

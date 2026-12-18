@@ -761,4 +761,153 @@ public class UixTitleBarMovableLayoutTests
         var slot = new UixRect(100f, 0f, slotWidth, 31f);
         Near(slot.Right, UixTitleBarMovableLayout.StatusX(slot, 40f));
     }
+
+    // ---------- RightReserve ----------
+
+    // Float precision at the 100 000 px "unknown width" bar: ulp(1e5) is ~0.008, so compare unknown-width results loosely.
+    private const float UnknownEps = 0.02f;
+
+    private static void NearLoose(float expected, float actual, float eps) =>
+        Assert.True(Math.Abs(expected - actual) <= eps, $"expected {expected} (+-{eps}), got {actual}");
+
+    private static float Reserve(float s = 1f, float barW = 400f, float labelW = 50f, float barH = 31f)
+        => UixTitleBarMovableLayout.RightReserve(barW * s, barH * s, labelW * s, 15f * s, 20f * s, s);
+
+    [Theory]
+    [InlineData(1f, 400f)]
+    [InlineData(1f, 198.2f)]
+    [InlineData(1f, 1000f)]
+    [InlineData(2f, 400f)]
+    [InlineData(1.5f, 640f)]
+    public void RightReserve_LabelShown_BarWidthMinusLabelX(float s, float barW)
+    {
+        UixTitleBarSwitchLayout l = Vanilla(s, barW);
+        Assert.True(l.ShowLabel);
+        Near(barW * s - l.Label.X, Reserve(s, barW));
+    }
+
+    [Theory]
+    [InlineData(150f, 50f)]   // narrow bar: label dropped
+    [InlineData(197.7f, 50f)] // just below the show-label boundary
+    [InlineData(60f, 50f)]
+    [InlineData(400f, 0f)]    // no label text
+    [InlineData(400f, -10f)]
+    [InlineData(400f, float.NaN)]
+    public void RightReserve_LabelHidden_BarWidthMinusTrackX(float barW, float labelW)
+    {
+        UixTitleBarSwitchLayout l = UixTitleBarMovableLayout.Compute(barW, 31f, Close(barW, 1f), labelW, 15f, 20f, 1f);
+        Assert.False(l.ShowLabel);
+        Near(barW - l.Track.X, UixTitleBarMovableLayout.RightReserve(barW, 31f, labelW, 15f, 20f, 1f));
+    }
+
+    [Fact]
+    public void RightReserve_VanillaBar_Scale1_Exact()
+    {
+        // close box at W - 27 (17 icon + 12) + GapToClose 10 + track 25.2 + LabelGap 6 + label 50 = 118.2.
+        UixTitleBarSwitchLayout l = Vanilla();
+        float derived = 400f - l.Label.X;
+        Near(118.2f, derived);
+        Near(derived, Reserve());
+        NearLoose(derived, UixTitleBarMovableLayout.RightReserve(0f, 31f, 50f, 15f, 20f, 1f), UnknownEps);
+    }
+
+    [Fact]
+    public void RightReserve_NarrowOrNoLabel_SwitchAndCloseOnly()
+    {
+        // 27 + 10 + 25.2 = 62.2: the label is gone, only track + close remain.
+        Near(62.2f, Reserve(barW: 150f));
+        Near(62.2f, Reserve(labelW: 0f));
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(-1f)]
+    [InlineData(-400f)]
+    [InlineData(float.NaN)]
+    [InlineData(float.NegativeInfinity)]
+    [InlineData(float.PositiveInfinity)]
+    public void RightReserve_UnknownWidth_EqualsWideBar(float barW)
+    {
+        foreach (float s in new[] { 1f, 2f })
+        {
+            float wide = Reserve(s, 1000f);
+            float unknown = UixTitleBarMovableLayout.RightReserve(barW, 31f * s, 50f * s, 15f * s, 20f * s, s);
+            NearLoose(wide, unknown, UnknownEps * s);
+        }
+    }
+
+    [Fact]
+    public void RightReserve_UnknownWidth_LabelShowsEvenWithAFarTitleLeft()
+    {
+        // The caller's titleLeft is ignored when the width is unknown: the widest layout (label shown) is assumed.
+        float unknown = UixTitleBarMovableLayout.RightReserve(0f, 31f, 50f, 15f, 5000f, 1f);
+        NearLoose(Reserve(barW: 1000f), unknown, UnknownEps);
+    }
+
+    [Fact]
+    public void RightReserve_UnknownWidth_NoLabel_SwitchOnly()
+    {
+        NearLoose(62.2f, UixTitleBarMovableLayout.RightReserve(0f, 31f, 0f, 15f, 20f, 1f), UnknownEps);
+    }
+
+    [Theory]
+    [InlineData(198.2f)]
+    [InlineData(250f)]
+    [InlineData(400f)]
+    [InlineData(800f)]
+    [InlineData(2000f)]
+    public void RightReserve_IndependentOfBarWidth_OnceLabelShows(float barW)
+    {
+        Assert.True(Vanilla(barW: barW).ShowLabel);
+        Near(Reserve(), Reserve(barW: barW));
+    }
+
+    [Theory]
+    [InlineData(0.75f)]
+    [InlineData(1.25f)]
+    [InlineData(1.5f)]
+    [InlineData(2f)]
+    [InlineData(3f)]
+    public void RightReserve_LinearInScale(float s)
+    {
+        Near(Reserve() * s, Reserve(s));
+        Near(Reserve(barW: 150f) * s, Reserve(s, 150f));
+        NearLoose(Reserve() * s, UixTitleBarMovableLayout.RightReserve(0f, 31f * s, 50f * s, 15f * s, 20f * s, s), UnknownEps * s);
+    }
+
+    [Fact]
+    public void RightReserve_BadScale_CountsAsOne()
+    {
+        foreach (float s in new[] { 0f, -1f, float.NaN, float.PositiveInfinity })
+        {
+            Near(Reserve(), UixTitleBarMovableLayout.RightReserve(400f, 31f, 50f, 15f, 20f, s));
+        }
+    }
+
+    [Theory]
+    [InlineData(400f, 31f, 50f, 15f, 20f, 1f)]
+    [InlineData(1f, 31f, 50f, 15f, 20f, 1f)]
+    [InlineData(0.001f, 0f, 0f, 0f, 0f, 1f)]
+    [InlineData(10f, -5f, -5f, -5f, -500f, 1f)]
+    [InlineData(400f, float.NaN, float.NaN, float.NaN, float.NaN, float.NaN)]
+    [InlineData(float.NaN, float.NaN, float.NaN, float.NaN, float.NaN, float.NaN)]
+    [InlineData(-1f, 0f, 0f, 0f, 0f, 0f)]
+    [InlineData(400f, 1f, 1e6f, 1e6f, 0f, 1f)]
+    [InlineData(400f, 12f, 50f, 15f, 20f, 4f)]
+    [InlineData(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity)]
+    public void RightReserve_NeverNegative_AlwaysFinite(float barW, float barH, float labelW, float labelH, float titleLeft, float s)
+    {
+        float r = UixTitleBarMovableLayout.RightReserve(barW, barH, labelW, labelH, titleLeft, s);
+        Assert.True(float.IsFinite(r), $"not finite: {r}");
+        Assert.True(r >= 0f, $"negative: {r}");
+    }
+
+    [Fact]
+    public void RightReserve_ShortBar_UsesTheShrunkSwitch()
+    {
+        UixTitleBarSwitchLayout l = UixTitleBarMovableLayout.Compute(400f, 20f, Close(400f, 1f), 50f, 15f, 20f, 1f);
+        Assert.True(l.ShowLabel);
+        Near(400f - l.Label.X, UixTitleBarMovableLayout.RightReserve(400f, 20f, 50f, 15f, 20f, 1f));
+        Assert.True(UixTitleBarMovableLayout.RightReserve(400f, 20f, 50f, 15f, 20f, 1f) < Reserve());
+    }
 }
