@@ -23,11 +23,13 @@ public class UixEvenBetterHandbookSearchTests
     // ---------- Constants ----------
 
     [Fact]
-    public void Constants_V2Contract()
+    public void Constants_V3Contract()
     {
         Assert.Equal(1, UixEvenBetterHandbook.ApiVersion);
-        Assert.Equal(2, UixEvenBetterHandbook.MaxApiVersion);
+        Assert.Equal(3, UixEvenBetterHandbook.MaxApiVersion);
         Assert.Equal(2, UixEvenBetterHandbook.SearchGroupsApiVersion);
+        Assert.Equal(3, UixEvenBetterHandbook.OpenSearchApiVersion);
+        Assert.Equal("custom:", UixEvenBetterHandbook.CustomCategoryPrefix);
         Assert.Equal("all", UixEvenBetterHandbook.ScopeAll);
         Assert.Equal("title", UixEvenBetterHandbook.ScopeTitle);
         Assert.Equal("components", UixEvenBetterHandbook.ScopeComponents);
@@ -44,9 +46,10 @@ public class UixEvenBetterHandbookSearchTests
     [InlineData(0, false)]
     [InlineData(1, true)]
     [InlineData(2, true)]
-    [InlineData(3, false)]
-    [InlineData(int.MaxValue, false)]
-    public void IsSupportedVersion_OneAndTwoBind(int version, bool expected)
+    [InlineData(3, true)]
+    [InlineData(4, true)]
+    [InlineData(int.MaxValue, true)]
+    public void IsSupportedVersion_OneAndLaterBind_ForwardCompatible(int version, bool expected)
         => Assert.Equal(expected, UixEvenBetterHandbook.IsSupportedVersion(version));
 
     [Theory]
@@ -66,6 +69,85 @@ public class UixEvenBetterHandbookSearchTests
             Assert.Equal(v >= 2, UixEvenBetterHandbook.OffersSearchGroups(v));
         }
     }
+
+    // ---------- OffersOpenSearch (contract 3) ----------
+
+    [Theory]
+    [InlineData(int.MinValue, false)]
+    [InlineData(0, false)]
+    [InlineData(1, false)]
+    [InlineData(2, false)]
+    [InlineData(3, true)]
+    [InlineData(4, true)]
+    [InlineData(int.MaxValue, true)]
+    public void OffersOpenSearch_FromVersionThree(int version, bool expected)
+        => Assert.Equal(expected, UixEvenBetterHandbook.OffersOpenSearch(version));
+
+    [Fact]
+    public void OffersOpenSearch_UsesTheOpenSearchApiVersion()
+    {
+        Assert.False(UixEvenBetterHandbook.OffersOpenSearch(UixEvenBetterHandbook.OpenSearchApiVersion - 1));
+        Assert.True(UixEvenBetterHandbook.OffersOpenSearch(UixEvenBetterHandbook.OpenSearchApiVersion));
+        Assert.True(UixEvenBetterHandbook.OffersOpenSearch(UixEvenBetterHandbook.MaxApiVersion));
+    }
+
+    // ---------- OpenSearchValue (contract 3) ----------
+
+    private static readonly string?[] KnownTabs = { null, "stack", "guide", "bookmarks" };
+
+    [Theory]
+    [InlineData("stack")]
+    [InlineData(null)]
+    [InlineData("")]
+    public void OpenSearchValue_NullRequest_KeepsCurrent(string? current)
+        => Assert.Equal(current, UixEvenBetterHandbook.OpenSearchValue(null, current, KnownTabs, "reset"));
+
+    [Theory]
+    [InlineData("stack", "all")]
+    [InlineData(null, "all")]
+    [InlineData("stack", null)]
+    public void OpenSearchValue_EmptyRequest_ResetValue(string? current, string? reset)
+        => Assert.Equal(reset, UixEvenBetterHandbook.OpenSearchValue("", current, KnownTabs, reset));
+
+    [Fact]
+    public void OpenSearchValue_EmptyRequest_ResetsEvenWhenEmptyIsAKnownCode()
+        => Assert.Equal("all", UixEvenBetterHandbook.OpenSearchValue("", "title", new string?[] { "", "title" }, "all"));
+
+    [Theory]
+    [InlineData("stack")]
+    [InlineData("guide")]
+    [InlineData("bookmarks")]
+    public void OpenSearchValue_KnownCode_Taken(string requested)
+        => Assert.Equal(requested, UixEvenBetterHandbook.OpenSearchValue(requested, "other", KnownTabs, "reset"));
+
+    [Theory]
+    [InlineData("nope")]
+    [InlineData("Stack")] // ordinal
+    [InlineData("GUIDE")]
+    [InlineData(" stack")]
+    [InlineData("stack ")]
+    public void OpenSearchValue_UnknownOrDifferentCase_KeepsCurrent(string requested)
+    {
+        Assert.Equal("guide", UixEvenBetterHandbook.OpenSearchValue(requested, "guide", KnownTabs, "reset"));
+        Assert.Null(UixEvenBetterHandbook.OpenSearchValue(requested, null, KnownTabs, "reset"));
+    }
+
+    [Fact]
+    public void OpenSearchValue_EmptyKnownList_KeepsCurrentForCodes_ResetsForEmpty()
+    {
+        Assert.Equal("cur", UixEvenBetterHandbook.OpenSearchValue("stack", "cur", Array.Empty<string?>(), "reset"));
+        Assert.Equal("reset", UixEvenBetterHandbook.OpenSearchValue("", "cur", Array.Empty<string?>(), "reset"));
+        Assert.Equal("cur", UixEvenBetterHandbook.OpenSearchValue(null, "cur", Array.Empty<string?>(), "reset"));
+    }
+
+    [Fact]
+    public void OpenSearchValue_KnownAsLazySequence_Taken()
+        => Assert.Equal("custom:a:b",
+            UixEvenBetterHandbook.OpenSearchValue("custom:a:b", null, new[] { "ore", "custom:a:b" }.Select(c => (string?)c), null));
+
+    [Fact]
+    public void OpenSearchValue_NullKnown_Throws()
+        => Assert.Throws<ArgumentNullException>(() => UixEvenBetterHandbook.OpenSearchValue("stack", null, null!, null));
 
     // ---------- ResolveScope ----------
 
@@ -264,6 +346,61 @@ public class UixEvenBetterHandbookSearchTests
     public void IsModCategory_OrdinalPrefix(string? code, bool expected)
         => Assert.Equal(expected, UixEvenBetterHandbook.IsModCategory(code));
 
+    // ---------- IsCustomCategory / AppliesOnGuides (contract 3) ----------
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("", false)]
+    [InlineData("custom", false)]
+    [InlineData("custom:", false)] // the bare prefix is not a custom category
+    [InlineData("custom:a", true)]
+    [InlineData("custom:a:b", true)]
+    [InlineData("Custom:a:b", false)] // ordinal
+    [InlineData("CUSTOM:a:b", false)]
+    [InlineData(" custom:a:b", false)]
+    [InlineData("xcustom:a:b", false)]
+    [InlineData("mod:foo", false)]
+    [InlineData("ore", false)]
+    public void IsCustomCategory_OrdinalPrefixWithSomethingAfter(string? code, bool expected)
+        => Assert.Equal(expected, UixEvenBetterHandbook.IsCustomCategory(code));
+
+    [Theory]
+    [InlineData("mod:foo", true)]
+    [InlineData("mod:", true)]
+    [InlineData("custom:a:b", true)]
+    [InlineData("custom:x", true)]
+    [InlineData("custom:", false)]
+    [InlineData("ore", false)]
+    [InlineData("Mod:foo", false)]
+    [InlineData("Custom:a:b", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void AppliesOnGuides_ModOrCustomCategories(string? code, bool expected)
+        => Assert.Equal(expected, UixEvenBetterHandbook.AppliesOnGuides(code));
+
+    [Theory]
+    [InlineData("custom:x:y")]
+    [InlineData("custom:a")]
+    public void ItemCategoryFor_Guides_CustomCategory_Unchanged(string category)
+        => Assert.Equal(category, UixEvenBetterHandbook.ItemCategoryFor(UixEvenBetterHandbook.GuidesTabCode, category));
+
+    [Theory]
+    [InlineData("custom:")] // bare prefix: not custom, an item category
+    [InlineData("Custom:x:y")]
+    public void ItemCategoryFor_Guides_NotACustomCategory_Null(string category)
+        => Assert.Null(UixEvenBetterHandbook.ItemCategoryFor(UixEvenBetterHandbook.GuidesTabCode, category));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("stack")]
+    [InlineData("bookmarks")]
+    public void ItemCategoryFor_FilterTabs_CustomCategoryUnchanged(string? tab)
+        => Assert.Equal("custom:x:y", UixEvenBetterHandbook.ItemCategoryFor(tab, "custom:x:y"));
+
+    [Fact]
+    public void ItemCategoryFor_Tutorials_CustomCategory_Null()
+        => Assert.Null(UixEvenBetterHandbook.ItemCategoryFor("tutorial", "custom:x:y"));
+
     // ---------- CategoriesFor ----------
 
     private static readonly List<(string Code, string Label)> Mixed = Entries(
@@ -281,6 +418,30 @@ public class UixEvenBetterHandbookSearchTests
         IReadOnlyList<(string Code, string Label)> result =
             UixEvenBetterHandbook.CategoriesFor("guide", Entries(("Mod:x", "X"), ("modx", "Y"), ("MOD:z", "Z"), ("mod:ok", "Ok")));
         Assert.Equal(Entries(("mod:ok", "Ok")), result);
+    }
+
+    [Fact]
+    public void CategoriesFor_Guides_KeepsModAndCustomEntries_DropsItemCategories_InOrder()
+    {
+        var input = Entries(("ore", "Ores"), ("custom:ow:a", "A"), ("mod:alpha", "Alpha"), ("tools", "Tools"), ("custom:", "Bare"),
+            ("Custom:ow:b", "B"), ("custom:ow:c", "C"));
+        Assert.Equal(Entries(("custom:ow:a", "A"), ("mod:alpha", "Alpha"), ("custom:ow:c", "C")),
+            UixEvenBetterHandbook.CategoriesFor("guide", input));
+    }
+
+    [Fact]
+    public void CategoriesFor_Guides_AllModOrCustomEntries_SameInstance()
+    {
+        var input = Entries(("mod:alpha", "Alpha"), ("custom:ow:a", "A"));
+        Assert.Same(input, UixEvenBetterHandbook.CategoriesFor("guide", input));
+    }
+
+    [Fact]
+    public void CategoriesFor_OtherTabs_KeepItemAndCustomEntries()
+    {
+        var input = Entries(("ore", "Ores"), ("custom:ow:a", "A"), ("mod:alpha", "Alpha"));
+        Assert.Same(input, UixEvenBetterHandbook.CategoriesFor("stack", input));
+        Assert.Same(input, UixEvenBetterHandbook.CategoriesFor(null, input));
     }
 
     [Fact]
@@ -456,6 +617,115 @@ public class UixEvenBetterHandbookSearchTests
     {
         Assert.Throws<ArgumentNullException>(() => UixEvenBetterHandbook.ShowHeaders(null!, new[] { 1 }));
         Assert.Throws<ArgumentNullException>(() => UixEvenBetterHandbook.ShowHeaders(new string?[] { "pages" }, null!));
+    }
+
+    // ---------- DistinctGroupPages ----------
+
+    private sealed class Pg
+    {
+        public Pg(string? key) => Key = key;
+
+        public string? Key { get; }
+
+        public override string ToString() => Key ?? "<null>";
+    }
+
+    private static List<Pg>[] Distinct(params IReadOnlyList<Pg?>?[] groups) => UixEvenBetterHandbook.DistinctGroupPages(groups, p => p.Key);
+
+    [Fact]
+    public void DistinctGroupPages_NoRepeats_Unchanged()
+    {
+        Pg a = new("a"), b = new("b"), c = new("c");
+        List<Pg>[] r = Distinct(new[] { a, b }, new[] { c });
+        Assert.Equal(2, r.Length);
+        Assert.Equal(new[] { a, b }, r[0]);
+        Assert.Equal(new[] { c }, r[1]);
+    }
+
+    [Fact]
+    public void DistinctGroupPages_CrossTierRepeat_KeptOnlyInTheFirstTier()
+    {
+        Pg a = new("a"), b = new("b"), c = new("c");
+        Pg aAgain = new("a"); // another instance, same key
+        List<Pg>[] r = Distinct(new[] { a, b }, new[] { aAgain, c, b }, new[] { c });
+        Assert.Equal(new[] { a, b }, r[0]);
+        Assert.Equal(new[] { c }, r[1]);
+        Assert.Empty(r[2]);
+        Assert.Same(a, r[0][0]);
+    }
+
+    [Fact]
+    public void DistinctGroupPages_RepeatWithinAGroup_Dropped()
+    {
+        Pg a = new("a"), b = new("b");
+        List<Pg>[] r = Distinct(new[] { a, b, a, new Pg("b") });
+        Assert.Equal(new[] { a, b }, r[0]);
+    }
+
+    [Fact]
+    public void DistinctGroupPages_KeysAreOrdinal()
+    {
+        Pg a = new("a"), upper = new("A");
+        List<Pg>[] r = Distinct(new[] { a }, new[] { upper });
+        Assert.Equal(new[] { upper }, r[1]);
+    }
+
+    [Fact]
+    public void DistinctGroupPages_NullGroupsAndPages_Skipped()
+    {
+        Pg a = new("a"), b = new("b");
+        List<Pg>[] r = Distinct(null, new Pg?[] { null, a, null }, null, new Pg?[] { b, null });
+        Assert.Equal(4, r.Length);
+        Assert.Empty(r[0]);
+        Assert.Equal(new[] { a }, r[1]);
+        Assert.Empty(r[2]);
+        Assert.Equal(new[] { b }, r[3]);
+        Assert.All(r, Assert.NotNull);
+    }
+
+    [Fact]
+    public void DistinctGroupPages_NullKey_DedupedByInstance()
+    {
+        Pg x = new(null), y = new(null);
+        List<Pg>[] r = Distinct(new[] { x, y, x }, new[] { y, x, new Pg("a") });
+        Assert.Equal(2, r[0].Count);
+        Assert.Same(x, r[0][0]);
+        Assert.Same(y, r[0][1]);
+        Assert.Single(r[1]);
+        Assert.Equal("a", r[1][0].Key);
+    }
+
+    [Fact]
+    public void DistinctGroupPages_GroupOfOnlyRepeats_ComesBackEmpty()
+    {
+        Pg a = new("a"), b = new("b");
+        List<Pg>[] r = Distinct(new[] { a, b }, new[] { b, a, new Pg("a") });
+        Assert.Empty(r[1]);
+        // The empty group then gets no header row: only the first group has pages.
+        Assert.Equal(new[] { R(0, 0), R(0, 1) },
+            UixEvenBetterHandbook.ListRows(new string?[] { "pages", "body" }, r.Select(g => g.Count).ToArray()));
+    }
+
+    [Fact]
+    public void DistinctGroupPages_NoGroups_EmptyArray()
+        => Assert.Empty(Distinct());
+
+    [Fact]
+    public void DistinctGroupPages_FreshListsEachCall_InputUnchanged()
+    {
+        Pg a = new("a");
+        Pg[] group = { a, a };
+        List<Pg>[] r = Distinct(group);
+        Assert.Equal(new[] { a }, r[0]);
+        Assert.Equal(new[] { a, a }, group);
+    }
+
+    [Fact]
+    public void DistinctGroupPages_NullArgs_Throw()
+    {
+        Assert.Throws<ArgumentNullException>(() => UixEvenBetterHandbook.DistinctGroupPages<Pg>(null!, p => p.Key));
+        Assert.Throws<ArgumentNullException>(
+            () => UixEvenBetterHandbook.DistinctGroupPages(new IReadOnlyList<Pg?>?[] { new[] { new Pg("a") } }, null!));
     }
 
     // ---------- ListRows ----------
