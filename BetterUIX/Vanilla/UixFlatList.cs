@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Theme;
@@ -24,8 +25,17 @@ namespace BetterUIX.Vanilla;
 /// </summary>
 internal sealed class UixFlatList : GuiElementFlatList
 {
+    /// <summary>
+    /// The name of vanilla's private press flag (<c>GuiElementFlatList.wasMouseDownOnElement</c>, verified against the VS 1.22.7
+    /// VSSurvivalMod assembly).
+    /// </summary>
+    private const string PressFieldName = "wasMouseDownOnElement";
+
     /// <summary>Vanilla's private press flag (reset when a press on a passive row is swallowed); null when it cannot be found.</summary>
     private static readonly AccessTools.FieldRef<GuiElementFlatList, bool>? PressRef = FindPressRef();
+
+    /// <summary>1 once the missing <see cref="PressFieldName"/> has been logged (one Warning per process).</summary>
+    private static int loggedMissingPressField;
 
     private readonly AnimatedValue<float> hover = AnimatedValue.Float(0f);
     private int highlightIndex = -1;
@@ -149,6 +159,12 @@ internal sealed class UixFlatList : GuiElementFlatList
             {
                 PressRef(this) = false;
             }
+            else if (Interlocked.Exchange(ref loggedMissingPressField, 1) == 0)
+            {
+                api.Logger.Warning("[BetterUIX] GuiElementFlatList has no bool field '{0}' in this game version; a press on a list group "
+                    + "header is swallowed but vanilla's press flag stays set, so a later release over a row may count as a click.",
+                    PressFieldName);
+            }
             return;
         }
         base.OnMouseUpOnElement(api, args);
@@ -184,8 +200,8 @@ internal sealed class UixFlatList : GuiElementFlatList
     {
         try
         {
-            return AccessTools.Field(typeof(GuiElementFlatList), "wasMouseDownOnElement")?.FieldType == typeof(bool)
-                ? AccessTools.FieldRefAccess<GuiElementFlatList, bool>("wasMouseDownOnElement")
+            return AccessTools.Field(typeof(GuiElementFlatList), PressFieldName)?.FieldType == typeof(bool)
+                ? AccessTools.FieldRefAccess<GuiElementFlatList, bool>(PressFieldName)
                 : null;
         }
         catch (Exception)

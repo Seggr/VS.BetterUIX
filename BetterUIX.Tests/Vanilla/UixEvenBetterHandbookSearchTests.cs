@@ -32,7 +32,7 @@ public class UixEvenBetterHandbookSearchTests
         Assert.Equal("components", UixEvenBetterHandbook.ScopeComponents);
         Assert.Equal("body", UixEvenBetterHandbook.ScopeBody);
         Assert.Equal("ebh-scope", UixEvenBetterHandbook.ScopeMenuGroup);
-        Assert.Equal(2, UixEvenBetterHandbook.MinGroupsForHeaders);
+        Assert.Equal("pages", UixEvenBetterHandbook.PagesGroupCode);
     }
 
     // ---------- IsSupportedVersion / OffersSearchGroups ----------
@@ -138,13 +138,13 @@ public class UixEvenBetterHandbookSearchTests
     [Theory]
     [InlineData(null)]
     [InlineData("stack")]
+    [InlineData("bookmarks")]
     public void ItemCategoryFor_FilterTabs_TheCategory(string? tab)
         => Assert.Equal("ore", UixEvenBetterHandbook.ItemCategoryFor(tab, "ore"));
 
     [Theory]
     [InlineData("tutorial")]
     [InlineData("guide")]
-    [InlineData("bookmarks")]
     [InlineData("blocks")]
     [InlineData("Stack")] // ordinal
     [InlineData("")]
@@ -217,32 +217,36 @@ public class UixEvenBetterHandbookSearchTests
 
     private static UixEbhListRow R(int g, int p) => new(g, p);
 
-    [Fact]
-    public void ListRows_NoGroups_Empty() => Assert.Empty(UixEvenBetterHandbook.ListRows(Array.Empty<int>()));
+    /// <summary>One plain-browse group code (<c>pages</c>) per group size: headers then depend on the number of non-empty groups only.</summary>
+    private static IReadOnlyList<UixEbhListRow> Rows(params int[] sizes)
+        => UixEvenBetterHandbook.ListRows(Enumerable.Repeat<string?>(UixEvenBetterHandbook.PagesGroupCode, sizes.Length).ToArray(), sizes);
 
     [Fact]
-    public void ListRows_AllEmpty_Empty() => Assert.Empty(UixEvenBetterHandbook.ListRows(new[] { 0, -3, 0 }));
+    public void ListRows_NoGroups_Empty() => Assert.Empty(Rows());
+
+    [Fact]
+    public void ListRows_AllEmpty_Empty() => Assert.Empty(Rows(0, -3, 0));
 
     [Fact]
     public void ListRows_OneGroup_NoHeaders()
-        => Assert.Equal(new[] { R(0, 0), R(0, 1), R(0, 2) }, UixEvenBetterHandbook.ListRows(new[] { 3 }));
+        => Assert.Equal(new[] { R(0, 0), R(0, 1), R(0, 2) }, Rows(3));
 
     [Fact]
     public void ListRows_OneNonEmptyGroupAmongEmpties_NoHeaders_KeepsGroupIndex()
-        => Assert.Equal(new[] { R(2, 0), R(2, 1) }, UixEvenBetterHandbook.ListRows(new[] { 0, -1, 2, 0 }));
+        => Assert.Equal(new[] { R(2, 0), R(2, 1) }, Rows(0, -1, 2, 0));
 
     [Fact]
     public void ListRows_TwoGroups_HeaderBeforeEach()
-        => Assert.Equal(new[] { H(0), R(0, 0), R(0, 1), H(1), R(1, 0), R(1, 1), R(1, 2) }, UixEvenBetterHandbook.ListRows(new[] { 2, 3 }));
+        => Assert.Equal(new[] { H(0), R(0, 0), R(0, 1), H(1), R(1, 0), R(1, 1), R(1, 2) }, Rows(2, 3));
 
     [Fact]
     public void ListRows_EmptyAndNegativeGroupsSkipped_NoHeaderForThem()
-        => Assert.Equal(new[] { H(0), R(0, 0), R(0, 1), H(3), R(3, 0) }, UixEvenBetterHandbook.ListRows(new[] { 2, 0, -4, 1 }));
+        => Assert.Equal(new[] { H(0), R(0, 0), R(0, 1), H(3), R(3, 0) }, Rows(2, 0, -4, 1));
 
     [Fact]
     public void ListRows_FourTiers_CountsAndHeaders()
     {
-        IReadOnlyList<UixEbhListRow> rows = UixEvenBetterHandbook.ListRows(new[] { 1, 5, 0, 7 });
+        IReadOnlyList<UixEbhListRow> rows = Rows(1, 5, 0, 7);
         Assert.Equal(1 + 5 + 7 + 3, rows.Count);
         Assert.Equal(3, rows.Count(r => r.IsHeader));
         Assert.Equal(new[] { 0, 1, 3 }, rows.Where(r => r.IsHeader).Select(r => r.Group));
@@ -251,7 +255,7 @@ public class UixEvenBetterHandbookSearchTests
     }
 
     [Fact]
-    public void ListRows_NullSizes_Throws() => Assert.Throws<ArgumentNullException>(() => UixEvenBetterHandbook.ListRows(null!));
+    public void ListRows_NullSizes_Throws() => Assert.Throws<ArgumentNullException>(() => UixEvenBetterHandbook.ListRows(new string?[] { "pages" }, null!));
 
     [Theory]
     [InlineData(-1, true)]

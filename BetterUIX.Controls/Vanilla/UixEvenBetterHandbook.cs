@@ -28,7 +28,7 @@ public enum UixEbhBuildState
 
     /// <summary>
     /// The build runs and pages are listable meanwhile (phases <c>names</c>, <c>recipes</c>, <c>pages</c>, <c>modpages</c>,
-    /// <c>cached</c>): search results exist (possibly stand-in rows) but may still grow.
+    /// <c>components</c>, <c>cached</c>): search results exist (possibly stand-in rows) but may still grow.
     /// </summary>
     Building,
 
@@ -90,9 +90,10 @@ public static class UixEvenBetterHandbook
     public const string ScopeMenuGroup = "ebh-scope";
 
     /// <summary>
-    /// Group headers are shown only when at least this many groups have pages (a single group needs no spacer between groups).
+    /// The group code of a plain browse (EvenBetterHandbook's <c>HandbookTier.Pages</c>): a list whose only non-empty group is this one
+    /// shows no group header (<see cref="ShowHeaders"/>).
     /// </summary>
-    public const int MinGroupsForHeaders = 2;
+    public const string PagesGroupCode = "pages";
 
     /// <summary>The owner id BetterUIX registers its presenter under (<c>HandbookApi.PresenterOwner</c> reads it back).</summary>
     public const string PresenterOwnerId = "betteruix";
@@ -109,7 +110,8 @@ public static class UixEvenBetterHandbook
     /// <summary>
     /// The build state for <c>HandbookApi.IsReady</c> (<paramref name="isReady"/>) and <c>GetStatus().Phase</c> (<paramref name="phase"/>,
     /// ordinal): <see cref="UixEbhBuildState.Loading"/> when not ready or <c>loading</c>; <see cref="UixEbhBuildState.Building"/> for
-    /// <c>names</c>, <c>recipes</c>, <c>pages</c>, <c>modpages</c>, <c>cached</c>; else <see cref="UixEbhBuildState.Settled"/> (an unknown
+    /// <c>names</c>, <c>recipes</c>, <c>pages</c>, <c>modpages</c>, <c>components</c> (contract v2: the recipe components pass after
+    /// the pages), <c>cached</c>; else <see cref="UixEbhBuildState.Settled"/> (an unknown
     /// or missing phase counts as settled: the list then behaves as with a finished handbook).
     /// </summary>
     public static UixEbhBuildState BuildState(bool isReady, string? phase)
@@ -120,7 +122,7 @@ public static class UixEvenBetterHandbook
         }
         return phase switch
         {
-            "names" or "recipes" or "pages" or "modpages" or "cached" => UixEbhBuildState.Building,
+            "names" or "recipes" or "pages" or "modpages" or "components" or "cached" => UixEbhBuildState.Building,
             _ => UixEbhBuildState.Settled,
         };
     }
@@ -161,12 +163,22 @@ public static class UixEvenBetterHandbook
     }
 
     /// <summary>
+    /// Whether the item category filter applies on the nav tab <paramref name="tabCode"/>, like EvenBetterHandbook's own window
+    /// (<c>HandbookItemCategories.AppliesTo</c>): Everything (null), Blocks and Items (<see cref="UixHandbookCategoryFilter.StackCategoryCode"/>)
+    /// and Bookmarks (<see cref="BookmarksTabCode"/>), the tabs that list item pages. Elsewhere the dropdown is disabled.
+    /// </summary>
+    public static bool ItemCategoryAppliesTo(string? tabCode)
+        => tabCode is null
+            || string.Equals(tabCode, UixHandbookCategoryFilter.StackCategoryCode, StringComparison.Ordinal)
+            || string.Equals(tabCode, BookmarksTabCode, StringComparison.Ordinal);
+
+    /// <summary>
     /// The item category passed to <c>SearchGroups</c>: <paramref name="itemCategory"/> (null when empty) on the nav tabs the item
-    /// category filter applies to (<see cref="UixHandbookCategoryFilter.AppliesTo"/>: Everything and Blocks and Items, like the converted
-    /// handbook), else null (no category filter; the dropdown is disabled there).
+    /// category filter applies to (<see cref="ItemCategoryAppliesTo"/>: Everything, Blocks and Items, Bookmarks), else null (no category
+    /// filter; the dropdown is disabled there).
     /// </summary>
     public static string? ItemCategoryFor(string? tabCode, string? itemCategory)
-        => UixHandbookCategoryFilter.AppliesTo(tabCode) && !string.IsNullOrEmpty(itemCategory) ? itemCategory : null;
+        => ItemCategoryAppliesTo(tabCode) && !string.IsNullOrEmpty(itemCategory) ? itemCategory : null;
 
     /// <summary>Whether two (code, label) lists are equal (ordinal, in order): changed categories or search scopes recompose the overview.</summary>
     public static bool SameEntries(IReadOnlyList<(string Code, string Label)>? a, IReadOnlyList<(string Code, string Label)>? b)
@@ -190,13 +202,42 @@ public static class UixEvenBetterHandbook
     }
 
     /// <summary>
-    /// The list rows of grouped search results with <paramref name="groupSizes"/> pages per group (in order; a size &lt;= 0 adds nothing):
-    /// the pages of every non-empty group in order, each group preceded by its header row (<see cref="UixEbhListRow.IsHeader"/>) when at
-    /// least <see cref="MinGroupsForHeaders"/> groups have pages.
+    /// Whether a grouped result list shows group header rows, by EvenBetterHandbook's own rule (<c>HandbookTiers.ShowHeaders</c>): yes
+    /// when more than one group has pages, or exactly one has and its code (ordinal) is not <see cref="PagesGroupCode"/> (a search group,
+    /// e.g. only body matches); a plain browse (only <see cref="PagesGroupCode"/>) and an empty list have none. Group <c>i</c> has code
+    /// <paramref name="groupCodes"/>[i] and <paramref name="groupSizes"/>[i] pages (a size &lt;= 0 is an empty group).
     /// </summary>
-    public static IReadOnlyList<UixEbhListRow> ListRows(IReadOnlyList<int> groupSizes)
+    /// <exception cref="ArgumentException">The two lists differ in length.</exception>
+    public static bool ShowHeaders(IReadOnlyList<string?> groupCodes, IReadOnlyList<int> groupSizes)
     {
+        ArgumentNullException.ThrowIfNull(groupCodes);
         ArgumentNullException.ThrowIfNull(groupSizes);
+        if (groupCodes.Count != groupSizes.Count)
+        {
+            throw new ArgumentException("One code per group size is required.", nameof(groupCodes));
+        }
+        int nonEmpty = 0;
+        string? only = null;
+        for (int g = 0; g < groupSizes.Count; g++)
+        {
+            if (groupSizes[g] > 0)
+            {
+                nonEmpty++;
+                only = groupCodes[g];
+            }
+        }
+        return nonEmpty > 1 || (nonEmpty == 1 && !string.Equals(only, PagesGroupCode, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The list rows of grouped search results with <paramref name="groupSizes"/> pages per group (in order; a size &lt;= 0 adds nothing)
+    /// and the group codes <paramref name="groupCodes"/> (same length): the pages of every non-empty group in order, each group preceded
+    /// by its header row (<see cref="UixEbhListRow.IsHeader"/>) when the list shows headers (<see cref="ShowHeaders"/>).
+    /// </summary>
+    /// <exception cref="ArgumentException">The two lists differ in length.</exception>
+    public static IReadOnlyList<UixEbhListRow> ListRows(IReadOnlyList<string?> groupCodes, IReadOnlyList<int> groupSizes)
+    {
+        bool headers = ShowHeaders(groupCodes, groupSizes);
         int nonEmpty = 0;
         int total = 0;
         foreach (int size in groupSizes)
@@ -207,7 +248,6 @@ public static class UixEvenBetterHandbook
                 total += size;
             }
         }
-        bool headers = nonEmpty >= MinGroupsForHeaders;
         var rows = new List<UixEbhListRow>(total + (headers ? nonEmpty : 0));
         for (int g = 0; g < groupSizes.Count; g++)
         {

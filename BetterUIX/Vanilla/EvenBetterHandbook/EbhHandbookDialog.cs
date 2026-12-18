@@ -24,10 +24,11 @@ namespace BetterUIX.Vanilla.EvenBetterHandbook;
 /// the selection is remembered in its own client setting (<see cref="CategorySettingKey"/>).</item>
 /// <item>List: with contract v2 <c>SearchGroups(text, tab, item category, scope, all)</c> in tiers (Tutorials, Title, Components, Text;
 /// without a query Tutorials, then the pages), a non-clickable group header row (<see cref="UixFlatListGroupHeader"/>, class
-/// <c>flatlist.group</c>) before each group when two or more groups have pages; with v1 the flat <c>Search(text, tab, all)</c> (vanilla's
+/// <c>flatlist.group</c>) before each group when two or more groups have pages or the one group is not the plain browse <c>pages</c>
+/// (EvenBetterHandbook's rule, <see cref="UixEvenBetterHandbook.ShowHeaders"/>); with v1 the flat <c>Search(text, tab, all)</c> (vanilla's
 /// matching and order). EvenBetterHandbook's pages draw their own rows (<see cref="EbhHandbookListItem"/>). With v2 the overview also has
 /// the converted handbook's item category dropdown (<c>GetCategories</c>, remembered in <see cref="ItemCategorySettingKey"/>; enabled on
-/// Everything and Blocks and Items like there) and a search options button at the end of the search slot (scope menu from
+/// Everything, Blocks and Items and Bookmarks like EvenBetterHandbook's own window, <see cref="UixEvenBetterHandbook.ItemCategoryAppliesTo"/>) and a search options button at the end of the search slot (scope menu from
 /// <c>GetSearchScopes</c>, single choice, remembered in <see cref="ScopeSettingKey"/>). The list and the build status
 /// (<c>GetStatus().Line</c>: a status line where the converted handbook has its item category dropdown, or, when that dropdown is shown,
 /// the result count slot while the build runs) refresh while the window is open when EvenBetterHandbook reports a change (<c>Changed</c> / <c>Revision</c>):
@@ -368,7 +369,7 @@ internal sealed class EbhHandbookDialog : GuiDialog
         return new HandbookCategoryContent(items, UixHandbookCategoryFilter.IndexOf(options, itemCategory), OnItemCategory, ItemCategoryEnabled());
     }
 
-    private bool ItemCategoryEnabled() => itemCategoryOptions.Count != 0 && UixHandbookCategoryFilter.AppliesTo(category);
+    private bool ItemCategoryEnabled() => itemCategoryOptions.Count != 0 && UixEvenBetterHandbook.ItemCategoryAppliesTo(category);
 
     private void OnItemCategory(int index)
     {
@@ -623,12 +624,16 @@ internal sealed class EbhHandbookDialog : GuiDialog
         OnOverviewScroll(scrollbar.CurrentYPosition);
     }
 
-    /// <summary>The grouped results in order, a header row before each group when two or more have pages; null pages are left out.</summary>
+    /// <summary>
+    /// The grouped results in order, a header row before each group when the list shows headers (<see cref="UixEvenBetterHandbook.ShowHeaders"/>);
+    /// null pages are left out.
+    /// </summary>
     private void AddGroups(IReadOnlyList<(string Group, string Label, IReadOnlyList<GuiHandbookPage> Pages)> groups,
         Dictionary<GuiHandbookPage, EbhHandbookListItem> next)
     {
         var pagesPerGroup = new List<GuiHandbookPage>[groups.Count];
         var sizes = new int[groups.Count];
+        var codes = new string?[groups.Count];
         for (int i = 0; i < groups.Count; i++)
         {
             var pages = new List<GuiHandbookPage>();
@@ -644,8 +649,9 @@ internal sealed class EbhHandbookDialog : GuiDialog
             }
             pagesPerGroup[i] = pages;
             sizes[i] = pages.Count;
+            codes[i] = groups[i].Group;
         }
-        foreach (UixEbhListRow row in UixEvenBetterHandbook.ListRows(sizes))
+        foreach (UixEbhListRow row in UixEvenBetterHandbook.ListRows(codes, sizes))
         {
             if (!row.IsHeader)
             {
