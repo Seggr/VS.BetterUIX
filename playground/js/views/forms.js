@@ -1,4 +1,7 @@
-import { header, section, btn, field, check, radio, sw, slider, number, search, select } from './_html.js';
+import { header, section, btn, field, check, radio, sw, slider, number, search, select, menuItems } from './_html.js';
+
+/** Search scopes of the trailing-action demo (UixSearchInput.ActionIcon + UixFieldActionMenu; the EvenBetterHandbook scope menu). */
+const SEARCH_SCOPES = ['Everything', 'Title', 'Components', 'Body'];
 
 export default {
   id: 'forms',
@@ -62,6 +65,7 @@ export default {
       ${field('Disabled', '<input class="uix-input" value="Read only in multiplayer" disabled>', { disabled: true })}
       ${field('Small', '<input class="uix-input uix-input--sm" placeholder="sm size (h 7 × base)">')}
       ${field('Search', search({ placeholder: 'Search items…', value: 'copper' }))}
+      ${field('Search with options', search({ placeholder: 'Search pages…', value: 'copper', action: { icon: 'sliders', label: 'Search options', menu: menuItems(SEARCH_SCOPES.map((label, i) => ({ label, radio: 'forms-scope', checked: i === 0 }))) } }), { hint: 'Trailing action icon inside the field (input.action) opening a menu; the clear action sits left of it.' })}
     </div>`;
 
     const numbers = `<div class="pg-grid" style="--pg-min:200px">

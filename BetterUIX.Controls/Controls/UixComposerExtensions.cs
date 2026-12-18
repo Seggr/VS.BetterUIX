@@ -402,7 +402,10 @@ public static partial class UixComposerExtensions
         return composer;
     }
 
-    /// <summary>Adds a <see cref="UixSearchInput"/> (search icon, clear button, Escape clears).</summary>
+    /// <summary>
+    /// Adds a <see cref="UixSearchInput"/> (search icon, clear button, Escape clears). With <paramref name="actionIcon"/> a trailing action
+    /// icon sits at the field's right end (<see cref="UixSearchInput.OnAction"/>; a menu attaches with <c>AddUixFieldActionMenu</c>).
+    /// </summary>
     public static GuiComposer AddUixSearchInput(
         this GuiComposer composer,
         ElementBounds bounds,
@@ -410,11 +413,12 @@ public static partial class UixComposerExtensions
         string? placeholder = null,
         Action<string>? onChanged = null,
         bool enabled = true,
-        string? key = null)
+        string? key = null,
+        UixIcon? actionIcon = null)
     {
         if (!composer.Composed)
         {
-            AddField(composer, new UixSearchInput(composer.Api, bounds, text, placeholder, onChanged, enabled), key);
+            AddField(composer, new UixSearchInput(composer.Api, bounds, text, placeholder, onChanged, enabled, actionIcon), key);
         }
         return composer;
     }

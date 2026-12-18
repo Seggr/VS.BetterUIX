@@ -27,16 +27,18 @@ namespace BetterUIX.Vanilla.EvenBetterHandbook;
 /// <c>flatlist.group</c>) before each group when two or more groups have pages or the one group is not the plain browse <c>pages</c>
 /// (EvenBetterHandbook's rule, <see cref="UixEvenBetterHandbook.ShowHeaders"/>); with v1 the flat <c>Search(text, tab, all)</c> (vanilla's
 /// matching and order). EvenBetterHandbook's pages draw their own rows (<see cref="EbhHandbookListItem"/>). With v2 the overview also has
-/// the converted handbook's item category dropdown (<c>GetCategories</c>, remembered in <see cref="ItemCategorySettingKey"/>; enabled on
-/// Everything, Blocks and Items and Bookmarks like EvenBetterHandbook's own window, <see cref="UixEvenBetterHandbook.ItemCategoryAppliesTo"/>) and a search options button at the end of the search slot (scope menu from
-/// <c>GetSearchScopes</c>, single choice, remembered in <see cref="ScopeSettingKey"/>). The list and the build status
-/// (<c>GetStatus().Line</c>: a status line where the converted handbook has its item category dropdown, or, when that dropdown is shown,
-/// the result count slot while the build runs) refresh while the window is open when EvenBetterHandbook reports a change (<c>Changed</c> / <c>Revision</c>):
-/// the status line at most every <see cref="PollIntervalMs"/>, the list (scroll kept) by <see cref="UixEvenBetterHandbook.ShouldRefilter"/>
-/// (immediately once the build settled or when its phase changes, else at most every
-/// <see cref="UixEvenBetterHandbook.BuildingRefilterIntervalMs"/>; the top page keeps its place by its code,
-/// <see cref="UixEvenBetterHandbook.AnchorScroll"/>); changed tabs, item categories or scopes recompose the overview. Pages are listed as soon as the
-/// build has any (<see cref="UixEbhBuildState.Building"/>); an empty list then shows the status line instead of "0 results". Progress
+/// the converted handbook's item category dropdown (<c>GetCategories</c>: item categories and EvenBetterHandbook's <c>mod:&lt;modid&gt;</c>
+/// mod entries, codes passed through unchanged; remembered in <see cref="ItemCategorySettingKey"/>; enabled on Everything, Blocks and Items,
+/// Bookmarks and Guides, <see cref="UixEvenBetterHandbook.ItemCategoryAppliesTo"/>) and a search options icon inside the search field (its
+/// trailing action, <see cref="UixFieldActionMenu"/>; scope menu from <c>GetSearchScopes</c>, single choice, remembered in
+/// <see cref="ScopeSettingKey"/>). The list and the build status (<c>GetStatus().Line</c>: a single muted line in the window's title bar,
+/// <see cref="UixThemedDialogTitleBar.StatusText"/>, between the title and the Movable switch, ellipsized, updated in place) refresh while
+/// the window is open when EvenBetterHandbook reports a change (<c>Changed</c> / <c>Revision</c>): the status line at most every
+/// <see cref="PollIntervalMs"/>, the list (scroll kept) by <see cref="UixEvenBetterHandbook.ShouldRefilter"/> (immediately once the build
+/// settled or when its phase changes, else at most every <see cref="UixEvenBetterHandbook.BuildingRefilterIntervalMs"/>; the top page keeps
+/// its place by its code, <see cref="UixEvenBetterHandbook.AnchorScroll"/>); changed tabs, item categories or scopes recompose the overview.
+/// Pages are listed as soon as the build has any (<see cref="UixEbhBuildState.Building"/>); the result count slot shows "n results", and an
+/// empty list reads "Loading…" instead of "0 results" while the build runs (<see cref="UixEvenBetterHandbook.EmptyCountText"/>). Progress
 /// alone (contract v2 <c>StatusRevision</c> moved, <c>Revision</c> not) refreshes only the status line and count text.</item>
 /// <item>Detail pages: <c>TryGetPage(code).ComposePage(composer, bounds, GetAllStacks(), OpenDetailPageFor)</c>. With EvenBetterHandbook's
 /// bookmarks, a header row above the page holds the bookmark toggle (button classes <c>button.outline</c> / <c>button.primary</c>).</item>
@@ -54,13 +56,15 @@ internal sealed class EbhHandbookDialog : GuiDialog
 {
     public const string OverviewComposerKey = "betteruix-ebh-overview";
     public const string DetailComposerKey = "betteruix-ebh-detail";
-    public const string StatusKey = "betteruix-ebh-status";
     public const string BookmarkKey = "betteruix-ebh-bookmark";
 
     /// <summary>The remembered category tab (client setting; vanilla's own handbook keeps <c>currentSurvivalHandbookCategoryCode</c>).</summary>
     public const string CategorySettingKey = "betteruixEbhCategoryCode";
 
-    /// <summary>The remembered item category of the dropdown (client setting; creative tab code, empty = all categories).</summary>
+    /// <summary>
+    /// The remembered item category of the dropdown (client setting; EvenBetterHandbook's category code as offered by <c>GetCategories</c>,
+    /// e.g. a creative tab code or <c>mod:&lt;modid&gt;</c>; empty = all categories).
+    /// </summary>
     public const string ItemCategorySettingKey = "betteruixEbhItemCategory";
 
     /// <summary>The remembered search scope (client setting; EvenBetterHandbook's scope code, empty = everything).</summary>
@@ -98,8 +102,6 @@ internal sealed class EbhHandbookDialog : GuiDialog
     private IReadOnlyList<(string Code, string Label)> scopes = Array.Empty<(string, string)>();
     private string scope = UixEvenBetterHandbook.ScopeAll;
 
-    /// <summary>The overview shows the item category dropdown: the build status goes to the result count slot.</summary>
-    private bool statusInCount;
     private UixRuntime? themeRuntime;
     private bool themeRecomposeQueued;
     private bool failureLogged;
@@ -115,7 +117,6 @@ internal sealed class EbhHandbookDialog : GuiDialog
     private long lastStatusMs = -1;
     private long seenRevision = -1;
     private long seenStatusRevision = -1;
-    private string statusText = "";
 
     // EvenBetterHandbook's build status, as last read (ReadStatus).
     private UixEbhBuildState buildState = UixEbhBuildState.Loading;
@@ -273,26 +274,12 @@ internal sealed class EbhHandbookDialog : GuiDialog
         ReadStatus();
         HandbookCategoryContent? categoryContent = ItemCategoryContent();
         HandbookSearchOptionsContent? searchOptions = SearchOptionsContent();
-        statusInCount = categoryContent is not null;
         UixSearchInput search = UixHandbookDialog.AddOverviewContent(composer, capi, g, HandbookOrigin.Dialog, searchText, OnSearchChanged,
             shown, OnListClick, OnOverviewScroll, OnCloseButton, theme, OnBack, categoryContent, emptyCountText: EmptyCountText,
-            searchOptions: searchOptions, countText: CountText);
-
-        if (categoryContent is null)
-        {
-            // EvenBetterHandbook's status line, where the converted handbook has its item category dropdown (single line, ellipsized).
-            float line = (float)Math.Ceiling(UixLabel.LineHeight(UixTextSize.Sm, null, theme));
-            UixRect statusRect = g.CategoryFilter with
-            {
-                Y = g.CategoryFilter.Y + MathF.Floor((g.CategoryFilter.Height - line) * 0.5f),
-                Height = line,
-            };
-            statusText = StatusText();
-            composer.AddInteractiveElement(new UixLabel(capi, statusText, HandbookOrigin.Dialog.Bounds(statusRect), UixTextSize.Sm, null,
-                UixLabelTone.Muted, wrap: false), StatusKey);
-        }
+            searchOptions: searchOptions);
 
         composer.Compose();
+        ShowStatusIn(composer);
         overview = composer;
         if (composer.GetElement(UixHandbookDialog.ListKey) is GuiElementFlatList list)
         {
@@ -334,19 +321,13 @@ internal sealed class EbhHandbookDialog : GuiDialog
         return changed;
     }
 
-    /// <summary>The result count of an empty list while the build runs (the status line, or "Loading…"); null once it settled ("0 results").</summary>
-    private string? EmptyCountText() => UixEvenBetterHandbook.EmptyCountText(buildState, statusLine, UixHandbookDialog.LoadingText());
-
-    /// <summary>
-    /// The result count text for <paramref name="count"/> result rows (<see cref="UixEvenBetterHandbook.CountText"/>): the build status while
-    /// it runs when the count slot doubles as the status line (<see cref="statusInCount"/>); null = the usual text.
-    /// </summary>
-    private string? CountText(int count)
-        => UixEvenBetterHandbook.CountText(buildState, statusLine, count, UixHandbookDialog.LoadingText(), statusInCount);
+    /// <summary>The result count of an empty list while the build runs ("Loading…"); null once it settled ("0 results").</summary>
+    private string? EmptyCountText() => UixEvenBetterHandbook.EmptyCountText(buildState, UixHandbookDialog.LoadingText());
 
     /// <summary>
     /// The item category dropdown (contract v2 with <c>GetCategories</c>; null otherwise): "All categories" and EvenBetterHandbook's
-    /// categories (already sorted by label); the remembered selection is kept while the build runs and dropped (not saved) once it settled
+    /// categories in its order (item categories, then its <c>mod:&lt;modid&gt;</c> mod entries; codes and labels used as given, never read as
+    /// creative tab codes); the remembered selection is kept while the build runs and dropped (not saved) once it settled
     /// without that category. Enabled where the filter applies (<see cref="UixEvenBetterHandbook.ItemCategoryFor"/>).
     /// </summary>
     private HandbookCategoryContent? ItemCategoryContent()
@@ -524,6 +505,7 @@ internal sealed class EbhHandbookDialog : GuiDialog
         composer.EndClip();
         UixHandbookDialog.AddDetailContent(composer, g, HandbookOrigin.Dialog, OnDetailScroll, OnOverviewButton, OnCloseButton, OnBack);
         composer.Compose();
+        ShowStatusIn(composer);
         detail = composer;
         detailPageElement = pageElement;
         UixSafeApi.World(capi)?.FrameProfiler?.Mark("betteruix-ebh-opendetailpage-compose");
@@ -1078,35 +1060,46 @@ internal sealed class EbhHandbookDialog : GuiDialog
         => statusLine.Length > 0 ? statusLine : buildState == UixEbhBuildState.Loading ? UixHandbookDialog.LoadingText() : "";
 
     /// <summary>
-    /// Shows the last read status: the status line, and the result count of an empty list (the flat list only reports count changes,
-    /// so a list that stays empty would keep the text of the previous phase).
+    /// Shows the last read status: the status line in the title bars (<see cref="ShowStatusIn"/>), and the result count of an empty list
+    /// (the flat list only reports count changes, so a list that stays empty would keep the text of the previous phase).
     /// </summary>
     private void ShowStatus()
     {
+        if (detail is { } detailComposer)
+        {
+            ShowStatusIn(detailComposer);
+        }
         if (overview is not { } composer)
         {
             return;
         }
-        string text = StatusText();
-        if (!string.Equals(text, statusText, StringComparison.Ordinal) && composer.GetElement(StatusKey) is UixLabel label)
-        {
-            statusText = text;
-            label.Text = text;
-        }
+        ShowStatusIn(composer);
         if (composer.GetElement(UixHandbookDialog.ResultCountKey) is not UixLabel count)
         {
             return;
         }
-        // The flat list reports count changes only: set the text here when it depends on the status (an empty list, or the count slot
-        // doubling as the status line), so it follows phase changes and returns to "n results" once the build settled.
+        // The flat list reports count changes only: set the text of an empty list here, so it follows the build state ("Loading…" while
+        // it runs, "0 results" once it settled).
         int n = VisibleResultRows();
-        if (n == 0 || statusInCount)
+        if (n == 0)
         {
-            string countText = CountText(n) ?? UixHandbookDialog.ResultCountText(n);
+            string countText = EmptyCountText() ?? UixHandbookDialog.ResultCountText(n);
             if (!string.Equals(count.Text, countText, StringComparison.Ordinal))
             {
                 count.Text = countText;
             }
+        }
+    }
+
+    /// <summary>
+    /// Puts the last read status line (<see cref="StatusText"/>) into <paramref name="composer"/>'s title bar
+    /// (<see cref="UixThemedDialogTitleBar.StatusText"/>: right-aligned, muted, ellipsized; redrawn in place, no recompose).
+    /// </summary>
+    private void ShowStatusIn(GuiComposer composer)
+    {
+        if (composer.GetElement(UixMachineDialogs.TitleBarKey) is UixThemedDialogTitleBar bar)
+        {
+            bar.StatusText = StatusText();
         }
     }
 

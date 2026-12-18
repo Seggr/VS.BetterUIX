@@ -164,6 +164,93 @@ public class UixMenuButton : UixPopupElement
 }
 
 /// <summary>
+/// The dropdown menu of a search field's trailing action icon (<see cref="UixSearchInput.ActionIcon"/>; playground: an
+/// <c>.uix-input-group__action</c> with <c>data-uix="menu"</c>): the field draws the icon (<c>input.action</c>) and handles the press
+/// (<see cref="UixSearchInput.OnAction"/> toggles this menu); this element only holds the menu, anchored to the icon, and draws nothing
+/// itself. Its bounds are the icon's (<see cref="UixSearchInput.ActionBounds"/>), so a second press on the icon closes the menu and a
+/// tooltip can target it. The icon shows its pressed look while the menu is open (<see cref="UixSearchInput.ActionActive"/>). Mouse
+/// driven: it takes no keyboard focus (the field keeps it); a press outside or Escape (<see cref="UixPopups.HandleEscape"/>) closes it.
+/// Commands and radio items close the menu, checkbox items toggle in place; every activation raises <see cref="OnItemActivated"/>.
+/// Add it (with its popup layer) AFTER the field: <c>AddUixFieldActionMenu</c>.
+/// </summary>
+public class UixFieldActionMenu : UixPopupElement
+{
+    private readonly UixSearchInput field;
+
+    /// <param name="bounds">The action icon's bounds; null = <see cref="UixSearchInput.ActionBounds"/>.</param>
+    public UixFieldActionMenu(
+        ICoreClientAPI capi,
+        UixSearchInput field,
+        IReadOnlyList<UixMenuItem> items,
+        Action<UixMenuActivation>? onItemActivated,
+        ElementBounds? bounds = null,
+        UixPopupPlacement placement = UixPopupPlacement.BottomEnd)
+        : base(capi, bounds ?? (field ?? throw new ArgumentNullException(nameof(field))).ActionBounds(), UixFormStyles.InputActionClass, listbox: false)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        this.field = field;
+        OnItemActivated = onItemActivated;
+        Placement = placement;
+        Panel.SetItems(items);
+        field.OnAction = Toggle;
+    }
+
+    /// <summary>Raised for every activated item (with its checked state for checkbox / radio items).</summary>
+    public Action<UixMenuActivation>? OnItemActivated { get; set; }
+
+    /// <summary>Current checked state of item <paramref name="index"/> (checkbox / radio items).</summary>
+    public bool IsItemChecked(int index) => Panel.IsChecked(index);
+
+    /// <summary>The field handles presses on the icon (and draws it): no activation, hover or cursor of its own.</summary>
+    protected override bool IsClickable => false;
+
+    /// <summary>The field keeps the keyboard focus.</summary>
+    public override bool Focusable => false;
+
+    /// <summary>Opens the menu (first item highlighted) or closes it; the field's <see cref="UixSearchInput.OnAction"/>.</summary>
+    public void Toggle()
+    {
+        if (IsPopupOpen)
+        {
+            ClosePopup();
+        }
+        else
+        {
+            OpenPopup(UixListNavigation.First(Panel.Selectable));
+        }
+    }
+
+    public override void ComposeElements(Context ctxStatic, ImageSurface surfaceStatic)
+    {
+        Bounds.CalcWorldBounds();
+        Panel.Compose(CurrentTheme);
+    }
+
+    protected override void OnPopupOpened() => field.ActionActive = true;
+
+    protected override void OnPopupClosed() => field.ActionActive = false;
+
+    protected override void OnRowActivated(int row)
+    {
+        UixMenuActivationResult result = UixMenuLogic.Activate(Panel.Items, Panel.CheckedStates, row);
+        if (result == UixMenuActivationResult.None)
+        {
+            return;
+        }
+        if (result == UixMenuActivationResult.Close)
+        {
+            ClosePopup();
+        }
+        OnItemActivated?.Invoke(new UixMenuActivation(row, Panel.Items[row], Panel.IsChecked(row)));
+    }
+
+    /// <summary>Nothing of its own: the field draws the icon; the popup layer draws the menu.</summary>
+    protected override void RenderElement(float deltaTime, UixVisual visual, UixRuntime runtime)
+    {
+    }
+}
+
+/// <summary>
 /// An area that opens a context menu (playground <c>.uix-context-target</c>): right-click opens the menu
 /// at the pointer, and when the area has keyboard focus Shift+F10 or the Menu key opens it at the
 /// centre. A right-click while open re-opens at the new point. Shows a muted hint centred in a faint

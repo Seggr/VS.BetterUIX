@@ -193,11 +193,14 @@ function glyphCell(r, name, glyph) {
   return `<div class="uix-slot" style="left:${r.x}px;top:${r.y}px" data-name="${esc(name)}" aria-label="${esc(name)}"><span class="uix-iface-glyph">${icon(glyph, { size: 26 })}</span></div>`;
 }
 
-/** Title bar placeholder; layoutTitleBars() positions title / label / switch / close (needs the theme fonts). */
-function titleBar(title, width, { barHeight = I.DIALOG_SHELL.titleBarHeight, movable = false } = {}) {
+/**
+ * Title bar placeholder; layoutTitleBars() positions title / status / label / switch / close (needs the theme fonts). `status` = the
+ * optional muted status line (UixThemedDialogTitleBar.StatusText, class label.muted).
+ */
+function titleBar(title, width, { barHeight = I.DIALOG_SHELL.titleBarHeight, movable = false, status = '' } = {}) {
   const close = I.closeIconRect(width);
   return `<div class="uix-iface-titlebar" style="width:${width}px;height:${barHeight}px" data-title="${esc(title)}" data-width="${width}" data-bar-height="${barHeight}">
-    <span class="uix-iface-titlebar__title"></span>
+    <span class="uix-iface-titlebar__title"></span>${status ? `<span class="uix-iface-titlebar__status" data-uix-style="label.muted" data-status="${esc(status)}"></span>` : ''}
     <span class="uix-iface-titlebar__label" data-toggle>Movable</span>
     <button type="button" class="uix-iface-switch" role="switch" aria-checked="${movable}" aria-label="Movable" data-toggle></button>
     <button type="button" class="uix-iface-titlebar__close" data-uix-style="button.close" style="${px(I.closeButtonRect(close))}" aria-label="Close" data-close>${icon('x', { size: 14 })}</button>
@@ -217,15 +220,24 @@ function layoutTitleBar(bar, f) {
   titleEl.style.cssText = `left:${I.TITLE_BAR.titlePaddingLeft}px;max-width:${l.titleMaxWidth}px;height:${barHeight - 1}px;line-height:${barHeight - 1}px`;
   if (measure(title, f.title) > l.titleMaxWidth) titleEl.dataset.tooltip = title;
   else delete titleEl.dataset.tooltip;
+  const statusEl = bar.querySelector('.uix-iface-titlebar__status');
+  if (statusEl) {
+    // TitleBarStatusText: right-aligned in UixTitleBarMovableLayout.StatusSlot, ellipsized to it (the title wins).
+    const slot = I.titleBarStatusSlot(I.TITLE_BAR.titlePaddingLeft, Math.min(measure(title, f.title), l.titleMaxWidth), l.titleMaxWidth, barHeight - 1);
+    const textWidth = Math.min(Math.ceil(measure(statusEl.dataset.status, f.label)), slot.w);
+    statusEl.textContent = statusEl.dataset.status;
+    statusEl.hidden = slot.w <= 0;
+    statusEl.style.cssText = `left:${I.titleBarStatusX(slot, textWidth)}px;width:${textWidth}px;height:${slot.h}px;line-height:${slot.h}px`;
+  }
   label.hidden = !l.showLabel;
   label.style.cssText = `left:${l.label.x}px;top:${l.label.y + l.label.h / 2}px`;
   const track = bar.querySelector('.uix-iface-switch');
   track.style.cssText = `${px(l.track)};--_u:${l.unit}`;
 }
 
-function windowHtml(id, width, height, title, body, { barHeight, movable = false, extra = '' } = {}) {
+function windowHtml(id, width, height, title, body, { barHeight, movable = false, extra = '', status = '' } = {}) {
   return `<div class="uix-iface-window" data-window="${id}" style="width:${width}px;height:${height}px"${extra}>
-    ${title ? titleBar(title, width, { barHeight, movable }) : ''}${body}</div>`;
+    ${title ? titleBar(title, width, { barHeight, movable, status }) : ''}${body}</div>`;
 }
 
 const item = (caption, inner) => `<figure class="uix-iface-item"><figcaption>${caption}</figcaption>${inner}</figure>`;
@@ -1702,15 +1714,17 @@ const EBH_GROUPS = [
   ['Text', [['Crafting Mechanic: Smelting', 'bookmark']]],
 ];
 const EBH_SCOPES = ['Everything', 'Title', 'Components', 'Body'];
+/** A sample build status line (GetStatus().Line while EvenBetterHandbook indexes; in game it updates in place). */
+const EBH_STATUS = 'Indexing pages… 3830 / 16689';
 
 /**
  * EvenBetterHandbook overview (EbhHandbookDialog with API v2): the converted handbook's frame and item category dropdown, the search
- * slot split for the search options button (handbookSearchSplit; button.outline icon button, scope menu = popover / menu.item radio
- * items), and grouped results: a flatlist.group header row (not clickable, not counted) before each tier when two or more have pages.
+ * options icon INSIDE the search field (its trailing action: input.action, sliders icon, scope menu = popover / menu.item radio items;
+ * UixHandbookLayout.SearchOptionsIcon), the build status as a muted line in the title bar (label.muted, right-aligned, ellipsized), and
+ * grouped results: a flatlist.group header row (not clickable, not counted) before each tier when two or more have pages.
  */
 function handbookEbhOverview(theme) {
   const g = I.handbookLayout(theme.spacing.base * 9, HANDBOOK_LIST_HEIGHT, ...handbookButtonWidths());
-  const { field, options } = I.handbookSearchSplit(g.search);
   const line = tdLine(theme, 'sm');
   let n = 0;
   let results = 0;
@@ -1728,17 +1742,15 @@ function handbookEbhOverview(theme) {
   const total = n * (I.FLAT_LIST.cellHeight + I.FLAT_LIST.cellSpacing) + I.FLAT_LIST.cellSpacing;
   const scopeMenu = menuItems(EBH_SCOPES.map((label, i) => ({ label, radio: 'ebh-scope', checked: i === 0 })));
   const body = handbookFrame(theme, g, 'EvenBetterHandbook overview')
-    + `<div style="${px(field)}">${search({ label: 'Search', placeholder: 'Search...', value: 'copper' })}</div>`
-    + tdBox(options, btn('', { variant: 'outline', iconName: 'sliders', attrs: 'data-uix="menu" data-placement="bottom-end" aria-label="Search options" data-tooltip="Search options" style="width:100%;height:100%"' })
-      + `<template>${scopeMenu}</template>`)
+    + `<div style="${px(g.search)}">${search({ label: 'Search', placeholder: 'Search...', value: 'copper', action: { icon: 'sliders', label: 'Search options', menu: scopeMenu } })}</div>`
     + `<div style="${px(g.categoryFilter)}">${select({ label: 'Item category', options: HANDBOOK_CATEGORIES, value: 'all-categories' })}</div>`
     + text({ ...g.resultCount, y: g.resultCount.y + Math.floor((g.resultCount.h - line) / 2) }, `${results} results`, { muted: true })
     + inset(g.listWell)
     + `<div class="uix-flatlist" role="listbox" aria-label="Handbook pages" style="${px(g.list)}">${rows}</div>`
     + staticScrollbar(g.listScrollbar, g.list.h / Math.max(g.list.h, total))
     + tdButton(g.back, 'Back', 'outline', 'EvenBetterHandbook: Back') + tdButton(g.closeHandbook, 'Close Handbook', 'secondary', 'EvenBetterHandbook: Close Handbook');
-  return item('EvenBetterHandbook overview (API v2: result tiers with flatlist.group headers, search options menu)',
-    windowHtml('handbook-ebh-overview', g.width, g.height, 'Survival Handbook', body));
+  return item('EvenBetterHandbook overview (API v2: result tiers with flatlist.group headers, search options icon in the field, status in the title bar)',
+    windowHtml('handbook-ebh-overview', g.width, g.height, 'Survival Handbook', body, { status: EBH_STATUS }));
 }
 
 function handbookDialogs(theme) {
@@ -3061,7 +3073,7 @@ export default {
         `<div class="uix-iface-row">${item('Settings: graphics page (restart banner)', settingsWindow(0, SETTINGS_GRAPHICS, ['Please restart the game for changes to take effect.', 'Changed: Language']))}${item('Settings: controls page (key capture, one conflict)', settingsWindow(2, SETTINGS_CONTROLS, null))}${item('Settings: a BetterMods tab as a native page ("Mods" heading nav.heading, overflow arrows nav.scroll, File select, (?) hint, reset buttons, a JSON error, Save / Revert bar settings.actionbar + settings.status.*)', settingsWindow(12, SETTINGS_MOD, null, { pages: SETTINGS_MOD_PAGES, overflow: true, bar: { status: 'Unsaved changes', kind: 'warning', applies: 'Applies on the next world load', dirty: true } }))}</div>`)
       + section('Text dialogs (UixTextDialogLayout)', `Batch 5: sign / label / block name text (the editor keeps vanilla's box, MaxWidth + ${I.TEXT_DIALOG.editorExtraWidth} x MaxHeight - ${I.TEXT_DIALOG.editorHeightTrim}, so the in-world wrap is unchanged; signs show the held ink), the sign post (labels left of the eight direction inputs), books (page ${I.TEXT_DIALOG.bookPageWidth} wide, ${BOOK_LINES} lines: vanilla's pagination), the journal (entry list + reading window ${I.TEXT_DIALOG.journalPageWidth} x ${I.TEXT_DIALOG.journalPageHeight}) and the confirm dialog (text ${I.TEXT_DIALOG.confirmTextWidth} wide). Buttons only report the click.`,
         textDialogs(theme))
-      + section('Survival handbook (UixHandbookLayout / UixFlatListLayout)', `Batch 6a: overview and detail page share one frame (no jump when switching). The category tabs (vanilla hangs them ${I.HANDBOOK.navWidth + 20}px left of the window) are a nav column inside with the group gap after Tutorials, the Pause game switch under them (single player). Overview: search, an item category dropdown (creative inventory tabs of the item pages, sorted by name; only on Everything and Blocks and Items), result count, the themed flat list (vanilla row geometry, ${I.FLAT_LIST.cellHeight} px rows, ${I.FLAT_LIST.cellSpacing} px spacing; rows drawn by the pages themselves), scrollbar, Back / Close Handbook. Detail: the page stays vanilla (VTML, ${I.HANDBOOK.listWidth} px wide, mods' custom pages too) in a well, Back / Overview / Close. List height ${HANDBOOK_LIST_HEIGHT} here (vanilla listHeight ${I.HANDBOOK.defaultListHeight}). EvenBetterHandbook skin (API v2, third window): results in tiers (Tutorials, Title, Components, Text) with a non-clickable ${I.FLAT_LIST_GROUP_CLASS} header row before each tier when two or more have pages or the only one is a search tier (a plain browse has none; not counted in the results), the item category dropdown in its usual place, and a search options button (button.outline, sliders icon) at the end of the search slot (the field shrinks by ${I.HANDBOOK.searchOptionsGap}px + the button) opening the scope menu (Everything / Title / Components / Body, check on the current one). Buttons only report the click.`,
+      + section('Survival handbook (UixHandbookLayout / UixFlatListLayout)', `Batch 6a: overview and detail page share one frame (no jump when switching). The category tabs (vanilla hangs them ${I.HANDBOOK.navWidth + 20}px left of the window) are a nav column inside with the group gap after Tutorials, the Pause game switch under them (single player). Overview: search, an item category dropdown (creative inventory tabs of the item pages, sorted by name; only on Everything and Blocks and Items), result count, the themed flat list (vanilla row geometry, ${I.FLAT_LIST.cellHeight} px rows, ${I.FLAT_LIST.cellSpacing} px spacing; rows drawn by the pages themselves), scrollbar, Back / Close Handbook. Detail: the page stays vanilla (VTML, ${I.HANDBOOK.listWidth} px wide, mods' custom pages too) in a well, Back / Overview / Close. List height ${HANDBOOK_LIST_HEIGHT} here (vanilla listHeight ${I.HANDBOOK.defaultListHeight}). EvenBetterHandbook skin (API v2, third window): results in tiers (Tutorials, Title, Components, Text) with a non-clickable ${I.FLAT_LIST_GROUP_CLASS} header row before each tier when two or more have pages or the only one is a search tier (a plain browse has none; not counted in the results), the item category dropdown in its usual place (EvenBetterHandbook's item and mod categories; enabled on Everything, Blocks and Items, Bookmarks and Guides), a search options icon inside the search field (its trailing action, input.action, sliders icon; the text stops short of it) opening the scope menu (Everything / Title / Components / Body, check on the current one), and the index / build status as a muted line in the title bar (label.muted, right-aligned before the Movable switch, ellipsized, updated in place; the count slot reads n results, Loading… while the list is empty and the build runs). Buttons only report the click.`,
         handbookDialogs(theme))
       + section('Creative inventory (UixCreativeInventoryLayout)', `Batch 7a: the category tabs (vanilla hangs them outside the left edge and spills tab ${I.CREATIVE_INVENTORY.vanillaTabsPerColumn + 1}+ into a second column on the right) are a nav column inside the window, in creativetabs.json order with its group gaps; the tabs shrink to fit (min ${I.CREATIVE_INVENTORY.minNavTabHeight}) and the nav scrolls beyond that (mods adding tabs). Search (${I.CREATIVE_INVENTORY.searchWidth} wide) with the result count, the slot grid in its well with the scrollbar; resizable in whole slots (${I.CREATIVE_INVENTORY.minColumns}-${I.CREATIVE_INVENTORY.maxColumns} columns, ${I.CREATIVE_INVENTORY.minVisibleRows}-${I.CREATIVE_INVENTORY.maxVisibleRows} rows; corner grip), remembered per window. Vanilla keys kept (slotgrid, scrollbar, searchbox, searchResults); clicking the grid with a held stack deletes it like vanilla. Display only.`,
         creativeInventory(theme, fonts))

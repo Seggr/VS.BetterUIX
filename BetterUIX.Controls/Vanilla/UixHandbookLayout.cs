@@ -87,12 +87,6 @@ public static class UixHandbookLayout
     /// <summary>Width of the item category filter (dropdown).</summary>
     public const float CategoryWidth = 180f;
 
-    /// <summary>
-    /// Gap between the search field and the search options button at the end of the search slot (<see cref="SplitSearch"/>; the
-    /// EvenBetterHandbook skin's scope menu): the button-row gap role.
-    /// </summary>
-    public const float SearchOptionsGap = UixGapRoles.ButtonRow;
-
     /// <summary>Gap between the search row and the list well.</summary>
     public const float SearchGap = 8f;
 
@@ -190,15 +184,33 @@ public static class UixHandbookLayout
         => g with { PageWell = g.ListWell, Page = g.List, PageScrollbar = g.ListScrollbar };
 
     /// <summary>
-    /// The search slot <paramref name="search"/> (<see cref="UixHandbookGeometry.Search"/>) split for a search options button: a square
-    /// button as high as the slot at its right end (never wider than the slot), <see cref="SearchOptionsGap"/> left of it (less when the
-    /// slot has no room), and the search field in the rest (width never negative). Nothing else moves.
+    /// The search options icon (the EvenBetterHandbook skin's scope menu) INSIDE the search field <paramref name="search"/>
+    /// (<see cref="UixHandbookGeometry.Search"/>, which keeps its full width: nothing else moves): the field's trailing action slot
+    /// (<see cref="UixInputLayout.TrailingAction(float, float, float, float, int)"/> slot 0 for the field's <paramref name="actionSize"/> and
+    /// <paramref name="actionMargin"/>, <c>UixFormMetrics.ActionSize</c> / <c>ActionMargin</c>), in the search slot's coordinates, so it is
+    /// exactly where <c>UixSearchInput</c> draws its action icon. Non-finite or negative sizes count as 0.
     /// </summary>
-    public static (UixRect Field, UixRect Options) SplitSearch(UixRect search)
+    public static UixRect SearchOptionsIcon(UixRect search, float actionSize, float actionMargin)
+    {
+        float size = Size(actionSize);
+        (float left, float top) = UixInputLayout.TrailingAction(Size(search.Width), Size(search.Height), size, Size(actionMargin), 0);
+        return new UixRect(search.X + left, search.Y + top, size, size);
+    }
+
+    // ---------- superseded (the search options button moved inside the search field) ----------
+    // Kept internal only so the existing tests still compile until they are updated; delete together with those tests.
+
+    [Obsolete("Superseded by SearchOptionsIcon (the options icon sits inside the search field); remove with its tests.")]
+    internal const float SearchOptionsGap = UixGapRoles.ButtonRow;
+
+    [Obsolete("Superseded by SearchOptionsIcon (the options icon sits inside the search field); remove with its tests.")]
+    internal static (UixRect Field, UixRect Options) SplitSearch(UixRect search)
     {
         float w = Size(search.Width);
         float size = Math.Min(Size(search.Height), w);
+#pragma warning disable CS0618 // the obsolete pair belongs together
         float gap = Math.Min(SearchOptionsGap, w - size);
+#pragma warning restore CS0618
         float fieldW = Math.Max(0f, w - size - gap);
         return (search with { Width = fieldW }, new UixRect(search.X + w - size, search.Y, size, size));
     }

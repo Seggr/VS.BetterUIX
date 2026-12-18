@@ -75,6 +75,27 @@ public static partial class UixComposerExtensions
         return composer;
     }
 
+    /// <summary>
+    /// Adds the dropdown menu of <paramref name="field"/>'s trailing action icon (<see cref="UixFieldActionMenu"/>; the field needs an
+    /// <see cref="UixSearchInput.ActionIcon"/>) plus its popup layer. Call after adding the field (the field takes presses on the icon
+    /// first). <paramref name="bounds"/> = the icon's bounds; null = <see cref="UixSearchInput.ActionBounds"/>.
+    /// </summary>
+    public static GuiComposer AddUixFieldActionMenu(
+        this GuiComposer composer,
+        UixSearchInput field,
+        IReadOnlyList<UixMenuItem> items,
+        Action<UixMenuActivation>? onItemActivated,
+        ElementBounds? bounds = null,
+        UixPopupPlacement placement = UixPopupPlacement.BottomEnd,
+        string? key = null)
+    {
+        if (!composer.Composed)
+        {
+            AddPopup(composer, new UixFieldActionMenu(composer.Api, field, items, onItemActivated, bounds, placement), key);
+        }
+        return composer;
+    }
+
     /// <summary>Adds a <see cref="UixContextMenuArea"/> (right-click / Shift+F10 opens the menu) plus its popup layer.</summary>
     public static GuiComposer AddUixContextMenuArea(
         this GuiComposer composer,
@@ -232,6 +253,8 @@ public static partial class UixComposerExtensions
     public static UixMultiSelect GetUixMultiSelect(this GuiComposer composer, string key) => (UixMultiSelect)composer.GetElement(key);
 
     public static UixMenuButton GetUixMenuButton(this GuiComposer composer, string key) => (UixMenuButton)composer.GetElement(key);
+
+    public static UixFieldActionMenu GetUixFieldActionMenu(this GuiComposer composer, string key) => (UixFieldActionMenu)composer.GetElement(key);
 
     public static UixContextMenuArea GetUixContextMenuArea(this GuiComposer composer, string key) => (UixContextMenuArea)composer.GetElement(key);
 

@@ -200,6 +200,7 @@ internal sealed class UixThemedDialogTitleBar : GuiElementDialogTitleBar
     private readonly UixIconTexture menuIcon;
     private readonly TitleBarMovableSwitch? movableSwitch;
     private readonly TitleBarTitleTooltip titleTooltip;
+    private readonly TitleBarStatusText status;
     private readonly AnimatedValue<float> closeHover = AnimatedValue.Float(0f);
 
     /// <summary>A press that started in the close button's slop ring (outside vanilla's own icon rect), see <see cref="OnMouseDown"/>.</summary>
@@ -228,6 +229,18 @@ internal sealed class UixThemedDialogTitleBar : GuiElementDialogTitleBar
         menuIcon = new UixIconTexture(capi);
         movableSwitch = showMovable && TitleBarMovableSwitch.CanSetMovable ? new TitleBarMovableSwitch(capi) : null;
         titleTooltip = new TitleBarTitleTooltip(capi);
+        status = new TitleBarStatusText(capi);
+    }
+
+    /// <summary>
+    /// A single muted status line right-aligned between the title and the Movable switch / close icon (<see cref="TitleBarStatusText"/>,
+    /// ellipsized; class <c>label.muted</c>); null / empty = none. Can change every frame: it is redrawn in place, without a recompose.
+    /// Shown only while the bar draws themed.
+    /// </summary>
+    public string? StatusText
+    {
+        get => status.Text;
+        set => status.Text = value;
     }
 
     /// <summary>Vanilla's close icon rect in screen (abs) px.</summary>
@@ -376,6 +389,7 @@ internal sealed class UixThemedDialogTitleBar : GuiElementDialogTitleBar
             string shown = UixTitleBarMovableLayout.Ellipsize(text ?? "", titleMax, s => titleFont.GetTextExtents(s).XAdvance);
             titleText.Generate(shown, titleFont);
             titleTooltip.Update(text, shown, titleLeft, titleText.Width, (float)Bounds.OuterHeight);
+            status.Layout(titleLeft, titleText.Width, titleMax, (float)Bounds.OuterHeight, scale);
             closeIcon.Generate(UixIcon.Close, IconSize);
             menuIcon.Generate(UixIcon.More, IconSize);
             themed = true;
@@ -480,6 +494,7 @@ internal sealed class UixThemedDialogTitleBar : GuiElementDialogTitleBar
             float tx = x + UixModalLayout.TitlePaddingLeft * scale;
             titleText.Render(tx, y + (height - thickness - titleText.Height) * 0.5f, c.Text, z);
         }
+        status.Render(theme, x, y, height, thickness, z);
 
         int mx = api.Input.MouseX;
         int my = api.Input.MouseY;
@@ -563,5 +578,6 @@ internal sealed class UixThemedDialogTitleBar : GuiElementDialogTitleBar
         menuIcon.Dispose();
         movableSwitch?.Dispose();
         titleTooltip.Dispose();
+        status.Dispose();
     }
 }

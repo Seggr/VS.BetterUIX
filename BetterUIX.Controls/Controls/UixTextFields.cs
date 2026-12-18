@@ -41,19 +41,50 @@ internal sealed class UixFieldPart
         fill.Update(deltaTime);
         icon.Update(deltaTime);
     }
+
+    /// <summary>
+    /// The same animation driven by a style class's states (<paramref name="styles"/>, e.g. <see cref="UixFormStyles.InputActionClass"/>):
+    /// Active while <paramref name="pressed"/>, Hover while <paramref name="hovered"/>, else Normal (fill = <see cref="UixVisual.FillFrom"/>,
+    /// icon = <see cref="UixVisual.TextColor"/>). Returns the target visual (its radius / opacity for drawing).
+    /// </summary>
+    public UixVisual Update(float deltaTime, UixTheme theme, UixStateStyles styles, bool hovered, bool pressed)
+    {
+        UixVisual target = pressed ? styles.Active : hovered ? styles.Hover : styles.Normal;
+        if (!initialised)
+        {
+            fill.SnapTo(target.FillFrom);
+            icon.SnapTo(target.TextColor);
+            initialised = true;
+        }
+        UixMotion motion = theme.Motion;
+        float seconds = motion.Seconds(pressed ? UixDuration.Fast : UixDuration.Normal);
+        Func<float, float> easing = UixEasing.Resolve(motion.EasingStandard);
+        fill.AnimateTo(target.FillFrom, seconds, easing);
+        icon.AnimateTo(target.TextColor, seconds, easing);
+        fill.Update(deltaTime);
+        icon.Update(deltaTime);
+        return target;
+    }
 }
 
 /// <summary>
 /// Search field: leading search icon, placeholder, and a trailing clear button that appears while the
-/// field has text. Escape clears a non-empty field (and keeps focus).
+/// field has text. Escape clears a non-empty field (and keeps focus). Optionally a trailing action icon
+/// (<see cref="ActionIcon"/>, e.g. <see cref="UixIcon.Sliders"/> for search options) sits at the field's right end with the clear button
+/// left of it: a press raises <see cref="OnAction"/> (a menu attaches with <c>AddUixFieldActionMenu</c>, <see cref="UixFieldActionMenu"/>).
+/// Both actions resolve the <see cref="UixFormStyles.InputActionClass"/> style class; the text never runs under them
+/// (<see cref="UixInputLayout.Search(float, float, float, float, float, float, int)"/>).
 /// </summary>
 public class UixSearchInput : UixTextFieldBase
 {
     private readonly UixTextEditor editor;
     private readonly UixIconTexture searchIcon;
     private readonly UixIconTexture clearIcon;
+    private readonly UixIconTexture actionIcon;
     private readonly UixFieldPart clearPart = new();
+    private readonly UixFieldPart actionPart = new();
     private bool clearPressed;
+    private bool actionPressed;
 
     public UixSearchInput(
         ICoreClientAPI capi,
@@ -61,19 +92,22 @@ public class UixSearchInput : UixTextFieldBase
         string? text = null,
         string? placeholder = null,
         Action<string>? onChanged = null,
-        bool enabled = true)
+        bool enabled = true,
+        UixIcon? actionIcon = null)
         : base(capi, bounds, placeholder, text, UixFormMetrics.Input(UixInputSize.Md, CurrentTheme).FontSize)
     {
         UixTheme theme = CurrentTheme;
         UixInputMetrics m = UixFormMetrics.Input(UixInputSize.Md, theme);
         EnsureHeight(bounds, m.Height);
+        ActionIcon = actionIcon;
         UixInsets insets = UixInputLayout.Search(
             m.PaddingX, UixFormMetrics.FieldIconSize, UixFormMetrics.ToggleGap(theme),
-            UixFormMetrics.ActionSize(theme), UixFormMetrics.ActionMargin(theme), TextInset);
+            UixFormMetrics.ActionSize(theme), UixFormMetrics.ActionMargin(theme), TextInset, actionIcon.HasValue ? 2 : 1);
         editor = new UixTextEditor(capi, EditorBounds(bounds, insets), EditorFont(m.FontSize));
         editor.KeyFilter = OnEditorKey;
         searchIcon = new UixIconTexture(capi);
         clearIcon = new UixIconTexture(capi);
+        this.actionIcon = new UixIconTexture(capi);
         AttachEditor();
         OnTextChanged = onChanged;
         Enabled = enabled;
@@ -81,6 +115,15 @@ public class UixSearchInput : UixTextFieldBase
 
     /// <summary>Raised after the user cleared the field (clear button or Escape).</summary>
     public Action? OnCleared { get; set; }
+
+    /// <summary>The trailing action icon at the field's right end (null = none; fixed at construction: it reserves editor room).</summary>
+    public UixIcon? ActionIcon { get; }
+
+    /// <summary>Raised when the trailing action (<see cref="ActionIcon"/>) is pressed (enabled field only).</summary>
+    public Action? OnAction { get; set; }
+
+    /// <summary>Draws the trailing action in its pressed look while true (e.g. while the action's menu is open).</summary>
+    public bool ActionActive { get; set; }
 
     public override GuiElementEditableTextBase Editor => editor;
 
@@ -94,6 +137,10 @@ public class UixSearchInput : UixTextFieldBase
     {
         searchIcon.Generate(UixIcon.Search, UixFormMetrics.FieldIconSize);
         clearIcon.Generate(UixIcon.Close, UixFormMetrics.ActionIconSize);
+        if (ActionIcon.HasValue)
+        {
+            actionIcon.Generate(ActionIcon.Value, UixFormMetrics.FieldIconSize);
+        }
     }
 
     private bool OnEditorKey(KeyEvent args)
@@ -114,26 +161,59 @@ public class UixSearchInput : UixTextFieldBase
         OnCleared?.Invoke();
     }
 
-    private UixRect ClearRect
+    /// <summary>
+    /// The unscaled rect of action slot <paramref name="slot"/> (0 = the right end) relative to the field's top-left corner
+    /// (<see cref="UixInputLayout.TrailingAction(float, float, float, float, int)"/>).
+    /// </summary>
+    private static UixRect SlotRect(double fieldWidth, double fieldHeight, int slot)
     {
-        get
-        {
-            UixTheme theme = CurrentTheme;
-            float scale = GuiScale;
-            float size = UixFormMetrics.ActionSize(theme);
-            (float left, float top) = UixInputLayout.TrailingAction(
-                (float)Bounds.fixedWidth, (float)Bounds.fixedHeight, size, UixFormMetrics.ActionMargin(theme));
-            return new UixRect((float)Bounds.absX + left * scale, (float)Bounds.absY + top * scale, size * scale, size * scale);
-        }
+        UixTheme theme = CurrentTheme;
+        float size = UixFormMetrics.ActionSize(theme);
+        (float left, float top) = UixInputLayout.TrailingAction((float)fieldWidth, (float)fieldHeight, size, UixFormMetrics.ActionMargin(theme), slot);
+        return new UixRect(left, top, size, size);
+    }
+
+    /// <summary>An action slot in absolute (mouse) pixels.</summary>
+    private UixRect SlotAbs(int slot)
+    {
+        float scale = GuiScale;
+        UixRect r = SlotRect(Bounds.fixedWidth, Bounds.fixedHeight, slot);
+        return new UixRect((float)Bounds.absX + r.X * scale, (float)Bounds.absY + r.Y * scale, r.Width * scale, r.Height * scale);
+    }
+
+    /// <summary>The clear button: the right end, or left of the trailing action icon.</summary>
+    private UixRect ClearRect => SlotAbs(ActionIcon.HasValue ? 1 : 0);
+
+    /// <summary>The trailing action icon's area in absolute (mouse) pixels (empty without <see cref="ActionIcon"/>).</summary>
+    public UixRect ActionRect => ActionIcon.HasValue ? SlotAbs(0) : default;
+
+    /// <summary>
+    /// Fixed bounds of the trailing action icon (unscaled, relative to the same parent as this field's bounds), for an element that
+    /// belongs to the action (its menu, <see cref="UixFieldActionMenu"/>; a tooltip target). Zero-sized without <see cref="ActionIcon"/>.
+    /// </summary>
+    public ElementBounds ActionBounds()
+    {
+        UixRect r = ActionIcon.HasValue ? SlotRect(Bounds.fixedWidth, Bounds.fixedHeight, 0) : default;
+        return ElementBounds.Fixed(Bounds.fixedX + r.X, Bounds.fixedY + r.Y, r.Width, r.Height);
     }
 
     private static bool Contains(UixRect r, int x, int y) => x >= r.X && x < r.Right && y >= r.Y && y < r.Bottom;
 
-    protected override bool IsOverPart(int mouseX, int mouseY) => ClearVisible && Contains(ClearRect, mouseX, mouseY);
+    private bool OverClear(int x, int y) => ClearVisible && Contains(ClearRect, x, y);
+
+    private bool OverAction(int x, int y) => ActionIcon.HasValue && Enabled && Contains(ActionRect, x, y);
+
+    protected override bool IsOverPart(int mouseX, int mouseY) => OverClear(mouseX, mouseY) || OverAction(mouseX, mouseY);
 
     protected override bool OnPartPressed(int mouseX, int mouseY)
     {
-        if (!IsOverPart(mouseX, mouseY))
+        if (OverAction(mouseX, mouseY))
+        {
+            actionPressed = true;
+            OnAction?.Invoke();
+            return true;
+        }
+        if (!OverClear(mouseX, mouseY))
         {
             return false;
         }
@@ -148,6 +228,7 @@ public class UixSearchInput : UixTextFieldBase
         if (args.Button == EnumMouseButton.Left)
         {
             clearPressed = false;
+            actionPressed = false;
         }
         base.OnMouseUp(capi, args);
     }
@@ -162,18 +243,35 @@ public class UixSearchInput : UixTextFieldBase
         float iconCx = field.X + (m.PaddingX + UixFormMetrics.FieldIconSize * 0.5f) * scale;
         searchIcon.RenderCentered(iconCx, field.CenterY, theme.Colors.TextMuted.MultiplyAlpha(visual.Opacity), ZDepth);
 
+        UixStateStyles styles = UixStyleRegistry.Resolve(UixFormStyles.InputActionClass, theme);
+        int mx = api.Input.MouseX;
+        int my = api.Input.MouseY;
+        // The action rects are in absolute (mouse) coordinates; shift them to render coordinates.
+        float dx = (float)(Bounds.renderX - Bounds.absX);
+        float dy = (float)(Bounds.renderY - Bounds.absY);
+        if (ActionIcon.HasValue)
+        {
+            bool hovered = OverAction(mx, my);
+            UixVisual target = actionPart.Update(deltaTime, theme, styles, hovered, ActionActive || (hovered && actionPressed));
+            // A disabled field fades as a whole (visual.Opacity); its action shows the class's Disabled opacity on top.
+            float opacity = visual.Opacity * (Enabled ? target.Opacity : styles.Disabled.Opacity);
+            DrawPart(runtime, ActionRect.Offset(dx, dy), actionPart, actionIcon, target.Radius * scale, opacity);
+        }
+
         bool visible = ClearVisible;
-        bool hovered = visible && IsOverPart(api.Input.MouseX, api.Input.MouseY);
-        clearPart.Update(deltaTime, theme, hovered, hovered && clearPressed, transparentAtRest: true);
+        bool clearHovered = visible && OverClear(mx, my);
+        UixVisual clearTarget = clearPart.Update(deltaTime, theme, styles, clearHovered, clearHovered && clearPressed);
         if (!visible)
         {
             return;
         }
-        // ClearRect is in absolute (mouse) coordinates; shift it to render coordinates.
-        UixRect r = ClearRect.Offset((float)(Bounds.renderX - Bounds.absX), (float)(Bounds.renderY - Bounds.absY));
-        runtime.Shapes.Draw(
-            UixShapeStyle.Solid(r, clearPart.Fill, theme.Radii.Sm * scale) with { Opacity = visual.Opacity }, ZDepth);
-        clearIcon.RenderCentered(r.CenterX, r.CenterY, clearPart.IconColor.MultiplyAlpha(visual.Opacity), ZDepth);
+        DrawPart(runtime, ClearRect.Offset(dx, dy), clearPart, clearIcon, clearTarget.Radius * scale, visual.Opacity * clearTarget.Opacity);
+    }
+
+    private void DrawPart(UixRuntime runtime, UixRect r, UixFieldPart part, UixIconTexture icon, float radius, float opacity)
+    {
+        runtime.Shapes.Draw(UixShapeStyle.Solid(r, part.Fill, radius) with { Opacity = opacity }, ZDepth);
+        icon.RenderCentered(r.CenterX, r.CenterY, part.IconColor.MultiplyAlpha(opacity), ZDepth);
     }
 
     public override void Dispose()
@@ -181,6 +279,7 @@ public class UixSearchInput : UixTextFieldBase
         base.Dispose();
         searchIcon.Dispose();
         clearIcon.Dispose();
+        actionIcon.Dispose();
     }
 }
 

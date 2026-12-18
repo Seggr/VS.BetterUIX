@@ -102,6 +102,12 @@ public static class UixEvenBetterHandbook
     public const string BookmarksTabCode = "bookmarks";
 
     /// <summary>
+    /// The tab code of the Guides tab (vanilla's guide page category <c>"guide"</c>, a custom page category EvenBetterHandbook lists as its
+    /// own tab). The item category dropdown applies there too (<see cref="ItemCategoryAppliesTo"/>); not on Tutorials (<c>"tutorial"</c>).
+    /// </summary>
+    public const string GuidesTabCode = "guide";
+
+    /// <summary>
     /// While the build runs (<see cref="UixEbhBuildState.Loading"/> / <see cref="UixEbhBuildState.Building"/>) the open list is
     /// re-filtered for EvenBetterHandbook's changes at most this often (ms), unless the phase changed (<see cref="ShouldRefilter"/>).
     /// </summary>
@@ -163,19 +169,22 @@ public static class UixEvenBetterHandbook
     }
 
     /// <summary>
-    /// Whether the item category filter applies on the nav tab <paramref name="tabCode"/>, like EvenBetterHandbook's own window
-    /// (<c>HandbookItemCategories.AppliesTo</c>): Everything (null), Blocks and Items (<see cref="UixHandbookCategoryFilter.StackCategoryCode"/>)
-    /// and Bookmarks (<see cref="BookmarksTabCode"/>), the tabs that list item pages. Elsewhere the dropdown is disabled.
+    /// Whether the item category filter (EvenBetterHandbook's <c>GetCategories</c>: item categories and its <c>mod:&lt;modid&gt;</c> mod
+    /// entries, passed through unchanged) applies on the nav tab <paramref name="tabCode"/>: Everything (null), Blocks and Items
+    /// (<see cref="UixHandbookCategoryFilter.StackCategoryCode"/>), Bookmarks (<see cref="BookmarksTabCode"/>) and Guides
+    /// (<see cref="GuidesTabCode"/>). Not on Tutorials or other custom page tabs: there the dropdown is disabled.
     /// </summary>
     public static bool ItemCategoryAppliesTo(string? tabCode)
         => tabCode is null
             || string.Equals(tabCode, UixHandbookCategoryFilter.StackCategoryCode, StringComparison.Ordinal)
-            || string.Equals(tabCode, BookmarksTabCode, StringComparison.Ordinal);
+            || string.Equals(tabCode, BookmarksTabCode, StringComparison.Ordinal)
+            || string.Equals(tabCode, GuidesTabCode, StringComparison.Ordinal);
 
     /// <summary>
-    /// The item category passed to <c>SearchGroups</c>: <paramref name="itemCategory"/> (null when empty) on the nav tabs the item
-    /// category filter applies to (<see cref="ItemCategoryAppliesTo"/>: Everything, Blocks and Items, Bookmarks), else null (no category
-    /// filter; the dropdown is disabled there).
+    /// The item category passed to <c>SearchGroups</c>: <paramref name="itemCategory"/> (null when empty; any code EvenBetterHandbook
+    /// offers, e.g. a creative tab code or <c>mod:&lt;modid&gt;</c>, unchanged) on the nav tabs the item category filter applies to
+    /// (<see cref="ItemCategoryAppliesTo"/>: Everything, Blocks and Items, Bookmarks, Guides), else null (no category filter; the dropdown
+    /// is disabled there).
     /// </summary>
     public static string? ItemCategoryFor(string? tabCode, string? itemCategory)
         => ItemCategoryAppliesTo(tabCode) && !string.IsNullOrEmpty(itemCategory) ? itemCategory : null;
@@ -316,26 +325,30 @@ public static class UixEvenBetterHandbook
     }
 
     /// <summary>
-    /// The result count text, or null for the usual "n results" (<paramref name="count"/> page rows; group headers do not count). With
-    /// <paramref name="statusInCount"/> (the overview shows the item category dropdown where the status line used to be) the count slot
-    /// shows the build status while the build runs: the status line, or <paramref name="loadingText"/> when it is empty. Otherwise, and
-    /// once the build settled, an empty list reads <see cref="EmptyCountText"/>.
+    /// The result count text when the list shows no rows: null = the usual "0 results" (the build settled); while it runs
+    /// (<see cref="UixEbhBuildState.Loading"/> / <see cref="UixEbhBuildState.Building"/>) <paramref name="loadingText"/> (the empty list may
+    /// only mean the index has nothing yet). The build status line itself is shown in the window's title bar, not in the count slot.
     /// </summary>
-    public static string? CountText(UixEbhBuildState state, string? statusLine, int count, string loadingText, bool statusInCount)
+    public static string? EmptyCountText(UixEbhBuildState state, string loadingText)
+        => state == UixEbhBuildState.Settled ? null : loadingText;
+
+    // ---------- superseded (the build status moved from the result count slot into the title bar) ----------
+    // Kept internal only so the existing tests still compile until they are updated; delete together with those tests.
+
+    [Obsolete("The status line is shown in the title bar now; use EmptyCountText(state, loadingText). Remove with its tests.")]
+    internal static string? CountText(UixEbhBuildState state, string? statusLine, int count, string loadingText, bool statusInCount)
     {
         if (statusInCount && state != UixEbhBuildState.Settled)
         {
             return string.IsNullOrEmpty(statusLine) ? loadingText : statusLine;
         }
+#pragma warning disable CS0618 // the obsolete pair belongs together
         return count <= 0 ? EmptyCountText(state, statusLine, loadingText) : null;
+#pragma warning restore CS0618
     }
 
-    /// <summary>
-    /// The result count text when the list shows no rows: null = the usual "0 results" (the build settled); while it runs the status
-    /// line <paramref name="statusLine"/> (the empty list may only mean the index has nothing yet), or <paramref name="loadingText"/>
-    /// when the status line is empty.
-    /// </summary>
-    public static string? EmptyCountText(UixEbhBuildState state, string? statusLine, string loadingText)
+    [Obsolete("The status line is shown in the title bar now; use EmptyCountText(state, loadingText). Remove with its tests.")]
+    internal static string? EmptyCountText(UixEbhBuildState state, string? statusLine, string loadingText)
     {
         if (state == UixEbhBuildState.Settled)
         {

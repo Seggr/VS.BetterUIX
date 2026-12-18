@@ -79,6 +79,19 @@ public static class UixInputLayout
             Math.Max(0f, paddingX + iconSize + iconGap - textInset),
             actionSize + actionMargin);
 
+    /// <summary>
+    /// Editor insets of a search field with <paramref name="trailingActions"/> square actions at its right end (the clear button and,
+    /// with a trailing action icon (<c>UixSearchInput</c> action), that icon): leading icon as in
+    /// <see cref="Search(float, float, float, float, float, float)"/>, and every action slot (<see cref="TrailingAction(float, float, float, float, int)"/>:
+    /// size + margin each) reserved on the right, so the text never runs under an action. Fewer than one action counts as one (the clear
+    /// button is always reserved).
+    /// </summary>
+    public static UixInsets Search(
+        float paddingX, float iconSize, float iconGap, float actionSize, float actionMargin, float textInset, int trailingActions)
+        => UixInsets.Horizontal(
+            Math.Max(0f, paddingX + iconSize + iconGap - textInset),
+            Math.Max(1, trailingActions) * (actionSize + actionMargin));
+
     /// <summary>Editor insets of a text area: padding on all sides (text starts at the horizontal padding).</summary>
     public static UixInsets TextArea(float paddingX, float paddingY, float textInset)
         => new(Math.Max(0f, paddingX - textInset), paddingY, paddingX, paddingY);
@@ -104,6 +117,14 @@ public static class UixInputLayout
     /// </summary>
     public static (float Left, float Top) TrailingAction(float fieldWidth, float fieldHeight, float actionSize, float margin)
         => (fieldWidth - margin - actionSize, (fieldHeight - actionSize) * 0.5f);
+
+    /// <summary>
+    /// The <paramref name="slot"/>-th square action from the field's right end (slot 0 = <see cref="TrailingAction(float, float, float, float)"/>;
+    /// each further slot one action size + margin to the left, like the playground's <c>.uix-input-group__action</c> buttons with their
+    /// right margin): returns its left / top offset. A negative slot counts as 0.
+    /// </summary>
+    public static (float Left, float Top) TrailingAction(float fieldWidth, float fieldHeight, float actionSize, float margin, int slot)
+        => (fieldWidth - (Math.Max(0, slot) + 1) * (margin + actionSize), (fieldHeight - actionSize) * 0.5f);
 
     /// <summary>Top of the helper / error line below a field of <paramref name="fieldHeight"/>.</summary>
     public static float HelperTop(float fieldHeight, float gap) => fieldHeight + gap;

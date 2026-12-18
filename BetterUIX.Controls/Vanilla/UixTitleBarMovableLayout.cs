@@ -187,6 +187,32 @@ public static class UixTitleBarMovableLayout
         return Truncate(text, lo, ellipsis);
     }
 
+    /// <summary>
+    /// Where a title bar's status text (a single muted line, e.g. the EvenBetterHandbook skin's build status) may go, relative to the bar
+    /// (render px): from <see cref="TitleGap"/> right of the drawn title (<paramref name="titleWidth"/> wide from <paramref name="titleLeft"/>;
+    /// no gap when no title is drawn) to the end of the title's room (<paramref name="titleLeft"/> + <paramref name="titleMaxWidth"/>, which
+    /// already keeps <see cref="TitleGap"/> clear of the Movable label / switch or the close icon), the full bar height. The title wins:
+    /// a title using all its room leaves a zero-width slot (no status). Width never negative; non-finite / negative inputs count as 0
+    /// (scale as 1).
+    /// </summary>
+    public static UixRect StatusSlot(float titleLeft, float titleWidth, float titleMaxWidth, float barHeight, float scale)
+    {
+        float s = UixPixel.SafeScale(scale);
+        float left0 = Math.Max(0f, Finite(titleLeft));
+        float shown = Math.Max(0f, Finite(titleWidth));
+        float right = left0 + Math.Max(0f, Finite(titleMaxWidth));
+        float left = Math.Min(shown > 0f ? left0 + shown + TitleGap * s : left0, right);
+        return new UixRect(left, 0f, right - left, Math.Max(0f, Finite(barHeight)));
+    }
+
+    /// <summary>
+    /// The left edge of right-aligned status text <paramref name="textWidth"/> wide in <paramref name="slot"/> (<see cref="StatusSlot"/>):
+    /// <c>slot.Right - textWidth</c>, never left of the slot (the text is ellipsized to the slot width first). Non-finite or negative
+    /// widths count as 0.
+    /// </summary>
+    public static float StatusX(UixRect slot, float textWidth)
+        => slot.Right - Math.Clamp(Finite(textWidth), 0f, Math.Max(0f, Finite(slot.Width)));
+
     private static string Truncate(string text, int length, string ellipsis)
     {
         if (length > 0 && length < text.Length && char.IsHighSurrogate(text[length - 1]))

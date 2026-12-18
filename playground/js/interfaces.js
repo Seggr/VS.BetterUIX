@@ -891,6 +891,23 @@ export function titleBarSwitchLayout(barWidth, barHeight, labelWidth, labelHeigh
   return { track, label, hit: rect(left, top, Math.max(0, hitRight - left), Math.max(0, bot - top)), showLabel, unit, titleMaxWidth };
 }
 
+/**
+ * UixTitleBarMovableLayout.StatusSlot at GUI scale 1: where a title bar's status line may go (bar-relative): from titleGap right of the
+ * drawn title (no gap without a title) to the end of the title's room (titleLeft + titleMaxWidth); the full bar height; width never
+ * negative (a title using all its room leaves no status).
+ */
+export function titleBarStatusSlot(titleLeft, titleWidth, titleMaxWidth, barHeight) {
+  const fin = (v) => (Number.isFinite(v) ? v : 0);
+  const left0 = Math.max(0, fin(titleLeft));
+  const shown = Math.max(0, fin(titleWidth));
+  const end = left0 + Math.max(0, fin(titleMaxWidth));
+  const left = Math.min(shown > 0 ? left0 + shown + TITLE_BAR_SWITCH.titleGap : left0, end);
+  return rect(left, 0, end - left, Math.max(0, fin(barHeight)));
+}
+
+/** UixTitleBarMovableLayout.StatusX: the left edge of right-aligned status text textWidth wide in the slot (never left of it). */
+export const titleBarStatusX = (slot, textWidth) => right(slot) - clamp(Number.isFinite(textWidth) ? textWidth : 0, 0, Math.max(0, slot.w));
+
 /** UixToggleLayout.SwitchThumbX (unscaled form-switch px). */
 export const switchThumbX = (progress) => FORM_SWITCH.switchThumbInset + FORM_SWITCH.switchTravel * progress;
 
@@ -2627,7 +2644,6 @@ export const HANDBOOK = {
   searchWidth: 230,
   categoryGap: 8,
   categoryWidth: 180,
-  searchOptionsGap: 8,
   searchGap: 8,
   resultGap: 12,
   scrollbarGap: 4,
@@ -2710,17 +2726,6 @@ export function handbookLayout(controlHeight, listHeight, backRequired = 0, clos
     pageScrollbar: rect(scrollX, top, H.scrollbarWidth, mainH),
     overview: pageRow[1], close: pageRow[2],
   };
-}
-
-/**
- * UixHandbookLayout.SplitSearch: the search slot split for a search options button: a square button as high as the slot at its right
- * end (never wider than the slot), searchOptionsGap left of it (less without room), the field in the rest (never negative).
- */
-export function handbookSearchSplit(search) {
-  const w = tdSize(search.w);
-  const size = Math.min(tdSize(search.h), w);
-  const gap = Math.min(HANDBOOK.searchOptionsGap, w - size);
-  return { field: { ...search, w: Math.max(0, w - size - gap) }, options: rect(search.x + w - size, search.y, size, size) };
 }
 
 /** UixHandbookCategoryFilter.AppliesTo: the item category filter works on Everything (null) and Blocks and Items ("stack"). */

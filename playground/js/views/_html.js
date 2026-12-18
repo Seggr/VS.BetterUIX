@@ -95,11 +95,19 @@ export function number({ label, value = 0, min = '', max = '', step = 1, disable
   </div>`;
 }
 
-export function search({ label = 'Search', placeholder = 'Search…', value = '' } = {}) {
+/**
+ * Search input (UixSearchInput): leading search icon, the clear action (input.action) while it has text, and optionally a trailing
+ * action icon at the right end (`action`: { icon, label, menu } = UixSearchInput.ActionIcon + UixFieldActionMenu: an input.action
+ * button opening `menu` (menuItems html) at bottom-end); the clear action then sits left of it.
+ */
+export function search({ label = 'Search', placeholder = 'Search…', value = '', action = null } = {}) {
+  const trailing = action
+    ? `<button type="button" class="uix-input-group__action" data-uix-style="input.action" data-uix="menu" data-placement="bottom-end" aria-label="${action.label}" data-tooltip="${action.label}">${icon(action.icon)}</button><template>${action.menu}</template>`
+    : '';
   return `<div class="uix-input-group" data-uix="search" data-uix-style="input" role="search">
     ${icon('search')}
     <input type="search" aria-label="${label}" placeholder="${placeholder}" value="${value}">
-    <button type="button" class="uix-input-group__action" data-clear aria-label="Clear search">${icon('x', { size: 14 })}</button>
+    <button type="button" class="uix-input-group__action" data-uix-style="input.action" data-clear aria-label="Clear search">${icon('x', { size: 14 })}</button>${trailing}
   </div>`;
 }
 

@@ -55,8 +55,8 @@ internal sealed class HandbookItemFilter
 internal sealed record HandbookCategoryContent(IReadOnlyList<UixSelectOption> Options, int SelectedIndex, Action<int> OnChanged, bool Enabled);
 
 /// <summary>
-/// The search options button at the end of the overview's search slot (<see cref="UixHandbookLayout.SplitSearch"/>; the EvenBetterHandbook
-/// skin's search scope menu): its menu items, the activation handler and the button's tooltip.
+/// The search options icon inside the overview's search field (its trailing action, <see cref="UixHandbookLayout.SearchOptionsIcon"/>; the
+/// EvenBetterHandbook skin's search scope menu): its menu items, the activation handler and the icon's tooltip.
 /// </summary>
 internal sealed record HandbookSearchOptionsContent(IReadOnlyList<UixMenuItem> Items, Action<UixMenuActivation> OnActivated, string Tooltip);
 
@@ -545,31 +545,26 @@ internal static class UixHandbookDialog
     /// before the list so its open popup (over the list) gets presses first. While <paramref name="isLoading"/> says the pages
     /// are still loading, the result count reads "Loading…" instead of "0 results" (the overview is recomposed when they finish).
     /// <paramref name="emptyCountText"/>, when given and returning text, replaces the count text of an empty list (it wins over
-    /// <paramref name="isLoading"/>; null = the usual text). <paramref name="countText"/>, when given and returning text for the number of
-    /// result rows (passive rows such as group headers are not counted), replaces the count text of any list (it wins over both).
-    /// With <paramref name="searchOptions"/> the search field shrinks and a square icon button (<c>button.outline</c>, a
-    /// <see cref="UixMenuButton"/> opening the given menu, <c>popover</c> / <c>menu.item</c>) sits at the end of the search slot
-    /// (<see cref="UixHandbookLayout.SplitSearch"/>), with its tooltip; like the dropdown it is added before the list.
+    /// <paramref name="isLoading"/>; null = the usual text).
+    /// With <paramref name="searchOptions"/> the search field keeps its full slot and gets a trailing action icon (<see cref="UixIcon.Sliders"/>,
+    /// class <c>input.action</c>) inside its right end (<see cref="UixHandbookLayout.SearchOptionsIcon"/>; the text stops short of it) that
+    /// opens the given menu (<see cref="UixFieldActionMenu"/>, <c>popover</c> / <c>menu.item</c>), with its tooltip; like the dropdown the
+    /// menu is added before the list.
     /// </summary>
     internal static UixSearchInput AddOverviewContent(GuiComposer composer, ICoreClientAPI capi, UixHandbookGeometry g, HandbookOrigin o,
         string searchText, Action<string> onSearch, List<IFlatListItem> pages, Action<int> onClickPage, Action<float> onScroll,
         ActionConsumable onClose, UixTheme theme, ActionConsumable? onBack = null, HandbookCategoryContent? category = null,
-        Func<bool>? isLoading = null, Func<string?>? emptyCountText = null, HandbookSearchOptionsContent? searchOptions = null,
-        System.Func<int, string?>? countText = null)
+        Func<bool>? isLoading = null, Func<string?>? emptyCountText = null, HandbookSearchOptionsContent? searchOptions = null)
     {
-        UixRect searchRect = g.Search;
-        UixRect optionsRect = default;
-        if (searchOptions is not null)
-        {
-            (searchRect, optionsRect) = UixHandbookLayout.SplitSearch(g.Search);
-        }
-        var search = new UixSearchInput(capi, o.Bounds(searchRect), searchText, Lang.Get("Search..."), onSearch);
+        var search = new UixSearchInput(capi, o.Bounds(g.Search), searchText, Lang.Get("Search..."), onSearch,
+            actionIcon: searchOptions is null ? null : UixIcon.Sliders);
         composer.AddInteractiveElement(search.Editor, o.Key(SearchKey));
         composer.AddInteractiveElement(search, o.Key(SearchChromeKey));
         if (searchOptions is not null)
         {
-            composer.AddUixMenuButton("", UixIcon.Sliders, searchOptions.Items, searchOptions.OnActivated, o.Bounds(optionsRect),
-                UixButtonVariant.Outline, UixButtonSize.Md, UixPopupPlacement.BottomEnd, key: o.Key(SearchOptionsKey));
+            UixRect icon = UixHandbookLayout.SearchOptionsIcon(g.Search, UixFormMetrics.ActionSize(theme), UixFormMetrics.ActionMargin(theme));
+            composer.AddUixFieldActionMenu(search, searchOptions.Items, searchOptions.OnActivated, o.Bounds(icon), UixPopupPlacement.BottomEnd,
+                key: o.Key(SearchOptionsKey));
             composer.AddUixTooltip(o.Key(SearchOptionsKey), searchOptions.Tooltip, key: o.Key(SearchOptionsTooltipKey));
         }
         if (category is not null)
@@ -587,8 +582,7 @@ internal static class UixHandbookDialog
         ElementBounds listBounds = o.Bounds(g.List);
         var list = new UixFlatList(capi, listBounds, onClickPage, pages)
         {
-            VisibleCountChanged = n => count.Text = countText?.Invoke(n) is { } custom ? custom
-                : n == 0 && emptyCountText?.Invoke() is { } empty ? empty
+            VisibleCountChanged = n => count.Text = n == 0 && emptyCountText?.Invoke() is { } empty ? empty
                 : n == 0 && isLoading?.Invoke() == true ? LoadingText() : ResultCountText(n),
         };
         if (o.Clip)

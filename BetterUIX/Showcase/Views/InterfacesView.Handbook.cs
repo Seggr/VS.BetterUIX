@@ -45,7 +45,7 @@ public sealed partial class InterfacesView
         y = t.Hint(composer, "Overview and detail page share one frame (no jump when switching). The category tabs move inside the window as a nav column (group gap after Tutorials), the Pause game switch sits under them; the list is the themed flat list (vanilla row geometry, rows drawn by the pages), the detail page stays vanilla rich text in the well.", 0, y, width);
         y = t.Hint(composer, "Item category dropdown next to the search: All categories + the creative inventory tabs of the item pages (sorted by name), narrows the tab + search filter on Everything and Blocks and Items (disabled on other tabs), remembered across sessions.", 0, y, width);
         y = t.Hint(composer, "Preview only: list height 360 (vanilla 500), sample rows, buttons report the click.", 0, y, width) + ShowcaseText.HeaderGap;
-        y = t.Hint(composer, "EvenBetterHandbook skin (API v2): results in tiers (Tutorials, Title, Components, Text) with a non-clickable group header row (flatlist.group) between the groups; the search field shrinks for a search options button (button.outline, scope menu: Everything / Title / Components / Body, check on the current one).", 0, y, width) + ShowcaseText.HeaderGap;
+        y = t.Hint(composer, "EvenBetterHandbook skin (API v2): results in tiers (Tutorials, Title, Components, Text) with a non-clickable group header row (flatlist.group) between the groups; the search options icon sits inside the search field (trailing action, input.action; scope menu: Everything / Title / Components / Body, check on the current one); the index / build status is a muted line in the title bar (label.muted, right-aligned, ellipsized, updated in place) and the count slot reads n results (Loading… while the list is empty and the build runs).", 0, y, width) + ShowcaseText.HeaderGap;
         var row = new Flow(composer, t, width, y);
         ComposeHandbookOverview(composer, context, row);
         ComposeHandbookDetail(composer, context, row);
@@ -64,16 +64,24 @@ public sealed partial class InterfacesView
     /// <summary>Sample EvenBetterHandbook search scopes (in game: <c>GetSearchScopes</c>).</summary>
     private static readonly string[] EbhScopes = { "Everything", "Title", "Components", "Body" };
 
+    /// <summary>A sample EvenBetterHandbook build status line (in game: <c>GetStatus().Line</c> while it indexes).</summary>
+    private const string EbhStatusLine = "Indexing pages… 3830 / 16689";
+
     /// <summary>
     /// The EvenBetterHandbook skin's overview with API v2 (<c>EbhHandbookDialog</c>), composed by the same builders: grouped rows with
-    /// <see cref="UixFlatListGroupHeader"/> rows (not counted, not clickable), the item category dropdown and the search options button.
+    /// <see cref="UixFlatListGroupHeader"/> rows (not counted, not clickable), the item category dropdown, the search options icon inside the
+    /// search field (<see cref="UixFieldActionMenu"/>) and the build status in the title bar (<see cref="UixThemedDialogTitleBar.StatusText"/>).
     /// </summary>
     private static void ComposeEbhOverview(GuiComposer composer, ShowcaseViewContext context, Flow row)
     {
         UixTheme theme = context.Theme;
         UixHandbookGeometry g = HandbookPreviewGeometry(theme);
-        (double x, double y) = row.Place("EvenBetterHandbook overview (grouped results, search options)", g.Width, g.Height);
-        Frame(composer, context, x, y, L("Survival Handbook", "Survival Handbook"), g.Width, g.Height);
+        (double x, double y) = row.Place("EvenBetterHandbook overview (grouped results, search options, status in the title bar)", g.Width, g.Height);
+        composer.AddInteractiveElement(new ShowcaseWindowPreview(context.Capi, ElementBounds.Fixed(x, y, g.Width, g.Height),
+            L("Survival Handbook", "Survival Handbook"), g.Width, g.Height, System.Array.Empty<PreviewPart>(), context.ReportClick)
+        {
+            StatusText = EbhStatusLine,
+        });
         var origin = new HandbookOrigin(x, y, "-preview-ebh", Clip: false);
         HandbookFrameContent frame = HandbookFrame(context, "EvenBetterHandbook overview");
         UixHandbookDialog.AddFrame(composer, g, origin, frame, theme);

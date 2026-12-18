@@ -120,6 +120,12 @@ public static class UixFormStyles
 {
     public const string InputClass = "input";
     public const string InputInvalidClass = "input.invalid";
+
+    /// <summary>
+    /// A square action inside a text field (the search field's clear button and its trailing action icon, <see cref="UixSearchInput"/>;
+    /// playground <c>.uix-input-group__action</c>): fill + icon colour per state (<see cref="InputAction"/>).
+    /// </summary>
+    public const string InputActionClass = "input.action";
     public const string CheckboxClass = "checkbox";
     public const string CheckboxCheckedClass = "checkbox.checked";
     public const string RadioClass = "radio";
@@ -254,6 +260,27 @@ public static class UixFormStyles
         UixVisual pressed = hover.WithFill(UixItemStates.PressedWash(WellFill(c)));
         UixVisual disabled = normal with { Opacity = DisabledOpacity };
         return new UixStateStyles(normal, hover, pressed, disabled);
+    }
+
+    /// <summary>
+    /// <see cref="InputActionClass"/>: an action inside a field (clear button, trailing action icon). Transparent at rest with the muted
+    /// icon (<see cref="UixVisual.TextColor"/>), the raised surface and text-coloured icon on hover, 20 % darker while pressed (or while
+    /// the action's menu is open), radius sm; a disabled action fades to <see cref="DisabledPartOpacity"/>. Same colours as
+    /// <see cref="PartFill"/> with <c>transparentAtRest</c>.
+    /// </summary>
+    public static UixStateStyles InputAction(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        UixColorTokens c = theme.Colors;
+        UixVisual normal = new UixVisual
+        {
+            TextColor = c.TextMuted,
+            BorderColor = UixColor.Transparent,
+            Radius = theme.Radii.Sm,
+        }.WithFill(PartFill(c, hovered: false, pressed: false, transparentAtRest: true));
+        UixVisual hover = normal.WithFill(PartFill(c, hovered: true, pressed: false, transparentAtRest: true)) with { TextColor = c.Text };
+        UixVisual pressed = normal.WithFill(PartFill(c, hovered: true, pressed: true, transparentAtRest: true)) with { TextColor = c.Text };
+        return new UixStateStyles(normal, hover, pressed, normal with { Opacity = DisabledPartOpacity });
     }
 
     /// <summary>

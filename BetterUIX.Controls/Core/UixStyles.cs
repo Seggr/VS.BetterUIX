@@ -268,6 +268,7 @@ public static class UixStyleRegistry
         Register(UixFormStyles.LabelClass, UixFormStyles.Label);
         Register(UixFormStyles.LabelMutedClass, UixFormStyles.LabelMuted);
         Register(UixFormStyles.LabelDangerClass, UixFormStyles.LabelDanger);
+        Register(UixFormStyles.InputActionClass, UixFormStyles.InputAction);
         Register(UixSelectionStyles.NavClass, UixSelectionStyles.Nav);
         Register(UixNavigationStyles.ItemClass, UixNavigationStyles.Item);
         Register(UixNavigationStyles.ItemSelectedClass, UixNavigationStyles.ItemSelected);

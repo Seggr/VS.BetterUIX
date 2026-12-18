@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Theme;
@@ -11,7 +12,7 @@ namespace BetterUIX.Showcase.Views;
 /// <summary>
 /// The form controls, laid out like the playground's Forms view but condensed into two columns so it fits
 /// the content area without scrolling: checkboxes (incl. the tri-state "All loot" parent), radio groups,
-/// switches and more inputs on the left; sliders, text / search / number inputs and a text area on the
+/// switches and more inputs on the left; sliders, text / search (also with a trailing options menu) / number inputs and a text area on the
 /// right. Every value change is reported in the shell's status line.
 /// </summary>
 public sealed class FormsView : IShowcaseView
@@ -33,6 +34,7 @@ public sealed class FormsView : IShowcaseView
     private static readonly bool[] LootInitial = { true, false, true };
     private static readonly string[] WorldSizes = { "Small", "Medium", "Large", "Infinite" };
     private static readonly string[] Difficulties = { "Peaceful", "Normal", "Hard" };
+    private static readonly string[] SearchScopes = { "Everything", "Title", "Components", "Body" };
 
     public string Id => "forms";
 
@@ -154,6 +156,16 @@ public sealed class FormsView : IShowcaseView
             onChanged: t => context.ReportClick($"Search = \"{t}\""));
         composer.AddUixNumberInput(ElementBounds.Fixed(right, y, half, 0), 1.2,
             v => context.ReportClick($"Gamma = {UixNumberMath.Format(v, 0.1)}"), min: 0.5, max: 3, step: 0.1);
+        y += m.InputHeight + RowGap;
+
+        // Trailing action icon inside the field (input.action) opening a menu (UixFieldActionMenu), left of it the clear button.
+        y = FieldLabel(composer, "Search with options (trailing action menu)", x, y, w, m);
+        composer.AddUixSearchInput(ElementBounds.Fixed(x, y, half, 0), text: "copper", placeholder: "Search pages…",
+            onChanged: t => context.ReportClick($"Search with options = \"{t}\""), key: "search-options", actionIcon: UixIcon.Sliders);
+        composer.AddUixFieldActionMenu(composer.GetUixSearchInput("search-options"),
+            SearchScopes.Select((s, i) => UixMenuItem.Radio(s, "forms-scope", i == 0)).ToArray(),
+            a => context.ReportClick($"Search scope = {a.Item.Label}"), key: "search-options-menu");
+        composer.AddUixTooltip("search-options-menu", "Search options", key: "search-options-tip");
         y += m.InputHeight + RowGap;
 
         y = FieldLabel(composer, "Sign text", x, y, w, m);

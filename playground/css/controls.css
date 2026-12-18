@@ -807,7 +807,8 @@
   resize: vertical;
 }
 
-/* Input group: a bordered box with an inner borderless input (leading icon, trailing actions). */
+/* Input group: a bordered box with an inner borderless input (leading icon, trailing actions: class input.action — the search clear
+ * button and an optional trailing action icon at the right end, UixSearchInput.ActionIcon, the clear button then left of it). */
 .uix-input-group {
   display: flex;
   align-items: center;
@@ -871,6 +872,13 @@
 
 .uix-input-group__action:hover {
   background: var(--uix-color-surface-raised);
+  color: var(--uix-color-text);
+}
+
+/* input.action (UixFormStyles.InputAction): pressed = the raised surface 20 % darker; a trailing action keeps it while its menu is open. */
+.uix-input-group__action:active,
+.uix-input-group__action[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--uix-color-surface-raised) 80%, black);
   color: var(--uix-color-text);
 }
 
@@ -3286,6 +3294,25 @@ button.uix-chip:hover {
   font-family: var(--uix-font-heading);
   font-weight: var(--uix-weight-heading);
   font-size: var(--uix-text-lg);
+}
+
+/* TitleBarStatusText (UixThemedDialogTitleBar.StatusText): one muted line (label.muted, sm body like the Movable label), right-aligned
+ * in UixTitleBarMovableLayout.StatusSlot between the title and the switch, ellipsized. */
+.uix-iface-titlebar__status {
+  top: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: right;
+  font-family: var(--uix-font-body);
+  font-weight: var(--uix-weight-body);
+  font-size: var(--uix-text-sm);
+  color: var(--uix-color-text-muted);
+  pointer-events: none;
+}
+
+.uix-iface-titlebar__status[hidden] {
+  display: none;
 }
 
 .uix-iface-titlebar__label {

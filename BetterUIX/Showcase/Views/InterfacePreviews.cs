@@ -73,6 +73,7 @@ internal class ShowcaseWindowPreview : UixElement
     private readonly UixIconTexture flame;
     private readonly Dictionary<UixIcon, UixIconTexture> glyphs = new();
     private readonly TitleBarTitleTooltip titleTooltip;
+    private readonly TitleBarStatusText status;
     private readonly AnimatedValue<float> closeHover = AnimatedValue.Float(0f);
     private readonly AnimatedValue<float> switchProgress;
     private readonly AnimatedValue<float> switchHover = AnimatedValue.Float(0f);
@@ -111,7 +112,15 @@ internal class ShowcaseWindowPreview : UixElement
         downChevron = new UixIconTexture(capi);
         flame = new UixIconTexture(capi);
         titleTooltip = new TitleBarTitleTooltip(capi);
+        status = new TitleBarStatusText(capi);
         switchProgress = AnimatedValue.Float(movable ? 1f : 0f);
+    }
+
+    /// <summary>The title bar's status line (<see cref="UixThemedDialogTitleBar.StatusText"/>; null = none).</summary>
+    public string? StatusText
+    {
+        get => status.Text;
+        set => status.Text = value;
     }
 
     /// <summary>Window width (unscaled); a resizable window changes it.</summary>
@@ -236,6 +245,7 @@ internal class ShowcaseWindowPreview : UixElement
         string shown = UixTitleBarMovableLayout.Ellipsize(title, switchLayout.TitleMaxWidth, t => titleFont.GetTextExtents(t).XAdvance);
         titleText.Generate(shown, titleFont);
         titleTooltip.Update(title, shown, titleLeft, titleText.Width, barH);
+        status.Layout(titleLeft, titleText.Width, switchLayout.TitleMaxWidth, barH, s);
     }
 
     private void RenderTitleBar(UixRuntime runtime, UixTheme theme, float x, float y, float s, float z, float deltaTime)
@@ -254,6 +264,7 @@ internal class ShowcaseWindowPreview : UixElement
         {
             titleText.Render(x + UixModalLayout.TitlePaddingLeft * s, y + (height - thickness - titleText.Height) * 0.5f, c.Text, z);
         }
+        status.Render(theme, x, y, height, thickness, z);
 
         int mx = api.Input.MouseX;
         int my = api.Input.MouseY;
@@ -442,6 +453,7 @@ internal class ShowcaseWindowPreview : UixElement
             texture.Dispose();
         }
         titleTooltip.Dispose();
+        status.Dispose();
     }
 }
 
