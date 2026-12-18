@@ -23,10 +23,11 @@ namespace BetterUIX.Vanilla.MainMenu;
 /// <item>PREFIX on <c>GuiScreenMainRight.Render(float, long, bool)</c>: rebuilds vanilla's <c>welcomedialog</c> composer at the
 /// layout's greeting rect with the translucent <c>mainmenu.greeting</c> look (vanilla's text and links; disabled when it does not
 /// fit or the player closed this exact text with its <see cref="MainMenuGreetingClose"/> button, see
-/// <see cref="UixGreetingDismissal"/>) whenever the window, GUI scale, theme, text or dismissal changed; then draws the logo (<see cref="MainMenuLogoRenderer"/>, the whole window,
-/// at <see cref="MainMenuLogoRenderer.HomeZ"/>, behind everything else) and the credits column (<see cref="MainMenuMovieCreditsRenderer"/>, or
-/// <see cref="MainMenuCreditsRenderer"/> with <see cref="UixVanillaUiConfig.ShowMovieCredits"/> off)
-/// BEFORE vanilla's greeting, so the box, the buttons and the bar lie over the logo. The same two renderers also draw behind every
+/// <see cref="UixGreetingDismissal"/>) whenever the window, GUI scale, theme, text or dismissal changed; then draws the credits column
+/// (<see cref="MainMenuMovieCreditsRenderer"/>, or <see cref="MainMenuCreditsRenderer"/> with <see cref="UixVanillaUiConfig.ShowMovieCredits"/> off,
+/// at <see cref="MainMenuLogoRenderer.CreditsZ"/>) and over it the logo (<see cref="MainMenuLogoRenderer"/>, the whole window, at
+/// <see cref="MainMenuLogoRenderer.HomeZ"/>; the title lies over the credits where they overlap, user decision 2026-12-18)
+/// BEFORE vanilla's greeting, so the box, the buttons and the bar lie over both. The same two renderers also draw behind every
 /// other menu screen, dimmed (<see cref="RenderLayerBehind"/>, <see cref="MainMenuHomeLayerFeature"/>, user decision 2026-12-08); the
 /// greeting and the quote stay home-only. The logo is a plain draw (no element), so clicks still reach the buttons, links and
 /// vanilla's home-click zone. It also hands vanilla a blank texture for its grey quote strip and its quote (the bar draws them).</item>
@@ -188,10 +189,15 @@ internal static class MainMenuHomePatch
         return true;
     }
 
-    /// <summary>The full-window logo, then the credits column (movie credits, else the plain list), at the layout's rects.</summary>
+    /// <summary>
+    /// The credits column (movie credits, else the plain list), then the full-window logo over it, at the layout's rects: where they
+    /// overlap the title lies over the credits (user decision 2026-12-18). Both the order and the depths matter: the credits draw at
+    /// <see cref="MainMenuLogoRenderer.CreditsZ"/>, below the logo's <see cref="MainMenuLogoRenderer.HomeZ"/>, so the logo wins with
+    /// the depth test on (home screen) and off (home layer, painter's order); drawn first, the credits are never rejected by the depth
+    /// the full-window logo quad writes.
+    /// </summary>
     private static void DrawLayer(ICoreClientAPI api, UixMainMenuScreen layout)
     {
-        (logo ??= new MainMenuLogoRenderer(api)).Render(layout.Logo, MainMenuLogoRenderer.HomeZ);
         if (MainMenuCredits.MovieLines.Count > 0)
         {
             (movieCredits ??= new MainMenuMovieCreditsRenderer(api, MainMenuCredits.MovieLines)).Render(layout.Credits, layout.CreditsMode);
@@ -200,6 +206,7 @@ internal static class MainMenuHomePatch
         {
             (credits ??= new MainMenuCreditsRenderer(api, MainMenuCredits.Lines)).Render(layout.Credits);
         }
+        (logo ??= new MainMenuLogoRenderer(api)).Render(layout.Logo, MainMenuLogoRenderer.HomeZ);
     }
 
     private static void HomePostfix(GuiScreenMainRight __instance, bool __2)

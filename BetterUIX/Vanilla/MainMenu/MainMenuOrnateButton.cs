@@ -373,7 +373,8 @@ internal sealed class MainMenuOrnateButton : GuiElementTextButton, IUixFocusRing
 
 /// <summary>
 /// The BetterUIX title image (<see cref="MainMenuLogo"/>, <c>title.png</c>) on the main menu's home screen and the home layer (drawn by <see cref="MainMenuHomePatch"/> full-window at <see cref="HomeZ"/>,
-/// before everything else of the screen, so the buttons, credits, greeting box and bar lie over it; it is a plain draw, not an
+/// after the credits column and before everything else of the screen, so it lies over the credits (user decision 2026-12-18) and the
+/// buttons, greeting box and bar lie over it; it is a plain draw, not an
 /// element, so it never takes a click; the loading screens show no logo): a texture baked at the displayed size
 /// (<see cref="MainMenuLogo.CreateTexture"/>, uniform scale, centred, premultiplied) and re-baked when that size changes. It is static (user decision 2026-12-05: no bob, sway or other motion; it
 /// moves only when the layout rect does, i.e. on a window / GUI scale change). Vanilla's own title logo, which sways and follows
@@ -392,11 +393,18 @@ internal sealed class MainMenuLogoRenderer : IDisposable
     }
 
     /// <summary>
-    /// Depth of the home screen's logo: in front of vanilla's menu background (z 10) and its hidden title logo (z 20), behind every
-    /// other part of the menu (z 50 and up). The menu draws with depth test LEQUAL (larger z in front), so the full-window logo can
-    /// never hide a later draw, whatever the order.
+    /// Depth of the home screen's logo: in front of vanilla's menu background (z 10), its hidden title logo (z 20) and the credits
+    /// (<see cref="CreditsZ"/>), behind every other part of the menu (z 50 and up). The menu draws with depth test LEQUAL (larger z in
+    /// front), so the full-window logo can never hide a later draw at z 50 and up, whatever the order.
     /// </summary>
     public const float HomeZ = 30f;
+
+    /// <summary>
+    /// Depth of the credits column (both credits renderers): in front of vanilla's background and hidden title logo, BEHIND the logo
+    /// (<see cref="HomeZ"/>; user decision 2026-12-18: the title lies over the credits where they overlap). <see cref="MainMenuHomePatch"/>
+    /// draws the credits before the logo, so with the depth test off (home layer) painter's order gives the same result.
+    /// </summary>
+    public const float CreditsZ = 25f;
 
     /// <summary>Draws the logo into <paramref name="rect"/> (screen pixels, whole-pixel position) at depth <paramref name="z"/>;
     /// nothing for an empty rect.</summary>

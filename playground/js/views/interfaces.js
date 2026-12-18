@@ -2465,18 +2465,21 @@ function mainMenuMock(theme) {
     const creditsRect = forced
       ? { x: size.w - (I.MAIN_MENU_SCREEN.creditsMargin + I.MAIN_MENU_SCREEN.creditsNarrowWidth) * s, y: 0, w: I.MAIN_MENU_SCREEN.creditsNarrowWidth * s, h: lay.credits.h }
       : lay.credits;
-    right = greeting + mainMenuCredits(creditsRect, s, forced || lay.creditsMode === 'narrow');
+    // C# MainMenuHomePatch.DrawLayer: the credits first, then the logo over them (the title lies over the credits where they
+    // overlap, user decision 2026-12-18); the logo takes no pointer events, so the credits stay hoverable under it.
+    logo = mainMenuCredits(creditsRect, s, forced || lay.creditsMode === 'narrow') + logo;
+    right = greeting;
   } else {
     // The home layer behind the other screens (C# MainMenuHomeLayerFeature, key ShowHomeLayerBehindScreens, user decision
-    // 2026-12-08, reverses FEAT-0057's "other screens: no logo, no credits"): vanilla's background, the same logo and credits roll,
-    // then the mainmenu.home.scrim overlay over the whole window, then the screen's own window on top (draw only in game). No greeting
-    // box, no quote.
+    // 2026-12-08, reverses FEAT-0057's "other screens: no logo, no credits"): vanilla's background, the same credits roll and logo
+    // over it (as on home), then the mainmenu.home.scrim overlay over the whole window, then the screen's own window on top (draw
+    // only in game). No greeting box, no quote.
     const layerLogo = lay.logo.w > 0
       ? `<img class="uix-mainmenu__logo" data-mm-logo data-scale="${s}" src="${MM_LOGO_SRC}" alt="" title="title.png behind the screen (home layer, dimmed)" style="${px(lay.logo)}">`
       : '';
     const scrim = `<div class="uix-mainmenu__homescrim" data-uix-style="mainmenu.home.scrim" title="mainmenu.home.scrim: dims the home layer behind this screen" `
       + `style="left:0;top:0;width:${size.w}px;height:${size.h}px;background:${screenColors.homeScrim}"></div>`;
-    logo = layerLogo + mainMenuCredits(lay.credits, s, lay.creditsMode === 'narrow') + scrim;
+    logo = mainMenuCredits(lay.credits, s, lay.creditsMode === 'narrow') + layerLogo + scrim;
     right = mainMenuRightScreen(size, colors);
   }
   const sizeTabs = `<div class="uix-tabs uix-tabs--pill uix-mainmenu-sizes"><div class="uix-tabs__list" role="tablist">`

@@ -210,7 +210,7 @@ internal struct MainMenuCreditsClock
 /// </summary>
 internal sealed class MainMenuCreditsRenderer : IDisposable
 {
-    private const float Z = 50f;
+    private const float Z = MainMenuLogoRenderer.CreditsZ;
     private static bool disabled;
 
     private readonly ICoreClientAPI api;
@@ -381,7 +381,7 @@ internal sealed class MainMenuCreditsRenderer : IDisposable
 /// </summary>
 internal sealed class MainMenuMovieCreditsRenderer : IDisposable
 {
-    private const float Z = 50f;
+    private const float Z = MainMenuLogoRenderer.CreditsZ;
     private const int PartCount = 6;
     private static bool disabled;
 

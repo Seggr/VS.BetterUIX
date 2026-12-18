@@ -725,7 +725,7 @@ Menu screens (home, Worlds, world edit, settings, mods, mod downloads, loading, 
 - Tested with maximize, restore, drag-resize and a live GUI-scale change.
 
 **Home screen title (user request 2026-12-09).** The home screen's logo slot (`UixMainMenuScreen.Logo`, drawn by
-`MainMenuLogoRenderer` at `HomeZ` 30 behind everything) shows the user's "Vintage Story" wordmark
+`MainMenuLogoRenderer` at `HomeZ` 30 behind everything but the credits column, which it lies over: user decision 2026-12-18) shows the user's "Vintage Story" wordmark
 `BetterUIX/assets/betteruix/textures/gui/mainmenu/title.png` (`MainMenuLogo.RelativePath`; playground copy
 `playground/assets/mainmenu-title.png`) instead of the tree logo `logo.png`. Same transparent 2322 x 1187 canvas, so the
 title sits where the tree logo's title did and the layout is unchanged: the whole canvas, contain-fitted to the whole window
@@ -994,10 +994,11 @@ in new code. Add new bands here. Shared band constants live in `UixZ` (`Core/Uix
 | Band | z | Draw order | Who (symbol) |
 |---|---|---|---|
 | Backgrounds | owner | -0.1 | `UixCard`, `UixAlert`, `UixHudPanel`; text-field chrome -0.01 |
-| Main-menu buttons | 30 | | `MainMenuOrnateButton.HomeZ` |
-| Modal scrim | 40 | | `UixZ.ModalScrim`: `UixModal` backdrop, `MainMenuSettingsConfirm` scrim, `mainmenu.home.scrim` (`MainMenuHomeLayerFeature`; the home layer behind menu screens draws with the depth test off, painter's order: logo `HomeZ` 30, credits 50, scrim) |
+| Main-menu credits | 25 | | `MainMenuLogoRenderer.CreditsZ`: both credits renderers (`MainMenuCredits`), drawn before the title logo so it lies over them (user decision 2026-12-18) |
+| Main-menu title logo | 30 | | `MainMenuLogoRenderer.HomeZ` (in `MainMenuOrnateButton.cs`) |
+| Modal scrim | 40 | | `UixZ.ModalScrim`: `UixModal` backdrop, `MainMenuSettingsConfirm` scrim, `mainmenu.home.scrim` (`MainMenuHomeLayerFeature`; the home layer behind menu screens draws with the depth test off, painter's order: credits `CreditsZ` 25, logo `HomeZ` 30, scrim) |
 | Dialog content | composer `zDepth` (50 default) | 0 | `UixElement.ZDepth` (default `UixZ.Base`) |
-| HUD / menu base | 50 | | `UixZ.Base`: machine gauge parts, Mods screen / mod manager draws, the default z of `SdfShapeRenderer.Draw`, `UixTextTexture.Render`, `UixIconTexture.RenderCentered`; named locals: hotbar panel `UixHotbarHud.PanelZ`, nutrition bar `NutritionBarPatch` `Z`, main-menu credits (`MainMenuCredits`) |
+| HUD / menu base | 50 | | `UixZ.Base`: machine gauge parts, Mods screen / mod manager draws, the default z of `SdfShapeRenderer.Draw`, `UixTextTexture.Render`, `UixIconTexture.RenderCentered`; named locals: hotbar panel `UixHotbarHud.PanelZ`, nutrition bar `NutritionBarPatch` `Z` |
 | Scroll view | owner | 5 | `UixScrollView`; popups and tooltips (10, 11) render outside its clip |
 | HUD overlays | 59-99 | | discovery 59 (`UixZ.Discovery`), hotbar popup 60 (`UixHotbarHud.PopupZ`), toasts 60 (`UixToasts`), map sidebar 80 / 90 (`WorldMapSidebarPatch.PanelZ` / `ExtrasZ`), cinematic fade 90 (`UixZ.CinematicFade`) and letterbox 92 (`UixZ.CinematicLetterbox`), title cards 95 (`UixZ.TitleCard`); all three from the one cinematic overlay HUD dialog (`UixCinematicOverlayHud`) at draw order 0.11, after the default-order HUDs and dialogs, depth writes off, drawn fade, then bars, then cards; on the death screen the fade is drawn instead from the death dialog's own render, before its composers, at 40 (`UixZ.CinematicFadeUnderDialog` = `ModalScrim`), error toast 99 (`UixZ.ErrorToast`) |
 | Vanilla scrollbars (tier B) | 200 + `zOffset` | | kept vanilla (DES-0012) |
