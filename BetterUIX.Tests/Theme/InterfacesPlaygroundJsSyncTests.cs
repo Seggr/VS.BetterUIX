@@ -1737,7 +1737,63 @@ public class InterfacesPlaygroundJsSyncTests
     [Fact]
     public void Handbook_MatchesUixHandbookLayout()
     {
-        AssertConstBlock("HANDBOOK", typeof(UixHandbookLayout), 19);
+        AssertConstBlock("HANDBOOK", typeof(UixHandbookLayout), 20);
+    }
+
+    [Fact]
+    public void FlatListGroup_MatchesUixFlatListGroupLayout()
+    {
+        AssertConstBlock("FLAT_LIST_GROUP", typeof(UixFlatListGroupLayout), 4);
+    }
+
+    /// <summary>FLAT_LIST_GROUP_CLASS (a string scalar) = <see cref="UixFlatListGroupStyles.GroupClass"/>.</summary>
+    [Fact]
+    public void FlatListGroupClass_MatchesUixFlatListGroupStylesGroupClass()
+    {
+        Match m = Regex.Match(ReadInterfacesJs(), @"(?m)^export\s+const\s+FLAT_LIST_GROUP_CLASS\s*=\s*'(?<v>[^']*)'\s*;");
+        Assert.True(m.Success, $"{InterfacesJsRelativePath}: could not find \"export const FLAT_LIST_GROUP_CLASS = '...';\".");
+        Assert.Equal(UixFlatListGroupStyles.GroupClass, m.Groups["v"].Value);
+        Assert.Equal("flatlist.group", m.Groups["v"].Value);
+    }
+
+    /// <summary>The playground's group header demo row carries the class, so a Style export targets <c>flatlist.group</c>.</summary>
+    [Fact]
+    public void FlatListGroup_PlaygroundDemoCarriesTheClass()
+    {
+        string view = ReadRepoFile("playground", "js", "views", "interfaces.js");
+        Assert.Contains("data-uix-style=\"${I.FLAT_LIST_GROUP_CLASS}\"", view);
+    }
+
+    /// <summary>
+    /// handbookSearchSplit ports <see cref="UixHandbookLayout.SplitSearch"/>: the JS statements asserted here are evaluated in C# and
+    /// compared against the C# split (square button at the slot's end, the options gap shrinking without room, field never negative).
+    /// </summary>
+    [Fact]
+    public void HandbookSearchSplit_JsPort_MatchesSplitSearch()
+    {
+        Assert.Matches(@"(?m)^export\s+function\s+handbookSearchSplit\s*\(\s*search\s*\)", ReadInterfacesJs());
+        AssertJsContains("handbookSearchSplit", JsFunctionBody("handbookSearchSplit"),
+            "const w = tdSize(search.w);",
+            "const size = Math.min(tdSize(search.h), w);",
+            "const gap = Math.min(HANDBOOK.searchOptionsGap, w - size);",
+            "return { field: { ...search, w: Math.max(0, w - size - gap) }, options: rect(search.x + w - size, search.y, size, size) };");
+
+        static float TdSize(float v) => float.IsFinite(v) && v > 0f ? v : 0f;
+        var slots = new[]
+        {
+            new UixRect(192f, 40f, 230f, 36f), new UixRect(0f, 0f, 30f, 36f), new UixRect(5f, 6f, 0f, 36f), new UixRect(0f, 0f, 40f, 36f),
+            new UixRect(0f, 0f, 44f, 36f), new UixRect(0f, 0f, 45f, 36f), new UixRect(1f, 2f, -10f, 36f), new UixRect(1f, 2f, 230f, float.NaN),
+            new UixRect(1f, 2f, float.PositiveInfinity, 36f),
+        };
+        foreach (UixRect slot in slots)
+        {
+            float w = TdSize(slot.Width);
+            float size = Math.Min(TdSize(slot.Height), w);
+            float gap = Math.Min(UixHandbookLayout.SearchOptionsGap, w - size);
+            (UixRect field, UixRect options) = UixHandbookLayout.SplitSearch(slot);
+            Assert.Equal(slot with { Width = Math.Max(0f, w - size - gap) }, field);
+            Assert.Equal(new UixRect(slot.X + w - size, slot.Y, size, size), options);
+        }
     }
 
     [Fact]
@@ -1907,6 +1963,7 @@ public class InterfacesPlaygroundJsSyncTests
             "CINEMATIC_TIMING", "LETTERBOX_LAYOUT", "CINEMATIC_STYLE",
             "CINEMATIC_CLASSES", // array, synced by CinematicClasses_MatchUixCinematicStylesClassesInOrder
             "BLOCK_INFO_HUD", "HUD_PLACEMENT", "HUD_TOOL_MODE_CLASS", "SETTINGS_WINDOW", "NAV_OVERFLOW", "SETTINGS_STYLES", "HOTKEY_INPUT", "TEXT_DIALOG", "HANDBOOK", "FLAT_LIST", "FLAT_LIST_STYLE",
+            "FLAT_LIST_GROUP", "FLAT_LIST_GROUP_CLASS", // FLAT_LIST_GROUP_CLASS: string scalar, synced by FlatListGroupClass_MatchesUixFlatListGroupStylesGroupClass
             "CHARACTER_CREATION", "VTML_COLORS", "NPC_DIALOGUE", "SYSTEM_DIALOGS", "TRADER", "CHAT",
             "CREATIVE_INVENTORY", "CREATIVE_TOOLS", "JSON_DIALOG", "SPAWNER", "VANILLA_CONTROLS",
             "CHARACTER_ENVIRONMENT", "COMBAT_OVERHAUL_TAB", "COMBAT_OVERHAUL_ARMOR_TAB", "COMBAT_OVERHAUL_ARMOR",
