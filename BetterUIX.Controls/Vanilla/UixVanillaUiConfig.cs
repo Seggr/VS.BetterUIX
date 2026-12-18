@@ -565,6 +565,16 @@ public sealed record UixVanillaUiConfig
     public bool CoalesceCraftingGridMatching { get; init; } = true;
 
     /// <summary>
+    /// Vanilla fix (VS 1.22.7; needs the main-menu gate): the home screen (<c>GuiScreenMainRight.ensureLOHCompacted</c>) forces a full
+    /// compacting GC when the heap is over 300 MB (with the game's RAM optimisation on) each time its frame-time accumulator passes 1 s,
+    /// up to 7 times, starting 5 s after the screen loads. The frame time is uncapped, so the first menu frame after leaving a world
+    /// carries the whole exit freeze and collects at once, and every collection's long frame triggers the next on the following frame:
+    /// the menu stutters for seconds. True: each frame adds at most <see cref="UixMainMenuGcCatchUp.MaxFrameSeconds"/> to that
+    /// accumulator (<see cref="UixMainMenuGcCatchUp"/>); vanilla's memory threshold, attempt limit and 1 s period stay. False: vanilla.
+    /// </summary>
+    public bool CapMainMenuGcCatchUp { get; init; } = true;
+
+    /// <summary>
     /// Cinematic mode, contextual HUD fade (<see cref="UixCinematicHudFade"/>): vanilla's status HUDs (the vitals bars of
     /// <c>HudStatbar</c>; the hotbar of <c>HudHotbar</c>) fade out after <see cref="CinematicHudIdleSeconds"/> without a relevant change
     /// and fade back in on damage / healing / hunger / oxygen changes, a hotbar slot switch or contents change, an open dialog, a free
@@ -866,6 +876,7 @@ public sealed record UixVanillaUiConfig
             && ReplaceCombatOverhaulArmorTab == other.ReplaceCombatOverhaulArmorTab
             && FixOverhaulLibUnpatchAll == other.FixOverhaulLibUnpatchAll
             && CoalesceCraftingGridMatching == other.CoalesceCraftingGridMatching
+            && CapMainMenuGcCatchUp == other.CapMainMenuGcCatchUp
             && CinematicHudFade == other.CinematicHudFade
             && CinematicHudIdleSeconds.Equals(other.CinematicHudIdleSeconds)
             && CinematicHudHealthCritical.Equals(other.CinematicHudHealthCritical)
@@ -972,6 +983,7 @@ public sealed record UixVanillaUiConfig
         hash.Add(ReplaceCombatOverhaulArmorTab);
         hash.Add(FixOverhaulLibUnpatchAll);
         hash.Add(CoalesceCraftingGridMatching);
+        hash.Add(CapMainMenuGcCatchUp);
         hash.Add(CinematicHudFade);
         hash.Add(CinematicHudIdleSeconds);
         hash.Add(CinematicHudHealthCritical);
@@ -1244,6 +1256,7 @@ public static class UixVanillaUiConfigJson
     public const string ReplaceCombatOverhaulArmorTabKey = nameof(UixVanillaUiConfig.ReplaceCombatOverhaulArmorTab);
     public const string FixOverhaulLibUnpatchAllKey = nameof(UixVanillaUiConfig.FixOverhaulLibUnpatchAll);
     public const string CoalesceCraftingGridMatchingKey = nameof(UixVanillaUiConfig.CoalesceCraftingGridMatching);
+    public const string CapMainMenuGcCatchUpKey = nameof(UixVanillaUiConfig.CapMainMenuGcCatchUp);
     public const string CinematicHudFadeKey = nameof(UixVanillaUiConfig.CinematicHudFade);
     public const string CinematicHudIdleSecondsKey = nameof(UixVanillaUiConfig.CinematicHudIdleSeconds);
     public const string CinematicHudHealthCriticalKey = nameof(UixVanillaUiConfig.CinematicHudHealthCritical);
@@ -1370,15 +1383,15 @@ public static class UixVanillaUiConfigJson
     };
 
     /// <summary>
-    /// The vanilla fix switches (backports of fixes from later game versions, each acting on its own vanilla code path; not UI looks), in
-    /// file order after <see cref="CinematicKeys"/> and before <see cref="HotbarIncompatibleModsKey"/>. Read and written like the other
-    /// switches; a missing one sets <see cref="UixVanillaUiConfigResult.MissingVanillaFixKeys"/> only. A file without
+    /// The vanilla fix switches (backports of fixes from later game versions and fixes of vanilla bugs, each acting on its own vanilla
+    /// code path; not UI looks), in file order after <see cref="CinematicKeys"/> and before <see cref="HotbarIncompatibleModsKey"/>.
+    /// Read and written like the other switches; a missing one sets <see cref="UixVanillaUiConfigResult.MissingVanillaFixKeys"/> only. A file without
     /// <see cref="CoalesceCraftingGridMatchingKey"/> (written before it existed) also gets that feature's default
     /// <see cref="IncompatibleModsKey"/> entry when its <c>IncompatibleMods</c> object has none, so the rewrite adds it.
     /// </summary>
     public static IReadOnlyList<string> VanillaFixKeys { get; } = new[]
     {
-        CoalesceCraftingGridMatchingKey,
+        CoalesceCraftingGridMatchingKey, CapMainMenuGcCatchUpKey,
     };
 
     /// <summary>
@@ -1967,6 +1980,7 @@ public static class UixVanillaUiConfigJson
                 CinematicHudHealthCritical = ReadCinematicNumber(CinematicHudHealthCriticalKey, defaults.CinematicHudHealthCritical, 0f, 1f),
                 CinematicHudSatietyCritical = ReadCinematicNumber(CinematicHudSatietyCriticalKey, defaults.CinematicHudSatietyCritical, 0f, 1f),
                 CoalesceCraftingGridMatching = ReadVanillaFix(CoalesceCraftingGridMatchingKey, defaults.CoalesceCraftingGridMatching),
+                CapMainMenuGcCatchUp = ReadVanillaFix(CapMainMenuGcCatchUpKey, defaults.CapMainMenuGcCatchUp),
                 HotbarIncompatibleMods = ReadModList(HotbarIncompatibleModsKey, defaults.HotbarIncompatibleMods),
                 AnimatedMainMenuBackground = ReadBackground(AnimatedMainMenuBackgroundKey, defaults.AnimatedMainMenuBackground),
                 MainMenuBackgroundMotion = ReadBackground(MainMenuBackgroundMotionKey, defaults.MainMenuBackgroundMotion),
@@ -2189,6 +2203,7 @@ public static class UixVanillaUiConfigJson
             [CinematicHudSatietyCriticalKey] = SanitizeNumber(config.CinematicHudSatietyCritical,
                 UixCinematicHudSettings.DefaultSatietyCriticalFraction, 0f, 1f),
             [CoalesceCraftingGridMatchingKey] = config.CoalesceCraftingGridMatching,
+            [CapMainMenuGcCatchUpKey] = config.CapMainMenuGcCatchUp,
             [HotbarIncompatibleModsKey] = mods,
             [AnimatedMainMenuBackgroundKey] = config.AnimatedMainMenuBackground,
             [MainMenuBackgroundMotionKey] = config.MainMenuBackgroundMotion,

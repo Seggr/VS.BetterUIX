@@ -103,7 +103,8 @@ internal static class VanillaUiConfig
                 + "fade transitions={7}, letterbox={8}, idle={2} s, critical health={3}, satiety={4}",
                 c.CinematicHudFade, c.CinematicChatFade, c.CinematicHudIdleSeconds, c.CinematicHudHealthCritical, c.CinematicHudSatietyCritical,
                 c.CinematicTitleCards, c.CinematicWelcomeText, c.CinematicFadeTransitions, c.CinematicLetterbox);
-            logger.Notification("[BetterUIX] Vanilla fixes: crafting grid batching={0}", c.CoalesceCraftingGridMatching);
+            logger.Notification("[BetterUIX] Vanilla fixes: crafting grid batching={0}, main menu GC catch-up cap={1}",
+                c.CoalesceCraftingGridMatching, c.CapMainMenuGcCatchUp);
             return c;
         }
         catch (Exception ex)

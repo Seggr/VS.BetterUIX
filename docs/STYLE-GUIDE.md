@@ -1242,7 +1242,7 @@ checks stay as guards.
   (`ReplaceIngameError`, `ReplaceIngameDiscovery`, `MoveBlockInfoHud`, `MoveToolModeIcon`, `MoveHeldItemName`),
   `ModApiKeys`, `ModWorkaroundKeys`, `CinematicKeys` (`CinematicHudFade`, `CinematicChatFade`, `CinematicTitleCards`,
   `CinematicWelcomeText`, `CinematicFadeTransitions`, `CinematicLetterbox`, `CinematicHudIdleSeconds`, `CinematicHudHealthCritical`, `CinematicHudSatietyCritical`), `VanillaFixKeys`
-  (`CoalesceCraftingGridMatching`), `HotbarIncompatibleMods`, then `MainMenuBackgroundKeys` (`AnimatedMainMenuBackground`,
+  (`CoalesceCraftingGridMatching`, `CapMainMenuGcCatchUp`), `HotbarIncompatibleMods`, then `MainMenuBackgroundKeys` (`AnimatedMainMenuBackground`,
   `MainMenuBackgroundMotion`, `MainMenuBackgroundParticles`), the string `MainMenuBackgroundFile`, then `FontKeys`
   (`UiFontWeight`: `"Thin"` / `"Light"` / `"Regular"` / `"Medium"` / `"Bold"` / `"ExtraBold"` / `"Black"`, `UiFontItalic`), then
   `CompatKeys` (`CompatModes`, `CompatIgnoreOwners`, `IncompatibleMods`) (`UixVanillaUiConfigJson`).
@@ -1324,7 +1324,14 @@ checks stay as guards.
   singleplayer server). Not applied when the game has `InventoryBase.BeginMultiUpdate` (VS 1.23+, reported as no-op); yields to
   `itemsyncfixes` (default `IncompatibleMods` entry; a file from before the key gets that entry added) and to foreign prefixes /
   transpilers on the two patched methods; other mods' hooks on the deferred callees are logged once per owner
-  (`UixBypassedHooks.CoalescedMessage`); off = vanilla's per-change matching).
+  (`UixBypassedHooks.CoalescedMessage`); off = vanilla's per-change matching), `CapMainMenuGcCatchUp` (switch, default true; needs
+  the main-menu gate, applied through `MainMenuHost`'s feature table: vanilla's home screen `GuiScreenMainRight.ensureLOHCompacted`
+  adds the uncapped frame time to a timer that starts at -5 s and forces a full compacting GC each time it passes 1 s, heap over
+  300 MB and RAM optimisation on, at most 7 times; the first menu frame after leaving a world carries the whole exit freeze and every
+  collection's long frame triggers the next, so they chain on consecutive frames. A transpiler on `GuiScreenMainRight.Render`
+  (`MainMenuGcCatchUpFeature`, pure `UixMainMenuGcCatchUp`) caps the `dt` that one call gets at
+  `UixMainMenuGcCatchUp.MaxFrameSeconds` = 0.25 s; the threshold, the attempt limit and the 1 s period stay vanilla's; the first
+  capped frame logs one Notification; off = vanilla's timing).
 - **Cinematic mode** (`CinematicKeys`, written after `ModWorkaroundKeys`; a missing one sets `MissingCinematicKeys` and the host
   rewrites the file): `CinematicHudFade` (switch, default true: the contextual HUD fade, `CinematicHudFadePatch`, pure side
   `UixCinematicHudFade`; vitals (`HudStatbar`) and hotbar (`HudHotbar`) fade per group after the idle delay and come back on a vitals

@@ -486,17 +486,25 @@ internal static class MainMenuLeftPatch
         => (ActionConsumable)Delegate.CreateDelegate(typeof(ActionConsumable), left, method);
 
     /// <summary>
-    /// Vanilla draws its title logo right of the sidebar on every frame; while the menu column shows (<paramref name="__2"/>,
-    /// mainMenuVisible) it gets a blank texture for this call instead (our logo is on the home screen). Screens without the menu keep it,
-    /// except the restyled loading screens (<see cref="LoadingScreens.LoadingScreensFeature.HidesVanillaLogo"/>: they show no logo).
+    /// Vanilla draws its title logo right of the sidebar on every frame; while the current screen shows the menu column
+    /// (<c>GuiScreen.ShowMainMenu</c>) it gets a blank texture for this call instead (our logo is on the home screen). Screens without
+    /// the menu keep it, except the restyled loading screens (<see cref="LoadingScreens.LoadingScreensFeature.HidesVanillaLogo"/>: they
+    /// show no logo). Decided from the CURRENT screen, not vanilla's one-frame-stale <paramref name="__2"/> (mainMenuVisible, see
+    /// <see cref="UixMainMenuHome.HidesVanillaLogo"/>: after leaving a world the home screen's first frame got false and showed vanilla's
+    /// logo); <paramref name="__2"/> only when the current screen cannot be read.
     /// </summary>
     private static void RenderPrefix(GuiCompositeMainMenuLeft __instance, bool __2, out LoadedTexture? __state)
     {
         __state = null;
         // Every frame, before the screen and the sidebar composer draw: re-lay out after a resize / GUI-scale / theme change.
         EnsureCurrentLayout(__instance);
-        if (logoTextureRef is null
-            || (!__2 && !LoadingScreens.LoadingScreensFeature.HidesVanillaLogo(screenManagerRef?.Invoke(__instance))))
+        if (logoTextureRef is null)
+        {
+            return;
+        }
+        ScreenManager? manager = screenManagerRef?.Invoke(__instance);
+        if (!UixMainMenuHome.HidesVanillaLogo(MainMenuHomeReturn.CurrentScreen(manager)?.ShowMainMenu, __2,
+                LoadingScreens.LoadingScreensFeature.HidesVanillaLogo(manager)))
         {
             return;
         }

@@ -100,6 +100,23 @@ public static class UixMainMenuHome
     /// </summary>
     public static bool ShowsLayerBehind(bool sidebarLive, bool screenShowsMenu, bool isHomeScreen)
         => sidebarLive && screenShowsMenu && !isHomeScreen;
+
+    /// <summary>
+    /// True when vanilla's green title logo is blanked for one <c>GuiCompositeMainMenuLeft.Render</c> call: the current screen shows
+    /// the menu (<paramref name="screenShowsMenu"/>, its <c>GuiScreen.ShowMainMenu</c>; null when the current screen cannot be read,
+    /// then vanilla's <paramref name="vanillaMenuVisible"/> argument decides), or it is a restyled loading screen
+    /// (<paramref name="restyledLoadingScreen"/>: those show no logo at all).
+    /// <para>
+    /// Not vanilla's <c>mainMenuVisible</c> argument when the screen is known: <c>ScreenManager.Render</c> passes its
+    /// <c>withMainMenu</c> field, which the screen's own render sets only AFTER the background drew (<c>RenderMainMenuParts</c>), so it is
+    /// one frame stale. On the first frame after a screen change it still describes the previous screen; after leaving a world that is
+    /// the loading screen (false), and the home screen's first frame (which a long GC can keep on screen for seconds) showed vanilla's
+    /// logo under ours. Every vanilla 1.22.7 screen passes its own <c>ShowMainMenu</c> to <c>RenderMainMenuParts</c> or does not call it
+    /// at all with <c>ShowMainMenu</c> false, so both agree from the second frame on.
+    /// </para>
+    /// </summary>
+    public static bool HidesVanillaLogo(bool? screenShowsMenu, bool vanillaMenuVisible, bool restyledLoadingScreen)
+        => (screenShowsMenu ?? vanillaMenuVisible) || restyledLoadingScreen;
 }
 
 /// <summary>

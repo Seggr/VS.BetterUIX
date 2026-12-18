@@ -96,6 +96,9 @@ internal static class MainMenuHost
         // The animated menu background (GIF / WebP) in place of vanilla's still image; vanilla's motion / particles per key.
         new(MainMenuBackgroundFeature.Name, UixVanillaUiConfigJson.AnimatedMainMenuBackgroundKey, c => c.AnimatedMainMenuBackground,
             MainMenuBackgroundFeature.Apply, MainMenuBackgroundFeature.Reset),
+        // Vanilla fix: one long frame (leaving a world, a forced GC) no longer chains the home screen's forced GCs on consecutive frames.
+        new(MainMenuGcCatchUpFeature.Name, UixVanillaUiConfigJson.CapMainMenuGcCatchUpKey, c => c.CapMainMenuGcCatchUp,
+            MainMenuGcCatchUpFeature.Apply, MainMenuGcCatchUpFeature.Reset),
     };
 
     private static Harmony? harmony;
