@@ -121,6 +121,7 @@ default order find them.
 | `betteruix:toast-dismiss` | `modid` + one of `id`, `group`, `all` (bool) | `handled`, `apiVersion`, `dismissed` (bool), `error` |
 | `betteruix:modal` | `modid`, `title`, `body`, `titleLangKey`, `bodyLangKey`, `args`, `icon`, `actions` (`TreeArrayAttribute` of trees: `text`, `variant` = primary/secondary/outline/ghost/danger, `icon`, `event`, `closes` bool default true), `closeEvent` | `handled`, `apiVersion`, `id` (modal id), `error` |
 | `betteruix:theme` | (empty tree) | `handled`, `apiVersion`, `name`, `colors` (tree of `#rrggbbaa`: background, surface, surfaceRaised, primary, onPrimary, text, textMuted, border, success, warning, danger) |
+| `betteruix:title-bar-reserve` | `width`, `height` (both optional, unscaled GUI units: your dialog's title bar) | `handled`, `apiVersion`, `reserve` (float, unscaled), `error` |
 
 Events BetterUIX pushes:
 
@@ -134,6 +135,27 @@ Events BetterUIX pushes:
 `error` codes: `not-ready`, `invalid-modid`, `invalid-request`, `disabled`, `rate-limited`. A modal without actions gets
 an "OK" button. Event names you hand to BetterUIX (`clickEvent`, `event`, `closeEvent`) must not start with
 `betteruix:`, contain no whitespace and be at most 128 characters; invalid ones are ignored.
+
+### Title bar reserve
+
+BetterUIX replaces the menu icon of every vanilla dialog title bar (`AddDialogTitleBar`) with an inline "Movable" label and
+switch left of the close icon (`ReplaceTitleBarMovableMenu`), so it takes more of the bar than vanilla's two icons (52
+units). A mod that draws its own text into that bar (e.g. a right-aligned status line) asks how much to keep free:
+
+```csharp
+var tree = new TreeAttribute();
+tree.SetFloat("width", dialogWidth);              // optional: decides whether the label fits next to the title
+api.Event.PushEvent("betteruix:title-bar-reserve", tree);
+float reserve = tree.GetBool("handled") ? (float)tree.GetDecimal("reserve") : 0f;
+float right = dialogWidth - Math.Max(52f, reserve) - myGap;   // your text ends here
+```
+
+- `reserve` runs from the bar's right edge to the left edge of the label (of the switch when the label is hidden because
+  the bar is too narrow for `width`), close icon included, no gap: keep your own. Without `width` the label is assumed to show.
+- `0` when the switch is off or its patch is not active (vanilla's icons stay). Never reserve less than vanilla's icons.
+- The label is the localized "Movable" in the theme's small body font: ask again whenever you compose (it changes with
+  language and theme; the value is in unscaled units, so the GUI scale barely moves it).
+- Main thread only (`error` = `not-ready` and no `reserve` elsewhere).
 
 ## Rules and limits
 
@@ -151,7 +173,8 @@ an "OK" button. Event names you hand to BetterUIX (`clickEvent`, `event`, `close
   Extra calls are dropped (`0` / `null` / `rate-limited`) and logged once per window.
 - **Player switch**: `AllowModToasts` in `ModConfig/betteruix-vanilla.json` (default `true`). When `false`, API toasts are
   suppressed (`disabled`); BetterUIX's own toasts and the modal API are unaffected.
-- **Threads**: every facade call and bus event is safe from any thread. Work runs on the main thread (queued with
+- **Threads**: every facade call and bus event is safe from any thread (`betteruix:title-bar-reserve` answers only on the main
+  thread). Work runs on the main thread (queued with
   `EnqueueMainThreadTask` when needed); toast ids are reserved up front, so the returned id is valid immediately. Your
   callbacks (`OnClick`, modal actions, `OnClosed`, `ThemeChanged`) run on the main thread; their exceptions are logged,
   never thrown into the game.

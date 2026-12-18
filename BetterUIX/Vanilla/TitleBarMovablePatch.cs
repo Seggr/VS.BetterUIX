@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using BetterUIX.Api;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Vanilla;
@@ -10,6 +12,7 @@ using HarmonyLib;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
+using Vintagestory.API.Datastructures;
 
 namespace BetterUIX.Vanilla;
 
@@ -31,6 +34,7 @@ namespace BetterUIX.Vanilla;
 /// <c>OnMouseUp</c> POSTFIX clears the press. <c>Dispose</c> POSTFIX frees the per-bar state.</item>
 /// </list>
 /// Every patch body is wrapped in try/catch: a failure is logged once and that bar behaves like vanilla from then on.
+/// Other mods drawing into such a bar ask how much it takes through <see cref="BetterUixEvents.TitleBarReserve"/> (<see cref="RegisterReserveQuery"/>).
 /// </summary>
 internal static class TitleBarMovablePatch
 {
@@ -283,6 +287,59 @@ internal static class TitleBarMovablePatch
         {
             Fail(null, ex);
         }
+    }
+
+    /// <summary>
+    /// Answers <see cref="BetterUixEvents.TitleBarReserve"/> for <paramref name="host"/>'s session: how much of a vanilla title bar the
+    /// inline label + switch take at its right end, so another mod's title bar text (e.g. EvenBetterHandbook's status line) stops
+    /// before it (TODO-0456; a plain cross-mod contract, not a workaround). The game's event bus cannot unregister: the listener answers
+    /// only while <paramref name="host"/> is <see cref="VanillaUiHost.Current"/>.
+    /// </summary>
+    public static void RegisterReserveQuery(VanillaUiHost host)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+        host.Api.Event.RegisterEventBusListener((string eventName, ref EnumHandling handling, IAttribute data) => OnReserveQuery(host, eventName, data),
+            0.5, BetterUixEvents.TitleBarReserve);
+    }
+
+    private static void OnReserveQuery(VanillaUiHost host, string eventName, IAttribute data)
+    {
+        if (!ReferenceEquals(VanillaUiHost.Current, host) || data is not ITreeAttribute tree)
+        {
+            return;
+        }
+        try
+        {
+            if (Environment.CurrentManagedThreadId != RuntimeEnv.MainThreadId)
+            {
+                // Measuring the label needs Cairo on the main thread.
+                UixApiEventCodec.WriteResult(tree, null, BetterUixEvents.ErrorNotReady);
+                return;
+            }
+            UixApiEventCodec.WriteTitleBarReserve(tree, Reserve(host, UixApiEventCodec.ReadTitleBarReserve(tree)));
+        }
+        catch (Exception ex)
+        {
+            host.Logger.Error("[BetterUIX API] Handling event '{0}' failed: {1}", eventName, ex);
+        }
+    }
+
+    /// <summary>
+    /// The reserve (unscaled GUI units) for a vanilla bar of the requested size: 0 unless the switch is configured on, its patch is in
+    /// place and a runtime runs (the same gate as <see cref="Applies"/>); else <see cref="UixTitleBarMovableLayout.RightReserve"/> with the
+    /// label measured exactly as <see cref="TitleBarMovableSwitch.Compose"/> bakes it and the title left edge <see cref="ComposePrefix"/> uses.
+    /// </summary>
+    private static float Reserve(VanillaUiHost host, UixApiTitleBarReserveMessage request)
+    {
+        if (!host.Config.ReplaceTitleBarMovableMenu || !host.AppliedPatches.Contains(Name) || UixRuntime.Current is not { } runtime)
+        {
+            return 0f;
+        }
+        float s = UixPixel.SafeScale(RuntimeEnv.GUIScale);
+        UixTextMeasurement label = UixTextTexture.Measure(Lang.Get("Movable"), TitleBarMovableSwitch.LabelFont(runtime.Theme));
+        float height = request.Height > 0f ? request.Height : (float)GuiStyle.TitleBarHeight;
+        float titleLeft = (float)GuiElement.scaled(GuiStyle.ElementToDialogPadding);
+        return UixTitleBarMovableLayout.RightReserve(request.Width * s, height * s, label.Width, label.Height, titleLeft, s) / s;
     }
 
     private static void Fail(TitleBarMovableSwitch? sw, Exception ex)

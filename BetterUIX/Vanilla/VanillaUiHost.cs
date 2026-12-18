@@ -135,6 +135,8 @@ internal sealed class VanillaUiHost : IDisposable
         {
             host.TryPatchMany(TitleBarMovablePatch.Name, TitleBarMovablePatch.Apply);
         }
+        // Always answered (0 when the switch is off or its patch failed), so a caller can tell "BetterUIX, nothing reserved" from "no BetterUIX".
+        TitleBarMovablePatch.RegisterReserveQuery(host);
         if (host.Feature(UixCompatFeatures.ReplaceQuernDialog, config.ReplaceMachineDialogs))
         {
             host.TryPatch(MachineDialogPatch.QuernName, MachineDialogPatch.ApplyQuern, UixCompatFeatures.ReplaceQuernDialog);

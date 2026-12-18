@@ -43,6 +43,19 @@ public static class BetterUixEvents
     /// </summary>
     public const string Theme = "betteruix:theme";
 
+    /// <summary>
+    /// Title bar reserve query, for a mod that draws into the title bar of its own vanilla-built dialog (<c>AddDialogTitleBar</c>), e.g.
+    /// a right-aligned status line: how much of the bar BetterUIX occupies at its right end. Main thread only (it measures text).
+    /// Keys (all optional, unscaled GUI units): <see cref="KeyWidth"/> (the bar's width; decides whether the "Movable" label fits; absent
+    /// or not positive: assume it shows), <see cref="KeyHeight"/> (the bar's height; absent: vanilla's <c>GuiStyle.TitleBarHeight</c>).
+    /// Written back: <see cref="KeyHandled"/>, <see cref="KeyApiVersion"/>, <see cref="KeyReserve"/> (float, unscaled: from the bar's
+    /// right edge to the left edge of the inline Movable label, or of the switch when the label is hidden; close icon included, no
+    /// extra gap: keep your own gap left of it; 0 when BetterUIX leaves vanilla's close and menu icons as they are, i.e. the inline
+    /// switch is switched off or not active), <see cref="KeyError"/> (<see cref="ErrorNotReady"/> off the main thread or outside a
+    /// session; no <see cref="KeyReserve"/> then). Treat a missing reply or 0 as "vanilla icons" and never reserve less than those.
+    /// </summary>
+    public const string TitleBarReserve = "betteruix:title-bar-reserve";
+
     // ---------- Events BetterUIX pushes ----------
 
     /// <summary>Pushed by BetterUIX after the theme switched. Keys: <see cref="KeyName"/>, <see cref="KeyApiVersion"/>, <see cref="KeyColors"/>.</summary>
@@ -73,6 +86,8 @@ public static class BetterUixEvents
     public const string KeyReason = "reason";
     public const string KeyName = "name";
     public const string KeyColors = "colors";
+    public const string KeyWidth = "width";
+    public const string KeyHeight = "height";
 
     // ---------- Written back ----------
 
@@ -80,6 +95,7 @@ public static class BetterUixEvents
     public const string KeyApiVersion = "apiVersion";
     public const string KeyError = "error";
     public const string KeyDismissed = "dismissed";
+    public const string KeyReserve = "reserve";
 
     // ---------- Error codes (KeyError) ----------
 

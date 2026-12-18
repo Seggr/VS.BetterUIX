@@ -127,6 +127,32 @@ public static class UixTitleBarMovableLayout
     }
 
     /// <summary>
+    /// How much of a vanilla title bar the inline label + switch occupy at its right end (render px): from the bar's right edge to the
+    /// left edge of the label, or of the track when the label is hidden (<see cref="Compute"/> with vanilla's close icon,
+    /// <see cref="UixWorldMapFrameLayout.CloseIconRect"/>); the close icon is included, no gap is added on the left. The answer of the
+    /// <c>betteruix:title-bar-reserve</c> query. <paramref name="barWidth"/> not positive / not finite: the width is unknown and the
+    /// label is assumed to show (the widest layout). Other inputs as in <see cref="Compute"/>. Never negative.
+    /// </summary>
+    public static float RightReserve(float barWidth, float barHeight, float labelWidth, float labelHeight, float titleLeft, float scale)
+    {
+        float s = UixPixel.SafeScale(scale);
+        float width = Finite(barWidth);
+        if (!(width > 0f))
+        {
+            // Unknown bar: wide enough that the label always fits next to the title.
+            width = UnknownBarWidth * s;
+            titleLeft = 0f;
+        }
+        UixTitleBarSwitchLayout layout = Compute(width, barHeight, UixWorldMapFrameLayout.CloseIconRect(width, s), labelWidth, labelHeight,
+            titleLeft, s);
+        float left = layout.ShowLabel ? layout.Label.X : layout.Track.X;
+        return Math.Max(0f, width - left);
+    }
+
+    /// <summary>The unscaled bar width <see cref="RightReserve"/> assumes when the caller passes none.</summary>
+    private const float UnknownBarWidth = 100_000f;
+
+    /// <summary>
     /// The area (relative to the bar, render px) where hovering the title shows the full-title tooltip: the drawn title's
     /// width from <paramref name="titleLeft"/>, the full bar height. Non-finite / negative inputs count as 0.
     /// </summary>

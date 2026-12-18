@@ -30,6 +30,12 @@ public sealed record UixApiModalMessage(
     string? CloseEvent);
 
 /// <summary>
+/// A parsed <see cref="BetterUixEvents.TitleBarReserve"/> request: the bar's width and height in unscaled GUI units, each 0 when absent,
+/// not a number or not positive (the handler then assumes the label shows / vanilla's bar height).
+/// </summary>
+public readonly record struct UixApiTitleBarReserveMessage(float Width, float Height);
+
+/// <summary>
 /// Pure conversion between event bus trees (<see cref="ITreeAttribute"/>) and API requests / replies (see <see cref="BetterUixEvents"/>
 /// for the keys). Lenient: wrong value types fall back to defaults, numbers may be int / long / float / double, strings are cut to the
 /// API limits, invalid event names are dropped. Never throws for bad input (null tree included).
@@ -133,6 +139,26 @@ public static class UixApiEventCodec
             UixApiValidation.TryParseIcon(Str(tree, BetterUixEvents.KeyIcon), out UixIcon modalIcon) ? modalIcon : null,
             actions,
             EventName(tree, BetterUixEvents.KeyCloseEvent));
+    }
+
+    /// <summary>Reads a title bar reserve request (see <see cref="UixApiTitleBarReserveMessage"/>).</summary>
+    public static UixApiTitleBarReserveMessage ReadTitleBarReserve(ITreeAttribute? tree)
+        => tree is null
+            ? default
+            : new UixApiTitleBarReserveMessage(PositiveFloat(tree, BetterUixEvents.KeyWidth), PositiveFloat(tree, BetterUixEvents.KeyHeight));
+
+    /// <summary>
+    /// Writes a title bar reserve reply: handled, api version, <see cref="BetterUixEvents.KeyReserve"/> (unscaled GUI units; NaN,
+    /// infinite or negative values are written as 0), no error.
+    /// </summary>
+    public static void WriteTitleBarReserve(ITreeAttribute? tree, float reserve)
+    {
+        if (tree is null)
+        {
+            return;
+        }
+        WriteResult(tree, null, null);
+        tree.SetFloat(BetterUixEvents.KeyReserve, float.IsFinite(reserve) && reserve > 0f ? reserve : 0f);
     }
 
     /// <summary>
@@ -267,6 +293,36 @@ public static class UixApiEventCodec
         {
             return 0;
         }
+    }
+
+    /// <summary>A positive finite number (int / long / float / double or invariant-culture text), else 0.</summary>
+    private static float PositiveFloat(ITreeAttribute tree, string key)
+    {
+        double value;
+        if (tree[key] is null)
+        {
+            return 0f;
+        }
+        if (tree[key] is StringAttribute text)
+        {
+            if (!double.TryParse(text.value?.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out value))
+            {
+                return 0f;
+            }
+        }
+        else
+        {
+            try
+            {
+                value = tree.GetDecimal(key);
+            }
+            catch (Exception ex) when (ex is FormatException or InvalidCastException or OverflowException)
+            {
+                return 0f;
+            }
+        }
+        float f = (float)value;
+        return float.IsFinite(f) && f > 0f ? f : 0f;
     }
 
     private static bool SafeBool(ITreeAttribute tree, string key)
