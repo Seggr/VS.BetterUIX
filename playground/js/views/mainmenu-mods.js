@@ -96,7 +96,8 @@ function initialState(preset) {
     { id: 'p3', name: 'Creative build', on: new Set(['bettermods', 'betteruix', 'pixelicons', 'configlib', 'game', 'survival', 'creative']), ver: {} },
   ];
   // No card selection: BetterMods has none, and the detail pane that used it was removed (user request 2026-12-05).
-  const s = { preset, screen: { w: 1280, h: 720 }, profiles, active: 'p1', viewed: 'p1', filter: '', sort: 'name', menu: null };
+  // diag: BetterMods' Diagnostics.Enabled (its diagnostics on/off icon toggle on its own card).
+  const s = { preset, screen: { w: 1280, h: 720 }, profiles, active: 'p1', viewed: 'p1', filter: '', sort: 'name', menu: null, diag: true };
   if (preset === 'disabled') s.filter = 'ruins';
   if (preset === 'restart') { profiles[0].ver.carrycapacity = '1.10.0'; s.menu = 'carrycapacity'; }
   if (preset === 'profile') s.viewed = 'p2';
@@ -142,6 +143,8 @@ function banners() {
 function cardButtons(m) {
   const b = [];
   if (m.file || m.blocked) return b;
+  // BetterMods 1.2.15+: the diagnostics on/off toggle, an icon button (ModCardButton.Icon Diagnostics / DiagnosticsOff), leftmost.
+  if (m.self) b.push({ label: 'Diagnostics on/off', priority: 'normal', style: 'button', icon: state.diag ? 'on' : 'off', tooltip: diagTooltip() });
   if (m.self) b.push({ label: 'Add Shortcut', priority: 'normal', style: 'disabled', why: 'Desktop shortcut already exists: Vintage Story (BetterMods)' });
   if (m.configs) b.push({ label: 'Settings', priority: 'normal', style: 'button' });
   if (depProblems(m).length) b.push({ label: 'Fix dependencies', priority: 'normal', style: 'warning' });
@@ -178,7 +181,25 @@ function typeBadges(m) {
   return badge('secondary', m.type, `${m.type} mod`) + badge('outline', m.side, m.side === 'Universal' ? 'Client and server' : `${m.side} side only`);
 }
 
+/** BetterMods' DiagnosticsToggleRules.Tooltip (this launch is recording when the setting was on at launch). */
+const diagTooltip = () => (state.diag
+  ? 'Diagnostics: on - recording this launch. Click to disable: recording stops from the next game launch. Recorded data is kept.'
+  : 'Diagnostics: off - this launch keeps recording until the game is closed, then it stops. Click to enable again.');
+
+/**
+ * An icon card button (UixModCardIconButtons; mods.cardbutton.icon / .off): the framed card button look (also at rest) with the 14 activity glyph, "off" with
+ * the mods.cardbutton.icon.slash slash; its hover text in the BetterUIX tooltip (BetterMods' card tooltip steps aside over it).
+ */
+export function iconCardButton(b, attrs = '') {
+  const off = b.icon === 'off';
+  return `<button type="button" class="uix-mods-iconbtn" data-uix-style="${off ? 'mods.cardbutton.icon.off' : 'mods.cardbutton.icon'}" data-off="${off}" `
+    + `aria-label="${esc(b.label)}" aria-pressed="${!off}" data-tooltip="${esc(b.tooltip ?? b.label)}" ${attrs}>${icon('activity', { size: 14 })}`
+    + (off ? '<span class="uix-mods-iconbtn__slash" data-uix-style="mods.cardbutton.icon.slash" aria-hidden="true"></span>' : '')
+    + '</button>';
+}
+
 function cardButton(b, m) {
+  if (b.icon) return iconCardButton(b, `data-mods-diag="${m.id}" style="width:${MODS_MOCK.buttonHeight}px;height:${MODS_MOCK.buttonHeight}px"`);
   const cls = b.style === 'warning' ? 'mods.cardbutton.warning' : b.style === 'disabled' ? 'mods.cardbutton.disabled' : 'mods.cardbutton';
   return `<button type="button" class="uix-mods-cardbtn" data-uix-style="${cls}" data-style="${b.style}"${b.style === 'disabled' ? ` aria-disabled="true" title="${esc(b.why ?? '')}"` : ''} `
     + `data-mods-action="${esc(b.label)}" data-mod="${m.id}">${esc(b.label)}</button>`;
@@ -509,6 +530,13 @@ export function wireMainMenuMods(root, report) {
     if (t.closest('[data-mods-sort]')) { state.sort = SORT_MODES[(SORT_MODES.indexOf(state.sort) + 1) % SORT_MODES.length]; rerender(); return; }
     if (t.closest('[data-mods-clear]')) { state.filter = ''; rerender(); return; }
     if (t.closest('[data-mods-close]')) { say('close: back to the home screen'); return; }
+    if (t.closest('[data-mods-diag]')) {
+      e.stopPropagation();
+      state.diag = !state.diag;
+      say(`Diagnostics ${state.diag ? 'on' : 'off'} (BetterMods' setting; takes effect at the next game launch)`);
+      rerender();
+      return;
+    }
     const action = t.closest('[data-mods-action]');
     if (action) {
       e.stopPropagation();
@@ -541,7 +569,7 @@ export function wireMainMenuMods(root, report) {
     const tip = host()?.querySelector('[data-mods-tip]');
     if (!tip) return;
     const cardEl = e.target.closest?.('[data-mods-card]');
-    if (!cardEl || e.target.closest('.uix-mods-card__switch, [data-mods-action], [data-mods-version]')) { tip.hidden = true; return; }
+    if (!cardEl || e.target.closest('.uix-mods-card__switch, [data-mods-action], [data-mods-version], [data-mods-diag]')) { tip.hidden = true; return; }
     const win = host().querySelector('[data-mods-window]');
     const wr = win.getBoundingClientRect();
     const k = wr.width / Number(win.dataset.w);
@@ -562,5 +590,5 @@ export const MODS_STYLE_CLASSES = [
   'mods.card', 'mods.card.selected', 'mods.card.off', 'mods.card.error', 'mods.card.icon', 'mods.card.version',
   'mods.cardbutton', 'mods.cardbutton.warning', 'mods.cardbutton.disabled', 'mods.profiletab', 'mods.profiletab.viewed',
   'mods.profiletab.applied', 'mods.detail', 'mods.empty', 'mods.version.remote', 'mods.updatestatus', 'mods.note',
-  'mods.card.dim',
+  'mods.card.dim', 'mods.cardbutton.icon', 'mods.cardbutton.icon.off', 'mods.cardbutton.icon.slash',
 ];

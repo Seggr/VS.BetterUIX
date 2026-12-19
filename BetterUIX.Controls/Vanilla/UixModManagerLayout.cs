@@ -477,6 +477,12 @@ public static class UixModRowLayout
     public const double BadgeGap = 6;
 
     /// <summary>
+    /// Clear space between a row's icon buttons (BetterMods' <c>ModCardButton.Icon</c>, <see cref="IconButton"/>) and between the
+    /// nearest one and the "more" button (BetterMods' <c>ModManagerLayoutRules.RowIconButtonGap</c>).
+    /// </summary>
+    public const double IconButtonGap = 6;
+
+    /// <summary>
     /// The cell's fixed (inner) height for the row: <see cref="RowHeight"/> minus the cell's vertical padding on both sides (the cell
     /// list adds it back around the cell).
     /// </summary>
@@ -544,6 +550,35 @@ public static class UixModRowLayout
 
     /// <summary>A badge's width for a label <paramref name="textWidth"/> wide.</summary>
     public static double BadgeWidth(double textWidth) => Math.Ceiling(Math.Max(0, textWidth) + 2 * BadgePadX);
+
+    /// <summary>
+    /// A row's <paramref name="index"/>-th icon button (0 = nearest the "more" button; a negative index counts as 0): the "more"
+    /// button's square (<c>mods.cardbutton.icon</c>, <see cref="MenuSize"/>), packed to its left <see cref="IconButtonGap"/> apart. Its
+    /// place is fixed whether or not the row shows a "more" button (as BetterMods places it on its compact rows).
+    /// </summary>
+    public static UixRect IconButton(UixModRowParts parts, int index)
+    {
+        ArgumentNullException.ThrowIfNull(parts);
+        int i = Math.Max(0, index);
+        UixRect menu = parts.Menu;
+        return R(menu.X - (i + 1) * (MenuSize + IconButtonGap), menu.Y, MenuSize, MenuSize);
+    }
+
+    /// <summary>
+    /// <paramref name="parts"/> with the text column ending <see cref="ColumnGap"/> left of the leftmost of <paramref name="count"/> icon
+    /// buttons (<see cref="IconButton"/>; never negative); the same parts for none.
+    /// </summary>
+    public static UixModRowParts WithIconButtons(UixModRowParts parts, int count)
+    {
+        ArgumentNullException.ThrowIfNull(parts);
+        if (count <= 0)
+        {
+            return parts;
+        }
+        UixRect leftmost = IconButton(parts, count - 1);
+        UixRect text = parts.Text;
+        return parts with { Text = R(text.X, text.Y, Math.Max(0, leftmost.X - ColumnGap - text.X), text.Height) };
+    }
 
     private static UixRect R(double x, double y, double w, double h) => new((float)x, (float)y, (float)Math.Max(0, w), (float)Math.Max(0, h));
 }

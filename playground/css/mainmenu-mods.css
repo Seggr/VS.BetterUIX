@@ -119,6 +119,24 @@
 }
 .uix-mods-cardbtn:hover { border-color: var(--uix-color-primary); }
 .uix-mods-cardbtn[data-style="warning"] { color: color-mix(in srgb, var(--uix-color-warning) 80%, white); border-color: color-mix(in srgb, var(--uix-color-warning) 55%, transparent); }
+/* Icon card buttons (mods.cardbutton.icon / .off, UixModCardIconButtons): BetterMods' diagnostics toggle, and the mod manager
+   row's "more" button (same class, so the two read as siblings). The framed card button look (mods.cardbutton, also at rest):
+   raised gradient, border, radius sm; primary border on hover; surface-raised lightened 6 % while pressed. The glyph 14 in the
+   text colour, muted when off with the mods.cardbutton.icon.slash slash (danger lightened, 1 px background halo) over it. */
+.uix-mods-iconbtn {
+  position: relative; display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; cursor: pointer;
+  border-radius: var(--uix-radius-sm); border: 1px solid var(--uix-card-raised-border); color: var(--uix-color-text);
+  background: linear-gradient(180deg, var(--uix-card-raised-from), var(--uix-card-raised-to)) border-box;
+}
+.uix-mods-iconbtn:hover { border-color: var(--uix-color-primary); }
+.uix-mods-iconbtn:active { border-color: var(--uix-color-primary); background: color-mix(in srgb, var(--uix-color-surface-raised) 94%, white); }
+.uix-mods-iconbtn[data-off="true"] { color: var(--uix-color-text-muted); }
+.uix-mods-iconbtn[data-off="true"]:hover { color: var(--uix-color-text); }
+.uix-mods-iconbtn__slash {
+  position: absolute; left: 50%; top: 50%; width: calc(14px * 20 / 24 * 1.4142); height: 1.5px; border-radius: 1px; pointer-events: none;
+  transform: translate(-50%, -50%) rotate(45deg); background: color-mix(in srgb, var(--uix-color-danger) 75%, white);
+  box-shadow: 0 0 0 1px var(--uix-color-background);
+}
 .uix-mods-cardbtn[data-style="disabled"] { cursor: default; background: transparent; color: var(--uix-color-text-muted); border-color: color-mix(in srgb, var(--uix-color-border) 50%, transparent); opacity: .7; }
 
 .uix-mods-deps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }

@@ -9,7 +9,8 @@
 
 import * as K from './kit.js';
 import { btn, menuItems } from '../_html.js';
-import { MODS_MOCK, MODS_STYLE, MODS_MANAGER as MM } from '../../mainmenu-mods-consts.js';
+import { MODS_MOCK, MODS_STYLE, MODS_MANAGER as MM, MODS_ROW } from '../../mainmenu-mods-consts.js';
+import { iconCardButton } from '../mainmenu-mods.js';
 
 const { esc, icon, rect, px } = K;
 
@@ -84,6 +85,8 @@ function newState() {
       { id: 'p2', name: 'withVer', on: new Set(['bettermods', 'betterruins', 'betteruix', 'game', 'survival', 'configlib']), ver: { bettermods: '1.2.5', betterruins: '0.6.4' } },
     ],
     active: 'p1', viewed: 'p1', filter: '', sort: 0, chip: 'all', selected: 'bettermods',
+    // BetterMods' Diagnostics.Enabled: the icon toggle on its own row (UixModRowLayout.IconButton, left of the "more" button).
+    diag: true,
   };
 }
 /** One state per variant (kept across theme re-renders). */
@@ -336,16 +339,24 @@ function variantC() {
       return `<button type="button" class="uix-chip" role="radio" aria-checked="${sel}" aria-pressed="${sel}" data-uix-style="${sel ? 'chip.selected' : 'chip'}" data-mm-chip="${k}">${sel ? icon('check') : ''}${label} <span class="mk-mm-n">${n}</span></button>`;
     }).join('') + '</div>';
   const rows = list.map((m) => {
+    // The overflow "more" button: mods.cardbutton.icon (the framed square of the icon buttons beside it, so they read as siblings).
     const menu = (m.actions ?? []).length
-      ? btn('', { variant: 'ghost', size: 'sm', iconName: 'more', attrs: `data-uix="menu" data-placement="bottom-end" data-uix-style="button.ghost" aria-label="${esc(m.name)} actions" data-tooltip="Actions"` })
+      ? `<button type="button" class="uix-mods-iconbtn" data-uix="menu" data-placement="bottom-end" data-uix-style="mods.cardbutton.icon" aria-label="${esc(m.name)} actions" data-tooltip="Actions">${icon('more', { size: 14 })}</button>`
         + `<template>${menuItems([m.name, ...m.actions.map((a) => ({ label: ACTIONS[a].label, icon: ACTIONS[a].icon }))])}</template>`
+      : '';
+    // BetterMods' own row: its diagnostics on/off icon button on the row (never in the menu), MODS_ROW.iconButtonGap left of "more".
+    const diag = m.self
+      ? iconCardButton({ label: 'Diagnostics on/off', icon: s.diag ? 'on' : 'off',
+        tooltip: s.diag ? 'Diagnostics: on - recording this launch. Click to disable: recording stops from the next game launch. Recorded data is kept.'
+          : 'Diagnostics: off - this launch keeps recording until the game is closed, then it stops. Click to enable again.' },
+      `data-mm-diag style="margin-right:${MODS_ROW.iconButtonGap}px"`)
       : '';
     // Same row as A (mk-mm-arow), the action column holding the overflow menu (always visible) instead of hover-revealed icons.
     return card(s, m, 'mk-mm-arow',
       modIcon(m, 40, 22)
       + `<span class="mk-mm-text"><span class="mk-mm-line">${title(m)}${typeBadge(m)}${m.core ? badge('info', 'Core', 'A core mod: switching it off asks first') : ''}${updateBadge(m, `Update ${m.update}`)}</span>`
       + `<span class="mk-mm-sub"><span class="uix-mods-card__by">${esc(m.author)}</span> - ${esc(m.desc)}</span></span>`
-      + `<span class="mk-mm-menu">${menu}</span>`
+      + `<span class="mk-mm-menu">${diag}${menu}</span>`
       + `<span class="mk-mm-ver">${version(s, m)}</span>`
       + modSwitch(s, m));
   }).join('');
@@ -400,6 +411,7 @@ function wire(key, cardEl, report) {
       return;
     }
     if (t.closest('[data-mm-sort]')) { s.sort = (s.sort + 1) % SORTS.length; rerender(); return; }
+    if (t.closest('[data-mm-diag]')) { s.diag = !s.diag; say(`BetterMods diagnostics ${s.diag ? 'on' : 'off'} (next game launch)`); rerender(); return; }
     const chip = t.closest('[data-mm-chip]');
     if (chip) { s.chip = chip.dataset.mmChip; rerender(); return; }
     if (t.closest('[data-mm-apply]')) {

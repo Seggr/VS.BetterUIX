@@ -1114,7 +1114,7 @@ restyles that class. Mod classes `{modid}:{name}` via `BetterUixApi.RegisterStyl
 | `UixWorldsStyles` (`Vanilla/UixWorldsStyles.cs`) | `worlds.list`, `worlds.row`, `worlds.row.selected`, `worlds.row.error`, `worlds.row.icon`, `worlds.tooltip`, `worlds.empty`, `worlds.scrim`, `worlds.tab.count`, `worlds.modal.error` |
 | `UixWorldEditStyles` (`Vanilla/UixWorldEditStyles.cs`) | `worldedit.header`, `worldedit.section`, `worldedit.row`, `worldedit.row.disabled`, `worldedit.row.mod`, `worldedit.facts`, `worldedit.playstyle`, `worldedit.playstyle.selected`, `worldedit.playstyle.disabled` |
 | `UixMainMenuSettingsStyles` (`Vanilla/UixMainMenuSettingsStyles.cs`) | none yet (hook exists; menu settings reuse in-game settings classes; add `mmsettings.*` here) |
-| `UixModsScreenStyles` (`Vanilla/UixModsScreenStyles.cs`) | `mods.card`, `mods.card.selected`, `mods.card.off`, `mods.card.error`, `mods.card.icon`, `mods.card.version`, `mods.cardbutton`, `mods.cardbutton.warning`, `mods.cardbutton.disabled`, `mods.profiletab`, `mods.profiletab.viewed`, `mods.profiletab.applied`, `mods.detail`, `mods.empty`, `mods.version.remote`, `mods.updatestatus`, `mods.note` (mod manager layout notes / group label), `mods.card.dim` (veil over a switched-off card) |
+| `UixModsScreenStyles` (`Vanilla/UixModsScreenStyles.cs`) | `mods.card`, `mods.card.selected`, `mods.card.off`, `mods.card.error`, `mods.card.icon`, `mods.card.version`, `mods.cardbutton`, `mods.cardbutton.warning`, `mods.cardbutton.disabled`, `mods.profiletab`, `mods.profiletab.viewed`, `mods.profiletab.applied`, `mods.detail`, `mods.empty`, `mods.version.remote`, `mods.updatestatus`, `mods.note` (mod manager layout notes / group label), `mods.card.dim` (veil over a switched-off card), `mods.cardbutton.icon` / `mods.cardbutton.icon.off` (square icon card buttons: BetterMods' icon card buttons, e.g. its diagnostics toggle, and the mod manager row's "more" button; the framed `mods.cardbutton` look, also at rest, 14 `activity` glyph; off = muted glyph) and `mods.cardbutton.icon.slash` (the off slash: danger text, background halo; `UixModCardIconButtons`) |
 | `UixBetterModsStyles` (`Vanilla/UixBetterModsStyles.cs`) | `bettermods.scrim`, `bettermods.body`, `bettermods.link`, `bettermods.header`, `bettermods.status`, `bettermods.popup`, `bettermods.browse.row`, `bettermods.browse.logo`, `bettermods.dropdown.highlight`, `bettermods.input.focus`, `bettermods.highlight` |
 | `UixLoadingScreenStyles` (`Vanilla/UixLoadingScreen.cs`) | `loading.panel`, `loading.panel.error`, `loading.status`, `loading.logline`, `loading.logline.meta`, `loading.logline.error`, `loading.message`, `loading.title`, `loading.reason`, `loading.backdrop` (full-window backdrop of the developer log screen: theme background, opaque) |
 | `UixPauseMenuStyles` (`Vanilla/UixPauseMenu.cs`) | `pause.scrim`, `pause.panel`, `pause.heading`, `pause.status`, `pause.status.ok`, `pause.status.warn`, `pause.body` |
@@ -1209,7 +1209,11 @@ checks stay as guards.
   `MoveHeldItemName` (the held-item name popup beside the gear, left of the widest info panel and above the highest status bar;
   BetterUIX hotbar only, needs `ReplaceHotbar`). The three are `HudKeys`; no numeric tunables in the file (gap, lift, clearance,
   cap and icon offset are `UixHudPlacement` consts).
-- **Restyle** (tier B / screens): `RestyleBetterModsScreen`, `RestyleLoadingScreens`, `RestyleMainMenuDevLog` (developer
+- **Restyle** (tier B / screens): `RestyleBetterModsScreen`, `RestyleBetterModsIconButtons` (BetterMods 1.2.15+ icon card buttons
+  - its diagnostics on/off toggle - as BetterUIX icon buttons in all three Mods screen layouts: restyled card, BetterUIX row beside
+  "more", and BetterMods' native layout through its `ModCardIcons` paint contract v1 (`Draw` / `DrawFrame` / `DrawHover` prefixes,
+  painting only); needs `RestyleBetterModsScreen`; last in `Keys`; off = elided label / row menu entry / BetterMods' own look),
+  `RestyleLoadingScreens`, `RestyleMainMenuDevLog` (developer
   mode's loading dialog as a themed log viewer, §9.4; needs the main-menu gate; independent of `RestyleLoadingScreens`; the key
   lives in the main-menu `Keys` list), `RestylePauseMenu`,
   `RestyleScrollbars`, `RestyleSlotTints`, `RestyleInsets`, `RestyleSwitches`, `RestyleDialogBackgrounds`,
@@ -1240,7 +1244,7 @@ checks stay as guards.
   at most every 5 s while grids draw; off = vanilla slot textures, still tinted by `RestyleSlotTints`).
 - File order: `Keys` (replacements and feature toggles; the main-menu tail runs `... ShowHomeLayerBehindScreens`,
   `ReplaceMainMenuConfirm`, `ReplaceMainMenuMessage`, `ReplaceMainMenuModDownloads`, `ReplaceMainMenuLoginUpdate`,
-  `ReplaceMainMenuServerDashboard`, `RestyleMainMenuDevLog`, `SkinEvenBetterHandbook`), then `RestyleKeys` (`RestyleScrollbars` ...
+  `ReplaceMainMenuServerDashboard`, `RestyleMainMenuDevLog`, `SkinEvenBetterHandbook`, `RestyleBetterModsIconButtons`), then `RestyleKeys` (`RestyleScrollbars` ...
   `HideVanillaFocusOverlay`, `RestyleBlockInfoHud`, `RestyleTutorialHud`, `RestyleBossBarLabel`, `RestyleDevToolDialogs`,
   `RestyleTextButtons`, `RestyleSliders`, `RestyleDropDowns`, `RestyleToggleButtons`, `RestyleTextInputs`, `RestyleSlotGrids`), `HudKeys`
   (`ReplaceIngameError`, `ReplaceIngameDiscovery`, `MoveBlockInfoHud`, `MoveToolModeIcon`, `MoveHeldItemName`),
@@ -1257,7 +1261,7 @@ checks stay as guards.
   `ThemeHost.SetFontChoice`; the choice is process-wide, so the menu and the next world share it).
 - **Feature toggles**: `SkinEvenBetterHandbook` (with the mod EvenBetterHandbook, mod id `evenbetterhandbook`: BetterUIX's handbook
   window registered as its presenter through its reflection API, contract v1 or v2; EvenBetterHandbook keeps the hotkeys and links; no
-  Harmony, no hotkey or command of our own; off or without that mod = EvenBetterHandbook's own window / nothing; last in `Keys`),
+  Harmony, no hotkey or command of our own; off or without that mod = EvenBetterHandbook's own window / nothing),
   `RouteEscapeToPopups`, `ShowNutritionBar`, `MergeEnvironmentPanel`, `CustomizePlaystyleAsDialog` (needs `ReplaceMainMenuWorldEdit`),
   `ShowMovieCredits` (main-menu movie credits from `assets/betteruix/config/mainmenu-credits.json`, falling back to the game's
   credits in the same look; off = the plain list of the game's names; needs `ReplaceMainMenu`),

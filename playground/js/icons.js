@@ -108,6 +108,8 @@ const P = {
   log: '<path d="M4 9h16M4 15h16"/><circle cx="7" cy="12" r="1"/>',
   'cooking-pot': '<path d="M3.5 11h17M5 11v6.5a2.5 2.5 0 0 0 2.5 2.5h9a2.5 2.5 0 0 0 2.5-2.5V11M8 11a4 4 0 0 1 8 0M12 6v1M2.5 13.5H5M19 13.5h2.5"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+  // Pulse / heartbeat trace (BetterMods' diagnostics toggle on its mod card; UixIcon.Activity).
+  activity: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
 };
 
 export const ICON_NAMES = Object.keys(P);

@@ -185,6 +185,7 @@ export const VANILLA_UI_SWITCHES = {
   replaceMainMenuServerDashboard: true,
   restyleMainMenuDevLog: true,
   skinEvenBetterHandbook: true,
+  restyleBetterModsIconButtons: true,
 };
 
 export const SLOT_STATES = Object.keys(SLOT_STATE_BORDER);
