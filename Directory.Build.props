@@ -12,6 +12,23 @@
     <VINTAGE_STORY Condition="'$(VINTAGE_STORY)' == ''">A:\Vintagestory-1.22.7</VINTAGE_STORY>
   </PropertyGroup>
 
+  <!-- Optional fallback for THIRD-PARTY libraries only: a partial reference set used as VINTAGE_STORY (e.g. bare
+       1.22.0 reference assemblies) may lack some $(VINTAGE_STORY)/Lib/*.dll the projects reference (OpenTK.Graphics).
+       When VS_LIB_FALLBACK names another game's Lib folder, a Reference whose HintPath is under $(VINTAGE_STORY)/Lib/
+       and does not exist is taken from there instead. Vintage Story assemblies (VINTAGE_STORY root and Mods/) never
+       fall back: they must come from the chosen game folder. Unset (the default) = no fallback. -->
+  <Target Name="VsLibFallback" BeforeTargets="ResolveAssemblyReferences" Condition="'$(VS_LIB_FALLBACK)' != ''">
+    <ItemGroup>
+      <_VsLibMissing Include="@(Reference)" Condition="'%(Reference.HintPath)' != '' and !Exists('%(Reference.HintPath)') and $([System.String]::Copy('%(Reference.HintPath)').StartsWith('$(VINTAGE_STORY)/Lib/'))" />
+      <_VsLibMissing>
+        <HintPath>$([System.String]::Copy('%(HintPath)').Replace('$(VINTAGE_STORY)/Lib/', '$(VS_LIB_FALLBACK)/'))</HintPath>
+      </_VsLibMissing>
+      <Reference Remove="@(_VsLibMissing)" />
+      <Reference Include="@(_VsLibMissing)" />
+    </ItemGroup>
+    <Message Importance="high" Condition="'@(_VsLibMissing)' != ''" Text="$(MSBuildProjectName): %(_VsLibMissing.Identity) is not in $(VINTAGE_STORY)/Lib; using VS_LIB_FALLBACK %(_VsLibMissing.HintPath)" />
+  </Target>
+
   <!-- Release builds map the repository root to /_/ so shipped binaries carry no local paths (this covers the
        BetterUIX.Controls sources compiled into BetterUIX.dll too). .github/scripts/package.sh checks it. -->
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
