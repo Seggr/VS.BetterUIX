@@ -41,11 +41,13 @@ public sealed class BetterUixModSystem : ModSystem
     public override void StartClientSide(ICoreClientAPI api)
     {
         capi = api;
-        ILogger logger = Mod.Logger;
+        // The raw client logger, never Mod.Logger (that one prepends "[betteruix] " to our own "[BetterUIX] " prefix). The ILogger handed
+        // to the code below writes its own "[BetterUIX] " prefix; this class logs through ModLog.
+        ILogger logger = ModLog.Bind(api);
 
         // Which build is loaded: version + git stamp (branch@hash[-dirty], see BetterUIX.csproj BetterUixBuildStamp). Builds from
         // different checkouts share one zip name, so this line is the only way to tell them apart in client-main.log.
-        logger.Notification("[BetterUIX] Starting {0}",
+        ModLog.Notification("Starting {0}",
             UixBuildStamp.Describe("BetterUIX", Mod.Info?.Version, UixBuildStamp.Read(typeof(BetterUixModSystem).Assembly)));
 
         // Workarounds for other mods' mistakes ask ModCompat whether the offending mod is loaded: bind this session first.
@@ -68,7 +70,7 @@ public sealed class BetterUixModSystem : ModSystem
         }
         catch (Exception ex)
         {
-            logger.Error("[BetterUIX] Font registration failed: {0}", ex);
+            ModLog.Error("Font registration failed: {0}", ex);
         }
 
         // Read before the runtime starts and the GuiStyle write: the UI font choice shapes the session theme, and the GuiStyle yield mode
@@ -80,13 +82,13 @@ public sealed class BetterUixModSystem : ModSystem
         // After the font registration: a weight Cairo cannot resolve falls back to Regular.
         themeHost.SetFontChoice(vanillaConfig.UiFontWeight, vanillaConfig.UiFontItalic, live: false);
         UixTheme theme = themeHost.Theme;
-        VerifyFont(logger, theme.Typography.FontFamily);
-        VerifyFont(logger, theme.Typography.MediumFontFamily);
+        VerifyFont(theme.Typography.FontFamily);
+        VerifyFont(theme.Typography.MediumFontFamily);
 
         runtime = UixRuntime.Start(api, theme, AssetDomain);
         if (!runtime.Shapes.IsReady)
         {
-            logger.Warning("[BetterUIX] SDF shape shader is not ready; shapes will use the flat fallback.");
+            ModLog.Warning("SDF shape shader is not ready; shapes will use the flat fallback.");
         }
 
         themeHost.GuiStyleMode = vanillaConfig.CompatModeOf(UixCompatFeatures.GuiStyleBridge, true);
@@ -101,7 +103,7 @@ public sealed class BetterUixModSystem : ModSystem
         }
         catch (Exception ex)
         {
-            logger.Warning("[BetterUIX] Vanilla UI replacement could not start; keeping the vanilla UI: {0}", ex);
+            ModLog.Warning("Vanilla UI replacement could not start; keeping the vanilla UI: {0}", ex);
         }
 
         // Main menu welcome screen (FEAT-0057): process-lifetime patches, only with BetterMods enabled; a no-op when BetterMods'
@@ -126,7 +128,7 @@ public sealed class BetterUixModSystem : ModSystem
         }
         catch (Exception ex)
         {
-            logger.Error("[BetterUIX] Modder API could not start: {0}", ex);
+            ModLog.Error("Modder API could not start: {0}", ex);
         }
     }
 
@@ -165,7 +167,7 @@ public sealed class BetterUixModSystem : ModSystem
                     }
                     catch (Exception ex)
                     {
-                        api.Logger.Error("[BetterUIX] Switching the theme preset to '{0}' failed: {1}", preset.Id, ex);
+                        ModLog.Error("Switching the theme preset to '{0}' failed: {1}", preset.Id, ex);
                         ok = false;
                     }
                     if (!ok)
@@ -198,7 +200,7 @@ public sealed class BetterUixModSystem : ModSystem
             });
     }
 
-    private static void VerifyFont(ILogger logger, string family)
+    private static void VerifyFont(string family)
     {
         if (string.IsNullOrWhiteSpace(family))
         {
@@ -208,16 +210,16 @@ public sealed class BetterUixModSystem : ModSystem
         {
             if (FontRegistrar.CairoResolvesFamily(family))
             {
-                logger.Notification("[BetterUIX] Cairo resolves font family '{0}'.", family);
+                ModLog.Notification("Cairo resolves font family '{0}'.", family);
             }
             else
             {
-                logger.Warning("[BetterUIX] Cairo does NOT resolve font family '{0}'; text will use the fallback font.", family);
+                ModLog.Warning("Cairo does NOT resolve font family '{0}'; text will use the fallback font.", family);
             }
         }
         catch (Exception ex)
         {
-            logger.Warning("[BetterUIX] Could not verify font family '{0}': {1}", family, ex.Message);
+            ModLog.Warning("Could not verify font family '{0}': {1}", family, ex.Message);
         }
     }
 
@@ -269,6 +271,8 @@ public sealed class BetterUixModSystem : ModSystem
         capi = null;
         // After the session's runtime and theme host are gone: the main menu may start its own again.
         MainMenuUi.OnSessionEnded();
+        // Later lines (main menu) go to the platform logger.
+        ModLog.Unbind();
         base.Dispose();
     }
 }
