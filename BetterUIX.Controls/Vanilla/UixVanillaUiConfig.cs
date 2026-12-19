@@ -561,6 +561,18 @@ public sealed record UixVanillaUiConfig
     public bool ReplaceCombatOverhaulArmorTab { get; init; } = true;
 
     /// <summary>
+    /// Restyle of another mod's HUD element (only while HydrateOrDiedrate, mod id <c>hydrateordiedrate</c>, is loaded and
+    /// <see cref="RestyleStatbars"/> is on; without it nothing changes): its nutrition-deficit bar, a baked orange fill with ticks laid over
+    /// the satiety bar, becomes the top third of the restyled satiety bar's fill area, drawn as one bar with it (one track, no divider,
+    /// colour alone tells them apart; <see cref="UixSatietySplitLayout"/>; satiety keeps the bottom two thirds, its ticks run through
+    /// both), filled with the same value through the style class
+    /// <see cref="UixHydrateOrDiedrateDeficitStyles.ClassName"/>; HydrateOrDiedrate's own drawing of that bar is skipped while the strip is
+    /// drawn. The strip is always reserved while the mod's bar is there (an empty track without a deficit) and fades with the vitals.
+    /// False: the satiety bar keeps its full height and the mod draws its own bar.
+    /// </summary>
+    public bool RestyleHydrateOrDiedrateDeficitBar { get; init; } = true;
+
+    /// <summary>
     /// Workaround for another mod's bug (only while Overhaul lib legacy compat, mod id <c>overhaulliblegacycompat</c>, is loaded; found in
     /// 1.2.18): its <c>CombatOverhaulSystem.Dispose</c> calls <c>new Harmony("OverhaulLib:Transpilers").UnpatchAll(null)</c>, and a null id
     /// removes every mod's Harmony patches in the process (BetterUIX's main menu and world exit screens then show vanilla until re-applied).
@@ -887,6 +899,7 @@ public sealed record UixVanillaUiConfig
             && ReplaceMixingBowlDialog == other.ReplaceMixingBowlDialog
             && ReplaceCombatOverhaulCharacterTab == other.ReplaceCombatOverhaulCharacterTab
             && ReplaceCombatOverhaulArmorTab == other.ReplaceCombatOverhaulArmorTab
+            && RestyleHydrateOrDiedrateDeficitBar == other.RestyleHydrateOrDiedrateDeficitBar
             && FixOverhaulLibUnpatchAll == other.FixOverhaulLibUnpatchAll
             && CoalesceCraftingGridMatching == other.CoalesceCraftingGridMatching
             && CapMainMenuGcCatchUp == other.CapMainMenuGcCatchUp
@@ -996,6 +1009,7 @@ public sealed record UixVanillaUiConfig
         hash.Add(ReplaceMixingBowlDialog);
         hash.Add(ReplaceCombatOverhaulCharacterTab);
         hash.Add(ReplaceCombatOverhaulArmorTab);
+        hash.Add(RestyleHydrateOrDiedrateDeficitBar);
         hash.Add(FixOverhaulLibUnpatchAll);
         hash.Add(CoalesceCraftingGridMatching);
         hash.Add(CapMainMenuGcCatchUp);
@@ -1277,6 +1291,7 @@ public static class UixVanillaUiConfigJson
     public const string ReplaceMixingBowlDialogKey = nameof(UixVanillaUiConfig.ReplaceMixingBowlDialog);
     public const string ReplaceCombatOverhaulCharacterTabKey = nameof(UixVanillaUiConfig.ReplaceCombatOverhaulCharacterTab);
     public const string ReplaceCombatOverhaulArmorTabKey = nameof(UixVanillaUiConfig.ReplaceCombatOverhaulArmorTab);
+    public const string RestyleHydrateOrDiedrateDeficitBarKey = nameof(UixVanillaUiConfig.RestyleHydrateOrDiedrateDeficitBar);
     public const string FixOverhaulLibUnpatchAllKey = nameof(UixVanillaUiConfig.FixOverhaulLibUnpatchAll);
     public const string CoalesceCraftingGridMatchingKey = nameof(UixVanillaUiConfig.CoalesceCraftingGridMatching);
     public const string CapMainMenuGcCatchUpKey = nameof(UixVanillaUiConfig.CapMainMenuGcCatchUp);
@@ -1393,7 +1408,7 @@ public static class UixVanillaUiConfigJson
     {
         FixGourmandSummaryAlignmentKey, BridgeHydrateOrDiedrateStatsKey, SettingsModTabsPageKey, SettingsNativeModTabsKey,
         HostForeignCharacterTabKey, ReplaceMixingBowlDialogKey, ReplaceCombatOverhaulCharacterTabKey, ReplaceCombatOverhaulArmorTabKey,
-        FixOverhaulLibUnpatchAllKey,
+        RestyleHydrateOrDiedrateDeficitBarKey, FixOverhaulLibUnpatchAllKey,
     };
 
     /// <summary>
@@ -2042,6 +2057,8 @@ public static class UixVanillaUiConfigJson
                 ReplaceMixingBowlDialog = ReadModWorkaround(ReplaceMixingBowlDialogKey, defaults.ReplaceMixingBowlDialog),
                 ReplaceCombatOverhaulCharacterTab = ReadModWorkaround(ReplaceCombatOverhaulCharacterTabKey, defaults.ReplaceCombatOverhaulCharacterTab),
                 ReplaceCombatOverhaulArmorTab = ReadModWorkaround(ReplaceCombatOverhaulArmorTabKey, defaults.ReplaceCombatOverhaulArmorTab),
+                RestyleHydrateOrDiedrateDeficitBar = ReadModWorkaround(RestyleHydrateOrDiedrateDeficitBarKey,
+                    defaults.RestyleHydrateOrDiedrateDeficitBar),
                 FixOverhaulLibUnpatchAll = ReadModWorkaround(FixOverhaulLibUnpatchAllKey, defaults.FixOverhaulLibUnpatchAll),
                 CinematicHudFade = ReadCinematic(CinematicHudFadeKey, defaults.CinematicHudFade),
                 CinematicChatFade = ReadCinematic(CinematicChatFadeKey, defaults.CinematicChatFade),
@@ -2267,6 +2284,7 @@ public static class UixVanillaUiConfigJson
             [ReplaceMixingBowlDialogKey] = config.ReplaceMixingBowlDialog,
             [ReplaceCombatOverhaulCharacterTabKey] = config.ReplaceCombatOverhaulCharacterTab,
             [ReplaceCombatOverhaulArmorTabKey] = config.ReplaceCombatOverhaulArmorTab,
+            [RestyleHydrateOrDiedrateDeficitBarKey] = config.RestyleHydrateOrDiedrateDeficitBar,
             [FixOverhaulLibUnpatchAllKey] = config.FixOverhaulLibUnpatchAll,
             [CinematicHudFadeKey] = config.CinematicHudFade,
             [CinematicChatFadeKey] = config.CinematicChatFade,

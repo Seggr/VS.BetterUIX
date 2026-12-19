@@ -44,8 +44,22 @@ public sealed partial class InterfacesView
     /// <summary>Sample nutrition levels for the showcase strip (out of a maxsaturation of 1500; same as the playground).</summary>
     private static readonly UixNutritionLevels ShowcaseNutrition = new(900f, 420f, 1250f, 260f, 0f, 1500f);
 
+    /// <summary>
+    /// Sample HydrateOrDiedrate deficit for the split satiety demo (TODO-0471; same as the playground): 420 of a maxsaturation of 1500, filled
+    /// right to left; the flash flag toggles every 2.5 s like the mod's while the deficit is severe, so the strip pulses every 5 s.
+    /// </summary>
+    private static HydrateOrDiedrateDeficitStrip.Sample ShowcaseDeficitSample()
+        => new(420f, 0f, 1500f, RightToLeft: true, ShouldFlash: Environment.TickCount64 / 2500 % 2 == 0, ShowValueOnHover: false, null,
+            Environment.TickCount64);
+
     /// <summary>A mod's own bar colour (kept as given by the restyle).</summary>
     private static readonly double[] ModBarColor = { 0.25, 0.55, 0.85, 1.0 };
+
+    /// <summary>HydrateOrDiedrate 2.5.12's thirst bar colour (<c>HudElementThirstBar</c>: teal at alpha 0.5), for the extra HUD bar demo.</summary>
+    private static readonly double[] ExtraBarColor = { 0.0, 0.4, 0.5, 0.5 };
+
+    /// <summary>The demo's extra HUD bar class (TODO-0469), the one HydrateOrDiedrate's thirst bar gets in game.</summary>
+    private static readonly string ExtraBarClass = UixExtraStatbarStyles.ClassName("hydrateordiedrate", "thirststatsbar");
 
     /// <summary>Sample tutorial steps (plain VTML with a hotkey; the real ones are the tutorial-firststeps-* lang entries).</summary>
     private const string TutorialCurrentStepVtml =
@@ -57,7 +71,7 @@ public sealed partial class InterfacesView
     {
         ICoreClientAPI capi = context.Capi;
         y = t.Header(composer, "HUD (batch 2: global restyle + HUD replacements)", 0, y, width);
-        y = t.Hint(composer, "REAL vanilla HUD elements drawn through RestyleStatbars / RestyleGameOverlays / RestyleKeyHints / RestyleItemTooltips / RestyleTutorialHud (tutorial step text, 10 px off the right edge in game); UixStatbar is the themed bar for converted windows. Health flashes every 4 s after a hit (previous-value ghost), oxygen shows a future value, satiety fills right to left, the blue bar keeps a mod's own colour. Hover a bar for its value.", 0, y, width);
+        y = t.Hint(composer, "REAL vanilla HUD elements drawn through RestyleStatbars / RestyleGameOverlays / RestyleKeyHints / RestyleItemTooltips / RestyleTutorialHud (tutorial step text, 10 px off the right edge in game); UixStatbar is the themed bar for converted windows. Health flashes every 4 s after a hit (previous-value ghost), oxygen shows a future value, satiety fills right to left, the blue bar keeps a mod's own colour (in a dialog), the teal bar is an extra HUD status bar such as HydrateOrDiedrate's thirst bar (its own style class hud.statbar.{mod}.{key}, default: its colour made opaque; it fades with the vitals in cinematic mode). The split satiety bar is the HUD's with HydrateOrDiedrate (RestyleHydrateOrDiedrateDeficitBar), still one bar (one track, no divider, the satiety ticks through both parts): that mod's nutrition-deficit strip in the top third of the fill (its own class, default: its orange made opaque; it pulses while the deficit is severe), satiety in the bottom two thirds, the nutrition bar (ShowNutritionBar) under it as in game. Hover a bar for its value (the top third: the deficit).", 0, y, width);
         y = t.Hint(composer, "The boss bar shows HudBosshealthBars' name label in the RestyleBossBarLabel font (style class bossbar.label: theme medium face, outline) above a real boss stat bar.", 0, y, width);
         y = t.Hint(composer, "The buttons raise the real in-game error (ReplaceIngameError: danger toast, hides after 5 s), discovery banner (ReplaceIngameDiscovery) and cinematic title cards (CinematicTitleCards: titlecard.* classes; a sample card, then a storm card queued behind it) at their in-game place, and the cinematic overlay's fade through black (CinematicFadeTransitions, class cinematic.fade) and letterbox bars (CinematicLetterbox, class cinematic.letterbox; they also hide the HUD while up).", 0, y, width)
             + ShowcaseText.HeaderGap;
@@ -80,9 +94,29 @@ public sealed partial class InterfacesView
         composer.AddInvStatbar(ElementBounds.Fixed(x, by, HudBarWidth, HudBarHeight), GuiStyle.FoodBarColor, "hud-nutrition-satiety");
         bars.Add(("hud-nutrition-satiety", 1120f, 1500f, 100f));
         composer.AddInteractiveElement(new ShowcaseNutritionStrip(capi, composer, "hud-nutrition-satiety", ShowcaseNutrition));
+        // TODO-0471 (RestyleHydrateOrDiedrateDeficitBar): the satiety bar split like the HUD's with HydrateOrDiedrate, one bar with its
+        // nutrition-deficit strip (class hud.statbar.hydrateordiedrate.nutritiondeficitstatbar) in the top third of the fill; it pulses like a
+        // severe deficit (flag 2.5 s on / off). With the nutrition bar under it, as in game with both on (the split never moves it).
+        (x, by) = row.Place("HydrateOrDiedrate deficit strip (class " + UixHydrateOrDiedrateDeficitStyles.ClassName + ") + nutrition bar",
+            HudBarWidth, HudBarHeight + NutritionReserve);
+        composer.AddInvStatbar(ElementBounds.Fixed(x, by, HudBarWidth, HudBarHeight), GuiStyle.FoodBarColor, "hud-hod-satiety");
+        if (composer.GetStatbar("hud-hod-satiety") is { } hodSatiety)
+        {
+            HydrateOrDiedrateDeficitStrip.Adopt(hodSatiety, ShowcaseDeficitSample);
+        }
+        bars.Add(("hud-hod-satiety", 1120f, 1500f, 100f));
+        composer.AddInteractiveElement(new ShowcaseNutritionStrip(capi, composer, "hud-hod-satiety", ShowcaseNutrition));
         (x, by) = row.Place("AddStatbar mod colour", HudBarWidth, HudBarHeight);
         composer.AddStatbar(ElementBounds.Fixed(x, by, HudBarWidth, HudBarHeight), ModBarColor, "hud-mod");
         bars.Add(("hud-mod", 37f, 50f, 5f));
+        // TODO-0469: an extra HUD status bar (another mod's vitals-like bar) fills through its own class, default = its colour made opaque.
+        (x, by) = row.Place("Extra HUD bar (class " + ExtraBarClass + ")", HudBarWidth, HudBarHeight);
+        composer.AddInvStatbar(ElementBounds.Fixed(x, by, HudBarWidth, HudBarHeight), ExtraBarColor, "hud-extra");
+        if (composer.GetStatbar("hud-extra") is { } extraBar)
+        {
+            HudExtraStatbars.Adopt(extraBar, ExtraBarClass);
+        }
+        bars.Add(("hud-extra", 1120f, 1500f, 100f));
         (x, by) = row.Place("UixStatbar (converted)", HudBarWidth, HudBarHeight);
         composer.AddUixStatbar(ElementBounds.Fixed(x, by, HudBarWidth, HudBarHeight), GuiStyle.FoodBarColor, key: "hud-uix");
         bars.Add(("hud-uix", 600f, 1500f, 100f));

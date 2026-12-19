@@ -230,12 +230,29 @@ public static class UixStatbarLayout
     /// </summary>
     public static UixStatbarGeometry Compute(UixRect bar, float scale, float valueFraction, float? ghostFraction, float? futureDelta,
         bool rightToLeft)
+        => ComputeIn(bar, Inner(bar, scale), valueFraction, ghostFraction, futureDelta, rightToLeft);
+
+    /// <summary>
+    /// The fill area of a bar at <paramref name="bar"/>: inset by the track border (<see cref="BorderWidth"/> x
+    /// <paramref name="scale"/>, not rounded) on every side, width and height at least 0. An invalid scale counts as 1.
+    /// </summary>
+    public static UixRect Inner(UixRect bar, float scale)
     {
-        float s = UixPixel.SafeScale(scale);
-        float border = BorderWidth * s;
-        float iw = Math.Max(0f, bar.Width - 2f * border);
-        float ih = Math.Max(0f, bar.Height - 2f * border);
-        var inner = new UixRect(bar.X + border, bar.Y + border, iw, ih);
+        float border = BorderWidth * UixPixel.SafeScale(scale);
+        return new UixRect(bar.X + border, bar.Y + border, Math.Max(0f, bar.Width - 2f * border), Math.Max(0f, bar.Height - 2f * border));
+    }
+
+    /// <summary>
+    /// <see cref="Compute"/> with the fill area given: the fill, ghost and future segments span <paramref name="inner"/> (its full
+    /// height; along its width like <see cref="Compute"/>), the track is <paramref name="track"/>. Used for one part of a split bar
+    /// (<see cref="UixSatietySplitLayout"/>: one track, each part filling its own slice of the track's fill area).
+    /// </summary>
+    public static UixStatbarGeometry ComputeIn(UixRect track, UixRect inner, float valueFraction, float? ghostFraction, float? futureDelta,
+        bool rightToLeft)
+    {
+        float iw = Math.Max(0f, inner.Width);
+        float ih = Math.Max(0f, inner.Height);
+        inner = new UixRect(inner.X, inner.Y, iw, ih);
         float v = UixLegacyMath.Unit(valueFraction);
 
         UixRect Segment(float from, float to)
@@ -253,7 +270,7 @@ public static class UixStatbarLayout
         UixRect fill = v > MinFraction ? Segment(0f, v) : default;
         UixRect ghost = ghostFraction is { } g && g > MinFraction ? Segment(v, g) : default;
         UixRect future = futureDelta is { } d && float.IsFinite(d) && d > MinFraction ? Segment(v, v + d) : default;
-        return new UixStatbarGeometry(bar, inner, fill, ghost, future);
+        return new UixStatbarGeometry(track, inner, fill, ghost, future);
     }
 
     /// <summary>

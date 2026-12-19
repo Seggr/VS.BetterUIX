@@ -88,7 +88,12 @@ internal static class LegacyGameOverlayPatch
 /// which is drawn like vanilla). Kept vanilla behaviour: bounds, HideWhenFull, the flash timing and jitter (ShouldFlash /
 /// FlashTime are advanced here), the previous-value display time and shrink (prevValueSize), the tick count rule, the hover
 /// value at z 2000. Colours: GuiStyle.HealthBarColor / FoodBarColor / OxygenBarColor / XPBarColor (by reference) map to the
-/// theme, any other caller colour is kept. Gated on <see cref="UixVanillaUiConfig.RestyleStatbars"/>; <see cref="UixStatbar"/>
+/// theme; an extra HUD status bar with its own colour (<see cref="HudExtraStatbars"/>, TODO-0469: e.g. HydrateOrDiedrate's thirst bar)
+/// fills through its style class <c>hud.statbar.{owner}.{key}</c> (default: its colour made opaque); any other caller colour is kept. With
+/// HydrateOrDiedrate (TODO-0471, <see cref="UixVanillaUiConfig.RestyleHydrateOrDiedrateDeficitBar"/>) the HUD satiety bar stays one bar
+/// (one track, no divider) whose fill area is split: satiety in the bottom two thirds, that mod's nutrition-deficit strip in the top third,
+/// the satiety ticks through both (<see cref="HydrateOrDiedrateDeficitStrip"/>, hovering the strip shows the mod's value). Gated on
+/// <see cref="UixVanillaUiConfig.RestyleStatbars"/>; <see cref="UixStatbar"/>
 /// and other subclasses that override the render method draw themselves.
 /// </summary>
 internal static class LegacyStatbarPatch
@@ -163,12 +168,33 @@ internal static class LegacyStatbarPatch
             UixTheme theme = runtime.Theme;
             UixStatbarTone tone = UixStatbarStyles.Tone(___color, GuiStyle.HealthBarColor, GuiStyle.FoodBarColor, GuiStyle.OxygenBarColor,
                 GuiStyle.XPBarColor);
-            UixColor color = UixStatbarStyles.BarColor(theme, tone, UixHudPanelStyles.FromDoubles(___color));
-            var frame = new UixStatbarFrame(bar, ___value, ___minValue, ___maxValue, ___previousValue, ___prevValueSize, ___futureValue,
-                ___lineInterval, ___rightToLeft, color, flash.Alpha);
-            UixStatbarRenderer.Draw(runtime, frame, Ticks.GetValue(__instance, _ => new UixStatbarTicks()));
+            // TODO-0469: an extra HUD bar with its own colour (another mod's vitals-like bar) fills through its style class.
+            UixColor color = tone == UixStatbarTone.Custom && ExtraBar(capi, __instance) is { } extra
+                ? HudExtraStatbars.BarColor(extra, theme)
+                : UixStatbarStyles.BarColor(theme, tone, UixHudPanelStyles.FromDoubles(___color));
+            var frame = new UixStatbarFrame(bar, ___value, ___minValue, ___maxValue, ___previousValue, ___prevValueSize,
+                ___futureValue, ___lineInterval, ___rightToLeft, color, flash.Alpha);
+            UixStatbarTicks ticks = Ticks.GetValue(__instance, _ => new UixStatbarTicks());
+            // TODO-0471: with HydrateOrDiedrate, the HUD satiety bar gives the top third of its fill area to that mod's nutrition-deficit
+            // strip, drawn as one bar with it (one track, no divider, the satiety ticks through both parts).
+            HydrateOrDiedrateDeficitStrip.Sample deficit = default;
+            UixSatietySplit split = tone == UixStatbarTone.Food
+                && HydrateOrDiedrateDeficitStrip.TryGetSample(__instance, out deficit, out bool showcase)
+                ? DrawSplitBar(runtime, __instance, frame, ticks, deficit, showcase, __0)
+                : default;
+            if (!split.IsSplit)
+            {
+                UixStatbarRenderer.Draw(runtime, frame, ticks);
+            }
 
-            if (__instance.ShowValueOnHover && ___valueTexture is { TextureId: > 0 } valueTexture
+            if (UixSatietySplitLayout.IsOnStrip(split, capi.Input.MouseX, capi.Input.MouseY)
+                && HydrateOrDiedrateDeficitStrip.HoverTexture(deficit) is { } deficitTexture)
+            {
+                // The strip shows the mod's own hover value (its "deficit / max" texture) instead of the satiety value.
+                capi.Render.RenderTexture(deficitTexture.TextureId, capi.Input.MouseX + 16, capi.Input.MouseY + deficitTexture.Height - 4,
+                    deficitTexture.Width, deficitTexture.Height, 2000f);
+            }
+            else if (__instance.ShowValueOnHover && ___valueTexture is { TextureId: > 0 } valueTexture
                 && b.PointInside(capi.Input.MouseX, capi.Input.MouseY))
             {
                 capi.Render.RenderTexture(valueTexture.TextureId, capi.Input.MouseX + 16, capi.Input.MouseY + valueTexture.Height - 4,
@@ -181,6 +207,46 @@ internal static class LegacyStatbarPatch
             LegacyRestyle.Fail(Name, ex);
             // Vanilla's textures are baked independently of this prefix, so its own render below works.
             return true;
+        }
+    }
+
+    /// <summary>The extra HUD bar entry of <paramref name="bar"/> (<see cref="HudExtraStatbars"/>; rescans at most every 250 ms when unknown).</summary>
+    private static HudExtraStatbars.Entry? ExtraBar(ICoreClientAPI capi, GuiElementStatbar bar)
+    {
+        if (HudExtraStatbars.TryGet(bar, out HudExtraStatbars.Entry entry))
+        {
+            return entry;
+        }
+        HudExtraStatbars.Refresh(capi);
+        return HudExtraStatbars.TryGet(bar, out entry) ? entry : null;
+    }
+
+    /// <summary>
+    /// Splits the satiety bar of <paramref name="frame"/> (<see cref="UixSatietySplitLayout"/>) and draws it as one bar with
+    /// HydrateOrDiedrate's deficit strip in the top part of its fill area (<see cref="HydrateOrDiedrateDeficitStrip"/>,
+    /// <see cref="UixStatbarRenderer.DrawSplit"/>). Returns a split that is not split (the caller then draws the full-height bar) when the
+    /// bar is too short or the strip fails (logged once; the strip is then off for the session).
+    /// </summary>
+    private static UixSatietySplit DrawSplitBar(UixRuntime runtime, GuiElementStatbar instance, in UixStatbarFrame frame, UixStatbarTicks ticks,
+        in HydrateOrDiedrateDeficitStrip.Sample deficit, bool showcase, float deltaTime)
+    {
+        UixSatietySplit split = UixSatietySplitLayout.Compute(frame.Bar, UixPixel.SafeScale(RuntimeEnv.GUIScale));
+        if (!split.IsSplit)
+        {
+            HydrateOrDiedrateDeficitStrip.NotSplit(showcase);
+            return split;
+        }
+        try
+        {
+            UixStatbarFrame strip = HydrateOrDiedrateDeficitStrip.StripFrame(runtime, instance, deficit, showcase, deltaTime);
+            UixStatbarRenderer.DrawSplit(runtime, split, frame, strip, ticks);
+            return split;
+        }
+        catch (Exception ex)
+        {
+            HydrateOrDiedrateDeficitStrip.NotSplit(showcase);
+            LegacyRestyle.Fail(HydrateOrDiedrateDeficitStrip.Name, ex);
+            return default;
         }
     }
 

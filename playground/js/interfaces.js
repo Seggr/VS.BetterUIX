@@ -35,6 +35,10 @@
 //   HUD_PANEL         <- UixHudPanelStyles               (batch 2: restyled AddGameOverlay / UixHudPanel)
 //   HUD_STATBAR       <- UixStatbarLayout                (batch 2: restyled GuiElementStatbar geometry + flash timing)
 //   HUD_STATBAR_STYLE <- UixStatbarStyles                (batch 2: stat bar paint)
+//   HUD_EXTRA_STATBAR_CLASS_PREFIX <- UixExtraStatbarStyles.ClassPrefix (TODO-0469: an extra HUD bar's class = prefix + owner + '.' + key)
+//   HUD_SATIETY_SPLIT <- UixSatietySplitLayout           (TODO-0471: HydrateOrDiedrate's deficit strip = top third of the satiety bar's fill, one bar)
+//   HOD_DEFICIT_CLASS <- UixHydrateOrDiedrateDeficitStyles.ClassName (string scalar: the deficit strip's class)
+//   HOD_DEFICIT_OWN_COLOR <- UixHydrateOrDiedrateDeficitStyles.OwnColor (string scalar: UixColor.ToHex() of HoD's colour; default = opaque)
 //   NUTRITION_BAR     <- UixNutritionBarLayout           (HUD nutrition bar under the satiety bar: strip, hover, tooltip)
 //   NUTRITION_BAR_STYLE <- UixNutritionBarStyles         (nutrition.* style class defaults: theme mixes)
 //   MAIN_MENU         <- UixMainMenuLayout               (main menu welcome screen: Worlds tab strip)
@@ -189,6 +193,25 @@ export const HUD_STATBAR_STYLE = {
   flashGlowAlpha: 0.7,
   flashGlowBlur: 12,
 };
+
+/** UixExtraStatbarStyles.ClassPrefix: an extra HUD bar's class is prefix + owner mod id + '.' + element key. */
+export const HUD_EXTRA_STATBAR_CLASS_PREFIX = 'hud.statbar.';
+
+/**
+ * UixSatietySplitLayout (TODO-0471): with HydrateOrDiedrate the top 1 / stripParts of the satiety bar's fill area is its nutrition-deficit
+ * strip, one bar with it (one track, no divider); each part at least max(minPartPixels, round(minPartUnits * scale)) px.
+ */
+export const HUD_SATIETY_SPLIT = {
+  stripParts: 3,
+  minPartUnits: 2,
+  minPartPixels: 2,
+};
+
+/** UixHydrateOrDiedrateDeficitStyles.ClassName: the deficit strip's class (the extra HUD bar naming of HoD's element key). */
+export const HOD_DEFICIT_CLASS = 'hud.statbar.hydrateordiedrate.nutritiondeficitstatbar';
+
+/** UixHydrateOrDiedrateDeficitStyles.OwnColor as UixColor.ToHex(): HydrateOrDiedrate's 1 / 0.5 / 0 at 0.7. */
+export const HOD_DEFICIT_OWN_COLOR = '#ff8000b2';
 
 export const NUTRITION_BAR = {
   categoryCount: 5,
@@ -1418,12 +1441,22 @@ export function statbarGhostFraction(valueFraction, previousFraction, previousSi
   return p <= v ? v : v + (p - v) * clamp(fin(previousSize), 0, 1);
 }
 
+/** UixStatbarLayout.Inner: the bar inset by the track border (borderWidth * scale, not rounded); size at least 0. */
+export function statbarInner(bar, scale = 1) {
+  const b = HUD_STATBAR.borderWidth * safeScale(scale);
+  return rect(bar.x + b, bar.y + b, Math.max(0, bar.w - 2 * b), Math.max(0, bar.h - 2 * b));
+}
+
 /** UixStatbarLayout.Compute (scale 1): { track, inner, fill, ghost, future } (null = not drawn). */
 export function statbarGeometry(bar, valueFraction, ghostFraction, futureDelta, rightToLeft) {
-  const b = HUD_STATBAR.borderWidth;
-  const iw = Math.max(0, bar.w - 2 * b);
-  const ih = Math.max(0, bar.h - 2 * b);
-  const inner = rect(bar.x + b, bar.y + b, iw, ih);
+  return statbarGeometryIn(bar, statbarInner(bar, 1), valueFraction, ghostFraction, futureDelta, rightToLeft);
+}
+
+/** UixStatbarLayout.ComputeIn: the segments span the given fill area (one part of a split bar), track as given. */
+export function statbarGeometryIn(track, innerRect, valueFraction, ghostFraction, futureDelta, rightToLeft) {
+  const iw = Math.max(0, innerRect.w);
+  const ih = Math.max(0, innerRect.h);
+  const inner = rect(innerRect.x, innerRect.y, iw, ih);
   const v = clamp(fin(valueFraction), 0, 1);
   const seg = (from, to) => {
     const a = clamp(from, 0, 1);
@@ -1432,7 +1465,7 @@ export function statbarGeometry(bar, valueFraction, ghostFraction, futureDelta, 
   };
   const m = HUD_STATBAR.minFraction;
   return {
-    track: bar,
+    track,
     inner,
     fill: v > m ? seg(0, v) : null,
     ghost: ghostFraction != null && ghostFraction > m ? seg(v, ghostFraction) : null,
@@ -1482,6 +1515,46 @@ export function statbarPaint(theme, barHex) {
     glow: C.toHex(C.withAlpha(bar, S.flashGlowAlpha)),
   };
 }
+
+/** UixSatietySplitLayout.MinPartHeight: max(minPartPixels, round half up(minPartUnits * scale)) (2 at scale 1). */
+export function satietySplitMinPart(scale = 1) {
+  return Math.max(HUD_SATIETY_SPLIT.minPartPixels, roundHalfUp(HUD_SATIETY_SPLIT.minPartUnits * safeScale(scale)));
+}
+
+/**
+ * UixSatietySplitLayout.Compute: { track, inner, strip, bar, isSplit }. Track = the bar (one track), inner = its fill area (statbarInner);
+ * strip = top max(minPart, round half up(inner.h / stripParts)) of inner, bar = the rest of inner (10 px bar at scale 1: 3 + 5). Not split
+ * (strip null, bar = inner) when the rest would be under minPart; an empty bar: inner and bar null.
+ */
+export function satietySplit(bar, scale = 1) {
+  const ok = [bar.x, bar.y, bar.w, bar.h].every(Number.isFinite) && bar.w > 0 && bar.h > 0;
+  if (!ok) return { track: bar, inner: null, strip: null, bar: null, isSplit: false };
+  const inner = statbarInner(bar, scale);
+  const min = satietySplitMinPart(scale);
+  const strip = Math.max(min, roundHalfUp(inner.h / HUD_SATIETY_SPLIT.stripParts));
+  const rest = inner.h - strip;
+  if (rest < min || !(inner.w > 0)) return { track: bar, inner, strip: null, bar: inner, isSplit: false };
+  return { track: bar, inner, strip: rect(inner.x, inner.y, inner.w, strip), bar: rect(inner.x, inner.y + strip, inner.w, rest), isSplit: true };
+}
+
+/** UixSatietySplitLayout.IsOnStrip: across the track, from its top edge down to the strip's bottom (left / top in, right / bottom out). */
+export function satietySplitIsOnStrip(split, x, y) {
+  return !!split?.isSplit && x >= split.track.x && x < right(split.track) && y >= split.track.y && y < split.strip.y + split.strip.h;
+}
+
+/**
+ * UixDeficitFlash.Advance: each rise of the owner's flag (HydrateOrDiedrate toggles it every 2.5 s while the deficit is severe) starts one
+ * vanilla flash pulse (statbarFlash from 0); ring only, no jitter. state = { ownerFlag, flashing, flashTime, alpha }.
+ */
+export function deficitFlash(state, ownerFlag, dt) {
+  const prev = state ?? { ownerFlag: false, flashing: false, flashTime: 0, alpha: 0 };
+  const start = ownerFlag && !prev.ownerFlag;
+  const f = statbarFlash(prev.flashing || start, start ? 0 : prev.flashTime, dt);
+  return { ownerFlag, flashing: f.shouldFlash, flashTime: f.flashTime, alpha: f.alpha };
+}
+
+/** UixHydrateOrDiedrateDeficitStyles.DefaultColor: HydrateOrDiedrate's orange made opaque (hex). */
+export const hodDeficitDefaultColor = () => C.toHex(C.withAlpha(C.parseHex(HOD_DEFICIT_OWN_COLOR), 1));
 
 /** The nutrition categories in UixNutritionCategory order (style class suffixes). */
 export const NUTRITION_CATEGORIES = ['fruit', 'vegetable', 'grain', 'protein', 'dairy'];

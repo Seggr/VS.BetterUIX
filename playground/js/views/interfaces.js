@@ -1023,6 +1023,8 @@ const HUD_BARS = [
   ['AddStatbar oxygen (hideable)', 'oxygen', 9000, 40000, 1000, { future: 14000 }],
   ['AddInvStatbar satiety', 'food', 1120, 1500, 100, { rtl: true }],
   ['AddStatbar mod colour', '#408cd9', 37, 50, 5, {}],
+  // TODO-0469: an extra HUD bar (HydrateOrDiedrate's thirst) gets its own class, default = its own colour made opaque.
+  ['Extra HUD bar (thirst, own class)', '#006680', 1120, 1500, 100, { rtl: true, styleClass: `${I.HUD_EXTRA_STATBAR_CLASS_PREFIX}hydrateordiedrate.thirststatsbar` }],
   ['UixStatbar (converted)', 'food', 600, 1500, 100, {}],
 ];
 const HUD_REARM_MS = 4000;
@@ -1032,7 +1034,7 @@ const MOUSE_SVG = (s) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" ar
 
 const fmtValue = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
 
-function hudStatbar(theme, name, tone, value, max, interval, { prev = null, future = null, rtl = false, flash = false, size = HUD_BAR, at = null } = {}) {
+function hudStatbar(theme, name, tone, value, max, interval, { prev = null, future = null, rtl = false, flash = false, pulse = false, size = HUD_BAR, at = null, styleClass = null } = {}) {
   const color = I.statbarColor(theme, tone);
   const p = I.statbarPaint(theme, color);
   const vf = I.statbarFraction(value, 0, max);
@@ -1046,7 +1048,7 @@ function hudStatbar(theme, name, tone, value, max, interval, { prev = null, futu
     .map((r) => `<i style="${px(local(r))};background:${p.tick}"></i>`).join('');
   const text = `${fmtValue(value)} / ${Math.round(max)}`;
   const place = at ? `position:absolute;left:${at.x}px;top:${at.y}px;` : '';
-  return `<div class="uix-iface-hud-bar" style="${place}width:${size.w}px;height:${size.h}px;background:${p.track};border-color:${p.trackBorder}" title="${text}" data-hud-bar="${name}"${flash ? ' data-hud-flash' : ''}>`
+  return `<div class="uix-iface-hud-bar" style="${place}width:${size.w}px;height:${size.h}px;background:${p.track};border-color:${p.trackBorder}" title="${text}" data-hud-bar="${name}"${styleClass ? ` data-uix-style="${styleClass}"` : ''}${flash ? ' data-hud-flash' : ''}${pulse ? ' data-hud-pulse' : ''}>`
     + `<i class="uix-iface-hud-bar__ring" style="border-color:${p.ring};box-shadow:0 0 ${I.HUD_STATBAR_STYLE.flashGlowBlur}px ${p.glow}"></i>`
     + seg(g.ghost, p.ghost, `;opacity:${I.HUD_STATBAR_STYLE.ghostOpacity}`)
     + seg(g.fill, `linear-gradient(180deg, ${p.fillFrom}, ${p.fillTo})`)
@@ -1072,6 +1074,58 @@ function hudNutrition(theme) {
   }).join('');
   return `<div class="uix-iface-hud-host" style="width:${bar.w}px;height:${strip.y + strip.h + I.NUTRITION_BAR.hoverExtra}px">`
     + hudStatbar(theme, 'Satiety', 'food', 1120, NUTRITION_MAX, 100, { rtl: true, at: { x: 0, y: 0 } })
+    + `<div class="uix-iface-nutrition" data-uix-style="nutrition.track" title="${esc(tip)}" style="${px(strip)};background:${colors.track}">${segs}</div></div>`;
+}
+
+/** HydrateOrDiedrate deficit sample (TODO-0471; same as the showcase): 420 of NUTRITION_MAX, its flash flag toggling every 2.5 s. */
+const HOD_DEFICIT_SAMPLE = 420;
+const HOD_FLASH_TOGGLE_MS = 2500;
+
+/**
+ * RestyleHydrateOrDiedrateDeficitBar (TODO-0471): the HUD satiety bar with HydrateOrDiedrate loaded, split by I.satietySplit and drawn as ONE
+ * bar (UixStatbarRenderer.DrawSplit): one track and border, no divider, the mod's nutrition-deficit strip filling the top third of the fill
+ * area (its own class, default = its orange made opaque, pulsing ring around the bar while severe) and satiety the bottom two thirds (10 px
+ * bar: 3 + 5 px of fill); the satiety ticks run through both parts. Hover the top part for the deficit, the rest for satiety
+ * (I.satietySplitIsOnStrip). The nutrition bar (ShowNutritionBar) sits under it unchanged: it only reads the bar's outer bounds.
+ */
+function hudHodDeficit(theme) {
+  const track = { x: 0, y: 0, w: HUD_BAR.w, h: HUD_BAR.h };
+  const s = I.satietySplit(track, 1);
+  const p = I.statbarPaint(theme, I.statbarColor(theme, 'food'));
+  const d = I.statbarPaint(theme, I.hodDeficitDefaultColor());
+  const b = I.HUD_STATBAR.borderWidth;
+  const satiety = 1120;
+  // Inner origin = (0, 0): the bar element's own border is the track border, children sit in its padding box.
+  const local = (r, dx = 0, dy = 0) => ({ x: r.x - s.inner.x + dx, y: r.y - s.inner.y + dy, w: r.w, h: r.h });
+  const gradientSeg = (r, q, part, attrs = '', dx = 0, dy = 0) => (r
+    ? `<i class="uix-iface-hud-bar__seg uix-iface-hud-bar__seg--${part}"${attrs} style="${px(local(r, dx, dy))};background:linear-gradient(180deg, ${q.fillFrom}, ${q.fillTo})"></i>`
+    : '');
+  const top = I.statbarGeometryIn(s.track, s.strip, I.statbarFraction(HOD_DEFICIT_SAMPLE, 0, NUTRITION_MAX), null, null, true);
+  const bottom = I.statbarGeometryIn(s.track, s.bar, I.statbarFraction(satiety, 0, NUTRITION_MAX), null, null, true);
+  const ticks = I.statbarTickRects(s.inner, I.statbarTickCount(0, NUTRITION_MAX, 100))
+    .map((r) => `<i style="${px(local(r))};background:${p.tick};pointer-events:none"></i>`).join('');
+  // Hover areas as I.satietySplitIsOnStrip: the strip from the track's top edge (border included) to the split, satiety below it.
+  const stripHover = { x: -b, y: -b, w: s.track.w, h: s.strip.h + b };
+  const barHover = { x: -b, y: s.strip.h, w: s.track.w, h: s.track.h - b - s.strip.h };
+  const stripTitle = `Nutrition deficit ${HOD_DEFICIT_SAMPLE} / ${NUTRITION_MAX}`;
+  const barTitle = `${fmtValue(satiety)} / ${NUTRITION_MAX}`;
+  // Nutrition bar under the bar, flush with its outer bottom edge (I.nutritionStrip of the unsplit bounds).
+  const strip = I.nutritionStrip(track, 1);
+  const colors = I.nutritionColors(theme);
+  const tip = NUTRITION_LABELS.map((l, i) => `${l}: ${Math.round(I.nutritionFraction(NUTRITION_SAMPLE[i], NUTRITION_MAX) * 100)}%`).join('\n');
+  const segs = I.nutritionSegments(strip, NUTRITION_SAMPLE, NUTRITION_MAX, true).map((r, i) => {
+    const cat = I.NUTRITION_CATEGORIES[i];
+    return r.w > 0 ? `<i class="uix-iface-nutrition-seg" data-uix-style="nutrition.${cat}" style="${px({ ...r, x: r.x - strip.x, y: 0 })};background:${colors[cat]}"></i>` : '';
+  }).join('');
+  return `<div class="uix-iface-hud-host" style="width:${track.w}px;height:${strip.y + strip.h + I.NUTRITION_BAR.hoverExtra}px">`
+    + `<div class="uix-iface-hud-bar" style="left:0;top:0;width:${track.w}px;height:${track.h}px;background:${p.track};border-color:${p.trackBorder}" data-hud-bar="Satiety + nutrition deficit" data-hud-pulse>`
+    + `<i class="uix-iface-hud-bar__ring" style="border-color:${d.ring};box-shadow:0 0 ${I.HUD_STATBAR_STYLE.flashGlowBlur}px ${d.glow}"></i>`
+    // The strip's fill sits inside its hover area (origin -b, -b: offset back by the border) and carries the strip's class.
+    + `<i class="uix-iface-hud-bar__hover" style="${px(stripHover)}" title="${stripTitle}">`
+    + gradientSeg(top.fill, d, 'top', ` data-uix-style="${I.HOD_DEFICIT_CLASS}"`, b, b) + '</i>'
+    + `<i class="uix-iface-hud-bar__hover" style="${px(barHover)}" title="${barTitle}">`
+    + gradientSeg(bottom.fill, p, 'bottom', '', b, -s.strip.h) + '</i>'
+    + ticks + '</div>'
     + `<div class="uix-iface-nutrition" data-uix-style="nutrition.track" title="${esc(tip)}" style="${px(strip)};background:${colors.track}">${segs}</div></div>`;
 }
 
@@ -1246,6 +1300,7 @@ function hudElements(theme) {
   const panel = (w, h, kind) => `<div class="uix-iface-hud-host" style="width:${w}px;height:${h}px"><div class="uix-iface-hud-panel" style="left:0;top:0;width:${w}px;height:${h}px;background:${I.hudPanelFill(theme, kind)};border-color:${I.hudPanelBorder(theme)}"></div></div>`;
   return `<div class="uix-iface-row">${bars}`
     + item('Nutrition bar (ShowNutritionBar; hover)', hudNutrition(theme))
+    + item(`HydrateOrDiedrate deficit strip (RestyleHydrateOrDiedrateDeficitBar, class ${I.HOD_DEFICIT_CLASS}; one bar with satiety, nutrition bar under it; hover)`, hudHodDeficit(theme))
     + item('Boss bar label (RestyleBossBarLabel)', hudBossBar(theme))
     + item('AddGameOverlay (coordinates)', panel(200, 58, 'default'))
     + item('AddGameOverlay light (chat, tutorial)', panel(220, 90, 'light'))
@@ -3101,7 +3156,7 @@ export default {
       + section('Hotbar (UixHotbarStyles / UixHotbarLayout)', `Themed panel, offhand, skill-item gap, 10 slots, slot ${HOTBAR_ACTIVE + 1} active (backpack slots omitted); ${SLOT_GRID.pitch}px pitch.`, hotbar())
       + section('Restyled vanilla elements (global restyle, tier B)', `In game these are REAL vanilla elements (AddShadedDialogBG / AddDialogBG, AddInset, AddVerticalScrollbar, AddCompactVerticalScrollbar, AddSwitch, AddButton / AddSmallButton, AddSlider, AddDropDown, AddToggleButton / AddIconButton, AddTextInput / AddNumberInput / AddTextArea, AddItemSlotGrid) drawn by the RestyleX switches of betteruix-vanilla.json in every unconverted vanilla or mod window; a switch set to false shows vanilla's look. Shaded BG: stroke 5, alpha 0.75. Scrollbars: drag or hover the thumb (it widens; compact ${I.LEGACY_SCROLLBAR.compactThumbWidth} → ${I.LEGACY_SCROLLBAR.compactThumbHoverWidth}px). Switches: off, on, disabled off, disabled on (click to toggle), in vanilla's ${VANILLA_SWITCH.size}px square. Text buttons (RestyleTextButtons): AddButton, AddSmallButton, SetActive(true) and disabled in the button.secondary look over vanilla's bounds, font and text placement; text-only buttons (EnumButtonStyle.None) stay vanilla. Sliders (RestyleSliders): the G13 look (slider.track, slider.fill, slider, slider.value, slider.alarm) over vanilla's mouse range. Dropdowns, toggle / icon buttons and text / number inputs take the UixDropDown, UixToggleButton and UixNumberEditor looks (dropdown, toggle, toggle.on, input, input.stepper; TODO-0208). Slots: plain, mining bag, sturdy mining bag, quiver and gear colours mixed ${SLOT_STYLE.backgroundTintAmount * 100}% into the themed well.`,
         legacyElements(theme))
-      + section('HUD (batch 2: global restyle + HUD replacements)', `In game these are REAL vanilla HUD elements drawn through RestyleStatbars / RestyleGameOverlays / RestyleKeyHints / RestyleItemTooltips (UixStatbar is the themed bar for converted windows), and the in-game error / discovery HUDs replaced by ReplaceIngameError / ReplaceIngameDiscovery. Bars keep vanilla bounds: ticks every line interval (max ${I.HUD_STATBAR.maxTicks}), the health bar flashes every ${HUD_REARM_MS / 1000} s with a previous-value ghost, oxygen shows a future value, satiety fills right to left (with the stacked nutrition strip flush under it: ShowNutritionBar, one nutrition.* class per food category), the blue bar keeps a mod's own colour (hover for the value). Key chips keep vanilla's exact advance; help lines get a pill. The error toast hides after ${I.INGAME_ERROR.visibleMs / 1000} s (vanilla) and fades over the last ${I.INGAME_ERROR.fadeMs} ms; the discovery text box is re-centred (fixed x ${I.discoveryCenteredX()}). Title cards (CinematicTitleCards, FEAT-0078: the welcome and temporal storm messages) fade in over ${I.TITLE_CARD_TIMING.defaultFadeInSeconds} s rising ${I.TITLE_CARD_TIMING.defaultRiseUnits} px, hold ${I.TITLE_CARD_TIMING.defaultHoldSeconds} s and fade out over ${I.TITLE_CARD_TIMING.defaultFadeOutSeconds} s (queued cards follow after ${I.TITLE_CARD_TIMING.defaultGapSeconds} s); the block is centred at ${Math.round(I.TITLE_CARD_LAYOUT.centerYFraction * 100)} % of the frame height over a soft full-width scrim.`,
+      + section('HUD (batch 2: global restyle + HUD replacements)', `In game these are REAL vanilla HUD elements drawn through RestyleStatbars / RestyleGameOverlays / RestyleKeyHints / RestyleItemTooltips (UixStatbar is the themed bar for converted windows), and the in-game error / discovery HUDs replaced by ReplaceIngameError / ReplaceIngameDiscovery. Bars keep vanilla bounds: ticks every line interval (max ${I.HUD_STATBAR.maxTicks}), the health bar flashes every ${HUD_REARM_MS / 1000} s with a previous-value ghost, oxygen shows a future value, satiety fills right to left (with the stacked nutrition strip flush under it: ShowNutritionBar, one nutrition.* class per food category; with HydrateOrDiedrate the top third of its fill is that mod's nutrition-deficit strip, still one bar: one track, no divider, the satiety ticks through both parts, RestyleHydrateOrDiedrateDeficitBar, class ${I.HOD_DEFICIT_CLASS}, a ring pulse each time the mod flags a severe deficit; hover the top part for the deficit), the blue bar keeps a mod's own colour (hover for the value). Key chips keep vanilla's exact advance; help lines get a pill. The error toast hides after ${I.INGAME_ERROR.visibleMs / 1000} s (vanilla) and fades over the last ${I.INGAME_ERROR.fadeMs} ms; the discovery text box is re-centred (fixed x ${I.discoveryCenteredX()}). Title cards (CinematicTitleCards, FEAT-0078: the welcome and temporal storm messages) fade in over ${I.TITLE_CARD_TIMING.defaultFadeInSeconds} s rising ${I.TITLE_CARD_TIMING.defaultRiseUnits} px, hold ${I.TITLE_CARD_TIMING.defaultHoldSeconds} s and fade out over ${I.TITLE_CARD_TIMING.defaultFadeOutSeconds} s (queued cards follow after ${I.TITLE_CARD_TIMING.defaultGapSeconds} s); the block is centred at ${Math.round(I.TITLE_CARD_LAYOUT.centerYFraction * 100)} % of the frame height over a soft full-width scrim.`,
         hudElements(theme))
       + section('Main menu welcome screen (UixMainMenuScreenLayout / UixCreditsRoll / UixMainMenuStyles)', `FEAT-0057, only with BetterMods installed and enabled (ReplaceMainMenu = false keeps vanilla). Vanilla GuiElements and Cairo only. Vanilla's brown sidebar panel is gone: the left column (vanilla's ${MM_SIDEBAR} px sidebar width, ${I.MAIN_MENU_SCREEN.padding} px padding) holds only the floating ornate buttons (button.ornate.adventure, Md, ${I.MAIN_MENU_SCREEN.buttonGap} px apart, vertically centred in the window at every size; a click on a button reaches it even inside vanilla's invisible ${I.MAIN_MENU_SCREEN.homeClickBottom} px home-click zone). A ${I.MAIN_MENU_SCREEN.barHeight} px bar (mainmenu.bar) runs edge to edge along the bottom: vanilla's account text inline on the left (mainmenu.footer), vanilla's quote in the middle (home screen only) and the version on the right. Home screen: the transparent logo fills the whole window behind everything (uniform scale, centred, never cropped; static, no motion), vanilla's greeting box sits over it, centred between the window centre and the credits column, ${I.MAIN_MENU_SCREEN.greetingBarGap} px above the bar, with a close button (mainmenu.greeting.close: hides it until the message text changes), translucent (mainmenu.greeting: the theme surface at ${Math.round(I.MAIN_MENU_STYLE.greetingFillAlpha * 100)} %; hidden when it is wider than that space, e.g. 1920 x 1080 at GUI scale 2), and the credits scroll up at ${I.CREDITS_ROLL.scrollSpeed} px/s in a column on the right from the window top down to the bar. <b>Movie credits (FEAT-0057 c6; C# UixCreditsMovieLayout, key ShowMovieCredits, off = the plain list of the game's names):</b> the curated data file the mod ships (BetterUIX/assets/betteruix/config/mainmenu-credits.json, every name of the game's credits screen; missing or invalid in game: the game's own credits in this look; check: node playground/dev/credits-check.mjs) in a ${I.MAIN_MENU_SCREEN.creditsWidth} px column (a ${I.MAIN_MENU_SCREEN.creditsNarrowWidth} px column with each role stacked over its centred names when the wide one would reach the buttons, e.g. 1280 x 720 at GUI scale 2; the review button forces it): title card (mainmenu.credits.title / .subtitle), department headings (mainmenu.credits.heading), rows with the role right-aligned left of a ${CREDITS_MOVIE.gutter} px centred gutter (mainmenu.credits.role) and the name left-aligned right of it (mainmenu.credits.name; names sharing a role stack under it), name-only sections centred, a sub-heading per translator language (mainmenu.credits.subheading), and a linear fade band ${CREDITS_MOVIE.fadeBandRows} name rows tall at both edges, from 100 % to ${Math.round(CREDITS_MOVIE.fadeEdgeAlpha * 100)} % at the edge (CREDITS_MOVIE.fadeBandRows; tune it, scrub the roll or pause it with the controls above the mock). Other screens (Worlds, Settings, Mods; user decision 2026-12-08, key ShowHomeLayerBehindScreens, reverses the earlier "no logo, no credits"): the logo and the scrolling credits keep drawing behind the screen, dimmed by mainmenu.home.scrim (the theme overlay at ${Math.round(I.MAIN_MENU_STYLE.homeScrimAlpha * 100)} %), so its window reads as drawn on top of the home screen (in game a plain draw: no hover, no clicks); the greeting box and the quote stay home-only. Going home (a window's close button, Escape) switches back to the home screen like vanilla's logo click instead of rebuilding the menu (key QuickReturnHome: the background, the sidebar and the Worlds / Settings / Mods state stay); a language, font, mod or mod-profile change still rebuilds it. Worlds opens vanilla's Singleplayer screen with a tab strip (mainmenu.worldtabs panel, mainmenu.worldtab / .active underline tabs) that switches to Multiplayer. Pick a button, credit line, the greeting, the bar, the account text or a tab with the Style exporter.`,
         mainMenuScreens(theme))
@@ -3327,6 +3382,8 @@ export default {
     // HUD: the health bar's flash (UixStatbarLayout.AdvanceFlash: ring opacity + jitter) re-armed every HUD_REARM_MS, and the
     // error toast's 5 s life (UixIngameErrorLayout.Alpha), replayed with a shake on click.
     const flashBars = [...root.querySelectorAll('[data-hud-flash]')].map((el) => ({ el, ring: el.querySelector('.uix-iface-hud-bar__ring'), state: { shouldFlash: true, flashTime: 0 } }));
+    // HydrateOrDiedrate deficit strip (TODO-0471): one ring pulse per rise of the mod's flag (toggled every 2.5 s), no jitter.
+    const pulseBars = [...root.querySelectorAll('[data-hud-pulse]')].map((el) => ({ ring: el.querySelector('.uix-iface-hud-bar__ring'), state: null }));
     const toast = root.querySelector('[data-hud-error]');
     let errorStart = performance.now();
     toast?.addEventListener('click', () => {
@@ -3363,6 +3420,11 @@ export default {
       if (now - lastArm >= HUD_REARM_MS) {
         lastArm = now;
         flashBars.forEach((b) => { b.state = { shouldFlash: true, flashTime: 0 }; });
+      }
+      const ownerFlag = Math.floor(now / HOD_FLASH_TOGGLE_MS) % 2 === 0;
+      for (const b of pulseBars) {
+        b.state = I.deficitFlash(b.state, ownerFlag, dt);
+        b.ring.style.opacity = b.state.alpha.toFixed(3);
       }
       for (const b of flashBars) {
         const f = I.statbarFlash(b.state.shouldFlash, b.state.flashTime, dt);

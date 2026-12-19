@@ -4033,6 +4033,24 @@ body.is-picking .uix-iface-grip { pointer-events: auto; }
   border-radius: max(0px, calc(var(--uix-radius-sm) - 1px));
 }
 
+/* Split bar (UixStatbarRenderer.DrawSplit, TODO-0471): one track; the top part's segments are square at the bottom, the bottom part's at
+   the top (UixSatietySplitLayout.StripRadii / BarRadii), so the parts meet without a seam. Each part's hover area holds its segments. */
+.uix-iface-hud-bar__seg--top {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.uix-iface-hud-bar__seg--bottom {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.uix-iface-hud-bar__hover > * {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+}
+
 .uix-iface-hud-bar__ring {
   inset: -3px;
   border-radius: calc(var(--uix-radius-sm) + 2px);

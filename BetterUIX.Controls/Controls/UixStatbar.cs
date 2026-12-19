@@ -67,6 +67,59 @@ public static class UixStatbarRenderer
         ArgumentNullException.ThrowIfNull(ticks);
         UixTheme theme = runtime.Theme;
         float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
+        UixStatbarGeometry g = Geometry(frame, frame.Bar, UixStatbarLayout.Inner(frame.Bar, scale));
+
+        SdfShapeRenderer shapes = runtime.Shapes;
+        if (frame.FlashStrength > 0f)
+        {
+            shapes.Draw(UixStatbarStyles.FlashRing(theme, g.Track, frame.Color, frame.FlashStrength, scale), z);
+        }
+        shapes.Draw(UixSlotStyles.ToShape(UixStatbarStyles.Track(theme), g.Track, scale), z);
+        DrawSegments(shapes, theme, g, frame.Color, scale, null, z);
+        DrawTicks(runtime, theme, frame, g.Inner, ticks, scale, z);
+    }
+
+    /// <summary>
+    /// Draws a bar split into two parts (<see cref="UixSatietySplit"/>, TODO-0471: the satiety bar with HydrateOrDiedrate's deficit strip)
+    /// as ONE bar: one track and border around <see cref="UixSatietySplit.Track"/>, <paramref name="strip"/> filling the top part
+    /// (<see cref="UixSatietySplit.Strip"/>) and <paramref name="bar"/> the bottom part (<see cref="UixSatietySplit.Bar"/>) with no border or
+    /// divider between them (their segments square where they meet, <see cref="UixSatietySplitLayout.StripRadii"/> /
+    /// <see cref="UixSatietySplitLayout.BarRadii"/>), then <paramref name="bar"/>'s ticks through the whole fill area
+    /// (<see cref="UixSatietySplit.Inner"/>). Each frame's flash ring goes around the whole track in its own colour. The frames'
+    /// <see cref="UixStatbarFrame.Bar"/> is not used (the split gives the geometry). Does nothing for a split that is not split.
+    /// </summary>
+    public static void DrawSplit(UixRuntime runtime, in UixSatietySplit split, in UixStatbarFrame bar, in UixStatbarFrame strip,
+        UixStatbarTicks ticks, float z = 50f)
+    {
+        ArgumentNullException.ThrowIfNull(runtime);
+        ArgumentNullException.ThrowIfNull(ticks);
+        if (!split.IsSplit)
+        {
+            return;
+        }
+        UixTheme theme = runtime.Theme;
+        float scale = UixPixel.SafeScale(RuntimeEnv.GUIScale);
+        UixStatbarGeometry top = Geometry(strip, split.Track, split.Strip);
+        UixStatbarGeometry bottom = Geometry(bar, split.Track, split.Bar);
+
+        SdfShapeRenderer shapes = runtime.Shapes;
+        if (bar.FlashStrength > 0f)
+        {
+            shapes.Draw(UixStatbarStyles.FlashRing(theme, split.Track, bar.Color, bar.FlashStrength, scale), z);
+        }
+        if (strip.FlashStrength > 0f)
+        {
+            shapes.Draw(UixStatbarStyles.FlashRing(theme, split.Track, strip.Color, strip.FlashStrength, scale), z);
+        }
+        shapes.Draw(UixSlotStyles.ToShape(UixStatbarStyles.Track(theme), split.Track, scale), z);
+        DrawSegments(shapes, theme, top, strip.Color, scale, true, z);
+        DrawSegments(shapes, theme, bottom, bar.Color, scale, false, z);
+        DrawTicks(runtime, theme, bar, split.Inner, ticks, scale, z);
+    }
+
+    /// <summary>The geometry of <paramref name="frame"/>'s values in <paramref name="inner"/> (track <paramref name="track"/>).</summary>
+    private static UixStatbarGeometry Geometry(in UixStatbarFrame frame, UixRect track, UixRect inner)
+    {
         float range = frame.Max - frame.Min;
         float valueFraction = UixStatbarLayout.Fraction(frame.Value, frame.Min, frame.Max);
         float? ghost = null;
@@ -75,29 +128,41 @@ public static class UixStatbarRenderer
             ghost = UixStatbarLayout.GhostFraction(valueFraction, UixStatbarLayout.Fraction(previous, frame.Min, frame.Max), frame.PreviousSize);
         }
         float? future = frame.Future is { } f && range > 0f ? (f - frame.Value) / range : null;
-        UixStatbarGeometry g = UixStatbarLayout.Compute(frame.Bar, scale, valueFraction, ghost, future, frame.RightToLeft);
+        return UixStatbarLayout.ComputeIn(track, inner, valueFraction, ghost, future, frame.RightToLeft);
+    }
 
-        SdfShapeRenderer shapes = runtime.Shapes;
-        if (frame.FlashStrength > 0f)
-        {
-            shapes.Draw(UixStatbarStyles.FlashRing(theme, g.Track, frame.Color, frame.FlashStrength, scale), z);
-        }
-        shapes.Draw(UixSlotStyles.ToShape(UixStatbarStyles.Track(theme), g.Track, scale), z);
+    /// <summary>Ghost, fill and future of <paramref name="g"/>; <paramref name="splitTop"/>: null = all corners round, true / false = the top / bottom part of a split.</summary>
+    private static void DrawSegments(SdfShapeRenderer shapes, UixTheme theme, in UixStatbarGeometry g, UixColor color, float scale, bool? splitTop,
+        float z)
+    {
         if (g.Ghost.Width > 0f)
         {
-            shapes.Draw(UixSlotStyles.ToShape(UixStatbarStyles.Ghost(theme, frame.Color), g.Ghost, scale), z);
+            shapes.Draw(Part(UixSlotStyles.ToShape(UixStatbarStyles.Ghost(theme, color), g.Ghost, scale), splitTop), z);
         }
         if (g.Fill.Width > 0f)
         {
-            shapes.Draw(UixSlotStyles.ToShape(UixStatbarStyles.Fill(theme, frame.Color), g.Fill, scale), z);
+            shapes.Draw(Part(UixSlotStyles.ToShape(UixStatbarStyles.Fill(theme, color), g.Fill, scale), splitTop), z);
         }
         if (g.Future.Width > 0f)
         {
-            shapes.Draw(UixSlotStyles.ToShape(UixStatbarStyles.Future(theme), g.Future, scale), z);
+            shapes.Draw(Part(UixSlotStyles.ToShape(UixStatbarStyles.Future(theme), g.Future, scale), splitTop), z);
         }
+    }
 
+    private static UixShapeStyle Part(in UixShapeStyle shape, bool? splitTop) => splitTop switch
+    {
+        true => shape with { Radii = UixSatietySplitLayout.StripRadii(shape.Radii.TopLeft) },
+        false => shape with { Radii = UixSatietySplitLayout.BarRadii(shape.Radii.TopLeft) },
+        _ => shape,
+    };
+
+    /// <summary><paramref name="frame"/>'s line-interval ticks across <paramref name="inner"/> (full height), flat rectangles.</summary>
+    private static void DrawTicks(UixRuntime runtime, UixTheme theme, in UixStatbarFrame frame, UixRect inner, UixStatbarTicks ticks, float scale,
+        float z)
+    {
+        SdfShapeRenderer shapes = runtime.Shapes;
         int count = UixStatbarLayout.TickCount(frame.Min, frame.Max, frame.LineInterval);
-        UixRect[] rects = ticks.Get(count, g.Inner.Width, g.Inner.Height, scale);
+        UixRect[] rects = ticks.Get(count, inner.Width, inner.Height, scale);
         // The ticks are flat rectangles, not shapes: they follow the shape renderer's ambient opacity (cinematic HUD fade) by hand.
         float ambient = float.IsNaN(shapes.AmbientOpacity) ? 1f : Math.Clamp(shapes.AmbientOpacity, 0f, 1f);
         if (rects.Length > 0 && ambient > 0f)
@@ -105,8 +170,8 @@ public static class UixStatbarRenderer
             UixColor c = UixStatbarStyles.Tick(theme);
             int argb = ColorUtil.ToRgba((int)(c.A * ambient * 255f), (int)(c.R * 255f), (int)(c.G * 255f), (int)(c.B * 255f));
             IRenderAPI render = runtime.Api.Render;
-            float ox = UixPixel.RoundHalfUp(g.Inner.X);
-            float oy = g.Inner.Y;
+            float ox = UixPixel.RoundHalfUp(inner.X);
+            float oy = inner.Y;
             foreach (UixRect r in rects)
             {
                 render.RenderRectangle(ox + r.X, oy + r.Y, z, r.Width, r.Height, argb);
