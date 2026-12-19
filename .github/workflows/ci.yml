@@ -29,6 +29,8 @@ env:
   # the zip) when the dll's references do not match this game or do not fit dependencies.game.
   # Tests are not part of CI: they need native game libraries and run locally (test.ps1) against
   # the 1.22.7 install, like dev builds and deploys; only this packaged build targets 1.22.0.
+  # .github/actions/setup-vintagestory and .github/scripts/check-game-refs.ps1 are shared copies,
+  # duplicated in EvenBetterHandbook; package.sh is this mod's own.
   VS_GAME_VERSION: '1.22.0'
 
 jobs:

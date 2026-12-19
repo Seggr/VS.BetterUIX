@@ -6,6 +6,8 @@ description: >-
   the official version index (api.vintagestory.at), takes third-party libraries the server archive
   lacks (OpenTK.Graphics, OpenTK.Core) from pinned NuGet packages, caches both, and exports
   VINTAGE_STORY and VS_LIB_FALLBACK for the build. Game files are never uploaded anywhere else.
+  Shared with EvenBetterHandbook: this action and fetch.sh are duplicated there (only the modinfo.json
+  path in this file differs); change both copies together.
 
 inputs:
   game-version:

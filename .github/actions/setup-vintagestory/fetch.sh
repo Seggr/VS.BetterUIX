@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Puts the Vintage Story assemblies BetterUIX compiles against into VS_DIR, and the third-party libraries the game
+# Puts the Vintage Story assemblies the mod compiles against into VS_DIR, and the third-party libraries the game
 # archive lacks into VS_FALLBACK_DIR.
+# SHARED COPY: this file is duplicated, byte for byte, in BetterUIX and EvenBetterHandbook
+# (.github/actions/setup-vintagestory/fetch.sh); change both copies together.
 #
 # Inputs (environment):
 #   VS_VERSION       game version, e.g. 1.22.0
@@ -17,7 +19,7 @@
 # extracted; the archive itself is deleted. Game files never leave the runner except through the actions/cache entry.
 #
 # The server archive has no Lib/OpenTK.Graphics.dll or Lib/OpenTK.Core.dll (client-only libraries), which BetterUIX
-# references. Rather than downloading the ~590 MB client archive, those THIRD-PARTY libraries come from their NuGet
+# references (EvenBetterHandbook's mod project does not; only its local tests do). Rather than downloading the ~590 MB client archive, those THIRD-PARTY libraries come from their NuGet
 # packages (pinned version and SHA-512; the version the game's VintagestoryLib references) into VS_FALLBACK_DIR, which
 # Directory.Build.props' VS_LIB_FALLBACK uses for Lib references missing from VINTAGE_STORY. Vintage Story assemblies
 # (VintagestoryAPI, VintagestoryLib, Mods/*) never come from anywhere but the md5-checked official archive.

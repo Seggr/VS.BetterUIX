@@ -14,6 +14,9 @@
          major.minor.patch; an unparseable minimum fails.
     Failure lines use build.ps1's format: "PACKAGE FAILED (<label>): dll references VintagestoryAPI <ver> but modinfo
     declares game <min>; <hint>". Under GitHub Actions they are also error annotations. The caller deletes the zip.
+
+    SHARED COPY: this file is duplicated, byte for byte, in BetterUIX and EvenBetterHandbook
+    (.github/scripts/check-game-refs.ps1); change both copies together.
 .PARAMETER Dll
     The mod dll to check (read from the packaged zip).
 .PARAMETER Modinfo
@@ -25,7 +28,7 @@
 .PARAMETER LibFallback
     Optional: the VS_LIB_FALLBACK folder; referenced third-party libraries taken from there are listed.
 .PARAMETER Label
-    Shown in failure lines, e.g. "BetterUIX (release package)".
+    Shown in failure lines, e.g. "BetterUIX (release package)" or "EvenBetterHandbook (release package)".
 .PARAMETER Hint
     Appended to the modinfo-mismatch failure line.
 #>
