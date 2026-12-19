@@ -185,10 +185,10 @@ public class UixModsScreenStylesTests
     private static readonly UixColorTokens C = Theme.Colors;
 
     [Fact]
-    public void AllClasses_18_Distinct_ModsPrefix()
+    public void AllClasses_21_Distinct_ModsPrefix()
     {
-        Assert.Equal(18, UixModsScreenStyles.AllClasses.Length);
-        Assert.Equal(18, UixModsScreenStyles.AllClasses.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.Equal(21, UixModsScreenStyles.AllClasses.Length);
+        Assert.Equal(21, UixModsScreenStyles.AllClasses.Distinct(StringComparer.OrdinalIgnoreCase).Count());
         Assert.All(UixModsScreenStyles.AllClasses, n => Assert.StartsWith("mods.", n));
         Assert.Equal(
             new[]
@@ -196,8 +196,99 @@ public class UixModsScreenStylesTests
                 "mods.card", "mods.card.selected", "mods.card.off", "mods.card.error", "mods.card.icon", "mods.card.version", "mods.cardbutton",
                 "mods.cardbutton.warning", "mods.cardbutton.disabled", "mods.profiletab", "mods.profiletab.viewed", "mods.profiletab.applied",
                 "mods.detail", "mods.empty", "mods.version.remote", "mods.updatestatus", "mods.note", "mods.card.dim",
+                "mods.cardbutton.icon", "mods.cardbutton.icon.off", "mods.cardbutton.icon.slash",
             },
             UixModsScreenStyles.AllClasses);
+    }
+
+    [Fact]
+    public void CardButtonIcon_ClassConstants()
+    {
+        Assert.Equal("mods.cardbutton.icon", UixModsScreenStyles.CardButtonIconClass);
+        Assert.Equal("mods.cardbutton.icon.off", UixModsScreenStyles.CardButtonIconOffClass);
+        Assert.Equal("mods.cardbutton.icon.slash", UixModsScreenStyles.CardButtonIconSlashClass);
+    }
+
+    [Fact]
+    public void CardButtonIcon_On_IsFramedCardButton()
+    {
+        Assert.Equal(UixModsScreenStyles.CardButton(Theme, warning: false), UixModsScreenStyles.CardButtonIcon(Theme, off: false));
+    }
+
+    [Fact]
+    public void CardButtonIcon_Normal_HasBorderAndOpaqueFill()
+    {
+        foreach (bool off in new[] { false, true })
+        {
+            UixVisual normal = UixModsScreenStyles.CardButtonIcon(Theme, off).Normal;
+            Assert.True(normal.BorderWidth > 0f, $"off={off}: BorderWidth {normal.BorderWidth}");
+            Assert.True(normal.BorderColor.A > 0f, $"off={off}: border transparent");
+            Assert.True(normal.FillFrom.A > 0f && normal.FillTo.A > 0f, $"off={off}: fill transparent");
+        }
+    }
+
+    [Fact]
+    public void CardButtonIcon_Off_MutedGlyphAtRest_TextColourOnHoverAndPress()
+    {
+        UixStateStyles on = UixModsScreenStyles.CardButtonIcon(Theme, off: false);
+        UixStateStyles off = UixModsScreenStyles.CardButtonIcon(Theme, off: true);
+        Assert.Equal(C.TextMuted, off.Normal.TextColor);
+        Assert.Equal(on.Normal with { TextColor = C.TextMuted }, off.Normal);
+        Assert.Equal(on.Hover, off.Hover);
+        Assert.Equal(on.Active, off.Active);
+        Assert.Equal(on.Disabled, off.Disabled);
+        Assert.NotEqual(C.TextMuted, off.Hover.TextColor);
+    }
+
+    [Fact]
+    public void CardButtonIconSlash_DangerToneText_BackgroundHalo()
+    {
+        UixStateStyles s = UixModsScreenStyles.CardButtonIconSlash(Theme);
+        Assert.Equal(UixModsScreenStyles.ToneText(Theme, UixModsTone.Danger), s.Normal.TextColor);
+        Assert.Equal(C.Danger.Lighten(UixModsScreenStyles.ToneTextLighten), s.Normal.TextColor);
+        Assert.Equal(C.Background, s.Normal.BorderColor);
+        Assert.Equal(1f, s.Normal.BorderWidth);
+        Assert.Equal(s.Normal, s.Hover);
+        Assert.Equal(s.Normal, s.Active);
+        Assert.Equal(s.Normal with { Opacity = BetterUIX.Controls.Controls.UixFormStyles.DisabledMutedOpacity }, s.Disabled);
+    }
+
+    [Theory]
+    [MemberData(nameof(Presets))]
+    public void CardButtonIcon_EveryTheme_OnIsFramed_OffMutedOnlyAtRest(string presetId)
+    {
+        UixTheme theme = UixThemePresets.Get(presetId).Theme;
+        UixStateStyles framed = UixModsScreenStyles.CardButton(theme, warning: false);
+        UixStateStyles on = UixModsScreenStyles.CardButtonIcon(theme, off: false);
+        UixStateStyles off = UixModsScreenStyles.CardButtonIcon(theme, off: true);
+        Assert.Equal(framed, on);
+        Assert.Equal(framed.Normal with { TextColor = theme.Colors.TextMuted }, off.Normal);
+        Assert.Equal(framed.Hover, off.Hover);
+        Assert.Equal(framed.Active, off.Active);
+        Assert.Equal(framed.Disabled, off.Disabled);
+    }
+
+    [Theory]
+    [MemberData(nameof(Presets))]
+    public void CardButtonIconSlash_EveryTheme_DangerToneOverBackgroundHalo_NoFill(string presetId)
+    {
+        UixTheme theme = UixThemePresets.Get(presetId).Theme;
+        UixStateStyles s = UixModsScreenStyles.CardButtonIconSlash(theme);
+        Assert.Equal(UixModsScreenStyles.ToneText(theme, UixModsTone.Danger), s.Normal.TextColor);
+        Assert.Equal(theme.Colors.Background, s.Normal.BorderColor);
+        Assert.Equal(1f, s.Normal.BorderWidth);
+        Assert.Equal(0f, s.Normal.FillFrom.A);
+        Assert.Equal(0f, s.Normal.FillTo.A);
+        Assert.Equal(s.Normal, s.Hover);
+        Assert.Equal(s.Normal, s.Active);
+        Assert.True(s.Disabled.Opacity < s.Normal.Opacity, $"disabled opacity {s.Disabled.Opacity}");
+    }
+
+    [Fact]
+    public void CardButtonIcon_NullTheme_Throws()
+    {
+        Assert.Throws<ArgumentNullException>(() => UixModsScreenStyles.CardButtonIcon(null!, off: false));
+        Assert.Throws<ArgumentNullException>(() => UixModsScreenStyles.CardButtonIconSlash(null!));
     }
 
     [Fact]
@@ -412,6 +503,9 @@ public sealed class UixMainMenuRound2StyleRegistryTests : IDisposable
         UixModsScreenStyles.UpdateStatusClass => UixModsScreenStyles.UpdateStatus(theme),
         UixModsScreenStyles.NoteClass => UixModsScreenStyles.Note(theme),
         UixModsScreenStyles.CardDimClass => UixModsScreenStyles.CardDim(theme),
+        UixModsScreenStyles.CardButtonIconClass => UixModsScreenStyles.CardButtonIcon(theme, off: false),
+        UixModsScreenStyles.CardButtonIconOffClass => UixModsScreenStyles.CardButtonIcon(theme, off: true),
+        UixModsScreenStyles.CardButtonIconSlashClass => UixModsScreenStyles.CardButtonIconSlash(theme),
         _ => throw new ArgumentOutOfRangeException(nameof(name)),
     };
 

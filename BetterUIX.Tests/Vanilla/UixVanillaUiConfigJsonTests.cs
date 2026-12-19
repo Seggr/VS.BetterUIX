@@ -56,6 +56,7 @@ public class UixVanillaUiConfigJsonTests
         ReplaceMainMenuServerDashboard = false,
         RestyleMainMenuDevLog = false,
         SkinEvenBetterHandbook = false,
+        RestyleBetterModsIconButtons = false,
     };
 
     private const string AllFalseJson = """
@@ -105,7 +106,8 @@ public class UixVanillaUiConfigJsonTests
           "ReplaceMainMenuLoginUpdate": false,
           "ReplaceMainMenuServerDashboard": false,
           "RestyleMainMenuDevLog": false,
-          "SkinEvenBetterHandbook": false
+          "SkinEvenBetterHandbook": false,
+          "RestyleBetterModsIconButtons": false
         }
         """;
 
@@ -270,7 +272,8 @@ public class UixVanillaUiConfigJsonTests
                 "ReplaceMainMenuSettings", "RestyleBetterModsScreen", "RestyleLoadingScreens", "RestylePauseMenu",
                 "CustomizePlaystyleAsDialog", "ShowMovieCredits", "ReplaceMainMenuWorldEdit", "QuickReturnHome",
                 "ShowHomeLayerBehindScreens", "ReplaceMainMenuConfirm", "ReplaceMainMenuMessage", "ReplaceMainMenuModDownloads",
-                "ReplaceMainMenuLoginUpdate", "ReplaceMainMenuServerDashboard", "RestyleMainMenuDevLog", "SkinEvenBetterHandbook" },
+                "ReplaceMainMenuLoginUpdate", "ReplaceMainMenuServerDashboard", "RestyleMainMenuDevLog", "SkinEvenBetterHandbook",
+                "RestyleBetterModsIconButtons" },
             UixVanillaUiConfigJson.Keys);
         Assert.Equal("ReplaceContainerDialog", UixVanillaUiConfigJson.ReplaceContainerDialogKey);
         Assert.Equal("ReplaceHotbar", UixVanillaUiConfigJson.ReplaceHotbarKey);
@@ -484,6 +487,7 @@ public class UixVanillaUiConfigJsonTests
               "ReplaceMainMenuServerDashboard": false, // Vintagehosting server dashboard
               "RestyleMainMenuDevLog": false, // developer log screen
               "SkinEvenBetterHandbook": false, // EvenBetterHandbook skin
+              "RestyleBetterModsIconButtons": false, // BetterMods icon card buttons
             }
             """;
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
@@ -542,7 +546,8 @@ public class UixVanillaUiConfigJsonTests
               "replaceMAINMENUloginUPDATE": false,
               "replaceMAINmenuSERVERdashboard": false,
               "restyleMAINmenuDEVlog": false,
-              "SKINevenBETTERhandbook": false
+              "SKINevenBETTERhandbook": false,
+              "restyleBETTERmodsICONbuttons": false
             }
             """;
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
@@ -724,13 +729,14 @@ public class UixVanillaUiConfigJsonTests
               "ReplaceMainMenuLoginUpdate": "login",
               "ReplaceMainMenuServerDashboard": "host",
               "RestyleMainMenuDevLog": "devlog",
-              "SkinEvenBetterHandbook": "ebh"
+              "SkinEvenBetterHandbook": "ebh",
+              "RestyleBetterModsIconButtons": "icons"
             }
             """;
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
         Assert.Equal(UixVanillaUiConfig.Default, r.Config);
         Assert.False(r.NeedsRewrite);
-        Assert.Equal(46, r.Errors.Count);
+        Assert.Equal(47, r.Errors.Count);
         Assert.Equal(UixVanillaUiConfigJson.Keys.Count, r.Errors.Count);
         foreach (string key in UixVanillaUiConfigJson.Keys)
         {
@@ -1450,7 +1456,7 @@ public class UixVanillaUiConfigJsonTests
             "RestylePauseMenu", "CustomizePlaystyleAsDialog", "ShowMovieCredits", "ReplaceMainMenuWorldEdit",
             "QuickReturnHome", "ShowHomeLayerBehindScreens", "ReplaceMainMenuConfirm", "ReplaceMainMenuMessage",
             "ReplaceMainMenuModDownloads", "ReplaceMainMenuLoginUpdate", "ReplaceMainMenuServerDashboard", "RestyleMainMenuDevLog",
-            "SkinEvenBetterHandbook",
+            "SkinEvenBetterHandbook", "RestyleBetterModsIconButtons",
         };
 
     public static IEnumerable<object[]> CoreWindowKeyNames() => CoreWindowNames.Select(k => new object[] { k });
@@ -1496,6 +1502,7 @@ public class UixVanillaUiConfigJsonTests
         "ReplaceMainMenuServerDashboard" => c with { ReplaceMainMenuServerDashboard = value },
         "RestyleMainMenuDevLog" => c with { RestyleMainMenuDevLog = value },
         "SkinEvenBetterHandbook" => c with { SkinEvenBetterHandbook = value },
+        "RestyleBetterModsIconButtons" => c with { RestyleBetterModsIconButtons = value },
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, null),
     };
 
@@ -1574,7 +1581,8 @@ public class UixVanillaUiConfigJsonTests
                 CustomizePlaystyleAsDialog = true, ShowMovieCredits = true, ReplaceMainMenuWorldEdit = true, QuickReturnHome = true,
                 ShowHomeLayerBehindScreens = true, ReplaceMainMenuConfirm = true, ReplaceMainMenuMessage = true,
                 ReplaceMainMenuModDownloads = true, ReplaceMainMenuLoginUpdate = true, ReplaceMainMenuServerDashboard = true,
-                RestyleMainMenuDevLog = true, SkinEvenBetterHandbook = true },
+                RestyleMainMenuDevLog = true, SkinEvenBetterHandbook = true,
+                RestyleBetterModsIconButtons = true },
             r.Config);
         Assert.True(r.NeedsRewrite);
         Assert.Empty(r.Warnings);

@@ -61,16 +61,17 @@ public class UixVanillaUiConfigMainMenuRound2KeysTests
         // (audit CF-01), then QuickReturnHome and ShowHomeLayerBehindScreens (main menu continuity, 2026-12-08) are appended after the
         // round 2 keys, then the main-menu run 2 keys (ReplaceMainMenuConfirm, ReplaceMainMenuMessage, ReplaceMainMenuModDownloads,
         // ReplaceMainMenuLoginUpdate, ReplaceMainMenuServerDashboard, RestyleMainMenuDevLog), then SkinEvenBetterHandbook (EvenBetterHandbook
-        // skin). Merge-stable: the chain from
+        // skin), then RestyleBetterModsIconButtons (BetterMods icon card buttons). Merge-stable: the chain from
         // ReplaceMainMenu in order (neighbours, not distances from the end).
         string[] chain = new[] { "ReplaceMainMenu" }.Concat(Round2Keys).Concat(new[]
         {
             "RestylePauseMenu", "CustomizePlaystyleAsDialog", "ShowMovieCredits", "ReplaceMainMenuWorldEdit", "QuickReturnHome",
             "ShowHomeLayerBehindScreens", "ReplaceMainMenuConfirm", "ReplaceMainMenuMessage", "ReplaceMainMenuModDownloads",
             "ReplaceMainMenuLoginUpdate", "ReplaceMainMenuServerDashboard", "RestyleMainMenuDevLog", "SkinEvenBetterHandbook",
+            "RestyleBetterModsIconButtons",
         }).ToArray();
         Assert.Equal(chain, keys.SkipWhile(k => k != "ReplaceMainMenu").Take(chain.Length));
-        Assert.Equal(46, keys.Count);
+        Assert.Equal(47, keys.Count);
         foreach (string key in Round2Keys)
         {
             Assert.DoesNotContain(key, UixVanillaUiConfigJson.RestyleKeys);

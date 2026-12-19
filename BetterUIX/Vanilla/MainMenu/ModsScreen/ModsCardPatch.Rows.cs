@@ -17,7 +17,7 @@ namespace BetterUIX.Vanilla.MainMenu.ModsScreen;
 /// <summary>
 /// The mod manager layout's rows (<see cref="ModManagerLayout.RowMode"/>; <see cref="UixModRowLayout"/>): a 52 px row instead of
 /// BetterMods' card. Icon in the <c>mods.card.icon</c> well, the name with its type / Core / update badges (<c>badge.*</c>) over
-/// "author - description" (<c>mods.note</c>; a failed mod's error in the danger tone), the overflow "more" button (ghost; BetterMods'
+/// "author - description" (<c>mods.note</c>; a failed mod's error in the danger tone), the overflow "more" button (<c>mods.cardbutton.icon</c>, like BetterMods' icon buttons left of it; BetterMods'
 /// card actions in <see cref="ModsRowMenu"/>), the version picker (<c>mods.card.version</c>, BetterMods' own picker) or label, the
 /// switch in vanilla's on/off column. The cell, its on/off zone and BetterMods' handlers stay; a row's left clicks are routed to its
 /// menu / version trigger here.
@@ -82,6 +82,7 @@ internal static partial class ModsCardPatch
         double s = ModsPaint.Scale;
         paint.Tips.Clear();
         UixModRowParts parts = UixModRowLayout.Compute(b.OuterWidth / s, b.OuterHeight / s, b.fixedPaddingX);
+        paint.Icons.Clear();
         ModCellEntry entry = cell.cell;
         ModContainer? mod = entry?.Mod;
         ModInfo? info = mod?.Info;
@@ -89,7 +90,13 @@ internal static partial class ModsCardPatch
         UixStateStyles card = UixStyleRegistry.Resolve(failed ? UixModsScreenStyles.CardErrorClass : UixModsScreenStyles.CardClass, theme);
         UixVisual note = UixStyleRegistry.Resolve(UixModsScreenStyles.NoteClass, theme).Normal;
 
-        IReadOnlyList<ModsCardButton> buttons = entry is null ? Array.Empty<ModsCardButton>() : bridge.Buttons(entry);
+        IReadOnlyList<ModsCardButton> all = entry is null ? Array.Empty<ModsCardButton>() : bridge.Buttons(entry);
+        // Icon buttons (BetterMods' diagnostics toggle) stay on the row left of the "more" button, in add order (the first nearest it);
+        // every other framed button goes into the "more" menu, bare labels become badges.
+        bool iconsOn = ModsScreenState.Active(BetterModsIconButtons.Part);
+        List<ModsCardButton> icons = iconsOn ? all.Where(x => x.IsIcon).ToList() : new List<ModsCardButton>();
+        List<ModsCardButton> buttons = iconsOn ? all.Where(x => !x.IsIcon).ToList() : all.ToList();
+        parts = UixModRowLayout.WithIconButtons(parts, icons.Count);
         IReadOnlyList<int> menu = UixModCardActions.MenuEntries(buttons.Select(x => x.Label).ToList(), buttons.Select(x => x.IsFramed).ToList());
         string? update = buttons.Select(x => UixModCardActions.UpdateVersion(x.Label)).FirstOrDefault(v => v is not null);
         bool updating = buttons.Any(x => x.Label == "Updating...");
@@ -163,14 +170,15 @@ internal static partial class ModsCardPatch
             paint.Tips.AddLine(subFont, shownSub, textX, parts.SubCentreY * s, sub);
         }
 
-        // The overflow "more" button: three dots (its hover fill is drawn per frame under the texture).
+        // The overflow "more" button: three dots (its frame and hover are drawn per frame under the texture, RenderRowUnder). The same
+        // class as the icon buttons beside it (mods.cardbutton.icon), so they read as siblings.
         if (menu.Count > 0)
         {
-            UixVisual ghost = UixStyleRegistry.Resolve(UixButtonStyles.ClassName(UixButtonVariant.Ghost), theme).Normal;
+            UixVisual more = UixStyleRegistry.Resolve(UixModsScreenStyles.CardButtonIconClass, theme).Normal;
             UixRect m = parts.Menu;
             double cx = (m.X + m.Width / 2) * s;
             double cy = (m.Y + m.Height / 2) * s;
-            UixColor dots = ghost.TextColor.MultiplyAlpha(Math.Clamp(ghost.Opacity, 0f, 1f));
+            UixColor dots = more.TextColor.MultiplyAlpha(Math.Clamp(more.Opacity, 0f, 1f));
             ctx.SetSourceRGBA(dots.R, dots.G, dots.B, dots.A);
             foreach (double dx in new[] { -5.0, 0.0, 5.0 })
             {
@@ -178,6 +186,19 @@ internal static partial class ModsCardPatch
                 ctx.Arc(cx + dx * s, cy, 1.6 * s, 0, 2 * Math.PI);
             }
             ctx.Fill();
+        }
+
+        // Icon buttons: the glyph (mods.cardbutton.icon / .off, slash); the frame per frame UNDER it (RenderIconHovers); hover text in our tooltip.
+        for (int i = 0; i < icons.Count; i++)
+        {
+            UixRect r = UixModRowLayout.IconButton(parts, i);
+            UixRect px = ModsPaint.Rect(r.X * s, r.Y * s, r.Width * s, r.Height * s);
+            BetterModsIconButtons.DrawGlyph(ctx, theme, icons[i].Icon!.Value, px, (float)s);
+            paint.Icons.Add(new IconButtonPaint(r, icons[i]));
+            if (icons[i].Tooltip is { } tip && BetterModsIconButtons.OwnsButtonTooltips)
+            {
+                paint.Tips.Add(px.X, px.Y, px.Width, px.Height, tip);
+            }
         }
 
         // Version: BetterMods' picker trigger (mods.card.version + chevron) or a plain label.
@@ -230,7 +251,10 @@ internal static partial class ModsCardPatch
         paint.Version = MainMenuUi.Version;
     }
 
-    /// <summary>Per frame, under the row texture: the icon well and the "more" button's hover fill.</summary>
+    /// <summary>
+    /// Per frame, under the row texture: the icon well and the "more" button's frame (<c>mods.cardbutton.icon</c>, like the icon buttons
+    /// beside it: Normal at rest, blended to Hover).
+    /// </summary>
     private static void RenderRowUnder(GuiElementModCell cell, CellPaint paint, UixModRowParts parts, UixRuntime rt, float dt)
     {
         UixTheme theme = rt.Theme;
@@ -250,12 +274,9 @@ internal static partial class ModsCardPatch
         paint.MenuHover.AnimateTo(hot ? 1f : 0f, motion.Seconds(UixDuration.Fast), UixEasing.Resolve(motion.EasingStandard));
         paint.MenuHover.Update(dt);
         float t = Math.Clamp(paint.MenuHover.Value, 0f, 1f);
-        if (t > 0.001f)
-        {
-            UixStateStyles ghost = UixStyleRegistry.Resolve(UixButtonStyles.ClassName(UixButtonVariant.Ghost), theme);
-            UixVisual v = UixVisual.Lerp(ghost.Normal, ghost.Hover, t);
-            rt.Shapes.Draw(v.ToShapeStyle(Scaled(parts.Menu, ox, oy, s), theme, s), UixZ.Base);
-        }
+        UixStateStyles more = UixStyleRegistry.Resolve(UixModsScreenStyles.CardButtonIconClass, theme);
+        UixVisual v = UixVisual.Lerp(more.Normal, more.Hover, t);
+        rt.Shapes.Draw(v.ToShapeStyle(Scaled(parts.Menu, ox, oy, s), theme, s), UixZ.Base);
     }
 
     /// <summary>Per frame, over the row texture: the version picker's hover border.</summary>
@@ -310,6 +331,18 @@ internal static partial class ModsCardPatch
                 return;
             }
             ICoreClientAPI api = elementApi!(cell);
+            foreach (IconButtonPaint icon in paint.Icons)
+            {
+                if (Over(cell, icon.Rect, api))
+                {
+                    // BetterMods' own action (it defers its rebuild itself); a button that cannot act consumes the click.
+                    if (icon.Button.Clickable)
+                    {
+                        icon.Button.OnClick?.Invoke();
+                    }
+                    return;
+                }
+            }
             if (paint.Menu.Count > 0 && Over(cell, parts.Menu, api))
             {
                 float s = (float)ModsPaint.Scale;

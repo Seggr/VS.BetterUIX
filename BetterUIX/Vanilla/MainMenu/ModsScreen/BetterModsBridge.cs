@@ -25,11 +25,20 @@ internal enum ModsCardButtonKind
     DisabledButton,
 }
 
-/// <summary>One BetterMods card button as BetterUIX sees it: its label, look, whether it acts, and its action (BetterMods' own).</summary>
-internal sealed record ModsCardButton(string Label, ModsCardButtonKind Kind, bool Clickable, Action? OnClick)
+/// <summary>
+/// One BetterMods card button as BetterUIX sees it: its label, look, whether it acts, and its action (BetterMods' own). <paramref name="Icon"/>:
+/// BetterMods' <c>ModCardButton.Icon</c> mapped by <see cref="UixModCardIconButtons.Map"/> (null = a text button, also for an icon
+/// BetterUIX does not know, or with <see cref="UixVanillaUiConfig.RestyleBetterModsIconButtons"/> off); <paramref name="Tooltip"/>: the
+/// plain text of its <c>Tooltip</c> (null = none).
+/// </summary>
+internal sealed record ModsCardButton(string Label, ModsCardButtonKind Kind, bool Clickable, Action? OnClick, UixModCardIconLook? Icon = null,
+    string? Tooltip = null)
 {
     /// <summary>Drawn as a button (BetterMods' IsFramed) rather than bare text.</summary>
     public bool IsFramed => Kind is ModsCardButtonKind.Button or ModsCardButtonKind.WarningButton or ModsCardButtonKind.DisabledButton;
+
+    /// <summary>Drawn by BetterUIX as an icon button (<see cref="Icon"/>).</summary>
+    public bool IsIcon => Icon is not null;
 }
 
 /// <summary>A card button as BetterMods placed it on the card (surface-local px), with the label it drew (possibly elided).</summary>
@@ -54,6 +63,8 @@ internal sealed class BetterModsBridge
     private readonly PropertyInfo buttonStyle;
     private readonly PropertyInfo buttonClickable;
     private readonly PropertyInfo buttonOnClick;
+    private readonly PropertyInfo? buttonIcon;
+    private readonly PropertyInfo? buttonTooltip;
     private readonly MethodInfo tryGetVersionZone;
     private readonly System.Func<ModCellEntry, bool> hasVersionPicker;
     private readonly MethodInfo groupFor;
@@ -70,7 +81,7 @@ internal sealed class BetterModsBridge
     private readonly ConditionalWeakTable<Type, FieldInfo?[]> placedFields = new();
     private readonly ConditionalWeakTable<Type, FieldInfo?> stateButtonFields = new();
 
-    private BetterModsBridge(Resolver r)
+    private BetterModsBridge(Resolver r, bool iconButtons)
     {
         cardsEnabled = r.StaticGetter<bool>(UixModsScreenContract.ModIconGate, "Enabled");
         drawIcon = r.Method(UixModsScreenContract.ModIconGate, "DrawIcon")
@@ -94,6 +105,13 @@ internal sealed class BetterModsBridge
         buttonStyle = r.Property(buttonType, "Style");
         buttonClickable = r.Property(buttonType, "Clickable");
         buttonOnClick = r.Property(buttonType, "OnClick");
+        // Optional (not part of the contract): BetterMods 1.2.15+ draws some card buttons as a glyph (ModCardButton.Icon, enum ModCardIcon read
+        // by name) with their own hover text (Tooltip). Missing, or RestyleBetterModsIconButtons off = every button is a text button as before.
+        if (iconButtons)
+        {
+            buttonIcon = OptionalProperty(buttonType, UixModsScreenContract.ModCardButtonIcon);
+            buttonTooltip = buttonIcon is null ? null : OptionalProperty(buttonType, UixModsScreenContract.ModCardButtonTooltip);
+        }
         tryGetVersionZone = r.Method(UixModsScreenContract.ModCellLayout, "TryGetVersionZone");
         hasVersionPicker = r.Method(UixModsScreenContract.ModCellLayout, "HasVersionPicker").CreateDelegate<System.Func<ModCellEntry, bool>>();
         groupFor = r.Method(UixModsScreenContract.ModsScreenProfileUi, "GroupFor");
@@ -190,6 +208,12 @@ internal sealed class BetterModsBridge
         }
     }
 
+    /// <summary>BetterMods' <c>ModCardButton.Icon</c> was found and icon buttons are on: card buttons may carry an <see cref="ModsCardButton.Icon"/>.</summary>
+    public bool IconButtonsResolved => buttonIcon is not null;
+
+    /// <summary>BetterMods' <c>ModCardButton.Tooltip</c> was found too (the icon buttons' hover texts).</summary>
+    public bool ButtonTooltipsResolved => buttonTooltip is not null;
+
     /// <summary>BetterMods' close X element type (optional, BetterMods 1.2.8+).</summary>
     public const string CloseButtonTypeName = "BetterMods.Gui.GuiElementCloseButton";
 
@@ -253,6 +277,18 @@ internal sealed class BetterModsBridge
         }
     }
 
+    private static PropertyInfo? OptionalProperty(Type type, string name)
+    {
+        try
+        {
+            return AccessTools.Property(type, name) is { CanRead: true } p ? p : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
     private static MethodInfo? OptionalMethod(Type type, string name)
     {
         try
@@ -281,7 +317,9 @@ internal sealed class BetterModsBridge
     /// Checks the contract and resolves every member; null (logged with every miss) when BetterMods is not the expected build. Never
     /// throws.
     /// </summary>
-    public static BetterModsBridge? TryCreate(ILogger logger)
+    /// <param name="logger">The client log.</param>
+    /// <param name="iconButtons"><see cref="UixVanillaUiConfig.RestyleBetterModsIconButtons"/>: read BetterMods' optional icon / tooltip members.</param>
+    public static BetterModsBridge? TryCreate(ILogger logger, bool iconButtons)
     {
         try
         {
@@ -293,7 +331,7 @@ internal sealed class BetterModsBridge
                     string.Join(", ", missing));
                 return null;
             }
-            return new BetterModsBridge(resolver);
+            return new BetterModsBridge(resolver, iconButtons);
         }
         catch (Exception ex)
         {
@@ -487,7 +525,23 @@ internal sealed class BetterModsBridge
         ModsCardButtonKind kind = Enum.TryParse(buttonStyle.GetValue(item)?.ToString(), out ModsCardButtonKind k) ? k : ModsCardButtonKind.Button;
         bool clickable = buttonClickable.GetValue(item) is true;
         Action? onClick = buttonOnClick.GetValue(item) as Action;
-        return label.Length == 0 ? null : new ModsCardButton(label, kind, clickable, onClick);
+        UixModCardIconLook? icon = null;
+        string? tooltip = null;
+        if (buttonIcon is not null)
+        {
+            try
+            {
+                icon = UixModCardIconButtons.Map(buttonIcon.GetValue(item)?.ToString());
+                tooltip = UixModCardIconButtons.TooltipText(buttonTooltip?.GetValue(item) as string);
+            }
+            catch (Exception)
+            {
+                // A member that changed under us: this button stays a text button.
+                icon = null;
+                tooltip = null;
+            }
+        }
+        return label.Length == 0 && icon is null ? null : new ModsCardButton(label, kind, clickable, onClick, icon, tooltip);
     }
 
     /// <summary>Name-based member lookup over the loaded BetterMods assembly.</summary>

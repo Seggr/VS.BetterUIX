@@ -319,6 +319,15 @@ public sealed record UixVanillaUiConfig
     public bool RestyleBetterModsScreen { get; init; } = true;
 
     /// <summary>
+    /// BetterMods' icon card buttons (its diagnostics on/off toggle on its own mod card, BetterMods 1.2.15+) drawn as BetterUIX icon
+    /// buttons (<c>mods.cardbutton.icon</c> / <c>.off</c> / <c>.slash</c>, tooltip in the BetterUIX tooltip) on the restyled card, as an icon
+    /// button on the row beside the "more" button in BetterUIX's mod manager layout, and with the themed glyph in BetterMods' own native
+    /// layout. Needs <see cref="RestyleBetterModsScreen"/>. False: as before (an elided label on the restyled card, an entry in the row's
+    /// "more" menu, BetterMods' own glyph in its native layout).
+    /// </summary>
+    public bool RestyleBetterModsIconButtons { get; init; } = true;
+
+    /// <summary>
     /// World loading screens: vanilla's singleplayer load / multiplayer connect (GuiScreenConnectingToServer), leaving a world
     /// (GuiScreenExitingServer) and the disconnected screen (GuiScreenDisconnected) repainted in place in the welcome-screen look
     /// (logo, translucent panel, themed scrollbar, ornate button, bottom bar). Needs the main-menu gate. Developer mode's loading
@@ -862,6 +871,7 @@ public sealed record UixVanillaUiConfig
             && ReplaceMainMenuServerDashboard == other.ReplaceMainMenuServerDashboard
             && RestyleMainMenuDevLog == other.RestyleMainMenuDevLog
             && SkinEvenBetterHandbook == other.SkinEvenBetterHandbook
+            && RestyleBetterModsIconButtons == other.RestyleBetterModsIconButtons
             && RestyleBetterModsScreen == other.RestyleBetterModsScreen
             && RestyleLoadingScreens == other.RestyleLoadingScreens
             && RestylePauseMenu == other.RestylePauseMenu
@@ -972,6 +982,7 @@ public sealed record UixVanillaUiConfig
         hash.Add(ReplaceMainMenuServerDashboard);
         hash.Add(RestyleMainMenuDevLog);
         hash.Add(SkinEvenBetterHandbook);
+        hash.Add(RestyleBetterModsIconButtons);
         hash.Add(RestyleBetterModsScreen);
         hash.Add(RestyleLoadingScreens);
         hash.Add(RestylePauseMenu);
@@ -1257,6 +1268,7 @@ public static class UixVanillaUiConfigJson
     public const string ReplaceMainMenuServerDashboardKey = nameof(UixVanillaUiConfig.ReplaceMainMenuServerDashboard);
     public const string RestyleMainMenuDevLogKey = nameof(UixVanillaUiConfig.RestyleMainMenuDevLog);
     public const string SkinEvenBetterHandbookKey = nameof(UixVanillaUiConfig.SkinEvenBetterHandbook);
+    public const string RestyleBetterModsIconButtonsKey = nameof(UixVanillaUiConfig.RestyleBetterModsIconButtons);
     public const string RestyleScrollbarsKey = nameof(UixVanillaUiConfig.RestyleScrollbars);
     public const string RestyleSlotTintsKey = nameof(UixVanillaUiConfig.RestyleSlotTints);
     public const string RestyleInsetsKey = nameof(UixVanillaUiConfig.RestyleInsets);
@@ -1361,6 +1373,7 @@ public static class UixVanillaUiConfigJson
         CustomizePlaystyleAsDialogKey, ShowMovieCreditsKey, ReplaceMainMenuWorldEditKey, QuickReturnHomeKey,
         ShowHomeLayerBehindScreensKey, ReplaceMainMenuConfirmKey, ReplaceMainMenuMessageKey, ReplaceMainMenuModDownloadsKey,
         ReplaceMainMenuLoginUpdateKey, ReplaceMainMenuServerDashboardKey, RestyleMainMenuDevLogKey, SkinEvenBetterHandbookKey,
+        RestyleBetterModsIconButtonsKey,
     };
 
     /// <summary>
@@ -2023,6 +2036,7 @@ public static class UixVanillaUiConfigJson
                 ReplaceMainMenuServerDashboard = Read(ReplaceMainMenuServerDashboardKey, defaults.ReplaceMainMenuServerDashboard),
                 RestyleMainMenuDevLog = Read(RestyleMainMenuDevLogKey, defaults.RestyleMainMenuDevLog),
                 SkinEvenBetterHandbook = Read(SkinEvenBetterHandbookKey, defaults.SkinEvenBetterHandbook),
+                RestyleBetterModsIconButtons = Read(RestyleBetterModsIconButtonsKey, defaults.RestyleBetterModsIconButtons),
                 RestyleScrollbars = ReadRestyle(RestyleScrollbarsKey, defaults.RestyleScrollbars),
                 RestyleSlotTints = ReadRestyle(RestyleSlotTintsKey, defaults.RestyleSlotTints),
                 RestyleInsets = ReadRestyle(RestyleInsetsKey, defaults.RestyleInsets),
@@ -2250,6 +2264,7 @@ public static class UixVanillaUiConfigJson
             [ReplaceMainMenuServerDashboardKey] = config.ReplaceMainMenuServerDashboard,
             [RestyleMainMenuDevLogKey] = config.RestyleMainMenuDevLog,
             [SkinEvenBetterHandbookKey] = config.SkinEvenBetterHandbook,
+            [RestyleBetterModsIconButtonsKey] = config.RestyleBetterModsIconButtons,
             [RestyleScrollbarsKey] = config.RestyleScrollbars,
             [RestyleSlotTintsKey] = config.RestyleSlotTints,
             [RestyleInsetsKey] = config.RestyleInsets,

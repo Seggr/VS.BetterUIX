@@ -1,4 +1,5 @@
 using System;
+using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Theme;
 
@@ -11,7 +12,9 @@ namespace BetterUIX.Controls.Vanilla;
 /// <para>
 /// Drawn in game: <see cref="CardClass"/>, <see cref="CardOffClass"/>, <see cref="CardErrorClass"/>, <see cref="CardIconClass"/>,
 /// <see cref="CardVersionClass"/>, <see cref="CardButtonClass"/>, <see cref="CardButtonWarningClass"/>, <see cref="CardButtonDisabledClass"/>,
-/// <see cref="ProfileTabAppliedClass"/>, <see cref="UpdateStatusClass"/> (tones), <see cref="NoteClass"/> (mod manager layout notes). Registered for the playground and the next round
+/// <see cref="ProfileTabAppliedClass"/>, <see cref="UpdateStatusClass"/> (tones), <see cref="NoteClass"/> (mod manager layout notes),
+/// <see cref="CardButtonIconClass"/>, <see cref="CardButtonIconOffClass"/>, <see cref="CardButtonIconSlashClass"/> (BetterMods' icon card
+/// buttons, <see cref="UixVanillaUiConfig.RestyleBetterModsIconButtons"/>). Registered for the playground and the next round
 /// (BetterMods' tab strip and version drop-down are not restyled yet): <see cref="ProfileTabClass"/>, <see cref="ProfileTabViewedClass"/>,
 /// <see cref="VersionRemoteClass"/>, <see cref="EmptyClass"/>. No longer drawn since the detail pane and card selection were removed
 /// (2026-12-05; kept registered so existing style documents still resolve): <see cref="CardSelectedClass"/>, <see cref="DetailClass"/>.
@@ -40,12 +43,29 @@ public static class UixModsScreenStyles
     /// <summary>Dim veil over a switched-off card's content half (audit CL-03, wave 3; was <c>mods.card.off</c> fill at a literal alpha).</summary>
     public const string CardDimClass = "mods.card.dim";
 
+    /// <summary>
+    /// A square icon card button (BetterMods' <c>ModCardButton.Icon</c>, e.g. its diagnostics toggle, <see cref="UixModCardIconButtons"/>;
+    /// also the mod manager row's "more" button, so the two match): the framed <see cref="CardButtonClass"/> look (raised fill, border,
+    /// radius sm, also at rest) with the glyph in the text colour.
+    /// </summary>
+    public const string CardButtonIconClass = "mods.cardbutton.icon";
+
+    /// <summary>An icon card button in its "off" state (diagnostics off): the framed look with a muted glyph (text colour on hover).</summary>
+    public const string CardButtonIconOffClass = "mods.cardbutton.icon.off";
+
+    /// <summary>
+    /// The diagonal slash over an "off" icon (Lucide <c>M2 2l20 20</c>): the danger tone (lightened like <see cref="ToneText"/>) as its
+    /// text colour, drawn over a halo in its border colour (the background) <c>BorderWidth</c> wider on each side.
+    /// </summary>
+    public const string CardButtonIconSlashClass = "mods.cardbutton.icon.slash";
+
     /// <summary>Every class of this feature, in registration order (playground <c>MODS_STYLE_CLASSES</c>).</summary>
     public static readonly string[] AllClasses =
     {
         CardClass, CardSelectedClass, CardOffClass, CardErrorClass, CardIconClass, CardVersionClass, CardButtonClass,
         CardButtonWarningClass, CardButtonDisabledClass, ProfileTabClass, ProfileTabViewedClass, ProfileTabAppliedClass, DetailClass,
-        EmptyClass, VersionRemoteClass, UpdateStatusClass, NoteClass, CardDimClass,
+        EmptyClass, VersionRemoteClass, UpdateStatusClass, NoteClass, CardDimClass, CardButtonIconClass, CardButtonIconOffClass,
+        CardButtonIconSlashClass,
     };
 
     // ---------- MODS_STYLE (playground mirror) ----------
@@ -112,6 +132,36 @@ public static class UixModsScreenStyles
         UixStyleRegistry.Register(UpdateStatusClass, UpdateStatus);
         UixStyleRegistry.Register(NoteClass, Note);
         UixStyleRegistry.Register(CardDimClass, CardDim);
+        UixStyleRegistry.Register(CardButtonIconClass, theme => CardButtonIcon(theme, off: false));
+        UixStyleRegistry.Register(CardButtonIconOffClass, theme => CardButtonIcon(theme, off: true));
+        UixStyleRegistry.Register(CardButtonIconSlashClass, CardButtonIconSlash);
+    }
+
+    /// <summary>
+    /// A square icon card button: the framed card button (<see cref="CardButton"/>, <c>mods.cardbutton</c>: raised fill, border, radius
+    /// sm at rest; primary border on hover; lighter fill pressed), so it sits beside the card's framed buttons and the row's "more"
+    /// button (which draws through this class too) as a sibling. <paramref name="off"/>: the glyph in the muted text colour at rest (hover
+    /// and press show the text colour, like the close recipe).
+    /// </summary>
+    public static UixStateStyles CardButtonIcon(UixTheme theme, bool off)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        UixStateStyles framed = CardButton(theme, warning: false);
+        if (!off)
+        {
+            return framed;
+        }
+        return new UixStateStyles(framed.Normal with { TextColor = theme.Colors.TextMuted }, framed.Hover, framed.Active, framed.Disabled);
+    }
+
+    /// <summary>The slash of an "off" icon: danger text (lightened by <see cref="ToneTextLighten"/>), a 1 px halo in the background colour.</summary>
+    public static UixStateStyles CardButtonIconSlash(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        UixColorTokens c = theme.Colors;
+        UixVisual v = new UixVisual { TextColor = ToneText(theme, UixModsTone.Danger), BorderColor = c.Background, BorderWidth = 1f }
+            .WithFill(UixColor.Transparent);
+        return new UixStateStyles(v, v, v, v with { Opacity = UixFormStyles.DisabledMutedOpacity });
     }
 
     /// <summary>

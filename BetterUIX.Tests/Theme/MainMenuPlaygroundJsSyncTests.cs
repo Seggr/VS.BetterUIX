@@ -458,7 +458,7 @@ public class MainMenuPlaygroundJsSyncTests
     public void ModsManager_MatchesUixModManagerLayout() => AssertConstBlock(ModsJs, "MODS_MANAGER", typeof(UixModManagerLayout), 27);
 
     [Fact]
-    public void ModsRow_MatchesUixModRowLayout() => AssertConstBlock(ModsJs, "MODS_ROW", typeof(UixModRowLayout), 15);
+    public void ModsRow_MatchesUixModRowLayout() => AssertConstBlock(ModsJs, "MODS_ROW", typeof(UixModRowLayout), 16);
 
     /// <summary>STATUS_BAR = the 4 public float consts of <see cref="BetterUIX.Controls.Controls.UixStatusBarStyles"/> (the class name is a string).</summary>
     [Fact]

@@ -21,6 +21,35 @@ public static class UixModsScreenContract
     public const string ProfileStore = "BetterMods.Profiles.ProfileStore";
     public const string ModProfile = "BetterMods.Profiles.ModProfile";
 
+    // ---------- optional members (not in Members: a miss only turns their part off) ----------
+
+    /// <summary>BetterMods 1.2.15+: <c>ModCardButton.Icon</c> (enum <c>ModCardIcon</c>, read by member name; <see cref="UixModCardIconButtons.Map"/>).</summary>
+    public const string ModCardButtonIcon = "Icon";
+
+    /// <summary>BetterMods 1.2.15+: <c>ModCardButton.Tooltip</c> (VTML hover text of one button).</summary>
+    public const string ModCardButtonTooltip = "Tooltip";
+
+    /// <summary>BetterMods 1.2.15+: <c>ModCard.TooltipAt(GuiElementModCell, int, int)</c> (the hovered button's hover text for its card tooltip).</summary>
+    public const string ModCardTooltipAt = "TooltipAt";
+
+    /// <summary>
+    /// BetterMods' icon button paint contract (public static class, <see cref="ModCardIconsVersion"/> &gt;= 1): <see cref="ModCardIconsDraw"/>,
+    /// <see cref="ModCardIconsDrawFrame"/>, <see cref="ModCardIconsDrawHover"/> (device px rect in the context's space).
+    /// </summary>
+    public const string ModCardIcons = "BetterMods.Gui.ModCardIcons";
+
+    /// <summary><c>public const int Version</c> of <see cref="ModCardIcons"/>: the paint contract version.</summary>
+    public const string ModCardIconsVersion = "Version";
+
+    /// <summary><c>static void Draw(Context, ModCardIcon, double x, double y, double width, double height)</c>: the glyph alone.</summary>
+    public const string ModCardIconsDraw = "Draw";
+
+    /// <summary><c>static void DrawFrame(Context, double x, double y, double width, double height)</c>: the resting button, baked into the card.</summary>
+    public const string ModCardIconsDrawFrame = "DrawFrame";
+
+    /// <summary><c>static void DrawHover(Context, double x, double y, double width, double height)</c>: the hover wash, baked once per size.</summary>
+    public const string ModCardIconsDrawHover = "DrawHover";
+
     /// <summary>Every (type, member) pair the restyle needs, in check order.</summary>
     public static readonly IReadOnlyList<(string Type, string Member)> Members = new (string, string)[]
     {

@@ -124,6 +124,7 @@ export const MODS_ROW = {
   badgeHeight: 16,
   badgePadX: 6,
   badgeGap: 6,
+  iconButtonGap: 6,
 };
 
 export const STATUS_BAR = {
@@ -358,7 +359,8 @@ export function headerStatus(exact, older, gameVersion) {
 /** ModCard priority drop: optional buttons go first, then normal; essential ones are kept (elided). */
 export function fitCardButtons(buttons, width, measure) {
   const C = MODS_CARD;
-  const widthOf = (b) => Math.min(C.buttonMaxLabel, measure(b.label)) + 2 * C.buttonPadX;
+  // An icon button (BetterMods' ModCardButton.Icon) is a square as tall as the button row.
+  const widthOf = (b) => (b.icon ? MODS_MOCK.buttonHeight : Math.min(C.buttonMaxLabel, measure(b.label)) + 2 * C.buttonPadX);
   const total = (list) => list.reduce((s, b) => s + widthOf(b), 0) + Math.max(0, list.length - 1) * C.buttonGap;
   let kept = buttons.slice();
   for (const drop of ['optional', 'normal']) {

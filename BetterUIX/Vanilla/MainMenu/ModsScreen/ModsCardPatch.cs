@@ -77,6 +77,48 @@ internal static partial class ModsCardPatch
 
         /// <summary>The cut texts of the last paint (cell-local render px); rects only, the tooltip is the screen's shared one (TY-06).</summary>
         public ModsTextTips Tips { get; } = new();
+
+        /// <summary>BetterMods' icon card buttons as last painted (card or row), for their hover fill, row clicks and tooltip routing.</summary>
+        public List<IconButtonPaint> Icons { get; } = new();
+    }
+
+    /// <summary>One painted icon button: its rect (cell-local, outer origin, unscaled), BetterMods' button and its hover animation.</summary>
+    private sealed class IconButtonPaint
+    {
+        public IconButtonPaint(UixRect rect, ModsCardButton button)
+        {
+            Rect = rect;
+            Button = button;
+        }
+
+        public UixRect Rect { get; }
+        public ModsCardButton Button { get; }
+        public AnimatedValue<float> Hover { get; } = AnimatedValue.Float(0f);
+    }
+
+    /// <summary>True when BetterUIX painted <paramref name="cell"/> this frame (its restyled card or a mod manager row).</summary>
+    internal static bool PaintsCell(GuiElementModCell? cell)
+        => cell is not null && paints.TryGetValue(cell, out CellPaint? paint) && paint.Painted && ModsScreenState.Active(Part);
+
+    /// <summary>True when (<paramref name="mouseX"/>, <paramref name="mouseY"/>) is over one of the icon buttons BetterUIX painted on <paramref name="cell"/>.</summary>
+    internal static bool OverIconButton(GuiElementModCell? cell, int mouseX, int mouseY)
+    {
+        if (cell is null || !PaintsCell(cell) || !paints.TryGetValue(cell, out CellPaint? paint) || paint.Icons.Count == 0)
+        {
+            return false;
+        }
+        double s = ModsPaint.Scale;
+        double x = (mouseX - cell.Bounds.absX) / s;
+        double y = (mouseY - cell.Bounds.absY) / s;
+        foreach (IconButtonPaint icon in paint.Icons)
+        {
+            UixRect r = icon.Rect;
+            if (r.Width > 0 && x >= r.X && x < r.Right && y >= r.Y && y < r.Bottom)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /// <summary>The element's client API (BetterUIX reads it from vanilla's private field).</summary>
@@ -178,6 +220,7 @@ internal static partial class ModsCardPatch
     private static void Repaint(GuiElementModCell cell, CellPaint paint, BetterModsBridge bridge)
     {
         paint.Tips.Clear();
+        paint.Icons.Clear();
         ICoreClientAPI capi = elementApi!(cell);
         int version = MainMenuUi.Version;
         bool runtime = MainMenuUi.TryGetRuntime(capi, out UixRuntime? rt);
@@ -272,7 +315,25 @@ internal static partial class ModsCardPatch
 
         foreach (ModsPlacedButton p in placed)
         {
-            DrawCardButton(ctx, theme, p.Button, p.Text, p.X, rowTop, p.Width, rowHeight, UixInteractionState.Normal, tips: paint.Tips);
+            if (p.Button.Icon is { } look && ModsScreenState.Active(BetterModsIconButtons.Part))
+            {
+                // An icon button (BetterMods' own rect, its hit test): the glyph only, its frame per frame UNDER it (RenderIconHovers);
+                // without the runtime the resting frame is baked under the glyph instead.
+                if (!runtime)
+                {
+                    ModsPaint.Fill(ctx, UixStyleRegistry.Resolve(look.ClassName, theme).Normal, p.X, rowTop, p.Width, rowHeight);
+                }
+                BetterModsIconButtons.DrawGlyph(ctx, theme, look, ModsPaint.Rect(p.X, rowTop, p.Width, rowHeight), (float)s);
+                paint.Icons.Add(new IconButtonPaint(ModsPaint.Rect(p.X / s, rowTop / s, p.Width / s, rowHeight / s), p.Button));
+            }
+            else
+            {
+                DrawCardButton(ctx, theme, p.Button, p.Text, p.X, rowTop, p.Width, rowHeight, UixInteractionState.Normal, tips: paint.Tips);
+            }
+            if (p.Button.Tooltip is { } tip && BetterModsIconButtons.OwnsButtonTooltips)
+            {
+                paint.Tips.Add(p.X, rowTop, p.Width, rowHeight, tip);
+            }
         }
 
         if (hasZone)
@@ -452,6 +513,7 @@ internal static partial class ModsCardPatch
                 UixVisual well = UixStyleRegistry.Resolve(UixModsScreenStyles.CardIconClass, theme).Normal;
                 rt.Shapes.Draw(well.ToShapeStyle(ModsPaint.Rect((int)b.absX + icon.X, (int)b.absY + icon.Y, icon.Width, icon.Height), theme, scale), UixZ.Base);
             }
+            RenderIconHovers(__instance, paint, rt, hovered, __1);
         }
         catch (Exception ex)
         {
@@ -522,6 +584,35 @@ internal static partial class ModsCardPatch
         catch (Exception ex)
         {
             Unpaint(__instance, paint, ex);
+        }
+    }
+
+    /// <summary>
+    /// Per frame, under the cell texture (so under the glyph): each painted icon button's frame (<c>mods.cardbutton.icon</c> /
+    /// <c>.off</c>), Normal blended to Hover by its hover animation (like the row's "more" button). Hover needs the cell hovered (no popup
+    /// / row menu over it) and a clickable button.
+    /// </summary>
+    private static void RenderIconHovers(GuiElementModCell cell, CellPaint paint, UixRuntime rt, bool cellHovered, float dt)
+    {
+        if (paint.Icons.Count == 0)
+        {
+            return;
+        }
+        UixTheme theme = rt.Theme;
+        UixMotion motion = theme.Motion;
+        System.Func<float, float> easing = UixEasing.Resolve(motion.EasingStandard);
+        float s = (float)ModsPaint.Scale;
+        ICoreClientAPI api = elementApi!(cell);
+        float ox = (int)cell.Bounds.absX;
+        float oy = (int)cell.Bounds.absY;
+        foreach (IconButtonPaint icon in paint.Icons)
+        {
+            bool hot = cellHovered && icon.Button.Clickable && !ModManagerLayout.MenuCoversRows && Over(cell, icon.Rect, api);
+            icon.Hover.AnimateTo(hot ? 1f : 0f, motion.Seconds(UixDuration.Fast), easing);
+            icon.Hover.Update(dt);
+            UixStateStyles styles = UixStyleRegistry.Resolve(icon.Button.Icon?.ClassName ?? UixModsScreenStyles.CardButtonIconClass, theme);
+            UixVisual v = UixVisual.Lerp(styles.Normal, styles.Hover, Math.Clamp(icon.Hover.Value, 0f, 1f));
+            rt.Shapes.Draw(v.ToShapeStyle(Scaled(icon.Rect, ox, oy, s), theme, s), UixZ.Base);
         }
     }
 

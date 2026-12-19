@@ -42,7 +42,7 @@ internal static class MainMenuModsFeature
     public static IReadOnlyList<MethodBase>? Apply(Harmony harmony, ILogger logger)
     {
         Reset();
-        BetterModsBridge? bridge = BetterModsBridge.TryCreate(logger);
+        BetterModsBridge? bridge = BetterModsBridge.TryCreate(logger, MainMenuHost.Config.RestyleBetterModsIconButtons);
         if (bridge is null || !ModsCardPatch.ResolveFields(logger))
         {
             return null;
@@ -78,6 +78,8 @@ internal static class MainMenuModsFeature
                 BetterModsPopups.Apply(harmony, logger, patched);
                 // BetterMods 1.2.8+'s own close X in the shared close recipe: optional, never throws, cleans up after itself.
                 ApplyCloseRestyle(harmony, logger, bridge, patched);
+                // BetterMods 1.2.15+'s icon card buttons (key RestyleBetterModsIconButtons): optional, never throws, cleans up after itself.
+                ApplyIconButtons(harmony, logger, bridge, patched);
                 // The mod manager layout (variant C, same key): optional, never throws, cleans up after itself.
                 ApplyLayout(harmony, logger, bridge, patched);
             }
@@ -186,6 +188,28 @@ internal static class MainMenuModsFeature
         patched.AddRange(own);
     }
 
+    /// <summary>
+    /// Patches BetterMods' icon card buttons (<see cref="BetterModsIconButtons"/>) when this BetterMods has them and the key is on; a failure
+    /// removes what it patched and leaves them as BetterMods draws them (logged). The card and row drawing reads the bridge's icons either way.
+    /// </summary>
+    private static void ApplyIconButtons(Harmony harmony, ILogger logger, BetterModsBridge bridge, List<MethodBase> patched)
+    {
+        var own = new List<MethodBase>();
+        try
+        {
+            BetterModsIconButtons.Apply(harmony, bridge, own, logger);
+        }
+        catch (Exception ex)
+        {
+            VanillaUiPatching.RollBack(harmony, own, typeof(BetterModsIconButtons));
+            BetterModsIconButtons.Reset();
+            // Logged once; the part stays off for the activation, so cards and rows draw these buttons as text buttons again.
+            ModsScreenState.Fail(BetterModsIconButtons.Part, ex);
+            return;
+        }
+        patched.AddRange(own);
+    }
+
     /// <summary>Drops cached state, composers and textures after the main-menu patches were removed.</summary>
     public static void Reset()
     {
@@ -195,6 +219,7 @@ internal static class MainMenuModsFeature
         ModsScreenPatch.Reset();
         BetterModsPopups.Reset();
         BetterModsCloseRestyle.Reset();
+        BetterModsIconButtons.Reset();
         BetterModsNativeLayout.Reset();
     }
 
@@ -209,6 +234,7 @@ internal static class MainMenuModsFeature
     private static readonly Type[] PatchClasses =
     {
         typeof(ModsCardPatch), typeof(ModsScreenPatch), typeof(ModManagerLayout), typeof(BetterModsPopups), typeof(BetterModsCloseRestyle),
+        typeof(BetterModsIconButtons),
     };
 
     /// <summary>Patches <paramref name="original"/>, listed first so a failed patch is rolled back too.</summary>
