@@ -7,6 +7,9 @@ name: Release
 # The game version the release is for comes from that commit's modinfo.json, and a release that is not
 # the highest version tag is not marked Latest, so a fix on an older line never displaces a newer
 # line's release.
+# The zip is built by ci.yml against the game version in its VS_GAME_VERSION (1.22.0 on main, matching
+# modinfo.json's "game": "1.22.0"); its package.sh fails the release when the dll's game references do
+# not fit modinfo.json's dependencies.game.
 # The release notes are a change summary (.github/scripts/release-notes.sh). Uploading to the
 # Vintage Story mod DB stays manual (it has no upload API).
 

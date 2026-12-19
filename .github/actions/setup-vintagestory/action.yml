@@ -1,10 +1,11 @@
 name: Set up Vintage Story assemblies
 description: >-
   Fetches the Vintage Story assemblies BetterUIX compiles against (VintagestoryAPI.dll,
-  VintagestoryLib.dll, Lib/*.dll and Mods/*.dll) from the official CDN for the game version in
-  BetterUIX/modinfo.json (or the game-version input),
-  caches them, and exports VINTAGE_STORY for the build. Game files are never uploaded anywhere
-  else.
+  VintagestoryLib.dll, Lib/*.dll and Mods/*.dll) from the official dedicated-server archive for the
+  game version given (or BetterUIX/modinfo.json's dependencies.game), checks the archive's md5 against
+  the official version index (api.vintagestory.at), takes third-party libraries the server archive
+  lacks (OpenTK.Graphics, OpenTK.Core) from pinned NuGet packages, caches both, and exports
+  VINTAGE_STORY and VS_LIB_FALLBACK for the build. Game files are never uploaded anywhere else.
 
 inputs:
   game-version:
@@ -17,16 +18,19 @@ outputs:
     description: The game version the assemblies belong to.
     value: ${{ steps.resolve.outputs.version }}
   path:
-    description: Folder holding the assemblies (also exported as VINTAGE_STORY).
+    description: Folder holding the game assemblies (also exported as VINTAGE_STORY).
     value: ${{ steps.resolve.outputs.dir }}
+  lib-fallback:
+    description: Folder holding third-party libraries the archive lacks (exported as VS_LIB_FALLBACK when used).
+    value: ${{ steps.resolve.outputs.fallback-dir }}
   archive:
-    description: Where the assemblies came from - server, client or cached.
+    description: Where the assemblies came from - server or cached.
     value: ${{ steps.fetch.outputs.archive }}
 
 runs:
   using: composite
   steps:
-    - name: Resolve the game version
+    - name: Resolve the game version and its archive
       id: resolve
       shell: bash
       env:
@@ -41,50 +45,72 @@ runs:
           echo "::error file=BetterUIX/modinfo.json::Unexpected game version '$version'"
           exit 1
         fi
-        # The CDN folder follows the release kind: x.y.z-pre.N -> pre, x.y.z-rc.N -> unstable,
-        # plain x.y.z -> stable.
+        # The official version index follows the release kind: x.y.z-pre.N -> pre.json,
+        # x.y.z-rc.N -> unstable.json, plain x.y.z -> stable.json. It maps a version to each
+        # platform's archive: filename, md5 and CDN url.
         case "$version" in
           *-pre.*) channel=pre ;;
           *-rc.*) channel=unstable ;;
           *) channel=stable ;;
         esac
-        dir="$RUNNER_TEMP/vintagestory/$version"
-        echo "Game version $version, CDN channel $channel"
+        index_url="https://api.vintagestory.at/${channel}.json"
+        index="$RUNNER_TEMP/vs-index-${channel}.json"
+        curl -fL --retry 3 --retry-delay 5 --connect-timeout 30 -sS -o "$index" "$index_url"
+        if ! entry="$(jq -ec --arg v "$version" '.[$v].linuxserver | select(.md5 and .urls.cdn)' "$index")"; then
+          echo "::error::Vintage Story $version has no linuxserver archive in $index_url, so its md5 cannot be verified"
+          exit 1
+        fi
+        md5="$(jq -er '.md5 | ascii_downcase' <<< "$entry")"
+        url="$(jq -er '.urls.cdn' <<< "$entry")"
+        if ! [[ "$md5" =~ ^[0-9a-f]{32}$ ]]; then
+          echo "::error::$index_url lists md5 '$md5' for $version"
+          exit 1
+        fi
+        base="$RUNNER_TEMP/vintagestory/$version"
+        echo "Game version $version: $url (md5 $md5, from $index_url)"
         {
           echo "version=$version"
-          echo "channel=$channel"
-          echo "dir=$dir"
+          echo "url=$url"
+          echo "md5=$md5"
+          echo "base=$base"
+          echo "dir=$base/game"
+          echo "fallback-dir=$base/lib-fallback"
         } >> "$GITHUB_OUTPUT"
 
-    # The primary key names the server archive (the usual source); the restore key also accepts
-    # an entry saved from the client archive fallback.
+    # Keyed by game version and archive md5 (and fetch.sh, which pins the third-party fallback).
     - name: Restore cached assemblies
       id: cache
       uses: actions/cache/restore@v6
       with:
-        path: ${{ steps.resolve.outputs.dir }}
-        key: vintagestory-refs-${{ runner.os }}-${{ steps.resolve.outputs.version }}-server
-        restore-keys: |
-          vintagestory-refs-${{ runner.os }}-${{ steps.resolve.outputs.version }}-
+        path: ${{ steps.resolve.outputs.base }}
+        key: vintagestory-refs-${{ runner.os }}-${{ steps.resolve.outputs.version }}-${{ steps.resolve.outputs.md5 }}-${{ hashFiles('.github/actions/setup-vintagestory/fetch.sh') }}
 
     - name: Fetch assemblies
       id: fetch
       shell: bash
       env:
         VS_VERSION: ${{ steps.resolve.outputs.version }}
-        VS_CHANNEL: ${{ steps.resolve.outputs.channel }}
+        VS_URL: ${{ steps.resolve.outputs.url }}
+        VS_MD5: ${{ steps.resolve.outputs.md5 }}
         VS_DIR: ${{ steps.resolve.outputs.dir }}
+        VS_FALLBACK_DIR: ${{ steps.resolve.outputs.fallback-dir }}
       run: bash "$GITHUB_ACTION_PATH/fetch.sh"
 
     - name: Save assemblies to the cache
       if: steps.fetch.outputs.downloaded == 'true'
       uses: actions/cache/save@v6
       with:
-        path: ${{ steps.resolve.outputs.dir }}
-        key: vintagestory-refs-${{ runner.os }}-${{ steps.resolve.outputs.version }}-${{ steps.fetch.outputs.archive }}
+        path: ${{ steps.resolve.outputs.base }}
+        key: ${{ steps.cache.outputs.cache-primary-key }}
 
-    - name: Export VINTAGE_STORY
+    - name: Export VINTAGE_STORY and VS_LIB_FALLBACK
       shell: bash
       env:
         VS_DIR: ${{ steps.resolve.outputs.dir }}
-      run: echo "VINTAGE_STORY=$VS_DIR" >> "$GITHUB_ENV"
+        VS_FALLBACK_DIR: ${{ steps.resolve.outputs.fallback-dir }}
+        VS_FALLBACK: ${{ steps.fetch.outputs.fallback }}
+      run: |
+        echo "VINTAGE_STORY=$VS_DIR" >> "$GITHUB_ENV"
+        if [ -n "$VS_FALLBACK" ]; then
+          echo "VS_LIB_FALLBACK=$VS_FALLBACK_DIR" >> "$GITHUB_ENV"
+        fi

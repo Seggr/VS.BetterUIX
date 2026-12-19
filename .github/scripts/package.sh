@@ -11,14 +11,20 @@
 # BetterUIX.Controls sources are compiled into BetterUIX.dll, and BetterMods' early-load hook needs
 # exactly ONE .dll at the mod root.
 #
-# Fails when an expected file is missing, when the zip root does not hold exactly one .dll, or when a
-# built binary carries a local absolute path (i.e. the Release PathMap did not apply).
+# Fails when an expected file is missing, when the zip root does not hold exactly one .dll, when a
+# built binary carries a local absolute path (i.e. the Release PathMap did not apply), or when the dll's
+# Vintage Story references do not match the game in VINTAGE_STORY (and VS_GAME_VERSION, when set) or do
+# not fit modinfo.json's dependencies.game (check-game-refs.ps1, needs pwsh; the zip is then deleted).
+#
+# Environment: VINTAGE_STORY (required; the game folder the build used), VS_GAME_VERSION and
+# VS_LIB_FALLBACK (optional; set by the CI workflow and the setup-vintagestory action).
 #
 # Writes to GITHUB_OUTPUT (when set): version, zip-name, zip-path, artifact-name.
 set -euo pipefail
 
 out="${1:?usage: package.sh <build-output-dir> <dest-dir>}"
 dest="${2:?usage: package.sh <build-output-dir> <dest-dir>}"
+: "${VINTAGE_STORY:?VINTAGE_STORY must name the game folder the build compiled against}"
 
 fail() {
   echo "::error::$*"
@@ -84,6 +90,23 @@ unexpected="$(unzip -Z1 "$zip_abs" | grep -v '^assets/' \
   | grep -v -x -F -e BetterUIX.dll -e BetterUIX.pdb -e modinfo.json -e modicon.png \
       -e LICENSE -e THIRD-PARTY-NOTICES.md || true)"
 [ -z "$unexpected" ] || fail "Unexpected zip contents: $(printf '%s' "$unexpected" | tr '\n' ' ')"
+
+# The game build the packaged dll references (build.ps1 -Package's checks, see check-game-refs.ps1): its Vintage
+# Story references must match the game in VINTAGE_STORY (VS_GAME_VERSION when set; 1.22.0 gives 1.0.0.0) and fit
+# the packaged modinfo.json's dependencies.game. On failure the zip is deleted.
+check="$stage/.check"
+mkdir -p "$check"
+unzip -p "$zip_abs" BetterUIX.dll > "$check/BetterUIX.dll"
+unzip -p "$zip_abs" modinfo.json > "$check/modinfo.json"
+if ! pwsh -NoLogo -NoProfile -NonInteractive -File .github/scripts/check-game-refs.ps1 \
+    -Dll "$check/BetterUIX.dll" -Modinfo "$check/modinfo.json" -GameDir "$VINTAGE_STORY" \
+    -GameVersion "${VS_GAME_VERSION:-}" -LibFallback "${VS_LIB_FALLBACK:-}" \
+    -Label 'BetterUIX (release package)' \
+    -Hint 'build against the game modinfo.json declares (VS_GAME_VERSION in .github/workflows/ci.yml)'; then
+  rm -f "$zip_abs"
+  echo "Zip deleted: $zip_path"
+  exit 1
+fi
 
 echo "Packaged $zip_path:"
 unzip -l "$zip_abs"
