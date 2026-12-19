@@ -425,7 +425,7 @@ public class InterfacesPlaygroundJsSyncTests
     [Fact]
     public void HudPlacement_MatchesUixHudPlacement()
     {
-        AssertConstBlock("HUD_PLACEMENT", typeof(UixHudPlacement), 23);
+        AssertConstBlock("HUD_PLACEMENT", typeof(UixHudPlacement), 24);
     }
 
     /// <summary>HUD_TOOL_MODE_CLASS (a string scalar) = <see cref="UixHudToolModeStyles.IconClass"/>.</summary>
@@ -436,6 +436,48 @@ public class InterfacesPlaygroundJsSyncTests
         Assert.True(m.Success, $"{InterfacesJsRelativePath}: could not find \"export const HUD_TOOL_MODE_CLASS = '...';\".");
         Assert.Equal(UixHudToolModeStyles.IconClass, m.Groups["v"].Value);
         Assert.Equal("hud.toolmode", m.Groups["v"].Value);
+    }
+
+    /// <summary>HUD_EXTRA_STATBAR_CLASS_PREFIX (a string scalar) = <see cref="UixExtraStatbarStyles.ClassPrefix"/>.</summary>
+    [Fact]
+    public void HudExtraStatbarClassPrefix_MatchesUixExtraStatbarStylesClassPrefix()
+    {
+        Match m = Regex.Match(ReadInterfacesJs(), @"(?m)^export\s+const\s+HUD_EXTRA_STATBAR_CLASS_PREFIX\s*=\s*'(?<v>[^']*)'\s*;");
+        Assert.True(m.Success, $"{InterfacesJsRelativePath}: could not find \"export const HUD_EXTRA_STATBAR_CLASS_PREFIX = '...';\".");
+        Assert.Equal(UixExtraStatbarStyles.ClassPrefix, m.Groups["v"].Value);
+        Assert.Equal("hud.statbar.", m.Groups["v"].Value);
+    }
+
+    /// <summary>HUD_SATIETY_SPLIT = the public numeric consts of <see cref="UixSatietySplitLayout"/> (TODO-0471).</summary>
+    [Fact]
+    public void HudSatietySplit_MatchesUixSatietySplitLayout()
+    {
+        AssertConstBlock("HUD_SATIETY_SPLIT", typeof(UixSatietySplitLayout), 3);
+        Dictionary<string, string> js = Entries("HUD_SATIETY_SPLIT", NumberPattern).ToDictionary(e => e.Key, e => e.Value, StringComparer.Ordinal);
+        Assert.Equal("3", js["stripParts"]);
+        Assert.Equal("2", js["minPartUnits"]);
+        Assert.Equal("2", js["minPartPixels"]);
+        Assert.False(js.ContainsKey("minInnerPixels"));
+    }
+
+    /// <summary>HOD_DEFICIT_CLASS (a string scalar) = <see cref="UixHydrateOrDiedrateDeficitStyles.ClassName"/>.</summary>
+    [Fact]
+    public void HodDeficitClass_MatchesUixHydrateOrDiedrateDeficitStylesClassName()
+    {
+        Match m = Regex.Match(ReadInterfacesJs(), @"(?m)^export\s+const\s+HOD_DEFICIT_CLASS\s*=\s*'(?<v>[^']*)'\s*;");
+        Assert.True(m.Success, $"{InterfacesJsRelativePath}: could not find \"export const HOD_DEFICIT_CLASS = '...';\".");
+        Assert.Equal(UixHydrateOrDiedrateDeficitStyles.ClassName, m.Groups["v"].Value);
+        Assert.Equal("hud.statbar.hydrateordiedrate.nutritiondeficitstatbar", m.Groups["v"].Value);
+    }
+
+    /// <summary>HOD_DEFICIT_OWN_COLOR (a string scalar) = <see cref="UixHydrateOrDiedrateDeficitStyles.OwnColor"/> as <c>ToHex()</c>.</summary>
+    [Fact]
+    public void HodDeficitOwnColor_MatchesUixHydrateOrDiedrateDeficitStylesOwnColorHex()
+    {
+        Match m = Regex.Match(ReadInterfacesJs(), @"(?m)^export\s+const\s+HOD_DEFICIT_OWN_COLOR\s*=\s*'(?<v>[^']*)'\s*;");
+        Assert.True(m.Success, $"{InterfacesJsRelativePath}: could not find \"export const HOD_DEFICIT_OWN_COLOR = '...';\".");
+        Assert.Equal(UixHydrateOrDiedrateDeficitStyles.OwnColor.ToHex(), m.Groups["v"].Value);
+        Assert.Equal("#ff8000b2", m.Groups["v"].Value);
     }
 
     /// <summary>The HUD layout mockup takes its geometry and the tool-mode class from interfaces.js, not from local copies.</summary>
@@ -2018,7 +2060,9 @@ public class InterfacesPlaygroundJsSyncTests
             "TITLE_CARD_CLASSES", // array, synced by TitleCardClasses_MatchUixTitleCardStylesClassesInOrder
             "CINEMATIC_TIMING", "LETTERBOX_LAYOUT", "CINEMATIC_STYLE",
             "CINEMATIC_CLASSES", // array, synced by CinematicClasses_MatchUixCinematicStylesClassesInOrder
-            "BLOCK_INFO_HUD", "HUD_PLACEMENT", "HUD_TOOL_MODE_CLASS", "SETTINGS_WINDOW", "NAV_OVERFLOW", "SETTINGS_STYLES", "HOTKEY_INPUT", "TEXT_DIALOG", "HANDBOOK", "FLAT_LIST", "FLAT_LIST_STYLE",
+            "BLOCK_INFO_HUD", "HUD_PLACEMENT", "HUD_TOOL_MODE_CLASS", "HUD_EXTRA_STATBAR_CLASS_PREFIX",
+            "HUD_SATIETY_SPLIT", "HOD_DEFICIT_CLASS", "HOD_DEFICIT_OWN_COLOR", // HOD_*: string scalars, synced by HodDeficitClass_* / HodDeficitOwnColor_*
+            "SETTINGS_WINDOW", "NAV_OVERFLOW", "SETTINGS_STYLES", "HOTKEY_INPUT", "TEXT_DIALOG", "HANDBOOK", "FLAT_LIST", "FLAT_LIST_STYLE",
             "FLAT_LIST_GROUP", "FLAT_LIST_GROUP_CLASS", // FLAT_LIST_GROUP_CLASS: string scalar, synced by FlatListGroupClass_MatchesUixFlatListGroupStylesGroupClass
             "CHARACTER_CREATION", "VTML_COLORS", "NPC_DIALOGUE", "SYSTEM_DIALOGS", "TRADER", "CHAT",
             "CREATIVE_INVENTORY", "CREATIVE_TOOLS", "JSON_DIALOG", "SPAWNER", "VANILLA_CONTROLS",

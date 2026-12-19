@@ -144,6 +144,8 @@ internal static class HotbarPatch
     public static void RenderComposers(HudElement self, float deltaTime)
     {
         float slide = CinematicHudFadePatch.HotbarComposerSlide();
+        // TODO-0468: vanilla just positioned the held-item help; lift it above the moved block info panel when they would overlap.
+        BlockInfoHudPatch.Placement.KeepHeldHelpClear(self, slide);
         IRenderAPI? slideRender = slide > 0f ? UixRuntime.Current?.Api.Render ?? VanillaUiHost.Current?.Api.Render : null;
         if (slideRender is null)
         {

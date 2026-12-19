@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Vanilla;
@@ -18,7 +19,12 @@ namespace BetterUIX.Vanilla;
 /// <see cref="UixCinematicHudFade"/>; this side samples the game, advances it every frame and applies the alpha and the slide per HUD group:
 /// <list type="bullet">
 /// <item><see cref="UixHudFadeElement.Vitals"/> = vanilla <see cref="HudStatbar"/> (health / satiety / oxygen bars, the BetterUIX
-/// nutrition strip drawn with them);</item>
+/// nutrition strip drawn with them) and every other HUD holding an extra status bar in the hotbar band (<see cref="HudExtraStatbars"/>,
+/// TODO-0469: e.g. HydrateOrDiedrate's thirst bar; PREFIX + FINALIZER on <c>HudElement.OnRenderGUI</c>, which those HUDs render through),
+/// whose values wake the vitals like satiety (<see cref="UixExtraStatbars"/>), and every other HUD drawing an element over the vitals bars
+/// (<see cref="UixVitalsOverlays"/>: e.g. HydrateOrDiedrate's nutrition-deficit ticks over the satiety bar; with
+/// <see cref="UixVanillaUiConfig.RestyleHydrateOrDiedrateDeficitBar"/> that bar is drawn instead as a strip inside the satiety bar's render,
+/// <see cref="HydrateOrDiedrateDeficitStrip"/>, so it takes the vitals' partial alpha and slide like the restyled bars);</item>
 /// <item><see cref="UixHudFadeElement.Hotbar"/> = vanilla <see cref="HudHotbar"/> (slots, held-item help). The temporal gear never fades
 /// (it always shows the stability, so stability neither wakes nor holds the hotbar).</item>
 /// </list>
@@ -81,6 +87,9 @@ internal static class CinematicHudFadePatch
 
     /// <summary>Composers disabled for one hidden render call (restored by the finalizer; render thread only).</summary>
     private static readonly List<GuiComposer> Disabled = new();
+
+    /// <summary>Change references of the extra HUD status bars (TODO-0469, <see cref="ObserveExtraBars"/>).</summary>
+    private static readonly ConditionalWeakTable<GuiElementStatbar, StrongBox<ExtraRef>> ExtraRefs = new();
 
     /// <summary>Vanilla's private <c>HudHotbar.dialogBounds</c> (the gear derives its position and shading lines from its height).</summary>
     private static readonly AccessTools.FieldRef<HudHotbar, ElementBounds>? DialogBoundsRef =
@@ -156,6 +165,7 @@ internal static class CinematicHudFadePatch
         MethodInfo? statbarRender = AccessTools.DeclaredMethod(typeof(HudStatbar), nameof(HudElement.OnRenderGUI), new[] { typeof(float) });
         MethodInfo? hotbarRender = AccessTools.DeclaredMethod(typeof(HudHotbar), nameof(HudElement.OnRenderGUI), new[] { typeof(float) });
         MethodInfo? gear = AccessTools.DeclaredMethod(typeof(HudHotbar), GearMethodName, new[] { typeof(float) });
+        MethodInfo? hudRender = AccessTools.DeclaredMethod(typeof(HudElement), nameof(HudElement.OnRenderGUI), new[] { typeof(float) });
         if (statbarRender is null || hotbarRender is null)
         {
             log.Warning("[BetterUIX] {0}: HudStatbar.OnRenderGUI or HudHotbar.OnRenderGUI was not found; the HUD does not fade.", Name);
@@ -180,6 +190,17 @@ internal static class CinematicHudFadePatch
             {
                 log.Warning("[BetterUIX] {0}: HudHotbar.{1} or HudHotbar.dialogBounds was not found; the temporal gear stays in place while "
                     + "the hotbar slides down.", Name, GearMethodName);
+            }
+            // TODO-0469: other HUDs' status bars (HudExtraStatbars) fade and slide with the vitals. Their HUDs render their composers through
+            // HudElement.OnRenderGUI (a mod's override calls base); the prefix acts only for those HUDs (never HudStatbar / HudHotbar).
+            if (hudRender is not null)
+            {
+                harmony.Patch(hudRender, prefix: new HarmonyMethod(typeof(CinematicHudFadePatch), nameof(ExtraRenderPrefix)), finalizer: renderEnd);
+                patched.Add(hudRender);
+            }
+            else
+            {
+                log.Warning("[BetterUIX] {0}: HudElement.OnRenderGUI was not found; other mods' HUD stat bars do not fade with the vitals.", Name);
             }
         }
         catch
@@ -247,6 +268,30 @@ internal static class CinematicHudFadePatch
         {
             return;
         }
+        Begin(__instance, element, ref __state);
+    }
+
+    /// <summary>
+    /// <c>HudElement.OnRenderGUI</c> prefix (TODO-0469): a HUD holding extra status bars or drawing over the vitals bars
+    /// (<see cref="HudExtraStatbars.IsVitalsHud"/>; never <see cref="HudStatbar"/> / <see cref="HudHotbar"/>, which have their own prefix)
+    /// renders as part of the vitals group.
+    /// </summary>
+    public static void ExtraRenderPrefix(GuiDialog __instance, out RenderScope __state)
+    {
+        __state = default;
+        if (fade is null || failed || !HudExtraStatbars.IsVitalsHud(__instance))
+        {
+            return;
+        }
+        Begin(__instance, UixHudFadeElement.Vitals, ref __state);
+    }
+
+    private static void Begin(GuiDialog dialog, UixHudFadeElement element, ref RenderScope state)
+    {
+        if (fade is null)
+        {
+            return;
+        }
         float alpha = fade.AlphaOf(element);
         // The vitals follow the hotbar's slide (the hotbar itself slides in HotbarPatch.RenderComposers, the gear in GearPrefix).
         float slide = element == UixHudFadeElement.Vitals ? HotbarSlidePixels : 0f;
@@ -254,13 +299,13 @@ internal static class CinematicHudFadePatch
         {
             return;
         }
-        __state.Active = true;
-        __state.PreviousAlpha = renderAlpha;
-        __state.DisabledFrom = Disabled.Count;
+        state.Active = true;
+        state.PreviousAlpha = renderAlpha;
+        state.DisabledFrom = Disabled.Count;
         if (slide > 0f && capi?.Render is { } render)
         {
             render.GlPushMatrix();
-            __state.Translated = render;
+            state.Translated = render;
             render.GlTranslate(0f, slide, 0f);
         }
         if (alpha >= 1f)
@@ -270,13 +315,13 @@ internal static class CinematicHudFadePatch
         renderAlpha = alpha;
         if (UixRuntime.Current?.Shapes is { } shapes)
         {
-            __state.Shapes = shapes;
-            __state.PreviousAmbient = shapes.AmbientOpacity;
+            state.Shapes = shapes;
+            state.PreviousAmbient = shapes.AmbientOpacity;
             shapes.AmbientOpacity = shapes.AmbientOpacity * alpha;
         }
         if (alpha <= 0f)
         {
-            foreach (KeyValuePair<string, GuiComposer> pair in __instance.Composers)
+            foreach (KeyValuePair<string, GuiComposer> pair in dialog.Composers)
             {
                 if (pair.Value is { Enabled: true } composer)
                 {
@@ -354,6 +399,7 @@ internal static class CinematicHudFadePatch
                 if (Sample(capi) is { } signals)
                 {
                     fade.Observe(signals);
+                    ObserveExtraBars(capi, fade);
                 }
             }
             // FEAT-0077: the HUD stays hidden through the world-entry intro (only critical vitals and a real dialog hold it); set before
@@ -404,6 +450,44 @@ internal static class CinematicHudFadePatch
         return new UixHudSignals(vitals, player.InventoryManager.ActiveHotbarSlotNumber, hotbarVersion,
             CinematicTransitionPatch.RealDialogOpen(api, ignoreDeathScreen: false), PeekHeld(api), mouseGrabbedOnce && !grabbed);
     }
+
+    /// <summary>
+    /// TODO-0469: the extra HUD status bars (<see cref="HudExtraStatbars"/>, rescanned at most every 250 ms) wake the vitals like satiety:
+    /// crossing one of the bar's segment lines or a jump beyond the satiety epsilon (<see cref="UixExtraStatbars.ShouldWake"/>; the
+    /// references move only when it fires), and while the bar's owner sets it flashing (its own low-value warning). The first sample of a bar
+    /// only records it.
+    /// </summary>
+    private static void ObserveExtraBars(ICoreClientAPI api, UixCinematicHudFade target)
+    {
+        HudExtraStatbars.Refresh(api);
+        bool wake = false;
+        foreach (HudExtraStatbars.Entry entry in HudExtraStatbars.Bars)
+        {
+            GuiElementStatbar bar = entry.Bar;
+            (float value, float min, float max, float interval) = HudExtraStatbars.Read(bar);
+            float? fraction = UixExtraStatbars.Fraction(value, min, max);
+            // Raw units above the minimum, like vanilla's segment lines (drawn every interval from the bar's start).
+            float? raw = fraction.HasValue ? Math.Clamp(value, min, max) - min : null;
+            if (!ExtraRefs.TryGetValue(bar, out StrongBox<ExtraRef>? reference))
+            {
+                ExtraRefs.Add(bar, new StrongBox<ExtraRef>(new ExtraRef(raw, fraction)));
+            }
+            else if (UixExtraStatbars.ShouldWake(reference.Value.Value, raw, reference.Value.Fraction, fraction, interval,
+                target.Settings.SatietyEpsilonFraction))
+            {
+                reference.Value = new ExtraRef(raw, fraction);
+                wake = true;
+            }
+            wake |= bar.ShouldFlash;
+        }
+        if (wake)
+        {
+            target.Wake(UixHudFadeElement.Vitals);
+        }
+    }
+
+    /// <summary>An extra bar's change reference (raw value above its minimum, fill fraction).</summary>
+    private readonly record struct ExtraRef(float? Value, float? Fraction);
 
     /// <summary>Whether the peek hotkey's current mapping (key, optional second key, modifiers) is held.</summary>
     private static bool PeekHeld(ICoreClientAPI api)
@@ -472,6 +556,7 @@ internal static class CinematicHudFadePatch
             composer.Enabled = true;
         }
         Disabled.Clear();
+        ExtraRefs.Clear();
         fade = null;
         capi = null;
         logger = null;

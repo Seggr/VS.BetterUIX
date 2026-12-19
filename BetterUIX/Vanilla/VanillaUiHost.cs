@@ -464,6 +464,13 @@ internal sealed class VanillaUiHost : IDisposable
             // A Culinary Artillery 2.0.0-dev.33: its mixing bowl dialog as a BetterUIX window like the quern (postfix on its SetupDialog).
             host.TryPatch(MixingBowlDialogPatch.Name, MixingBowlDialogPatch.Apply, UixCompatFeatures.ReplaceMixingBowlDialog);
         }
+
+        // Other mods' HUD elements restyled (not workarounds). TODO-0471: HydrateOrDiedrate 2.5.12's nutrition-deficit bar becomes a strip in the
+        // top third of the restyled satiety bar (prefix on its element's render; LegacyStatbarPatch draws the split), so only with RestyleStatbars.
+        if (config.RestyleHydrateOrDiedrateDeficitBar && config.RestyleStatbars && ModCompat.IsActive(UixHydrateOrDiedrateDeficit.ModId))
+        {
+            host.TryPatch(HydrateOrDiedrateDeficitStrip.Name, HydrateOrDiedrateDeficitStrip.Apply);
+        }
         return host;
     }
 
@@ -635,6 +642,8 @@ internal sealed class VanillaUiHost : IDisposable
         BlockInfoHudPatch.Placement.Reset();
         ToolModeIconPatch.Reset();
         HudPlacementProbe.Reset();
+        HudExtraStatbars.Reset();
+        HydrateOrDiedrateDeficitStrip.Reset();
         LegacyTextButtonPatch.Reset();
         LegacySliderPatch.Reset();
         LegacyDropDownPatch.Reset();

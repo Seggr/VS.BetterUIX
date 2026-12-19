@@ -92,7 +92,8 @@ public sealed class UixVariant
 /// <c>pause.scrim</c>, <c>pause.panel</c>, <c>pause.heading</c>, <c>pause.status</c>, <c>pause.status.ok</c>, <c>pause.status.warn</c>,
 /// <c>pause.body</c>); the cinematic title cards (<see cref="UixTitleCardStyles"/>: <c>titlecard.title</c>, <c>titlecard.title.storm</c>,
 /// <c>titlecard.subtitle</c>, <c>titlecard.rule</c>, <c>titlecard.scrim</c>); the cinematic transitions (<see cref="UixCinematicStyles"/>:
-/// <c>cinematic.fade</c>, <c>cinematic.letterbox</c>).
+/// <c>cinematic.fade</c>, <c>cinematic.letterbox</c>); HydrateOrDiedrate's nutrition-deficit strip on the satiety bar
+/// (<see cref="UixHydrateOrDiedrateDeficitStyles"/>: <c>hud.statbar.hydrateordiedrate.nutritiondeficitstatbar</c>).
 /// Registering an existing name replaces it (restyles every element using that class).
 /// </summary>
 public static class UixStyleRegistry
@@ -388,5 +389,6 @@ public static class UixStyleRegistry
         UixSlotHintStyles.RegisterBuiltIns();
         UixRecipePreviewStyles.RegisterBuiltIns();
         UixFlatListGroupStyles.RegisterBuiltIns();
+        UixHydrateOrDiedrateDeficitStyles.RegisterBuiltIns();
     }
 }
