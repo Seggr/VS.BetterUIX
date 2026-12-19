@@ -439,7 +439,9 @@ internal static class BlockInfoHudPatch
     /// clipped rich text into a fresh texture with its last <see cref="UixHudPlacement.ClipFadeHeight"/> rows faded out;</item>
     /// <item>a POSTFIX on <c>Every15ms</c> follows the live positions (resize, GUI scale, bars showing / hiding, the tool-mode icon): a
     /// new top moves the bounds, a new clip amount forces vanilla's rebuild (clears the private <c>title</c> and calls
-    /// <c>ComposeBlockInfoHud</c>).</item>
+    /// <c>ComposeBlockInfoHud</c>);</item>
+    /// <item>the held-item interaction help of <c>HudHotbar</c> is lifted above the visible panel when they would overlap
+    /// (<see cref="KeepHeldHelpClear"/>, TODO-0468, called from <see cref="HotbarPatch.RenderComposers"/>).</item>
     /// </list>
     /// When not even the name line fits below the crosshair the panel keeps vanilla's top centre. Exact vanilla type only; any failure
     /// logs once and rebuilds the panel vanilla's way for the rest of the session.
@@ -456,9 +458,16 @@ internal static class BlockInfoHudPatch
         /// <summary>What each HUD instance was last placed with.</summary>
         private static readonly ConditionalWeakTable<object, State> States = new();
 
+        /// <summary>Vanilla <c>HudHotbar</c>'s held-item interaction help composer (<c>DrawWorldInteractionUtil</c>, suffix <c>-heldItem</c>).</summary>
+        public const string HeldHelpComposerKey = "worldInteractionHelp-heldItem";
+
+        /// <summary>The block info HUD instance last placed (main thread; the HUD lives for the whole session).</summary>
+        private static WeakReference<HudElementBlockAndEntityInfo>? placedHud;
+
         private static AccessTools.FieldRef<HudElementBlockAndEntityInfo, string?>? titleRef;
         private static Action<HudElementBlockAndEntityInfo>? rebuild;
         private static bool failed;
+        private static bool helpFailed;
 
         [ThreadStatic]
         private static PendingClip? pending;
@@ -498,6 +507,14 @@ internal static class BlockInfoHudPatch
                 patched.Add(compose);
                 harmony.Patch(tick, postfix: new HarmonyMethod(typeof(Placement), nameof(TickPostfix)));
                 patched.Add(tick);
+                // TODO-0468: the held-item help also on the vanilla hotbar path (HudHotbar.OnRenderGUI -> base.OnRenderGUI). Not a compat
+                // target: other mods' patches on this shared base method say nothing about the block info panel.
+                MethodInfo? hudRender = AccessTools.DeclaredMethod(typeof(HudElement), nameof(HudElement.OnRenderGUI), new[] { typeof(float) });
+                if (hudRender is not null)
+                {
+                    harmony.Patch(hudRender, prefix: new HarmonyMethod(typeof(Placement), nameof(HudRenderPrefix)));
+                    patched.Add(hudRender);
+                }
             }
             catch
             {
@@ -644,6 +661,7 @@ internal static class BlockInfoHudPatch
             UixBlockInfoPlacement placed = Compute(capi, state, scale, fresh: true);
             state.Applied = placed;
             States.AddOrUpdate(hud, state);
+            placedHud = new WeakReference<HudElementBlockAndEntityInfo>(hud);
             if (!placed.Fits)
             {
                 return; // vanilla's top centre, uncapped
@@ -746,11 +764,74 @@ internal static class BlockInfoHudPatch
             }
         }
 
+        /// <summary>
+        /// TODO-0468: keeps the held-item interaction help (<paramref name="hotbar"/>'s <see cref="HeldHelpComposerKey"/> composer, e.g.
+        /// "Shift + [mouse]: Place on ground") clear of the moved panel. Called by <see cref="HotbarPatch.RenderComposers"/> every frame, after
+        /// vanilla's <c>HudHotbar.OnRenderGUI</c> set the help's position (bottom at frame height - 95 x scale) and before the composers
+        /// render; <paramref name="slide"/> is the cinematic translate the help is drawn with. While the move is active and the panel is
+        /// visible (HUD open, a block or entity in view, placed above the gear) the help's top becomes
+        /// <see cref="UixHudPlacement.InteractionHelpTop"/>: lifted above the panel when they would overlap, whatever either's height. Vanilla
+        /// re-sets the position every frame, so the panel hiding or the move turning off brings the help straight back to vanilla's place.
+        /// </summary>
+        public static void KeepHeldHelpClear(GuiDialog hotbar, float slide)
+        {
+            if (helpFailed || failed || hotbar.Composers?[HeldHelpComposerKey] is not { } help || !Active() || VisiblePanel() is not { } panel)
+            {
+                return;
+            }
+            try
+            {
+                ElementBounds b = help.Bounds;
+                var rect = new UixRect((float)b.renderX, (float)b.renderY, (float)b.OuterWidth, (float)b.OuterHeight);
+                float top = UixHudPlacement.InteractionHelpTop(rect, panel, UixPixel.SafeScale(RuntimeEnv.GUIScale), slide);
+                if (Math.Abs(top - rect.Y) > 0.01f)
+                {
+                    b.absFixedY += top - rect.Y;
+                }
+            }
+            catch (Exception ex)
+            {
+                // Only this part turns off (the help keeps vanilla's place); the panel placement itself stays.
+                helpFailed = true;
+                VanillaUiHost.Current?.Logger.Error(
+                    "[BetterUIX] {0}: keeping the interaction help above the block info panel failed and is off for this session: {1}", Name, ex);
+            }
+        }
+
+        /// <summary>
+        /// <c>HudElement.OnRenderGUI</c> prefix: for vanilla's <c>HudHotbar</c> (exact type) the same as <see cref="KeepHeldHelpClear"/> without a
+        /// slide. That path runs when the BetterUIX hotbar transpiler is not applied (the hotbar replacement off or incompatible); with it,
+        /// <see cref="HotbarPatch.RenderComposers"/> already lifted the help (idempotent: a lifted help no longer overlaps).
+        /// </summary>
+        public static void HudRenderPrefix(HudElement __instance)
+        {
+            if (!failed && !helpFailed && __instance.GetType() == typeof(HudHotbar))
+            {
+                KeepHeldHelpClear(__instance, 0f);
+            }
+        }
+
+        /// <summary>The moved panel as drawn (render pixels) while it is visible and placed above the gear, else null.</summary>
+        private static UixRect? VisiblePanel()
+        {
+            if (placedHud is null || !placedHud.TryGetTarget(out HudElementBlockAndEntityInfo? hud) || !States.TryGetValue(hud, out State? state)
+                || !state.Applied.Fits || !hud.IsOpened() || !hud.ShouldReceiveRenderEvents()
+                || hud.Composers?["blockinfohud"] is not { Enabled: true } composer)
+            {
+                return null;
+            }
+            ElementBounds b = composer.Bounds;
+            var rect = new UixRect((float)b.renderX, (float)b.renderY, (float)b.OuterWidth, (float)b.OuterHeight);
+            return rect.Width > 0f && rect.Height > 0f ? rect : null;
+        }
+
         /// <summary>Session end: clears the failure flag (the per-HUD states die with their HUDs).</summary>
         public static void Reset()
         {
             failed = false;
             pending = null;
+            placedHud = null;
+            helpFailed = false;
         }
 
         /// <summary>One HUD's last placement: natural (uncapped) sizes in render px at <see cref="Scale"/>, and what was applied.</summary>

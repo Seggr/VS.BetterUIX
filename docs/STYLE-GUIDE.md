@@ -1200,7 +1200,9 @@ checks stay as guards.
   needs `ReplaceMainMenu`), `ReplaceIngameError`, `ReplaceIngameDiscovery`, `MoveBlockInfoHud` (the block / entity info HUD above
   the temporal gear instead of the top centre: bottom at min(gear top, highest status bar) - gap - lift, growing upward, capped at
   min(height cap, bottom - crosshair clearance line), extra lines clipped with a fade, vanilla's top centre when not even the name
-  line fits; geometry `UixHudPlacement`, live positions `HudPlacementProbe`; approved mockup `views/mockups/hud-layout.js`),
+  line fits; geometry `UixHudPlacement`, live positions `HudPlacementProbe`; approved mockup `views/mockups/hud-layout.js`; while
+  the moved panel is visible the held-item interaction help is lifted so its bottom sits `UixHudPlacement.InteractionHelpGap` above
+  the panel top whenever they would overlap, `UixHudPlacement.InteractionHelpTop`, TODO-0468),
   `MoveToolModeIcon` (the tool-mode icon next to the crosshair on a `hud.toolmode` box instead of centre + 200 / top 8),
   `MoveHeldItemName` (the held-item name popup beside the gear, left of the widest info panel and above the highest status bar;
   BetterUIX hotbar only, needs `ReplaceHotbar`). The three are `HudKeys`; no numeric tunables in the file (gap, lift, clearance,

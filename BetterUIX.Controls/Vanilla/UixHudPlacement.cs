@@ -74,7 +74,9 @@ public readonly record struct UixBlockInfoPlacement(
 /// does not fit, the panel falls back to vanilla's top centre;</item>
 /// <item>the tool-mode icon floats at crosshair + (<see cref="ToolModeIconOffsetX"/>, <see cref="ToolModeIconOffsetY"/>),
 /// <see cref="ToolModeIconSize"/> square (vanilla: 38 square at centre + 200, y 8);</item>
-/// <item>the held-item name sits left of the widest info panel (<see cref="InfoPanelHalfMaxWidth"/>), above the highest status bar.</item>
+/// <item>the held-item name sits left of the widest info panel (<see cref="InfoPanelHalfMaxWidth"/>), above the highest status bar;</item>
+/// <item>the held-item interaction help is lifted above the moved info panel when they would overlap (<see cref="InteractionHelpTop"/>,
+/// part of <see cref="UixVanillaUiConfig.MoveBlockInfoHud"/>).</item>
 /// </list>
 /// Lengths in the consts are unscaled units; inputs and results are render pixels. Pure and Harmony-free; the mod reads the real
 /// gear / bar positions at runtime. Playground mirror: <c>HUD_PLACEMENT</c> in <c>playground/js/interfaces.js</c>.
@@ -116,6 +118,9 @@ public static class UixHudPlacement
 
     /// <summary>Gap between the moved held-item name and the widest info panel / the highest status bar.</summary>
     public const float HeldNameGap = 6f;
+
+    /// <summary>Gap kept between the bottom of the held-item interaction help and the top of the info panel it is lifted above.</summary>
+    public const float InteractionHelpGap = 6f;
 
     /// <summary>Half of the widest info panel (vanilla's 500 wide text + 2 x 5 padding + 2 x 1 border, rounded up: mockup 516 / 2).</summary>
     public const float InfoPanelHalfMaxWidth = 258f;
@@ -235,6 +240,39 @@ public static class UixHudPlacement
         float x = Math.Max(0f, UixPixel.RoundHalfUp(right - w));
         float y = Math.Max(0f, UixPixel.RoundHalfUp(anchorTop - HeldNameGap * s - h));
         return new UixRect(x, y, w, h);
+    }
+
+    /// <summary>
+    /// The top (render pixels, layout coordinates) of the held-item interaction help (<c>HudHotbar</c>'s <c>worldInteractionHelp-heldItem</c>
+    /// composer, e.g. "Shift + [mouse]: Place on ground") so it never overlaps the moved block / entity info panel (TODO-0468).
+    /// <paramref name="help"/> is the help where vanilla put it (<c>OnRenderGUI</c>: bottom at frame height - 95 x scale, growing upward
+    /// with the number of lines), <paramref name="panel"/> the info panel as drawn (null while it is hidden, closed or not moved),
+    /// <paramref name="renderOffsetY"/> a translate applied to the help when it is drawn (the cinematic hotbar slide, render pixels).
+    /// When the drawn help, grown by the gap, overlaps the panel (both axes), its bottom is lifted to <paramref name="gap"/> x scale above
+    /// the panel top, whatever the help's or the panel's height; never lower than vanilla's top, never above the screen top. Without a
+    /// panel, or when they do not overlap, vanilla's top is returned unchanged. Rounded.
+    /// </summary>
+    public static float InteractionHelpTop(UixRect help, UixRect? panel, float scale, float renderOffsetY = 0f, float gap = InteractionHelpGap)
+    {
+        if (panel is not { } p || !(p.Width > 0f) || !(p.Height > 0f) || !float.IsFinite(p.X) || !float.IsFinite(p.Y)
+            || !(help.Height > 0f) || !float.IsFinite(help.Y) || !float.IsFinite(help.X))
+        {
+            return help.Y;
+        }
+        float offset = float.IsFinite(renderOffsetY) ? renderOffsetY : 0f;
+        float g = UixPixel.RoundHalfUp(NonNegative(gap) * UixPixel.SafeScale(scale));
+        float drawnTop = help.Y + offset;
+        float drawnBottom = drawnTop + help.Height;
+        bool overlapsX = help.X < p.Right && help.Right > p.X;
+        bool overlapsY = drawnBottom > p.Y - g && drawnTop < p.Bottom + g;
+        if (!overlapsX || !overlapsY)
+        {
+            return help.Y;
+        }
+        float lifted = UixPixel.RoundHalfUp(p.Y - g - help.Height - offset);
+        // Never pushed above the screen top (an extremely tall help then overlaps instead of vanishing).
+        lifted = Math.Max(lifted, -offset);
+        return Math.Min(help.Y, lifted);
     }
 
     /// <summary>

@@ -329,6 +329,7 @@ export const HUD_PLACEMENT = {
   toolModeIconSize: 24,
   toolModeGlyphInset: 2,
   heldNameGap: 6,
+  interactionHelpGap: 6,
   infoPanelHalfMaxWidth: 258,
   vanillaTopPadding: 10,
   vanillaGearSize: 85,
