@@ -196,6 +196,8 @@ internal static class UixChatDialog
         ElementBounds dialogBounds = ElementBounds.Fixed(EnumDialogArea.LeftBottom, 0.0, 0.0, g.Width, g.Height)
             .WithFixedAlignmentOffset(GuiStyle.DialogToScreenPadding, -UixChatLayout.BottomOffset);
         GuiComposer composer = capi.Gui.CreateCompo("chatdialog", dialogBounds);
+        // Chat copy (ChatCopy): an invisible right-click menu over the history, first so its popup sees presses before the input / tabs.
+        ChatCopyFeature.AddMenu(composer, dialog, game, capi, UixFixedBounds.Of(g.History));
         (UixChatInput _, UixChatTabs tabsElement) = AddChatContent(composer, capi, theme, g, UixFixedBounds.Of, content);
         composer.Compose();
         dialog.Composers[ChatKey] = composer;

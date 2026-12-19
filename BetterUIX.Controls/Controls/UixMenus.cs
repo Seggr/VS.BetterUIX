@@ -281,6 +281,11 @@ public class UixFieldActionMenu : UixPopupElement
 /// at the pointer, and when the area has keyboard focus Shift+F10 or the Menu key opens it at the
 /// centre. A right-click while open re-opens at the new point. Shows a muted hint centred in a faint
 /// raised wash (deviation: solid hairline instead of the playground's dashed border and stripes).
+/// <para>
+/// <see cref="Overlay"/> (BetterUIX addition): an invisible menu layer over other content (the chat history): draws nothing (only the
+/// menu), takes no focus or keys, lets left presses through and opens on right-click only. <see cref="BeforeOpen"/> sees the point first
+/// (and may cancel or <see cref="SetItems"/>); <see cref="KeepOpenWhile"/> closes the menu when its context goes away.
+/// </para>
 /// </summary>
 public class UixContextMenuArea : UixPopupElement
 {
@@ -308,10 +313,35 @@ public class UixContextMenuArea : UixPopupElement
 
     public Action<UixMenuActivation>? OnItemActivated { get; set; }
 
+    /// <summary>
+    /// Invisible overlay mode (set at creation): no wash or hint, no focus, no keyboard opening, left presses pass through to the content
+    /// underneath (a left press while the menu is open only closes it); right-click opens the menu.
+    /// </summary>
+    public bool Overlay { get; init; }
+
+    /// <summary>
+    /// Called with the point (render pixels) before the menu opens there; return false to not open (an open menu then closes). The place to
+    /// <see cref="SetItems"/> for what is under the pointer.
+    /// </summary>
+    public Func<int, int, bool>? BeforeOpen { get; set; }
+
+    /// <summary>Checked every frame the area renders while the menu is open: false closes the menu (its context is gone).</summary>
+    public Func<bool>? KeepOpenWhile { get; set; }
+
     public bool IsItemChecked(int index) => Panel.IsChecked(index);
+
+    /// <summary>Replaces the menu's items (re-measured at once when composed); call while the menu is closed or from <see cref="BeforeOpen"/>.</summary>
+    public void SetItems(IReadOnlyList<UixMenuItem> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        Panel.SetItems(items);
+    }
 
     /// <summary>The area is not a link: keep the default cursor.</summary>
     public override string MouseOverCursor => null!;
+
+    /// <summary>An overlay never takes focus or the pointer's activation (see <see cref="Overlay"/>).</summary>
+    protected override bool IsClickable => !Overlay;
 
     protected override UixRect PopupAnchor => pointAnchor;
 
@@ -320,13 +350,20 @@ public class UixContextMenuArea : UixPopupElement
         Bounds.CalcWorldBounds();
         UixTheme theme = CurrentTheme;
         Panel.Compose(theme);
-        hint.Generate(hintText, UixFonts.Create(theme.Typography, theme.Typography.Sizes.Sm, theme.Typography.BodyWeight));
+        if (!Overlay)
+        {
+            hint.Generate(hintText, UixFonts.Create(theme.Typography, theme.Typography.Sizes.Sm, theme.Typography.BodyWeight));
+        }
     }
 
-    /// <summary>Opens the menu at (x, y) render pixels.</summary>
+    /// <summary>Opens the menu at (x, y) render pixels (unless <see cref="BeforeOpen"/> declines).</summary>
     public void OpenAt(int x, int y)
     {
         ClosePopup();
+        if (BeforeOpen is { } hook && !hook(x, y))
+        {
+            return;
+        }
         pointAnchor = new UixRect(x, y, 0f, 0f);
         OpenPopup(UixListNavigation.First(Panel.Selectable));
     }
@@ -335,10 +372,14 @@ public class UixContextMenuArea : UixPopupElement
     {
         if (Enabled && args.Button == EnumMouseButton.Right)
         {
-            // A pointer press, so focusing the area does not show the keyboard focus ring.
-            Interaction.PointerDown();
+            if (!Overlay)
+            {
+                // A pointer press, so focusing the area does not show the keyboard focus ring.
+                Interaction.PointerDown();
+            }
             OpenAt(args.X, args.Y);
-            args.Handled = true;
+            // An overlay claims the press only when its menu opened (BeforeOpen may decline: the content's own right-click stays).
+            args.Handled = !Overlay || IsPopupOpen;
             return;
         }
         base.OnMouseDownOnElement(capi, args);
@@ -350,6 +391,12 @@ public class UixContextMenuArea : UixPopupElement
         {
             OpenAt(args.X, args.Y);
             return true;
+        }
+        if (Overlay)
+        {
+            // Close, and let the press reach the content underneath (links in the chat history).
+            ClosePopup();
+            return false;
         }
         return base.OnTriggerPressWhileOpen(args);
     }
@@ -382,6 +429,14 @@ public class UixContextMenuArea : UixPopupElement
 
     protected override void RenderElement(float deltaTime, UixVisual visual, UixRuntime runtime)
     {
+        if (IsPopupOpen && KeepOpenWhile is { } keepOpen && !keepOpen())
+        {
+            ClosePopup();
+        }
+        if (Overlay)
+        {
+            return;
+        }
         UixTheme theme = runtime.Theme;
         UixRect rect = LayoutRect;
         UixVisual area = UixSelectionStyles.ResolvedContextArea(theme) with { Opacity = visual.Opacity };

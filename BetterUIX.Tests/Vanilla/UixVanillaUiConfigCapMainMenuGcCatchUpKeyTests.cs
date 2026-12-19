@@ -106,7 +106,10 @@ public class UixVanillaUiConfigCapMainMenuGcCatchUpKeyTests
         Assert.Equal(1, topLevel.Count(k => string.Equals(k, Key, StringComparison.OrdinalIgnoreCase)));
         int at = Array.IndexOf(topLevel, Key);
         Assert.Equal(UixVanillaUiConfigJson.CoalesceCraftingGridMatchingKey, topLevel[at - 1]);
-        Assert.Equal(UixVanillaUiConfigJson.HotbarIncompatibleModsKey, topLevel[at + 1]);
+        // The chat copy keys (ChatKeys) follow the vanilla fix switches, then HotbarIncompatibleMods.
+        Assert.Equal(UixVanillaUiConfigJson.ChatCopyKey, topLevel[at + 1]);
+        Assert.Equal(UixVanillaUiConfigJson.ChatCopyHistoryMaxKey, topLevel[at + 2]);
+        Assert.Equal(UixVanillaUiConfigJson.HotbarIncompatibleModsKey, topLevel[at + 3]);
     }
 
     [Fact]

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
 using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
 
@@ -135,69 +134,11 @@ public static class UixMainMenuConfirm
     }
 
     /// <summary>
-    /// The visible text of a VTML question: <c>&lt;br&gt;</c> (any case, with or without a slash) becomes a line break, every other tag
-    /// is dropped, and the entities <c>&amp;lt;</c> <c>&amp;gt;</c> <c>&amp;quot;</c> <c>&amp;apos;</c> <c>&amp;nbsp;</c> <c>&amp;amp;</c>
-    /// are decoded. An unclosed <c>&lt;</c> stays as text. Null gives "".
+    /// The visible text of a VTML question (<see cref="UixVtml.ToPlainText"/> without hotkey mapping): <c>&lt;br&gt;</c> (any case, with or
+    /// without a slash) becomes a line break, every other tag is dropped, and the entities <c>&amp;lt;</c> <c>&amp;gt;</c> <c>&amp;quot;</c>
+    /// <c>&amp;apos;</c> <c>&amp;nbsp;</c> <c>&amp;amp;</c> are decoded. An unclosed <c>&lt;</c> stays as text. Null gives "".
     /// </summary>
-    public static string PlainText(string? vtml)
-    {
-        if (string.IsNullOrEmpty(vtml))
-        {
-            return "";
-        }
-        var sb = new StringBuilder(vtml.Length);
-        int i = 0;
-        while (i < vtml.Length)
-        {
-            char ch = vtml[i];
-            if (ch == '<')
-            {
-                int end = vtml.IndexOf('>', i + 1);
-                if (end < 0)
-                {
-                    sb.Append(vtml, i, vtml.Length - i);
-                    break;
-                }
-                string tag = vtml.Substring(i + 1, end - i - 1).Trim().TrimEnd('/').Trim();
-                if (string.Equals(tag, "br", StringComparison.OrdinalIgnoreCase))
-                {
-                    sb.Append('\n');
-                }
-                i = end + 1;
-                continue;
-            }
-            if (ch == '&' && TryEntity(vtml, i, out char decoded, out int length))
-            {
-                sb.Append(decoded);
-                i += length;
-                continue;
-            }
-            sb.Append(ch);
-            i++;
-        }
-        return sb.ToString();
-    }
-
-    private static bool TryEntity(string text, int at, out char decoded, out int length)
-    {
-        foreach ((string name, char value) in Entities)
-        {
-            if (string.CompareOrdinal(text, at, name, 0, name.Length) == 0)
-            {
-                decoded = value;
-                length = name.Length;
-                return true;
-            }
-        }
-        decoded = '\0';
-        length = 0;
-        return false;
-    }
-
-    private static readonly (string Name, char Value)[] Entities =
-    {
-        ("&lt;", '<'), ("&gt;", '>'), ("&quot;", '"'), ("&apos;", '\''), ("&nbsp;", ' '), ("&amp;", '&'),
-    };
+    public static string PlainText(string? vtml) => UixVtml.ToPlainText(vtml);
 
     /// <summary>
     /// The tallest body (unscaled) before it scrolls: the screen height clamped by <see cref="UixModalLayout.ClampHeight"/> minus the

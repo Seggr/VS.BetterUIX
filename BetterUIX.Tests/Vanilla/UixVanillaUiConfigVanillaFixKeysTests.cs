@@ -151,7 +151,10 @@ public class UixVanillaUiConfigVanillaFixKeysTests
 
         Assert.StartsWith($"\"{CoalesceKey}\"", lines[at + 1]);
         Assert.StartsWith($"\"{UixVanillaUiConfigJson.CapMainMenuGcCatchUpKey}\"", lines[at + 2]);
-        Assert.StartsWith($"\"{UixVanillaUiConfigJson.HotbarIncompatibleModsKey}\"", lines[at + 3]);
+        // The chat copy keys (ChatKeys) sit between the vanilla fix switches and HotbarIncompatibleMods.
+        Assert.StartsWith($"\"{UixVanillaUiConfigJson.ChatCopyKey}\"", lines[at + 3]);
+        Assert.StartsWith($"\"{UixVanillaUiConfigJson.ChatCopyHistoryMaxKey}\"", lines[at + 4]);
+        Assert.StartsWith($"\"{UixVanillaUiConfigJson.HotbarIncompatibleModsKey}\"", lines[at + 5]);
 
         // Once at the top level (it also appears nested, as an IncompatibleMods entry), between the same neighbours.
         using var doc = System.Text.Json.JsonDocument.Parse(text);
@@ -160,7 +163,7 @@ public class UixVanillaUiConfigVanillaFixKeysTests
         int key = Array.IndexOf(topLevel, CoalesceKey);
         Assert.Equal(UixVanillaUiConfigJson.CinematicHudSatietyCriticalKey, topLevel[key - 1]);
         Assert.Equal(UixVanillaUiConfigJson.CapMainMenuGcCatchUpKey, topLevel[key + 1]);
-        Assert.Equal(UixVanillaUiConfigJson.HotbarIncompatibleModsKey, topLevel[key + 2]);
+        Assert.Equal(UixVanillaUiConfigJson.ChatCopyKey, topLevel[key + 2]);
     }
 
     // ---------- Parse ----------

@@ -42,7 +42,7 @@ internal static class VanillaUiConfig
             }
             if (result.NeedsRewrite || result.MissingRestyleKeys || result.MissingHudKeys || result.MissingModApiKeys
                 || result.MissingModWorkaroundKeys || result.MissingMainMenuBackgroundKeys || result.MissingCompatKeys || result.MissingFontKeys
-                || result.MissingCinematicKeys || result.MissingVanillaFixKeys)
+                || result.MissingCinematicKeys || result.MissingVanillaFixKeys || result.MissingChatKeys)
             {
                 Write(path, result.Config);
                 logger.Notification("[BetterUIX] Added missing settings to {0}", path);
@@ -105,6 +105,8 @@ internal static class VanillaUiConfig
                 c.CinematicTitleCards, c.CinematicWelcomeText, c.CinematicFadeTransitions, c.CinematicLetterbox);
             logger.Notification("[BetterUIX] Vanilla fixes: crafting grid batching={0}, main menu GC catch-up cap={1}",
                 c.CoalesceCraftingGridMatching, c.CapMainMenuGcCatchUp);
+            logger.Notification("[BetterUIX] Chat copy (BetterUIX chat only): enabled={0}, own log={1} lines per group",
+                c.ChatCopy, c.ChatCopyHistoryMax);
             return c;
         }
         catch (Exception ex)

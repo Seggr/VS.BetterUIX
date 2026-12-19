@@ -252,5 +252,9 @@
   "controls-stepper-finish": "Finish",
   "controls-stepper-next": "Next",
   "controls-stepper-restart": "Restart",
+  "chat-copy-message": "Copy message",
+  "chat-copy-all": "Copy all (this tab)",
+  "chat-copy-done-message": "Message copied",
+  "chat-copy-done-all": "Copied {0} messages",
   "mainmenu-round2--end": "--- end of the main menu round 2 blocks (keep this entry last) ---"
 }

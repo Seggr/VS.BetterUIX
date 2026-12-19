@@ -281,8 +281,14 @@ public class UixVanillaUiConfigCinematicKeysTests
         {
             Assert.StartsWith($"\"{UixVanillaUiConfigJson.VanillaFixKeys[i]}\"", lines[after + i]);
         }
+        // Then the chat copy keys (ChatKeys), then HotbarIncompatibleMods.
+        int chat = after + UixVanillaUiConfigJson.VanillaFixKeys.Count;
+        for (int i = 0; i < UixVanillaUiConfigJson.ChatKeys.Count; i++)
+        {
+            Assert.StartsWith($"\"{UixVanillaUiConfigJson.ChatKeys[i]}\"", lines[chat + i]);
+        }
         Assert.StartsWith($"\"{UixVanillaUiConfigJson.HotbarIncompatibleModsKey}\"",
-            lines[after + UixVanillaUiConfigJson.VanillaFixKeys.Count]);
+            lines[chat + UixVanillaUiConfigJson.ChatKeys.Count]);
     }
 
     [Fact]

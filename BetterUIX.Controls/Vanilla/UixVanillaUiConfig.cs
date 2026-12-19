@@ -136,6 +136,19 @@ public sealed record UixVanillaUiConfig
     public bool ReplaceChatDialog { get; init; } = true;
 
     /// <summary>
+    /// Chat copy (only with the BetterUIX chat, <see cref="ReplaceChatDialog"/>): right-click a message in the chat history for "Copy message"
+    /// and "Copy all (this tab)" (plain text to the clipboard, a short toast confirms). "Copy all" reads BetterUIX's own per-group chat log
+    /// (session only, <see cref="ChatCopyHistoryMax"/> lines per group) instead of vanilla's 30-line history. False: no menu, no log.
+    /// </summary>
+    public bool ChatCopy { get; init; } = true;
+
+    /// <summary>
+    /// Lines per chat group BetterUIX's own chat log keeps for "Copy all" (<see cref="ChatCopy"/>), clamped to
+    /// [<see cref="UixChatCopy.MinHistoryMax"/>, <see cref="UixChatCopy.MaxHistoryMax"/>]; never written to disk.
+    /// </summary>
+    public int ChatCopyHistoryMax { get; init; } = UixChatCopy.DefaultHistoryMax;
+
+    /// <summary>
     /// The creative inventory (batch 7a, vanilla <c>GuiDialogInventory</c> in creative mode): themed resizable window with the
     /// category tabs inside (the nav shrinks / scrolls when mods add many tabs), themed search and slot grid; vanilla element keys,
     /// Ctrl+F search and deleting the held stack by clicking the grid kept. Skipped (vanilla) when another mod patches the creative
@@ -877,6 +890,8 @@ public sealed record UixVanillaUiConfig
             && FixOverhaulLibUnpatchAll == other.FixOverhaulLibUnpatchAll
             && CoalesceCraftingGridMatching == other.CoalesceCraftingGridMatching
             && CapMainMenuGcCatchUp == other.CapMainMenuGcCatchUp
+            && ChatCopy == other.ChatCopy
+            && ChatCopyHistoryMax == other.ChatCopyHistoryMax
             && CinematicHudFade == other.CinematicHudFade
             && CinematicHudIdleSeconds.Equals(other.CinematicHudIdleSeconds)
             && CinematicHudHealthCritical.Equals(other.CinematicHudHealthCritical)
@@ -984,6 +999,8 @@ public sealed record UixVanillaUiConfig
         hash.Add(FixOverhaulLibUnpatchAll);
         hash.Add(CoalesceCraftingGridMatching);
         hash.Add(CapMainMenuGcCatchUp);
+        hash.Add(ChatCopy);
+        hash.Add(ChatCopyHistoryMax);
         hash.Add(CinematicHudFade);
         hash.Add(CinematicHudIdleSeconds);
         hash.Add(CinematicHudHealthCritical);
@@ -1159,6 +1176,12 @@ public sealed record UixVanillaUiConfigResult(UixVanillaUiConfig Config, bool Ne
     public bool MissingVanillaFixKeys { get; init; }
 
     /// <summary>
+    /// True when the file parsed but lacks some <see cref="UixVanillaUiConfigJson.ChatKeys"/> (written before chat copy existed).
+    /// Independent of the other flags; the host rewrites the file when any flag is set.
+    /// </summary>
+    public bool MissingChatKeys { get; init; }
+
+    /// <summary>
     /// True when the file holds a <see cref="UixVanillaUiConfigJson.RetiredKeys"/> key (a setting a newer version dropped). It is ignored
     /// without a warning; the host rewrites the file, which drops it.
     /// </summary>
@@ -1257,6 +1280,10 @@ public static class UixVanillaUiConfigJson
     public const string FixOverhaulLibUnpatchAllKey = nameof(UixVanillaUiConfig.FixOverhaulLibUnpatchAll);
     public const string CoalesceCraftingGridMatchingKey = nameof(UixVanillaUiConfig.CoalesceCraftingGridMatching);
     public const string CapMainMenuGcCatchUpKey = nameof(UixVanillaUiConfig.CapMainMenuGcCatchUp);
+    public const string ChatCopyKey = nameof(UixVanillaUiConfig.ChatCopy);
+
+    /// <summary>A whole number (not a switch), see <see cref="ChatKeys"/>.</summary>
+    public const string ChatCopyHistoryMaxKey = nameof(UixVanillaUiConfig.ChatCopyHistoryMax);
     public const string CinematicHudFadeKey = nameof(UixVanillaUiConfig.CinematicHudFade);
     public const string CinematicHudIdleSecondsKey = nameof(UixVanillaUiConfig.CinematicHudIdleSeconds);
     public const string CinematicHudHealthCriticalKey = nameof(UixVanillaUiConfig.CinematicHudHealthCritical);
@@ -1395,6 +1422,17 @@ public static class UixVanillaUiConfigJson
     };
 
     /// <summary>
+    /// The chat copy settings, in file order after <see cref="VanillaFixKeys"/> and before <see cref="HotbarIncompatibleModsKey"/>: the switch
+    /// <see cref="ChatCopyKey"/>, then <see cref="ChatCopyHistoryMaxKey"/> (a whole number; out-of-range values are clamped to
+    /// [<see cref="UixChatCopy.MinHistoryMax"/>, <see cref="UixChatCopy.MaxHistoryMax"/>] and fractions rounded, with a warning; non-numbers keep
+    /// the default with a warning). A missing one sets <see cref="UixVanillaUiConfigResult.MissingChatKeys"/> only.
+    /// </summary>
+    public static IReadOnlyList<string> ChatKeys { get; } = new[]
+    {
+        ChatCopyKey, ChatCopyHistoryMaxKey,
+    };
+
+    /// <summary>
     /// Settings an earlier version wrote that no longer exist. Parse ignores them without the unknown-setting warning and sets
     /// <see cref="UixVanillaUiConfigResult.HasRetiredKeys"/> (the host rewrites the file without them); <see cref="IsKnownKey"/> stays false.
     /// </summary>
@@ -1471,6 +1509,7 @@ public static class UixVanillaUiConfigJson
             bool missingFont = false;
             bool missingCinematic = false;
             bool missingVanillaFix = false;
+            bool missingChat = false;
             bool missingCoalesce = false;
 
             bool Find(string key, out JsonElement value)
@@ -1611,6 +1650,11 @@ public static class UixVanillaUiConfigJson
                     missingCinematic = true;
                     return fallback;
                 }
+                return ReadNumber(key, node, fallback, min, max);
+            }
+
+            float ReadNumber(string key, JsonElement node, float fallback, float min, float max)
+            {
                 double raw;
                 if (node.ValueKind == JsonValueKind.Number && node.TryGetDouble(out double number))
                 {
@@ -1641,6 +1685,36 @@ public static class UixVanillaUiConfigJson
                     return clamped;
                 }
                 return (float)raw;
+            }
+
+            bool ReadChat(string key, bool fallback)
+            {
+                // A missing chat key sets missingChat only.
+                bool before = missing;
+                missing = false;
+                bool value = Read(key, fallback);
+                if (missing)
+                {
+                    missingChat = true;
+                }
+                missing = before;
+                return value;
+            }
+
+            int ReadChatCount(string key, int fallback, int min, int max)
+            {
+                if (!Find(key, out JsonElement node))
+                {
+                    missingChat = true;
+                    return fallback;
+                }
+                float value = ReadNumber(key, node, fallback, min, max);
+                int rounded = (int)Math.Round(value, MidpointRounding.AwayFromZero);
+                if (rounded != value)
+                {
+                    warnings.Add($"\"{key}\" must be a whole number; using {rounded.ToString(System.Globalization.CultureInfo.InvariantCulture)}.");
+                }
+                return Math.Clamp(rounded, min, max);
             }
 
             bool ReadBackground(string key, bool fallback)
@@ -1981,6 +2055,9 @@ public static class UixVanillaUiConfigJson
                 CinematicHudSatietyCritical = ReadCinematicNumber(CinematicHudSatietyCriticalKey, defaults.CinematicHudSatietyCritical, 0f, 1f),
                 CoalesceCraftingGridMatching = ReadVanillaFix(CoalesceCraftingGridMatchingKey, defaults.CoalesceCraftingGridMatching),
                 CapMainMenuGcCatchUp = ReadVanillaFix(CapMainMenuGcCatchUpKey, defaults.CapMainMenuGcCatchUp),
+                ChatCopy = ReadChat(ChatCopyKey, defaults.ChatCopy),
+                ChatCopyHistoryMax = ReadChatCount(ChatCopyHistoryMaxKey, defaults.ChatCopyHistoryMax, UixChatCopy.MinHistoryMax,
+                    UixChatCopy.MaxHistoryMax),
                 HotbarIncompatibleMods = ReadModList(HotbarIncompatibleModsKey, defaults.HotbarIncompatibleMods),
                 AnimatedMainMenuBackground = ReadBackground(AnimatedMainMenuBackgroundKey, defaults.AnimatedMainMenuBackground),
                 MainMenuBackgroundMotion = ReadBackground(MainMenuBackgroundMotionKey, defaults.MainMenuBackgroundMotion),
@@ -2026,6 +2103,7 @@ public static class UixVanillaUiConfigJson
                 MissingFontKeys = missingFont,
                 MissingCinematicKeys = missingCinematic,
                 MissingVanillaFixKeys = missingVanillaFix,
+                MissingChatKeys = missingChat,
                 HasRetiredKeys = retired,
             };
         }
@@ -2204,6 +2282,8 @@ public static class UixVanillaUiConfigJson
                 UixCinematicHudSettings.DefaultSatietyCriticalFraction, 0f, 1f),
             [CoalesceCraftingGridMatchingKey] = config.CoalesceCraftingGridMatching,
             [CapMainMenuGcCatchUpKey] = config.CapMainMenuGcCatchUp,
+            [ChatCopyKey] = config.ChatCopy,
+            [ChatCopyHistoryMaxKey] = UixChatCopy.ClampHistoryMax(config.ChatCopyHistoryMax),
             [HotbarIncompatibleModsKey] = mods,
             [AnimatedMainMenuBackgroundKey] = config.AnimatedMainMenuBackground,
             [MainMenuBackgroundMotionKey] = config.MainMenuBackgroundMotion,
@@ -2289,6 +2369,13 @@ public static class UixVanillaUiConfigJson
             }
         }
         foreach (string known in VanillaFixKeys)
+        {
+            if (string.Equals(known, key, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+        foreach (string known in ChatKeys)
         {
             if (string.Equals(known, key, StringComparison.OrdinalIgnoreCase))
             {

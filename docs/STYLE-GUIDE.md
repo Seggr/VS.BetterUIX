@@ -1242,7 +1242,7 @@ checks stay as guards.
   (`ReplaceIngameError`, `ReplaceIngameDiscovery`, `MoveBlockInfoHud`, `MoveToolModeIcon`, `MoveHeldItemName`),
   `ModApiKeys`, `ModWorkaroundKeys`, `CinematicKeys` (`CinematicHudFade`, `CinematicChatFade`, `CinematicTitleCards`,
   `CinematicWelcomeText`, `CinematicFadeTransitions`, `CinematicLetterbox`, `CinematicHudIdleSeconds`, `CinematicHudHealthCritical`, `CinematicHudSatietyCritical`), `VanillaFixKeys`
-  (`CoalesceCraftingGridMatching`, `CapMainMenuGcCatchUp`), `HotbarIncompatibleMods`, then `MainMenuBackgroundKeys` (`AnimatedMainMenuBackground`,
+  (`CoalesceCraftingGridMatching`, `CapMainMenuGcCatchUp`), `ChatKeys` (`ChatCopy`, `ChatCopyHistoryMax`), `HotbarIncompatibleMods`, then `MainMenuBackgroundKeys` (`AnimatedMainMenuBackground`,
   `MainMenuBackgroundMotion`, `MainMenuBackgroundParticles`), the string `MainMenuBackgroundFile`, then `FontKeys`
   (`UiFontWeight`: `"Thin"` / `"Light"` / `"Regular"` / `"Medium"` / `"Bold"` / `"ExtraBold"` / `"Black"`, `UiFontItalic`), then
   `CompatKeys` (`CompatModes`, `CompatIgnoreOwners`, `IncompatibleMods`) (`UixVanillaUiConfigJson`).
@@ -1373,6 +1373,12 @@ checks stay as guards.
   `CinematicHudHealthCritical` (0.30), `CinematicHudSatietyCritical` (0.20), fractions 0 to 1. Fade durations are not configurable
   (§12). Retired keys (`UixVanillaUiConfigJson.RetiredKeys`: `CinematicHudStabilityCritical`, dropped 2026-12-12 with the gear fade)
   are ignored without a warning and dropped by a rewrite (`HasRetiredKeys`).
+- **Chat copy** (`ChatKeys`, written after `VanillaFixKeys`; a missing one sets `MissingChatKeys` and the host rewrites the file;
+  only with the BetterUIX chat, `ReplaceChatDialog`): `ChatCopy` (switch, default true: right-click a message in the chat history for
+  "Copy message" / "Copy all (this tab)", plain text to the clipboard (`UixVtml.ToPlainText`), a Success toast confirms; the menu is an
+  invisible `UixContextMenuArea` (`Overlay`) using the existing menu / popover classes, no new style class; `ChatCopyFeature`, pure
+  `UixChatCopy` / `UixChatLog`), `ChatCopyHistoryMax` (whole number, default 500, clamped 30 to 5000 with a warning, fractions rounded:
+  lines per chat group of BetterUIX's own session-only chat log, filled from `capi.Event.ChatMessage` from mod load; never written to disk).
 - **Main menu background** (`MainMenuBackgroundKeys` + `MainMenuBackgroundFile`, user decision 2026-12-09, §9.4; needs
   `ReplaceMainMenu`): `AnimatedMainMenuBackground` (true: an animated GIF / WebP replaces vanilla's still menu background; no
   file or a bad file = vanilla's background), `MainMenuBackgroundMotion` (false: the animation is still and cover-fit; true:

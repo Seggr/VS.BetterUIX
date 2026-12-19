@@ -223,6 +223,8 @@ internal sealed class VanillaUiHost : IDisposable
         if (host.DialogFeature(UixCompatFeatures.ReplaceChatDialog, config.ReplaceChatDialog, ChatDialogPatch.Name, ChatDialogPatch.Apply))
         {
             ChatDialogPatch.ScheduleDeferredConversion(api);
+            // Chat copy: its own chat log starts now (mod load), so lines that arrive before the chat is converted are kept too.
+            ChatCopyFeature.Start(api, config);
         }
         if (host.Feature(UixCompatFeatures.ReplaceCreativeInventory, config.ReplaceCreativeInventory))
         {
@@ -620,6 +622,7 @@ internal sealed class VanillaUiHost : IDisposable
         SystemDialogPatch.Reset();
         TraderDialogPatch.Reset();
         ChatDialogPatch.Reset();
+        ChatCopyFeature.Reset();
         CreativeInventoryPatch.Reset();
         CreativeToolDialogPatch.Reset();
         SpawnerDialogPatch.Reset();
