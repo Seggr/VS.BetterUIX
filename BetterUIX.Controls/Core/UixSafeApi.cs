@@ -21,6 +21,7 @@ namespace BetterUIX.Controls.Core;
 /// <see cref="GlMatrixModeModelView"/>), per render API type and member: they return false when the call was skipped, so the caller can
 /// draw without the transform (the menu resets its model-view matrix on every draw anyway, so the menu loses nothing). The same rule
 /// guards <see cref="ICoreClientAPI.OpenedGuis"/> (<see cref="OpenedGuis"/>: the main menu's API has no dialogs and throws there),
+/// <see cref="IGuiAPI.LoadedGuis"/> (<see cref="LoadedGuis"/>, same reason),
 /// <see cref="ICoreClientAPI.World"/> (<see cref="World"/>) and <see cref="ICoreAPI.ChatCommands"/> (<see cref="ChatCommands"/>).
 /// Never throws. Main thread only (like every GUI call).
 /// </summary>
@@ -134,6 +135,46 @@ public static class UixSafeApi
             foreach (object gui in opened)
             {
                 if (gui is GuiDialog dialog)
+                {
+                    dialogs.Add(dialog);
+                }
+            }
+            return dialogs;
+        }
+        catch (Exception ex) when (ex is NotImplementedException or NotSupportedException)
+        {
+            UnsupportedMembers.Add(key);
+            return Array.Empty<GuiDialog>();
+        }
+    }
+
+    /// <summary>
+    /// A snapshot of <c>api.Gui.LoadedGuis</c> (every loaded dialog and HUD, open or not); empty when <paramref name="api"/> is null, its
+    /// GUI API or list is null or its type does not implement the member (the main menu's <c>MainMenuGuiAPI</c>: the first
+    /// <see cref="NotImplementedException"/> / <see cref="NotSupportedException"/> marks the client API type, which is never asked again).
+    /// Never throws for those; other exceptions propagate like the member's own.
+    /// </summary>
+    public static IReadOnlyList<GuiDialog> LoadedGuis(ICoreClientAPI? api)
+    {
+        if (api is null)
+        {
+            return Array.Empty<GuiDialog>();
+        }
+        (Type, string) key = (api.GetType(), nameof(IGuiAPI.LoadedGuis));
+        if (UnsupportedMembers.Contains(key))
+        {
+            return Array.Empty<GuiDialog>();
+        }
+        try
+        {
+            if (api.Gui?.LoadedGuis is not { } loaded)
+            {
+                return Array.Empty<GuiDialog>();
+            }
+            var dialogs = new List<GuiDialog>(loaded.Count);
+            foreach (GuiDialog? dialog in loaded)
+            {
+                if (dialog is not null)
                 {
                     dialogs.Add(dialog);
                 }
