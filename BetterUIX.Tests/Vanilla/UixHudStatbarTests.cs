@@ -602,6 +602,95 @@ public class UixHudStatbarTests
         }
     }
 
+    // ================= Inner / ComputeIn =================
+
+    [Fact]
+    public void Inner_InsetByBorderTimesScale()
+    {
+        AssertRectNear(new UixRect(11, 21, 98, 8), UixStatbarLayout.Inner(Bar, 1f), "inner");
+        AssertRectNear(new UixRect(12, 22, 96, 6), UixStatbarLayout.Inner(Bar, 2f), "inner x2");
+    }
+
+    [Fact]
+    public void Inner_BarSmallerThanBorders_SizeClampedToZero()
+    {
+        Assert.Equal(new UixRect(11, 21, 0, 0), UixStatbarLayout.Inner(new UixRect(10, 20, 1, 1), 1f));
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(-1f)]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    public void Inner_InvalidScale_One(float scale)
+    {
+        Assert.Equal(UixStatbarLayout.Inner(Bar, 1f), UixStatbarLayout.Inner(Bar, scale));
+    }
+
+    public static IEnumerable<object[]> ComputeInCases()
+    {
+        foreach (float scale in new[] { 1f, 1.25f, 2f })
+        {
+            foreach (bool rtl in new[] { false, true })
+            {
+                yield return new object[] { scale, 0.5f, null!, null!, rtl };
+                yield return new object[] { scale, 0.3f, 0.7f, 0.2f, rtl };
+                yield return new object[] { scale, 1f, null!, 0.5f, rtl };
+                yield return new object[] { scale, 0f, 0.5f, null!, rtl };
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(ComputeInCases))]
+    public void ComputeIn_WithStatbarInner_EqualsCompute(float scale, float v, float? ghost, float? future, bool rtl)
+    {
+        UixStatbarGeometry expected = UixStatbarLayout.Compute(Bar, scale, v, ghost, future, rtl);
+        UixStatbarGeometry actual = UixStatbarLayout.ComputeIn(Bar, UixStatbarLayout.Inner(Bar, scale), v, ghost, future, rtl);
+        Assert.Equal(expected, actual);
+    }
+
+    [Fact]
+    public void ComputeIn_TrackIsGiven_SegmentsSpanInnerFullHeight()
+    {
+        var track = new UixRect(10, 20, 100, 10);
+        var inner = new UixRect(11, 24, 98, 5); // e.g. the satiety part of a split bar
+        UixStatbarGeometry g = UixStatbarLayout.ComputeIn(track, inner, 0.5f, 0.75f, null, false);
+        Assert.Equal(track, g.Track);
+        Assert.Equal(inner, g.Inner);
+        AssertRectNear(new UixRect(11, 24, 49, 5), g.Fill, "fill");
+        AssertRectNear(new UixRect(60, 24, 24.5f, 5), g.Ghost, "ghost");
+        foreach (UixRect r in new[] { g.Fill, g.Ghost })
+        {
+            Assert.Equal(inner.Y, r.Y);
+            Assert.Equal(inner.Height, r.Height);
+        }
+    }
+
+    [Fact]
+    public void ComputeIn_RightToLeft_FillsFromInnerRight()
+    {
+        var track = new UixRect(10, 20, 100, 10);
+        var inner = new UixRect(11, 21, 98, 3);
+        UixStatbarGeometry g = UixStatbarLayout.ComputeIn(track, inner, 0.5f, null, 0.25f, true);
+        AssertRectNear(new UixRect(60, 21, 49, 3), g.Fill, "fill");
+        AssertNear(inner.Right, g.Fill.Right, "fill right edge");
+        AssertRectNear(new UixRect(35.5f, 21, 24.5f, 3), g.Future, "future rtl");
+    }
+
+    [Fact]
+    public void ComputeIn_NegativeInnerSize_ClampedToZero_NoSegments()
+    {
+        var track = new UixRect(10, 20, 100, 10);
+        UixStatbarGeometry g = UixStatbarLayout.ComputeIn(track, new UixRect(11, 21, -5, -3), 1f, 1f, 1f, false);
+        Assert.Equal(track, g.Track);
+        Assert.Equal(new UixRect(11, 21, 0, 0), g.Inner);
+        Assert.Equal(0f, g.Fill.Width);
+        Assert.Equal(0f, g.Fill.Height);
+        Assert.Equal(0f, g.Ghost.Width);
+        Assert.Equal(0f, g.Future.Width);
+    }
+
     // ================= AdvanceFlash / IsHidden =================
 
     [Fact]
