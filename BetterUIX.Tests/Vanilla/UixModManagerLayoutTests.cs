@@ -936,6 +936,87 @@ public class UixModRowLayoutTests
     {
         Assert.Equal(expected, UixModRowLayout.BadgeWidth(text), 6);
     }
+
+    [Fact]
+    public void IconButtonGap_Is6()
+    {
+        Assert.Equal(6d, UixModRowLayout.IconButtonGap);
+    }
+
+    [Theory]
+    [InlineData(0, 406f)]
+    [InlineData(1, 372f)]
+    [InlineData(2, 338f)]
+    public void IconButton_PackedLeftOfTheMenu_SameSquare(int index, float expectedX)
+    {
+        UixModRowParts p = UixModRowLayout.Compute(600, 52, 4);
+        UixRect b = UixModRowLayout.IconButton(p, index);
+        Assert.Equal(new UixRect(expectedX, p.Menu.Y, p.Menu.Width, p.Menu.Height), b);
+        Assert.Equal((float)(p.Menu.X - (index + 1) * (UixModRowLayout.MenuSize + UixModRowLayout.IconButtonGap)), b.X);
+        Assert.Equal((float)UixModRowLayout.MenuSize, b.Width);
+        Assert.Equal((float)UixModRowLayout.MenuSize, b.Height);
+    }
+
+    [Fact]
+    public void IconButton_GapBetweenNeighboursAndToTheMenu()
+    {
+        UixModRowParts p = UixModRowLayout.Compute(600, 52, 4);
+        UixRect b0 = UixModRowLayout.IconButton(p, 0);
+        UixRect b1 = UixModRowLayout.IconButton(p, 1);
+        Assert.Equal((float)UixModRowLayout.IconButtonGap, p.Menu.X - b0.Right, 3);
+        Assert.Equal((float)UixModRowLayout.IconButtonGap, b0.X - b1.Right, 3);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(-100)]
+    [InlineData(int.MinValue)]
+    public void IconButton_NegativeIndex_CountsAsZero(int index)
+    {
+        UixModRowParts p = UixModRowLayout.Compute(600, 52, 4);
+        Assert.Equal(UixModRowLayout.IconButton(p, 0), UixModRowLayout.IconButton(p, index));
+    }
+
+    [Fact]
+    public void IconButton_NullParts_Throws()
+    {
+        Assert.Throws<ArgumentNullException>(() => UixModRowLayout.IconButton(null!, 0));
+        Assert.Throws<ArgumentNullException>(() => UixModRowLayout.WithIconButtons(null!, 1));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-3)]
+    public void WithIconButtons_None_ReturnsTheSameParts(int count)
+    {
+        UixModRowParts p = UixModRowLayout.Compute(600, 52, 4);
+        Assert.Same(p, UixModRowLayout.WithIconButtons(p, count));
+    }
+
+    [Theory]
+    [InlineData(1, 340f)]
+    [InlineData(2, 306f)]
+    public void WithIconButtons_TextEndsColumnGapBeforeTheLeftmostButton(int count, float expectedWidth)
+    {
+        UixModRowParts p = UixModRowLayout.Compute(600, 52, 4);
+        UixModRowParts q = UixModRowLayout.WithIconButtons(p, count);
+        Assert.Equal(new UixRect(p.Text.X, p.Text.Y, expectedWidth, p.Text.Height), q.Text);
+        UixRect leftmost = UixModRowLayout.IconButton(p, count - 1);
+        Assert.Equal((float)UixModRowLayout.ColumnGap, leftmost.X - q.Text.Right, 3);
+        // Only the text column changes.
+        Assert.Equal(p with { Text = q.Text }, q);
+    }
+
+    [Theory]
+    [InlineData(100d, 1)]
+    [InlineData(100d, 5)]
+    [InlineData(600d, 50)]
+    [InlineData(0d, 3)]
+    public void WithIconButtons_TextWidthNeverNegative(double width, int count)
+    {
+        UixModRowParts q = UixModRowLayout.WithIconButtons(UixModRowLayout.Compute(width, 52, 4), count);
+        Assert.True(q.Text.Width >= 0f, $"text {q.Text}");
+    }
 }
 
 /// <summary>The filter chips' logic (<see cref="UixModListFilter"/>, <see cref="UixModChip"/>, <see cref="UixTriState"/>).</summary>

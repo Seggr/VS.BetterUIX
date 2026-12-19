@@ -97,4 +97,15 @@ public class IconsPlaygroundJsSyncTests
         Assert.Equal(UixIconPaths.Body(UixIcon.CookingPot), m.Groups["body"].Value);
         Assert.NotNull(UixIconPaths.Commands(UixIcon.CookingPot));
     }
+
+    [Fact]
+    public void Activity_BodyMatchesIconsJs()
+    {
+        Assert.Equal("activity", BetterUIX.Controls.Controls.UixIconNames.Name(UixIcon.Activity));
+        Match m = Regex.Match(ReadIconsJs(), @"(?m)^\s*'?activity'?\s*:\s*'(?<body>[^']*)'\s*,?\s*$");
+        Assert.True(m.Success, $"{IconsJsRelativePath}: 'activity' entry not found.");
+        Assert.Equal(UixIconPaths.Body(UixIcon.Activity), m.Groups["body"].Value);
+        Assert.Equal("""<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>""", UixIconPaths.Body(UixIcon.Activity));
+        Assert.NotNull(UixIconPaths.Commands(UixIcon.Activity));
+    }
 }
