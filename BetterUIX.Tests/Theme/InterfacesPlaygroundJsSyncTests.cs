@@ -425,7 +425,7 @@ public class InterfacesPlaygroundJsSyncTests
     [Fact]
     public void HudPlacement_MatchesUixHudPlacement()
     {
-        AssertConstBlock("HUD_PLACEMENT", typeof(UixHudPlacement), 23);
+        AssertConstBlock("HUD_PLACEMENT", typeof(UixHudPlacement), 24);
     }
 
     /// <summary>HUD_TOOL_MODE_CLASS (a string scalar) = <see cref="UixHudToolModeStyles.IconClass"/>.</summary>
