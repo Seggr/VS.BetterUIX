@@ -18,6 +18,9 @@ namespace BetterUIX.Vanilla;
 /// <item><b>Text calls</b>, in every language: prefixes on <c>Cairo.Context.ShowText</c>, <c>TextPath</c> and <c>TextExtents</c> (the string
 /// overloads), the only three text calls of the game, BetterUIX and other mods. They exchange the string for its drawn form, so drawing and
 /// measuring agree and nobody's stored text changes. A string without Arabic costs one vectorised scan.</item>
+/// <item><b>Italic text</b>, in every language and script: a postfix on <c>CairoFont.SetupContext</c> names the selected faces, and the same
+/// text calls draw and measure a string upright when only the upright cut has its characters (<see cref="UixUprightText"/>; Arial's italic
+/// has no Arabic).</item>
 /// <item><b>Layout and text fields</b>, from the first time the loaded language is a right-to-left one: the order of rich text parts in a line
 /// (<c>GuiElementRichtext.CalcHeightAndPositions</c>), wrapped static text (<c>TextDrawUtil.DrawMultilineText</c> inside the two callers that
 /// know the whole text), and the caret, selection, clicks and arrow keys of <c>GuiElementEditableTextBase</c>.</item>
@@ -36,6 +39,7 @@ namespace BetterUIX.Vanilla;
 internal static class ArabicTextPatch
 {
     public const string Name = "Arabic text (joined letters, right to left)";
+    private const string ItalicName = "Arabic text: italic text upright where the italic font lacks its letters";
     private const string LayoutName = "Arabic text: rich text order and right-aligned paragraphs";
     private const string FieldsName = "Arabic text: caret, selection and arrow keys of text fields";
     private const string RecompileName = "Arabic text: vanilla text methods compiled again";
@@ -88,6 +92,10 @@ internal static class ArabicTextPatch
                     // Also after another mod's UnpatchAll(null): then the second group is gone too.
                     rtlApplied = false;
                     UixArabicDrawing.IsActive = VanillaUiPatching.TryPatch(harmony, logger, Name, ApplyTextCalls) is not null;
+                    if (UixArabicDrawing.IsActive)
+                    {
+                        VanillaUiPatching.TryPatch(harmony, logger, ItalicName, ApplyItalic);
+                    }
                 }
                 else
                 {
@@ -113,17 +121,39 @@ internal static class ArabicTextPatch
 
     private static IReadOnlyList<MethodBase> ApplyTextCalls(Harmony h, ILogger logger)
         => Patch(h,
-            (TextCall(nameof(Context.ShowText)), nameof(TextPrefix), null, null),
-            (TextCall(nameof(Context.TextPath)), nameof(TextPrefix), null, null),
-            (TextCall(nameof(Context.TextExtents)), nameof(TextPrefix), null, null));
+            (TextCall(nameof(Context.ShowText)), nameof(TextPrefix), null, nameof(TextFinalizer)),
+            (TextCall(nameof(Context.TextPath)), nameof(TextPrefix), null, nameof(TextFinalizer)),
+            (TextCall(nameof(Context.TextExtents)), nameof(TextPrefix), null, nameof(TextFinalizer)));
+
+    private static IReadOnlyList<MethodBase> ApplyItalic(Harmony h, ILogger logger)
+        => Patch(h, (Method(typeof(CairoFont), nameof(CairoFont.SetupContext), typeof(Context)), null, nameof(FontPostfix), null));
 
     private static MethodInfo TextCall(string name) => Method(typeof(Context), name, typeof(string));
 
-    private static void TextPrefix(Context __instance, ref string __0)
+    /// <summary>The face first: which joined letters can be used depends on it.</summary>
+    private static void TextPrefix(Context __instance, ref string __0, out FontFace? __state)
     {
+        __state = UixArabicDrawing.IsActive ? UixUprightText.Use(__instance, __0) : null;
         if (UixArabicText.Contains(__0))
         {
             __0 = UixArabicDrawing.OnDraw(__instance, __0);
+        }
+    }
+
+    private static void TextFinalizer(Context __instance, FontFace? __state) => UixUprightText.Restore(__instance, __state);
+
+    /// <summary>After <see cref="FontWeightPatch"/>'s postfix, which may select another cut.</summary>
+    [HarmonyPriority(Priority.Last)]
+    private static void FontPostfix(CairoFont __instance, Context ctx)
+    {
+        try
+        {
+            (string family, FontSlant slant, FontWeight weight) = FontWeightPatch.FaceOf(__instance);
+            UixUprightText.Selected(ctx, family, slant, weight);
+        }
+        catch (Exception)
+        {
+            // Never break text drawing: the text stays slanted.
         }
     }
 

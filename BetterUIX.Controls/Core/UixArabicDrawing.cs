@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
-using BetterUIX.Controls.Theme;
 using Cairo;
 using Vintagestory.API.Client;
 using Vintagestory.API.Config;
@@ -20,8 +18,11 @@ public static class UixArabicDrawing
     /// <summary>Kept faces; a game session uses a handful.</summary>
     private const int MaxFaces = 32;
 
+    /// <summary>An Arabic letter (alef): stands for the script when a face is chosen before the text is known.</summary>
+    private const string Letter = "\u0627";
+
     private static readonly object Gate = new();
-    private static readonly Dictionary<nint, FaceGlyphs> Faces = new();
+    private static readonly Dictionary<nint, UixFaceGlyphs> Faces = new();
 
     /// <summary>Strings already in visual order that still hold plain Arabic characters (marks, digits, letters without joined forms).</summary>
     private static readonly ConditionalWeakTable<string, object> Ordered = new();
@@ -70,7 +71,7 @@ public static class UixArabicDrawing
     /// </summary>
     public static string OnDraw(Context ctx, string text)
     {
-        if (!UixArabicText.Contains(text) || !active || asDrawn > 0)
+        if (!UixArabicText.Contains(text) || !active || asDrawn > 0 || UixFaceGlyphs.IsProbing)
         {
             return text;
         }
@@ -242,84 +243,41 @@ public static class UixArabicDrawing
         }
     }
 
+    /// <summary>The characters of the face Arabic text is drawn in on <paramref name="ctx"/>: the upright one where the slanted one has none.</summary>
     private static Func<char, bool> GlyphsOf(Context ctx)
     {
-        FontFace face = ctx.GetContextFontFace();
+        FontFace? slanted = UixUprightText.Use(ctx, Letter);
+        try
+        {
+            return GlyphsOf(ctx.GetContextFontFace());
+        }
+        finally
+        {
+            UixUprightText.Restore(ctx, slanted);
+        }
+    }
+
+    private static Func<char, bool> GlyphsOf(FontFace face)
+    {
         lock (Gate)
         {
             // Cairo keeps one face per family, slant and weight while someone holds it: holding it makes its address a key.
-            if (Faces.TryGetValue(face.Handle, out FaceGlyphs? known))
+            if (Faces.TryGetValue(face.Handle, out UixFaceGlyphs? known))
             {
                 face.Dispose();
                 return known.Has;
             }
             if (Faces.Count >= MaxFaces)
             {
-                foreach (FaceGlyphs old in Faces.Values)
+                foreach (UixFaceGlyphs old in Faces.Values)
                 {
                     old.Face.Dispose();
                 }
                 Faces.Clear();
             }
-            var glyphs = new FaceGlyphs(face);
+            var glyphs = new UixFaceGlyphs(face);
             Faces.Add(face.Handle, glyphs);
             return glyphs.Has;
-        }
-    }
-
-    /// <summary>
-    /// Which characters a face can draw, found out from pixels (<see cref="UixGlyphCheck"/>: Cairo reports no missing characters) and
-    /// remembered per character.
-    /// </summary>
-    private sealed class FaceGlyphs
-    {
-        private const int Size = 48;
-        private readonly Dictionary<char, bool> known = new();
-        private byte[][]? missing;
-
-        public FaceGlyphs(FontFace face)
-        {
-            Face = face;
-        }
-
-        public FontFace Face { get; }
-
-        public bool Has(char c)
-        {
-            lock (Gate)
-            {
-                if (!known.TryGetValue(c, out bool has))
-                {
-                    try
-                    {
-                        // An unassigned character and a private-use one: what the font shows for a character it does not have.
-                        missing ??= new[] { Draw("\u0378"), Draw("\uE83A") };
-                        has = UixGlyphCheck.AllDrawn(new[] { Draw(c.ToString()) }, missing);
-                    }
-                    catch (Exception)
-                    {
-                        has = false;
-                    }
-                    known.Add(c, has);
-                }
-                return has;
-            }
-        }
-
-        private byte[] Draw(string text)
-        {
-            using var surface = new ImageSurface(Format.Argb32, Size, Size);
-            using (var ctx = new Context(surface))
-            {
-                ctx.SetContextFontFace(Face);
-                ctx.SetFontSize(26.0);
-                ctx.MoveTo(8.0, 32.0);
-                ctx.ShowText(text);
-            }
-            surface.Flush();
-            var pixels = new byte[surface.Stride * Size];
-            Marshal.Copy(surface.DataPtr, pixels, 0, pixels.Length);
-            return pixels;
         }
     }
 }
