@@ -322,8 +322,14 @@ public sealed class UixMainMenuGreetingLanguagesTests : IDisposable
                     Assert.True(box.Y >= screen.Logo.Y + screen.Logo.Height * UixMainMenuScreenLayout.LogoTitleBottom, where + ": over the title");
                     Assert.False(box.Intersects(screen.Bar) || box.Intersects(screen.Credits) || screen.Buttons.Any(b => b.Intersects(box)), where + ": overlap");
 
+                    RichTextComponentBase[] text = Text(code, typography, fit.FontSize).Components;
+                    foreach (RichTextComponent part in text.OfType<RichTextComponent>())
+                    {
+                        string shownText = string.Concat(part.Lines.Select(l => l.Text));
+                        Assert.True(Letters(part.DisplayText) == Letters(shownText), $"{where}: '{part.DisplayText}' shown as '{shownText}'");
+                    }
                     float inner = box.Height - 40f * s + 0.01f;
-                    foreach (TextLine line in Text(code, typography, fit.FontSize).Components.OfType<RichTextComponent>().SelectMany(c => c.Lines))
+                    foreach (TextLine line in text.OfType<RichTextComponent>().SelectMany(c => c.Lines))
                     {
                         if (!string.IsNullOrWhiteSpace(line.Text))
                         {
@@ -336,6 +342,8 @@ public sealed class UixMainMenuGreetingLanguagesTests : IDisposable
         }
         // 1280 x 720 at 1, 1920 x 1080 at 1 and 1.375, 2560 x 1440 at all three.
         Assert.Equal(6 * codes.Length, shown);
+
+        static string Letters(string text) => string.Concat(text.Where(c => !char.IsWhiteSpace(c)));
     }
 
     /// <summary>
