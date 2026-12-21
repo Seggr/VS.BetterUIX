@@ -4,6 +4,9 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
+using System.Reflection.PortableExecutable;
 using System.Runtime.Loader;
 using BetterUIX.Controls.Core;
 using Xunit;
@@ -494,6 +497,29 @@ public sealed class MainMenuApiGuardTests
         public GameLoadContext(string gameDir) : base("BetterUIX.MainMenuApiGuard")
         {
             _probe = new[] { gameDir, Path.Combine(gameDir, "Lib"), Path.Combine(gameDir, "Mods") };
+        }
+
+        /// <summary>
+        /// The built mod for a test that applies its patches with a real Harmony: a copy of BetterUIX.dll with its own module version id.
+        /// Harmony 2.4.2 finds a stored patch's method again by module version id + token, in a <c>Parallel.ForEach</c> over every loaded
+        /// assembly whose last match wins (<c>AccessTools.GetMethodByModuleAndToken</c>). Other test classes load BetterUIX.dll into their
+        /// own contexts, so with the plain file it got the method of a random copy, bound to another copy of Harmony: a transpiler then fails
+        /// with "Value cannot be null. (Parameter 'type')", a prefix runs on another copy's statics. The game loads the mod once.
+        /// </summary>
+        public Assembly LoadModForPatching() => LoadFromStream(new MemoryStream(WithFreshMvid(File.ReadAllBytes(FindModAssembly()))));
+
+        /// <summary>Changes only the #GUID heap entry of the module row.</summary>
+        private static byte[] WithFreshMvid(byte[] image)
+        {
+            using var pe = new PEReader(new MemoryStream(image));
+            MetadataReader md = pe.GetMetadataReader();
+            GuidHandle handle = md.GetModuleDefinition().Mvid;
+            Guid mvid = md.GetGuid(handle);
+            int at = pe.PEHeaders.MetadataStartOffset + md.GetHeapMetadataOffset(HeapIndex.Guid) + (MetadataTokens.GetHeapOffset(handle) - 1) * 16;
+            Assert.Equal(mvid.ToByteArray(), image.AsSpan(at, 16).ToArray());
+            byte[] copy = (byte[])image.Clone();
+            Guid.NewGuid().ToByteArray().CopyTo(copy, at);
+            return copy;
         }
 
         protected override Assembly? Load(AssemblyName name)

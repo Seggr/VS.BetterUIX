@@ -308,6 +308,20 @@ public sealed class MainMenuGcCatchUpFeatureGameTests : IDisposable
         Assert.Equal(new[] { HarmonyId }, mod.TranspilerOwners(mod.Render));
     }
 
+    /// <summary>
+    /// Harmony finds the patch methods again by module version id: the copy under test must be the only one with its id, whatever other copies
+    /// of the mod other tests have loaded (<see cref="MainMenuApiGuardTests.GameLoadContext.LoadModForPatching"/>).
+    /// </summary>
+    [GameInstalledFact]
+    public void PatchedModCopy_HasItsOwnModuleVersionId()
+    {
+        Assembly other = new MainMenuApiGuardTests.GameLoadContext(MainMenuApiGuardTests.GameDir).LoadFromAssemblyPath(MainMenuApiGuardTests.FindModAssembly());
+        Assert.Equal(other.FullName, mod.Feature.Assembly.FullName);
+        Assembly only = Assert.Single(AppDomain.CurrentDomain.GetAssemblies(),
+            a => a.ManifestModule.ModuleVersionId == mod.Feature.Module.ModuleVersionId);
+        Assert.Same(mod.Feature.Assembly, only);
+    }
+
     // ---------- helpers ----------
 
     private sealed class RecordingLogger : LoggerBase
@@ -397,7 +411,7 @@ public sealed class MainMenuGcCatchUpFeatureGameTests : IDisposable
         {
             var context = new MainMenuApiGuardTests.GameLoadContext(MainMenuApiGuardTests.GameDir);
             Assembly game = context.LoadFromAssemblyPath(MainMenuApiGuardTests.GameLibPath);
-            Assembly assembly = context.LoadFromAssemblyPath(MainMenuApiGuardTests.FindModAssembly());
+            Assembly assembly = context.LoadModForPatching();
             Assembly harmonyAssembly = context.LoadFromAssemblyName(new AssemblyName("0Harmony"));
             harmonyType = harmonyAssembly.GetType("HarmonyLib.Harmony", throwOnError: true)!;
             codeInstruction = harmonyAssembly.GetType("HarmonyLib.CodeInstruction", throwOnError: true)!;
