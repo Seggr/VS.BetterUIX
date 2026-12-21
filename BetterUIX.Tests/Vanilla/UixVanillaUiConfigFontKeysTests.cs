@@ -10,7 +10,8 @@ namespace BetterUIX.Tests.Vanilla;
 
 /// <summary>
 /// The UI font settings of the vanilla-UI config: <see cref="UixVanillaUiConfig.UiFontWeight"/> (a weight name, default Regular),
-/// <see cref="UixVanillaUiConfig.UiFontItalic"/> (default false) and <see cref="UixVanillaUiConfig.LanguageFonts"/> (default true) - <see cref="UixVanillaUiConfigJson.FontKeys"/>, written after
+/// <see cref="UixVanillaUiConfig.UiFontItalic"/> (default false), <see cref="UixVanillaUiConfig.LanguageFonts"/> and
+/// <see cref="UixVanillaUiConfig.ArabicText"/> (default true) - <see cref="UixVanillaUiConfigJson.FontKeys"/>, written after
 /// MainMenuBackgroundFile and before the compat keys, with their own <see cref="UixVanillaUiConfigResult.MissingFontKeys"/> rewrite flag -
 /// plus <see cref="UixVanillaUiConfigJson.WithFontChoice"/>.
 /// </summary>
@@ -19,6 +20,7 @@ public class UixVanillaUiConfigFontKeysTests
     private const string WeightKey = UixVanillaUiConfigJson.UiFontWeightKey;
     private const string ItalicKey = UixVanillaUiConfigJson.UiFontItalicKey;
     private const string LanguageKey = UixVanillaUiConfigJson.LanguageFontsKey;
+    private const string ArabicKey = UixVanillaUiConfigJson.ArabicTextKey;
 
     /// <summary>
     /// A complete document (the serialized defaults) with <paramref name="overrides"/> replacing raw JSON values (a null value removes the key).
@@ -61,6 +63,7 @@ public class UixVanillaUiConfigFontKeysTests
             Assert.Equal(UixUiFontWeight.Regular, c.UiFontWeight);
             Assert.False(c.UiFontItalic);
             Assert.True(c.LanguageFonts);
+            Assert.True(c.ArabicText);
         }
     }
 
@@ -70,7 +73,8 @@ public class UixVanillaUiConfigFontKeysTests
         Assert.Equal("UiFontWeight", WeightKey);
         Assert.Equal("UiFontItalic", ItalicKey);
         Assert.Equal("LanguageFonts", LanguageKey);
-        Assert.Equal(new[] { WeightKey, ItalicKey, LanguageKey }, UixVanillaUiConfigJson.FontKeys);
+        Assert.Equal("ArabicText", ArabicKey);
+        Assert.Equal(new[] { WeightKey, ItalicKey, LanguageKey, ArabicKey }, UixVanillaUiConfigJson.FontKeys);
         foreach (string key in UixVanillaUiConfigJson.FontKeys)
         {
             Assert.DoesNotContain(key, UixVanillaUiConfigJson.Keys);
@@ -90,6 +94,8 @@ public class UixVanillaUiConfigFontKeysTests
     [InlineData("uifontitalic")]
     [InlineData("LanguageFonts")]
     [InlineData("languagefonts")]
+    [InlineData("ArabicText")]
+    [InlineData("arabictext")]
     public void IsKnownKey_CaseInsensitive(string key)
     {
         Assert.True(UixVanillaUiConfigJson.IsKnownKey(key));
@@ -104,6 +110,8 @@ public class UixVanillaUiConfigFontKeysTests
     [InlineData("UiFont_Italic")]
     [InlineData("LanguageFont")]
     [InlineData("UiLanguageFonts")]
+    [InlineData("ArabicTexts")]
+    [InlineData("Arabic")]
     public void IsKnownKey_NearMiss_False(string key)
     {
         Assert.False(UixVanillaUiConfigJson.IsKnownKey(key));
@@ -117,6 +125,7 @@ public class UixVanillaUiConfigFontKeysTests
         new object[] { UixVanillaUiConfig.Default with { UiFontWeight = UixUiFontWeight.Black } },
         new object[] { UixVanillaUiConfig.Default with { UiFontItalic = true } },
         new object[] { UixVanillaUiConfig.Default with { LanguageFonts = false } },
+        new object[] { UixVanillaUiConfig.Default with { ArabicText = false } },
     };
 
     [Theory]
@@ -215,6 +224,19 @@ public class UixVanillaUiConfigFontKeysTests
         }
     }
 
+    [Fact]
+    public void Parse_ArabicText_TrueAndFalse()
+    {
+        foreach (bool on in new[] { false, true })
+        {
+            UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson((ArabicKey, on ? "true" : "false")));
+            Assert.Equal(UixVanillaUiConfig.Default with { ArabicText = on }, r.Config);
+            AssertOnlyFontFlag(r, false);
+            Assert.Empty(r.Warnings);
+            Assert.Empty(r.Errors);
+        }
+    }
+
     [Theory]
     [InlineData("\"maybe\"")]
     [InlineData("0")]
@@ -232,6 +254,23 @@ public class UixVanillaUiConfigFontKeysTests
         Assert.Empty(r.Warnings);
     }
 
+    [Theory]
+    [InlineData("\"maybe\"")]
+    [InlineData("0")]
+    [InlineData("null")]
+    [InlineData("[false]")]
+    public void Parse_BadArabicText_ErrorKeepsDefault(string raw)
+    {
+        // Like every switch: reported as an error (logged at error level), not in Warnings.
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson((ArabicKey, raw)));
+        Assert.Equal(UixVanillaUiConfig.Default, r.Config);
+        AssertOnlyFontFlag(r, false);
+        string error = Assert.Single(r.Errors);
+        Assert.Contains("\"ArabicText\" must be true or false", error, StringComparison.Ordinal);
+        Assert.Contains("using the default (true)", error, StringComparison.Ordinal);
+        Assert.Empty(r.Warnings);
+    }
+
     [Fact]
     public void Parse_QuotedLanguageFonts_ReadWithWarning()
     {
@@ -241,10 +280,20 @@ public class UixVanillaUiConfigFontKeysTests
         Assert.Empty(r.Errors);
     }
 
+    [Fact]
+    public void Parse_QuotedArabicText_ReadWithWarning()
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson((ArabicKey, "\"false\"")));
+        Assert.False(r.Config.ArabicText);
+        Assert.Contains("\"ArabicText\"", Assert.Single(r.Warnings), StringComparison.Ordinal);
+        Assert.Empty(r.Errors);
+    }
+
     [Theory]
     [InlineData("UiFontWeight")]
     [InlineData("UiFontItalic")]
     [InlineData("LanguageFonts")]
+    [InlineData("ArabicText")]
     public void Parse_AnyOneMissing_SetsFontFlagOnly_KeepsDefault(string key)
     {
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson((key, null)));
@@ -256,7 +305,7 @@ public class UixVanillaUiConfigFontKeysTests
     [Fact]
     public void Parse_AllMissing_SetsFontFlagOnly()
     {
-        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson((WeightKey, null), (ItalicKey, null), (LanguageKey, null)));
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson((WeightKey, null), (ItalicKey, null), (LanguageKey, null), (ArabicKey, null)));
         Assert.Equal(UixVanillaUiConfig.Default, r.Config);
         AssertOnlyFontFlag(r, true);
         Assert.Empty(r.Warnings);
@@ -279,6 +328,14 @@ public class UixVanillaUiConfigFontKeysTests
     }
 
     [Fact]
+    public void Parse_FileFromBeforeArabicText_KeepsLanguageFonts()
+    {
+        UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson((LanguageKey, "false"), (ArabicKey, null)));
+        Assert.Equal(UixVanillaUiConfig.Default with { LanguageFonts = false }, r.Config);
+        AssertOnlyFontFlag(r, true);
+    }
+
+    [Fact]
     public void Parse_OtherGroupMissing_DoesNotSetFontFlag()
     {
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(CompleteJson(
@@ -292,13 +349,14 @@ public class UixVanillaUiConfigFontKeysTests
     [Fact]
     public void Parse_KeysCaseInsensitive()
     {
-        string complete = CompleteJson((WeightKey, null), (ItalicKey, null), (LanguageKey, null));
+        string complete = CompleteJson((WeightKey, null), (ItalicKey, null), (LanguageKey, null), (ArabicKey, null));
         Assert.StartsWith("{", complete, StringComparison.Ordinal);
-        string json = "{\"uifontweight\":\"Thin\",\"UIFONTITALIC\":true,\"languagefonts\":false," + complete.Substring(1);
+        string json = "{\"uifontweight\":\"Thin\",\"UIFONTITALIC\":true,\"languagefonts\":false,\"arabicTEXT\":false," + complete.Substring(1);
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
         Assert.Equal(UixUiFontWeight.Thin, r.Config.UiFontWeight);
         Assert.True(r.Config.UiFontItalic);
         Assert.False(r.Config.LanguageFonts);
+        Assert.False(r.Config.ArabicText);
         AssertOnlyFontFlag(r, false);
         Assert.Empty(r.Warnings);
     }
@@ -306,7 +364,7 @@ public class UixVanillaUiConfigFontKeysTests
     [Fact]
     public void Parse_OldFileWithoutFontKeys_RoundTripsAfterRewrite()
     {
-        UixVanillaUiConfigResult old = UixVanillaUiConfigJson.Parse(CompleteJson((WeightKey, null), (ItalicKey, null), (LanguageKey, null)));
+        UixVanillaUiConfigResult old = UixVanillaUiConfigJson.Parse(CompleteJson((WeightKey, null), (ItalicKey, null), (LanguageKey, null), (ArabicKey, null)));
         Assert.True(old.MissingFontKeys);
         UixVanillaUiConfigResult rewritten = UixVanillaUiConfigJson.Parse(UixVanillaUiConfigJson.Serialize(old.Config));
         Assert.False(rewritten.MissingFontKeys);
@@ -322,6 +380,7 @@ public class UixVanillaUiConfigFontKeysTests
         Assert.Equal("Regular", root[WeightKey]!.GetValue<string>());
         Assert.False(root[ItalicKey]!.GetValue<bool>());
         Assert.True(root[LanguageKey]!.GetValue<bool>());
+        Assert.True(root[ArabicKey]!.GetValue<bool>());
     }
 
     [Fact]
@@ -379,6 +438,22 @@ public class UixVanillaUiConfigFontKeysTests
             UixVanillaUiConfig config = UixVanillaUiConfig.Default with { LanguageFonts = on };
             string json = UixVanillaUiConfigJson.Serialize(config);
             Assert.Equal(on, JsonNode.Parse(json)!.AsObject()[LanguageKey]!.GetValue<bool>());
+            UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
+            Assert.Equal(config, r.Config);
+            AssertOnlyFontFlag(r, false);
+            Assert.Empty(r.Warnings);
+            Assert.Empty(r.Errors);
+        }
+    }
+
+    [Fact]
+    public void RoundTrip_ArabicText()
+    {
+        foreach (bool on in new[] { false, true })
+        {
+            UixVanillaUiConfig config = UixVanillaUiConfig.Default with { ArabicText = on };
+            string json = UixVanillaUiConfigJson.Serialize(config);
+            Assert.Equal(on, JsonNode.Parse(json)!.AsObject()[ArabicKey]!.GetValue<bool>());
             UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
             Assert.Equal(config, r.Config);
             AssertOnlyFontFlag(r, false);
@@ -452,6 +527,18 @@ public class UixVanillaUiConfigFontKeysTests
             string? result = UixVanillaUiConfigJson.WithFontChoice(CompleteJson((LanguageKey, on ? "true" : "false")), UixUiFontWeight.Light, true);
             Assert.NotNull(result);
             Assert.Equal(UixVanillaUiConfig.Default with { UiFontWeight = UixUiFontWeight.Light, UiFontItalic = true, LanguageFonts = on },
+                UixVanillaUiConfigJson.Parse(result).Config);
+        }
+    }
+
+    [Fact]
+    public void WithFontChoice_KeepsArabicText()
+    {
+        foreach (bool on in new[] { false, true })
+        {
+            string? result = UixVanillaUiConfigJson.WithFontChoice(CompleteJson((ArabicKey, on ? "true" : "false")), UixUiFontWeight.Light, true);
+            Assert.NotNull(result);
+            Assert.Equal(UixVanillaUiConfig.Default with { UiFontWeight = UixUiFontWeight.Light, UiFontItalic = true, ArabicText = on },
                 UixVanillaUiConfigJson.Parse(result).Config);
         }
     }

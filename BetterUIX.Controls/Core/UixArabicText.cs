@@ -214,15 +214,7 @@ public static class UixArabicText
             }
             if (IsTransparent(c))
             {
-                if (i + 1 < line.Length && ShaddaWith(c, line[i + 1]) is var both and not '\0' && Has(both, hasGlyph))
-                {
-                    clusters.Add(new Cluster(both, '\0', i, 2));
-                    i++;
-                }
-                else
-                {
-                    clusters.Add(new Cluster(c, '\0', i, 1));
-                }
+                i += AddMark(clusters, line, i, hasGlyph) - 1;
                 continue;
             }
             if (c == Tatweel)
@@ -241,12 +233,10 @@ public static class UixArabicText
             {
                 clusters.Add(new Cluster(joinsBefore ? (char)(ligature + 1) : ligature, '\0', i, alef - i + 1));
                 // Marks between the two stay, drawn on the ligature; the alef is part of it.
-                for (int m = i + 1; m < alef; m++)
+                int mark = i + 1;
+                while (mark < alef)
                 {
-                    if (!IsInvisible(line[m]))
-                    {
-                        clusters.Add(new Cluster(line[m], '\0', m, 1));
-                    }
+                    mark += IsInvisible(line[mark]) ? 1 : AddMark(clusters, line, mark, hasGlyph);
                 }
                 joinsBefore = false;
                 i = alef;
@@ -259,6 +249,15 @@ public static class UixArabicText
             joinsBefore = count == 4;
         }
         return clusters;
+    }
+
+    /// <summary>Adds the mark at <paramref name="i"/>, with the next one where one glyph shows both; how many characters it took.</summary>
+    private static int AddMark(List<Cluster> clusters, string line, int i, Func<char, bool>? hasGlyph)
+    {
+        char both = i + 1 < line.Length ? ShaddaWith(line[i], line[i + 1]) : '\0';
+        bool together = both != '\0' && Has(both, hasGlyph);
+        clusters.Add(together ? new Cluster(both, '\0', i, 2) : new Cluster(line[i], '\0', i, 1));
+        return together ? 2 : 1;
     }
 
     /// <summary>Whether what follows the letter at <paramref name="i"/> joins to its right side.</summary>
