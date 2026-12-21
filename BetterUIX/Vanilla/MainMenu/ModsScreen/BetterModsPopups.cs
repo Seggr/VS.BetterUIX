@@ -50,10 +50,12 @@ internal static class BetterModsPopups
     /// One restyled BetterMods screen: its composer name, button roles by key, the keys BetterUIX looks up; <paramref name="Question"/>
     /// false = a big screen (header hairline (+ <paramref name="HeaderIcon"/>) instead of a kind icon; a question over it freezes IT, not
     /// its parent); <paramref name="Frozen"/> false = no frozen parent / scrim under it (the mod DB browser keeps the sidebar);
-    /// <paramref name="CloseButton"/> = a header X calling the screen's own close action (OnBackPressed).
+    /// <paramref name="CloseButton"/> = a header X calling the screen's own close action (OnBackPressed); <paramref name="PopupKind"/> = the
+    /// screen's optional popup id property (<see cref="UixBetterModsPopupContract.PopupKindProperty"/>), null when BetterMods has none.
     /// </summary>
     private sealed record Spec(string Name, string ComposerName, IReadOnlyDictionary<string, UixBetterModsButtonRole> Roles,
-        string? ScrollbarKey, string? ErrorKey, bool Question = true, bool Frozen = true, UixIcon? HeaderIcon = null, bool CloseButton = false)
+        string? ScrollbarKey, string? ErrorKey, bool Question = true, bool Frozen = true, UixIcon? HeaderIcon = null, bool CloseButton = false,
+        PropertyInfo? PopupKind = null)
     {
         public string Part => Name + " restyle";
     }
@@ -214,7 +216,7 @@ internal static class BetterModsPopups
             keys[member] = ConstField(type, member)!;
         }
         (Dictionary<string, UixBetterModsButtonRole> roles, string? scrollbar, string? error) = build(keys);
-        Specs[type] = new Spec(name, composerName, roles, scrollbar, error);
+        Specs[type] = new Spec(name, composerName, roles, scrollbar, error, PopupKind: FindPopupKind(type));
         ctors.Add(ctor);
     }
 
@@ -254,6 +256,34 @@ internal static class BetterModsPopups
     /// <summary>The value of a (private) string constant, or null.</summary>
     private static string? ConstField(Type? type, string name)
         => type?.GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null) as string;
+
+    /// <summary>The screen's optional popup id property (public instance string with a public getter), or null; never a contract miss.</summary>
+    private static PropertyInfo? FindPopupKind(Type type)
+    {
+        try
+        {
+            PropertyInfo? property = type.GetProperty(UixBetterModsPopupContract.PopupKindProperty, BindingFlags.Public | BindingFlags.Instance,
+                null, typeof(string), Type.EmptyTypes, null);
+            return property?.GetGetMethod() is null ? null : property;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The popup id BetterMods gave <paramref name="screen"/>, or null (no such property, or reading it failed): the title decides then.</summary>
+    private static string? ReadPopupKind(GuiScreen screen, Spec spec)
+    {
+        try
+        {
+            return spec.PopupKind?.GetValue(screen) as string;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
 
     /// <summary>The constructor that composes: takes the ScreenManager and the parent screen, the most parameters (others chain to it).</summary>
     private static ConstructorInfo? ComposingCtor(Type type)
@@ -361,7 +391,9 @@ internal static class BetterModsPopups
             }
         }
 
-        UixBetterModsPopupKind kind = spec.Question ? UixBetterModsPopupKinds.For(title?.Text) : UixBetterModsPopupKinds.Neutral;
+        UixBetterModsPopupKind kind = spec.Question
+            ? UixBetterModsPopupKinds.For(ReadPopupKind(screen, spec), title?.Text)
+            : UixBetterModsPopupKinds.Neutral;
         // Cancel is the only button when no other known button is on the composer (confirm "OK only" forms, an editor that cannot save).
         bool onlyCancel = !spec.Roles.Any(r => r.Value != UixBetterModsButtonRole.Cancel && interactive.ContainsKey(r.Key));
         bool hasAlternative = spec.Roles.Any(r => r.Value is UixBetterModsButtonRole.Switch or UixBetterModsButtonRole.Migrate
