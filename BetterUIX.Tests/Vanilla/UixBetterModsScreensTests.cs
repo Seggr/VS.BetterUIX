@@ -714,17 +714,21 @@ public class UixBetterModsLanguageFreeTests
         AssertSameAsEnglish(english, Installed.Languages.Select(l => (l.Key, l.Value.GetValueOrDefault(english) ?? Array.Empty<string>())));
     }
 
-    /// <summary>"Settings" is the game's own word (game-keys), so it is in no language file; the words are the game's for that key.</summary>
+    /// <summary>
+    /// "Settings" is the game's own word (game-keys): the words are the game's for that key, and those of the language files that
+    /// translate it themselves (Bulgarian does).
+    /// </summary>
     [BetterModsWithLanguageFreeDataFact]
     public void Settings_TheGamesWord_SameAsEnglish_OnlyByTheLanguageFreeData()
     {
         Assert.Equal(new[] { "mainmenu-settings" }, Installed.GameWords["Settings"]);
-        Assert.All(Installed.Languages, l => Assert.False(l.Value.ContainsKey("Settings"), l.Key));
-        AssertSameAsEnglish("Settings", new[]
+        var game = new[]
         {
             ("de", new[] { "Einstellungen" }), ("fr", new[] { "Options" }), ("ru", new[] { "\u041d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438" }),
             ("ja", new[] { "\u8a2d\u5b9a" }),
-        });
+        };
+        AssertSameAsEnglish("Settings", game.Concat(Installed.Languages.Where(l => l.Value.ContainsKey("Settings"))
+            .Select(l => (l.Key, l.Value["Settings"]))));
     }
 
     /// <summary>
