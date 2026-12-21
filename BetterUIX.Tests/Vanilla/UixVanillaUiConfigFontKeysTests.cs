@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Text.Json.Nodes;
 using BetterUIX.Controls.Theme;
 using BetterUIX.Controls.Vanilla;
@@ -456,6 +457,44 @@ public class UixVanillaUiConfigFontKeysTests
             Assert.Equal(on, JsonNode.Parse(json)!.AsObject()[ArabicKey]!.GetValue<bool>());
             UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
             Assert.Equal(config, r.Config);
+            AssertOnlyFontFlag(r, false);
+            Assert.Empty(r.Warnings);
+            Assert.Empty(r.Errors);
+        }
+    }
+
+    /// <summary>Every switch of the config at once: at its default, all the other way round, and each one alone.</summary>
+    [Fact]
+    public void RoundTrip_EverySwitch_Together()
+    {
+        PropertyInfo[] switches = typeof(UixVanillaUiConfig).GetProperties(BindingFlags.Instance | BindingFlags.Public)
+            .Where(p => p.PropertyType == typeof(bool) && p.CanWrite).ToArray();
+        Assert.Contains(switches, p => p.Name == LanguageKey);
+        Assert.Contains(switches, p => p.Name == ArabicKey);
+        // Only these are off by default.
+        Assert.Equal(new[] { "MainMenuBackgroundMotion", "MainMenuBackgroundParticles", ItalicKey },
+            switches.Where(p => !(bool)p.GetValue(UixVanillaUiConfig.Default)!).Select(p => p.Name));
+
+        Check();
+        Check(switches);
+        foreach (PropertyInfo one in switches)
+        {
+            Check(one);
+        }
+
+        static void Check(params PropertyInfo[] flipped)
+        {
+            UixVanillaUiConfig config = UixVanillaUiConfig.Default with { };
+            foreach (PropertyInfo p in flipped)
+            {
+                p.SetValue(config, !(bool)p.GetValue(config)!);
+            }
+            UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(UixVanillaUiConfigJson.Serialize(config));
+            Assert.Equal(config, r.Config);
+            foreach (PropertyInfo p in flipped)
+            {
+                Assert.NotEqual(p.GetValue(UixVanillaUiConfig.Default), p.GetValue(r.Config));
+            }
             AssertOnlyFontFlag(r, false);
             Assert.Empty(r.Warnings);
             Assert.Empty(r.Errors);

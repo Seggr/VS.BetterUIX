@@ -32,7 +32,36 @@ public class UixArabicGameTextTests
 
     [Fact]
     public void OwnTexts_NothingLost_EverythingJoined()
-        => CheckFile(Path.Combine(MainMenuPlaygroundJsSyncTests.FindRepoRoot(), "BetterUIX", "assets", "betteruix", "lang", "ar.json"), 100);
+        => CheckFile(OwnFile, 100);
+
+    /// <summary>As in real use: the values are put in first, then the whole text is ordered.</summary>
+    [Fact]
+    public void OwnTexts_WithValues_NothingLost_EverythingJoined()
+    {
+        HashSet<char> joining = LettersWithForms();
+        var problems = new List<string>();
+        List<string> texts = Texts(OwnFile).Where(t => t.Contains("{0}")).ToList();
+        foreach (string text in texts)
+        {
+            foreach (object[] values in new[]
+            {
+                new object[] { 12, 345 },
+                new object[] { "My World (v1.22.7)", "a-b_c.vcdbs" },
+                new object[] { UixArabicTextTests.Dar + " \u0644\u0627", "[" + UixArabicTextTests.Dar + "] 7%" },
+                new object[] { "", " " },
+            })
+            {
+                string shown = string.Format(text, values);
+                Assert.DoesNotContain("{0}", shown);
+                Check(shown, joining, problems);
+            }
+        }
+        Assert.True(problems.Count == 0, $"{problems.Count} problems:\n{string.Join("\n", problems.Take(MaxReported))}");
+        Assert.True(texts.Count >= 30, $"Only {texts.Count} texts with a value.");
+    }
+
+    internal static string OwnFile
+        => Path.Combine(MainMenuPlaygroundJsSyncTests.FindRepoRoot(), "BetterUIX", "assets", "betteruix", "lang", "ar.json");
 
     private static void CheckFile(string file, int atLeast)
     {
@@ -121,7 +150,7 @@ public class UixArabicGameTextTests
     }
 
     /// <summary>The letters the joined forms stand for, from the framework's Unicode data.</summary>
-    private static HashSet<char> LettersWithForms()
+    internal static HashSet<char> LettersWithForms()
     {
         var letters = new HashSet<char>();
         foreach (char form in UixArabicText.PresentationForms.Where(c => c is not (>= '\uFC5E' and <= '\uFC63')))
@@ -135,7 +164,7 @@ public class UixArabicGameTextTests
     }
 
     /// <summary>All string values; comments, trailing commas and repeated keys are fine for this reader.</summary>
-    private static List<string> Texts(string file)
+    internal static List<string> Texts(string file)
     {
         var texts = new List<string>();
         using var reader = new JsonTextReader(new StreamReader(file)) { DateParseHandling = DateParseHandling.None };
