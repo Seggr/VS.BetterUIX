@@ -174,19 +174,23 @@ export function ornateShadowVars(theme) {
 }
 
 /**
- * UixOrnateButtonStyles.SmallCapsRuns: uppercased runs [{ text, small }]. In each whitespace-separated word the first
- * letter is full size and every following letter is small; non-letters are full size; same-size neighbours merge.
+ * UixLetterCase.SmallCaps: uppercased runs [{ text, small }]. In each whitespace-separated word the first letter is full size
+ * and every following letter is small; non-letters are full size; same-size neighbours merge. A label with letters of a script
+ * without case (Arabic, Chinese, Japanese, Korean, Thai) is one full-size run as written.
  */
-export function smallCapsRuns(text) {
+export function smallCapsRuns(text, language = 'en') {
+  const label = String(text ?? '');
+  if (/(?![\u00aa\u00ba])\p{Lo}/u.test(label)) return [{ text: label, small: false }];
   const runs = [];
   let word = false;
-  for (const ch of String(text ?? '')) {
+  for (const ch of label) {
+    const last = runs[runs.length - 1];
     let small = false;
     if (/\s/u.test(ch)) word = false;
     else if (/\p{L}/u.test(ch)) { small = word; word = true; }
-    const last = runs[runs.length - 1];
-    if (last && last.small === small) last.text += ch.toUpperCase();
-    else runs.push({ text: ch.toUpperCase(), small });
+    else if (/[\p{M}\p{Cf}]/u.test(ch)) small = last?.small ?? false;
+    if (last && last.small === small) last.text += ch.toLocaleUpperCase(language);
+    else runs.push({ text: ch.toLocaleUpperCase(language), small });
   }
   return runs;
 }

@@ -128,6 +128,15 @@ internal sealed class MainMenuOrnateButton : GuiElementTextButton, IUixFocusRing
         labelRect = default;
     }
 
+    /// <summary>The unscaled width that shows <paramref name="text"/> in full: the label at its design size plus the ornate padding.</summary>
+    public static float RequiredWidth(string text)
+    {
+        using var surface = new ImageSurface(Format.Argb32, 1, 1);
+        using var ctx = new Context(surface);
+        UixOrnateButtonMetrics metrics = UixOrnateButtonStyles.Metrics(UixMainMenuStyles.ButtonSize);
+        return MathF.Ceiling((float)RunsWidth(ctx, text, metrics.FontSize) / MainMenuUi.GuiScale) + 2f * metrics.PaddingX;
+    }
+
     private static double RunsWidth(Context ctx, string text, float size)
     {
         CairoFont full = LabelFont(size);

@@ -774,6 +774,7 @@ export const SETTINGS_WINDOW = {
   labelGap: 16,
   descriptionGap: 2,
   valueLabelWidth: 92,
+  valueLabelMaxWidth: 170,
   fieldWidth: 220,
   headerTextOffsetY: 4,
   noResultsTop: 8,

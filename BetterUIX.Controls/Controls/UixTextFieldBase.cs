@@ -271,8 +271,14 @@ public abstract class UixTextFieldBase : UixElement
     private void GeneratePlaceholder()
     {
         UixTheme theme = CurrentTheme;
-        placeholderText.Generate(placeholder ?? "", UixFonts.Create(theme.Typography, FontSize, theme.Typography.BodyWeight));
+        CairoFont font = UixFonts.Create(theme.Typography, FontSize, theme.Typography.BodyWeight);
+        // A translated placeholder can be longer than the field: it ends in the ellipsis instead of running out of it.
+        placeholderText.Generate(PlaceholderRoom is { } room
+            ? UixTextFit.Truncate(placeholder, room, s => UixTextTexture.Measure(s, font).Width) : placeholder ?? "", font);
     }
+
+    /// <summary>The placeholder's room in render pixels; null (default) draws it in full.</summary>
+    protected virtual float? PlaceholderRoom => null;
 
     private void GenerateHelper()
     {
@@ -474,6 +480,8 @@ public class UixTextInput : UixTextFieldBase
 
     /// <summary>The editor as its concrete type (key filter, focus hooks, max length).</summary>
     public UixTextEditor TextEditor => editor;
+
+    protected override float? PlaceholderRoom => (float)editor.Bounds.OuterWidth - UixInputLayout.EditorTextInsetPx;
 
     protected override void SetEditorEnabled(bool value) => editor.SetEnabledState(value);
 

@@ -248,6 +248,13 @@ public static class UixWorldEditLayout
     public static float ControlWidth(float rowWidth)
         => UixWorldsWindowLayout.Clamp(UixPixel.RoundHalfUp(Math.Max(0f, Fin(rowWidth)) * ControlRatio), ControlMinWidth, ControlMaxWidth);
 
+    /// <summary>
+    /// Facts well: the label column of every cell (label, <see cref="FactsLabelGap"/>, value): <see cref="FactsLabelWidth"/>, widened to the
+    /// widest label (<paramref name="widestLabel"/>, unscaled) up to half of the cell.
+    /// </summary>
+    public static float FactsLabelColumn(float widestLabel, float cellWidth)
+        => Math.Clamp(MathF.Ceiling(Fin(widestLabel)) + FactsLabelGap, FactsLabelWidth, Math.Max(FactsLabelWidth, MathF.Floor(Fin(cellWidth) / 2f)));
+
     /// <summary>Modify World's facts grid: 2 columns when both get <see cref="FactsColumnMinWidth"/>, else 1.</summary>
     public static int FactsColumns(float width) => Fin(width) >= 2f * FactsColumnMinWidth ? 2 : 1;
 

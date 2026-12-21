@@ -104,9 +104,12 @@ public static class UixLoginScreenLayout
     /// <summary>
     /// The login card. <paramref name="titleHeight"/> is the wrapped prompt's height at the inner width, <paramref name="labelHeight"/>
     /// one label line, <paramref name="buttonHeight"/> the ornate buttons' height. <paramref name="cardWidth"/> is the (already
-    /// screen-clamped) card width.
+    /// screen-clamped) card width. "Forgot Password?" and Quit share their row in halves; a label that needs more than its half
+    /// (<paramref name="forgotRequired"/>, <paramref name="quitRequired"/>: the buttons' measured widths, 0 = not measured) takes it from the
+    /// other button's spare room.
     /// </summary>
-    public static UixLoginScreenRects Login(bool totp, float titleHeight, float labelHeight, float buttonHeight, float cardWidth = CardWidth)
+    public static UixLoginScreenRects Login(bool totp, float titleHeight, float labelHeight, float buttonHeight, float cardWidth = CardWidth,
+        float forgotRequired = 0f, float quitRequired = 0f)
     {
         float w = Fin(cardWidth);
         float inner = Math.Max(0f, w - 2f * Padding);
@@ -144,8 +147,9 @@ public static class UixLoginScreenLayout
         if (!totp)
         {
             float half = Math.Max(0f, (inner - ButtonGap) / 2f);
-            forgot = new UixRect(Padding, y, half, bh);
-            quit = new UixRect(Padding + inner - half, y, half, bh);
+            float extra = Math.Clamp(MathF.Ceiling(Fin(forgotRequired)) - half, 0f, Math.Max(0f, half - MathF.Ceiling(Fin(quitRequired))));
+            forgot = new UixRect(Padding, y, half + extra, bh);
+            quit = new UixRect(Padding + inner - half + extra, y, half - extra, bh);
         }
         else
         {
