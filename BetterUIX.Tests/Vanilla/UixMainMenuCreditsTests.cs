@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Theme;
 using BetterUIX.Controls.Vanilla;
 using BetterUIX.Tests.Theme;
+using Newtonsoft.Json;
 using Xunit;
 
 namespace BetterUIX.Tests.Vanilla;
@@ -498,6 +500,270 @@ public class UixCreditsMovieLinesTests
         Assert.Equal(UixCreditsMoviePart.Name, UixCreditsMovieLayout.PartOf(UixCreditsMovieKind.Credit));
         Assert.Equal(UixCreditsMoviePart.Name, UixCreditsMovieLayout.PartOf(UixCreditsMovieKind.Name));
     }
+
+    /// <summary>A translator's name carries the code of a group whose language has a script of its own; every other line carries none.</summary>
+    [Fact]
+    public void RealData_Language_OnlyOnTheNamesOfGroupsWithTheirOwnScript()
+    {
+        var codes = new Dictionary<string, string>
+        {
+            ["Arabic"] = "ar", ["Chinese Simplified"] = "zh-cn", ["Chinese Traditional"] = "zh-tw", ["Japanese"] = "ja", ["Korean"] = "ko", ["Thai"] = "th",
+        };
+        var seen = new HashSet<string>();
+        string group = "";
+        foreach (UixCreditsMovieLine l in UixCreditsMovieLayout.Lines(CreditsFiles.Data()))
+        {
+            group = l.Kind switch { UixCreditsMovieKind.Heading => "", UixCreditsMovieKind.Subheading => l.Text, _ => group };
+            string? expected = l.Kind == UixCreditsMovieKind.Name ? codes.GetValueOrDefault(group) : null;
+            Assert.True(expected == l.Language, $"{group}, {l}: expected {expected ?? "null"}");
+            if (expected is not null)
+            {
+                seen.Add(group);
+            }
+        }
+        Assert.Equal(codes.Keys.Order(), seen.Order());
+    }
+
+    [Fact]
+    public void Language_AlsoOnRoleRowsOfAGroup_NotOnTheSectionsOwnRows()
+    {
+        IReadOnlyList<UixCreditsMovieLine> lines = UixCreditsMovieLayout.Lines(Doc("", "",
+            Section("S", new[] { Row("", "A"), Row("Role", "B") }, new UixCreditsGroup(" Thai ", new[] { Row("Role", "C", "D"), Row("", "E") }))));
+        Assert.Equal(new[] { null, null, null, null, "th", "th", "th" }, lines.Select(l => l.Language));
+    }
+}
+
+/// <summary>
+/// The credits in the loaded language (<see cref="UixCreditsTexts"/>, <see cref="UixCreditsTranslation{T}"/>): which texts are looked up,
+/// the shipped keys, and the change of language.
+/// </summary>
+public class UixCreditsTextsTests
+{
+    internal static string LangFolder
+        => Path.Combine(MainMenuPlaygroundJsSyncTests.FindRepoRoot(), "BetterUIX", "assets", "betteruix", "lang");
+
+    /// <summary>The game's own list as <see cref="UixCreditsText.Parse"/> gives it: each section's heading, then its names.</summary>
+    private static UixCreditLine[] GameLines()
+        => File.ReadAllLines(CreditsFiles.TsvPath()).Skip(1).Select(l => l.Split('\t')).GroupBy(c => c[0]).SelectMany(s =>
+            s.Select(c => new UixCreditLine(UixCreditLineKind.Name, c[1])).Prepend(new UixCreditLine(UixCreditLineKind.Heading, s.Key))).ToArray();
+
+    /// <summary><see cref="UixLang.Template(string, string)"/> as on the main menu, with the shipped files.</summary>
+    private static Func<string, string, string?> Shipped(UixLangFiles files, Func<string> language)
+        => (key, english) => UixLang.Find(key, null, english, new UixLangSources(_ => null, k => files.Get(language(), k), null, k => files.Get("en", k)));
+
+    private static string[] Headings(IReadOnlyList<UixCreditsMovieLine> lines)
+        => lines.Where(l => l.Kind == UixCreditsMovieKind.Heading).Select(l => l.Text).ToArray();
+
+    [Theory]
+    [InlineData("Founder, lead programmer", "founder-lead-programmer")]
+    [InlineData("Building/level design", "building-level-design")]
+    [InlineData("  (Mod API)  & docs 2! ", "mod-api-docs-2")]
+    [InlineData("a - _ b", "a-b")]
+    [InlineData("Caf\u00e9 X", "caf-x")]
+    [InlineData("---", "")]
+    [InlineData("\u7ffb\u8a33\u8005", "")]
+    [InlineData("", "")]
+    [InlineData(null, "")]
+    public void Slug_LowerCase_OneDashPerRun_Trimmed(string? text, string expected) => Assert.Equal(expected, UixCreditsTexts.Slug(text));
+
+    [Fact]
+    public void ShippedEnglish_HasEveryFixedText_WithTheSameText_AndNoUnusedKey()
+    {
+        UixCreditsData data = CreditsFiles.Data();
+        var expected = new Dictionary<string, string> { ["credits-subtitle"] = data.Subtitle };
+        foreach (UixCreditsSection s in data.Sections)
+        {
+            expected["credits-heading-" + UixCreditsTexts.Slug(s.Heading)] = s.Heading;
+            foreach (UixCreditsRow r in s.Rows.Concat(s.Groups.SelectMany(g => g.Rows)).Where(r => r.Role.Length > 0))
+            {
+                expected["credits-role-" + UixCreditsTexts.Slug(r.Role)] = r.Role;
+            }
+            foreach (UixCreditsGroup g in s.Groups)
+            {
+                expected["credits-language-" + UixCreditsTexts.Slug(g.Subheading)] = g.Subheading;
+            }
+        }
+        // The game's headings: two differ from ours in capitals only ("Former Contributors", "Wiki Contributors") and share the key
+        // (each keeps its own capitals: CapitalsOnly_KeepTheSourceText).
+        string[] game = GameLines().Where(l => l.Kind == UixCreditLineKind.Heading).Select(l => l.Text).ToArray();
+        Assert.Equal(new[] { "Active Team Members", "Former Contributors", "Major Translators", "Moderators", "Wiki Contributors" }, game.Order(StringComparer.Ordinal));
+        foreach (string heading in game)
+        {
+            string key = "credits-heading-" + UixCreditsTexts.Slug(heading);
+            expected.TryAdd(key, heading);
+            Assert.Equal(heading, expected[key], ignoreCase: true);
+        }
+
+        Dictionary<string, string> english = JsonConvert.DeserializeObject<Dictionary<string, string>>(File.ReadAllText(Path.Combine(LangFolder, "en.json")))!;
+        Assert.Equal(expected.OrderBy(p => p.Key, StringComparer.Ordinal),
+            english.Where(p => p.Key.StartsWith("credits-", StringComparison.Ordinal)).OrderBy(p => p.Key, StringComparer.Ordinal));
+
+        // The same keys are what the credits ask for.
+        var asked = new HashSet<string>();
+        string? Record(string key, string text)
+        {
+            asked.Add(key);
+            return text;
+        }
+        UixCreditsTexts.Translate(UixCreditsMovieLayout.Lines(data), Record);
+        UixCreditsTexts.Translate(GameLines(), Record);
+        Assert.Equal(expected.Keys.Select(k => "betteruix:" + k).Order(StringComparer.Ordinal), asked.Order(StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" \t")]
+    public void NoText_KeepsTheEnglish(string? answer)
+    {
+        IReadOnlyList<UixCreditsMovieLine> movie = UixCreditsMovieLayout.Lines(CreditsFiles.Data());
+        Assert.Equal(movie, UixCreditsTexts.Translate(movie, (_, _) => answer));
+        Assert.Equal(GameLines(), UixCreditsTexts.Translate(GameLines(), (_, _) => answer));
+    }
+
+    [Fact]
+    public void UnknownTexts_KeepTheEnglish_WithTheShippedFiles()
+    {
+        var movie = new[]
+        {
+            new UixCreditsMovieLine(UixCreditsMovieKind.Heading, "Catering"),
+            new UixCreditsMovieLine(UixCreditsMovieKind.Subheading, "Klingon"),
+            new UixCreditsMovieLine(UixCreditsMovieKind.Credit, "", "Tea maker", "N", true),
+            new UixCreditsMovieLine(UixCreditsMovieKind.Heading, "\u7ffb\u8a33"), // no slug
+        };
+        var plain = new[] { new UixCreditLine(UixCreditLineKind.Heading, "Catering"), new UixCreditLine(UixCreditLineKind.Heading, "\u7ffb\u8a33") };
+        Func<string, string, string?> lookup = Shipped(new UixLangFiles("betteruix", LangFolder, _ => { }), () => "de");
+        Assert.Equal(movie, UixCreditsTexts.Translate(movie, lookup));
+        Assert.Equal(plain, UixCreditsTexts.Translate(plain, lookup));
+    }
+
+    /// <summary>One key serves "Former contributors" (ours) and "Former Contributors" (the game's): a text that differs in capitals only is no translation.</summary>
+    [Fact]
+    public void CapitalsOnly_KeepTheSourceText()
+    {
+        IReadOnlyList<UixCreditsMovieLine> movie = UixCreditsMovieLayout.Lines(CreditsFiles.Data());
+        Assert.Equal(movie, UixCreditsTexts.Translate(movie, (_, english) => english.ToUpperInvariant()));
+        Assert.Equal(GameLines(), UixCreditsTexts.Translate(GameLines(), (_, english) => english.ToLowerInvariant()));
+
+        // The shipped English: the plain list as the game writes it, the movie lines as the data file does.
+        string language = "en";
+        Func<string, string, string?> lookup = Shipped(new UixLangFiles("betteruix", LangFolder, _ => { }), () => language);
+        IReadOnlyList<UixCreditLine> plain = UixCreditsTexts.Translate(GameLines(), lookup);
+        Assert.Equal(GameLines(), plain);
+        Assert.Contains(new UixCreditLine(UixCreditLineKind.Heading, "Former Contributors"), plain);
+        Assert.Contains(new UixCreditLine(UixCreditLineKind.Heading, "Wiki Contributors"), plain);
+        string[] headings = Headings(UixCreditsTexts.Translate(movie, lookup));
+        Assert.Contains("Former contributors", headings);
+        Assert.Contains("Wiki contributors", headings);
+
+        // A real translation reaches both.
+        language = "de";
+        Assert.Contains(new UixCreditLine(UixCreditLineKind.Heading, "Ehemalige Mitwirkende"), UixCreditsTexts.Translate(GameLines(), lookup));
+        Assert.Contains("Ehemalige Mitwirkende", Headings(UixCreditsTexts.Translate(movie, lookup)));
+    }
+
+    /// <summary>People may be called like a role, a heading or a language: names, the title and omitted entries are never looked up.</summary>
+    [Fact]
+    public void Movie_AsksOnlyForSubtitleHeadingsRolesAndLanguages()
+    {
+        var data = new UixCreditsData(1, "", "Vintage Story", "by Anego Studios", new[]
+        {
+            new UixCreditsSection("Art", "F", new[] { new UixCreditsRow("Textures", new[] { "Textures", "Art" }), new UixCreditsRow("", new[] { "Writing" }) },
+                new[] { new UixCreditsGroup("Thai", new[] { new UixCreditsRow("", new[] { "Japanese", "Vintage Story" }) }) }),
+        }, new[] { new UixCreditsOmission("Moderators", "Audio", "Programming") });
+        var asked = new List<string>();
+        IReadOnlyList<UixCreditsMovieLine> lines = UixCreditsTexts.Translate(UixCreditsMovieLayout.Lines(data), (key, english) =>
+        {
+            asked.Add(key + "=" + english);
+            return "*" + english;
+        });
+        Assert.Equal(new[]
+        {
+            "betteruix:credits-subtitle=by Anego Studios", "betteruix:credits-heading-art=Art", "betteruix:credits-role-textures=Textures",
+            "betteruix:credits-language-thai=Thai",
+        }, asked);
+        Assert.Equal(new[]
+        {
+            new UixCreditsMovieLine(UixCreditsMovieKind.Title, "Vintage Story"),
+            new UixCreditsMovieLine(UixCreditsMovieKind.Subtitle, "*by Anego Studios"),
+            new UixCreditsMovieLine(UixCreditsMovieKind.Heading, "*Art"),
+            new UixCreditsMovieLine(UixCreditsMovieKind.Credit, "", "*Textures", "Textures", true),
+            new UixCreditsMovieLine(UixCreditsMovieKind.Credit, "", "", "Art"),
+            new UixCreditsMovieLine(UixCreditsMovieKind.Name, "Writing"),
+            new UixCreditsMovieLine(UixCreditsMovieKind.Subheading, "*Thai"),
+            new UixCreditsMovieLine(UixCreditsMovieKind.Name, "Japanese", Language: "th"),
+            new UixCreditsMovieLine(UixCreditsMovieKind.Name, "Vintage Story", Language: "th"),
+        }, lines);
+    }
+
+    [Fact]
+    public void PlainList_AndItsMovieFallback_AskOnlyForHeadings()
+    {
+        var game = new[]
+        {
+            new UixCreditLine(UixCreditLineKind.Heading, "Moderators"), new UixCreditLine(UixCreditLineKind.Name, "Moderators"),
+            new UixCreditLine(UixCreditLineKind.Name, "Textures"),
+        };
+        var asked = new List<string>();
+        string? Ask(string key, string english)
+        {
+            asked.Add(key);
+            return "*" + english;
+        }
+        string[] expected = { "*Moderators", "Moderators", "Textures" };
+        Assert.Equal(expected, UixCreditsTexts.Translate(game, Ask).Select(l => l.Text));
+        Assert.Equal(expected, UixCreditsTexts.Translate(UixCreditsMovieLayout.FromVanilla(game), Ask).Select(l => l.Text));
+        Assert.Equal(new[] { "betteruix:credits-heading-moderators", "betteruix:credits-heading-moderators" }, asked);
+    }
+
+    [Fact]
+    public void Translation_OncePerChange_SameInstanceMeanwhile()
+    {
+        string? language = null;
+        int calls = 0;
+        var source = new[] { "x" };
+        var texts = new UixCreditsTranslation<string>(source, lines =>
+        {
+            calls++;
+            return lines.Select(l => $"{l} {language ?? "none"}").ToArray();
+        });
+        Assert.Same(source, texts.Source);
+        Assert.Equal(0, calls);
+        string?[] order = { null, "en", "ja", "en", null };
+        for (int i = 0; i < order.Length; i++)
+        {
+            language = order[i];
+            IReadOnlyList<string> shown = texts.For(language);
+            Assert.Equal($"x {language ?? "none"}", Assert.Single(shown));
+            Assert.Same(shown, texts.For(language));
+            Assert.Same(shown, texts.For(language));
+            Assert.Equal(i + 1, calls);
+        }
+    }
+
+    [Fact]
+    public void Translation_ShippedFiles_FollowTheLanguage()
+    {
+        var warnings = new List<string>();
+        var files = new UixLangFiles("betteruix", LangFolder, warnings.Add);
+        string language = "en";
+        IReadOnlyList<UixCreditsMovieLine> source = UixCreditsMovieLayout.Lines(CreditsFiles.Data());
+        var movie = new UixCreditsTranslation<UixCreditsMovieLine>(source, l => UixCreditsTexts.Translate(l, Shipped(files, () => language)));
+        string[] english = Headings(source);
+
+        string[] SameAsEnglish(string code)
+        {
+            language = code;
+            return Headings(movie.For(code)).Zip(english).Where(p => p.First == p.Second).Select(p => p.First).ToArray();
+        }
+
+        Assert.Equal(english, SameAsEnglish("en"));
+        Assert.Empty(SameAsEnglish("ja"));
+        Assert.Equal(new[] { "Audio" }, SameAsEnglish("de")); // the German word too
+        Assert.Equal(english, SameAsEnglish("en"));
+        Assert.Equal(source, movie.For("en"));
+        Assert.Empty(warnings);
+    }
 }
 
 /// <summary><see cref="UixCreditsMovieLayout.Wrap"/> (playground creditsWrap): greedy, joins while the line fits.</summary>
@@ -770,6 +1036,44 @@ public class UixCreditsMovieLayoutTests
     {
         Assert.Equal(UixMainMenuScreenLayout.CreditsWidth, UixCreditsMovieLayout.ColumnWidth);
         Assert.Equal(400f, UixCreditsMovieLayout.ColumnWidth);
+    }
+
+    [Theory]
+    [InlineData(400f, false, 188f)]
+    [InlineData(240f, true, 240f)]
+    public void LayoutWith_WrapGetsLinePartTextAndColumnWidth(float width, bool stacked, float creditWidth)
+    {
+        var heading = new UixCreditsMovieLine(UixCreditsMovieKind.Heading, "H");
+        var first = new UixCreditsMovieLine(UixCreditsMovieKind.Credit, "", "R", "N", true, "ja");
+        var second = new UixCreditsMovieLine(UixCreditsMovieKind.Credit, "", "", "M", false, "ja");
+        var name = new UixCreditsMovieLine(UixCreditsMovieKind.Name, "X", Language: "th");
+        var calls = new List<(UixCreditsMovieLine, UixCreditsMoviePart, string, float)>();
+        UixCreditsMovieLayout.LayoutWith(new[] { heading, first, second, name }, width, 1f, (line, part, text, max) =>
+        {
+            calls.Add((line, part, text, max));
+            return new[] { text };
+        }, stacked);
+        Assert.Equal(new[]
+        {
+            (heading, UixCreditsMoviePart.Heading, "H", width),
+            (first, UixCreditsMoviePart.Role, "R", creditWidth),
+            (first, UixCreditsMoviePart.Name, "N", creditWidth),
+            (second, UixCreditsMoviePart.Name, "M", creditWidth),
+            (name, UixCreditsMoviePart.Name, "X", width),
+        }, calls);
+    }
+
+    [Theory]
+    [InlineData(400f, 1f, false)]
+    [InlineData(240f, 1.5f, true)]
+    public void LayoutWith_TheSameRule_IsLayout(float width, float scale, bool stacked)
+    {
+        static float Measure(string t, UixCreditsMoviePart part) => t.Length * (8f + (int)part);
+        IReadOnlyList<UixCreditsMovieLine> lines = UixCreditsMovieLayout.Lines(CreditsFiles.Data());
+        Assert.Equal(JsonConvert.SerializeObject(UixCreditsMovieLayout.Layout(lines, width, scale, Measure, stacked)),
+            JsonConvert.SerializeObject(UixCreditsMovieLayout.LayoutWith(lines, width, scale,
+                (_, part, text, max) => UixCreditsMovieLayout.Wrap(text, max, t => Measure(t, part)), stacked)));
+        Assert.Throws<ArgumentNullException>(() => UixCreditsMovieLayout.LayoutWith(lines, width, scale, null!, stacked));
     }
 }
 

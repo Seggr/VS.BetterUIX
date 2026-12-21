@@ -383,6 +383,7 @@ floors (§4.2) hold at maximum tint. Anchor: hotbar stability gauge (`UixHotbarH
 - Text in a language that is not the loaded one (a language's own name, `Lang.GetL`) MUST get its font from `ThemeHost.FontForText`,
   a paragraph from `ThemeHost.TextIn` (font and line-break rule), measured and drawn in that font; ask only for text about to show,
   because it can load a font. Rule: `UixLanguageFonts.ForText` (keep the UI font when it has every character).
+  Text without a language (a name): `UixTextScript.LanguageOf` tells it by its characters.
 - Font objects MUST come from `UixFonts.Create(theme.Typography, size, weight)`; game fonts (`CairoFont.WhiteDetailText`
   etc.) only where the element stays vanilla-drawn (tier A/B). Main-menu, loading and Mods screen text uses
   `MainMenuUi.Font(size, weight)` (`UixFonts.Create` on `MainMenuUi.Theme`, whose families fall back to the game font only
@@ -1508,7 +1509,7 @@ checks stay as guards.
 | Round-trip runner | `playground/dev/style-roundtrip.mjs` (+ `.html/.js`) | Headless Edge; golden fixtures + pixel diffs per preset |
 | Recreation runner | `playground/dev/recreate.mjs` (+ `.html/.js/.css`) | Independent designer CSS stress test; fixtures in `.../StyleExport/recreations` |
 | Edge launcher | `playground/dev/edge-launch.mjs` | Shared CDP launcher (Node 20+ with `--experimental-websocket`, Node 22+ none) |
-| Credits drift check | `playground/dev/credits-check.mjs` (+ `vanilla-credits-1.22.7.tsv`, the game's credits screen) | `node playground/dev/credits-check.mjs`: every vanilla name is in `BetterUIX/assets/betteruix/config/mainmenu-credits.json` (or its `omitted` list, with a reason), none invented; re-export the TSV when the game's credits change |
+| Credits drift check | `playground/dev/credits-check.mjs` (+ `vanilla-credits-1.22.7.tsv`, the game's credits screen) | `node playground/dev/credits-check.mjs`: every vanilla name is in `BetterUIX/assets/betteruix/config/mainmenu-credits.json` (or its `omitted` list, with a reason), none invented; re-export the TSV when the game's credits change. A new heading, role or translator language also needs its `credits-heading-` / `credits-role-` / `credits-language-<slug>` key (`UixCreditsTexts.Slug` of the English text) in every lang file; without one it stays English |
 | Golden fixtures | `BetterUIX.Tests/Fixtures/StyleExport/` (`dark`, `ember-ash`, `rustbound`, `grave-moss`, `recreations/`, `manifest.json`) | `StyleExportGoldenTests`, `StyleExportRecreationTests`; no `ash-blood` set (TODO-0225) |
 | Sync tests | `BetterUIX.Tests/Theme/`: `PlaygroundSyncTests`, `InterfacesPlaygroundJsSyncTests`, `InventoryPlaygroundJsSyncTests`, `OrnatePlaygroundJsSyncTests`, `StyleExportPlaygroundJsSyncTests`, `MainMenuPlaygroundJsSyncTests`, `ControlsPlaygroundJsSyncTests` (`controls-consts.js`), `IconsPlaygroundJsSyncTests`, `PixelPlaygroundJsSyncTests`, `StatesPlaygroundJsSyncTests` | Parse only flat `export const NAME = {...};` blocks. Unsynced-block guards (`MainMenuPlaygroundJsSyncTests.AssertNoUnsyncedBlocks` / `ExportedBlockNames`) cover every exported UPPER_CASE binding (objects, arrays, scalars, expressions); each must be synced or listed as playground-only with a reason. The guard runs for the menu / pause const files, `interfaces.js`, `inventory.js`, `ornate.js`, `style-export.js`; `controls-consts.js` is covered by `ControlsPlaygroundJsSyncTests`. Still without the guard (deviation: add it): `theme.js`, `presets.js`, `color.js`, `easing.js`, `icons.js` |
 | Tracking | scribe skill | Only way to touch `.claude/scribe/` |
@@ -1654,7 +1655,7 @@ checks stay as guards.
   `MainMenuUi.Font` (theme fonts for mod-drawn menu text, §6),
   `MainMenuScreen`, `MainMenuLeftPatch`, `MainMenuHomeLayer` (`MainMenuHomeLayerFeature`), `MainMenuHomeReturn` (pure side
   `Vanilla/UixMainMenuHome.cs`), `MainMenuLogo` (home title image `assets/betteruix/textures/gui/mainmenu/title.png`, §9.4), `MainMenuCredits` (+ `MainMenuMovieCreditsRenderer` /
-  `MainMenuCreditsRenderer`; pure side `Vanilla/UixMainMenuCredits.cs`: `UixCreditsData`, `UixCreditsMovieLayout`), `WorldsWindow/*`, `SettingsScreen/*`, `ModsScreen/*`,
+  `MainMenuCreditsRenderer`; pure side `Vanilla/UixMainMenuCredits.cs`: `UixCreditsData`, `UixCreditsTexts`, `UixCreditsMovieLayout`, `UixCreditsLineBreak`), `WorldsWindow/*`, `SettingsScreen/*`, `ModsScreen/*`,
   `LoadingScreens/*` (incl. `DevLogScreenFeature`; pure side `Vanilla/UixDevLogScreen.cs`: `UixDevLogLayout`), `ModDownloads/*`
   (`MainMenuModDownloadsFeature`, `ModDownloadsBuilder`, `ModDownloadsState`; pure side `Vanilla/UixModDownloads.cs`:
   `UixModDownloadsLayout`, `UixModDownloadStatus`), `ServerDashboard/*` (pure side `Vanilla/UixServerDashboard.cs`:
