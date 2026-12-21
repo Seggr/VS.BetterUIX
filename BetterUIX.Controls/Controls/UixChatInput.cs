@@ -217,7 +217,7 @@ public class UixChatInput : GuiElementChatInput
         // Same geometry as the vanilla caret (GuiElementEditableTextBase.SetCaretPos / RenderInteractiveElements).
         string line = lines.Count > 0 ? lines[0] : "";
         int pos = Math.Clamp(CaretPosInLine, 0, line.Length);
-        double caretX = Font.GetTextExtents(line.Substring(0, pos)).XAdvance;
+        double caretX = UixArabicDrawing.CaretX(Font, line, pos);
         double leftOffset = Math.Max(0.0, caretX - Bounds.InnerWidth);
         if (caretX - leftOffset >= Bounds.InnerWidth + 1)
         {

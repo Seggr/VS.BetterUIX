@@ -288,8 +288,9 @@ public class UixTextEditor : GuiElementTextInput, IUixFocusRingOwner
         // masked measure for a password field: the caret follows the drawn mask characters, never the hidden text.
         string line = lines.Count > 0 ? lines[0] : "";
         int pos = Math.Clamp(CaretPosInLine, 0, line.Length);
-        string measured = IsHidingCharacters ? new string(VanillaMaskChar, pos) : line.Substring(0, pos);
-        double caretX = Font.GetTextExtents(measured).XAdvance;
+        double caretX = IsHidingCharacters
+            ? Font.GetTextExtents(new string(VanillaMaskChar, pos)).XAdvance
+            : UixArabicDrawing.CaretX(Font, line, pos);
         double leftOffset = Math.Max(0.0, caretX - Bounds.InnerWidth);
         if (caretX - leftOffset >= Bounds.InnerWidth + 1)
         {
@@ -471,7 +472,7 @@ public class UixTextAreaEditor : GuiElementTextArea, IUixFocusRingOwner
         int lineIndex = Math.Clamp(CaretPosLine, 0, lines.Count - 1);
         string line = lines[lineIndex];
         int pos = Math.Clamp(CaretPosInLine, 0, line.Length);
-        double caretX = Font.GetTextExtents(line.Substring(0, pos)).XAdvance;
+        double caretX = UixArabicDrawing.CaretX(Font, line, pos);
         double fontHeight = Font.GetFontExtents().Height;
         (float offset, float height) = UixCaret.Shorten(fontHeight);
         UixCaret.Draw(

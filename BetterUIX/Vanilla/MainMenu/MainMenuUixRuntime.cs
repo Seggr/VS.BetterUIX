@@ -286,19 +286,14 @@ internal static class MainMenuUixRuntime
     /// <summary>The theme with every typography family Cairo cannot resolve replaced by the game's font (same instance when all resolve).</summary>
     private static UixTheme WithResolvableFonts(UixTheme theme)
     {
-        UixTypography t = theme.Typography;
-        string standard = string.IsNullOrWhiteSpace(GuiStyle.StandardFontName) ? "sans-serif" : GuiStyle.StandardFontName;
-        string decorative = string.IsNullOrWhiteSpace(GuiStyle.DecorativeFontName) ? standard : GuiStyle.DecorativeFontName;
-        string family = Resolves(t.FontFamily) ? t.FontFamily : standard;
-        string medium = string.IsNullOrWhiteSpace(t.MediumFontFamily) || Resolves(t.MediumFontFamily) ? t.MediumFontFamily : family;
-        string deco = Resolves(t.DecorativeFontFamily) ? t.DecorativeFontFamily : decorative;
-        if (family == t.FontFamily && medium == t.MediumFontFamily && deco == t.DecorativeFontFamily)
+        UixTypography t = UixLanguageFonts.WithKnownFonts(theme.Typography, GuiStyle.StandardFontName, GuiStyle.DecorativeFontName, Resolves);
+        if (ReferenceEquals(t, theme.Typography))
         {
             return theme;
         }
         MainMenuHost.Logger.Notification("[BetterUIX] Main menu theme fonts: '{0}' / '{1}' / '{2}' (game font where a theme font is not available).",
-            family, medium, deco);
-        return theme with { Typography = t with { FontFamily = family, MediumFontFamily = medium, DecorativeFontFamily = deco } };
+            t.FontFamily, t.MediumFontFamily, t.DecorativeFontFamily);
+        return theme with { Typography = t };
     }
 
     private static bool Resolves(string family)

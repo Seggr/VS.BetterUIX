@@ -46,6 +46,12 @@ internal static class UiFontLive
             return;
         }
         Step(logger, "theme", () => ThemeHost.Current?.SetFontChoice(weight, italic, live: true));
+        RedrawInGame(capi, logger);
+    }
+
+    /// <summary>In game, after the theme and GuiStyle got another font: every vanilla composer and the stack-size numbers draw again.</summary>
+    public static void RedrawInGame(ICoreClientAPI capi, ILogger logger)
+    {
         Step(logger, "open dialogs", () => (UixSafeApi.World(capi) as ClientMain)?.GuiComposers?.MarkAllDialogsForRecompose());
         Step(logger, "stack size numbers", () => ClearStackSizeTextures(capi));
     }

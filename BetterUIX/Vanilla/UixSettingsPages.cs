@@ -85,6 +85,9 @@ internal sealed class UixSettingsPages
     /// <summary>Plain help text (VTML stripped, hotkey codes replaced by their bindings).</summary>
     private static string? Help(string? key) => key is null || !Lang.HasTranslation(key) ? null : UixSettingsText.StripVtml(Lang.Get(key), HotkeyText);
 
+    /// <summary>The help text of our own <c>betteruix:</c><paramref name="key"/>, also on the main menu before the first world; null without one.</summary>
+    private static string? OwnHelp(string key) => L(key, "") is { Length: > 0 } text ? UixSettingsText.StripVtml(text, HotkeyText) : null;
+
     private static string? HotkeyText(string code)
         => ScreenManager.hotkeyManager?.HotKeys.TryGetValue(code, out HotKey? hk) == true && hk?.CurrentMapping is { } m ? m.ToString() : null;
 
@@ -131,7 +134,7 @@ internal sealed class UixSettingsPages
     }
 
     private static UixSettingRow Select(string id, string nameKey, string? hoverKey, IReadOnlyList<string> options, Func<int> get, Action<int> set,
-        bool advanced = false, bool restart = false, bool rebuild = false)
+        bool advanced = false, bool restart = false, bool rebuild = false, Func<int, CairoFont, CairoFont>? optionFont = null)
     {
         string? help = Help(hoverKey);
         return new UixSettingRow
@@ -146,6 +149,7 @@ internal sealed class UixSettingsPages
             RequiresRestart = restart,
             RebuildsPage = rebuild,
             Options = options,
+            OptionFont = optionFont,
             Int = new UixSettingValue<int>(get, set),
         };
     }
@@ -600,7 +604,7 @@ internal sealed class UixSettingsPages
     {
         static UixSliderSpec Level() => Spec(0, 100, 1, UixSettingsFormat.Percent);
         string?[] devices = new string?[] { null }.Concat(ScreenManager.Platform.AvailableAudioDevices).ToArray();
-        string[] deviceNames = new[] { "Default" }.Concat(ScreenManager.Platform.AvailableAudioDevices).ToArray();
+        string[] deviceNames = new[] { L("settings-audiodevice-default", "Default") }.Concat(ScreenManager.Platform.AvailableAudioDevices).ToArray();
         var levels = new List<UixSettingRow>
         {
             Slider("mastersoundLevel", "setting-name-mastersoundlevel", null, () => ClientSettings.MasterSoundLevel, v => ClientSettings.MasterSoundLevel = v, Level()),
@@ -631,6 +635,16 @@ internal sealed class UixSettingsPages
     private UixSettingPage Interface()
     {
         GuiCompositeSettings.getLanguages(out string[] codes, out string[] names);
+        // Each language's own name in a font that can draw it. Asked for the selected row when the page is built and for the others when the
+        // list is opened (UixSelect), so a language font loads then, once.
+        CairoFont LanguageFace(int index, CairoFont font)
+        {
+            if (index < 0 || index >= codes.Length || UixRuntime.Current?.Theme.Typography is not { } typography)
+            {
+                return font;
+            }
+            return UixFonts.WithFamily(font, typography, ThemeHost.FontForText(capi.Logger, codes[index], names[index], typography));
+        }
         int guiMax = ScreenManager.Platform.ScreenSize.Width > 3000 ? 24 : 16;
         var general = new List<UixSettingRow>
         {
@@ -643,7 +657,7 @@ internal sealed class UixSettingsPages
                     {
                         OnLanguageChanged(codes[v]);
                     }
-                }, restart: true),
+                }, restart: true, optionFont: LanguageFace),
         };
         if (window.StartupLanguage != "en")
         {
@@ -719,7 +733,7 @@ internal sealed class UixSettingsPages
         }
         IReadOnlyList<UixThemePreset> presets = UixThemePresets.All;
         int? pending = null;
-        string? help = Help("betteruix:setting-hover-theme");
+        string? help = OwnHelp("setting-hover-theme");
         var value = new UixSettingValue<int>(
             () => pending ?? Math.Max(0, UixThemePresets.IndexOf(menu ? MainMenu.MainMenuUi.Preset?.Id : ThemeHost.Current?.Preset.Id)),
             v =>
@@ -758,17 +772,21 @@ internal sealed class UixSettingsPages
             Help = help,
             Description = UixSettingsText.ShortDescription(help),
             Keywords = new[] { ThemeId, "theme", "preset", "betteruix" }.Concat(UixThemePresets.Ids).ToArray(),
-            Options = UixThemePresets.Labels,
+            Options = presets.Select(PresetLabel).ToArray(),
             Int = value,
         };
     }
+
+    /// <summary>A theme preset's shown name: the default one is translated, the others are proper names.</summary>
+    internal static string PresetLabel(UixThemePreset preset)
+        => preset.Id == UixThemePresets.DefaultId ? L("setting-theme-default", preset.Label) : preset.Label;
 
     /// <summary>
     /// The UI font weight (Alegreya Sans Thin .. Black) and italic rows under the Theme row: saved to betteruix-vanilla.json
     /// (<see cref="VanillaUiConfig.SaveFontChoice"/>) and applied live on the next tick, in game and on the main menu alike
     /// (<see cref="UiFontLive.Apply"/>: the theme host's theme and the font plan, then every BetterUIX view and vanilla composer that baked
-    /// text redraws, this window included through its theme check). Disabled, with a note, while vanilla's own font is kept (a CJK / Thai /
-    /// Arabic language), the theme's font is not Alegreya Sans, or the font patch could not be installed.
+    /// text redraws, this window included through its theme check). Disabled, with a note, while another font replaces the theme's (a CJK /
+    /// Thai / Arabic language or a font the player set, <see cref="ThemeHost.FontPlan"/>), the theme's font is not Alegreya Sans, or the font patch could not be installed.
     /// </summary>
     private IEnumerable<UixSettingRow> FontRows()
     {
@@ -778,14 +796,14 @@ internal sealed class UixSettingsPages
         {
             yield break;
         }
-        // Reading the theme computes the host's font state (KeepsVanillaFont, FontWeightApplies).
+        // Reading the theme computes the host's font state (FontPlan, FontWeightApplies).
         _ = host?.Theme;
-        bool keepsVanilla = host?.KeepsVanillaFont
+        bool otherFont = host?.FontPlan.ReplacesThemeFont
             ?? UixUiFontWeights.KeepsVanillaFont(Lang.CurrentLocale, UixGuiStyleWriter.VanillaStandardFontName ?? GuiStyle.StandardFontName,
                 ClientSettings.DefaultFontName);
-        bool patchMissing = !keepsVanilla && host is { FontPatchUnavailable: true };
-        bool otherFamily = !keepsVanilla && !patchMissing && host is { FontWeightApplies: false };
-        bool enabled = !keepsVanilla && !otherFamily;
+        bool patchMissing = !otherFont && host is { FontPatchUnavailable: true };
+        bool otherFamily = !otherFont && !patchMissing && host is { FontWeightApplies: false };
+        bool enabled = !otherFont && !otherFamily;
         IReadOnlyList<UixUiFontWeight> weights = UixUiFontWeights.All;
         int? pendingWeight = null;
         bool? pendingItalic = null;
@@ -814,8 +832,8 @@ internal sealed class UixSettingsPages
         }
 
         // Each option is a fixed preview of its own cut, upright, whatever the chosen weight and italic toggle (PreviewFaceOf, exempt from
-        // the remap through FontWeightPatch.MarkFixed). Only while the picker is enabled: vanilla's fonts (CJK / Thai / Arabic) or another
-        // theme family keep the list's font. A family Cairo does not resolve keeps it too (checked once per family per page build, at
+        // the remap through FontWeightPatch.MarkFixed). Only while the picker is enabled: a language's or the player's font or another
+        // theme family keeps the list's font. A family Cairo does not resolve keeps it too (checked once per family per page build, at
         // compose on the main thread).
         var resolvedFamilies = new Dictionary<string, bool>(StringComparer.Ordinal);
         CairoFont OptionFace(int index, CairoFont font)
@@ -846,7 +864,7 @@ internal sealed class UixSettingsPages
                 .WithSlant(Cairo.FontSlant.Normal));
         }
 
-        string? weightHelp = Help("betteruix:setting-hover-fontweight");
+        string? weightHelp = OwnHelp("setting-hover-fontweight");
         yield return new UixSettingRow
         {
             Id = FontWeightId,
@@ -870,7 +888,7 @@ internal sealed class UixSettingsPages
                     Apply(weights[v], pendingItalic ?? CurrentItalic());
                 }),
         };
-        string? italicHelp = Help("betteruix:setting-hover-fontitalic");
+        string? italicHelp = OwnHelp("setting-hover-fontitalic");
         yield return new UixSettingRow
         {
             Id = FontItalicId,
@@ -892,10 +910,15 @@ internal sealed class UixSettingsPages
                     Apply(pendingWeight is { } w ? weights[w] : CurrentWeight(), on);
                 }),
         };
-        if (keepsVanilla)
+        if (host?.FontPlan.Source == UixLanguageFontSource.Player)
+        {
+            yield return Note("betteruixFontNote", L("setting-note-fontweight-custom",
+                "The game's settings name a font of your own, so BetterUIX keeps it and the font weight cannot be changed."));
+        }
+        else if (otherFont)
         {
             yield return Note("betteruixFontNote", L("setting-note-fontweight-language",
-                "Your language uses the game's own font, so BetterUIX keeps it and the font weight cannot be changed."));
+                "Your language uses its own font, which has no other weights to choose from, so the font weight cannot be changed."));
         }
         else if (otherFamily)
         {

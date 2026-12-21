@@ -60,7 +60,8 @@ internal static class LoginScreenBuilder
         UixFontWeight heading = theme.Typography.HeadingWeight;
         float titleHeight = (float)UixLabel.Measure(title, UixTextSize.Lg, heading, inner, theme).Height;
         float labelHeight = (float)UixLabel.LineHeight(UixTextSize.Base, null, theme);
-        UixLoginScreenRects r = UixLoginScreenLayout.Login(totp, titleHeight, labelHeight, MainMenuLeftPatch.ButtonHeight, cardWidth);
+        UixLoginScreenRects r = UixLoginScreenLayout.Login(totp, titleHeight, labelHeight, MainMenuLeftPatch.ButtonHeight, cardWidth,
+            MainMenuOrnateButton.RequiredWidth(Lang.Get("Forgot Password?")), MainMenuOrnateButton.RequiredWidth(Lang.Get("Quit")));
 
         // Left of the background's tree, a little below the window's vertical centre (under the image's title band); placed again on
         // every bounds recalculation (resize, GUI scale), see LoginCardBounds.
@@ -117,12 +118,12 @@ internal static class LoginScreenBuilder
         float cardWidth = UixModalLayout.Width(UixLoginScreenLayout.CardWidth, WindowWidth(manager));
         float inner = Math.Max(0f, cardWidth - 2f * UixLoginScreenLayout.Padding);
         string title = Lang.Get("Download in progress");
-        string cancelText = Lang.Get("Cancel");
+        string cancelText = Lang.Get("general-cancel");
         UixFontWeight heading = theme.Typography.HeadingWeight;
         UixUpdateScreenRects r = UixLoginScreenLayout.Update((float)UixLabel.Measure(title, UixTextSize.Lg, heading, inner, theme).Height,
             MainMenuLeftPatch.ButtonHeight, cardWidth);
 
-        // Vanilla's literal (not a lang key) for the first status line, kept as is.
+        // The first status line: a literal in vanilla, translated here.
         CairoFont statusFont = MainMenuUi.Font(theme.Typography.Sizes.Get(UixTextSize.Base), theme.Typography.BodyWeight,
             UixFormStyles.MutedTextColor(theme));
         ElementBounds card = ElementBounds.Fixed(EnumDialogArea.CenterMiddle, 0, 0, r.Width, r.Height);
@@ -132,7 +133,7 @@ internal static class LoginScreenBuilder
         composer.AddInteractiveElement(watcher, KeyPrefix + "watcher");
         composer.AddInteractiveElement(new MenuCardBackdrop(api, ElementBounds.Fixed(0, 0, r.Width, r.Height)), KeyPrefix + "card");
         composer.AddInteractiveElement(new UixLabel(api, title, Fixed(r.Title), UixTextSize.Lg, heading), KeyPrefix + "title");
-        composer.AddDynamicText("Downloading releases meta information...", statusFont, Fixed(r.Status), StatusKey);
+        composer.AddDynamicText(MainMenuUi.Text("betteruix:mainmenu-update-status", "Downloading releases meta information..."), statusFont, Fixed(r.Status), StatusKey);
         // The home screen's ornate menu button, like the login card's.
         composer.AddInteractiveElement(new MainMenuOrnateButton(api, cancelText, cancel, Fixed(r.Cancel)), KeyPrefix + "cancel");
         composer.EndChildElements();

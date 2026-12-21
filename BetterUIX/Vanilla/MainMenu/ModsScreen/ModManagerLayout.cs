@@ -212,7 +212,8 @@ internal static class ModManagerLayout
         string viewedName = viewed >= 0 ? profiles[viewed].Name : "";
         string hint = viewed >= 0 && viewed == active
             ? T("modsscreen-viewing-applied", UixModManagerText.ViewingApplied)
-            : string.Format(T("modsscreen-viewing-other", UixModManagerText.ViewingOther), viewedName.Length > 0 ? viewedName : "this profile");
+            : viewedName.Length > 0 ? string.Format(T("modsscreen-viewing-other", UixModManagerText.ViewingOther), viewedName)
+            : T("modsscreen-viewing-unnamed", UixModManagerText.ViewingUnnamed);
         double hintH = ModsLayoutChrome.HintHeight(hint, UixModManagerLayout.SidebarWidth);
         UixModSidebarLayout side = UixModManagerLayout.Sidebar(frame.Sidebar, profiles.Count, hintH);
 
@@ -517,8 +518,7 @@ internal static class ModManagerLayout
     {
         if (titleBar is { } bar)
         {
-            string title = MainMenuUi.Text("betteruix:mainmenu-mods", UixModManagerText.Title);
-            composer.AddUixTitleBar(B(bar), null, title, divider: true, key: TitleKey);
+            composer.AddUixTitleBar(B(bar), null, MainMenuHost.ModsTitle, divider: true, key: TitleKey);
             ReParentLast(composer, parent, TitleKey);
             if (composer.GetElement(TitleKey) is UixTitleBar titleElement)
             {
@@ -778,7 +778,14 @@ internal static class ModManagerLayout
         int updatesCount = facts.Count(f => f.HasUpdate);
         string? activeId = bridge.ActiveProfileId();
         string? applied = bridge.ProfileList().FirstOrDefault(p => p.Id == activeId).Name;
-        return (UixModManagerText.Status(enabled, facts.Count, updatesCount, applied), UixModListFilter.Counts(facts));
+        return (UixModManagerText.Status(enabled, facts.Count, updatesCount, applied, StatusTexts()), UixModListFilter.Counts(facts));
+    }
+
+    private static UixModStatusTexts StatusTexts()
+    {
+        UixModStatusTexts english = UixModStatusTexts.English;
+        return new UixModStatusTexts(T("modsscreen-status-enabled", english.Enabled), T("modsscreen-status-update", english.Update),
+            T("modsscreen-status-updates", english.Updates), T("modsscreen-status-applied", english.Applied));
     }
 
     private static void ApplyCounts(int[] counts)

@@ -99,7 +99,7 @@ internal static partial class ModsCardPatch
         parts = UixModRowLayout.WithIconButtons(parts, icons.Count);
         IReadOnlyList<int> menu = UixModCardActions.MenuEntries(buttons.Select(x => x.Label).ToList(), buttons.Select(x => x.IsFramed).ToList());
         string? update = buttons.Select(x => UixModCardActions.UpdateVersion(x.Label)).FirstOrDefault(v => v is not null);
-        bool updating = buttons.Any(x => x.Label == "Updating...");
+        bool updating = buttons.Any(x => x.Label == UixModCardActions.UpdatingLabel);
 
         using var surface = new ImageSurface(Format.Argb32, w, h);
         using var ctx = new Context(surface);
@@ -113,19 +113,19 @@ internal static partial class ModsCardPatch
         var badges = new List<(string Text, UixBadgeVariant Variant)>();
         if (info is not null)
         {
-            badges.Add((info.Type.ToString(), UixBadgeVariant.Secondary));
+            badges.Add((TypeLabel(info.Type), UixBadgeVariant.Secondary));
             if (info.CoreMod)
             {
-                badges.Add(("Core", UixBadgeVariant.Info));
+                badges.Add((MainMenuUi.Text("betteruix:modsscreen-badge-core", UixModManagerText.CoreBadge), UixBadgeVariant.Info));
             }
         }
         if (update is not null)
         {
-            badges.Add(("Update " + update, UixBadgeVariant.Success));
+            badges.Add((string.Format(MainMenuUi.Text("betteruix:modsscreen-badge-update", UixModManagerText.UpdateBadge), update), UixBadgeVariant.Success));
         }
         else if (updating)
         {
-            badges.Add(("Updating...", UixBadgeVariant.Info));
+            badges.Add((MainMenuUi.Text("betteruix:modsscreen-badge-updating", UixModManagerText.UpdatingBadge), UixBadgeVariant.Info));
         }
         CairoFont badgeFont = ModsPaint.Font(theme, theme.Typography.Sizes.Xs, theme.Typography.ButtonWeight, UixColor.White);
         double gap = UixModRowLayout.BadgeGap * s;
@@ -250,6 +250,15 @@ internal static partial class ModsCardPatch
         paint.Runtime = true;
         paint.Version = MainMenuUi.Version;
     }
+
+    /// <summary>The mod type badge, in the words of the type chips and of the Theme setting.</summary>
+    private static string TypeLabel(EnumModType type) => type switch
+    {
+        EnumModType.Code => MainMenuUi.Text("betteruix:modsscreen-chip-code", "Code"),
+        EnumModType.Content => MainMenuUi.Text("betteruix:modsscreen-chip-content", "Content"),
+        EnumModType.Theme => MainMenuUi.Text("betteruix:setting-name-theme", "Theme"),
+        _ => type.ToString(),
+    };
 
     /// <summary>
     /// Per frame, under the row texture: the icon well and the "more" button's frame (<c>mods.cardbutton.icon</c>, like the icon buttons

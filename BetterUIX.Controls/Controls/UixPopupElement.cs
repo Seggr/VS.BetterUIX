@@ -43,6 +43,9 @@ public abstract class UixPopupElement : UixElement, IUixPopupLayerHost
     private int lastMouseX = int.MinValue;
     private int lastMouseY = int.MinValue;
 
+    /// <summary>The tooltip of cut row labels, made with the first one hovered.</summary>
+    private UixTextTips? rowTips;
+
     protected UixPopupElement(ICoreClientAPI capi, ElementBounds bounds, string styleClass, bool listbox)
         : base(capi, bounds, styleClass)
     {
@@ -92,10 +95,22 @@ public abstract class UixPopupElement : UixElement, IUixPopupLayerHost
         }
     }
 
+    /// <summary>Bakes the list with labels cut at the width the popup can have (<see cref="PopupMinWidth"/> wins over the max width).</summary>
+    protected void ComposePanel(UixTheme theme)
+    {
+        Panel.MaxWidth = Math.Max(PopupMinWidth, UixMenuMetrics.MaxWidth);
+        Panel.Compose(theme);
+    }
+
     /// <summary>Opens the popup with <paramref name="activeRow"/> highlighted (-1 for none).</summary>
     public void OpenPopup(int activeRow)
     {
-        if (open || !Enabled || !Visible || !Panel.IsComposed)
+        if (open || !Enabled || !Visible)
+        {
+            return;
+        }
+        OnPopupOpening();
+        if (!Panel.IsComposed)
         {
             return;
         }
@@ -158,6 +173,11 @@ public abstract class UixPopupElement : UixElement, IUixPopupLayerHost
         {
             OpenPopup(activeRow);
         }
+    }
+
+    /// <summary>Just before the list is measured and shown: the last chance to compose <see cref="Panel"/>.</summary>
+    protected virtual void OnPopupOpening()
+    {
     }
 
     protected virtual void OnPopupOpened()
@@ -384,6 +404,27 @@ public abstract class UixPopupElement : UixElement, IUixPopupLayerHost
         (float ox, float oy) = UixPopupLayout.Origin(popupRect, openedPlacement, openedAbove);
         UixRect rect = UixPopupLayout.ScaleAbout(popupRect, ox, oy, animScale);
         Panel.Render(runtime, rect, animScale, UixSelectionStyles.ResolvedPopover(runtime.Theme), p * UixOverlays.RenderOpacity, UixZ.Popup(ZDepth), deltaTime);
+        RenderRowTip(runtime, deltaTime);
+    }
+
+    /// <summary>TY-06: a cut row label shows its full text (in the row's face) while the row is hovered.</summary>
+    private void RenderRowTip(UixRuntime runtime, float deltaTime)
+    {
+        int mx = api.Input.MouseX;
+        int my = api.Input.MouseY;
+        int row = open ? Panel.IndexAt(popupRect, mx, my) : -1;
+        string? full = Panel.CutLabel(row);
+        if (full is null && rowTips is null)
+        {
+            return;
+        }
+        rowTips ??= new UixTextTips(api);
+        rowTips.Clear();
+        if (full is not null)
+        {
+            rowTips.Add(Panel.RowRect(popupRect, row, runtime.Theme, GuiScale), full, Panel.LabelFontOf(row));
+        }
+        rowTips.Render(runtime, mx, my, open, UixSafeApi.IsLeftMouseDown(api), deltaTime);
     }
 
     /// <summary>Pointer movement over the list moves the highlight (shared with the keyboard, like the playground).</summary>
@@ -409,5 +450,6 @@ public abstract class UixPopupElement : UixElement, IUixPopupLayerHost
         UixPopups.Closed(this);
         base.Dispose();
         Panel.Dispose();
+        rowTips?.Dispose();
     }
 }

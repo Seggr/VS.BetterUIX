@@ -25,9 +25,10 @@ internal sealed class UixSettingsPanelState
     public bool ShowAdvanced { get; init; }
 
     /// <summary>Restart banner (null = none).</summary>
-    public string? BannerTitle { get; init; }
+    public UixTextBlock? BannerTitle { get; init; }
 
-    public string? BannerBody { get; init; }
+    /// <summary>The banner's paragraphs, each in its own font (they can be in different languages).</summary>
+    public IReadOnlyList<UixTextBlock> BannerBody { get; init; } = Array.Empty<UixTextBlock>();
 
     public string SearchPlaceholder { get; init; } = "Search...";
 
@@ -114,10 +115,10 @@ internal static class UixSettingsPanel
         }, Bounds(g.Back, originX, originY), UixButtonVariant.Outline, key: BackKey + keySuffix);
 
         float bannerHeight = 0f;
-        if (state.BannerTitle is not null)
+        if (state.BannerTitle is { } bannerTitle)
         {
-            bannerHeight = (float)Math.Ceiling(UixAlert.MeasureHeight(g.Content.Width, state.BannerTitle, state.BannerBody, false, 0f, theme));
-            composer.AddUixAlert(Bounds(g.Content with { Height = bannerHeight }, originX, originY), UixFeedbackTone.Warning, state.BannerTitle,
+            bannerHeight = (float)Math.Ceiling(UixAlert.MeasureHeight(g.Content.Width, bannerTitle, state.BannerBody, false, 0f, theme));
+            composer.AddUixAlert(Bounds(g.Content with { Height = bannerHeight }, originX, originY), UixFeedbackTone.Warning, bannerTitle,
                 state.BannerBody, key: BannerKey + keySuffix);
         }
         // A page with pending edits (mod pages) gets its Save / Revert bar pinned under the rows; never while searching.
@@ -372,6 +373,14 @@ internal static class UixSettingsPanel
         };
     }
 
+    /// <summary>A slider's value column: wide enough for the texts of both ends in the drawn font (<see cref="UixSettingsWindowLayout.ValueColumn"/>).</summary>
+    private static float ValueColumn(UixTheme theme, string min, string max)
+    {
+        CairoFont font = UixFonts.Create(theme.Typography, theme.Typography.Sizes.Sm, theme.Typography.BodyWeight);
+        return UixSettingsWindowLayout.ValueColumn(Math.Max(UixTextTexture.Measure(min, font).Width, UixTextTexture.Measure(max, font).Width)
+            / UixPixel.SafeScale(RuntimeEnv.GUIScale));
+    }
+
     /// <summary>
     /// A multi-line field's height for a field <paramref name="width"/> wide: the row's fixed height, else the text's lines as the field
     /// wraps them (measured with the editor's font at the editor's width; at least its line breaks), through
@@ -483,7 +492,7 @@ internal static class UixSettingsPanel
                 break;
             case UixSettingKind.Slider when row.Int is { } value && row.Slider is { } spec:
                 var slider = new UixSlider(composer.Api, bounds, spec.Min, spec.Max, value.Get(), spec.Step, null, null, UixSliderTooltip.Auto,
-                    UixSettingsWindowLayout.ValueLabelWidth, enabled)
+                    ValueColumn(theme, spec.Format(spec.Min), spec.Format(spec.Max)), enabled)
                 {
                     ValueFormatter = v => spec.Format((int)Math.Round(v)),
                     AlarmValue = spec.AlarmValue,
@@ -500,7 +509,8 @@ internal static class UixSettingsPanel
                 break;
             case UixSettingKind.Slider when row.Number is { } number && row.NumberSpec is { IsBounded: true } numberSpec:
                 var fraction = new UixSlider(composer.Api, bounds, (float)numberSpec.Min, (float)numberSpec.Max, (float)numberSpec.Normalize(number.Get()),
-                    (float)numberSpec.Step, null, null, UixSliderTooltip.Auto, UixSettingsWindowLayout.ValueLabelWidth, enabled)
+                    (float)numberSpec.Step, null, null, UixSliderTooltip.Auto,
+                    ValueColumn(theme, numberSpec.Text(numberSpec.Min), numberSpec.Text(numberSpec.Max)), enabled)
                 {
                     ValueFormatter = v => numberSpec.Text(v),
                 };

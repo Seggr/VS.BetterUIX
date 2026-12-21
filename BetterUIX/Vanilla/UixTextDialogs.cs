@@ -302,7 +302,7 @@ internal static class UixTextDialogs
         float inkLine = ink is null ? 0f : (float)UixLabel.LineHeight(UixTextSize.Sm, null, theme);
         // The button design widths are minimums: grown to the labels measured at the drawn font (UI font weight included, UixRowFit).
         UixTextInputDialogGeometry g = UixTextDialogLayout.TextInput(config.MaxWidth, config.MaxHeight, UixTextArea.EditorInsets(theme), control, inkLine,
-            MeasureButton(Lang.Get("Cancel"), theme), MeasureButton(Lang.Get("Save"), theme));
+            MeasureButton(Lang.Get("general-cancel"), theme), MeasureButton(Lang.Get("general-save"), theme));
 
         IReadOnlyList<string> sizes = UixTextDialogLayout.FontSizes(config.FontSize.ToString());
         int sizeIndex = IndexOf(sizes, dialog.FontSize.ToString());
@@ -375,7 +375,7 @@ internal static class UixTextDialogs
     {
         float labelWidth = (float)Math.Ceiling(labels.Max(l => UixLabel.Measure(l, UixTextSize.Sm, null, 0, theme).Width));
         return UixTextDialogLayout.SignPost(labelWidth, UixFormMetrics.Input(UixInputSize.Md, theme).Height,
-            UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height, MeasureButton(Lang.Get("Cancel"), theme), MeasureButton(Lang.Get("Save"), theme));
+            UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height, MeasureButton(Lang.Get("general-cancel"), theme), MeasureButton(Lang.Get("general-save"), theme));
     }
 
     /// <summary>
@@ -393,7 +393,7 @@ internal static class UixTextDialogs
         bool paged = dialog.Pages.Count > 1;
         bool transcribe = BookTranscribeField!.GetValue(dialog) is not null;
         UixBookDialogGeometry g = UixTextDialogLayout.ReadonlyBook(BookLineHeight(font), maxLines, paged, transcribe,
-            UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height, MeasureButton(Lang.Get("Close"), theme),
+            UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height, MeasureButton(Lang.Get("general-close"), theme),
             transcribe ? MeasureButton(Lang.Get("Transcribe"), theme) : 0f);
         GuiComposer composer = UixMachineDialogs.BeginShell(capi, current.DialogName, placement, g.Width, g.Height, dialog.Title ?? "",
             () => dialog.TryClose(), log);
@@ -412,7 +412,7 @@ internal static class UixTextDialogs
         string title = (current.GetElement(TitleKey) as GuiElementEditableTextBase)?.GetText() ?? dialog.Title ?? "";
         UixBookDialogGeometry g = UixTextDialogLayout.EditableBook(BookLineHeight(font), maxLines, UixTextArea.EditorInsets(theme),
             UixFormMetrics.Input(UixInputSize.Md, theme).Height, UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height,
-            MeasureButton(Lang.Get("Cancel"), theme), MeasureButton(Lang.Get("editablebook-sign"), theme),
+            MeasureButton(Lang.Get("general-cancel"), theme), MeasureButton(Lang.Get("editablebook-sign"), theme),
             MeasureButton(Lang.Get("editablebook-save"), theme));
         GuiComposer composer = UixMachineDialogs.BeginShell(capi, current.DialogName, placement, g.Width, g.Height, Lang.Get("Edit book"),
             Bind<Action>(dialog, EditCloseMethod!), log);
@@ -511,7 +511,7 @@ internal static class UixTextDialogs
     /// <summary>The confirm geometry for the theme (text measured at the vanilla 500 width, the buttons at their labels).</summary>
     public static UixConfirmDialogGeometry ConfirmGeometry(UixTheme theme, string text)
         => UixTextDialogLayout.Confirm((float)Math.Ceiling(UixLabel.Measure(text, UixTextSize.Base, null, UixTextDialogLayout.ConfirmTextWidth, theme).Height),
-            UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height, MeasureButton(Lang.Get("Cancel"), theme), MeasureButton(Lang.Get("Confirm"), theme));
+            UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height, MeasureButton(Lang.Get("general-cancel"), theme), MeasureButton(Lang.Get("Confirm"), theme));
 
     // ---------- shared content (dialogs and showcase) ----------
 
@@ -532,7 +532,7 @@ internal static class UixTextDialogs
                 key: o.Key(InkSwatchKey));
             composer.AddUixLabel(i.Text, o.Bounds(g.InkText), UixTextSize.Sm, tone: UixLabelTone.Muted, key: o.Key(InkTextKey));
         }
-        composer.AddUixButton(Lang.Get("Cancel"), onCancel, o.Bounds(g.Cancel), UixButtonVariant.Outline, key: o.Key(CancelKey));
+        composer.AddUixButton(Lang.Get("general-cancel"), onCancel, o.Bounds(g.Cancel), UixButtonVariant.Outline, key: o.Key(CancelKey));
         composer.AddUixSelect(o.Bounds(g.FontSize), sizes.Select(s => new UixSelectOption(s)).ToArray(), sizeIndex,
             index =>
             {
@@ -541,7 +541,7 @@ internal static class UixTextDialogs
                     onFontSize?.Invoke(sizes[index], true);
                 }
             }, key: o.Key(FontSizeKey));
-        composer.AddUixButton(Lang.Get("Save"), onSave, o.Bounds(g.Save), UixButtonVariant.Primary, key: o.Key(SaveKey));
+        composer.AddUixButton(Lang.Get("general-save"), onSave, o.Bounds(g.Save), UixButtonVariant.Primary, key: o.Key(SaveKey));
         return area;
     }
 
@@ -560,8 +560,8 @@ internal static class UixTextDialogs
             composer.AddInteractiveElement(input.Editor, o.Key(SignPostInputKeyPrefix + i));
             composer.AddInteractiveElement(input, o.Key(SignPostChromeKeyPrefix + i));
         }
-        composer.AddUixButton(Lang.Get("Cancel"), onCancel, o.Bounds(g.Cancel), UixButtonVariant.Outline, key: o.Key(CancelKey));
-        composer.AddUixButton(Lang.Get("Save"), onSave, o.Bounds(g.Save), UixButtonVariant.Primary, key: o.Key(SaveKey));
+        composer.AddUixButton(Lang.Get("general-cancel"), onCancel, o.Bounds(g.Cancel), UixButtonVariant.Outline, key: o.Key(CancelKey));
+        composer.AddUixButton(Lang.Get("general-save"), onSave, o.Bounds(g.Save), UixButtonVariant.Primary, key: o.Key(SaveKey));
     }
 
     /// <summary>
@@ -575,7 +575,7 @@ internal static class UixTextDialogs
         composer.AddUixPanel(o.Bounds(g.Page), key: o.Key(PageWellKey));
         composer.AddRichtext(text, font, o.Bounds(g.Text), o.Key(TextKey));
         AddPageRow(composer, g, o, pageNumber, paged ? onPrevious : null, paged ? onNext : null, paged, theme);
-        composer.AddUixButton(Lang.Get("Close"), onClose, o.Bounds(g.Close), UixButtonVariant.Outline, key: o.Key(CloseKey));
+        composer.AddUixButton(Lang.Get("general-close"), onClose, o.Bounds(g.Close), UixButtonVariant.Outline, key: o.Key(CloseKey));
         if (onTranscribe is not null && g.Action.Width > 0)
         {
             composer.AddUixButton(Lang.Get("Transcribe"), onTranscribe, o.Bounds(g.Action), UixButtonVariant.Secondary, key: o.Key(TranscribeKey));
@@ -613,7 +613,7 @@ internal static class UixTextDialogs
         composer.AddInteractiveElement(area, o.Key(FieldChromeKey));
 
         AddPageRow(composer, g, o, pageNumber, onPrevious, onNext, true, theme);
-        composer.AddUixButton(Lang.Get("Cancel"), onCancel, o.Bounds(g.Close), UixButtonVariant.Outline, key: o.Key(CancelKey));
+        composer.AddUixButton(Lang.Get("general-cancel"), onCancel, o.Bounds(g.Close), UixButtonVariant.Outline, key: o.Key(CancelKey));
         composer.AddUixButton(Lang.Get("editablebook-sign"), onSign, o.Bounds(g.Sign), UixButtonVariant.Secondary, key: o.Key(SignKey));
         composer.AddUixButton(Lang.Get("editablebook-save"), onSave, o.Bounds(g.Action), UixButtonVariant.Primary, key: o.Key(SaveKey));
         return (titleInput, area);
@@ -686,7 +686,7 @@ internal static class UixTextDialogs
         ActionConsumable? onConfirm)
     {
         composer.AddUixLabel(text, o.Bounds(g.Text), UixTextSize.Base, key: o.Key(ConfirmTextKey));
-        composer.AddUixButton(Lang.Get("Cancel"), onCancel, o.Bounds(g.Cancel), UixButtonVariant.Outline, key: o.Key(CancelKey));
+        composer.AddUixButton(Lang.Get("general-cancel"), onCancel, o.Bounds(g.Cancel), UixButtonVariant.Outline, key: o.Key(CancelKey));
         composer.AddUixButton(Lang.Get("Confirm"), onConfirm, o.Bounds(g.Confirm), UixButtonVariant.Primary, key: o.Key(ConfirmKey));
     }
 

@@ -770,6 +770,9 @@ public static class UixSettingsWindowLayout
     /// <summary>Slider value label column inside the control column.</summary>
     public const float ValueLabelWidth = 92f;
 
+    /// <summary>The widest a slider's value column grows to for a long unit text (<see cref="ValueColumn"/>); the track keeps the rest.</summary>
+    public const float ValueLabelMaxWidth = 170f;
+
     /// <summary>Select / hotkey field width (right-aligned in the control column).</summary>
     public const float FieldWidth = 220f;
 
@@ -964,6 +967,13 @@ public static class UixSettingsWindowLayout
         float h = MathF.Ceiling(Math.Max(0, lines) * lh + ins);
         return h % 2f == 0f ? h : h + 1f;
     }
+
+    /// <summary>
+    /// The value column of a slider row: <see cref="ValueLabelWidth"/>, widened to its widest text (unscaled) so the text never runs over the
+    /// track, up to <see cref="ValueLabelMaxWidth"/>.
+    /// </summary>
+    public static float ValueColumn(float widestText)
+        => float.IsFinite(widestText) ? Math.Clamp(MathF.Ceiling(widestText), ValueLabelWidth, ValueLabelMaxWidth) : ValueLabelWidth;
 
     /// <summary>Width left for a row's label and description in rows <paramref name="rowWidth"/> wide.</summary>
     public static float TextWidth(float rowWidth) => Math.Max(0f, rowWidth - ControlWidth - LabelGap);

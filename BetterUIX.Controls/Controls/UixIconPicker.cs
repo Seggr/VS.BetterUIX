@@ -160,7 +160,7 @@ public class UixIconPicker : UixElement
     private void GenerateEmpty()
     {
         string q = filter.Trim();
-        emptyText.Generate(visible.Count == 0 ? $"No icons match “{q}”." : "", TextFont(CurrentTheme));
+        emptyText.Generate(visible.Count == 0 ? UixStrings.Text(UixStrings.IconNoMatchKey, UixStrings.IconNoMatchDefault).Replace("{0}", q) : "", TextFont(CurrentTheme));
     }
 
     private void GenerateSelected()

@@ -139,15 +139,17 @@ public static class UixThemePresets
 
     /// <summary>
     /// One line per preset for the <c>.uixtheme</c> command's list: <c>"ash-blood - Ash &amp; Blood"</c>, with
-    /// <c>" (active)"</c> appended to the preset whose id is <paramref name="activeId"/>.
+    /// <c>" (active)"</c> appended to the preset whose id is <paramref name="activeId"/>. <paramref name="label"/> gives the shown name
+    /// (null: <see cref="UixThemePreset.Label"/>), <paramref name="active"/> the template of the active line (<c>{0}</c> = the line).
     /// </summary>
-    public static IReadOnlyList<string> ListLines(string? activeId)
+    public static IReadOnlyList<string> ListLines(string? activeId, Func<UixThemePreset, string>? label = null, string active = "{0} (active)")
     {
-        int active = IndexOf(activeId);
+        int current = IndexOf(activeId);
         var lines = new string[All.Count];
         for (int i = 0; i < All.Count; i++)
         {
-            lines[i] = $"{All[i].Id} - {All[i].Label}" + (i == active ? " (active)" : "");
+            string line = $"{All[i].Id} - {label?.Invoke(All[i]) ?? All[i].Label}";
+            lines[i] = i == current ? active.Replace("{0}", line) : line;
         }
         return lines;
     }

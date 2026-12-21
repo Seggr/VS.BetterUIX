@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using BetterUIX.Controls.Core;
@@ -204,10 +205,53 @@ internal static class MainMenuHost
     }
 
     /// <summary>
-    /// English fallback for a BetterUIX lang key: mod translations load with the first world, the menu can come before it. Unformatted
-    /// (<see cref="UixLang"/>): a template keeps its placeholders for the caller's <c>string.Format</c>.
+    /// A BetterUIX lang key: the game's translation, else our own lang file's (mod translations load with the first world, the menu can come
+    /// before it; <see cref="UseOwnLangFiles"/>), else English. Unformatted (<see cref="UixLang"/>): a template keeps its placeholders for the
+    /// caller's <c>string.Format</c>.
     /// </summary>
     public static string Text(string key, string fallback) => UixLang.Template(key, fallback);
+
+    /// <summary>
+    /// Gives <see cref="UixLang"/> the lang files next to BetterUIX.dll (the game loads a zipped mod's dll from its unpack folder, assets
+    /// included). Read later, one language at a time; kept for the process.
+    /// </summary>
+    private static void UseOwnLangFiles()
+    {
+        if (UixLang.Files is not null)
+        {
+            return;
+        }
+        string? folder = null;
+        try
+        {
+            string location = typeof(MainMenuHost).Assembly.Location;
+            string? dir = string.IsNullOrEmpty(location) ? null : Path.GetDirectoryName(location);
+            folder = dir is null ? null : Path.Combine(dir, "assets", BetterUixModSystem.AssetDomain, "lang");
+        }
+        catch (Exception)
+        {
+            // UixLangFiles reports the missing folder.
+        }
+        UixLang.Files = new UixLangFiles(BetterUixModSystem.AssetDomain, folder, message => Logger.Warning("[BetterUIX] {0}", message));
+    }
+
+    /// <summary><see cref="Text"/> for a label the game translates too: a language without our text uses the game's (<see cref="UixLang.OwnOrGame(string, string, string)"/>).</summary>
+    public static string TextOrGame(string key, string gameKey, string fallback) => UixLang.OwnOrGame(key, gameKey, fallback);
+
+    /// <summary>"Worlds": the sidebar button.</summary>
+    public static string WorldsButton => TextOrGame("betteruix:mainmenu-worlds", "singleplayer-worlds", "Worlds");
+
+    /// <summary>"Worlds": the window title and the way back to it.</summary>
+    public static string WorldsTitle => TextOrGame("betteruix:worlds-title", "singleplayer-worlds", "Worlds");
+
+    /// <summary>"Mods": the sidebar button and the window title.</summary>
+    public static string ModsTitle => TextOrGame("betteruix:mainmenu-mods", "mainmenu-mods", UixModManagerText.Title);
+
+    /// <summary>"Singleplayer": the Worlds tab.</summary>
+    public static string SingleplayerTab => TextOrGame("betteruix:mainmenu-tab-singleplayer", "mainmenu-sp", "Singleplayer");
+
+    /// <summary>"Multiplayer": the Worlds tab.</summary>
+    public static string MultiplayerTab => TextOrGame("betteruix:mainmenu-tab-multiplayer", "mainmenu-mp", "Multiplayer");
 
     /// <summary>Remembers the game's screen manager (seen by the patches) so <see cref="Recompose"/> can reach the live menu.</summary>
     public static void Remember(ScreenManager? manager)
@@ -241,6 +285,9 @@ internal static class MainMenuHost
 
             UixVanillaUiConfig config = VanillaUiConfig.Load(Logger);
             Config = config;
+            // Also for the vanilla menu.
+            ArabicTextPatch.Install(Logger, config);
+            UseOwnLangFiles();
             if (!config.ReplaceMainMenu)
             {
                 Logger.Notification("[BetterUIX] Main menu welcome screen is off ({0} is false); keeping the vanilla main menu.",
@@ -251,6 +298,7 @@ internal static class MainMenuHost
             // The theme early (before any menu piece resolves a class): the main menu's ThemeHost unless an in-game one is current. The
             // UI font choice comes from the same file (the settings window keeps it current afterwards).
             ThemeHost.RememberFontChoice(config.UiFontWeight, config.UiFontItalic);
+            ThemeHost.RememberLanguageFonts(config.LanguageFonts);
             menuThemeFailed = false;
             if (ThemeHost.Current is null || ReferenceEquals(ThemeHost.Current, menuThemeHost))
             {
@@ -355,6 +403,7 @@ internal static class MainMenuHost
                 }
             }
             FontWeightPatch.EnsurePatched(Logger);
+            ArabicTextPatch.Sync(Logger);
             ModsScreenPatch.TryEnsureShared();
         }
         catch (Exception ex)

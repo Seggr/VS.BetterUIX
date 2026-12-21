@@ -23,6 +23,16 @@ public class UixSettingsWindowLayoutTests
 
     // ---------- Constants ----------
 
+    /// <summary>A slider's value text ("100 light sources" in another language) widens its column instead of running over the track.</summary>
+    [Theory]
+    [InlineData(0f, 92f)]
+    [InlineData(92f, 92f)]
+    [InlineData(120.4f, 121f)]
+    [InlineData(500f, 170f)]
+    [InlineData(float.NaN, 92f)]
+    public void ValueColumn_GrowsToItsText(float widest, float expected)
+        => Assert.Equal(expected, UixSettingsWindowLayout.ValueColumn(widest));
+
     [Fact]
     public void Constants()
     {

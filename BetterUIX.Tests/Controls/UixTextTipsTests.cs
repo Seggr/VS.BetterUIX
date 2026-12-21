@@ -1,4 +1,5 @@
 using BetterUIX.Controls.Controls;
+using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Rendering;
 using Xunit;
 
@@ -102,5 +103,31 @@ public class UixTextTipsTests
         host.Release(new object());
         host.Reset();
         Assert.False(host.IsShowing);
+    }
+
+    [Fact]
+    public void Add_WithFont_FoundLikeAnyOther()
+    {
+        UixTextTips tips = NewTips();
+        tips.Add(new UixRect(0, 0, 10, 10), "A", font => font);
+        tips.Add(new UixRect(20, 0, 10, 10), "B");
+        tips.Add(new UixRect(0, 0, 10, 10), " ", font => font);
+        tips.Add(new UixRect(0, 0, 0, 10), "Empty", font => font);
+        Assert.Equal(2, tips.Count);
+        Assert.Equal("A", tips.Find(105, 5, out UixRect rect, 100));
+        Assert.Equal(new UixRect(100, 0, 10, 10), rect);
+        Assert.Equal("B", tips.Find(25, 5, out _));
+    }
+
+    /// <summary>Baking a texture needs Cairo, so only one with nothing baked can be tried here.</summary>
+    [Fact]
+    public void AddCut_EmptyTexture_IgnoredWithAndWithoutFont()
+    {
+        UixTextTips tips = NewTips();
+        using var texture = new UixTextTexture(FakeClientApi.Create());
+        tips.AddCut(texture, 0, 0, "Full", font => font);
+        tips.AddCut(texture, 0, 0, "Full");
+        Assert.Equal(0, tips.Count);
+        Assert.Throws<System.ArgumentNullException>(() => tips.AddCut(null!, 0, 0, "Full", font => font));
     }
 }

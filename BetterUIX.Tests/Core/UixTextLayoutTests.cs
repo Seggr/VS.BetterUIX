@@ -191,4 +191,53 @@ public class UixTextLayoutTests
         Assert.True(texWidth > measuredWidth + Eps,
             $"TextureWidth {texWidth} is not strictly greater than the measured width {measuredWidth}");
     }
+
+    // ---- BreakBeforeWideWords (every character is 10 wide) ----
+
+    private static string Break(string text, double maxWidth = 50) => UixTextLayout.BreakBeforeWideWords(text, maxWidth, word => word.Length * 10.0);
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("word")]
+    [InlineData("some more word")]
+    [InlineData("aaaaaaaaaa")] // the only word
+    [InlineData("aaaaaaaaaa bb cc")] // the first word: vanilla cuts it itself
+    [InlineData(" aaaaaaaaaa")] // still the first word
+    [InlineData("aa\naaaaaaaaaa")] // starts a line already
+    [InlineData("aa\n aaaaaaaaaa")]
+    [InlineData("aa\r\n aaaaaaaaaa")]
+    [InlineData("aa ")]
+    public void BreakBeforeWideWords_NothingToDo_SameInstance(string text) => Assert.Same(text, Break(text));
+
+    [Theory]
+    [InlineData("aa bbbbbbbbbb cc", "aa\nbbbbbbbbbb cc")]
+    [InlineData("aa bbbb ccccc", "aa bbbb\nccccc")] // exactly as wide as the box
+    [InlineData("aa bbbbbb cccccc d", "aa\nbbbbbb\ncccccc d")]
+    [InlineData("aaaaaa bbbbbb", "aaaaaa\nbbbbbb")]
+    [InlineData("aa  bbbbbb", "aa \nbbbbbb")] // only the space next to the word
+    [InlineData("aa\nbb cccccc\ndd", "aa\nbb\ncccccc\ndd")]
+    public void BreakBeforeWideWords_OnlyBeforeWordsAsWideAsTheBox(string text, string expected) => Assert.Equal(expected, Break(text));
+
+    [Fact]
+    public void BreakBeforeWideWords_MeasuresSingleWords()
+    {
+        var measured = new List<string>();
+        UixTextLayout.BreakBeforeWideWords("one two\nthree four\r\nfive", 1000, word =>
+        {
+            measured.Add(word);
+            return 1;
+        });
+        Assert.Equal(new[] { "two", "four" }, measured);
+    }
+
+    /// <summary>A single character cannot be cut, whatever its width.</summary>
+    [Fact]
+    public void BreakBeforeWideWords_SingleCharacter_Kept() => Assert.Equal("aa b", Break("aa b", 5));
+
+    [Fact]
+    public void BreakBeforeWideWords_NullArguments_Throw()
+    {
+        Assert.Throws<ArgumentNullException>(() => UixTextLayout.BreakBeforeWideWords(null!, 50, _ => 1));
+        Assert.Throws<ArgumentNullException>(() => UixTextLayout.BreakBeforeWideWords("a", 50, null!));
+    }
 }

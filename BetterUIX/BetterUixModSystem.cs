@@ -26,12 +26,16 @@ public sealed class BetterUixModSystem : ModSystem
     public const string AssetDomain = "betteruix";
     private const string ShowcaseHotkey = "betteruix-showcase";
 
+    /// <summary>How often the session checks whether the loaded language needs another font (ms).</summary>
+    private const int LanguageCheckMs = 1000;
+
     private ICoreClientAPI? capi;
     private FontRegistrar? fonts;
     private UixRuntime? runtime;
     private ThemeHost? themeHost;
     private UixShowcaseDialog? showcase;
     private VanillaUiHost? vanillaUi;
+    private long languageListener;
 
     public override bool ShouldLoad(EnumAppSide forSide) => forSide == EnumAppSide.Client;
 
@@ -79,6 +83,11 @@ public sealed class BetterUixModSystem : ModSystem
         // As early as the config allows, long before this world can close: Overhaul lib legacy compat 1.2.18's UnpatchAll(null) on world
         // exit is scoped to its own Harmony id, so it cannot strip every mod's patches (process-lifetime prefix; gate per session).
         OverhaulLibUnpatchAllScope.Install(logger, vanillaConfig);
+        // The language's own font (Japanese, Korean, Thai) is registered when the theme is computed below.
+        ThemeHost.RememberLanguageFonts(vanillaConfig.LanguageFonts);
+        // Before anything of this session draws or measures text. A later language change: ThemeHost.
+        ArabicTextPatch.Install(logger, vanillaConfig);
+        LanguageFonts.SetModSource(Mod.SourcePath);
         // After the font registration: a weight Cairo cannot resolve falls back to Regular.
         themeHost.SetFontChoice(vanillaConfig.UiFontWeight, vanillaConfig.UiFontItalic, live: false);
         UixTheme theme = themeHost.Theme;
@@ -96,6 +105,9 @@ public sealed class BetterUixModSystem : ModSystem
         // After this world (TODO-0348): GuiStyle fields still holding our values once every mod disposed go back to vanilla.
         GuiStyleSessionEndReset.Install(logger, themeHost.GuiStyleMode);
 
+        // Vanilla loads the configured language again when the language assets are reloaded: the font follows.
+        languageListener = api.Event.RegisterGameTickListener(_ => SyncLanguageFont(), LanguageCheckMs);
+
         // Vanilla UI replacement (Harmony, id "betteruix.vanilla"): a failure leaves the vanilla UI in place.
         try
         {
@@ -110,7 +122,7 @@ public sealed class BetterUixModSystem : ModSystem
         // early-load hook already applied them. Never removed in Dispose (the menu shows after this session).
         MainMenuEarlyEntry.LoadFromModSystem(api);
 
-        api.Input.RegisterHotKey(ShowcaseHotkey, "BetterUIX: toggle showcase", GlKeys.U, HotkeyType.GUIOrOtherControls,
+        api.Input.RegisterHotKey(ShowcaseHotkey, Lang.Get("betteruix:hotkey-showcase"), GlKeys.U, HotkeyType.GUIOrOtherControls,
             ctrlPressed: true, shiftPressed: true);
         api.Input.SetHotKeyHandler(ShowcaseHotkey, _ => ToggleShowcase());
 
@@ -152,7 +164,8 @@ public sealed class BetterUixModSystem : ModSystem
                 if (string.IsNullOrEmpty(query))
                 {
                     return TextCommandResult.Success(Lang.Get("betteruix:command-uixtheme-list") + "\n"
-                        + string.Join("\n", UixThemePresets.ListLines(host.Preset.Id)));
+                        + string.Join("\n", UixThemePresets.ListLines(host.Preset.Id, UixSettingsPages.PresetLabel,
+                            UixSettingsPages.L("command-uixtheme-active", "{0} (active)"))));
                 }
                 if (!UixThemePresets.TryFind(query, out UixThemePreset preset))
                 {
@@ -175,7 +188,7 @@ public sealed class BetterUixModSystem : ModSystem
                         api.ShowChatMessage(Lang.Get("betteruix:command-uixtheme-failed", preset.Id));
                     }
                 }, "betteruix-command-theme");
-                return TextCommandResult.Success(Lang.Get("betteruix:command-uixtheme-done", preset.Label));
+                return TextCommandResult.Success(Lang.Get("betteruix:command-uixtheme-done", UixSettingsPages.PresetLabel(preset)));
             });
     }
 
@@ -200,9 +213,35 @@ public sealed class BetterUixModSystem : ModSystem
             });
     }
 
+    private void SyncLanguageFont()
+    {
+        try
+        {
+            if (capi is { } api && themeHost?.SyncLanguageFont() == true)
+            {
+                UiFontLive.RedrawInGame(api, api.Logger);
+            }
+        }
+        catch (Exception ex)
+        {
+            ModLog.Error("Changing the UI font for the loaded language failed: {0}", ex);
+            StopLanguageListener();
+        }
+    }
+
+    private void StopLanguageListener()
+    {
+        if (languageListener != 0)
+        {
+            capi?.Event.UnregisterGameTickListener(languageListener);
+            languageListener = 0;
+        }
+    }
+
     private static void VerifyFont(string family)
     {
-        if (string.IsNullOrWhiteSpace(family))
+        // sans-serif is never "resolved": on Windows it is the name of the fallback itself.
+        if (string.IsNullOrWhiteSpace(family) || family == UixUiFontWeights.VanillaDefaultFontName)
         {
             return;
         }
@@ -255,6 +294,7 @@ public sealed class BetterUixModSystem : ModSystem
             showcase.Dispose();
             showcase = null;
         }
+        StopLanguageListener();
         BetterUixApi.Stop();
         EbhHandbookSkin.Dispose();
         vanillaUi?.Dispose();

@@ -66,7 +66,7 @@ public class UixStringsTests
             string keyName = d[..^"Default".Length] + "Key";
             Assert.True(keys.Contains(keyName), $"UixStrings.{d} has no {keyName}.");
         }
-        Assert.Equal(8, Pairs().Count);
+        Assert.Equal(9, Pairs().Count);
     }
 
     [Fact]

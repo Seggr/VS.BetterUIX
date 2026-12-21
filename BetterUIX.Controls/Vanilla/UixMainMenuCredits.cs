@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using System.Text.Json;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Rendering;
@@ -179,9 +180,145 @@ public enum UixCreditsMoviePart
 
 /// <summary>
 /// One line of the roll. <see cref="UixCreditsMovieKind.Credit"/> lines carry <see cref="Role"/> (empty except on the first name of
-/// a role: <see cref="RoleStart"/>) and <see cref="Name"/>; every other kind carries <see cref="Text"/>.
+/// a role: <see cref="RoleStart"/>) and <see cref="Name"/>; every other kind carries <see cref="Text"/>. <see cref="Language"/>: for a
+/// translator's name the game language code of the group, when that language has a script of its own (<see cref="UixCreditsTexts.LanguageCode"/>).
 /// </summary>
-public readonly record struct UixCreditsMovieLine(UixCreditsMovieKind Kind, string Text, string Role = "", string Name = "", bool RoleStart = false);
+public readonly record struct UixCreditsMovieLine(UixCreditsMovieKind Kind, string Text, string Role = "", string Name = "", bool RoleStart = false,
+    string? Language = null);
+
+/// <summary>
+/// Splits one text of a line into the lines it is drawn as, none wider than <paramref name="maxWidth"/> device px where it can be split
+/// (<see cref="UixCreditsLineBreak.Wrap"/> with the font of that text).
+/// </summary>
+public delegate IReadOnlyList<string> UixCreditsWrap(UixCreditsMovieLine line, UixCreditsMoviePart part, string text, float maxWidth);
+
+/// <summary>
+/// The credits' fixed texts in the loaded language. The data file and the game's credits are English; a text's lang key is made from that
+/// English text (<see cref="Slug"/>), and a text without a key stays as it is. Only the subtitle, headings, roles and translator languages
+/// are looked up: never a name, never the title. A translation that differs from the English text in capitals only (one key serves the data
+/// file's "Former contributors" and the game's "Former Contributors") leaves the text as its source has it. Pure: the lookup is <see cref="UixLang.Template(string, string)"/> in the mod.
+/// </summary>
+public static class UixCreditsTexts
+{
+    public const string SubtitleKey = "betteruix:credits-subtitle";
+    public const string HeadingPrefix = "betteruix:credits-heading-";
+    public const string RolePrefix = "betteruix:credits-role-";
+    public const string LanguagePrefix = "betteruix:credits-language-";
+
+    /// <summary>Lower case; each run of characters other than a-z and 0-9 is one "-", none at the ends.</summary>
+    public static string Slug(string? text)
+    {
+        var slug = new StringBuilder();
+        bool gap = false;
+        foreach (char raw in text ?? "")
+        {
+            char c = char.ToLowerInvariant(raw);
+            if (c is (>= 'a' and <= 'z') or (>= '0' and <= '9'))
+            {
+                if (gap && slug.Length > 0)
+                {
+                    slug.Append('-');
+                }
+                gap = false;
+                slug.Append(c);
+            }
+            else
+            {
+                gap = true;
+            }
+        }
+        return slug.ToString();
+    }
+
+    /// <summary>The movie lines with their fixed texts from <paramref name="lookup"/>(key, English text).</summary>
+    public static IReadOnlyList<UixCreditsMovieLine> Translate(IReadOnlyList<UixCreditsMovieLine> lines, Func<string, string, string?> lookup)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        ArgumentNullException.ThrowIfNull(lookup);
+        var result = new UixCreditsMovieLine[lines.Count];
+        for (int i = 0; i < result.Length; i++)
+        {
+            UixCreditsMovieLine line = lines[i];
+            result[i] = line.Kind switch
+            {
+                UixCreditsMovieKind.Subtitle => line with { Text = Ask(lookup, SubtitleKey, line.Text) },
+                UixCreditsMovieKind.Heading => line with { Text = AskBySlug(lookup, HeadingPrefix, line.Text) },
+                UixCreditsMovieKind.Subheading => line with { Text = AskBySlug(lookup, LanguagePrefix, line.Text) },
+                UixCreditsMovieKind.Credit when !string.IsNullOrEmpty(line.Role) => line with { Role = AskBySlug(lookup, RolePrefix, line.Role) },
+                _ => line,
+            };
+        }
+        return result;
+    }
+
+    /// <summary>The plain list (<see cref="UixCreditsText.Parse"/>) with its headings from <paramref name="lookup"/>(key, English text).</summary>
+    public static IReadOnlyList<UixCreditLine> Translate(IReadOnlyList<UixCreditLine> lines, Func<string, string, string?> lookup)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        ArgumentNullException.ThrowIfNull(lookup);
+        var result = new UixCreditLine[lines.Count];
+        for (int i = 0; i < result.Length; i++)
+        {
+            UixCreditLine line = lines[i];
+            result[i] = line.Kind == UixCreditLineKind.Heading ? line with { Text = AskBySlug(lookup, HeadingPrefix, line.Text) } : line;
+        }
+        return result;
+    }
+
+    /// <summary>The game language code behind a translator group's English sub-heading, or null for a language without a script of its own.</summary>
+    public static string? LanguageCode(string? subheading) => Slug(subheading) switch
+    {
+        "arabic" => "ar",
+        "chinese-simplified" => "zh-cn",
+        "chinese-traditional" => "zh-tw",
+        "japanese" => "ja",
+        "korean" => "ko",
+        "thai" => "th",
+        _ => null,
+    };
+
+    private static string AskBySlug(Func<string, string, string?> lookup, string prefix, string english)
+        => Slug(english) is { Length: > 0 } slug ? Ask(lookup, prefix + slug, english) : english;
+
+    private static string Ask(Func<string, string, string?> lookup, string key, string english)
+        => lookup(key, english) is { } text && !string.IsNullOrWhiteSpace(text) && !string.Equals(text, english, StringComparison.OrdinalIgnoreCase)
+            ? text : english;
+}
+
+/// <summary>
+/// Lines read once and shown in the loaded language: translated again only when the language changed (the menu lives on across a world join,
+/// which loads the configured language). The same list instance until then, so a renderer lays out again when it gets another one.
+/// </summary>
+public sealed class UixCreditsTranslation<T>
+{
+    private readonly Func<IReadOnlyList<T>, IReadOnlyList<T>> translate;
+    private IReadOnlyList<T>? shown;
+    private string? shownLanguage;
+
+    /// <param name="source">The English lines.</param>
+    /// <param name="translate">The lines in the language loaded at that moment.</param>
+    public UixCreditsTranslation(IReadOnlyList<T> source, Func<IReadOnlyList<T>, IReadOnlyList<T>> translate)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(translate);
+        Source = source;
+        this.translate = translate;
+    }
+
+    /// <summary>The English lines.</summary>
+    public IReadOnlyList<T> Source { get; }
+
+    /// <summary>The lines while <paramref name="language"/> is the loaded one.</summary>
+    public IReadOnlyList<T> For(string? language)
+    {
+        if (shown is null || language != shownLanguage)
+        {
+            shown = Source.Count == 0 ? Source : translate(Source);
+            shownLanguage = language;
+        }
+        return shown;
+    }
+}
 
 /// <summary>
 /// A laid-out line (device px, whole px, relative to the content top). Centred kinds: <see cref="Text"/> (wrapped lines,
@@ -317,8 +454,8 @@ public static class UixCreditsMovieLayout
                     continue;
                 }
                 var groupLines = new List<UixCreditsMovieLine>();
-                AddRows(groupLines, group.Rows);
                 string sub = Trim(group.Subheading);
+                AddRows(groupLines, group.Rows, UixCreditsTexts.LanguageCode(sub));
                 if (groupLines.Count > 0)
                 {
                     if (sub.Length > 0)
@@ -364,7 +501,8 @@ public static class UixCreditsMovieLayout
     /// <summary>
     /// Greedy word wrap of <paramref name="value"/> (trimmed, split at white space) to <paramref name="maxWidth"/> device px with
     /// <paramref name="measure"/>(text) -> width (playground <c>creditsWrap</c>): words join while the line still fits (&lt;=); a word
-    /// wider than the line keeps its own line. Empty / white-space text: no lines.
+    /// wider than the line keeps its own line. Empty / white-space text: no lines. Translated texts wrap by
+    /// <see cref="UixCreditsLineBreak"/>, which also breaks inside such a word.
     /// </summary>
     public static IReadOnlyList<string> Wrap(string? value, float maxWidth, Func<string, float> measure)
     {
@@ -447,8 +585,19 @@ public static class UixCreditsMovieLayout
     public static UixCreditsMovieColumn Layout(IReadOnlyList<UixCreditsMovieLine> lines, float columnWidth, float scale,
         Func<string, UixCreditsMoviePart, float> measure, bool stacked = false)
     {
-        ArgumentNullException.ThrowIfNull(lines);
         ArgumentNullException.ThrowIfNull(measure);
+        return LayoutWith(lines, columnWidth, scale, (_, part, text, width) => Wrap(text, width, t => measure(t, part)), stacked);
+    }
+
+    /// <summary>
+    /// <see cref="Layout"/> with
+    /// <paramref name="wrap"/> splitting each text, for texts that do not all have the font of their part.
+    /// </summary>
+    public static UixCreditsMovieColumn LayoutWith(IReadOnlyList<UixCreditsMovieLine> lines, float columnWidth, float scale, UixCreditsWrap wrap,
+        bool stacked = false)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        ArgumentNullException.ThrowIfNull(wrap);
         float s = UixPixel.SafeScale(scale);
         float w = float.IsFinite(columnWidth) ? Math.Max(0f, UixPixel.RoundHalfUp(columnWidth)) : 0f;
         float gutter = stacked ? 0f : UixPixel.RoundHalfUp(Gutter * s);
@@ -476,8 +625,8 @@ public static class UixCreditsMovieLayout
                 // Stacked: the role centred from the line top, the name centred under it (StackedRoleGap between them).
                 IReadOnlyList<string> roleText = string.IsNullOrEmpty(line.Role)
                     ? none
-                    : Wrap(line.Role, w, t => measure(t, UixCreditsMoviePart.Role));
-                IReadOnlyList<string> nameText = Wrap(line.Name, w, t => measure(t, UixCreditsMoviePart.Name));
+                    : wrap(line, UixCreditsMoviePart.Role, line.Role, w);
+                IReadOnlyList<string> nameText = wrap(line, UixCreditsMoviePart.Name, line.Name, w);
                 float nameTop = roleText.Count > 0 ? roleText.Count * role + stackGap : 0f;
                 item = new UixCreditsMovieLaidLine(line, y, nameTop + nameText.Count * name, none, 0f, roleText, nameText, 0f, role, name,
                     nameTop);
@@ -486,8 +635,8 @@ public static class UixCreditsMovieLayout
             {
                 IReadOnlyList<string> roleText = string.IsNullOrEmpty(line.Role)
                     ? none
-                    : Wrap(line.Role, roleRight, t => measure(t, UixCreditsMoviePart.Role));
-                IReadOnlyList<string> nameText = Wrap(line.Name, w - nameLeft, t => measure(t, UixCreditsMoviePart.Name));
+                    : wrap(line, UixCreditsMoviePart.Role, line.Role, roleRight);
+                IReadOnlyList<string> nameText = wrap(line, UixCreditsMoviePart.Name, line.Name, w - nameLeft);
                 float height = Math.Max(nameText.Count * name, roleText.Count > 0 ? roleTop + roleText.Count * role : 0f);
                 item = new UixCreditsMovieLaidLine(line, y, height, none, 0f, roleText, nameText, roleTop, role, name);
             }
@@ -502,7 +651,7 @@ public static class UixCreditsMovieLayout
                     UixCreditsMovieKind.Subheading => subheading,
                     _ => name,
                 };
-                IReadOnlyList<string> text = Wrap(line.Text, w, t => measure(t, part));
+                IReadOnlyList<string> text = wrap(line, part, line.Text, w);
                 item = new UixCreditsMovieLaidLine(line, y, text.Count * pitch, text, pitch, none, none, 0f, 0f, 0f);
             }
             laid.Add(item);
@@ -582,7 +731,7 @@ public static class UixCreditsMovieLayout
     }
 
     /// <summary>A row with a role: one Credit line per name (role on the first); without one: centred Name lines. Empty names skipped.</summary>
-    private static void AddRows(List<UixCreditsMovieLine> output, IReadOnlyList<UixCreditsRow>? rows)
+    private static void AddRows(List<UixCreditsMovieLine> output, IReadOnlyList<UixCreditsRow>? rows, string? language = null)
     {
         if (rows is null)
         {
@@ -604,8 +753,8 @@ public static class UixCreditsMovieLayout
                     continue;
                 }
                 output.Add(role.Length > 0
-                    ? new UixCreditsMovieLine(UixCreditsMovieKind.Credit, string.Empty, index == 0 ? role : string.Empty, name, index == 0)
-                    : new UixCreditsMovieLine(UixCreditsMovieKind.Name, name));
+                    ? new UixCreditsMovieLine(UixCreditsMovieKind.Credit, string.Empty, index == 0 ? role : string.Empty, name, index == 0, language)
+                    : new UixCreditsMovieLine(UixCreditsMovieKind.Name, name, Language: language));
                 index++;
             }
         }

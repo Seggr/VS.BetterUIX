@@ -198,13 +198,13 @@ internal static class MainMenuHomePatch
     /// </summary>
     private static void DrawLayer(ICoreClientAPI api, UixMainMenuScreen layout)
     {
-        if (MainMenuCredits.MovieLines.Count > 0)
+        if (MainMenuCredits.MovieLines is { Count: > 0 } movieLines)
         {
-            (movieCredits ??= new MainMenuMovieCreditsRenderer(api, MainMenuCredits.MovieLines)).Render(layout.Credits, layout.CreditsMode);
+            (movieCredits ??= new MainMenuMovieCreditsRenderer(api)).Render(movieLines, layout.Credits, layout.CreditsMode);
         }
-        else if (MainMenuCredits.Lines.Count > 0)
+        else if (MainMenuCredits.Lines is { Count: > 0 } plainLines)
         {
-            (credits ??= new MainMenuCreditsRenderer(api, MainMenuCredits.Lines)).Render(layout.Credits);
+            (credits ??= new MainMenuCreditsRenderer(api)).Render(plainLines, layout.Credits);
         }
         (logo ??= new MainMenuLogoRenderer(api)).Render(layout.Logo, MainMenuLogoRenderer.HomeZ);
     }

@@ -141,6 +141,13 @@ public static partial class UixComposerExtensions
     public static GuiComposer AddUixAlert(this GuiComposer composer, ElementBounds bounds, UixFeedbackTone tone, string title, string? body = null,
         bool callout = false, bool dismissible = false, Action? onDismissed = null, IReadOnlyList<UixAlertAction>? actions = null,
         UixIcon? icon = null, string? key = null)
+        => AddUixAlert(composer, bounds, tone, new UixTextBlock(title), new[] { new UixTextBlock(body ?? "") }, callout, dismissible,
+            onDismissed, actions, icon, key);
+
+    /// <summary>The same with a font family per text (<see cref="UixTextBlock"/>): title and body paragraphs in another language than the UI's.</summary>
+    public static GuiComposer AddUixAlert(this GuiComposer composer, ElementBounds bounds, UixFeedbackTone tone, UixTextBlock title,
+        IReadOnlyList<UixTextBlock> body, bool callout = false, bool dismissible = false, Action? onDismissed = null,
+        IReadOnlyList<UixAlertAction>? actions = null, UixIcon? icon = null, string? key = null)
     {
         if (composer.Composed)
         {

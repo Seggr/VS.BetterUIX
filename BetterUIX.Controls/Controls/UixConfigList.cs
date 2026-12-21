@@ -128,7 +128,7 @@ public class UixConfigList : UixElement
             if (e.IsSection)
             {
                 // CSS text-transform: uppercase (the 0.08em letter spacing is not reproduced).
-                labels[i].Generate(e.Label.ToUpperInvariant(), section);
+                labels[i].Generate(UixLetterCase.Upper(e.Label, UixLang.Language), section);
                 continue;
             }
             labels[i].Generate(e.Label, label, wrap);

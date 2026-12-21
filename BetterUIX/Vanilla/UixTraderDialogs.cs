@@ -539,7 +539,7 @@ internal static class UixTraderDialogs
     public static UixConfirmPurchaseGeometry ConfirmGeometry(ICoreClientAPI capi, UixTheme theme, ConfirmPurchaseContent content)
         => UixTraderLayout.ConfirmPurchase(UixSystemDialogs.MeasureRich(capi, content.Item, UixTraderLayout.SmallContentWidth),
             LineHeight(UixTextSize.Sm, theme), UixSystemDialogs.MeasureRich(capi, content.TotalCost, UixTraderLayout.SmallContentWidth), ControlHeight(theme),
-            ButtonWidth(Lang.Get("Cancel"), theme), ButtonWidth(Lang.Get("Purchase"), theme));
+            ButtonWidth(Lang.Get("general-cancel"), theme), ButtonWidth(Lang.Get("Purchase"), theme));
 
     /// <summary>"Purchase this item?": item rich text, the delivery switch (vanilla element, tier B) and label, the cost lines, the buttons.</summary>
     internal static void AddConfirmPurchaseContent(GuiComposer composer, UixConfirmPurchaseGeometry g, TraderOrigin o, ConfirmPurchaseContent content,
@@ -550,7 +550,7 @@ internal static class UixTraderDialogs
         composer.AddUixLabel(Lang.Get("Deliver to current trader"), o.Bounds(g.SwitchLabel), UixTextSize.Sm, key: o.Key(SwitchLabelKey));
         composer.AddRichtext(content.DeliveryCost, o.Bounds(g.DeliveryCost), o.Key(DeliveryCostKey));
         composer.AddRichtext(content.TotalCost, o.Bounds(g.TotalCost), o.Key(TotalCostKey));
-        composer.AddUixButton(Lang.Get("Cancel"), content.OnCancel, o.Bounds(g.Cancel), UixButtonVariant.Outline, key: o.Key(CancelKey));
+        composer.AddUixButton(Lang.Get("general-cancel"), content.OnCancel, o.Bounds(g.Cancel), UixButtonVariant.Outline, key: o.Key(CancelKey));
         composer.AddUixTextButton(Lang.Get("Purchase"), content.OnPurchase, o.Bounds(g.Purchase), UixButtonVariant.Primary, key: o.Key(BuySellKey));
     }
 
@@ -623,7 +623,7 @@ internal static class UixTraderDialogs
     public static UixCreateAuctionGeometry CreateGeometry(ICoreClientAPI capi, UixTheme theme, string depositVtml)
         => UixTraderLayout.CreateAuction(LineHeight(UixTextSize.Sm, theme),
             UixSystemDialogs.MeasureRich(capi, VtmlUtil.Richtextify(capi, depositVtml, RichFont(theme)), UixTraderLayout.SmallContentWidth),
-            ControlHeight(theme), ButtonWidth(Lang.Get("Cancel"), theme), ButtonWidth(Lang.Get("Create Auction"), theme));
+            ControlHeight(theme), ButtonWidth(Lang.Get("general-cancel"), theme), ButtonWidth(Lang.Get("Create Auction"), theme));
 
     /// <summary>"Create Auction": the slot well, price, duration select, deposit / cut lines, the buttons.</summary>
     internal static void AddCreateAuctionContent(GuiComposer composer, UixCreateAuctionGeometry g, TraderOrigin o, CreateAuctionContent content, UixTheme theme)
@@ -637,7 +637,7 @@ internal static class UixTraderDialogs
             content.OnDuration, key: o.Key(DurationKey));
         AddRich(composer, content.DepositVtml, o.Bounds(g.Deposit), o.Key(DepositKey), theme);
         AddRich(composer, content.CutVtml, o.Bounds(g.Cut), o.Key(CutKey), theme);
-        composer.AddUixButton(Lang.Get("Cancel"), content.OnCancel, o.Bounds(g.Cancel), UixButtonVariant.Outline, key: o.Key(CancelKey));
+        composer.AddUixButton(Lang.Get("general-cancel"), content.OnCancel, o.Bounds(g.Cancel), UixButtonVariant.Outline, key: o.Key(CancelKey));
         composer.AddUixTextButton(Lang.Get("Create Auction"), content.OnCreate, o.Bounds(g.Create), UixButtonVariant.Primary, key: o.Key(BuySellKey));
     }
 
@@ -687,7 +687,7 @@ internal static class UixTraderDialogs
         }
         if (price > 10000)
         {
-            capi.TriggerIngameError(dialog, "lessthan10000gears", Lang.Get("Cannot sell for more than 10000 gears"));
+            capi.TriggerIngameError(dialog, "lessthan10000gears", UixSettingsPages.L("auction-maxprice", "Cannot sell for more than 10000 gears"));
             return;
         }
         if (playerAssets < auctionSys.GetDepositCost(slotInventory[0]) * weeks / auctionSys.DurationWeeksMul)

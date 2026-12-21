@@ -81,7 +81,7 @@ internal static class UixSystemDialogs
     public const string SignalKey = "betteruix-signal";
 
     /// <summary>The log viewer heading (vanilla hardcodes the English text).</summary>
-    public const string LogHeading = "The following warnings and errors were reported during startup:";
+    public static string LogHeading => UixSettingsPages.L("logviewer-heading", "The following warnings and errors were reported during startup:");
 
     private static readonly FieldInfo? PlaystyleField = AccessTools.Field(typeof(GuiDialogFirstlaunchInfo), "playstyle");
     private static readonly MethodInfo? LinkMethod = Method(typeof(GuiDialogFirstlaunchInfo), "didClickLink", typeof(LinkTextComponent));
@@ -240,7 +240,7 @@ internal static class UixSystemDialogs
 
     public static UixLogViewerGeometry LogViewerGeometry(UixTheme theme, float maxWidth = float.PositiveInfinity)
         => UixSystemDialogLayout.LogViewerFitted((float)Math.Ceiling(UixLabel.LineHeight(UixTextSize.Sm, null, theme)), ControlHeight(theme),
-            ButtonWidth(Lang.Get("Close"), theme), maxWidth);
+            ButtonWidth(Lang.Get("general-close"), theme), maxWidth);
 
     private static GuiComposer BuildDisconnected(ICoreClientAPI capi, GuiComposer current, ElementBounds placement, Action<Exception> log)
     {
@@ -306,7 +306,7 @@ internal static class UixSystemDialogs
         var text = new GuiElementDynamicText(composer.Api, initialText, UixMachineDialogs.BodyFont(theme, theme.Typography.Sizes.Sm, theme.Colors.Text), o.Bounds(g.Text));
         AddScrolled(composer, text, o, o.Key(LogTextKey));
         composer.AddUixScrollbar(value => Scroll(text, value), o.Bounds(g.Scrollbar), o.Key(ScrollbarKey));
-        composer.AddUixButton(Lang.Get("Close"), onClose, o.Bounds(g.Close), UixButtonVariant.Primary, key: o.Key(CloseKey));
+        composer.AddUixButton(Lang.Get("general-close"), onClose, o.Bounds(g.Close), UixButtonVariant.Primary, key: o.Key(CloseKey));
         return text;
     }
 

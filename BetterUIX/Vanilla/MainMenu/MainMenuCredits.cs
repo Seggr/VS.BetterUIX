@@ -32,21 +32,40 @@ namespace BetterUIX.Vanilla.MainMenu;
 /// warning and falls back to the game's credits in the same look (<see cref="UixCreditsMovieLayout.FromVanilla"/>). Drawn by
 /// <see cref="MainMenuMovieCreditsRenderer"/>.</item>
 /// </list>
-/// Both draw in the column at the right edge (<see cref="UixMainMenuScreenLayout"/>), on the home screen only (<see cref="MainMenuHomePatch"/>).
+/// Both are read once and shown in the loaded language: headings, roles and the subtitle have lang keys (<see cref="UixCreditsTexts"/>), names
+/// and the title never change. Both draw in the column at the right edge (<see cref="UixMainMenuScreenLayout"/>), on the home screen only (<see cref="MainMenuHomePatch"/>).
 /// </summary>
 internal static class MainMenuCredits
 {
     public const string Name = "main menu credits";
 
-    private static IReadOnlyList<UixCreditsMovieLine> movieLines = Array.Empty<UixCreditsMovieLine>();
+    private static UixCreditsTranslation<UixCreditsMovieLine> movieLines = Movie(Array.Empty<UixCreditsMovieLine>());
+    private static UixCreditsTranslation<UixCreditLine> plainLines = Plain(Array.Empty<UixCreditLine>());
     private static bool movieAttempted;
     private static bool movieEnabled;
 
-    /// <summary>The game's parsed credit lines (empty until <see cref="Load"/> found them).</summary>
-    public static IReadOnlyList<UixCreditLine> Lines { get; private set; } = Array.Empty<UixCreditLine>();
+    /// <summary>
+    /// The game's parsed credit lines (empty until <see cref="Load"/> found them) in the loaded language; the same instance until that changes.
+    /// </summary>
+    public static IReadOnlyList<UixCreditLine> Lines => plainLines.For(UixLang.Language);
 
-    /// <summary>The movie-credits lines (empty when <see cref="UixVanillaUiConfig.ShowMovieCredits"/> is off or nothing was found).</summary>
-    public static IReadOnlyList<UixCreditsMovieLine> MovieLines => movieEnabled ? movieLines : Array.Empty<UixCreditsMovieLine>();
+    /// <summary>
+    /// The movie-credits lines (empty when <see cref="UixVanillaUiConfig.ShowMovieCredits"/> is off or nothing was found) in the loaded
+    /// language; the same instance until that changes.
+    /// </summary>
+    public static IReadOnlyList<UixCreditsMovieLine> MovieLines => movieEnabled ? movieLines.For(UixLang.Language) : Array.Empty<UixCreditsMovieLine>();
+
+    private static UixCreditsTranslation<UixCreditsMovieLine> Movie(IReadOnlyList<UixCreditsMovieLine> lines)
+        => new(lines, l => UixCreditsTexts.Translate(l, UixLang.Template));
+
+    private static UixCreditsTranslation<UixCreditLine> Plain(IReadOnlyList<UixCreditLine> lines)
+        => new(lines, l => UixCreditsTexts.Translate(l, UixLang.Template));
+
+    /// <summary>
+    /// The language whose font <paramref name="text"/> needs: told by its characters, Chinese characters by <paramref name="group"/> (a
+    /// translator's language) or else the loaded language.
+    /// </summary>
+    internal static string? FontLanguage(string text, string? group = null) => UixTextScript.LanguageOf(text, group ?? UixLang.Language);
 
     /// <summary>The data file's full path, or null when the mod's location is unknown.</summary>
     public static string? DataFilePath
@@ -70,9 +89,9 @@ internal static class MainMenuCredits
         if (movie && !movieAttempted)
         {
             movieAttempted = true;
-            movieLines = LoadMovie(logger);
+            movieLines = Movie(LoadMovie(logger));
         }
-        return vanilla || MovieLines.Count > 0;
+        return vanilla || (movie && movieLines.Source.Count > 0);
     }
 
     /// <summary>The movie lines from the data file, or (one warning) the game's credits in the movie look.</summary>
@@ -113,14 +132,14 @@ internal static class MainMenuCredits
         {
             reason = $"reading the credits data file failed ({ex.Message})";
         }
-        IReadOnlyList<UixCreditsMovieLine> fallback = UixCreditsMovieLayout.FromVanilla(Lines);
+        IReadOnlyList<UixCreditsMovieLine> fallback = UixCreditsMovieLayout.FromVanilla(plainLines.Source);
         logger.Warning("[BetterUIX] {0}: {1}; showing the game's credits ({2} lines) instead.", Name, reason, fallback.Count);
         return fallback;
     }
 
     private static bool LoadVanilla(ILogger logger)
     {
-        if (Lines.Count > 0)
+        if (plainLines.Source.Count > 0)
         {
             return true;
         }
@@ -132,7 +151,7 @@ internal static class MainMenuCredits
                 logger.Warning("[BetterUIX] {0}: no credit names found in GuiScreenCredits; no credits.", Name);
                 return false;
             }
-            Lines = parsed;
+            plainLines = Plain(parsed);
             logger.Notification("[BetterUIX] {0}: {1} lines from the game's credits.", Name, parsed.Count);
             return true;
         }
@@ -204,7 +223,8 @@ internal struct MainMenuCreditsClock
 /// and fade at both edges per <see cref="UixCreditsRoll"/>, centred in the column. Each line is a vanilla text texture in
 /// its <c>mainmenu.credits.*</c> colour with the class's text outline (<see cref="UixTextOutline"/>, black by default:
 /// <see cref="UixCreditsOutline"/>), made when it scrolls into view and freed when it leaves (about 20 live); a GUI scale, theme or
-/// column width change frees them all. A line wider than the column is fitted as a display label (TY-06, D6: shrinks by at most 15 %,
+/// column width change, or another language, frees them all. A text the UI font cannot draw gets a font of its own at that moment
+/// (<see cref="ThemeHost.FontForText"/>). A line wider than the column is fitted as a display label (TY-06, D6: shrinks by at most 15 %,
 /// never below <c>sm</c>, then ends in the ellipsis; no tooltip on the scrolling roll) instead of overflowing the column. Any exception
 /// logs once and stops the credits for the session.
 /// </summary>
@@ -214,7 +234,7 @@ internal sealed class MainMenuCreditsRenderer : IDisposable
     private static bool disabled;
 
     private readonly ICoreClientAPI api;
-    private readonly IReadOnlyList<UixCreditLine> lines;
+    private IReadOnlyList<UixCreditLine> lines = Array.Empty<UixCreditLine>();
     private readonly Dictionary<int, LoadedTexture> textures = new();
     private readonly List<int> evict = new();
     private readonly Vec4f tint = new(1f, 1f, 1f, 1f);
@@ -224,25 +244,24 @@ internal sealed class MainMenuCreditsRenderer : IDisposable
     private MainMenuCreditsClock clock;
     private UixTheme? theme;
 
-    public MainMenuCreditsRenderer(ICoreClientAPI api, IReadOnlyList<UixCreditLine> lines)
-    {
-        this.api = api;
-        this.lines = lines;
-    }
+    public MainMenuCreditsRenderer(ICoreClientAPI api) => this.api = api;
 
     /// <summary>Lets the credits draw again (patches re-applied).</summary>
     public static void Reset() => disabled = false;
 
-    /// <summary>Draws the credits into <paramref name="viewport"/> (screen pixels); nothing for an empty viewport.</summary>
-    public void Render(UixRect viewport)
+    /// <summary>
+    /// Draws <paramref name="credits"/> (<see cref="MainMenuCredits.Lines"/>) into <paramref name="viewport"/> (screen pixels); nothing for an
+    /// empty viewport.
+    /// </summary>
+    public void Render(IReadOnlyList<UixCreditLine> credits, UixRect viewport)
     {
-        if (disabled || lines.Count == 0 || viewport.Width <= 0f || viewport.Height <= 0f)
+        if (disabled || credits.Count == 0 || viewport.Width <= 0f || viewport.Height <= 0f)
         {
             return;
         }
         try
         {
-            Draw(viewport);
+            Draw(credits, viewport);
         }
         catch (Exception ex)
         {
@@ -252,15 +271,16 @@ internal sealed class MainMenuCreditsRenderer : IDisposable
         }
     }
 
-    private void Draw(UixRect viewport)
+    private void Draw(IReadOnlyList<UixCreditLine> credits, UixRect viewport)
     {
         // The lines are drawn with a fade tint: without the menu quad fix vanilla's menu renders every tinted texture black.
         MainMenuApiFixes.Ensure(api);
         UixTheme current = MainMenuHost.Theme;
         float scale = MainMenuUi.GuiScale;
-        if (!ReferenceEquals(current, theme) || scale != topsScale)
+        if (!ReferenceEquals(current, theme) || scale != topsScale || !ReferenceEquals(credits, lines))
         {
             DisposeTextures();
+            lines = credits;
             theme = current;
             tops = UixCreditsRoll.LineTops(lines, scale);
             topsScale = scale;
@@ -319,8 +339,11 @@ internal sealed class MainMenuCreditsRenderer : IDisposable
             {
                 // The stroked texture is padded by the outline on every side (vanilla pads a stroked font's texture): fit the glyphs
                 // into the column minus that padding so the outline stays inside it too.
-                UixFittedText fit = Fit(line.Text, heading, Math.Max(0f, width - 2f * outline.Padding));
-                texture = api.Gui.TextTexture.GenTextTexture(fit.Text, outline.ApplyTo(Font(visual, heading, fit.FontSize)));
+                UixTypography typography = MainMenuUi.Theme.Typography;
+                typography = UixLanguageFonts.WithTextFont(typography,
+                    ThemeHost.FontForText(MainMenuHost.Logger, MainMenuCredits.FontLanguage(line.Text), line.Text, typography));
+                UixFittedText fit = Fit(line.Text, typography, heading, Math.Max(0f, width - 2f * outline.Padding));
+                texture = api.Gui.TextTexture.GenTextTexture(fit.Text, outline.ApplyTo(Font(visual, typography, heading, fit.FontSize)));
                 textures[i] = texture;
             }
             // Premultiplied texture: fade all four channels.
@@ -333,27 +356,19 @@ internal sealed class MainMenuCreditsRenderer : IDisposable
 
     private static float FontSize(bool heading) => heading ? UixCreditsRoll.HeadingFontSize : UixCreditsRoll.NameFontSize;
 
-    private static UixFontWeight Weight(bool heading)
-    {
-        UixTypography typography = MainMenuUi.Theme.Typography;
-        return heading ? typography.HeadingWeight : typography.BodyWeight;
-    }
+    private static UixFontWeight Weight(UixTypography typography, bool heading) => heading ? typography.HeadingWeight : typography.BodyWeight;
 
     /// <summary>A line fitted to the column (<see cref="UixTextFit.DisplayLabel"/>, render px): shrink <= 15 % (floor sm), then the ellipsis.</summary>
-    private static UixFittedText Fit(string text, bool heading, float width)
+    private static UixFittedText Fit(string text, UixTypography typography, bool heading, float width)
     {
-        UixFontWeight weight = Weight(heading);
-        return UixTextFit.DisplayLabel(text, width, FontSize(heading), MainMenuUi.Theme.Typography.Sizes.Sm,
-            (s, size) => UixTextTexture.Measure(s, MainMenuUi.Font(size, weight)).Width);
+        UixFontWeight weight = Weight(typography, heading);
+        return UixTextFit.DisplayLabel(text, width, FontSize(heading), typography.Sizes.Sm,
+            (s, size) => UixTextTexture.Measure(s, UixFonts.Create(typography, size, weight)).Width);
     }
 
-    private static CairoFont Font(in UixVisual visual, bool heading, float size)
-    {
-        // TY-04: the theme face (UixFonts), heading weight for headings.
-        CairoFont font = MainMenuUi.Font(size, Weight(heading));
-        font.Color = visual.TextColor.ToDoubles();
-        return font;
-    }
+    /// <summary>TY-04: the theme face (or the text's own, <see cref="UixLanguageFonts.WithTextFont"/>), heading weight for headings.</summary>
+    private static CairoFont Font(in UixVisual visual, UixTypography typography, bool heading, float size)
+        => UixFonts.Create(typography, size, Weight(typography, heading), visual.TextColor);
 
     private void DisposeTextures()
     {
@@ -377,7 +392,13 @@ internal sealed class MainMenuCreditsRenderer : IDisposable
 /// (<see cref="UixCreditsMovieLayout.BandAlpha"/>, applied as the draw tint, never baked into a style). Each text part is a vanilla
 /// text texture in its <c>mainmenu.credits.*</c> colour and text outline (<see cref="UixMainMenuStyles.CreditsClass"/>,
 /// <see cref="UixTextOutline"/>; black by default, <see cref="UixCreditsOutline"/>), made when its line scrolls into
-/// view and freed when it leaves. Any exception logs once and stops the credits for the session.
+/// view and freed when it leaves. Another list of lines (another language) is laid out anew. Any exception logs once and stops the credits
+/// for the session.
+/// <para>
+/// A text the UI font cannot draw (names in other scripts) is measured and drawn in a font of its own (<see cref="ThemeHost.FontForText"/>).
+/// That is found out, and the font loaded, in the frame the line comes into view (<see cref="ResolveFonts"/>): until then the line is laid out
+/// in the UI font, so the menu starts without checking some 500 texts or reading font files.
+/// </para>
 /// </summary>
 internal sealed class MainMenuMovieCreditsRenderer : IDisposable
 {
@@ -386,14 +407,25 @@ internal sealed class MainMenuMovieCreditsRenderer : IDisposable
     private static bool disabled;
 
     private readonly ICoreClientAPI api;
-    private readonly IReadOnlyList<UixCreditsMovieLine> lines;
+    private IReadOnlyList<UixCreditsMovieLine> lines = Array.Empty<UixCreditsMovieLine>();
     private readonly Dictionary<int, Segment[]> textures = new();
     private readonly List<int> evict = new();
     private readonly List<Segment> build = new();
     private readonly Vec4f tint = new(1f, 1f, 1f, 1f);
     private readonly CairoFont[] fonts = new CairoFont[PartCount];
+    private readonly UixTextOutline[] outlines = new UixTextOutline[PartCount];
+    private readonly UixColor[] colors = new UixColor[PartCount];
     private readonly float[] opacity = new float[PartCount];
-    private readonly int[] outlinePadding = new int[PartCount];
+
+    /// <summary>The fonts of the texts their part's font cannot draw.</summary>
+    private readonly Dictionary<(string Text, string? Language, UixCreditsMoviePart Part), CairoFont> textFonts = new();
+    private readonly Dictionary<(string Family, UixCreditsMoviePart Part), CairoFont> familyFonts = new();
+
+    /// <summary>What was wrapped since the last <see cref="Relayout"/>: a new layout for one line's font measures that line only.</summary>
+    private readonly Dictionary<(string Text, CairoFont Font, float Width), IReadOnlyList<string>> wraps = new();
+
+    /// <summary>Per line: whether <see cref="textFonts"/> has its fonts.</summary>
+    private bool[] resolved = Array.Empty<bool>();
     private UixCreditsMovieColumn? column;
     private (UixTheme? Host, UixTheme? Ui, float Scale, float Width, bool Stacked) key;
     private MainMenuCreditsClock clock;
@@ -401,28 +433,24 @@ internal sealed class MainMenuMovieCreditsRenderer : IDisposable
     /// <summary>One text texture of a line, at (<see cref="X"/>, <see cref="Y"/>) from the column's left edge and the line's top.</summary>
     private readonly record struct Segment(LoadedTexture Texture, UixCreditsMoviePart Part, float X, float Y);
 
-    public MainMenuMovieCreditsRenderer(ICoreClientAPI api, IReadOnlyList<UixCreditsMovieLine> lines)
-    {
-        this.api = api;
-        this.lines = lines;
-    }
+    public MainMenuMovieCreditsRenderer(ICoreClientAPI api) => this.api = api;
 
     /// <summary>Lets the credits draw again (patches re-applied).</summary>
     public static void Reset() => disabled = false;
 
     /// <summary>
-    /// Draws the credits into <paramref name="viewport"/> (screen pixels) in the column <paramref name="mode"/> of the screen layout
-    /// (<see cref="UixMainMenuCreditsMode.Narrow"/>: stacked rows); nothing for an empty viewport or a hidden column.
+    /// Draws <paramref name="credits"/> (<see cref="MainMenuCredits.MovieLines"/>) into <paramref name="viewport"/> (screen pixels) in the
+    /// column <paramref name="mode"/> of the screen layout (<see cref="UixMainMenuCreditsMode.Narrow"/>: stacked rows); nothing for an empty viewport or a hidden column.
     /// </summary>
-    public void Render(UixRect viewport, UixMainMenuCreditsMode mode)
+    public void Render(IReadOnlyList<UixCreditsMovieLine> credits, UixRect viewport, UixMainMenuCreditsMode mode)
     {
-        if (disabled || lines.Count == 0 || mode == UixMainMenuCreditsMode.Hidden || viewport.Width <= 0f || viewport.Height <= 0f)
+        if (disabled || credits.Count == 0 || mode == UixMainMenuCreditsMode.Hidden || viewport.Width <= 0f || viewport.Height <= 0f)
         {
             return;
         }
         try
         {
-            Draw(viewport, mode == UixMainMenuCreditsMode.Narrow);
+            Draw(credits, viewport, mode == UixMainMenuCreditsMode.Narrow);
         }
         catch (Exception ex)
         {
@@ -432,7 +460,7 @@ internal sealed class MainMenuMovieCreditsRenderer : IDisposable
         }
     }
 
-    private void Draw(UixRect viewport, bool stacked)
+    private void Draw(IReadOnlyList<UixCreditsMovieLine> credits, UixRect viewport, bool stacked)
     {
         // The lines are drawn with a fade tint: without the menu quad fix vanilla's menu renders every tinted texture black.
         MainMenuApiFixes.Ensure(api);
@@ -440,8 +468,9 @@ internal sealed class MainMenuMovieCreditsRenderer : IDisposable
         UixTheme ui = MainMenuUi.Theme;
         float scale = MainMenuUi.GuiScale;
         if (column is null || !ReferenceEquals(host, key.Host) || !ReferenceEquals(ui, key.Ui) || scale != key.Scale || viewport.Width != key.Width
-            || stacked != key.Stacked)
+            || stacked != key.Stacked || !ReferenceEquals(credits, lines))
         {
+            lines = credits;
             Relayout(host, ui, scale, viewport.Width, stacked);
         }
         UixCreditsMovieColumn laid = column!;
@@ -451,9 +480,18 @@ internal sealed class MainMenuMovieCreditsRenderer : IDisposable
         }
         float height = viewport.Height;
         float band = UixCreditsMovieLayout.FadeBand(height, scale);
-        float contentTop = UixPixel.RoundHalfUp(UixCreditsRoll.ContentTop(clock.Advance(host.Motion), UixCreditsRoll.ScrollSpeed * scale,
-            laid.Height, height, band));
+        float time = clock.Advance(host.Motion);
+        float ContentTop(UixCreditsMovieColumn content)
+            => UixPixel.RoundHalfUp(UixCreditsRoll.ContentTop(time, UixCreditsRoll.ScrollSpeed * scale, content.Height, height, band));
+        float contentTop = ContentTop(laid);
         (int first, int end) = UixCreditsMovieLayout.VisibleRange(laid, contentTop, height);
+        while (ResolveFonts(first, end))
+        {
+            // Measured in its own font a line may wrap differently: the lines below it move.
+            laid = column!;
+            contentTop = ContentTop(laid);
+            (first, end) = UixCreditsMovieLayout.VisibleRange(laid, contentTop, height);
+        }
 
         evict.Clear();
         foreach (int index in textures.Keys)
@@ -513,17 +551,93 @@ internal sealed class MainMenuMovieCreditsRenderer : IDisposable
             opacity[p] = Math.Clamp(visual.Opacity, 0f, 1f);
             // The class's border fields are the text outline (black by default, UixCreditsOutline). Measuring ignores the stroke.
             UixTextOutline outline = UixTextOutline.Of(visual, scale);
-            outlinePadding[p] = outline.Padding;
-            fonts[p] = outline.ApplyTo(MainMenuUi.Font(UixCreditsMovieSize.FontSize(typography, part), UixCreditsMovieWeight.Of(typography, part),
-                visual.TextColor));
+            outlines[p] = outline;
+            colors[p] = visual.TextColor;
+            fonts[p] = Font(typography, part);
         }
+        textFonts.Clear();
+        familyFonts.Clear();
+        wraps.Clear();
+        resolved = new bool[lines.Count];
+        LayOut();
+    }
+
+    private CairoFont Font(UixTypography typography, UixCreditsMoviePart part)
+        => outlines[(int)part].ApplyTo(UixFonts.Create(typography, UixCreditsMovieSize.FontSize(typography, part),
+            UixCreditsMovieWeight.Of(typography, part), colors[(int)part]));
+
+    /// <summary>The column for the current lines, fonts and <see cref="key"/>.</summary>
+    private void LayOut()
+    {
         using var surface = new ImageSurface(Format.Argb32, 1, 1);
         using var ctx = new Context(surface);
-        column = UixCreditsMovieLayout.Layout(lines, width, scale, (text, part) =>
+        CairoFont? set = null;
+        column = UixCreditsMovieLayout.LayoutWith(lines, key.Width, key.Scale, (line, part, text, width) =>
         {
-            fonts[(int)part].SetupContext(ctx);
-            return (float)ctx.TextExtents(text).XAdvance;
-        }, stacked);
+            CairoFont font = FontOf(line, part, text);
+            if (!wraps.TryGetValue((text, font, width), out IReadOnlyList<string>? wrapped))
+            {
+                if (!ReferenceEquals(set, font))
+                {
+                    font.SetupContext(ctx);
+                    set = font;
+                }
+                wrapped = UixCreditsLineBreak.Wrap(text, width, t => (float)ctx.TextExtents(t).XAdvance);
+                wraps[(text, font, width)] = wrapped;
+            }
+            return wrapped;
+        }, key.Stacked);
+    }
+
+    /// <summary>The font <paramref name="text"/> (one part of <paramref name="line"/>) is measured and drawn in.</summary>
+    private CairoFont FontOf(in UixCreditsMovieLine line, UixCreditsMoviePart part, string text)
+        => textFonts.TryGetValue((text, line.Language, part), out CairoFont? font) ? font : fonts[(int)part];
+
+    /// <summary>
+    /// Finds the fonts of the lines [<paramref name="first"/>, <paramref name="end"/>), each line once, loading a shipped one when it is needed.
+    /// True when a line got another font than its part's and the column was laid out again.
+    /// </summary>
+    private bool ResolveFonts(int first, int end)
+    {
+        bool changed = false;
+        for (int i = first; i < end; i++)
+        {
+            if (resolved[i])
+            {
+                continue;
+            }
+            resolved[i] = true;
+            UixCreditsMovieLine line = lines[i];
+            if (line.Kind == UixCreditsMovieKind.Credit)
+            {
+                changed |= ResolveFont(line, UixCreditsMoviePart.Role, line.Role);
+                changed |= ResolveFont(line, UixCreditsMoviePart.Name, line.Name);
+            }
+            else
+            {
+                changed |= ResolveFont(line, UixCreditsMovieLayout.PartOf(line.Kind), line.Text);
+            }
+        }
+        if (changed)
+        {
+            LayOut();
+        }
+        return changed;
+    }
+
+    private bool ResolveFont(in UixCreditsMovieLine line, UixCreditsMoviePart part, string text)
+    {
+        UixTypography typography = key.Ui!.Typography;
+        string? family = ThemeHost.FontForText(MainMenuHost.Logger, MainMenuCredits.FontLanguage(text, line.Language), text, typography);
+        if (family is null)
+        {
+            return false;
+        }
+        if (!familyFonts.TryGetValue((family, part), out CairoFont? font))
+        {
+            familyFonts[(family, part)] = font = Font(UixLanguageFonts.WithTextFont(typography, family), part);
+        }
+        return textFonts.TryAdd((text, line.Language, part), font);
     }
 
     /// <summary>The text textures of <paramref name="line"/>, placed per the column's role / name / centred / stacked rules.</summary>
@@ -535,13 +649,13 @@ internal sealed class MainMenuMovieCreditsRenderer : IDisposable
             // Narrow column: the role centred from the line top, the names centred NameTop below it.
             for (int k = 0; k < line.Role.Count; k++)
             {
-                LoadedTexture t = Texture(line.Role[k], UixCreditsMoviePart.Role);
+                LoadedTexture t = Texture(line.Role[k], FontOf(line.Line, UixCreditsMoviePart.Role, line.Line.Role));
                 build.Add(new Segment(t, UixCreditsMoviePart.Role, UixPixel.RoundHalfUp((laid.Width - t.Width) / 2f),
                     line.RoleTop + k * line.RoleLineHeight + UixPixel.RoundHalfUp((line.RoleLineHeight - t.Height) / 2f)));
             }
             for (int k = 0; k < line.Name.Count; k++)
             {
-                LoadedTexture t = Texture(line.Name[k], UixCreditsMoviePart.Name);
+                LoadedTexture t = Texture(line.Name[k], FontOf(line.Line, UixCreditsMoviePart.Name, line.Line.Name));
                 build.Add(new Segment(t, UixCreditsMoviePart.Name, UixPixel.RoundHalfUp((laid.Width - t.Width) / 2f),
                     line.NameTop + k * line.NameLineHeight + UixPixel.RoundHalfUp((line.NameLineHeight - t.Height) / 2f)));
             }
@@ -550,15 +664,15 @@ internal sealed class MainMenuMovieCreditsRenderer : IDisposable
         {
             for (int k = 0; k < line.Role.Count; k++)
             {
-                LoadedTexture t = Texture(line.Role[k], UixCreditsMoviePart.Role);
+                LoadedTexture t = Texture(line.Role[k], FontOf(line.Line, UixCreditsMoviePart.Role, line.Line.Role));
                 // A stroked texture is padded by the outline on both sides: keep the glyphs (not the padding) on the gutter edge.
-                build.Add(new Segment(t, UixCreditsMoviePart.Role, laid.RoleRight - t.Width + outlinePadding[(int)UixCreditsMoviePart.Role],
+                build.Add(new Segment(t, UixCreditsMoviePart.Role, laid.RoleRight - t.Width + outlines[(int)UixCreditsMoviePart.Role].Padding,
                     line.RoleTop + k * line.RoleLineHeight + UixPixel.RoundHalfUp((line.RoleLineHeight - t.Height) / 2f)));
             }
             for (int k = 0; k < line.Name.Count; k++)
             {
-                LoadedTexture t = Texture(line.Name[k], UixCreditsMoviePart.Name);
-                build.Add(new Segment(t, UixCreditsMoviePart.Name, laid.NameLeft - outlinePadding[(int)UixCreditsMoviePart.Name],
+                LoadedTexture t = Texture(line.Name[k], FontOf(line.Line, UixCreditsMoviePart.Name, line.Line.Name));
+                build.Add(new Segment(t, UixCreditsMoviePart.Name, laid.NameLeft - outlines[(int)UixCreditsMoviePart.Name].Padding,
                     k * line.NameLineHeight + UixPixel.RoundHalfUp((line.NameLineHeight - t.Height) / 2f)));
             }
         }
@@ -567,7 +681,7 @@ internal sealed class MainMenuMovieCreditsRenderer : IDisposable
             UixCreditsMoviePart part = UixCreditsMovieLayout.PartOf(line.Line.Kind);
             for (int k = 0; k < line.Text.Count; k++)
             {
-                LoadedTexture t = Texture(line.Text[k], part);
+                LoadedTexture t = Texture(line.Text[k], FontOf(line.Line, part, line.Line.Text));
                 build.Add(new Segment(t, part, UixPixel.RoundHalfUp((laid.Width - t.Width) / 2f),
                     k * line.LineHeight + UixPixel.RoundHalfUp((line.LineHeight - t.Height) / 2f)));
             }
@@ -575,7 +689,7 @@ internal sealed class MainMenuMovieCreditsRenderer : IDisposable
         return build.ToArray();
     }
 
-    private LoadedTexture Texture(string text, UixCreditsMoviePart part) => api.Gui.TextTexture.GenTextTexture(text, fonts[(int)part]);
+    private LoadedTexture Texture(string text, CairoFont font) => api.Gui.TextTexture.GenTextTexture(text, font);
 
     private static void Free(Segment[] segments)
     {

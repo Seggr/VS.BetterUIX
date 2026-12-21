@@ -513,8 +513,8 @@ internal static class WorldsTabsPatch
 
         string[] labels =
         {
-            MainMenuHost.Text("betteruix:mainmenu-tab-singleplayer", Lang.Get("mainmenu-sp")),
-            MainMenuHost.Text("betteruix:mainmenu-tab-multiplayer", Lang.Get("mainmenu-mp")),
+            MainMenuHost.SingleplayerTab,
+            MainMenuHost.MultiplayerTab,
         };
         // Each tab grows to its label measured at the drawn font (the player's UI font weight included; DrawTabs' font) plus the side
         // padding, so a heavier weight never cuts "Singleplayer"; the theme is part of the rebuild key, so a weight change re-lays it out.

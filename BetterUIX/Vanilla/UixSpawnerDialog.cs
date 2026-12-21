@@ -50,41 +50,47 @@ internal static class UixSpawnerDialog
 
     public static readonly string[] AreaLabels = { "X1", "Y1", "Z1", "X2", "Y2", "Z2" };
 
-    /// <summary>The climate fields (MinRain MaxRain / MinTemp MaxTemp), vanilla keys and labels.</summary>
+    /// <summary>The climate fields (MinRain MaxRain / MinTemp MaxTemp), vanilla keys.</summary>
     public static readonly string[] ClimateKeys = { "minRain", "maxRain", "minTemp", "maxTemp" };
 
-    public static readonly string[] ClimateLabels = { "MinRain", "MaxRain", "MinTemp", "MaxTemp" };
+    public static string[] ClimateLabels => new[] { L("minrain", "MinRain"), L("maxrain", "MaxRain"), L("mintemp", "MinTemp"), L("maxtemp", "MaxTemp") };
 
     /// <summary>Every number field key (17), for theme rebuilds.</summary>
     public static readonly string[] NumberKeys = AreaKeys.Concat(ClimateKeys)
         .Concat(new[] { MinPlayerRangeKey, MaxPlayerRangeKey, IntervalKey, MaxEntitiesKey, SpawnCountKey, ChargeCapacityKey, RechargePerHourKey }).ToArray();
 
-    // Vanilla's hardcoded strings.
-    public const string EntitiesLabel = "Entities to spawn";
-    public const string AreaLabel = "Spawn area dimensions";
-    public const string RangeModeLabel = "Player range mode";
-    public const string MinRangeLabel = "Minimum player range";
-    public const string MaxRangeLabel = "Maximum player range";
-    public const string IntervalLabel = "Spawn Interval (ingame hours)";
-    public const string MaxEntitiesLabel = "Max concurrent entities to spawn";
-    public const string SpawnCountLabel = "Spawn 'x' entities, then remove block. Also used when worldgen climate is not suitable. Put 0 for infinite";
-    public const string PrimerLabel = "Begin spawning only after being imported";
-    public const string RechargeLabel = "Slowly recharge before spawning more entities";
-    public const string MaxChargeLabel = "Max charge";
-    public const string RechargeRateLabel = "Recharge rate per hour";
-    public const string ClimateLabel = "Climate conditions";
+    // Vanilla's hardcoded strings, translated here (in English: vanilla's wording, typo included).
+    private static string L(string id, string english) => UixSettingsPages.L("spawner-" + id, english);
+
+    public static string EntitiesLabel => L("entities", "Entities to spawn");
+    public static string AreaLabel => L("area", "Spawn area dimensions");
+    public static string RangeModeLabel => L("rangemode", "Player range mode");
+    public static string MinRangeLabel => L("minrange", "Minimum player range");
+    public static string MaxRangeLabel => L("maxrange", "Maximum player range");
+    public static string IntervalLabel => L("interval", "Spawn Interval (ingame hours)");
+    public static string MaxEntitiesLabel => L("maxentities", "Max concurrent entities to spawn");
+    public static string SpawnCountLabel => L("spawncount", "Spawn 'x' entities, then remove block. Also used when worldgen climate is not suitable. Put 0 for infinite");
+    public static string PrimerLabel => L("primer", "Begin spawning only after being imported");
+    public static string RechargeLabel => L("recharge", "Slowly recharge before spawning more entities");
+    public static string MaxChargeLabel => L("maxcharge", "Max charge");
+    public static string RechargeRateLabel => L("rechargerate", "Recharge rate per hour");
+    public static string ClimateLabel => L("climate", "Climate conditions");
 
     public static readonly string[] RangeModeValues = { "0", "1", "2", "3" };
 
-    public static readonly string[] RangeModeNames =
+    public static string[] RangeModeNames => new[]
     {
-        "Ignore player", "Spawn only when player is within minum range", "Spawn only when player is outside maximum range",
-        "Spawn only when player is outside minimum range but within maximum range",
+        L("range-ignore", "Ignore player"), L("range-near", "Spawn only when player is within minum range"),
+        L("range-far", "Spawn only when player is outside maximum range"),
+        L("range-between", "Spawn only when player is outside minimum range but within maximum range"),
     };
 
     public static readonly string[] ClimateModeValues = { "0", "1", "2" };
 
-    public static readonly string[] ClimateModeNames = { "Ignore climate conditions", "Season affected climate conditions", "Worldgen climate values" };
+    public static string[] ClimateModeNames => new[]
+    {
+        L("climate-ignore", "Ignore climate conditions"), L("climate-season", "Season affected climate conditions"), L("climate-worldgen", "Worldgen climate values"),
+    };
 
     // Our keys.
     private const string Prefix = "betteruix-spawner-";
@@ -161,7 +167,7 @@ internal static class UixSpawnerDialog
         float climate = ClimateLabels.Max(l => UixCreativeToolDialogs.LabelWidth(l, theme));
         float spawnCount = (float)Math.Ceiling(UixLabel.Measure(SpawnCountLabel, UixTextSize.Sm, null, UixSpawnerLayout.ColumnWidth, theme).Height);
         return UixSpawnerLayout.Compute(UixCreativeToolDialogs.LabelHeight(theme), UixCreativeToolDialogs.ControlHeight(theme), spawnCount, area, climate,
-            UixCreativeToolDialogs.ButtonWidth(Lang.Get("Close"), theme), UixCreativeToolDialogs.ButtonWidth(Lang.Get("Save"), theme));
+            UixCreativeToolDialogs.ButtonWidth(Lang.Get("general-close"), theme), UixCreativeToolDialogs.ButtonWidth(Lang.Get("general-save"), theme));
     }
 
     /// <summary>Adds every field at <paramref name="o"/> (dialog: vanilla keys; showcase: offset + key suffix). Values are set afterwards (UpdateFromServer).</summary>
@@ -182,11 +188,12 @@ internal static class UixSpawnerDialog
         composer.AddUixNumberEditor(o.Bounds(g.MinRange), null, o.Key(MinPlayerRangeKey));
         Label(composer, MaxRangeLabel, g.MaxRangeLabel, o, "maxrange");
         composer.AddUixNumberEditor(o.Bounds(g.MaxRange), null, o.Key(MaxPlayerRangeKey));
+        string[] climateLabels = ClimateLabels;
         Label(composer, ClimateLabel, g.ClimateModeLabel, o, "climatemode");
         composer.AddUixDropDown(ClimateModeValues, ClimateModeNames, 0, null, o.Bounds(g.ClimateMode), o.Key(ClimateModeKey));
         for (int i = 0; i < ClimateKeys.Length; i++)
         {
-            Label(composer, ClimateLabels[i], g.ClimateLabels[i], o, "climate-" + i);
+            Label(composer, climateLabels[i], g.ClimateLabels[i], o, "climate-" + i);
             composer.AddUixNumberEditor(o.Bounds(g.ClimateInputs[i]), content.OnDimensionsChanged, o.Key(ClimateKeys[i]));
         }
 
@@ -206,8 +213,8 @@ internal static class UixSpawnerDialog
         Label(composer, RechargeRateLabel, g.RechargeRateLabel, o, "rechargerate");
         composer.AddUixNumberEditor(o.Bounds(g.RechargeRate), null, o.Key(RechargePerHourKey));
 
-        composer.AddUixButton(Lang.Get("Close"), content.OnClose, o.Bounds(g.Close), UixButtonVariant.Outline, key: o.Key(Prefix + "close"));
-        composer.AddUixButton(Lang.Get("Save"), content.OnSave, o.Bounds(g.Save), UixButtonVariant.Primary, key: o.Key(Prefix + "save"));
+        composer.AddUixButton(Lang.Get("general-close"), content.OnClose, o.Bounds(g.Close), UixButtonVariant.Outline, key: o.Key(Prefix + "close"));
+        composer.AddUixButton(Lang.Get("general-save"), content.OnSave, o.Bounds(g.Save), UixButtonVariant.Primary, key: o.Key(Prefix + "save"));
     }
 
     private static void Label(GuiComposer composer, string text, BetterUIX.Controls.Rendering.UixRect rect, ToolDialogOrigin o, string id)
