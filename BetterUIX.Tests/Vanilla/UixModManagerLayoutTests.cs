@@ -1226,6 +1226,100 @@ public class UixModCardActionsTests
         Assert.Throws<ArgumentNullException>(() => UixModCardActions.MenuEntries(null!, new[] { true }));
         Assert.Throws<ArgumentNullException>(() => UixModCardActions.MenuEntries(new[] { "x" }, null!));
     }
+
+    // ---------- BetterMods' language-free data goes before the label ----------
+
+    [Theory]
+    [InlineData("Update", UixModCardActionKind.Update)]
+    [InlineData("FixDependencies", UixModCardActionKind.FixDependencies)]
+    [InlineData("Settings", UixModCardActionKind.Settings)]
+    [InlineData("OpenPage", UixModCardActionKind.OpenPage)]
+    [InlineData("AddShortcut", UixModCardActionKind.AddShortcut)]
+    [InlineData("Other", null)]
+    [InlineData("PurgeVersions", null)]
+    [InlineData("SomethingNew", null)]
+    [InlineData("update", null)] // case-sensitive (an enum member name)
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void MapKind(string? name, UixModCardActionKind? expected)
+        => Assert.Equal(expected, UixModCardActions.MapKind(name));
+
+    [Fact]
+    public void Classify_KnownKindWinsOverTheLabel_NullKindIsTheLabel()
+    {
+        foreach (UixModCardActionKind kind in Enum.GetValues<UixModCardActionKind>())
+        {
+            Assert.All(new[] { "Mod-Seite \u00f6ffnen", "Settings", "Update to 1.2.7", "", null },
+                label => Assert.Equal(kind, UixModCardActions.Classify(kind, label)));
+        }
+        string?[] labels =
+        {
+            "Settings", "Open mod page", "Add Shortcut", "Fix dependencies", "Fixing...", "Update to 1.2.7", "1.2.7 available", "Updating...",
+            "Delete", "", null,
+        };
+        Assert.All(labels, label => Assert.Equal(UixModCardActions.Classify(label), UixModCardActions.Classify(null, label)));
+    }
+
+    [Theory]
+    [InlineData("1.2.7", "Auf 1.2.7 aktualisieren", "1.2.7")]
+    [InlineData("  1.2.7 ", null, "1.2.7")]
+    [InlineData("2.0.0 (1.21)", "Update to 1.2.7", "2.0.0 (1.21)")] // the published one wins
+    [InlineData(null, "Update to 1.2.7", "1.2.7")]
+    [InlineData("", "1.2.7 available", "1.2.7")]
+    [InlineData("   ", "Update to 1.2.7", "1.2.7")]
+    [InlineData(null, "Auf 1.2.7 aktualisieren", null)]
+    [InlineData(null, null, null)]
+    public void UpdateVersion_PublishedElseFromTheLabel(string? version, string? label, string? expected)
+        => Assert.Equal(expected, UixModCardActions.UpdateVersion(version, label));
+
+    [Theory]
+    [InlineData(UixModCardActionKind.Update, true, "Wird aktualisiert...", true)]
+    [InlineData(UixModCardActionKind.Update, true, null, true)]
+    [InlineData(UixModCardActionKind.FixDependencies, true, "Fixing...", false)]
+    [InlineData(UixModCardActionKind.Update, false, "Update to 1.2.7", false)]
+    [InlineData(null, false, "Updating...", true)] // an older BetterMods: only the English label
+    [InlineData(null, false, "Wird aktualisiert...", false)]
+    [InlineData(null, true, "Wird aktualisiert...", false)] // busy, but not known with what
+    [InlineData(null, false, null, false)]
+    public void IsUpdating(UixModCardActionKind? kind, bool busy, string? label, bool expected)
+        => Assert.Equal(expected, UixModCardActions.IsUpdating(kind, busy, label));
+
+    [Fact]
+    public void MenuEntries_Kinds_TranslatedLabelsSortAsTheEnglishOnes()
+    {
+        string[] english = { "Settings", "Open mod page", "1.2.7 available", "Update to 1.2.7", "Custom A", "Fix dependencies", "Add Shortcut" };
+        string[] german =
+        {
+            "Einstellungen", "Mod-Seite \u00f6ffnen", "1.2.7 verf\u00fcgbar", "Auf 1.2.7 aktualisieren", "Eigenes A",
+            "Abh\u00e4ngigkeiten aufl\u00f6sen", "Verkn\u00fcpfung anlegen",
+        };
+        bool[] framed = { true, true, false, true, true, true, true };
+        UixModCardActionKind?[] kinds =
+        {
+            UixModCardActionKind.Settings, UixModCardActionKind.OpenPage, UixModCardActionKind.Update, UixModCardActionKind.Update, null,
+            UixModCardActionKind.FixDependencies, UixModCardActionKind.AddShortcut,
+        };
+        int[] expected = { 3, 5, 0, 1, 6, 4 };
+        Assert.Equal(expected, UixModCardActions.MenuEntries(english, framed));
+        Assert.Equal(expected, UixModCardActions.MenuEntries(german, framed, kinds));
+        // Without the kinds the translated labels say nothing: BetterMods' order stays.
+        Assert.Equal(new[] { 0, 1, 3, 4, 5, 6 }, UixModCardActions.MenuEntries(german, framed));
+    }
+
+    [Fact]
+    public void MenuEntries_Kinds_ShortListAndNullEntries_LabelDecides_NullListThrows()
+    {
+        string[] labels = { "Custom", "Settings", "Update to 1.2.7" };
+        bool[] framed = { true, true, true };
+        UixModCardActionKind? fix = UixModCardActionKind.FixDependencies;
+        // Index 0 has a kind; 1 and 2 have none (a short list, then null entries).
+        Assert.Equal(new[] { 2, 0, 1 }, UixModCardActions.MenuEntries(labels, framed, new[] { fix }));
+        Assert.Equal(new[] { 2, 0, 1 }, UixModCardActions.MenuEntries(labels, framed, new[] { fix, null, null }));
+        // No kinds at all: the overload without them.
+        Assert.Equal(new[] { 2, 1, 0 }, UixModCardActions.MenuEntries(labels, framed, Array.Empty<UixModCardActionKind?>()));
+        Assert.Equal(new[] { 2, 1, 0 }, UixModCardActions.MenuEntries(labels, framed));
+        Assert.Throws<ArgumentNullException>(() => UixModCardActions.MenuEntries(labels, framed, null!));
+    }
 }
 
 /// <summary>Texts of the mod manager layout (<see cref="UixModManagerText"/>).</summary>

@@ -350,4 +350,10 @@ public static class UixModsScreenText
     /// <summary>The banner tone for a BetterMods notice text (danger for the read-only and shortcut notices, else warning).</summary>
     public static UixModsTone NoticeTone(string? notice)
         => notice is ReadOnly or ShortcutFailed ? UixModsTone.Danger : UixModsTone.Warning;
+
+    /// <summary>
+    /// <see cref="NoticeTone(string?)"/> in every language: BetterMods translates its notices, but writes the two errors in the game's
+    /// error colour (<paramref name="errorColoured"/>); danger when either says so.
+    /// </summary>
+    public static UixModsTone NoticeTone(string? notice, bool errorColoured) => errorColoured ? UixModsTone.Danger : NoticeTone(notice);
 }

@@ -578,8 +578,9 @@ internal static class BetterModsPopups
         }
     }
 
-    private static bool Same(double[] a, double[]? b)
-        => b is { Length: >= 3 } && Math.Abs(a[0] - b[0]) < 0.01 && Math.Abs(a[1] - b[1]) < 0.01 && Math.Abs(a[2] - b[2]) < 0.01;
+    /// <summary>The same colour, alpha aside (false for a missing colour).</summary>
+    internal static bool Same(double[]? a, double[]? b)
+        => a is { Length: >= 3 } && b is { Length: >= 3 } && Math.Abs(a[0] - b[0]) < 0.01 && Math.Abs(a[1] - b[1]) < 0.01 && Math.Abs(a[2] - b[2]) < 0.01;
 
     /// <summary>A copy of <paramref name="font"/> in <paramref name="color"/>, keeping its own alpha (BetterMods' dim text stays dim).</summary>
     private static CairoFont Recoloured(CairoFont font, UixColor color)

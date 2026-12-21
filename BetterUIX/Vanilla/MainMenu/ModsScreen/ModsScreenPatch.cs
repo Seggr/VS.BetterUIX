@@ -347,7 +347,7 @@ internal static class ModsScreenPatch
             {
                 var button = (GuiElementTextButton)element;
                 ModsScreenState.Mark(button);
-                if (key == bridge.ApplyButtonKey || (key == bridge.UpdateButtonKey && button.Text == "Update all"))
+                if (key == bridge.ApplyButtonKey || (key == bridge.UpdateButtonKey && (bridge.UpdateButtonInstalls ?? button.Text == "Update all")))
                 {
                     primary.AddOrUpdate(button, key);
                 }

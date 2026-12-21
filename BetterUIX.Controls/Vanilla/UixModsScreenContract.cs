@@ -29,6 +29,24 @@ public static class UixModsScreenContract
     /// <summary>BetterMods 1.2.15+: <c>ModCardButton.Tooltip</c> (VTML hover text of one button).</summary>
     public const string ModCardButtonTooltip = "Tooltip";
 
+    /// <summary>
+    /// BetterMods 1.2.15+: <c>ModCardButton.Kind</c> (enum <c>ModCardActionKind</c>, read by member name; <see cref="UixModCardActions.MapKind"/>):
+    /// what the button does, in every language. Missing = its English label decides.
+    /// </summary>
+    public const string ModCardButtonActionKind = "Kind";
+
+    /// <summary>BetterMods 1.2.15+: <c>ModCardButton.Busy</c> (bool): the button's action is running ("Updating...", "Fixing...").</summary>
+    public const string ModCardButtonBusy = "Busy";
+
+    /// <summary>BetterMods 1.2.15+: <c>ModCardButton.UpdateVersion</c> (string): the version an update button offers.</summary>
+    public const string ModCardButtonUpdateVersion = "UpdateVersion";
+
+    /// <summary>
+    /// BetterMods 1.2.15+: <c>ModsScreenProfileUi.UpdateButtonInstalls</c> (static bool): the update header button installs ("Update all")
+    /// rather than checks. Missing = its English text decides.
+    /// </summary>
+    public const string UpdateButtonInstalls = "UpdateButtonInstalls";
+
     /// <summary>BetterMods 1.2.15+: <c>ModCard.TooltipAt(GuiElementModCell, int, int)</c> (the hovered button's hover text for its card tooltip).</summary>
     public const string ModCardTooltipAt = "TooltipAt";
 

@@ -159,8 +159,8 @@ internal sealed class WorldEditNewWorldView : WorldEditView
         {
             PlaystyleListEntry cell = cells[i];
             string? tag = string.IsNullOrWhiteSpace(cell.RightTopText) ? null : cell.RightTopText;
-            // BetterMods marks an unusable preset with this tag (and refuses the click itself).
-            bool unusable = tag == "Unavailable";
+            // BetterMods tags all its presets, an unusable one "Unavailable" (translated), and refuses the click itself.
+            bool unusable = UixWorldEditRules.IsUnusablePreset(tag is null ? null : BetterModsPlaystyles.Usable(cell.PlayStyle?.Code), tag);
             bool customized = i == selected && wcu is not null
                 && (WorldEditCustomization.IsCustomized(wcu) || (tag is null && wcu.MapsizeY != UixWorldHeightRules.DefaultHeight));
             WorldsGlyph glyph = tag is null ? WorldsGlyphs.Playstyle(cell.PlayStyle?.Code) : WorldsGlyph.Of(UixIcon.Bookmark);

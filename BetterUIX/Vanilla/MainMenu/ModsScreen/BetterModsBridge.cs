@@ -29,10 +29,12 @@ internal enum ModsCardButtonKind
 /// One BetterMods card button as BetterUIX sees it: its label, look, whether it acts, and its action (BetterMods' own). <paramref name="Icon"/>:
 /// BetterMods' <c>ModCardButton.Icon</c> mapped by <see cref="UixModCardIconButtons.Map"/> (null = a text button, also for an icon
 /// BetterUIX does not know, or with <see cref="UixVanillaUiConfig.RestyleBetterModsIconButtons"/> off); <paramref name="Tooltip"/>: the
-/// plain text of its <c>Tooltip</c> (null = none).
+/// plain text of its <c>Tooltip</c> (null = none). <paramref name="ActionKind"/>, <paramref name="Busy"/>, <paramref name="UpdateVersion"/>:
+/// BetterMods' optional language-free data (<c>ModCardButton.Kind</c> / <c>Busy</c> / <c>UpdateVersion</c>; null / false = unknown, the
+/// label decides).
 /// </summary>
 internal sealed record ModsCardButton(string Label, ModsCardButtonKind Kind, bool Clickable, Action? OnClick, UixModCardIconLook? Icon = null,
-    string? Tooltip = null)
+    string? Tooltip = null, UixModCardActionKind? ActionKind = null, bool Busy = false, string? UpdateVersion = null)
 {
     /// <summary>Drawn as a button (BetterMods' IsFramed) rather than bare text.</summary>
     public bool IsFramed => Kind is ModsCardButtonKind.Button or ModsCardButtonKind.WarningButton or ModsCardButtonKind.DisabledButton;
@@ -65,6 +67,10 @@ internal sealed class BetterModsBridge
     private readonly PropertyInfo buttonOnClick;
     private readonly PropertyInfo? buttonIcon;
     private readonly PropertyInfo? buttonTooltip;
+    private readonly PropertyInfo? buttonActionKind;
+    private readonly PropertyInfo? buttonBusy;
+    private readonly PropertyInfo? buttonUpdateVersion;
+    private readonly PropertyInfo? updateButtonInstalls;
     private readonly MethodInfo tryGetVersionZone;
     private readonly System.Func<ModCellEntry, bool> hasVersionPicker;
     private readonly MethodInfo groupFor;
@@ -112,6 +118,12 @@ internal sealed class BetterModsBridge
             buttonIcon = OptionalProperty(buttonType, UixModsScreenContract.ModCardButtonIcon);
             buttonTooltip = buttonIcon is null ? null : OptionalProperty(buttonType, UixModsScreenContract.ModCardButtonTooltip);
         }
+        // Optional (not part of the contract): BetterMods 1.2.15+ translates its texts and says what they mean without a language. Missing =
+        // the English texts decide, as before.
+        buttonActionKind = OptionalProperty(buttonType, UixModsScreenContract.ModCardButtonActionKind);
+        buttonBusy = OptionalProperty(buttonType, UixModsScreenContract.ModCardButtonBusy);
+        buttonUpdateVersion = OptionalProperty(buttonType, UixModsScreenContract.ModCardButtonUpdateVersion);
+        updateButtonInstalls = OptionalProperty(r.Type(UixModsScreenContract.ModsScreenProfileUi), UixModsScreenContract.UpdateButtonInstalls);
         tryGetVersionZone = r.Method(UixModsScreenContract.ModCellLayout, "TryGetVersionZone");
         hasVersionPicker = r.Method(UixModsScreenContract.ModCellLayout, "HasVersionPicker").CreateDelegate<System.Func<ModCellEntry, bool>>();
         groupFor = r.Method(UixModsScreenContract.ModsScreenProfileUi, "GroupFor");
@@ -167,6 +179,22 @@ internal sealed class BetterModsBridge
 
     /// <summary>The update header button key.</summary>
     public string UpdateButtonKey { get; }
+
+    /// <summary>Whether the update header button installs updates ("Update all"); null when BetterMods does not say (its text decides then).</summary>
+    public bool? UpdateButtonInstalls
+    {
+        get
+        {
+            try
+            {
+                return updateButtonInstalls?.GetValue(null) as bool?;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+    }
 
     /// <summary>BetterMods' profile tab strip element type.</summary>
     public Type ProfileTabsType { get; }
@@ -541,7 +569,22 @@ internal sealed class BetterModsBridge
                 tooltip = null;
             }
         }
-        return label.Length == 0 && icon is null ? null : new ModsCardButton(label, kind, clickable, onClick, icon, tooltip);
+        UixModCardActionKind? actionKind = null;
+        bool busy = false;
+        string? updateVersion = null;
+        try
+        {
+            actionKind = buttonActionKind?.GetValue(item) is Enum value ? UixModCardActions.MapKind(value.ToString()) : null;
+            busy = buttonBusy?.GetValue(item) is true;
+            updateVersion = buttonUpdateVersion?.GetValue(item) as string;
+        }
+        catch (Exception)
+        {
+            // A member that changed under us: what was read stays, the label decides the rest.
+        }
+        return label.Length == 0 && icon is null
+            ? null
+            : new ModsCardButton(label, kind, clickable, onClick, icon, tooltip, actionKind, busy, updateVersion);
     }
 
     /// <summary>Name-based member lookup over the loaded BetterMods assembly.</summary>

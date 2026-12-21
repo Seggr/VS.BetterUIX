@@ -747,7 +747,7 @@ internal static class ModManagerLayout
             {
                 if (ModsScreenState.Bridge is { } bridge)
                 {
-                    any = bridge.Buttons(e).Any(b => UixModCardActions.Classify(b.Label) == UixModCardActionKind.Update);
+                    any = bridge.Buttons(e).Any(b => UixModCardActions.Classify(b.ActionKind, b.Label) == UixModCardActionKind.Update);
                 }
             }
             catch (Exception)
@@ -997,7 +997,7 @@ internal static class ModManagerLayout
             items.Add(new UixMenuItem
             {
                 Label = b.Label,
-                Icon = MenuIcon(UixModCardActions.Classify(b.Label)),
+                Icon = MenuIcon(UixModCardActions.Classify(b.ActionKind, b.Label)),
                 Enabled = b.Clickable && b.Kind != ModsCardButtonKind.DisabledButton,
                 Danger = false,
             });

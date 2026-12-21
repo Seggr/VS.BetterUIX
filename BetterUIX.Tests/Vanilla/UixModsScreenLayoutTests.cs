@@ -456,6 +456,18 @@ public class UixModsScreenTextTests
     {
         Assert.Equal(expected, UixModsScreenText.NoticeTone(notice));
     }
+
+    [Theory]
+    [InlineData(UixModsScreenText.ReadOnly, false, UixModsTone.Danger)]
+    [InlineData(UixModsScreenText.ReadOnly, true, UixModsTone.Danger)]
+    [InlineData(UixModsScreenText.ShortcutFailed, false, UixModsTone.Danger)]
+    [InlineData(UixModsScreenText.ShortcutFailed, true, UixModsTone.Danger)]
+    [InlineData("Kein Speichern: Konfig unlesbar", false, UixModsTone.Warning)]
+    [InlineData("Kein Speichern: Konfig unlesbar", true, UixModsTone.Danger)]
+    [InlineData(null, false, UixModsTone.Warning)]
+    [InlineData(null, true, UixModsTone.Danger)]
+    public void NoticeTone_ErrorColourOrEnglishError_IsDanger(string? notice, bool errorColoured, UixModsTone expected)
+        => Assert.Equal(expected, UixModsScreenText.NoticeTone(notice, errorColoured));
 }
 
 public class UixModsScreenContractTests
@@ -467,6 +479,19 @@ public class UixModsScreenContractTests
         Assert.Equal(30, UixModsScreenContract.Members.Distinct().Count());
         Assert.All(UixModsScreenContract.Members, m => Assert.StartsWith("BetterMods.", m.Type));
         Assert.All(UixModsScreenContract.Members, m => Assert.False(string.IsNullOrWhiteSpace(m.Member)));
+    }
+
+    /// <summary>BetterMods' language-free data is optional: a BetterMods without it must keep the restyle (the English texts decide then).</summary>
+    [Fact]
+    public void LanguageFreeMembers_AreNotRequired()
+    {
+        string[] optional =
+        {
+            UixModsScreenContract.ModCardButtonActionKind, UixModsScreenContract.ModCardButtonBusy, UixModsScreenContract.ModCardButtonUpdateVersion,
+            UixModsScreenContract.UpdateButtonInstalls,
+        };
+        Assert.Equal(new[] { "Kind", "Busy", "UpdateVersion", "UpdateButtonInstalls" }, optional);
+        Assert.DoesNotContain(UixModsScreenContract.Members, m => optional.Contains(m.Member));
     }
 
     [Fact]

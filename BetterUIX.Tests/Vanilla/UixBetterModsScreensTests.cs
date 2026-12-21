@@ -595,6 +595,181 @@ public class UixBetterModsPopupIdTests
     }
 }
 
+/// <summary>
+/// BetterMods' language-free data behind its Mods screen and preset cards, against the installed BetterMods: the members BetterUIX reads, the
+/// data its code really gives its card buttons, and its translated texts. Skipped for a BetterMods without it, where the English text
+/// decides: a supported fallback.
+/// </summary>
+public class UixBetterModsLanguageFreeTests
+{
+    private const string Cards = "BetterMods.Gui.ModCardContent";
+    private const string Playstyles = "BetterMods.Playstyles.CustomPlaystyles";
+
+    private static BetterModsMetadata Installed => BetterModsMetadata.Instance;
+
+    /// <summary>The name of a <c>ModCardActionKind</c> value.</summary>
+    private static string KindName(int? value)
+        => Assert.Single(Installed.Constants(BetterModsMetadata.CardActionKinds), c => Convert.ToInt32(c.Value) == value).Key;
+
+    /// <summary>The card buttons BetterMods creates with an English label, all with the same data.</summary>
+    private static BetterModsMetadata.CardButton Created(string label)
+    {
+        BetterModsMetadata.CardButton[] buttons = Installed.CardButtons.Where(b => b.Label == label).ToArray();
+        Assert.True(buttons.Length > 0, $"{Installed.Source} creates no card button \"{label}\"");
+        Assert.All(buttons, b => Assert.StartsWith(Cards + ".", b.Method, StringComparison.Ordinal));
+        return Assert.Single(buttons.Select(b => b with { Method = "" }).Distinct());
+    }
+
+    [BetterModsWithLanguageFreeDataFact]
+    public void Members_HaveTheShapeBetterUixReads()
+    {
+        BetterModsMetadata m = Installed;
+        string button = UixModsScreenContract.ModCardButton;
+        Assert.Equal("instance " + BetterModsMetadata.CardActionKinds, m.Shape(button, UixModsScreenContract.ModCardButtonActionKind));
+        Assert.Equal("instance Boolean", m.Shape(button, UixModsScreenContract.ModCardButtonBusy));
+        Assert.Equal("instance String", m.Shape(button, UixModsScreenContract.ModCardButtonUpdateVersion));
+        Assert.Equal("static Boolean", m.Shape(UixModsScreenContract.ModsScreenProfileUi, UixModsScreenContract.UpdateButtonInstalls));
+
+        // An enum (value__ is its value) with every name we map, and Other.
+        Assert.True(m.HasMember(BetterModsMetadata.CardActionKinds, "value__"), $"{BetterModsMetadata.CardActionKinds} is no enum in {m.Source}");
+        Assert.Superset(new HashSet<string> { "Other", "Update", "FixDependencies", "Settings", "OpenPage", "AddShortcut" },
+            m.Constants(BetterModsMetadata.CardActionKinds).Keys.ToHashSet());
+
+        string find = m.Shape(Playstyles, "Find") ?? "";
+        Assert.StartsWith("static ", find, StringComparison.Ordinal);
+        Assert.EndsWith("(String)", find, StringComparison.Ordinal);
+        Assert.Equal("instance Boolean", m.Shape(find["static ".Length..^"(String)".Length], "Usable"));
+    }
+
+    /// <summary>Each button BetterMods creates has the kind that maps to what its English label stands for, and says when it is busy.</summary>
+    [BetterModsWithLanguageFreeDataTheory]
+    [InlineData("Settings", UixModCardActionKind.Settings, false, false)]
+    [InlineData("Open mod page", UixModCardActionKind.OpenPage, false, false)]
+    [InlineData("Add Shortcut", UixModCardActionKind.AddShortcut, false, false)]
+    [InlineData("Fix dependencies", UixModCardActionKind.FixDependencies, false, false)]
+    [InlineData("Fixing...", UixModCardActionKind.FixDependencies, true, false)]
+    [InlineData("Updating...", UixModCardActionKind.Update, true, false)]
+    [InlineData("Update to {0}", UixModCardActionKind.Update, false, true)]
+    [InlineData("{0} available", UixModCardActionKind.Update, false, true)]
+    public void CreatedButton_KindMatchesItsEnglishLabel(string label, UixModCardActionKind action, bool busy, bool version)
+    {
+        BetterModsMetadata.CardButton button = Created(label);
+        Assert.Equal(action, UixModCardActions.Classify(UixBetterModsPopupKindsTests.Shown(label)));
+        Assert.Equal(action, UixModCardActions.MapKind(KindName(button.Kind)));
+        Assert.Equal((busy, version), (button.Busy, button.HasVersion));
+    }
+
+    /// <summary>No button is left out: each one's label and kind could be read, and a kind we do not map has a label we do not know either.</summary>
+    [BetterModsWithLanguageFreeDataFact]
+    public void EveryCreatedButton_LabelAndKindAgree()
+    {
+        Assert.NotEmpty(Installed.CardButtons);
+        Assert.All(Installed.CardButtons, b =>
+        {
+            Assert.True(b.Label is not null && b.Kind is not null, $"{b.Method}: label \"{b.Label}\", kind {b.Kind} not read");
+            Assert.Equal(UixModCardActions.Classify(UixBetterModsPopupKindsTests.Shown(b.Label!)),
+                UixModCardActions.MapKind(KindName(b.Kind)) ?? UixModCardActionKind.Other);
+        });
+    }
+
+    /// <summary>
+    /// What BetterUIX makes of a card label: with <paramref name="known"/>, from the data BetterMods creates the button
+    /// <paramref name="english"/> with; else from the shown text alone.
+    /// </summary>
+    private static object Card(string english, string shown, bool known)
+    {
+        BetterModsMetadata.CardButton? button = known ? Created(english) : null;
+        UixModCardActionKind? kind = button is null ? null : UixModCardActions.MapKind(KindName(button.Kind));
+        string? version = button is { HasVersion: true } ? UixBetterModsPopupKindsTests.Shown("{0}") : null;
+        return (UixModCardActions.Classify(kind, shown), UixModCardActions.UpdateVersion(version, shown),
+            UixModCardActions.IsUpdating(kind, button is { Busy: true }, shown));
+    }
+
+    /// <summary>What BetterUIX makes of one of BetterMods' texts, from its language-free data (<paramref name="known"/>) or the text alone.</summary>
+    private static object Result(string english, string shown, bool known) => english switch
+    {
+        UixWorldEditRules.UnavailableTag => UixWorldEditRules.IsUnusablePreset(known ? false : null, shown),
+        UixModsScreenText.ReadOnly or UixModsScreenText.ShortcutFailed => UixModsScreenText.NoticeTone(shown, errorColoured: known),
+        _ => Card(english, shown, known),
+    };
+
+    /// <summary>
+    /// Every text means the same in each language BetterMods ships. The translated text alone does not: that is why the language-free data is
+    /// needed.
+    /// </summary>
+    [BetterModsWithLanguageFreeDataTheory]
+    [InlineData("Open mod page")]
+    [InlineData("Add Shortcut")]
+    [InlineData("Fix dependencies")]
+    [InlineData("Fixing...")]
+    [InlineData("Updating...")]
+    [InlineData("Update to {0}")]
+    [InlineData("{0} available")]
+    [InlineData(UixWorldEditRules.UnavailableTag)]
+    [InlineData(UixModsScreenText.ReadOnly)]
+    [InlineData(UixModsScreenText.ShortcutFailed)]
+    public void Translated_SameAsEnglish_OnlyByTheLanguageFreeData(string english)
+    {
+        Assert.All(new[] { "de", "fr", "ru", "ja" }, l => Assert.Contains(l, Installed.Languages.Keys));
+        AssertSameAsEnglish(english, Installed.Languages.Select(l => (l.Key, l.Value.GetValueOrDefault(english) ?? Array.Empty<string>())));
+    }
+
+    /// <summary>"Settings" is the game's own word (game-keys), so it is in no language file; the words are the game's for that key.</summary>
+    [BetterModsWithLanguageFreeDataFact]
+    public void Settings_TheGamesWord_SameAsEnglish_OnlyByTheLanguageFreeData()
+    {
+        Assert.Equal(new[] { "mainmenu-settings" }, Installed.GameWords["Settings"]);
+        Assert.All(Installed.Languages, l => Assert.False(l.Value.ContainsKey("Settings"), l.Key));
+        AssertSameAsEnglish("Settings", new[]
+        {
+            ("de", new[] { "Einstellungen" }), ("fr", new[] { "Options" }), ("ru", new[] { "\u041d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438" }),
+            ("ja", new[] { "\u8a2d\u5b9a" }),
+        });
+    }
+
+    /// <summary>
+    /// The header button's text: BetterMods still writes "Update all", and no language shows it that way, so only
+    /// <c>UpdateButtonInstalls</c> tells there (the choice between the two is in the mod's ModsScreenPatch).
+    /// </summary>
+    [BetterModsWithLanguageFreeDataFact]
+    public void UpdateAll_NoTranslationIsTheEnglishText()
+    {
+        const string text = "Update all";
+        Assert.Contains(Installed.Methods, m => m.Name == "BetterMods.Gui.ModUpdateUi.HeaderStatus" && m.Literals.Contains(text));
+        Assert.All(Installed.Languages, l =>
+        {
+            Assert.True(l.Value.TryGetValue(text, out string[]? forms) && forms.Length > 0, l.Key);
+            Assert.DoesNotContain(text, forms!);
+        });
+    }
+
+    private static void AssertSameAsEnglish(string english, IEnumerable<(string Language, string[] Forms)> translations)
+    {
+        object expected = Result(english, UixBetterModsPopupKindsTests.Shown(english), known: false);
+        Assert.Equal(expected, Result(english, UixBetterModsPopupKindsTests.Shown(english), known: true));
+        var wrong = new List<string>();
+        foreach ((string language, string[] forms) in translations)
+        {
+            if (forms.Length == 0 || forms.Any(string.IsNullOrEmpty))
+            {
+                wrong.Add($"{language}: \"{english}\" is not translated");
+            }
+            foreach (string shown in forms.Select(UixBetterModsPopupKindsTests.Shown))
+            {
+                if (!Result(english, shown, known: true).Equals(expected))
+                {
+                    wrong.Add($"{language}: \"{shown}\" with BetterMods' data is {Result(english, shown, known: true)}, English is {expected}");
+                }
+                if (Result(english, shown, known: false).Equals(expected))
+                {
+                    wrong.Add($"{language}: \"{shown}\" alone is already read like the English text");
+                }
+            }
+        }
+        Assert.True(wrong.Count == 0, string.Join(Environment.NewLine, wrong));
+    }
+}
+
 /// <summary>Reads BetterMods.dll's metadata (types, members, constants, string literals, method bodies, language files) without loading it.</summary>
 internal sealed class BetterModsMetadata
 {
@@ -607,13 +782,25 @@ internal sealed class BetterModsMetadata
         UixBetterModsPopupContract.Confirm, UixBetterModsPopupContract.TextPrompt, UixBetterModsPopupContract.ProfileMismatch,
     };
 
+    /// <summary>The enum behind <c>ModCardButton.Kind</c> (first seen in 1.2.15).</summary>
+    public const string CardActionKinds = "BetterMods.Gui.ModCardActionKind";
+
     private const string LanguagePrefix = "BetterMods.Localization.";
+
+    /// <summary>The file that maps BetterMods' texts to the game's language keys; it is no language.</summary>
+    private const string GameKeys = "game-keys";
 
     /// <summary>
     /// A method ("Type.Method", nested types as "Outer+Inner"): its string literals, and the question screens it creates, each with the
     /// literal loaded directly before the call: the last argument, popupKind. Null = no literal there (a helper passes its parameter on).
     /// </summary>
     public sealed record MethodUse(string Name, IReadOnlyList<string> Literals, IReadOnlyList<(string Screen, string? Id)> Questions);
+
+    /// <summary>
+    /// A <c>new ModCardButton(...)</c>: the English label and the kind value it is created with (null = not a text / a constant at the call),
+    /// and whether its initializer says Busy = true and sets UpdateVersion.
+    /// </summary>
+    public sealed record CardButton(string Method, string? Label, int? Kind, bool Busy, bool HasVersion);
 
     private static readonly IReadOnlyDictionary<short, OpCode> OpCodesByValue = typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static)
         .Select(f => (OpCode)f.GetValue(null)!).ToDictionary(c => c.Value);
@@ -628,10 +815,16 @@ internal sealed class BetterModsMetadata
     /// <summary>"Type.Property" of the string properties with a public instance getter.</summary>
     private readonly HashSet<string> publicStrings;
 
+    /// <summary>"Type.Member" -> <see cref="Shape(string, string)"/>.</summary>
+    private readonly Dictionary<string, string> shapes;
+
     private BetterModsMetadata(string source, Dictionary<string, (HashSet<string>, Dictionary<string, object?>)> types, List<string> strings,
         Dictionary<(string, string), string> translated, HashSet<string> publicStrings, List<MethodUse> methods,
-        Dictionary<string, IReadOnlyDictionary<string, string[]>> languages)
+        Dictionary<string, IReadOnlyDictionary<string, string[]>> languages, Dictionary<string, string> shapes, List<CardButton> cardButtons)
     {
+        this.shapes = shapes;
+        CardButtons = cardButtons;
+        GameWords = languages.Remove(GameKeys, out IReadOnlyDictionary<string, string[]>? words) ? words : new Dictionary<string, string[]>();
         this.publicStrings = publicStrings;
         Methods = methods;
         Languages = languages;
@@ -654,6 +847,25 @@ internal sealed class BetterModsMetadata
 
     /// <summary>The embedded language files: language -> English text -> its translation (a plural text: every form).</summary>
     public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string[]>> Languages { get; }
+
+    /// <summary>The texts BetterMods takes from the game -> the game's language key.</summary>
+    public IReadOnlyDictionary<string, string[]> GameWords { get; }
+
+    /// <summary>The card buttons BetterMods creates, in code order.</summary>
+    public IReadOnlyList<CardButton> CardButtons { get; }
+
+    /// <summary>This BetterMods says what its cards mean without a language. Any trace counts, as for <see cref="HasPopupIds"/>.</summary>
+    public bool HasLanguageFreeData => types.ContainsKey(CardActionKinds)
+        || HasMember(UixModsScreenContract.ModCardButton, UixModsScreenContract.ModCardButtonActionKind)
+        || HasMember(UixModsScreenContract.ModCardButton, UixModsScreenContract.ModCardButtonBusy)
+        || HasMember(UixModsScreenContract.ModCardButton, UixModsScreenContract.ModCardButtonUpdateVersion)
+        || HasMember(UixModsScreenContract.ModsScreenProfileUi, UixModsScreenContract.UpdateButtonInstalls);
+
+    /// <summary>
+    /// A field, readable property or method as "static|instance type(parameter types)", the brackets for a method only; types by full name
+    /// (nested "Outer+Inner"), the simple ones as "Boolean", "String", any other kind of type "?". Null when it does not exist.
+    /// </summary>
+    public string? Shape(string type, string member) => shapes.GetValueOrDefault(type + "." + member);
 
     /// <summary>This BetterMods has popup ids. Any trace of them counts, so a half-changed contract fails its test instead of skipping it.</summary>
     public bool HasPopupIds => types.ContainsKey(PopupKinds) || QuestionScreens.Any(s => HasMember(s, UixBetterModsPopupContract.PopupKindProperty));
@@ -793,12 +1005,15 @@ internal sealed class BetterModsMetadata
         var translated = new Dictionary<(string, string), string>();
         var publicStrings = new HashSet<string>(StringComparer.Ordinal);
         var methods = new List<MethodUse>();
+        var shapes = new Dictionary<string, string>(StringComparer.Ordinal);
+        var cardButtons = new List<CardButton>();
         foreach (TypeDefinitionHandle th in md.TypeDefinitions)
         {
             TypeDefinition td = md.GetTypeDefinition(th);
             string ns = md.GetString(td.Namespace);
             string name = md.GetString(td.Name);
             string full = ns.Length > 0 ? ns + "." + name : name;
+            string shaped = FullName(md, th) + ".";
             var members = new HashSet<string>(StringComparer.Ordinal);
             var constants = new Dictionary<string, object?>(StringComparer.Ordinal);
             foreach (FieldDefinitionHandle fh in td.GetFields())
@@ -806,6 +1021,7 @@ internal sealed class BetterModsMetadata
                 FieldDefinition fd = md.GetFieldDefinition(fh);
                 string fn = md.GetString(fd.Name);
                 members.Add(fn);
+                shapes[shaped + fn] = Shape(md, fd.Signature, (fd.Attributes & FieldAttributes.Static) != 0);
                 ConstantHandle ch = fd.GetDefaultValue();
                 if (!ch.IsNil)
                 {
@@ -821,10 +1037,17 @@ internal sealed class BetterModsMetadata
             {
                 MethodDefinition method = md.GetMethodDefinition(mh);
                 members.Add(md.GetString(method.Name));
-                if (method.RelativeVirtualAddress != 0 && ReadUse(md, method, pe.GetMethodBody(method.RelativeVirtualAddress).GetILBytes()!) is { } use)
+                shapes[shaped + md.GetString(method.Name)] = Shape(md, method.Signature, (method.Attributes & MethodAttributes.Static) != 0);
+                if (method.RelativeVirtualAddress == 0)
+                {
+                    continue;
+                }
+                byte[] il = pe.GetMethodBody(method.RelativeVirtualAddress).GetILBytes()!;
+                if (ReadUse(md, method, il) is { } use)
                 {
                     methods.Add(use);
                 }
+                cardButtons.AddRange(ReadCardButtons(pe, md, method, il));
             }
             foreach (PropertyDefinitionHandle ph in td.GetProperties())
             {
@@ -835,11 +1058,14 @@ internal sealed class BetterModsMetadata
                 {
                     publicStrings.Add(full + "." + pn);
                 }
-                if (property.GetAccessors().Getter is { IsNil: false } getter && md.GetMethodDefinition(getter) is { RelativeVirtualAddress: not 0 } method
-                    && (method.Attributes & MethodAttributes.Static) != 0
-                    && TranslatedLiteral(pe.GetMethodBody(method.RelativeVirtualAddress).GetILBytes()!, t => IsEmptyArray(md, t), t => IsTranslate(md, t)) is { } token)
+                if (property.GetAccessors().Getter is not { IsNil: false } getter)
                 {
-                    translated[(full, pn)] = md.GetUserString((UserStringHandle)MetadataTokens.Handle(token));
+                    continue;
+                }
+                shapes[shaped + pn] = Shape(md, property.Signature, (md.GetMethodDefinition(getter).Attributes & MethodAttributes.Static) != 0);
+                if (TranslatedText(pe, md, md.GetMethodDefinition(getter)) is { } text)
+                {
+                    translated[(full, pn)] = text;
                 }
             }
             types[full] = (members, constants);
@@ -851,7 +1077,98 @@ internal sealed class BetterModsMetadata
             strings.Add(md.GetUserString(us));
             us = md.GetNextHandle(us);
         }
-        return new BetterModsMetadata(source, types, strings, translated, publicStrings, methods, ReadLanguages(pe, md));
+        return new BetterModsMetadata(source, types, strings, translated, publicStrings, methods, ReadLanguages(pe, md), shapes, cardButtons);
+    }
+
+    /// <summary>The literal of a static method that only translates it (<see cref="TranslatedLiteral"/>), else null.</summary>
+    private static string? TranslatedText(PEReader pe, MetadataReader md, MethodDefinition method)
+        => method.RelativeVirtualAddress != 0 && (method.Attributes & MethodAttributes.Static) != 0
+            && TranslatedLiteral(pe.GetMethodBody(method.RelativeVirtualAddress).GetILBytes()!, t => IsEmptyArray(md, t), t => IsTranslate(md, t)) is { } token
+            ? md.GetUserString((UserStringHandle)MetadataTokens.Handle(token)) : null;
+
+    private static string Shape(MetadataReader md, BlobHandle signature, bool isStatic)
+    {
+        BlobReader reader = md.GetBlobReader(signature);
+        SignatureHeader header = reader.ReadSignatureHeader();
+        if (header.IsGeneric)
+        {
+            return "?";
+        }
+        int parameters = header.Kind == SignatureKind.Field ? 0 : reader.ReadCompressedInteger();
+        string shape = (isStatic ? "static " : "instance ") + TypeName(md, ref reader);
+        var names = new List<string>();
+        // After a "?" the reader is inside that type, so nothing more can be read.
+        while (names.Count < parameters && !shape.EndsWith('?') && !names.Contains("?"))
+        {
+            names.Add(TypeName(md, ref reader));
+        }
+        return header.Kind == SignatureKind.Method || parameters > 0 ? shape + "(" + string.Join(", ", names) + ")" : shape;
+    }
+
+    private static string TypeName(MetadataReader md, ref BlobReader reader)
+    {
+        SignatureTypeCode code = reader.ReadSignatureTypeCode();
+        if (code == SignatureTypeCode.TypeHandle)
+        {
+            EntityHandle type = reader.ReadTypeHandle();
+            return type.Kind switch
+            {
+                HandleKind.TypeDefinition => FullName(md, (TypeDefinitionHandle)type),
+                HandleKind.TypeReference => md.GetString(md.GetTypeReference((TypeReferenceHandle)type).Name),
+                _ => "?",
+            };
+        }
+        return code is (>= SignatureTypeCode.Void and <= SignatureTypeCode.String) or SignatureTypeCode.Object ? code.ToString() : "?";
+    }
+
+    /// <summary>
+    /// The card buttons a method body creates. The label is the last text loaded before the constructor call (a literal, or a getter that only
+    /// translates one), forgotten at every branch and button, so it is that call's own; the kind is the constant loaded for the constructor's
+    /// <c>kind</c> parameter, with only constants after it.
+    /// </summary>
+    private static List<CardButton> ReadCardButtons(PEReader pe, MetadataReader md, MethodDefinition method, byte[] il)
+    {
+        var buttons = new List<CardButton>();
+        var constants = new List<int?>(); // of each instruction so far, null = no constant
+        string? label = null;
+        bool initializing = false; // between a button's constructor and the next branch or text
+        foreach ((OpCode code, int token) in Instructions(il).Where(i => i.Code != OpCodes.Nop))
+        {
+            MethodDefinition? called = code.OperandType == OperandType.InlineMethod && MetadataTokens.EntityHandle(token) is { Kind: HandleKind.MethodDefinition } handle
+                ? md.GetMethodDefinition((MethodDefinitionHandle)handle) : null;
+            string? text = code == OpCodes.Ldstr ? md.GetUserString((UserStringHandle)MetadataTokens.Handle(token))
+                : code == OpCodes.Call && called is { } getter ? TranslatedText(pe, md, getter) : null;
+            if (text is not null || code.FlowControl is FlowControl.Branch or FlowControl.Cond_Branch or FlowControl.Return or FlowControl.Throw)
+            {
+                label = text;
+                initializing = false;
+            }
+            else if (called is { } target && FullName(md, target.GetDeclaringType()) == UixModsScreenContract.ModCardButton)
+            {
+                string member = md.GetString(target.Name);
+                if (code == OpCodes.Newobj)
+                {
+                    Parameter[] parameters = target.GetParameters().Select(md.GetParameter).Where(p => p.SequenceNumber > 0).ToArray();
+                    int position = parameters.Where(p => md.GetString(p.Name) == "kind").Select(p => (int)p.SequenceNumber).SingleOrDefault();
+                    int?[] last = constants.TakeLast(position == 0 ? 0 : parameters.Length - position + 1).ToArray();
+                    buttons.Add(new CardButton(FullName(md, method.GetDeclaringType()) + "." + md.GetString(method.Name), label,
+                        last.Contains(null) ? null : last.FirstOrDefault(), Busy: false, HasVersion: false));
+                    label = null;
+                    initializing = true;
+                }
+                else if (initializing && member == "set_" + UixModsScreenContract.ModCardButtonBusy)
+                {
+                    buttons[^1] = buttons[^1] with { Busy = constants[^1] == 1 };
+                }
+                else if (initializing && member == "set_" + UixModsScreenContract.ModCardButtonUpdateVersion)
+                {
+                    buttons[^1] = buttons[^1] with { HasVersion = true };
+                }
+            }
+            // ldc.i4.0 to ldc.i4.8 carry their value in the opcode; BetterMods needs no larger one here.
+            constants.Add(code.Value >= OpCodes.Ldc_I4_0.Value && code.Value <= OpCodes.Ldc_I4_8.Value ? code.Value - OpCodes.Ldc_I4_0.Value : null);
+        }
+        return buttons;
     }
 
     /// <summary>The literals and question screens of a method body, or null when it has neither.</summary>
@@ -908,7 +1225,9 @@ internal sealed class BetterModsMetadata
             && signature.ReadSignatureTypeCode() == SignatureTypeCode.String;
     }
 
-    /// <summary>The <c>BetterMods.Localization.&lt;language&gt;.json</c> resources: a text, or an object with its plural forms.</summary>
+    /// <summary>
+    /// The <c>BetterMods.Localization.&lt;language&gt;.json</c> resources, <see cref="GameKeys"/> too: a text, or an object with its plural forms.
+    /// </summary>
     private static Dictionary<string, IReadOnlyDictionary<string, string[]>> ReadLanguages(PEReader pe, MetadataReader md)
     {
         var languages = new Dictionary<string, IReadOnlyDictionary<string, string[]>>(StringComparer.Ordinal);
@@ -916,9 +1235,7 @@ internal sealed class BetterModsMetadata
         {
             ManifestResource resource = md.GetManifestResource(handle);
             string name = md.GetString(resource.Name);
-            // game-keys maps BetterMods' texts to the game's language keys; it is no language.
-            if (!resource.Implementation.IsNil || !name.StartsWith(LanguagePrefix, StringComparison.Ordinal) || !name.EndsWith(".json", StringComparison.Ordinal)
-                || name == LanguagePrefix + "game-keys.json")
+            if (!resource.Implementation.IsNil || !name.StartsWith(LanguagePrefix, StringComparison.Ordinal) || !name.EndsWith(".json", StringComparison.Ordinal))
             {
                 continue;
             }
@@ -1027,4 +1344,23 @@ public sealed class BetterModsWithPopupIdsFactAttribute : FactAttribute
 public sealed class BetterModsWithPopupIdsTheoryAttribute : TheoryAttribute
 {
     public BetterModsWithPopupIdsTheoryAttribute() => Skip = BetterModsPopupIds.Skip;
+}
+
+/// <summary>Why a test of BetterMods' language-free card data is skipped; null = it runs.</summary>
+internal static class BetterModsLanguageFreeData
+{
+    public static string? Skip => !BetterModsMetadata.Available ? "BetterMods not installed (set BETTERMODS_DLL to BetterMods.dll)."
+        : !BetterModsMetadata.Instance.HasLanguageFreeData ? "This BetterMods has no language-free card data (older than 1.2.15); its texts decide." : null;
+}
+
+/// <summary>A fact that is skipped without BetterMods.dll or its language-free data (see <see cref="BetterModsMetadata.HasLanguageFreeData"/>).</summary>
+public sealed class BetterModsWithLanguageFreeDataFactAttribute : FactAttribute
+{
+    public BetterModsWithLanguageFreeDataFactAttribute() => Skip = BetterModsLanguageFreeData.Skip;
+}
+
+/// <summary>A theory that is skipped without BetterMods.dll or its language-free data (see <see cref="BetterModsMetadata.HasLanguageFreeData"/>).</summary>
+public sealed class BetterModsWithLanguageFreeDataTheoryAttribute : TheoryAttribute
+{
+    public BetterModsWithLanguageFreeDataTheoryAttribute() => Skip = BetterModsLanguageFreeData.Skip;
 }

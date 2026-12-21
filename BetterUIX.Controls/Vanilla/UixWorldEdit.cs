@@ -500,6 +500,9 @@ public static class UixWorldEditRules
     /// <summary>The save file extension.</summary>
     public const string SaveExtension = ".vcdbs";
 
+    /// <summary>BetterMods' (English) tag on a playstyle preset that cannot be used.</summary>
+    public const string UnavailableTag = "Unavailable";
+
     private static readonly Regex FileNameStrip = new("[^\\w\\d0-9_\\- ]+", RegexOptions.CultureInvariant);
     private static readonly char[] InvalidFileNameChars = { '\\', '/', ':', '*', '?', '"', '<', '>', '|' };
 
@@ -509,6 +512,12 @@ public static class UixWorldEditRules
     private static readonly string[] CreativeFirst = { "Vintage", "Massive", "Dark", "Serene", "Epic", "Gloomy", "Peaceful", "Foggy", "Sunny" };
     private static readonly string[] CreativeSecond = { "Test", "Superflat", "Creative", "Freestyle", "Doodle" };
     private static readonly string[] CreativeThird = { "Place", "Lands", "Story", "World" };
+
+    /// <summary>
+    /// Whether a playstyle card is an unusable BetterMods preset: what BetterMods says (<paramref name="usable"/>) when known, else its
+    /// English <paramref name="tag"/> (BetterMods translates the tag).
+    /// </summary>
+    public static bool IsUnusablePreset(bool? usable, string? tag) => usable is { } known ? !known : tag == UnavailableTag;
 
     /// <summary>
     /// <c>GuiScreenSingleplayerNewWorld.CreateWorld</c>: the save file name for a world name. Lower case, characters outside
