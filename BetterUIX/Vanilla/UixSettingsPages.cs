@@ -131,7 +131,7 @@ internal sealed class UixSettingsPages
     }
 
     private static UixSettingRow Select(string id, string nameKey, string? hoverKey, IReadOnlyList<string> options, Func<int> get, Action<int> set,
-        bool advanced = false, bool restart = false, bool rebuild = false)
+        bool advanced = false, bool restart = false, bool rebuild = false, Func<int, CairoFont, CairoFont>? optionFont = null)
     {
         string? help = Help(hoverKey);
         return new UixSettingRow
@@ -146,6 +146,7 @@ internal sealed class UixSettingsPages
             RequiresRestart = restart,
             RebuildsPage = rebuild,
             Options = options,
+            OptionFont = optionFont,
             Int = new UixSettingValue<int>(get, set),
         };
     }
@@ -631,6 +632,16 @@ internal sealed class UixSettingsPages
     private UixSettingPage Interface()
     {
         GuiCompositeSettings.getLanguages(out string[] codes, out string[] names);
+        // Each language's own name in a font that can draw it. Asked for the selected row when the page is built and for the others when the
+        // list is opened (UixSelect), so a language font loads then, once.
+        CairoFont LanguageFace(int index, CairoFont font)
+        {
+            if (index < 0 || index >= codes.Length || UixRuntime.Current?.Theme.Typography is not { } typography)
+            {
+                return font;
+            }
+            return UixFonts.WithFamily(font, typography, ThemeHost.FontForText(capi.Logger, codes[index], names[index], typography));
+        }
         int guiMax = ScreenManager.Platform.ScreenSize.Width > 3000 ? 24 : 16;
         var general = new List<UixSettingRow>
         {
@@ -643,7 +654,7 @@ internal sealed class UixSettingsPages
                     {
                         OnLanguageChanged(codes[v]);
                     }
-                }, restart: true),
+                }, restart: true, optionFont: LanguageFace),
         };
         if (window.StartupLanguage != "en")
         {

@@ -12,7 +12,7 @@ only to change them.
 | `zh-tw` | BetterUIX Sans TC | Noto Sans TC | Regular, Bold |
 | `th` | BetterUIX Sans Thai | Noto Sans Thai Looped | Regular, Bold |
 
-Arabic keeps the system font: the game draws Arabic unjoined and left to right with any font.
+Arabic keeps the system font: it has the joined letter forms (Arabic Presentation Forms) that BetterUIX draws Arabic with.
 
 ## Run
 

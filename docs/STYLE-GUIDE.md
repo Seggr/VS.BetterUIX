@@ -380,6 +380,9 @@ floors (§4.2) hold at maximum tint. Anchor: hotbar stability gauge (`UixHotbarH
     parts and wrapped lines follow it, and more than one line is lined up on the right of the widest one. Windows are NOT mirrored:
     labels, icons and controls keep their places, and spaces at the ends of a string stay on their side.
   - A text field that draws its own caret takes it from `UixArabicDrawing.CaretX`.
+- Text in a language that is not the loaded one (a language's own name, `Lang.GetL`) MUST get its font from `ThemeHost.FontForText`,
+  a paragraph from `ThemeHost.TextIn` (font and line-break rule), measured and drawn in that font; ask only for text about to show,
+  because it can load a font. Rule: `UixLanguageFonts.ForText` (keep the UI font when it has every character).
 - Font objects MUST come from `UixFonts.Create(theme.Typography, size, weight)`; game fonts (`CairoFont.WhiteDetailText`
   etc.) only where the element stays vanilla-drawn (tier A/B). Main-menu, loading and Mods screen text uses
   `MainMenuUi.Font(size, weight)` (`UixFonts.Create` on `MainMenuUi.Theme`, whose families fall back to the game font only
@@ -448,7 +451,7 @@ floors (§4.2) hold at maximum tint. Anchor: hotbar stability gauge (`UixHotbarH
 - Lang fallback helpers return the unformatted template (`UixLang.Template(key, fallback)`,
   `BetterUIX.Controls/Core/UixLang.cs`) and the caller formats it with the real arguments; never `Lang.Get(key)` without
   arguments for a template with placeholders (the game's `string.Format` with no arguments throws inside it and logs an
-  error on every call).
+  error on every call). A label the game translates too uses `UixLang.OwnOrGame` (our text for the language, else the game's).
 - Text sent to chat or returned from commands is VTML: a raw `<` starts a tag and swallows the rest. Escape plain text
   (mod ids, owner names, method names, report lines) with `UixVtml.Escape` / `EscapeLines`
   (`BetterUIX.Controls/Core/UixVtml.cs`); chat lang strings carry no raw `<`, `>` or `&`. Log output stays plain.

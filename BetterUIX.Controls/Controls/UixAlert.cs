@@ -61,12 +61,13 @@ public static class UixAlertLayout
 /// 3px tone accent bar on the left and a 7% wash. A dismissible alert shows a close button (click it, or
 /// Enter / Space while the alert has focus) that hides the alert and its <see cref="Attached"/> elements
 /// (the action buttons added by <c>AddUixAlert</c>) and raises <see cref="OnDismissed"/>.
-/// Height 0 = content-driven (fixed width required).
+/// Height 0 = content-driven (fixed width required). The title and each body paragraph can name their own font family
+/// (<see cref="UixTextBlock"/>), for text in another language than the UI's.
 /// </summary>
 public class UixAlert : UixElement
 {
     private readonly UixTextTexture titleText;
-    private readonly UixTextTexture bodyText;
+    private readonly UixTextTexture[] bodyTexts;
     private readonly UixIconTexture iconTexture;
     private readonly UixIconTexture closeIcon;
     private readonly AnimatedValue<float> closeHover = AnimatedValue.Float(0f);
@@ -74,11 +75,18 @@ public class UixAlert : UixElement
     private readonly bool callout;
     private readonly bool dismissible;
     private readonly UixIcon icon;
-    private readonly string title;
-    private readonly string? body;
+    private readonly UixTextBlock title;
+    private readonly IReadOnlyList<UixTextBlock> body;
     private readonly float actionsHeight;
 
     public UixAlert(ICoreClientAPI capi, ElementBounds bounds, UixFeedbackTone tone, string title, string? body = null,
+        bool callout = false, bool dismissible = false, UixIcon? icon = null, float actionsHeight = 0f)
+        : this(capi, bounds, tone, new UixTextBlock(title), Blocks(body), callout, dismissible, icon, actionsHeight)
+    {
+    }
+
+    /// <summary>An alert whose title and body paragraphs (top to bottom) name their font families.</summary>
+    public UixAlert(ICoreClientAPI capi, ElementBounds bounds, UixFeedbackTone tone, UixTextBlock title, IReadOnlyList<UixTextBlock> body,
         bool callout = false, bool dismissible = false, UixIcon? icon = null, float actionsHeight = 0f)
         : base(capi, bounds, UixFeedbackStyles.AlertClass(tone, callout))
     {
@@ -86,11 +94,15 @@ public class UixAlert : UixElement
         this.callout = callout;
         this.dismissible = dismissible;
         this.icon = icon ?? UixFeedbackStyles.ToneIcon(tone);
-        this.title = title ?? "";
-        this.body = body;
+        this.title = title;
+        this.body = UixTextBlock.Merge(body);
         this.actionsHeight = Math.Max(0f, actionsHeight);
         titleText = new UixTextTexture(capi);
-        bodyText = new UixTextTexture(capi);
+        bodyTexts = new UixTextTexture[this.body.Count];
+        for (int i = 0; i < bodyTexts.Length; i++)
+        {
+            bodyTexts[i] = new UixTextTexture(capi);
+        }
         iconTexture = new UixIconTexture(capi);
         closeIcon = new UixIconTexture(capi);
     }
@@ -109,25 +121,42 @@ public class UixAlert : UixElement
 
     private static UixTheme CurrentTheme => UixRuntime.Current?.Theme ?? UixDefaultTheme.Dark;
 
-    private static CairoFont TitleFont(UixTheme theme)
-        => UixFonts.Create(theme.Typography, theme.Typography.Sizes.Base, theme.Typography.HeadingWeight);
+    private static CairoFont TitleFont(UixTheme theme, string? family)
+        => UixFonts.Create(UixLanguageFonts.WithTextFont(theme.Typography, family), theme.Typography.Sizes.Base, theme.Typography.HeadingWeight);
 
-    private static CairoFont BodyFont(UixTheme theme)
-        => UixFonts.Create(theme.Typography, theme.Typography.Sizes.Sm, theme.Typography.BodyWeight);
+    private static CairoFont BodyFont(UixTheme theme, string? family)
+        => UixFonts.Create(UixLanguageFonts.WithTextFont(theme.Typography, family), theme.Typography.Sizes.Sm, theme.Typography.BodyWeight);
+
+    private static UixTextBlock[] Blocks(string? body)
+        => string.IsNullOrEmpty(body) ? Array.Empty<UixTextBlock>() : new[] { new UixTextBlock(body) };
 
     /// <summary>Unscaled title and body heights in an alert of <paramref name="width"/>. Main thread (Cairo).</summary>
     public static (float Title, float Body) MeasureTexts(double width, string? title, string? body, bool dismissible, UixTheme? theme = null)
+        => MeasureTexts(width, new UixTextBlock(title ?? ""), Blocks(body), dismissible, theme);
+
+    /// <summary>The same with every text measured in the font it is drawn in.</summary>
+    public static (float Title, float Body) MeasureTexts(double width, UixTextBlock title, IReadOnlyList<UixTextBlock> body, bool dismissible,
+        UixTheme? theme = null)
     {
         theme ??= CurrentTheme;
         float scale = GuiScale;
         int wrap = Math.Max(1, (int)Math.Floor(UixAlertLayout.TextWidth((float)width, dismissible) * scale));
-        float t = UixTextTexture.Measure(title, TitleFont(theme), wrap).Height / scale;
-        float b = UixTextTexture.Measure(body, BodyFont(theme), wrap).Height / scale;
-        return (t, b);
+        float t = UixTextTexture.Measure(title.Text, TitleFont(theme, title.FontFamily), wrap, title.LineBreak).Height / scale;
+        int b = 0;
+        foreach (UixTextBlock block in UixTextBlock.Merge(body))
+        {
+            b += UixTextTexture.Measure(block.Text, BodyFont(theme, block.FontFamily), wrap, block.LineBreak).Height;
+        }
+        return (t, b / scale);
     }
 
     /// <summary>Unscaled content-driven height of an alert. Main thread (Cairo).</summary>
     public static double MeasureHeight(double width, string? title, string? body, bool dismissible = false, float actionsHeight = 0f, UixTheme? theme = null)
+        => MeasureHeight(width, new UixTextBlock(title ?? ""), Blocks(body), dismissible, actionsHeight, theme);
+
+    /// <summary>The same with every text measured in the font it is drawn in.</summary>
+    public static double MeasureHeight(double width, UixTextBlock title, IReadOnlyList<UixTextBlock> body, bool dismissible = false,
+        float actionsHeight = 0f, UixTheme? theme = null)
     {
         (float t, float b) = MeasureTexts(width, title, body, dismissible, theme);
         return Math.Ceiling(UixAlertLayout.Height(t, b, actionsHeight));
@@ -147,8 +176,11 @@ public class UixAlert : UixElement
         UixTheme theme = CurrentTheme;
         double width = Bounds.fixedWidth > 0 ? Bounds.fixedWidth : Bounds.OuterWidth / GuiScale;
         int wrap = Math.Max(1, (int)Math.Floor(UixAlertLayout.TextWidth((float)width, dismissible) * GuiScale));
-        titleText.Generate(title, TitleFont(theme), wrap);
-        bodyText.Generate(body ?? "", BodyFont(theme), wrap);
+        titleText.Generate(title.Text, TitleFont(theme, title.FontFamily), wrap, title.LineBreak);
+        for (int i = 0; i < bodyTexts.Length; i++)
+        {
+            bodyTexts[i].Generate(body[i].Text, BodyFont(theme, body[i].FontFamily), wrap, body[i].LineBreak);
+        }
         iconTexture.Generate(icon, UixFeedbackStyles.AlertIconSize);
         if (dismissible)
         {
@@ -264,10 +296,11 @@ public class UixAlert : UixElement
             UixFeedbackStyles.ToneIconColor(c, tone).MultiplyAlpha(visual.Opacity), ZDepth);
         // CL-04: title = the alert class's text colour, body = label.muted (style documents apply).
         titleText.Render(x, y, visual.TextColor.MultiplyAlpha(visual.Opacity), ZDepth);
-        if (!bodyText.IsEmpty)
+        float bodyY = y + titleText.Height + UixAlertLayout.RowGap * scale;
+        foreach (UixTextTexture bodyText in bodyTexts)
         {
-            bodyText.Render(x, y + titleText.Height + UixAlertLayout.RowGap * scale,
-                UixFormStyles.MutedTextColor(runtime.Theme).MultiplyAlpha(visual.Opacity), ZDepth);
+            bodyText.Render(x, bodyY, UixFormStyles.MutedTextColor(runtime.Theme).MultiplyAlpha(visual.Opacity), ZDepth);
+            bodyY += bodyText.Height;
         }
 
         if (!dismissible)
@@ -296,7 +329,10 @@ public class UixAlert : UixElement
     {
         base.Dispose();
         titleText.Dispose();
-        bodyText.Dispose();
+        foreach (UixTextTexture bodyText in bodyTexts)
+        {
+            bodyText.Dispose();
+        }
         iconTexture.Dispose();
         closeIcon.Dispose();
     }

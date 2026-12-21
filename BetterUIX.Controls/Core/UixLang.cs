@@ -21,6 +21,26 @@ public static class UixLang
         => Template(key, fallback, k => Lang.HasTranslation(k, findWildcarded: false, logErrors: false), Lang.GetUnformatted);
 
     /// <summary>
+    /// A label of our own that the game has under <paramref name="gameKey"/> too: our text when the loaded language itself has
+    /// <paramref name="key"/> (a translated lang file always wins), else <paramref name="fallback"/> in English, else the game's translation
+    /// when the loaded language has one, else <paramref name="fallback"/>. Unformatted; never throws. <c>Lang.HasTranslation</c> looks in the
+    /// loaded language only; <c>Lang.Get</c> and <c>Lang.GetUnformatted</c> also find our English file, so they cannot tell.
+    /// </summary>
+    public static string OwnOrGame(string key, string gameKey, string fallback)
+        => OwnOrGame(key, gameKey, fallback, Lang.CurrentLocale, k => Lang.HasTranslation(k, findWildcarded: false, logErrors: false), Lang.GetUnformatted);
+
+    /// <summary>
+    /// <see cref="OwnOrGame(string, string, string)"/> over a given lookup; <paramref name="hasTranslation"/> must answer for
+    /// <paramref name="language"/> only. Pure.
+    /// </summary>
+    public static string OwnOrGame(string key, string gameKey, string fallback, string? language, Func<string, bool> hasTranslation,
+        Func<string, string?> getUnformatted)
+    {
+        bool english = string.IsNullOrWhiteSpace(language) || string.Equals(language.Trim(), "en", StringComparison.OrdinalIgnoreCase);
+        return Template(key, english ? fallback : Template(gameKey, fallback, hasTranslation, getUnformatted), hasTranslation, getUnformatted);
+    }
+
+    /// <summary>
     /// <see cref="Template(string, string)"/> over a given lookup: <paramref name="getUnformatted"/>(<paramref name="key"/>) when
     /// <paramref name="hasTranslation"/> says the key exists, else <paramref name="fallback"/>; also the fallback when the lookup
     /// throws or returns null. Pure (no game state of its own).

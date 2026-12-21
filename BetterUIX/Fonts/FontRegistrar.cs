@@ -49,6 +49,9 @@ internal sealed class FontRegistrar : IDisposable
 
     public IReadOnlyList<string> RegisteredFiles => registeredFiles;
 
+    /// <summary>Counts up whenever a font file is registered or removed in this process: what Cairo draws a family with may have changed.</summary>
+    public static int Changes { get; private set; }
+
     /// <summary>
     /// Registers every .ttf/.otf under <c>assets/&lt;domain&gt;/fonts/</c> of the mod (folder or zip).
     /// Returns the number of font files registered.
@@ -122,29 +125,40 @@ internal sealed class FontRegistrar : IDisposable
     /// </summary>
     public static bool CairoDrawsCharacters(string family, string characters)
     {
-        const int size = 48;
-        byte[] Draw(string text)
-        {
-            using var surface = new ImageSurface(Format.Argb32, size, size);
-            using (var ctx = new Context(surface))
-            {
-                ctx.SelectFontFace(family, FontSlant.Normal, FontWeight.Normal);
-                ctx.SetFontSize(32.0);
-                ctx.MoveTo(6.0, 36.0);
-                ctx.ShowText(text);
-            }
-            surface.Flush();
-            byte[] pixels = new byte[surface.Stride * size];
-            Marshal.Copy(surface.DataPtr, pixels, 0, pixels.Length);
-            return pixels;
-        }
         var drawn = new List<byte[]>();
         foreach (Rune character in characters.EnumerateRunes())
         {
-            drawn.Add(Draw(character.ToString()));
+            drawn.Add(CharacterPicture(family, character.ToString()));
         }
-        // An unassigned code point and a private-use one: what this font shows for a character it does not have.
-        return UixGlyphCheck.AllDrawn(drawn, new[] { Draw("\u0378"), Draw("\uE83A") });
+        return UixGlyphCheck.AllDrawn(drawn, MissingCharacterPictures(family));
+    }
+
+    /// <summary>
+    /// What <paramref name="family"/> shows for a character it does not have (<see cref="CharacterPicture"/>): an unassigned code point and a
+    /// private-use one.
+    /// </summary>
+    public static byte[][] MissingCharacterPictures(string family)
+        => new[] { CharacterPicture(family, "\u0378"), CharacterPicture(family, "\uE83A") };
+
+    /// <summary>
+    /// The pixels of <paramref name="character"/> drawn alone in <paramref name="family"/>. There is room left of the pen: a combining mark
+    /// (Thai) sits before it.
+    /// </summary>
+    public static byte[] CharacterPicture(string family, string character)
+    {
+        const int size = 64;
+        using var surface = new ImageSurface(Format.Argb32, size, size);
+        using (var ctx = new Context(surface))
+        {
+            ctx.SelectFontFace(family, FontSlant.Normal, FontWeight.Normal);
+            ctx.SetFontSize(32.0);
+            ctx.MoveTo(24.0, 44.0);
+            ctx.ShowText(character);
+        }
+        surface.Flush();
+        byte[] pixels = new byte[surface.Stride * size];
+        Marshal.Copy(surface.DataPtr, pixels, 0, pixels.Length);
+        return pixels;
     }
 
     /// <summary>
@@ -237,6 +251,7 @@ internal sealed class FontRegistrar : IDisposable
 
     private bool RegisterFile(string path)
     {
+        Changes++;
         try
         {
             if (OperatingSystem.IsWindows())
@@ -278,6 +293,7 @@ internal sealed class FontRegistrar : IDisposable
             return;
         }
         disposed = true;
+        Changes++;
         foreach (string path in registeredFiles)
         {
             try

@@ -384,7 +384,7 @@ internal static class MainMenuLeftPatch
         var buttons = new List<(string Key, string Text, ActionConsumable OnClick)>();
         if (UseWorldsButton)
         {
-            buttons.Add(("singleplayer", MainMenuHost.Text("betteruix:mainmenu-worlds", "Worlds"), left.OnSingleplayer));
+            buttons.Add(("singleplayer", MainMenuHost.WorldsButton, left.OnSingleplayer));
         }
         else
         {
@@ -396,7 +396,7 @@ internal static class MainMenuLeftPatch
             buttons.Add(("gameserver", Lang.Get("mainmenu-gameserver"), Handler(left, openGameServer!)));
         }
         buttons.Add(("settings", Lang.Get("mainmenu-settings"), Handler(left, openSettings!)));
-        buttons.Add(("mods", MainMenuHost.Text("betteruix:mainmenu-mods", "Mods"), Handler(left, openMods!)));
+        buttons.Add(("mods", MainMenuHost.ModsTitle, Handler(left, openMods!)));
         buttons.Add(("quit", Lang.Get("mainmenu-quit"), left.OnQuit));
 
         float buttonHeight = ButtonHeight;

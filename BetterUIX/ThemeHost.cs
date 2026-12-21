@@ -147,6 +147,46 @@ internal sealed class ThemeHost : IDisposable
     /// <summary>Sets the process-wide <c>LanguageFonts</c> switch (a config read, before a host computes its theme).</summary>
     public static void RememberLanguageFonts(bool enabled) => languageFonts = enabled;
 
+    /// <summary>
+    /// The family for one text in a language that may not be the loaded one (<see cref="UixLanguageFonts.ForText"/>), or null to draw it in
+    /// <paramref name="typography"/>'s font (the UI's). Loads a shipped font the first time it is wanted. Main thread (Cairo), in game and on
+    /// the main menu; never throws.
+    /// </summary>
+    public static string? FontForText(ILogger logger, string? language, string? text, UixTypography typography)
+    {
+        try
+        {
+            string? configured = ClientSettings.DefaultFontName;
+            string? startup = UixGuiStyleWriter.VanillaStandardFontName ?? GuiStyle.StandardFontName;
+            return UixLanguageFonts.ForText(new UixTextFontInputs
+            {
+                Language = language,
+                Text = text,
+                UiFont = typography.FontFamily,
+                PlayerFont = !UixLanguageFonts.IsAutomaticFontName(configured) ? configured
+                    : !UixLanguageFonts.IsAutomaticFontName(startup) ? startup : null,
+                Enabled = languageFonts,
+            }, font => LanguageFonts.Problem(font, logger), LanguageFonts.Resolves, LanguageFonts.DrawsText);
+        }
+        catch (Exception ex)
+        {
+            logger.Warning("[BetterUIX] Choosing a font for text in language '{0}' failed; using the UI font: {1}", language, ex.Message);
+            return null;
+        }
+    }
+
+    /// <summary>A paragraph in <paramref name="language"/> (<see cref="FontForText"/>), wrapped by that language's rule, not the loaded one's.</summary>
+    public static UixTextBlock TextIn(ILogger logger, string language, string text, UixTypography typography)
+    {
+        EnumLinebreakBehavior own = LineBreak(language);
+        return new UixTextBlock(text, FontForText(logger, language, text, typography),
+            own == LineBreak(Lang.CurrentLocale) ? EnumLinebreakBehavior.Default : own);
+    }
+
+    private static EnumLinebreakBehavior LineBreak(string? language)
+        => language is not null && Lang.AvailableLanguages.TryGetValue(language, out ITranslationService? service)
+            ? service.LineBreakBehavior : EnumLinebreakBehavior.Default;
+
     public UixThemePreset Preset => Selection.Preset;
 
     /// <summary>False for the main menu's host (<see cref="Load"/> with <c>writesGuiStyle: false</c>): it never touches GuiStyle.</summary>

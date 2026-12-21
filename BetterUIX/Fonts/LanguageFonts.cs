@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using BetterUIX.Controls.Theme;
 using Vintagestory.API.Common;
 
@@ -19,6 +20,15 @@ internal static class LanguageFonts
     /// <summary>Per language code: null when the font is usable, else why not.</summary>
     private static readonly Dictionary<string, string?> Problems = new(StringComparer.Ordinal);
     private static string? modSource;
+
+    /// <summary>
+    /// Per family: what is shown for a missing character, and which characters it has (asked for the same few texts at each build of a
+    /// settings page). Dropped when a font is registered or removed (<see cref="glyphsAt"/>): an unknown family draws in a fallback.
+    /// </summary>
+    private static readonly Dictionary<string, (byte[][] Missing, Dictionary<Rune, bool> Has)> Glyphs = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The <see cref="FontRegistrar.Changes"/> count <see cref="Glyphs"/> was filled at.</summary>
+    private static int glyphsAt;
 
     /// <summary>The session's mod folder or zip. A new one gives languages whose font could not be loaded before another try.</summary>
     public static void SetModSource(string? path)
@@ -74,6 +84,47 @@ internal static class LanguageFonts
         try
         {
             return FontRegistrar.CairoResolvesFamily(family) && FontRegistrar.CairoDrawsCharacters(family, sample);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Whether text drawn with <paramref name="family"/> shows every visible character of <paramref name="text"/>. An unknown family counts
+    /// as the fallback Cairo draws it in (<c>sans-serif</c> is one on Windows). Each character is drawn once per family and remembered.
+    /// </summary>
+    public static bool DrawsText(string family, string text)
+    {
+        try
+        {
+            lock (Gate)
+            {
+                if (glyphsAt != FontRegistrar.Changes)
+                {
+                    glyphsAt = FontRegistrar.Changes;
+                    Glyphs.Clear();
+                }
+                if (!Glyphs.TryGetValue(family, out (byte[][] Missing, Dictionary<Rune, bool> Has) glyphs))
+                {
+                    glyphs = (FontRegistrar.MissingCharacterPictures(family), new Dictionary<Rune, bool>());
+                    Glyphs[family] = glyphs;
+                }
+                foreach (Rune character in UixGlyphCheck.VisibleCharacters(text))
+                {
+                    if (!glyphs.Has.TryGetValue(character, out bool has))
+                    {
+                        has = UixGlyphCheck.AllDrawn(new[] { FontRegistrar.CharacterPicture(family, character.ToString()) }, glyphs.Missing);
+                        glyphs.Has[character] = has;
+                    }
+                    if (!has)
+                    {
+                        return false;
+                    }
+                }
+                return true;
+            }
         }
         catch (Exception)
         {

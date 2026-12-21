@@ -179,6 +179,20 @@ public sealed class UixTooltipPresenter : IDisposable
         }
     }
 
+    /// <summary>The text's own face (<see cref="UixFonts.WithOverride"/>), null = the theme's.</summary>
+    public Func<CairoFont, CairoFont>? TextFont { get; private set; }
+
+    /// <summary>Sets the text and its face together (one regeneration, none when both are unchanged).</summary>
+    public void SetText(string value, Func<CairoFont, CairoFont>? font)
+    {
+        if (string.Equals(text, value, StringComparison.Ordinal) && Equals(TextFont, font))
+        {
+            return;
+        }
+        TextFont = font;
+        Text = value;
+    }
+
     /// <summary>Whether the tooltip is showing.</summary>
     public bool IsShowing => timer.IsVisible;
 
@@ -193,7 +207,7 @@ public sealed class UixTooltipPresenter : IDisposable
         keyTexture.Generate(KeyHint ?? "", UixFonts.Create(t, t.Sizes.Xs, t.BodyWeight));
         float keyPart = keyTexture.IsEmpty ? 0f : keyTexture.Width + KeyGap * scale;
         int wrap = Math.Max(1, (int)Math.Floor((UixFeedbackStyles.TooltipMaxWidth - 2f * PaddingX) * scale - keyPart));
-        textTexture.Generate(text, UixFonts.Create(t, t.Sizes.Sm, t.BodyWeight), wrap);
+        textTexture.Generate(text, UixFonts.WithOverride(UixFonts.Create(t, t.Sizes.Sm, t.BodyWeight), TextFont), wrap);
         generated = true;
     }
 

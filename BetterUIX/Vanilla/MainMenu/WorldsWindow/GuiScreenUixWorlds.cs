@@ -341,10 +341,10 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
         // Shell: surface, title bar, tabs, count text.
         var tabs = new[]
         {
-            new WorldsTab(WorldsGlyph.Of(UixIcon.User), MainMenuUi.Text("betteruix:mainmenu-tab-singleplayer", L("mainmenu-sp")), worlds.Count.ToString()),
-            new WorldsTab(WorldsGlyphs.Globe, MainMenuUi.Text("betteruix:mainmenu-tab-multiplayer", L("mainmenu-mp")), servers.Count.ToString()),
+            new WorldsTab(WorldsGlyph.Of(UixIcon.User), MainMenuHost.SingleplayerTab, worlds.Count.ToString()),
+            new WorldsTab(WorldsGlyphs.Globe, MainMenuHost.MultiplayerTab, servers.Count.ToString()),
         };
-        shell = new WorldsShellElement(Api, ElementBounds.Fixed(0, 0, w, h), T("worlds-title", "Worlds"), tabs, mode, pane.Shell)
+        shell = new WorldsShellElement(Api, ElementBounds.Fixed(0, 0, w, h), MainMenuHost.WorldsTitle, tabs, mode, pane.Shell)
         {
             OnClose = () => homePending = true,
             OnTab = SetMode,

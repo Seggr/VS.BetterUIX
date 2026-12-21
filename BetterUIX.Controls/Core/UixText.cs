@@ -41,6 +41,24 @@ public static class UixFonts
     }
 
     /// <summary>
+    /// <paramref name="font"/> (changed in place) drawn in <paramref name="family"/>: size, weight, slant and colour stay, the line height
+    /// of <paramref name="typography"/> is converted for the new face like in <see cref="Create"/>. Unchanged for a blank family.
+    /// </summary>
+    public static CairoFont WithFamily(CairoFont font, UixTypography typography, string? family)
+    {
+        ArgumentNullException.ThrowIfNull(font);
+        ArgumentNullException.ThrowIfNull(typography);
+        if (string.IsNullOrWhiteSpace(family))
+        {
+            return font;
+        }
+        font.Fontname = family;
+        font.LineHeightMultiplier = UixTextLayout.LineHeightMultiplier(
+            typography.LineHeight, GuiElement.scaled(font.UnscaledFontsize), font.GetFontExtents().Height);
+        return font;
+    }
+
+    /// <summary>
     /// <paramref name="font"/> as changed by <paramref name="custom"/> (a per-item face hook such as <see cref="Controls.UixSelectOption.LabelFont"/>):
     /// the hook gets a <see cref="CairoFont.Clone"/>, so it may change and return that copy without touching a font shared by other
     /// rows. <paramref name="font"/> itself when there is no hook, the hook returns null or it throws (text drawing never breaks).
@@ -60,6 +78,41 @@ public static class UixFonts
         {
             return font;
         }
+    }
+}
+
+/// <summary>
+/// A paragraph with its own base family: <paramref name="FontFamily"/> null (the default) draws it in the UI font. For text in another
+/// language than the UI's (<see cref="UixLanguageFonts.ForText"/>). <paramref name="LineBreak"/> is where it may wrap; Default is the
+/// loaded language's rule, so Japanese under an English UI must name its own (after every character).
+/// </summary>
+public readonly record struct UixTextBlock(string Text, string? FontFamily = null, EnumLinebreakBehavior LineBreak = EnumLinebreakBehavior.Default)
+{
+    /// <summary>
+    /// The non-empty blocks in order, neighbours of the same family and wrapping joined with a line break: text in one font is one block, which wraps
+    /// and rounds like a single string.
+    /// </summary>
+    public static IReadOnlyList<UixTextBlock> Merge(IEnumerable<UixTextBlock> blocks)
+    {
+        ArgumentNullException.ThrowIfNull(blocks);
+        var result = new List<UixTextBlock>();
+        foreach (UixTextBlock block in blocks)
+        {
+            if (string.IsNullOrEmpty(block.Text))
+            {
+                continue;
+            }
+            if (result.Count > 0 && result[^1].LineBreak == block.LineBreak
+                && string.Equals(result[^1].FontFamily, block.FontFamily, StringComparison.OrdinalIgnoreCase))
+            {
+                result[^1] = result[^1] with { Text = result[^1].Text + "\n" + block.Text };
+            }
+            else
+            {
+                result.Add(block);
+            }
+        }
+        return result;
     }
 }
 
@@ -115,8 +168,10 @@ public sealed class UixTextTexture : IDisposable
     /// Breaks <paramref name="text"/> into lines at <paramref name="maxWidthPx"/> render pixels (no wrapping
     /// when 0 or less; explicit line breaks always breaks) and computes the texture size. Cairo only, no GL:
     /// callable from any main-thread layout code (e.g. to pre-measure a card before composing).
+    /// <paramref name="lineBreak"/>: where a line may wrap; Default is the loaded language's rule (text in another language names its own).
     /// </summary>
-    public static UixTextMeasurement Measure(string? text, CairoFont font, int maxWidthPx = 0)
+    public static UixTextMeasurement Measure(string? text, CairoFont font, int maxWidthPx = 0,
+        EnumLinebreakBehavior lineBreak = EnumLinebreakBehavior.Default)
     {
         ArgumentNullException.ThrowIfNull(font);
         if (string.IsNullOrEmpty(text))
@@ -124,7 +179,15 @@ public sealed class UixTextTexture : IDisposable
             return UixTextMeasurement.Empty;
         }
         double boxWidth = maxWidthPx > 0 ? maxWidthPx : NoWrapWidthPx;
-        TextLine[] lines = new TextDrawUtil().Lineize(font, text, boxWidth);
+        // Without a width nothing wraps: vanilla then takes the text in one piece instead of measuring it again word by word (character by
+        // character in Japanese and Korean). The lines are the same.
+        EnumLinebreakBehavior wrap = maxWidthPx > 0 ? lineBreak : EnumLinebreakBehavior.None;
+        TextLine[] lines = new TextDrawUtil().Lineize(font, text, boxWidth, wrap);
+        if (maxWidthPx > 0 && lines.Any(l => l.Bounds.Width > boxWidth))
+        {
+            string broken = UixTextLayout.BreakBeforeWideWords(text, boxWidth, word => font.GetTextExtents(word).Width);
+            lines = ReferenceEquals(broken, text) ? lines : new TextDrawUtil().Lineize(font, broken, boxWidth, lineBreak);
+        }
         double extents = font.GetFontExtents().Height;
         double advance = UixTextLayout.LineAdvance(extents, font.LineHeightMultiplier);
         var widths = new double[lines.Length];
@@ -148,13 +211,13 @@ public sealed class UixTextTexture : IDisposable
     /// wraps ("Button" / "s").
     /// Call from ComposeElements or another main-thread GUI callback.
     /// </summary>
-    public void Generate(string text, CairoFont font, int maxWidthPx = 0)
+    public void Generate(string text, CairoFont font, int maxWidthPx = 0, EnumLinebreakBehavior lineBreak = EnumLinebreakBehavior.Default)
     {
         ArgumentNullException.ThrowIfNull(font);
         Release();
         Text = text ?? "";
         IsMixedSize = false;
-        UixTextMeasurement m = Measure(Text, font, maxWidthPx);
+        UixTextMeasurement m = Measure(Text, font, maxWidthPx, lineBreak);
         if (m.Lines.Length == 0 || m.Width <= 0 || m.Height <= 0)
         {
             return;

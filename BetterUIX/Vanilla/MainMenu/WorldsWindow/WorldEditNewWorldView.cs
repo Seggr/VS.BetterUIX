@@ -124,7 +124,7 @@ internal sealed class WorldEditNewWorldView : WorldEditView
 
     protected override string Title() => L("singleplayer-newworld");
 
-    protected override string BackLabel() => T("worlds-title", "Worlds");
+    protected override string BackLabel() => MainMenuHost.WorldsTitle;
 
     protected override void UpdateHeader(WorldEditHeaderElement header)
     {

@@ -60,6 +60,25 @@ public sealed record UixLanguageFontInputs
     public bool MainMenu { get; init; }
 }
 
+/// <summary>What the font of one text depends on (<see cref="UixLanguageFonts.ForText"/>): text that may not be in the loaded language.</summary>
+public sealed record UixTextFontInputs
+{
+    /// <summary>The language the text is in (a game language code).</summary>
+    public string? Language { get; init; }
+
+    /// <summary>The text itself: a font counts only when it has every visible character of it.</summary>
+    public string? Text { get; init; }
+
+    /// <summary>The base family of the UI around the text (what it is drawn in otherwise).</summary>
+    public string? UiFont { get; init; }
+
+    /// <summary>The base font the player (or another mod) set, or null; see <see cref="UixLanguageFonts.IsAutomaticFontName"/>.</summary>
+    public string? PlayerFont { get; init; }
+
+    /// <summary>The <c>LanguageFonts</c> switch; false: never a shipped font.</summary>
+    public bool Enabled { get; init; } = true;
+}
+
 /// <summary>
 /// The decided UI font.
 /// </summary>
@@ -95,7 +114,7 @@ public sealed record UixLanguageFontPlan(UixLanguageFontSource Source, string? S
 
 /// <summary>
 /// Pure, engine-free choice of the UI font per language: Alegreya Sans has no Chinese, Japanese, Korean, Thai or Arabic glyphs. Arabic has
-/// no shipped font: Cairo's toy text API neither joins nor reorders Arabic letters, whatever the font; it uses the system's sans-serif.
+/// no shipped font: the system's sans-serif has every joined letter form <see cref="Core.UixArabicText"/> draws it with.
 /// </summary>
 public static class UixLanguageFonts
 {
@@ -237,6 +256,78 @@ public static class UixLanguageFonts
                 $"the game's font for language '{font.Language}', because '{font.Family}' is not usable: {problem}");
         }
         return SystemFont(font.Language, $"'{font.Family}' is not usable: {problem}; the game's font '{font.VanillaStandard}' is not installed");
+    }
+
+    /// <summary>
+    /// The base family for one text that may be in another language than the loaded one (a language's own name, the restart notice in the
+    /// language just picked), or null to keep the UI font. Cairo tries no second font, so a character the font lacks is simply not there.
+    /// First match wins:
+    /// <list type="number">
+    /// <item>the UI font, when it has every character of the text;</item>
+    /// <item>the player's font, when it has them;</item>
+    /// <item>a language with a shipped font: that font (<see cref="UixTextFontInputs.Enabled"/> only), else vanilla's font for the
+    /// language where it resolves and has the script, else <c>sans-serif</c>;</item>
+    /// <item>Arabic: <c>sans-serif</c>;</item>
+    /// <item>any other language (Latin, Cyrillic): Alegreya Sans when it has the characters, else <c>sans-serif</c> when that has them, else
+    /// the UI font.</item>
+    /// </list>
+    /// </summary>
+    /// <param name="inputs">The text, its language and the fonts around it.</param>
+    /// <param name="bundledProblem">Null when the shipped font can be used, else why not. Only asked when it is wanted (it registers the files).</param>
+    /// <param name="resolves">Whether the font system knows a family.</param>
+    /// <param name="draws">Whether text drawn with a family (first; an unknown one draws in the system's fallback) shows every visible
+    /// character of a text (second).</param>
+    public static string? ForText(UixTextFontInputs inputs, Func<UixLanguageFont, string?> bundledProblem, Func<string, bool> resolves,
+        Func<string, string, bool> draws)
+    {
+        ArgumentNullException.ThrowIfNull(inputs);
+        ArgumentNullException.ThrowIfNull(bundledProblem);
+        ArgumentNullException.ThrowIfNull(resolves);
+        ArgumentNullException.ThrowIfNull(draws);
+        string text = inputs.Text ?? "";
+        string ui = string.IsNullOrWhiteSpace(inputs.UiFont) ? UixUiFontWeights.VanillaDefaultFontName : inputs.UiFont.Trim();
+        if (string.IsNullOrWhiteSpace(text) || draws(ui, text))
+        {
+            return null;
+        }
+        string family;
+        if (!string.IsNullOrWhiteSpace(inputs.PlayerFont) && draws(inputs.PlayerFont.Trim(), text))
+        {
+            family = inputs.PlayerFont.Trim();
+        }
+        else if (For(inputs.Language) is { } font)
+        {
+            family = inputs.Enabled && bundledProblem(font) is null ? font.Family
+                : resolves(font.VanillaStandard) && draws(font.VanillaStandard, font.Sample) ? font.VanillaStandard
+                : UixUiFontWeights.VanillaDefaultFontName;
+        }
+        else if (string.Equals(inputs.Language?.Trim(), ArabicLanguage, StringComparison.OrdinalIgnoreCase))
+        {
+            family = UixUiFontWeights.VanillaDefaultFontName;
+        }
+        else
+        {
+            family = draws(UixUiFontWeights.FamilyName, text) ? UixUiFontWeights.FamilyName
+                : draws(UixUiFontWeights.VanillaDefaultFontName, text) ? UixUiFontWeights.VanillaDefaultFontName
+                : ui;
+        }
+        return SameName(family, ui) ? null : family;
+    }
+
+    /// <summary>
+    /// <paramref name="typography"/> with the base family <paramref name="family"/> (<see cref="ForText"/>): the same instance for null or
+    /// the family it has. Alegreya Sans brings its medium role along (the weight picker applies to both roles); any other family has none.
+    /// </summary>
+    public static UixTypography WithTextFont(UixTypography typography, string? family)
+    {
+        ArgumentNullException.ThrowIfNull(typography);
+        if (string.IsNullOrWhiteSpace(family) || SameName(family, typography.FontFamily))
+        {
+            return typography;
+        }
+        return SameName(family, UixUiFontWeights.FamilyName)
+            ? typography with { FontFamily = UixUiFontWeights.FamilyName, MediumFontFamily = UixUiFontWeights.MediumFamilyName }
+            : UixUiFontWeights.WithVanillaFonts(typography, family.Trim(), null);
     }
 
     private static UixLanguageFontPlan ThemeFont(string language)

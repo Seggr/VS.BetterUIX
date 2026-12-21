@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
 
 namespace BetterUIX.Controls.Theme;
 
@@ -10,6 +12,25 @@ namespace BetterUIX.Controls.Theme;
 /// </summary>
 public static class UixGlyphCheck
 {
+    /// <summary>
+    /// The characters of <paramref name="text"/> that must show something, each once in order of appearance: no blanks, control or format
+    /// characters (zero-width spaces, direction marks) and no variation selectors.
+    /// </summary>
+    public static IReadOnlyList<Rune> VisibleCharacters(string? text)
+    {
+        var result = new List<Rune>();
+        var seen = new HashSet<Rune>();
+        foreach (Rune rune in (text ?? "").EnumerateRunes())
+        {
+            if (!Rune.IsWhiteSpace(rune) && Rune.GetUnicodeCategory(rune) is not (UnicodeCategory.Control or UnicodeCategory.Format)
+                && rune.Value is not (>= 0xFE00 and <= 0xFE0F or >= 0xE0100 and <= 0xE01EF) && seen.Add(rune))
+            {
+                result.Add(rune);
+            }
+        }
+        return result;
+    }
+
     /// <summary>
     /// True when every picture in <paramref name="characters"/> shows something and differs from every picture in
     /// <paramref name="missing"/> (characters known to be missing). False without any character.

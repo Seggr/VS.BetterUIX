@@ -148,7 +148,7 @@ internal abstract class WorldEditView
         }
         else
         {
-            var shellElement = new WorldsShellElement(Api, ElementBounds.Fixed(0, 0, w, h), T("worlds-title", "Worlds"), Array.Empty<WorldsTab>(), -1,
+            var shellElement = new WorldsShellElement(Api, ElementBounds.Fixed(0, 0, w, h), MainMenuHost.WorldsTitle, Array.Empty<WorldsTab>(), -1,
                 UixWorldsWindowLayout.Shell(w, h))
             {
                 OnClose = () => Defer(Close),

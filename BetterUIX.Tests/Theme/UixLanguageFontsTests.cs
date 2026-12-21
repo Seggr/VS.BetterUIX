@@ -26,14 +26,14 @@ public class UixLanguageFontsTests
     private const string ArabicLetters = "\u0627\u0628\u062a\u062b";
 
     /// <summary>The 33 codes of the game's languages.json (1.22.7), checked against the install by <see cref="LanguageCodes_MatchTheGame"/>.</summary>
-    private static readonly string[] Languages =
+    internal static readonly string[] Languages =
     {
         "en", "ar", "be", "bg", "cs", "da", "nl", "fi", "fr", "de", "hu", "eo", "is", "it", "ja", "ko", "lt", "no", "pl", "pt-pt", "pt-br",
         "ru", "sr", "es-es", "es-419", "sk", "sv-se", "th", "tr", "uk", "vi", "zh-cn", "zh-tw",
     };
 
     /// <summary>Language, BetterUIX's family, vanilla's base font and vanilla's decorative font.</summary>
-    private static readonly Dictionary<string, (string Family, string Standard, string Decorative)> Shipped = new(StringComparer.Ordinal)
+    internal static readonly Dictionary<string, (string Family, string Standard, string Decorative)> Shipped = new(StringComparer.Ordinal)
     {
         ["ja"] = ("BetterUIX Sans JP", "meiryo", "meiryo"),
         ["ko"] = ("BetterUIX Sans KR", "Malgun Gothic", "Malgun Gothic"),
@@ -117,7 +117,7 @@ public class UixLanguageFontsTests
     }
 
     /// <summary>Wrong cases of a loop, reported together so one run shows the pattern.</summary>
-    private sealed class Failures
+    internal sealed class Failures
     {
         private readonly List<string> messages = new();
         private int checks;

@@ -25,21 +25,17 @@ public sealed class UixTextTipHost : IDisposable
 
     /// <summary>
     /// One frame of <paramref name="source"/>: with a <paramref name="text"/> it takes the tooltip and shows that text at
-    /// <paramref name="rect"/> (render px, the drawn text rect); without, the owner lets it hide (non-owners do nothing).
+    /// <paramref name="rect"/> (render px, the drawn text rect), in <paramref name="font"/>'s face when given; without, the owner lets it
+    /// hide (non-owners do nothing).
     /// </summary>
-    public void Drive(object source, ICoreClientAPI capi, UixRuntime runtime, string? text, UixRect rect, bool pointerPressed, float deltaTime)
+    public void Drive(object source, ICoreClientAPI capi, UixRuntime runtime, string? text, UixRect rect, bool pointerPressed, float deltaTime,
+        Func<CairoFont, CairoFont>? font = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         if (text is not null)
         {
-            if (presenter is null)
-            {
-                presenter = new UixTooltipPresenter(capi, text);
-            }
-            else if (!string.Equals(presenter.Text, text, StringComparison.Ordinal))
-            {
-                presenter.Text = text;
-            }
+            presenter ??= new UixTooltipPresenter(capi, text);
+            presenter.SetText(text, font);
             owner = source;
             anchor = rect;
             Draw(capi, runtime, true, pointerPressed, deltaTime);
@@ -110,7 +106,7 @@ public sealed class UixTextTips : IDisposable
     private readonly ICoreClientAPI capi;
     private readonly UixTextTipHost host;
     private readonly bool ownsHost;
-    private readonly List<(UixRect Rect, string Text)> tips = new();
+    private readonly List<(UixRect Rect, string Text, Func<CairoFont, CairoFont>? Font)> tips = new();
 
     /// <param name="capi">The client API (the presenter is made on the first hover).</param>
     /// <param name="sharedHost">The screen's one tooltip; null for a tooltip of this control's own.</param>
@@ -127,12 +123,15 @@ public sealed class UixTextTips : IDisposable
     /// <summary>Forgets the recorded rects (call before recording a frame / a paint).</summary>
     public void Clear() => tips.Clear();
 
-    /// <summary>Records a cut text drawn in <paramref name="rect"/> with its full text; blank texts and empty rects are ignored.</summary>
-    public void Add(UixRect rect, string? fullText)
+    /// <summary>
+    /// Records a cut text drawn in <paramref name="rect"/> with its full text (shown in <paramref name="font"/>'s face when the text has its
+    /// own); blank texts and empty rects are ignored.
+    /// </summary>
+    public void Add(UixRect rect, string? fullText, Func<CairoFont, CairoFont>? font = null)
     {
         if (!string.IsNullOrWhiteSpace(fullText) && rect.Width > 0f && rect.Height > 0f)
         {
-            tips.Add((rect, fullText));
+            tips.Add((rect, fullText, font));
         }
     }
 
@@ -143,12 +142,12 @@ public sealed class UixTextTips : IDisposable
     /// Records <paramref name="texture"/> drawn at (x, y) when its text is a cut of <paramref name="fullText"/>
     /// (<see cref="UixTextFit.TooltipFor"/>); nothing when it shows the full text or nothing at all.
     /// </summary>
-    public void AddCut(UixTextTexture texture, float x, float y, string? fullText)
+    public void AddCut(UixTextTexture texture, float x, float y, string? fullText, Func<CairoFont, CairoFont>? font = null)
     {
         ArgumentNullException.ThrowIfNull(texture);
         if (!texture.IsEmpty && UixTextFit.TooltipFor(fullText, texture.Text) is { } tip)
         {
-            Add(x, y, texture.Width, texture.Height, tip);
+            Add(new UixRect(x, y, texture.Width, texture.Height), tip, font);
         }
     }
 
@@ -157,18 +156,23 @@ public sealed class UixTextTips : IDisposable
     /// and bottom edges are outside.
     /// </summary>
     public string? Find(float x, float y, out UixRect rect, float originX = 0f, float originY = 0f)
+        => Find(x, y, out rect, out _, originX, originY);
+
+    private string? Find(float x, float y, out UixRect rect, out Func<CairoFont, CairoFont>? font, float originX, float originY)
     {
-        foreach ((UixRect r, string text) in tips)
+        foreach ((UixRect r, string text, Func<CairoFont, CairoFont>? face) in tips)
         {
             float left = originX + r.X;
             float top = originY + r.Y;
             if (x >= left && x < left + r.Width && y >= top && y < top + r.Height)
             {
                 rect = new UixRect(left, top, r.Width, r.Height);
+                font = face;
                 return text;
             }
         }
         rect = default;
+        font = null;
         return null;
     }
 
@@ -183,11 +187,12 @@ public sealed class UixTextTips : IDisposable
         ArgumentNullException.ThrowIfNull(runtime);
         string? text = null;
         UixRect rect = default;
+        Func<CairoFont, CairoFont>? font = null;
         if (pointerAllowed)
         {
-            text = Find(pointerX, pointerY, out rect, originX, originY);
+            text = Find(pointerX, pointerY, out rect, out font, originX, originY);
         }
-        host.Drive(this, capi, runtime, text, rect, pointerPressed, deltaTime);
+        host.Drive(this, capi, runtime, text, rect, pointerPressed, deltaTime, font);
     }
 
     /// <summary>Gives up the tooltip (the control is hidden or rebuilt); the next hover makes it again.</summary>

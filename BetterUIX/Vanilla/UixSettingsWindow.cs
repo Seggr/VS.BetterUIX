@@ -148,7 +148,7 @@ internal sealed partial class UixSettingsWindow
             ex => capi.Logger.Warning("[BetterUIX] Settings window title bar: {0}", ex.Message), showMovable: !host.OnMainMenu),
             UixMachineDialogs.TitleBarKey);
 
-        (string? bannerTitle, string? bannerBody) = Banner();
+        (UixTextBlock? bannerTitle, IReadOnlyList<UixTextBlock> bannerBody) = Banner(theme);
         var state = new UixSettingsPanelState
         {
             Pages = pages,
@@ -559,26 +559,33 @@ internal sealed partial class UixSettingsWindow
 
     // ---------- Restart banner ----------
 
-    private (string? Title, string? Body) Banner()
+    /// <summary>
+    /// The banner's texts. Like vanilla's notice, the title and the translation note are in the language just picked and the font notice in
+    /// the one the game started with, so each names a font that can draw it and wraps by its own language's rule (<see cref="ThemeHost.TextIn"/>).
+    /// </summary>
+    private (UixTextBlock? Title, IReadOnlyList<UixTextBlock> Body) Banner(UixTheme theme)
     {
         if (!restart.AnyPending)
         {
-            return (null, null);
+            return (null, Array.Empty<UixTextBlock>());
         }
-        string title = UixSettingsText.StripVtml(Lang.GetL(ClientSettings.Language, "setting-notice-restart"));
-        string body = L("settings-restart-changed", "Changed:") + " " + string.Join(", ", restart.PendingLabels);
-        if (restart.IsPending(UixSettingsPages.LanguageId) && ClientSettings.Language != "en")
+        UixTextBlock In(string language, string text) => ThemeHost.TextIn(capi.Logger, language, text, theme.Typography);
+        string picked = ClientSettings.Language;
+        string title = UixSettingsText.StripVtml(Lang.GetL(picked, "setting-notice-restart"));
+        var body = new List<UixTextBlock> { new(L("settings-restart-changed", "Changed:") + " " + string.Join(", ", restart.PendingLabels)) };
+        if (restart.IsPending(UixSettingsPages.LanguageId) && picked != "en")
         {
-            body += "\n" + UixSettingsText.StripVtml(Lang.GetL(ClientSettings.Language, "setting-notice-lang-communitycreated"));
+            body.Add(In(picked, UixSettingsText.StripVtml(Lang.GetL(picked, "setting-notice-lang-communitycreated"))));
         }
         if (LanguageFontNotice is { } notice)
         {
-            body += "\n" + notice;
+            body.Add(In(startupLanguage, notice));
         }
-        return (string.IsNullOrWhiteSpace(title) ? "Please restart the game for changes to take effect." : title, body);
+        return (string.IsNullOrWhiteSpace(title) ? In("en", "Please restart the game for changes to take effect.") : In(picked, title), body);
     }
 
-    private string BannerSignature() => restart.AnyPending ? string.Join("|", restart.PendingLabels) + "|" + LanguageFontNotice : "";
+    private string BannerSignature()
+        => restart.AnyPending ? string.Join("|", restart.PendingLabels) + "|" + ClientSettings.Language + "|" + LanguageFontNotice : "";
 
     /// <summary>Non-Windows CJK / Thai / Arabic font notice (vanilla adds it to the restart text).</summary>
     internal string? LanguageFontNotice { get; set; }

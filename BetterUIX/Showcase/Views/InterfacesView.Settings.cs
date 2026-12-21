@@ -53,8 +53,8 @@ public sealed partial class InterfacesView
             Pages = pages,
             PageIndex = page,
             ShowAdvanced = true,
-            BannerTitle = bannerTitle,
-            BannerBody = bannerBody,
+            BannerTitle = bannerTitle is null ? null : new UixTextBlock(bannerTitle),
+            BannerBody = bannerBody is null ? Array.Empty<UixTextBlock>() : new[] { new UixTextBlock(bannerBody) },
             SearchPlaceholder = Lang.Get("Search..."),
             BackText = Lang.Get("general-back"),
         };
