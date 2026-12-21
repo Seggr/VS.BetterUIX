@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 
 namespace BetterUIX.Controls.Core;
 
@@ -56,6 +57,30 @@ public static class UixTextLayout
             ? lineCount * advance
             : (lineCount - 1) * advance + extents;
         return Math.Max(1, (int)Math.Ceiling(height));
+    }
+
+    /// <summary>
+    /// <paramref name="text"/> with a line break instead of the space before every word that alone is at least <paramref name="maxWidthPx"/>
+    /// wide. Vanilla's word wrap cuts such a word (Thai and Chinese put no spaces between words) only at the start of a line; after another
+    /// word it moves it to the next line whole, wider than the box. The same instance when there is none.
+    /// </summary>
+    public static string BreakBeforeWideWords(string text, double maxWidthPx, Func<string, double> measure)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(measure);
+        StringBuilder? result = null;
+        for (int space = text.IndexOf(' '); space >= 0; space = text.IndexOf(' ', space + 1))
+        {
+            int start = space + 1;
+            int length = text.AsSpan(start).IndexOfAny(' ', '\n', '\r');
+            string word = length < 0 ? text[start..] : text.Substring(start, length);
+            if (word.Length > 1 && space > 0 && text[space - 1] is not ('\n' or '\r') && measure(word) >= maxWidthPx)
+            {
+                result ??= new StringBuilder(text);
+                result[space] = '\n';
+            }
+        }
+        return result?.ToString() ?? text;
     }
 
     /// <summary>

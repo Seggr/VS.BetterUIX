@@ -16,7 +16,9 @@ namespace BetterUIX.Controls.Controls;
 /// muted placeholder) and a chevron that flips while the list is open. Click, Enter, Space or Up / Down
 /// open the list on the selected option; picking an option closes it and raises <see cref="OnChanged"/>.
 /// The list matches the trigger's width (at least 180). Height 0 = the md input height; width 0 = the
-/// widest option.
+/// widest option. With faces per option (<see cref="UixSelectOption.LabelFont"/>, which may load a font) the
+/// list is baked when it is first opened, not with the control, so only the selected option's face is asked
+/// for before (width 0 measures every option).
 /// </summary>
 public class UixSelect : UixPopupElement
 {
@@ -34,6 +36,9 @@ public class UixSelect : UixPopupElement
     /// </summary>
     private string PlaceholderText => placeholder ?? UixStrings.Text(UixStrings.SelectPlaceholderKey, UixStrings.SelectPlaceholderDefault);
     private bool composed;
+
+    /// <summary>The list still has to be baked for the current theme and scale (<see cref="OnPopupOpening"/>).</summary>
+    private bool listPending;
 
     public UixSelect(
         ICoreClientAPI capi,
@@ -156,11 +161,23 @@ public class UixSelect : UixPopupElement
     public override void ComposeElements(Context ctxStatic, ImageSurface surfaceStatic)
     {
         Bounds.CalcWorldBounds();
-        UixTheme theme = CurrentTheme;
-        Panel.Compose(theme);
+        listPending = !IsPopupVisible && options.Any(o => o.LabelFont is not null);
+        if (!listPending)
+        {
+            ComposePanel(CurrentTheme);
+        }
         chevron.Generate(UixIcon.ChevronDown, UixIcon.ChevronUp, UixMenuMetrics.IconSize);
         composed = true;
         RegenerateValue();
+    }
+
+    protected override void OnPopupOpening()
+    {
+        if (listPending && composed)
+        {
+            listPending = false;
+            ComposePanel(CurrentTheme);
+        }
     }
 
     private void RegenerateValue()
@@ -215,7 +232,7 @@ public class UixSelect : UixPopupElement
         valueText.Render(vx, vy, color.MultiplyAlpha(visual.Opacity), ZDepth);
         // TY-06: an ellipsized value shows its full text on hover (hit rect = the drawn text; not while the list is open).
         textTips.Clear();
-        textTips.AddCut(valueText, vx, vy, valueFull);
+        textTips.AddCut(valueText, vx, vy, valueFull, SelectedOption?.LabelFont);
         int mx = api.Input.MouseX;
         int my = api.Input.MouseY;
         textTips.Render(runtime, mx, my, !IsPopupOpen && IsPointerOver(mx, my), UixSafeApi.IsLeftMouseDown(api), deltaTime);
@@ -363,7 +380,7 @@ public class UixMultiSelect : UixPopupElement
     {
         Bounds.CalcWorldBounds();
         UixTheme theme = CurrentTheme;
-        Panel.Compose(theme);
+        ComposePanel(theme);
         CairoFont chipFont = ChipFont(theme);
         for (int i = 0; i < options.Length; i++)
         {

@@ -96,6 +96,20 @@ public sealed class UixMenuPanel : IDisposable
         }
     }
 
+    /// <summary>
+    /// Unscaled width the owner gives the panel at most (set before <see cref="Compose"/>): a longer label ends in the ellipsis instead of
+    /// running out of the panel (<see cref="CutLabel"/>). Infinite (labels never cut) by default.
+    /// </summary>
+    public float MaxWidth { get; set; } = float.PositiveInfinity;
+
+    /// <summary>The full label of row <paramref name="index"/> when it is drawn cut, else null.</summary>
+    public string? CutLabel(int index)
+        => composed && index >= 0 && index < items.Length && items[index].Kind is not (UixMenuItemKind.Separator or UixMenuItemKind.Header)
+            ? UixTextFit.TooltipFor(items[index].Label, labels[index].Text) : null;
+
+    /// <summary>Row <paramref name="index"/>'s own face (<see cref="UixMenuItem.LabelFont"/>), or null.</summary>
+    public Func<CairoFont, CairoFont>? LabelFontOf(int index) => index >= 0 && index < items.Length ? items[index].LabelFont : null;
+
     /// <summary>Whether the rows are taller than the panel.</summary>
     public bool CanScroll => UixScrollLogic.CanScroll(FullHeight, Height);
 
@@ -201,15 +215,17 @@ public sealed class UixMenuPanel : IDisposable
                     widest = Math.Max(widest, 2f * padX + labels[i].Width / scale);
                     break;
                 default:
-                    labels[i].Generate(item.Label, UixFonts.WithOverride(labelFont, item.LabelFont));
                     if (!string.IsNullOrEmpty(item.Shortcut))
                     {
                         shortcuts[i].Generate(item.Shortcut, smallFont);
                     }
                     float lead = HasLead(item) ? UixMenuMetrics.IconSize : 0f;
                     float trail = Listbox ? UixMenuMetrics.IconSize : item.Kind == UixMenuItemKind.Switch ? UixFormMetrics.SwitchWidth : 0f;
-                    widest = Math.Max(widest, UixMenuLayout.RowWidth(
-                        padX, gap, lead, labels[i].Width / scale, shortcuts[i].Width / scale, shortcutPad, trail));
+                    float RowWidth(float label) => UixMenuLayout.RowWidth(padX, gap, lead, label, shortcuts[i].Width / scale, shortcutPad, trail);
+                    CairoFont font = UixFonts.WithOverride(labelFont, item.LabelFont);
+                    float room = (MaxWidth - 2f * UixMenuMetrics.Inset(theme) - (RowWidth(1f) - 1f)) * scale;
+                    labels[i].Generate(float.IsFinite(room) ? UixTextFit.Truncate(item.Label, room, s => UixTextTexture.Measure(s, font).Width) : item.Label, font);
+                    widest = Math.Max(widest, RowWidth(labels[i].Width / scale));
                     break;
             }
         }

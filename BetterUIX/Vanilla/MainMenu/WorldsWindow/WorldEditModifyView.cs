@@ -78,7 +78,7 @@ internal sealed class WorldEditModifyView : WorldEditView
 
     protected override string Title() => L("Modify World");
 
-    protected override string BackLabel() => T("worlds-title", "Worlds");
+    protected override string BackLabel() => MainMenuHost.WorldsTitle;
 
     protected override void UpdateHeader(WorldEditHeaderElement header)
     {

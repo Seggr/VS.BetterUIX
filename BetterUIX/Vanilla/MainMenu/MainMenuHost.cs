@@ -209,6 +209,24 @@ internal static class MainMenuHost
     /// </summary>
     public static string Text(string key, string fallback) => UixLang.Template(key, fallback);
 
+    /// <summary><see cref="Text"/> for a label the game translates too: a language without our text uses the game's (<see cref="UixLang.OwnOrGame(string, string, string)"/>).</summary>
+    public static string TextOrGame(string key, string gameKey, string fallback) => UixLang.OwnOrGame(key, gameKey, fallback);
+
+    /// <summary>"Worlds": the sidebar button.</summary>
+    public static string WorldsButton => TextOrGame("betteruix:mainmenu-worlds", "singleplayer-worlds", "Worlds");
+
+    /// <summary>"Worlds": the window title and the way back to it.</summary>
+    public static string WorldsTitle => TextOrGame("betteruix:worlds-title", "singleplayer-worlds", "Worlds");
+
+    /// <summary>"Mods": the sidebar button and the window title.</summary>
+    public static string ModsTitle => TextOrGame("betteruix:mainmenu-mods", "mainmenu-mods", UixModManagerText.Title);
+
+    /// <summary>"Singleplayer": the Worlds tab.</summary>
+    public static string SingleplayerTab => TextOrGame("betteruix:mainmenu-tab-singleplayer", "mainmenu-sp", "Singleplayer");
+
+    /// <summary>"Multiplayer": the Worlds tab.</summary>
+    public static string MultiplayerTab => TextOrGame("betteruix:mainmenu-tab-multiplayer", "mainmenu-mp", "Multiplayer");
+
     /// <summary>Remembers the game's screen manager (seen by the patches) so <see cref="Recompose"/> can reach the live menu.</summary>
     public static void Remember(ScreenManager? manager)
     {

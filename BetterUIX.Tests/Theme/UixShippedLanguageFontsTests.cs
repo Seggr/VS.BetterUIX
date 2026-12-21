@@ -151,7 +151,7 @@ public class UixShippedLanguageFontsTests
     // ---------- OpenType reader ----------
 
     /// <summary>Just enough of an OpenType file: the name table, the bold flags and the character map (formats 4 and 12).</summary>
-    private sealed class FontFile
+    internal sealed class FontFile
     {
         private readonly byte[] data;
         private readonly Dictionary<string, int> tables = new(StringComparer.Ordinal);
@@ -294,4 +294,10 @@ public sealed class GameLangFilesTheoryAttribute : TheoryAttribute
     }
 
     internal static string Folder => Path.Combine(MainMenuApiGuardTests.GameDir, "assets", "game", "lang");
+}
+
+/// <summary>A fact with the same condition as <see cref="GameLangFilesTheoryAttribute"/>.</summary>
+public sealed class GameLangFilesFactAttribute : FactAttribute
+{
+    public GameLangFilesFactAttribute() => Skip = new GameLangFilesTheoryAttribute().Skip;
 }

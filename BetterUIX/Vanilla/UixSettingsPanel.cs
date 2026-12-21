@@ -25,9 +25,10 @@ internal sealed class UixSettingsPanelState
     public bool ShowAdvanced { get; init; }
 
     /// <summary>Restart banner (null = none).</summary>
-    public string? BannerTitle { get; init; }
+    public UixTextBlock? BannerTitle { get; init; }
 
-    public string? BannerBody { get; init; }
+    /// <summary>The banner's paragraphs, each in its own font (they can be in different languages).</summary>
+    public IReadOnlyList<UixTextBlock> BannerBody { get; init; } = Array.Empty<UixTextBlock>();
 
     public string SearchPlaceholder { get; init; } = "Search...";
 
@@ -114,10 +115,10 @@ internal static class UixSettingsPanel
         }, Bounds(g.Back, originX, originY), UixButtonVariant.Outline, key: BackKey + keySuffix);
 
         float bannerHeight = 0f;
-        if (state.BannerTitle is not null)
+        if (state.BannerTitle is { } bannerTitle)
         {
-            bannerHeight = (float)Math.Ceiling(UixAlert.MeasureHeight(g.Content.Width, state.BannerTitle, state.BannerBody, false, 0f, theme));
-            composer.AddUixAlert(Bounds(g.Content with { Height = bannerHeight }, originX, originY), UixFeedbackTone.Warning, state.BannerTitle,
+            bannerHeight = (float)Math.Ceiling(UixAlert.MeasureHeight(g.Content.Width, bannerTitle, state.BannerBody, false, 0f, theme));
+            composer.AddUixAlert(Bounds(g.Content with { Height = bannerHeight }, originX, originY), UixFeedbackTone.Warning, bannerTitle,
                 state.BannerBody, key: BannerKey + keySuffix);
         }
         // A page with pending edits (mod pages) gets its Save / Revert bar pinned under the rows; never while searching.

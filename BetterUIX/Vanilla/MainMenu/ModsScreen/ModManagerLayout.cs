@@ -517,8 +517,7 @@ internal static class ModManagerLayout
     {
         if (titleBar is { } bar)
         {
-            string title = MainMenuUi.Text("betteruix:mainmenu-mods", UixModManagerText.Title);
-            composer.AddUixTitleBar(B(bar), null, title, divider: true, key: TitleKey);
+            composer.AddUixTitleBar(B(bar), null, MainMenuHost.ModsTitle, divider: true, key: TitleKey);
             ReParentLast(composer, parent, TitleKey);
             if (composer.GetElement(TitleKey) is UixTitleBar titleElement)
             {
