@@ -208,6 +208,7 @@ export function popupBodyHeight(textHeight, windowH, scale = 1) {
  * What BetterUIX paints a BetterMods popup as, decided from its title and confirm label only (both are on the composer: the
  * title static text and the confirm button's text). icon + tone colour the title; confirm = the variant of the confirm button.
  * Unknown titles: neutral (no icon), confirm primary. Pure; the same table goes to C# as UixBetterModsPopupKinds.
+ * C# reads BetterMods' language-free PopupKind id first (titles are translated); this table is its fallback.
  */
 export const POPUP_KINDS = [
   { match: /^Delete /, icon: 'trash', tone: 'danger', confirm: 'danger' },

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
@@ -191,7 +192,9 @@ public enum UixBetterModsButtonRole
 
 /// <summary>
 /// <c>POPUP_KINDS</c> / <c>popupKind</c> / <c>confirmButtons</c> / <c>mismatchButtons</c>: what BetterUIX paints a BetterMods question
-/// as, decided from its title only (the title static text is on the composer). Unknown titles: neutral, no icon, confirm primary.
+/// as, decided from BetterMods' popup id first (<see cref="ById"/>), then from its title (<see cref="Table"/>; the title static text is on
+/// the composer). BetterMods translates its titles, so the English table only matches in English; the ids are the same in every language
+/// (first seen in BetterMods 1.2.15; older builds have none). Unknown id and title: neutral, no icon, confirm primary.
 /// Destructive confirms (Delete ...) are danger red; everything else (Quit game included) is primary (user decision 2026-12-05).
 /// </summary>
 public static class UixBetterModsPopupKinds
@@ -199,26 +202,43 @@ public static class UixBetterModsPopupKinds
     /// <summary>The kind of an unknown title.</summary>
     public static readonly UixBetterModsPopupKind Neutral = new(null, UixBetterModsTone.Neutral, UixButtonVariant.Primary);
 
-    /// <summary>The table in match order (first match wins), verbatim from the playground's <c>POPUP_KINDS</c>.</summary>
-    public static readonly IReadOnlyList<(Regex Match, UixBetterModsPopupKind Kind)> Table = new (Regex, UixBetterModsPopupKind)[]
+    /// <summary>
+    /// The one place a look is written: a row per kind with BetterMods' id for it (null = BetterMods has none) and the match on its English
+    /// title. <see cref="Table"/> and <see cref="ById"/> are built from it, so it stays above them (static initialisers run in text order).
+    /// </summary>
+    private static readonly (string? Id, Regex Match, UixBetterModsPopupKind Kind)[] Rows =
     {
-        (R("^Delete "), new(UixIcon.Trash, UixBetterModsTone.Danger, UixButtonVariant.Danger)),
-        (R("^(Cannot|Could not|Nothing to|Profile not copied)"), new(UixIcon.XCircle, UixBetterModsTone.Danger, UixButtonVariant.Primary)),
-        (R("^(Install a release made for|Install an untagged|Install a release for another|Install releases made for)"),
+        ("delete", R("^Delete "), new(UixIcon.Trash, UixBetterModsTone.Danger, UixButtonVariant.Danger)),
+        ("failed", R("^(Cannot|Could not|Nothing to|Profile not copied)"), new(UixIcon.XCircle, UixBetterModsTone.Danger, UixButtonVariant.Primary)),
+        ("install-other-game-version", R("^(Install a release made for|Install an untagged|Install a release for another|Install releases made for)"),
             new(UixIcon.AlertTriangle, UixBetterModsTone.Warning, UixButtonVariant.Primary)),
-        (R("^Restart the game"), new(UixIcon.Refresh, UixBetterModsTone.Warning, UixButtonVariant.Primary)),
-        (R("^Please wait"), new(UixIcon.Clock, UixBetterModsTone.Info, UixButtonVariant.Primary)),
-        (R("^Open mod page"), new(UixIcon.ExternalLink, UixBetterModsTone.Info, UixButtonVariant.Primary)),
-        (R("^(Import|Migrate) profile"), new(UixIcon.Download, UixBetterModsTone.Info, UixButtonVariant.Primary)),
-        (R("^Choose a profile"), new(UixIcon.Layers, UixBetterModsTone.Info, UixButtonVariant.Primary)),
-        (R("^Install queued"), new(UixIcon.Download, UixBetterModsTone.Info, UixButtonVariant.Primary)),
-        (R("^(Some mods were not installed|Releases for )"), new(UixIcon.AlertTriangle, UixBetterModsTone.Warning, UixButtonVariant.Primary)),
-        (R("^Replace playstyle"), new(UixIcon.AlertTriangle, UixBetterModsTone.Warning, UixButtonVariant.Primary)),
-        (R("^Remove comments"), new(UixIcon.AlertTriangle, UixBetterModsTone.Warning, UixButtonVariant.Primary)),
-        (R("^Save playstyle"), new(UixIcon.Bookmark, UixBetterModsTone.Info, UixButtonVariant.Primary)),
-        (R("(mod|mods) this world used|profile matches this world|profile is for|mods set now are for|Mod Profile Mismatch"),
+        ("restart", R("^Restart the game"), new(UixIcon.Refresh, UixBetterModsTone.Warning, UixButtonVariant.Primary)),
+        ("wait", R("^Please wait"), new(UixIcon.Clock, UixBetterModsTone.Info, UixButtonVariant.Primary)),
+        ("open-mod-page", R("^Open mod page"), new(UixIcon.ExternalLink, UixBetterModsTone.Info, UixButtonVariant.Primary)),
+        ("import-profile", R("^(Import|Migrate) profile"), new(UixIcon.Download, UixBetterModsTone.Info, UixButtonVariant.Primary)),
+        ("choose-profile", R("^Choose a profile"), new(UixIcon.Layers, UixBetterModsTone.Info, UixButtonVariant.Primary)),
+        (null, R("^Install queued"), new(UixIcon.Download, UixBetterModsTone.Info, UixButtonVariant.Primary)),
+        ("import-result", R("^(Some mods were not installed|Releases for )"), new(UixIcon.AlertTriangle, UixBetterModsTone.Warning, UixButtonVariant.Primary)),
+        ("replace-playstyle", R("^Replace playstyle"), new(UixIcon.AlertTriangle, UixBetterModsTone.Warning, UixButtonVariant.Primary)),
+        ("remove-comments", R("^Remove comments"), new(UixIcon.AlertTriangle, UixBetterModsTone.Warning, UixButtonVariant.Primary)),
+        ("save-playstyle", R("^Save playstyle"), new(UixIcon.Bookmark, UixBetterModsTone.Info, UixButtonVariant.Primary)),
+        ("profile-mismatch", R("(mod|mods) this world used|profile matches this world|profile is for|mods set now are for|Mod Profile Mismatch"),
             new(UixIcon.Layers, UixBetterModsTone.Warning, UixButtonVariant.Primary)),
     };
+
+    /// <summary>The title table in match order (first match wins), verbatim from the playground's <c>POPUP_KINDS</c>; the fallback of <see cref="ById"/>.</summary>
+    public static readonly IReadOnlyList<(Regex Match, UixBetterModsPopupKind Kind)> Table = Rows.Select(r => (r.Match, r.Kind)).ToArray();
+
+    /// <summary>The kinds by BetterMods' language-free id (<see cref="UixBetterModsPopupContract.PopupKindProperty"/>, ordinal).</summary>
+    public static readonly IReadOnlyDictionary<string, UixBetterModsPopupKind> ById =
+        Rows.Where(r => r.Id is not null).ToDictionary(r => r.Id!, r => r.Kind, StringComparer.Ordinal);
+
+    /// <summary>
+    /// The kind of a BetterMods popup: by its <paramref name="popupKind"/> id when that is one we know, else (null, empty, "other", a newer
+    /// id, a BetterMods without ids) by its <paramref name="title"/> as <see cref="For(string?)"/>.
+    /// </summary>
+    public static UixBetterModsPopupKind For(string? popupKind, string? title)
+        => popupKind is not null && ById.TryGetValue(popupKind, out UixBetterModsPopupKind kind) ? kind : For(title);
 
     /// <summary>The kind of a BetterMods popup title (null / empty / unknown: <see cref="Neutral"/>).</summary>
     public static UixBetterModsPopupKind For(string? title)
@@ -273,6 +293,12 @@ public static class UixBetterModsPopupContract
     public const string VersionMenu = "BetterMods.Gui.GuiElementVersionMenu";
     public const string RenamePanel = "BetterMods.Gui.GuiElementRenamePanel";
     public const string PopupChrome = "BetterMods.Gui.PopupChrome";
+
+    /// <summary>
+    /// OPTIONAL, so in none of the member lists below: the question screens' public string property with the popup's language-free id
+    /// (<see cref="UixBetterModsPopupKinds.ById"/>; first seen in BetterMods 1.2.15). Missing = the kind comes from the title, no miss.
+    /// </summary>
+    public const string PopupKindProperty = "PopupKind";
 
     /// <summary>The confirm screen's key constants.</summary>
     public static readonly IReadOnlyList<(string Type, string Member)> ConfirmMembers = new (string, string)[]

@@ -671,7 +671,7 @@ public enum UixTriState
     All,
 }
 
-/// <summary>What a BetterMods card button does, from its label (BetterMods 1.2.x <c>ModCardContent</c>).</summary>
+/// <summary>What a BetterMods card button does, from its kind or its label (BetterMods 1.2.x <c>ModCardContent</c>).</summary>
 public enum UixModCardActionKind
 {
     Other,
@@ -684,7 +684,9 @@ public enum UixModCardActionKind
 
 /// <summary>
 /// Sorting BetterMods' card buttons into the row: framed buttons (actions) go into the row's overflow menu, bare labels
-/// ("1.2.7 available", "Updating...") become badges. Pure.
+/// ("1.2.7 available", "Updating...") become badges. BetterMods translates its labels, so what it says about a button without a
+/// language (<see cref="UixModsScreenContract.ModCardButtonActionKind"/> and its neighbours) goes first; the English label is the
+/// fallback. Pure.
 /// </summary>
 public static class UixModCardActions
 {
@@ -695,6 +697,20 @@ public static class UixModCardActions
     public const string UpdatePrefix = "Update to ";
     public const string AvailableSuffix = " available";
     public const string UpdatingLabel = "Updating...";
+
+    /// <summary>The action of a BetterMods <c>ModCardActionKind</c> member name, or null (any other name): the label decides then.</summary>
+    public static UixModCardActionKind? MapKind(string? name) => name switch
+    {
+        "Update" => UixModCardActionKind.Update,
+        "FixDependencies" => UixModCardActionKind.FixDependencies,
+        "Settings" => UixModCardActionKind.Settings,
+        "OpenPage" => UixModCardActionKind.OpenPage,
+        "AddShortcut" => UixModCardActionKind.AddShortcut,
+        _ => null,
+    };
+
+    /// <summary>The action of a button: its <paramref name="kind"/> (<see cref="MapKind"/>) when known, else what its label stands for.</summary>
+    public static UixModCardActionKind Classify(UixModCardActionKind? kind, string? label) => kind ?? Classify(label);
 
     /// <summary>The action a label stands for.</summary>
     public static UixModCardActionKind Classify(string? label)
@@ -726,6 +742,14 @@ public static class UixModCardActions
         }
         return UixModCardActionKind.Other;
     }
+
+    /// <summary>The version a button offers: the <paramref name="version"/> BetterMods published (not blank), else the one its label names.</summary>
+    public static string? UpdateVersion(string? version, string? label)
+        => string.IsNullOrWhiteSpace(version) ? UpdateVersion(label) : version.Trim();
+
+    /// <summary>Whether the button says that its update is being installed: a busy update button, or the label "Updating...".</summary>
+    public static bool IsUpdating(UixModCardActionKind? kind, bool busy, string? label)
+        => (busy && kind == UixModCardActionKind.Update) || label == UpdatingLabel;
 
     /// <summary>The version an update label names ("Update to 1.2.7" / "1.2.7 available": 1.2.7), else null.</summary>
     public static string? UpdateVersion(string? label)
@@ -763,11 +787,20 @@ public static class UixModCardActions
     /// <see cref="MenuOrder"/>. Bare labels (<paramref name="framed"/> false) are left out: they are badges.
     /// </summary>
     public static IReadOnlyList<int> MenuEntries(IReadOnlyList<string> labels, IReadOnlyList<bool> framed)
+        => MenuEntries(labels, framed, Array.Empty<UixModCardActionKind?>());
+
+    /// <summary>
+    /// <see cref="MenuEntries(IReadOnlyList{string}, IReadOnlyList{bool})"/> with the buttons' known <paramref name="kinds"/>; a null or
+    /// missing kind is decided by the label.
+    /// </summary>
+    public static IReadOnlyList<int> MenuEntries(IReadOnlyList<string> labels, IReadOnlyList<bool> framed, IReadOnlyList<UixModCardActionKind?> kinds)
     {
         ArgumentNullException.ThrowIfNull(labels);
         ArgumentNullException.ThrowIfNull(framed);
+        ArgumentNullException.ThrowIfNull(kinds);
         int n = Math.Min(labels.Count, framed.Count);
-        return Enumerable.Range(0, n).Where(i => framed[i]).OrderBy(i => MenuOrder(Classify(labels[i]))).ThenBy(i => i).ToList();
+        return Enumerable.Range(0, n).Where(i => framed[i])
+            .OrderBy(i => MenuOrder(Classify(i < kinds.Count ? kinds[i] : null, labels[i]))).ThenBy(i => i).ToList();
     }
 }
 

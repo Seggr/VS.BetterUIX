@@ -53,6 +53,10 @@ internal sealed class ModsNoticeBanners : UixPassiveElement
         }
     }
 
+    /// <summary>The text is in the game's error colour; false when a theme gives errors and warnings the same colour (it tells nothing then).</summary>
+    private static bool IsErrorColoured(CairoFont? font)
+        => BetterModsPopups.Same(font?.Color, GuiStyle.ErrorTextColor) && !BetterModsPopups.Same(GuiStyle.ErrorTextColor, GuiStyle.WarningTextColor);
+
     private void Paint(Context ctx, UixTheme theme, GuiElementTextBase? notice, UixModsTone? fixedTone)
     {
         string? text = notice?.Text;
@@ -68,7 +72,7 @@ internal sealed class ModsNoticeBanners : UixPassiveElement
         double y = b.drawY - pad;
         double w = b.OuterWidth + 2 * pad;
         double h = b.OuterHeight + 2 * pad;
-        UixModsTone tone = fixedTone ?? UixModsScreenText.NoticeTone(text);
+        UixModsTone tone = fixedTone ?? UixModsScreenText.NoticeTone(text, IsErrorColoured(notice.Font));
         UixFeedbackTone feedback = tone == UixModsTone.Danger ? UixFeedbackTone.Danger : UixFeedbackTone.Warning;
         UixVisual alert = UixStyleRegistry.Resolve(UixFeedbackStyles.AlertClass(feedback, callout: false), theme).Normal;
         // Opaque base first: the banner hides the notice text it replaces.

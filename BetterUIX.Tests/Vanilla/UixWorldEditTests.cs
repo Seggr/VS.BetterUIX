@@ -585,6 +585,20 @@ public class UixWorldHeightRulesTests
 /// <summary>Vanilla's world edit rules and the new checks (<see cref="UixWorldEditRules"/>).</summary>
 public class UixWorldEditRulesTests
 {
+    /// <summary>What BetterMods says about its preset wins; without it, only the English tag marks an unusable one.</summary>
+    [Theory]
+    [InlineData(true, "Unavailable", false)]
+    [InlineData(true, "Nicht verf\u00fcgbar", false)]
+    [InlineData(true, null, false)]
+    [InlineData(false, "Unavailable", true)]
+    [InlineData(false, "Nicht verf\u00fcgbar", true)]
+    [InlineData(false, null, true)]
+    [InlineData(null, "Unavailable", true)]
+    [InlineData(null, "Nicht verf\u00fcgbar", false)]
+    [InlineData(null, null, false)]
+    public void IsUnusablePreset(bool? usable, string? tag, bool expected)
+        => Assert.Equal(expected, UixWorldEditRules.IsUnusablePreset(usable, tag));
+
     // ---------- SaveFileName / BackupFileName ----------
 
     [Theory]

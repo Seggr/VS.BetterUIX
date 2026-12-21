@@ -97,9 +97,10 @@ internal static partial class ModsCardPatch
         List<ModsCardButton> icons = iconsOn ? all.Where(x => x.IsIcon).ToList() : new List<ModsCardButton>();
         List<ModsCardButton> buttons = iconsOn ? all.Where(x => !x.IsIcon).ToList() : all.ToList();
         parts = UixModRowLayout.WithIconButtons(parts, icons.Count);
-        IReadOnlyList<int> menu = UixModCardActions.MenuEntries(buttons.Select(x => x.Label).ToList(), buttons.Select(x => x.IsFramed).ToList());
-        string? update = buttons.Select(x => UixModCardActions.UpdateVersion(x.Label)).FirstOrDefault(v => v is not null);
-        bool updating = buttons.Any(x => x.Label == UixModCardActions.UpdatingLabel);
+        IReadOnlyList<int> menu = UixModCardActions.MenuEntries(buttons.Select(x => x.Label).ToList(), buttons.Select(x => x.IsFramed).ToList(),
+            buttons.Select(x => x.ActionKind).ToList());
+        string? update = buttons.Select(x => UixModCardActions.UpdateVersion(x.UpdateVersion, x.Label)).FirstOrDefault(v => v is not null);
+        bool updating = buttons.Any(x => UixModCardActions.IsUpdating(x.ActionKind, x.Busy, x.Label));
 
         using var surface = new ImageSurface(Format.Argb32, w, h);
         using var ctx = new Context(surface);
