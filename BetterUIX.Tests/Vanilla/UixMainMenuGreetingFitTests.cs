@@ -300,6 +300,10 @@ public sealed class UixMainMenuGreetingLanguagesTests : IDisposable
             foreach (float s in UixMainMenuGreetingFitTests.Scales)
             {
                 RuntimeEnv.GUIScale = s;
+                // The same text for every window size: measured once.
+                var measured = new Dictionary<float, (RichTextComponentBase[] Components, float Height)>();
+                (RichTextComponentBase[] Components, float Height) Measured(float size)
+                    => measured.TryGetValue(size, out var known) ? known : measured[size] = Text(code, typography, size);
                 foreach ((float w, float h) in UixMainMenuGreetingFitTests.Windows)
                 {
                     string where = $"{code} {w}x{h} at {s}";
@@ -311,7 +315,7 @@ public sealed class UixMainMenuGreetingLanguagesTests : IDisposable
                         continue;
                     }
                     shown++;
-                    UixGreetingFit fit = UixMainMenuScreenLayout.FitGreeting(before, s, size => Text(code, typography, size).Height);
+                    UixGreetingFit fit = UixMainMenuScreenLayout.FitGreeting(before, s, size => Measured(size).Height);
                     // At the usual sizes no text has to shrink, English least of all.
                     Assert.True(fit.FontSize == UixMainMenuScreenLayout.GreetingFontSize, $"{where}: font size {fit.FontSize}");
                     UixMainMenuScreen screen = UixMainMenuGreetingFitTests.Compute(w, h, s, fit.Height);
@@ -322,7 +326,7 @@ public sealed class UixMainMenuGreetingLanguagesTests : IDisposable
                     Assert.True(box.Y >= screen.Logo.Y + screen.Logo.Height * UixMainMenuScreenLayout.LogoTitleBottom, where + ": over the title");
                     Assert.False(box.Intersects(screen.Bar) || box.Intersects(screen.Credits) || screen.Buttons.Any(b => b.Intersects(box)), where + ": overlap");
 
-                    RichTextComponentBase[] text = Text(code, typography, fit.FontSize).Components;
+                    RichTextComponentBase[] text = Measured(fit.FontSize).Components;
                     foreach (RichTextComponent part in text.OfType<RichTextComponent>())
                     {
                         string shownText = string.Concat(part.Lines.Select(l => l.Text));
