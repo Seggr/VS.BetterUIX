@@ -102,7 +102,7 @@ internal static class ModDownloadsBuilder
         float bodyTop = titleBarH + pad;
         float y = bodyTop + bodyH + UixModDownloadsLayout.BlockGap + UixWorldsModalLayout.FooterGap;
 
-        string cancelText = Lang.Get("Cancel");
+        string cancelText = Lang.Get("general-cancel");
         string confirmText = Lang.Get("Download mods");
         float bh = UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height;
         float leftW = (float)UixButton.MeasureWidth(cancelText, null, UixButtonSize.Md, theme);
@@ -175,7 +175,7 @@ internal static class ModDownloadsBuilder
         float contentH = UixModDownloadsLayout.ListHeight(entries.Count);
         y += Math.Max(UixModDownloadsLayout.ListMinHeight, contentH) + gap + UixWorldsModalLayout.FooterGap;
 
-        string cancelText = Lang.Get("Cancel");
+        string cancelText = Lang.Get("general-cancel");
         string ignoreText = Lang.Get("Install Anyways");
         float bh = UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height;
         float leftW = (float)UixButton.MeasureWidth(cancelText, null, UixButtonSize.Md, theme);

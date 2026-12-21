@@ -118,7 +118,7 @@ internal static class LoginScreenBuilder
         float cardWidth = UixModalLayout.Width(UixLoginScreenLayout.CardWidth, WindowWidth(manager));
         float inner = Math.Max(0f, cardWidth - 2f * UixLoginScreenLayout.Padding);
         string title = Lang.Get("Download in progress");
-        string cancelText = Lang.Get("Cancel");
+        string cancelText = Lang.Get("general-cancel");
         UixFontWeight heading = theme.Typography.HeadingWeight;
         UixUpdateScreenRects r = UixLoginScreenLayout.Update((float)UixLabel.Measure(title, UixTextSize.Lg, heading, inner, theme).Height,
             MainMenuLeftPatch.ButtonHeight, cardWidth);

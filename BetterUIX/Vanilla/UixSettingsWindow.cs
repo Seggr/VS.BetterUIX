@@ -619,7 +619,7 @@ internal sealed partial class UixSettingsWindow
             Body = body,
             Actions = new[]
             {
-                new UixModalAction(Lang.Get("Cancel"), UixButtonVariant.Outline),
+                new UixModalAction(Lang.Get("general-cancel"), UixButtonVariant.Outline),
                 new UixModalAction(confirmText, danger ? UixButtonVariant.Danger : UixButtonVariant.Primary, null, () =>
                 {
                     confirmed = true;

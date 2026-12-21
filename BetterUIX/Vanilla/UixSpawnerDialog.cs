@@ -167,7 +167,7 @@ internal static class UixSpawnerDialog
         float climate = ClimateLabels.Max(l => UixCreativeToolDialogs.LabelWidth(l, theme));
         float spawnCount = (float)Math.Ceiling(UixLabel.Measure(SpawnCountLabel, UixTextSize.Sm, null, UixSpawnerLayout.ColumnWidth, theme).Height);
         return UixSpawnerLayout.Compute(UixCreativeToolDialogs.LabelHeight(theme), UixCreativeToolDialogs.ControlHeight(theme), spawnCount, area, climate,
-            UixCreativeToolDialogs.ButtonWidth(Lang.Get("Close"), theme), UixCreativeToolDialogs.ButtonWidth(Lang.Get("Save"), theme));
+            UixCreativeToolDialogs.ButtonWidth(Lang.Get("general-close"), theme), UixCreativeToolDialogs.ButtonWidth(Lang.Get("general-save"), theme));
     }
 
     /// <summary>Adds every field at <paramref name="o"/> (dialog: vanilla keys; showcase: offset + key suffix). Values are set afterwards (UpdateFromServer).</summary>
@@ -213,8 +213,8 @@ internal static class UixSpawnerDialog
         Label(composer, RechargeRateLabel, g.RechargeRateLabel, o, "rechargerate");
         composer.AddUixNumberEditor(o.Bounds(g.RechargeRate), null, o.Key(RechargePerHourKey));
 
-        composer.AddUixButton(Lang.Get("Close"), content.OnClose, o.Bounds(g.Close), UixButtonVariant.Outline, key: o.Key(Prefix + "close"));
-        composer.AddUixButton(Lang.Get("Save"), content.OnSave, o.Bounds(g.Save), UixButtonVariant.Primary, key: o.Key(Prefix + "save"));
+        composer.AddUixButton(Lang.Get("general-close"), content.OnClose, o.Bounds(g.Close), UixButtonVariant.Outline, key: o.Key(Prefix + "close"));
+        composer.AddUixButton(Lang.Get("general-save"), content.OnSave, o.Bounds(g.Save), UixButtonVariant.Primary, key: o.Key(Prefix + "save"));
     }
 
     private static void Label(GuiComposer composer, string text, BetterUIX.Controls.Rendering.UixRect rect, ToolDialogOrigin o, string id)

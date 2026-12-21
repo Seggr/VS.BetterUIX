@@ -332,7 +332,7 @@ internal static class UixCreativeToolDialogs
         => UixCreativeToolDialogLayout.CommandEditor(conditional, LabelHeight(theme), ControlHeight(theme), UixTextArea.EditorInsets(theme),
             LabelWidth(conditional ? Lang.Get("Latching") : Lang.Get("Execute silently"), theme),
             UixCreativeToolDialogLayout.ButtonWidth(UixButton.MeasureWidth(Lang.Get("Copy to clipboard"), UixIcon.Copy, UixButtonSize.Md, theme)),
-            ButtonWidth(Lang.Get("Cancel"), theme), ButtonWidth(Lang.Get("Save"), theme));
+            ButtonWidth(Lang.Get("general-cancel"), theme), ButtonWidth(Lang.Get("general-save"), theme));
 
     /// <summary>The switch state (as vanilla after its compose), scrollbar heights and the status look (the editor holds its text now).</summary>
     public static void AfterCommandCompose(GuiComposer composer, ToolDialogOrigin o, CommandEditorParts parts, CommandEditorContent content,
@@ -359,7 +359,7 @@ internal static class UixCreativeToolDialogs
 
     public static UixTickerGeometry TickerGeometry(UixTheme theme)
         => UixCreativeToolDialogLayout.Ticker(LabelHeight(theme), ControlHeight(theme), LabelWidth(TickerIntervalLabel, theme), LabelWidth(TickerActiveLabel, theme),
-            ButtonWidth(Lang.Get("Cancel"), theme), ButtonWidth(Lang.Get("Save"), theme));
+            ButtonWidth(Lang.Get("general-cancel"), theme), ButtonWidth(Lang.Get("general-save"), theme));
 
     private static string TickerTitle => UixSettingsPages.L("creativetool-ticker-title", "Ticker Block");
 
@@ -391,7 +391,7 @@ internal static class UixCreativeToolDialogs
     }
 
     public static UixLootRandomizerGeometry LootGeometry(UixTheme theme)
-        => UixCreativeToolDialogLayout.LootRandomizer(ControlHeight(theme), ButtonWidth(Lang.Get("Close"), theme), ButtonWidth(Lang.Get("Save"), theme));
+        => UixCreativeToolDialogLayout.LootRandomizer(ControlHeight(theme), ButtonWidth(Lang.Get("general-close"), theme), ButtonWidth(Lang.Get("general-save"), theme));
 
     private static GuiComposer BuildStack(GuiDialogItemStackRandomizer dialog, ICoreClientAPI capi, GuiComposer current, ElementBounds placement,
         Action<Exception> log)
@@ -408,8 +408,8 @@ internal static class UixCreativeToolDialogs
     }
 
     public static UixStackRandomizerGeometry StackGeometry(UixTheme theme)
-        => UixCreativeToolDialogLayout.StackRandomizer(LabelHeight(theme), ControlHeight(theme), LabelWidth(StackLabel, theme), ButtonWidth(Lang.Get("Close"), theme),
-            ButtonWidth(Lang.Get("Save"), theme));
+        => UixCreativeToolDialogLayout.StackRandomizer(LabelHeight(theme), ControlHeight(theme), LabelWidth(StackLabel, theme), ButtonWidth(Lang.Get("general-close"), theme),
+            ButtonWidth(Lang.Get("general-save"), theme));
 
     private static string StackLabel => UixSettingsPages.L("creativetool-loot-chance", "Chance for any loot to appear:");
 
@@ -432,7 +432,7 @@ internal static class UixCreativeToolDialogs
     public static UixTiledDungeonGeometry TiledDungeonGeometry(UixTheme theme)
         => UixCreativeToolDialogLayout.TiledDungeon(LabelHeight(theme), ControlHeight(theme),
             (float)Math.Ceiling(UixLabel.Measure(TileHelp, UixTextSize.Sm, null, UixCreativeToolDialogLayout.TileContentWidth, theme).Height),
-            ButtonWidth(Lang.Get("Close"), theme), ButtonWidth(Lang.Get("Save"), theme));
+            ButtonWidth(Lang.Get("general-close"), theme), ButtonWidth(Lang.Get("general-save"), theme));
 
     private static GuiComposer BuildMacro(GuiDialog dialog, ICoreClientAPI capi, GuiComposer current, ElementBounds placement, ToolDialogGate gate,
         Action<Exception> log)
@@ -488,7 +488,7 @@ internal static class UixCreativeToolDialogs
 
     public static UixMacroEditorGeometry MacroGeometry(UixTheme theme)
         => UixCreativeToolDialogLayout.MacroEditor(LabelHeight(theme), ControlHeight(theme), HotkeyLineHeight(theme), UixTextArea.EditorInsets(theme),
-            ButtonWidth(Lang.Get("Delete"), theme), ButtonWidth(Lang.Get("Save"), theme));
+            ButtonWidth(Lang.Get("Delete"), theme), ButtonWidth(Lang.Get("general-save"), theme));
 
     private static GuiComposer BuildScrollToolMode(GuiDialog dialog, ICoreClientAPI capi, GuiComposer current, ElementBounds placement, Action<Exception> log)
     {
@@ -583,8 +583,8 @@ internal static class UixCreativeToolDialogs
             composer.AddUixTooltip(o.Key(InfoKey), Lang.Get(LatchingHelp), key: o.Key(InfoTooltipKey));
         }
         composer.AddUixButton(Lang.Get("Copy to clipboard"), content.OnCopy, o.Bounds(g.Copy), UixButtonVariant.Ghost, key: o.Key(CopyKey), icon: UixIcon.Copy);
-        composer.AddUixButton(Lang.Get("Cancel"), content.OnCancel, o.Bounds(g.Cancel), UixButtonVariant.Outline, key: o.Key(CancelKey));
-        composer.AddUixButton(Lang.Get("Save"), content.OnSave, o.Bounds(g.Save), UixButtonVariant.Primary, key: o.Key(SaveKey));
+        composer.AddUixButton(Lang.Get("general-cancel"), content.OnCancel, o.Bounds(g.Cancel), UixButtonVariant.Outline, key: o.Key(CancelKey));
+        composer.AddUixButton(Lang.Get("general-save"), content.OnSave, o.Bounds(g.Save), UixButtonVariant.Primary, key: o.Key(SaveKey));
         var parts = new CommandEditorParts(field, editor, result, status, icon);
         ApplyStatus(parts, theme, recompose: false);
         return parts;
@@ -630,8 +630,8 @@ internal static class UixCreativeToolDialogs
         composer.AddSwitch(null!, o.Bounds(g.Switch), o.Key(ActiveSwitchKey), UixCreativeToolDialogLayout.SwitchSize);
         composer.GetSwitch(o.Key(ActiveSwitchKey)).On = active;
         composer.AddUixLabel(TickerActiveLabel, o.Bounds(g.SwitchLabel), UixTextSize.Sm, key: o.Key(SwitchLabelKey));
-        composer.AddUixButton(Lang.Get("Cancel"), onCancel, o.Bounds(g.Cancel), UixButtonVariant.Outline, key: o.Key(CancelKey));
-        composer.AddUixButton(Lang.Get("Save"), onSave, o.Bounds(g.Save), UixButtonVariant.Primary, key: o.Key(SaveKey));
+        composer.AddUixButton(Lang.Get("general-cancel"), onCancel, o.Bounds(g.Cancel), UixButtonVariant.Outline, key: o.Key(CancelKey));
+        composer.AddUixButton(Lang.Get("general-save"), onSave, o.Bounds(g.Save), UixButtonVariant.Primary, key: o.Key(SaveKey));
     }
 
     /// <summary>
@@ -647,9 +647,9 @@ internal static class UixCreativeToolDialogs
         {
             composer.AddUixNumberEditor(o.Bounds(g.Chances[i]), onChance(i), o.Key(ChanceKeyPrefix + (i + 1)), i < chances.Length ? chances[i] : "");
         }
-        composer.AddUixButton(Lang.Get("Close"), onClose, o.Bounds(g.Close), UixButtonVariant.Outline, key: o.Key(CloseKey));
+        composer.AddUixButton(Lang.Get("general-close"), onClose, o.Bounds(g.Close), UixButtonVariant.Outline, key: o.Key(CloseKey));
         composer.AddDynamicText(total, CenteredFont(theme, theme.Colors.Text), o.Bounds(CenterLine(g.Total, theme)), o.Key(TotalChanceKey));
-        composer.AddUixButton(Lang.Get("Save"), onSave, o.Bounds(g.Save), UixButtonVariant.Primary, key: o.Key(SaveKey));
+        composer.AddUixButton(Lang.Get("general-save"), onSave, o.Bounds(g.Save), UixButtonVariant.Primary, key: o.Key(SaveKey));
     }
 
     /// <summary>Stack randomizer: the label + the chance field (<c>chance</c>, <see cref="UixNumberEditor"/>), Close | Save.</summary>
@@ -658,8 +658,8 @@ internal static class UixCreativeToolDialogs
     {
         composer.AddUixLabel(StackLabel, o.Bounds(g.Label), UixTextSize.Sm, key: o.Key(LabelKey));
         composer.AddUixNumberEditor(o.Bounds(g.Input), null, o.Key(StackChanceKey), chance);
-        composer.AddUixButton(Lang.Get("Close"), onClose, o.Bounds(g.Close), UixButtonVariant.Outline, key: o.Key(CloseKey));
-        composer.AddUixButton(Lang.Get("Save"), onSave, o.Bounds(g.Save), UixButtonVariant.Primary, key: o.Key(SaveKey));
+        composer.AddUixButton(Lang.Get("general-close"), onClose, o.Bounds(g.Close), UixButtonVariant.Outline, key: o.Key(CloseKey));
+        composer.AddUixButton(Lang.Get("general-save"), onSave, o.Bounds(g.Save), UixButtonVariant.Primary, key: o.Key(SaveKey));
     }
 
     /// <summary>
@@ -674,8 +674,8 @@ internal static class UixCreativeToolDialogs
         composer.AddUixLabel(UixSettingsPages.L("creativetool-tile-target", "Target"), o.Bounds(g.TargetLabel), UixTextSize.Sm, key: o.Key(TargetLabelKey));
         AddInput(composer, capi, o.Bounds(g.Target), target, targetEnabled, o.Key(TileTargetKey), o.Key(TargetChromeKey));
         composer.AddUixLabel(TileHelp, o.Bounds(g.Help), UixTextSize.Sm, tone: UixLabelTone.Muted, key: o.Key(HelpKey));
-        composer.AddUixButton(Lang.Get("Close"), onClose, o.Bounds(g.Close), UixButtonVariant.Outline, key: o.Key(CloseKey));
-        composer.AddUixButton(Lang.Get("Save"), onSave, o.Bounds(g.Save), UixButtonVariant.Primary, key: o.Key(SaveKey));
+        composer.AddUixButton(Lang.Get("general-close"), onClose, o.Bounds(g.Close), UixButtonVariant.Outline, key: o.Key(CloseKey));
+        composer.AddUixButton(Lang.Get("general-save"), onSave, o.Bounds(g.Save), UixButtonVariant.Primary, key: o.Key(SaveKey));
     }
 
     /// <summary>
@@ -699,7 +699,7 @@ internal static class UixCreativeToolDialogs
         composer.AddUixLabel(Lang.Get("macrocommands"), o.Bounds(g.CommandsLabel), UixTextSize.Sm, key: o.Key(CommandsLabelKey));
         (UixTextArea area, _) = AddScrolledTextArea(composer, capi, g.Field, g.Editor, g.Scrollbar, o, content.Commands, null, theme);
         composer.AddUixButton(Lang.Get("Delete"), content.OnDelete, o.Bounds(g.Delete), UixButtonVariant.Outline, key: o.Key(DeleteKey));
-        composer.AddUixButton(Lang.Get("Save"), content.OnSave, o.Bounds(g.Save), UixButtonVariant.Primary, key: o.Key(SaveKey));
+        composer.AddUixButton(Lang.Get("general-save"), content.OnSave, o.Bounds(g.Save), UixButtonVariant.Primary, key: o.Key(SaveKey));
         return (name, area, hotkey);
     }
 

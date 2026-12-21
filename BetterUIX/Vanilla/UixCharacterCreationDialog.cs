@@ -578,7 +578,7 @@ internal static class UixCharacterCreationDialog
         composer.AddUixSwitch(Lang.Get("Show dressed"), content.ShowDressed, content.OnShowDressed, o.Bounds(g.ShowDressed), key: o.Key(ShowDressedKey));
         if (content.OnCancel is not null)
         {
-            composer.AddUixButton(Lang.Get("Cancel"), content.OnCancel, o.Bounds(g.Cancel), UixButtonVariant.Outline, key: o.Key(CancelKey));
+            composer.AddUixButton(Lang.Get("general-cancel"), content.OnCancel, o.Bounds(g.Cancel), UixButtonVariant.Outline, key: o.Key(CancelKey));
         }
         composer.AddUixButton(Lang.Get("Confirm Skin"), content.OnConfirm, o.Bounds(g.Confirm), UixButtonVariant.Primary, key: o.Key(ConfirmKey));
         return preview;

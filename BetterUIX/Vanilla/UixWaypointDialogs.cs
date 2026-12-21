@@ -280,9 +280,9 @@ internal static class UixWaypointDialogs
 
         // Cancel left, Delete centred, Save right: the design width (vanilla 100) is a minimum, grown to each label at the drawn font (UI
         // font weight included) and fitted into the content row (UixRowFit).
-        string cancelText = Lang.Get("Cancel");
+        string cancelText = Lang.Get("general-cancel");
         string deleteText = Lang.Get("Delete");
-        string saveText = Lang.Get("Save");
+        string saveText = Lang.Get("general-save");
         float bw = (float)UixWaypointDialogLayout.ButtonWidth;
         float Measure(string t) => (float)UixButton.MeasureWidth(t, null, UixButtonSize.Md, theme);
         float[] design = withDelete ? new[] { bw, bw, bw } : new[] { bw, bw };

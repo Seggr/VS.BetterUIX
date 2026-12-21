@@ -74,7 +74,7 @@ internal static class LoadingScreenBuilder
         }, LoadingDraw.Fixed(r.Scrollbar, s));
         log = new LoadingText(api, text, logFont, LoadingDraw.Fixed(InClip(r.Content), s), LoadingTextMode.Log) { Scrollbar = scrollbar };
 
-        var cancel = new MainMenuOrnateButton(api, Lang.Get("Cancel"), state.Cancel!, LoadingDraw.Fixed(exit ? r.Link : r.Button, s));
+        var cancel = new MainMenuOrnateButton(api, Lang.Get("general-cancel"), state.Cancel!, LoadingDraw.Fixed(exit ? r.Link : r.Button, s));
         GuiComposer composer = ScreenManager.GuiComposers.Create(state.Code, ElementBounds.Fill)
             .AddStaticElement(new LoadingBarElement(api, LoadingDraw.Fixed(r.Bar, s)))
             .AddStaticText(status, statusFont, LoadingDraw.Fixed(CenterLine(r.Status, statusFont, UixLoadingScreenLayout.StatusHeight, s), s))
@@ -113,7 +113,7 @@ internal static class LoadingScreenBuilder
         (float w, float h) = Window(manager);
         UixTheme theme = MainMenuUi.Theme;
         bool exit = state.Exit;
-        string cancelLabel = Lang.Get("Cancel");
+        string cancelLabel = Lang.Get("general-cancel");
         string logsLabel = Lang.Get("Open Logs folder");
         float controlHeight = UixButtonStyles.Metrics(UixButtonSize.Md, theme).Height;
         float cancelWidth = UixSystemDialogLayout.ButtonWidth(UixButton.MeasureWidth(cancelLabel, null, UixButtonSize.Md, theme));
@@ -178,7 +178,7 @@ internal static class LoadingScreenBuilder
         var message = new LoadingText(api, text, font, LoadingDraw.Fixed(messageRect, s), LoadingTextMode.Message,
             t => UixLoadingLog.StartsWithTemplate(t, errorTemplate));
 
-        var cancel = new MainMenuOrnateButton(api, Lang.Get("Cancel"), state.Cancel!, LoadingDraw.Fixed(r.Button, s));
+        var cancel = new MainMenuOrnateButton(api, Lang.Get("general-cancel"), state.Cancel!, LoadingDraw.Fixed(r.Button, s));
         GuiComposer composer = ScreenManager.GuiComposers.Create(state.Code, ElementBounds.Fill)
             .AddStaticElement(new LoadingBarElement(api, LoadingDraw.Fixed(r.Bar, s)))
             .AddInteractiveElement(new LoadingWindowWatcher(api, screen), WatcherKey)
