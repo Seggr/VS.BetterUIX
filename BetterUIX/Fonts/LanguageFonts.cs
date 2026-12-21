@@ -8,10 +8,11 @@ using Vintagestory.API.Common;
 namespace BetterUIX.Fonts;
 
 /// <summary>
-/// The shipped per-language fonts (<see cref="UixLanguageFonts"/>), registered the first time their language is active: nothing is read
+/// The per-language fonts (<see cref="UixLanguageFonts"/>), registered the first time their language is active: nothing is read
 /// for a language nobody uses. Process-wide and never unregistered: the main menu and every session share one registration, and switching
 /// back to a language used earlier costs nothing. Sources: the folder of BetterUIX.dll (the game loads a zipped mod's dll from its unpack
-/// folder, assets included), else the session's mod folder or zip (<see cref="SetModSource"/>). Never throws.
+/// folder, assets included), else the session's mod folder or zip (<see cref="SetModSource"/>). They are searched once per language, found
+/// or not, and again only for a new mod source. Never throws.
 /// </summary>
 internal static class LanguageFonts
 {
@@ -50,7 +51,10 @@ internal static class LanguageFonts
         }
     }
 
-    /// <summary>Registers <paramref name="font"/>'s files if needed. Null when Cairo then finds the family with its script, else why not.</summary>
+    /// <summary>
+    /// Registers <paramref name="font"/>'s files if needed. Null when Cairo then finds the family with its script, else why not
+    /// (<see cref="UixLanguageFonts.NoFiles"/>: there are none). A fault (<see cref="UixLanguageFonts.IsProblem"/>) is logged once per search.
+    /// </summary>
     public static string? Problem(UixLanguageFont font, ILogger logger)
     {
         lock (Gate)
@@ -60,6 +64,10 @@ internal static class LanguageFonts
                 // Registered before Cairo is asked for the family: Cairo may keep the face an unknown name resolved to.
                 problem = Load(font, logger);
                 Problems[font.Language] = problem;
+                if (UixLanguageFonts.IsProblem(font, problem))
+                {
+                    logger.Warning("[BetterUIX] The font '{0}' for language '{1}' is not usable: {2}.", font.Family, font.Language, problem);
+                }
             }
             return problem;
         }
@@ -138,17 +146,17 @@ internal static class LanguageFonts
         {
             string location = typeof(LanguageFonts).Assembly.Location;
             string? dllFolder = string.IsNullOrEmpty(location) ? null : Path.GetDirectoryName(location);
-            int count = 0;
+            int? count = null;
             foreach (string? source in new[] { dllFolder, modSource })
             {
-                if (count == 0 && !string.IsNullOrEmpty(source))
+                if (count is null or 0 && !string.IsNullOrEmpty(source))
                 {
-                    count = new FontRegistrar(logger).RegisterLanguageFonts(source, BetterUixModSystem.AssetDomain, font.Language);
+                    count = new FontRegistrar(logger).RegisterLanguageFonts(source, BetterUixModSystem.AssetDomain, font.Language) ?? count;
                 }
             }
-            if (count == 0)
+            if (count is null or 0)
             {
-                return "no font file could be loaded";
+                return count is null ? UixLanguageFonts.NoFiles : "no font file could be loaded";
             }
             if (!Resolves(font.Family))
             {

@@ -96,13 +96,21 @@ internal sealed class FontRegistrar : IDisposable
     /// <summary>
     /// Registers the font files of one language, <c>assets/&lt;domain&gt;/fonts-lang/&lt;language&gt;/</c> of <paramref name="sourcePath"/> (a mod
     /// folder or zip), from their copy in <c>Cache/betteruix/fonts/lang/&lt;language&gt;/</c> (<see cref="UixFontFiles"/>). Returns the number of
-    /// files registered; 0 (not logged) when the source has none.
+    /// files registered; null (not logged) when the source has none.
     /// </summary>
-    public int RegisterLanguageFonts(string sourcePath, string domain, string language)
+    public int? RegisterLanguageFonts(string sourcePath, string domain, string language)
     {
         string cacheDir = Path.Combine(GamePaths.Cache, "betteruix", "fonts", "lang");
-        IReadOnlyList<string> files = UixFontFiles.CacheLanguageFonts(sourcePath, domain, language, cacheDir,
-            message => logger.Warning("[BetterUIX] {0}", message));
+        bool failed = false;
+        IReadOnlyList<string> files = UixFontFiles.CacheLanguageFonts(sourcePath, domain, language, cacheDir, message =>
+        {
+            failed = true;
+            logger.Warning("[BetterUIX] {0}", message);
+        });
+        if (files.Count == 0)
+        {
+            return failed ? 0 : null;
+        }
         int count = 0;
         foreach (string file in files)
         {
@@ -112,10 +120,7 @@ internal sealed class FontRegistrar : IDisposable
                 count++;
             }
         }
-        if (files.Count > 0)
-        {
-            logger.Notification("[BetterUIX] Registered {0}/{1} font files for language '{2}'.", count, files.Count, language);
-        }
+        logger.Notification("[BetterUIX] Registered {0}/{1} font files for language '{2}'.", count, files.Count, language);
         return count;
     }
 

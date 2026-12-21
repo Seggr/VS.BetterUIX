@@ -724,7 +724,7 @@ public sealed record UixVanillaUiConfig
     public bool UiFontItalic { get; init; }
 
     /// <summary>
-    /// Japanese, Korean, Chinese and Thai use a font BetterUIX ships for that language, in game and on the main menu
+    /// Japanese, Korean and Thai use a font BetterUIX ships for that language, Chinese vanilla's font for it, in game and on the main menu
     /// (<see cref="UixLanguageFonts"/>: it follows the loaded language, a font the player set wins, and vanilla's font for the language is
     /// the fallback). False: the behaviour before (the font the game started with; the main menu keeps Alegreya Sans).
     /// </summary>

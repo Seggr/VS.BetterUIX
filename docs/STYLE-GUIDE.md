@@ -350,11 +350,13 @@ floors (§4.2) hold at maximum tint. Anchor: hotbar stability gauge (`UixHotbarH
   |---|---|---|---|
   | `ja` | BetterUIX Sans JP | Regular, Bold | meiryo |
   | `ko` | BetterUIX Sans KR | Regular (Cairo synthesises bold) | Malgun Gothic |
-  | `zh-cn` | BetterUIX Sans SC | Regular, Bold | Microsoft YaHei Light |
-  | `zh-tw` | BetterUIX Sans TC | Regular, Bold | Microsoft JhengHei UI Light |
+  | `zh-cn` | not shipped (BetterUIX Sans SC) | - | Microsoft YaHei Light |
+  | `zh-tw` | not shipped (BetterUIX Sans TC) | - | Microsoft JhengHei UI Light |
   | `th` | BetterUIX Sans Thai | Regular, Bold | Leelawadee UI Semilight |
   | `ar` | none: the system's `sans-serif`, base and decorative | - | - |
 
+  Chinese starts at rule 5: its fonts would more than triple the mod's size, so they are added only on request
+  ([ADDING-CHINESE-FONTS.md](ADDING-CHINESE-FONTS.md)); a `zh-*` folder that is there is used (rule 4).
   Arabic has no family of its own: the system font has every joined letter form the next point needs. Rules (`UixLanguageFonts.Decide`, Controls; host `ThemeHost.FontPlan`), first match wins:
   1. The language is the one whose text is loaded (`Lang.CurrentLocale`), never `ClientSettings.Language`: vanilla loads the
      configured language again on each world join, but reads its font settings only once at process start.
@@ -366,7 +368,8 @@ floors (§4.2) hold at maximum tint. Anchor: hotbar stability gauge (`UixHotbarH
   4. The table's family, if its files register, Cairo finds it and it draws the script's characters (`UixGlyphCheck`; measuring
      Latin text proves nothing).
   5. Vanilla's font for that language if installed, else `sans-serif` for base and decorative text (never the start-up font: it
-     can be another language's, or the player's without the script). The reason is logged once.
+     can be another language's, or the player's without the script). The reason is logged once; a missing shipped font also as a warning,
+     a missing Chinese one (`UixLanguageFont.Shipped` false) not.
 
   Only the active language's folder is copied to the cache and registered (`BetterUIX/Fonts/LanguageFonts.cs`, `UixFontFiles`).
   BetterUIX family names MUST NOT be written to `ClientSettings`: without the mod the game could not draw its text. Off = the
@@ -1697,7 +1700,8 @@ checks stay as guards.
 
 - Language fonts (§6): `UixLanguageFonts` (table and `Decide`), `UixFontFiles` (one language's files from a mod folder or zip to
   `Cache/betteruix/fonts/lang/<code>/`), `UixGlyphCheck` (Controls, pure); `BetterUIX/Fonts/LanguageFonts.cs` (process-wide
-  registration), `ThemeHost.FontPlan` / `SyncLanguageFont`. Files: `BetterUIX/assets/betteruix/fonts-lang/<code>/` (OFL).
+  registration), `ThemeHost.FontPlan` / `SyncLanguageFont`. Files: `BetterUIX/assets/betteruix/fonts-lang/<code>/` (OFL; `ja`, `ko`,
+  `th`), built by `tools/fonts-lang`. Adding the Chinese ones: [ADDING-CHINESE-FONTS.md](ADDING-CHINESE-FONTS.md).
 - Arabic text (§6): `UixArabicText` (letter forms, one line in visual order, `UixVisualLine` for carets), `UixBidi` (UAX #9 for a line),
   `UixTextLineOrder` (lines made of parts), `UixArabicDrawing` / `UixArabicRichText` (Cairo and vanilla's rich text; Controls);
   `BetterUIX/Vanilla/ArabicTextPatch.cs` (process-lifetime patches, also re-applied by the main menu's world-exit check).

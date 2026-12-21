@@ -14,6 +14,8 @@ namespace BetterUIX.Tests.Theme;
 /// <summary>
 /// The font files in <c>BetterUIX/assets/betteruix/fonts-lang</c>: the expected cuts, the family name <see cref="UixLanguageFonts"/> and the
 /// playground ask for, and the characters of the language. The files are read with a small OpenType reader (<see cref="FontFile"/>).
+/// Japanese, Korean and Thai must be there. Chinese is not shipped (docs/ADDING-CHINESE-FONTS.md); once a Chinese folder is there, every
+/// check here applies to it too, so it needs its licence, notices, playground rules and the <see cref="UixLanguageFont.Shipped"/> flag.
 /// </summary>
 public class UixShippedLanguageFontsTests
 {
@@ -27,14 +29,25 @@ public class UixShippedLanguageFontsTests
         ["th"] = new[] { "BetterUIXSansThai-Bold.ttf", "BetterUIXSansThai-Regular.ttf" },
     };
 
+    /// <summary>The languages whose font must be there.</summary>
+    private static readonly string[] Required = { "ja", "ko", "th" };
+
     private static string RepoRoot => MainMenuPlaygroundJsSyncTests.FindRepoRoot();
 
     private static string FontsLang => Path.Combine(RepoRoot, "BetterUIX", "assets", "betteruix", "fonts-lang");
 
+    /// <summary>The required languages, and the others whose folder is there.</summary>
     public static TheoryData<string> Languages()
+        => Data(Files.Keys.Where(IsThere));
+
+    public static TheoryData<string> AllLanguages() => Data(Files.Keys);
+
+    private static bool IsThere(string language) => Required.Contains(language) || Directory.Exists(Path.Combine(FontsLang, language));
+
+    private static TheoryData<string> Data(IEnumerable<string> languages)
     {
         var data = new TheoryData<string>();
-        foreach (string language in Files.Keys)
+        foreach (string language in languages)
         {
             data.Add(language);
         }
@@ -51,9 +64,11 @@ public class UixShippedLanguageFontsTests
     // ---------- Files ----------
 
     [Fact]
-    public void Folders_OnePerLanguage()
+    public void Folders_OnePerShippedLanguage()
     {
-        Assert.Equal(Files.Keys.Order(StringComparer.Ordinal), Directory.GetDirectories(FontsLang).Select(d => Path.GetFileName(d)!).Order(StringComparer.Ordinal));
+        string[] folders = Directory.GetDirectories(FontsLang).Select(d => Path.GetFileName(d)!).Order(StringComparer.Ordinal).ToArray();
+        Assert.Equal(Required, folders.Intersect(Required));
+        Assert.Equal(UixLanguageFonts.All.Where(f => f.Shipped).Select(f => f.Language).Order(StringComparer.Ordinal), folders);
         Assert.Equal(Files.Keys.Order(StringComparer.Ordinal), UixLanguageFonts.All.Select(f => f.Language).Order(StringComparer.Ordinal));
         Assert.Empty(Directory.GetFiles(FontsLang));
     }
@@ -68,6 +83,32 @@ public class UixShippedLanguageFontsTests
         string licence = File.ReadAllText(Path.Combine(folder, "OFL.txt"));
         Assert.Contains("SIL OPEN FONT LICENSE", licence, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Copyright", licence, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// THIRD-PARTY-NOTICES.md (part of the mod zip) lists exactly the fonts that are there: one table row with the family, the folder and
+    /// every copyright line of the folder's OFL.txt.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(AllLanguages))]
+    public void Notices_ListTheFontWithItsOwners(string language)
+    {
+        List<string> rows = File.ReadAllLines(Path.Combine(RepoRoot, "THIRD-PARTY-NOTICES.md"))
+            .Where(line => line.Contains($"**{Font(language).Family}**", StringComparison.Ordinal)
+                || line.Contains($"fonts-lang/{language}/", StringComparison.Ordinal)).ToList();
+        if (!IsThere(language))
+        {
+            Assert.Empty(rows);
+            return;
+        }
+        string row = Assert.Single(rows);
+        Assert.Contains($"**{Font(language).Family}**", row, StringComparison.Ordinal);
+        Assert.Contains($"`assets/betteruix/fonts-lang/{language}/`", row, StringComparison.Ordinal);
+        string[] owners = File.ReadAllLines(Path.Combine(FontsLang, language, "OFL.txt")).TakeWhile(line => line.StartsWith("Copyright", StringComparison.Ordinal))
+            .ToArray();
+        Assert.NotEmpty(owners);
+        string plain = row.Replace("<http", "http", StringComparison.Ordinal).Replace(">)", ")", StringComparison.Ordinal);
+        Assert.All(owners, owner => Assert.Contains(owner.Trim(), plain, StringComparison.Ordinal));
     }
 
     // ---------- Names ----------
@@ -92,15 +133,15 @@ public class UixShippedLanguageFontsTests
         }
     }
 
-    /// <summary>The playground's @font-face rules of the language's family use exactly the shipped files, with their weights.</summary>
+    /// <summary>The playground's @font-face rules of the language's family use exactly the shipped files, with their weights; none without files.</summary>
     [Theory]
-    [MemberData(nameof(Languages))]
+    [MemberData(nameof(AllLanguages))]
     public void PlaygroundCss_HasTheFamilyWithEveryFile(string language)
     {
         string css = File.ReadAllText(Path.Combine(RepoRoot, "playground", "css", "fonts.css"));
         List<string> rules = Regex.Matches(css, @"@font-face\s*\{(?<body>[^}]*)\}").Select(m => m.Groups["body"].Value)
             .Where(body => body.Contains($"font-family: \"{Font(language).Family}\";", StringComparison.Ordinal)).ToList();
-        Assert.Equal(Files[language].Select(file => $"{file} {(file.Contains("-Bold", StringComparison.Ordinal) ? 700 : 400)}").Order(StringComparer.Ordinal),
+        Assert.Equal((IsThere(language) ? Files[language] : Array.Empty<string>()).Select(file => $"{file} {(file.Contains("-Bold", StringComparison.Ordinal) ? 700 : 400)}").Order(StringComparer.Ordinal),
             rules.Select(rule =>
             {
                 string url = Regex.Match(rule, "url\\(\"([^\"]+)\"\\)").Groups[1].Value;

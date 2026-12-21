@@ -129,7 +129,8 @@
 
 /*
  * The language fonts (BetterUIX/assets/betteruix/fonts-lang, SIL OFL, built by tools/fonts-lang). Same family names as in game.
- * BetterUIX Sans KR has no bold cut: the browser emboldens it, as Cairo / GDI does in game.
+ * BetterUIX Sans KR has no bold cut: the browser emboldens it, as Cairo / GDI does in game. The Chinese fonts are not shipped
+ * (docs/ADDING-CHINESE-FONTS.md).
  */
 
 @font-face {
@@ -152,38 +153,6 @@
   font-family: "BetterUIX Sans KR";
   src: url("../../BetterUIX/assets/betteruix/fonts-lang/ko/BetterUIXSansKR-Regular.ttf") format("truetype");
   font-weight: 400;
-  font-style: normal;
-  font-display: block;
-}
-
-@font-face {
-  font-family: "BetterUIX Sans SC";
-  src: url("../../BetterUIX/assets/betteruix/fonts-lang/zh-cn/BetterUIXSansSC-Regular.ttf") format("truetype");
-  font-weight: 400;
-  font-style: normal;
-  font-display: block;
-}
-
-@font-face {
-  font-family: "BetterUIX Sans SC";
-  src: url("../../BetterUIX/assets/betteruix/fonts-lang/zh-cn/BetterUIXSansSC-Bold.ttf") format("truetype");
-  font-weight: 700;
-  font-style: normal;
-  font-display: block;
-}
-
-@font-face {
-  font-family: "BetterUIX Sans TC";
-  src: url("../../BetterUIX/assets/betteruix/fonts-lang/zh-tw/BetterUIXSansTC-Regular.ttf") format("truetype");
-  font-weight: 400;
-  font-style: normal;
-  font-display: block;
-}
-
-@font-face {
-  font-family: "BetterUIX Sans TC";
-  src: url("../../BetterUIX/assets/betteruix/fonts-lang/zh-tw/BetterUIXSansTC-Bold.ttf") format("truetype");
-  font-weight: 700;
   font-style: normal;
   font-display: block;
 }

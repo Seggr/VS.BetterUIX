@@ -214,6 +214,8 @@ public class UixLanguageFontsTests
         foreach (UixLanguageFont font in UixLanguageFonts.All)
         {
             Assert.Equal(Shipped[font.Language], (font.Family, font.VanillaStandard, font.VanillaDecorative));
+            // Chinese is known but not shipped; its folder only exists once it is.
+            Assert.True(font.Shipped || font.Language is "zh-cn" or "zh-tw", font.Language);
             Assert.False(string.IsNullOrWhiteSpace(font.Sample), font.Language);
         }
         Assert.Throws<NotSupportedException>(() => ((IList<UixLanguageFont>)UixLanguageFonts.All)[0] = UixLanguageFonts.All[1]);
@@ -535,8 +537,11 @@ public class UixLanguageFontsTests
 
     // ---------- Shipped font not usable ----------
 
-    [Fact]
-    public void MissingShippedFont_VanillasFontForTheLoadedLanguage_ElseSansSerif()
+    /// <summary>Also the everyday case of Chinese, which has no font files (<see cref="UixLanguageFonts.NoFiles"/>).</summary>
+    [Theory]
+    [InlineData("missing")]
+    [InlineData(UixLanguageFonts.NoFiles)]
+    public void MissingShippedFont_VanillasFontForTheLoadedLanguage_ElseSansSerif(string problem)
     {
         var failures = new Failures();
         foreach ((string from, string to, Settings fresh) in Pairs())
@@ -553,7 +558,7 @@ public class UixLanguageFontsTests
                         {
                             var system = new FontSystem
                             {
-                                BundledProblem = "missing",
+                                BundledProblem = problem,
                                 // One name for both fonts: it is there when the base font is. No other language's font is there.
                                 Resolves = family => family == font.Standard ? standardThere : family == font.Decorative && decorativeThere,
                             };
@@ -609,6 +614,125 @@ public class UixLanguageFontsTests
             Assert.Equal(!vanillaThere, reason.Contains("the system's font", StringComparison.Ordinal));
             Assert.DoesNotContain("started with", reason, StringComparison.Ordinal);
         }
+    }
+
+    // ---------- A font that is not shipped (Chinese) ----------
+
+    private static readonly UixLanguageFont NotShipped = new("xx", "Family", "Standard", "Decorative", "x", Shipped: false);
+
+    /// <summary>
+    /// Chinese with its own font there, and without: after every other language, restarted or not, YaHei / JhengHei and never the start-up
+    /// font (meiryo, Alegreya Sans, Lora).
+    /// </summary>
+    [Fact]
+    public void Chinese_OwnFontWhenThere_ElseTheGamesChineseFont()
+    {
+        var failures = new Failures();
+        foreach ((string from, string to, Settings fresh) in Pairs().Where(p => p.To is "zh-cn" or "zh-tw"))
+        {
+            foreach (Settings s in new[] { fresh.Pick(to), fresh.Pick(to).Restart(to) })
+            {
+                foreach (bool mainMenu in Both)
+                {
+                    foreach (bool there in Both)
+                    {
+                        UixLanguageFontPlan plan = new FontSystem { BundledProblem = there ? null : UixLanguageFonts.NoFiles }.Decide(s.Inputs(to, mainMenu));
+                        string context = $"{from} -> {to}: {Describe(s, to, mainMenu)}, own font there: {there}";
+                        (string family, string standard, string decorative) = Shipped[to];
+                        failures.Check(context, there ? Fonts(family, family) : Fonts(standard, decorative), Fonts(plan.Apply(ThemeTypography)));
+                        failures.Check(context + " source", there ? UixLanguageFontSource.Bundled : UixLanguageFontSource.VanillaLanguage, plan.Source);
+                    }
+                }
+            }
+        }
+        failures.AssertNone();
+    }
+
+    [Fact]
+    public void NoFiles_IsAProblem_OnlyForAShippedFont()
+    {
+        Assert.False(UixLanguageFonts.IsProblem(NotShipped, UixLanguageFonts.NoFiles));
+        Assert.False(UixLanguageFonts.IsProblem(NotShipped, null));
+        Assert.True(UixLanguageFonts.IsProblem(NotShipped, "Cairo does not find the family"));
+        UixLanguageFont shipped = NotShipped with { Shipped = true };
+        Assert.False(UixLanguageFonts.IsProblem(shipped, null));
+        Assert.True(UixLanguageFonts.IsProblem(shipped, UixLanguageFonts.NoFiles));
+        Assert.Throws<ArgumentNullException>(() => UixLanguageFonts.IsProblem(null!, null));
+        foreach (string language in new[] { "ja", "ko", "th" })
+        {
+            Assert.True(UixLanguageFonts.IsProblem(UixLanguageFonts.For(language)!, UixLanguageFonts.NoFiles), language);
+        }
+    }
+
+    /// <summary>
+    /// A font that is not shipped and not there: a plain reason, no complaint about a family nobody has. With files that do not work, or for
+    /// a shipped font, the reason names the family and the problem.
+    /// </summary>
+    [Fact]
+    public void NoFiles_Reason()
+    {
+        foreach (UixLanguageFont font in UixLanguageFonts.All)
+        {
+            Settings s = Settings.Fresh(font.Language, windows: true);
+            foreach (bool vanillaThere in Both)
+            {
+                foreach (string problem in new[] { UixLanguageFonts.NoFiles, "broken" })
+                {
+                    string reason = new FontSystem { BundledProblem = problem, Resolves = _ => vanillaThere }.Decide(s.Inputs(font.Language, false)).Reason;
+                    bool fault = font.Shipped || problem == "broken";
+                    Assert.Equal(!fault, reason.Contains("no BetterUIX font for this language", StringComparison.Ordinal));
+                    Assert.Equal(fault, reason.Contains($"'{font.Family}' is not usable: {problem}", StringComparison.Ordinal));
+                    Assert.Equal(!vanillaThere, reason.Contains($"the game's font '{font.VanillaStandard}' is not installed", StringComparison.Ordinal));
+                    Assert.DoesNotContain("\n", reason, StringComparison.Ordinal);
+                    if (!fault && vanillaThere)
+                    {
+                        Assert.Equal($"no BetterUIX font for this language; using the game's font '{font.VanillaStandard}'", reason);
+                    }
+                }
+            }
+        }
+    }
+
+    // ---------- Fonts the system does not know (main menu) ----------
+
+    [Fact]
+    public void WithKnownFonts_AllKnown_SameInstance()
+    {
+        foreach (UixTypography typography in new[] { ThemeTypography, ThemeTypography with { MediumFontFamily = "" } })
+        {
+            Assert.Same(typography, UixLanguageFonts.WithKnownFonts(typography, "meiryo", "Lora", _ => true));
+        }
+    }
+
+    /// <summary>sans-serif is what a language without any font of its own ends at; no system "knows" it, and the start-up font must not replace it.</summary>
+    [Fact]
+    public void WithKnownFonts_SansSerif_NeverTheStartupFont()
+    {
+        UixTypography system = ThemeTypography with { FontFamily = SansSerif, DecorativeFontFamily = SansSerif, MediumFontFamily = "" };
+        Assert.Same(system, UixLanguageFonts.WithKnownFonts(system, "meiryo", "Lora", _ => false));
+        foreach (string language in new[] { "zh-cn", "zh-tw", Arabic })
+        {
+            Settings s = Settings.Fresh("ja", windows: true).Pick(language);
+            UixTypography planned = new FontSystem { BundledProblem = UixLanguageFonts.NoFiles, Resolves = _ => false }.Decide(s.Inputs(language, mainMenu: true))
+                .Apply(ThemeTypography);
+            Assert.Equal(Fonts(SansSerif, SansSerif), Fonts(UixLanguageFonts.WithKnownFonts(planned, s.StartupStandard, s.StartupDecorative, _ => false)));
+        }
+    }
+
+    [Fact]
+    public void WithKnownFonts_Unknown_TheGamesFonts()
+    {
+        UixTypography theme = ThemeTypography with { FontFamily = "Base", MediumFontFamily = "Medium", DecorativeFontFamily = "Title" };
+        UixTypography With(string? standard, string? decorative, params string[] known)
+            => UixLanguageFonts.WithKnownFonts(theme, standard, decorative, known.Contains);
+        Assert.Equal(Fonts("Game", "Game title", "Game"), Fonts(With("Game", "Game title")));
+        Assert.Equal(Fonts("Game", "Game", "Game"), Fonts(With("Game", " ")));
+        Assert.Equal(Fonts(SansSerif, SansSerif, SansSerif), Fonts(With(null, null)));
+        Assert.Equal(Fonts("Base", "Game title", "Base"), Fonts(With("Game", "Game title", "Base")));
+        Assert.Equal(Fonts("Game", "Title", "Medium"), Fonts(With("Game", "Game title", "Medium", "Title")));
+        Assert.Equal(theme, With("Game", "Game title", "Base", "Medium", "Title"));
+        Assert.Throws<ArgumentNullException>(() => UixLanguageFonts.WithKnownFonts(null!, null, null, _ => true));
+        Assert.Throws<ArgumentNullException>(() => UixLanguageFonts.WithKnownFonts(theme, null, null, null!));
     }
 
     // ---------- Switch off, Arabic ----------

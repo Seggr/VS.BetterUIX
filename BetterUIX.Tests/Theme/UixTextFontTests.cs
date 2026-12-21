@@ -70,7 +70,8 @@ public class UixTextFontTests
     /// <summary>
     /// Alegreya Sans and the shipped language fonts with the characters of their files (only those every cut has), the latter only once
     /// loaded; vanilla's Windows fonts, when installed, with the characters of ours for the same language; every other name, like an unknown
-    /// family in Cairo, draws as <c>sans-serif</c>: Latin, Cyrillic, Vietnamese and Arabic, no Chinese, Japanese, Korean or Thai.
+    /// family in Cairo, draws as <c>sans-serif</c>: Latin, Cyrillic, Vietnamese and Arabic, no Chinese, Japanese, Korean or Thai. Chinese is
+    /// not shipped: without its files it has the characters of the Windows code page (<see cref="CodePage"/>).
     /// </summary>
     private sealed class FontSystem
     {
@@ -78,7 +79,9 @@ public class UixTextFontTests
         private static readonly Lazy<IReadOnlySet<int>> Theme = new(() => Common(Path.Combine(Assets, "fonts")));
 
         private static readonly Dictionary<string, Lazy<IReadOnlySet<int>>> ByLanguage = Shipped.Keys.ToDictionary(
-            language => language, language => new Lazy<IReadOnlySet<int>>(() => Common(Path.Combine(Assets, "fonts-lang", language))));
+            language => language, language => new Lazy<IReadOnlySet<int>>(() => language is not ("zh-cn" or "zh-tw")
+                || Directory.Exists(Path.Combine(Assets, "fonts-lang", language))
+                ? Common(Path.Combine(Assets, "fonts-lang", language)) : CodePage(language == "zh-cn" ? 936 : 950)));
 
         private readonly HashSet<string> loaded = new(StringComparer.Ordinal);
 
@@ -87,17 +90,21 @@ public class UixTextFontTests
 
         public bool VanillaInstalled { get; init; }
 
+        /// <summary>Whether BetterUIX's Chinese fonts are there; they are not shipped.</summary>
+        public bool ChineseThere { get; init; }
+
         /// <summary>The languages whose shipped font was asked for, in order.</summary>
         public List<string> Asked { get; } = new();
 
         public string? Problem(UixLanguageFont font)
         {
             Asked.Add(font.Language);
-            if (ShippedProblem is null)
+            string? problem = ShippedProblem ?? (IsChinese(font.Language) && !ChineseThere ? UixLanguageFonts.NoFiles : null);
+            if (problem is null)
             {
                 loaded.Add(font.Language);
             }
-            return ShippedProblem;
+            return problem;
         }
 
         public bool Resolves(string family) => family == Alegreya || LanguageOf(family) is not null;
@@ -128,6 +135,26 @@ public class UixTextFontTests
             return null;
         }
 
+        /// <summary>Printable ASCII and every character of a Windows double-byte code page.</summary>
+        private static IReadOnlySet<int> CodePage(int page)
+        {
+            Encoding encoding = CodePagesEncodingProvider.Instance.GetEncoding(page, EncoderFallback.ExceptionFallback, DecoderFallback.ReplacementFallback)!;
+            var characters = new HashSet<int>(Enumerable.Range(0x20, 0x5F));
+            for (int first = 0x81; first <= 0xFE; first++)
+            {
+                for (int second = 0x40; second <= 0xFE; second++)
+                {
+                    string text = encoding.GetString(new[] { (byte)first, (byte)second });
+                    if (text.Length == 1 && text[0] != '\uFFFD')
+                    {
+                        characters.Add(text[0]);
+                    }
+                }
+            }
+            Assert.InRange(characters.Count, 13000, 25000);
+            return characters;
+        }
+
         private static IReadOnlySet<int> Common(string folder)
         {
             HashSet<int>? common = null;
@@ -146,6 +173,16 @@ public class UixTextFontTests
             return common ?? throw new InvalidOperationException("No fonts in " + folder);
         }
     }
+
+    private static bool IsChinese(string language) => language is "zh-cn" or "zh-tw";
+
+    /// <summary>
+    /// The font system with BetterUIX's fonts usable, and the family expected for a language's text: Chinese with its fonts there, or as
+    /// shipped, without them and with vanilla's.
+    /// </summary>
+    private static (Func<FontSystem> System, Func<string, string> OwnFont) Fonts(bool chineseThere)
+        => (() => new FontSystem { ChineseThere = chineseThere, VanillaInstalled = !chineseThere },
+            target => IsChinese(target) && !chineseThere ? Shipped[target].Standard : Shipped[target].Family);
 
     /// <summary>The typography of the UI running in <paramref name="language"/> after <paramref name="picked"/> was chosen in the settings, not loaded yet.</summary>
     private static UixTypography Ui(FontSystem system, string language, string picked, bool enabled)
@@ -239,7 +276,7 @@ public class UixTextFontTests
     public void Model_FontsDrawTheirOwnScriptOnly()
     {
         Assert.Equal(Languages.Order(StringComparer.Ordinal), Samples.Keys.Order(StringComparer.Ordinal));
-        var system = new FontSystem();
+        var system = new FontSystem { ChineseThere = true };
         foreach (string language in Languages)
         {
             string text = Samples[language][1];
@@ -259,15 +296,36 @@ public class UixTextFontTests
         Assert.False(system.Draws("BetterUIX Sans JP", Samples["ko"][1]));
     }
 
-    [Fact]
-    public void Samples_EveryPair_FontDrawsTheText()
-        => CheckEveryPair(SampleTexts, () => new FontSystem(), true, target => Shipped[target].Family, true);
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Samples_EveryPair_FontDrawsTheText(bool chineseThere)
+        => CheckEveryPair(SampleTexts, Fonts(chineseThere).System, true, Fonts(chineseThere).OwnFont, true);
 
-    [GameLangFilesFact]
-    public void GameTexts_EveryPair_FontDrawsTheText()
+    [GameLangFilesTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void GameTexts_EveryPair_FontDrawsTheText(bool chineseThere)
     {
         Assert.Equal(Languages.Order(StringComparer.Ordinal), GameTexts.Value.Keys.Order(StringComparer.Ordinal));
-        CheckEveryPair(target => GameTexts.Value[target], () => new FontSystem(), true, target => Shipped[target].Family, true);
+        CheckEveryPair(target => GameTexts.Value[target], Fonts(chineseThere).System, true, Fonts(chineseThere).OwnFont, true);
+    }
+
+    /// <summary>As shipped, on a system without vanilla's Chinese fonts: sans-serif, never another language's font.</summary>
+    [Fact]
+    public void ChineseText_NoFontAnywhere_SansSerif()
+    {
+        foreach (string ui in Languages.Where(l => !IsChinese(l)))
+        {
+            foreach (string target in new[] { "zh-cn", "zh-tw" })
+            {
+                var system = new FontSystem();
+                string uiFont = Ui(system, ui, target, true).FontFamily;
+                string text = Samples[target][1];
+                string? family = system.ForText(new UixTextFontInputs { Language = target, Text = text, UiFont = uiFont });
+                Assert.Equal((ui, system.Draws(uiFont, text) || uiFont == SansSerif ? null : SansSerif), (ui, family));
+            }
+        }
     }
 
     [Fact]

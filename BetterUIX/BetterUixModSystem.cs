@@ -83,7 +83,7 @@ public sealed class BetterUixModSystem : ModSystem
         // As early as the config allows, long before this world can close: Overhaul lib legacy compat 1.2.18's UnpatchAll(null) on world
         // exit is scoped to its own Harmony id, so it cannot strip every mod's patches (process-lifetime prefix; gate per session).
         OverhaulLibUnpatchAllScope.Install(logger, vanillaConfig);
-        // The language's own font (Japanese, Korean, Chinese, Thai) is registered when the theme is computed below.
+        // The language's own font (Japanese, Korean, Thai) is registered when the theme is computed below.
         ThemeHost.RememberLanguageFonts(vanillaConfig.LanguageFonts);
         // Before anything of this session draws or measures text. A later language change: ThemeHost.
         ArabicTextPatch.Install(logger, vanillaConfig);
@@ -240,7 +240,8 @@ public sealed class BetterUixModSystem : ModSystem
 
     private static void VerifyFont(string family)
     {
-        if (string.IsNullOrWhiteSpace(family))
+        // sans-serif is never "resolved": on Windows it is the name of the fallback itself.
+        if (string.IsNullOrWhiteSpace(family) || family == UixUiFontWeights.VanillaDefaultFontName)
         {
             return;
         }

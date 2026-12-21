@@ -1,7 +1,8 @@
 """Builds the language fonts BetterUIX ships: BetterUIX/assets/betteruix/fonts-lang/<lang>/*.ttf and OFL.txt.
 
-    python -I build_fonts.py [--cache <folder>] [--out <folder>] [--only ja,th]
+    python -I build_fonts.py [--cache <folder>] [--out <folder>] [--only ja,th | --chinese]
 
+Without --only it builds the shipped languages; the Chinese fonts are not shipped (docs/ADDING-CHINESE-FONTS.md).
 Downloads the pinned sources of sources.json into the cache folder (outside git), checks their SHA-256, then per font:
 instance the variable source at a static weight, drop the tables the game's text path never reads, merge the characters
 of merge/<lang>.txt from the Noto fonts, set the shared line metrics and rename the family. See README.md.
@@ -63,6 +64,8 @@ FONTS = {
         },
     },
 }
+CHINESE = ("zh-cn", "zh-tw")
+SHIPPED = tuple(language for language in FONTS if language not in CHINESE)
 ZERO_WIDTH = (0x200B, 0x200C)
 # Layout and vertical tables: Cairo's toy text API maps one character to one glyph and never reads them.
 DROP = ["GSUB", "GPOS", "GDEF", "BASE", "vhea", "vmtx", "VORG", "STAT", "DSIG", "meta", "MVAR", "HVAR", "avar", "FFTM"]
@@ -204,7 +207,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--cache", default=os.path.join(HERE, "cache"))
     parser.add_argument("--out", default=os.path.join(REPO, "BetterUIX", "assets", "betteruix", "fonts-lang"))
-    parser.add_argument("--only", default=",".join(FONTS))
+    which = parser.add_mutually_exclusive_group()
+    which.add_argument("--only", default=",".join(SHIPPED), help="languages, comma-separated (default: %(default)s)")
+    which.add_argument("--chinese", action="store_const", dest="only", const=",".join(CHINESE), help="the two fonts that are not shipped")
     args = parser.parse_args()
     with open(os.path.join(HERE, "sources.json"), encoding="utf-8") as handle:
         sources = json.load(handle)

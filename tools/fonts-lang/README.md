@@ -2,14 +2,15 @@
 
 Builds the fonts BetterUIX uses for the languages Alegreya Sans has no glyphs for:
 `BetterUIX/assets/betteruix/fonts-lang/<lang>/*.ttf` plus each folder's `OFL.txt`. The generated files are committed; run this
-only to change them.
+only to change them. The two Chinese fonts are not shipped and only built on request:
+[`docs/ADDING-CHINESE-FONTS.md`](../../docs/ADDING-CHINESE-FONTS.md).
 
 | Language | Family | Made from | Styles |
 |---|---|---|---|
 | `ja` | BetterUIX Sans JP | Zen Kaku Gothic Antique | Regular, Bold |
 | `ko` | BetterUIX Sans KR | Gowun Dodum (has no bold; the system emboldens it) | Regular |
-| `zh-cn` | BetterUIX Sans SC | Noto Sans SC | Regular, Bold |
-| `zh-tw` | BetterUIX Sans TC | Noto Sans TC | Regular, Bold |
+| `zh-cn` (not shipped) | BetterUIX Sans SC | Noto Sans SC | Regular, Bold |
+| `zh-tw` (not shipped) | BetterUIX Sans TC | Noto Sans TC | Regular, Bold |
 | `th` | BetterUIX Sans Thai | Noto Sans Thai Looped | Regular, Bold |
 
 Arabic keeps the system font: it has the joined letter forms (Arabic Presentation Forms) that BetterUIX draws Arabic with.
@@ -19,8 +20,9 @@ Arabic keeps the system font: it has the joined letter forms (Arabic Presentatio
 ```powershell
 python -m venv cache\venv
 cache\venv\Scripts\python -m pip install -r requirements.txt
-cache\venv\Scripts\python -I build_fonts.py             # all languages, takes minutes
-cache\venv\Scripts\python -I build_fonts.py --only th   # one language
+cache\venv\Scripts\python -I build_fonts.py                              # the shipped languages, takes minutes
+cache\venv\Scripts\python -I build_fonts.py --only th                    # one language
+cache\venv\Scripts\python -I build_fonts.py --chinese --out cache\zh    # only the two Chinese fonts, outside the mod
 ```
 
 The sources are downloaded into `cache/` (git-ignored) from the pinned commits in `sources.json` and checked against its

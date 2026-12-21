@@ -307,8 +307,38 @@ public class UixBetterModsLayoutPinTests
     {
         BetterModsMetadata m = BetterModsMetadata.Instance;
         Assert.Equal(UixBetterModsText.EditorComposer, m.Constant("BetterMods.Gui.GuiScreenConfigEditor", "ComposerName"));
-        Assert.Equal(UixBetterModsText.ListHint, m.Constant("BetterMods.Gui.ConfigEditor", "ListHint"));
-        Assert.Equal(UixBetterModsText.UndeclaredNote, m.Constant("BetterMods.Gui.ConfigEditor", "UndeclaredNote"));
+        Assert.Equal(UixBetterModsText.ListHint, m.EnglishText("BetterMods.Gui.ConfigEditor", "ListHint"));
+        Assert.Equal(UixBetterModsText.UndeclaredNote, m.EnglishText("BetterMods.Gui.ConfigEditor", "UndeclaredNote"));
+        // Neither a string nor a translated text.
+        Assert.Null(m.EnglishText("BetterMods.Gui.ConfigEditor", "NoSuchMember"));
+        Assert.Null(m.EnglishText("BetterMods.Gui.ConfigEditor", ".ctor"));
+    }
+
+    /// <summary>
+    /// Only the body <c>return Tr.T("...")</c> gives its text: a string literal, the empty argument array, the call and the return, with
+    /// nothing else but nops.
+    /// </summary>
+    [Fact]
+    public void TranslatedLiteral_OnlyTheOneShape()
+    {
+        const int text = 0x70000123, empty = 0x2B000001, translate = 0x06000042, other = 0x06000043;
+        static byte[] Op(byte code, int token) => new[] { code }.Concat(BitConverter.GetBytes(token)).ToArray();
+        static byte[] Il(params byte[][] parts) => parts.SelectMany(p => p).ToArray();
+        static int? Find(byte[] il) => BetterModsMetadata.TranslatedLiteral(il, t => t == empty, t => t == translate);
+        byte[] load = Op(0x72, text), array = Op(0x28, empty), call = Op(0x28, translate), ret = { 0x2A }, nop = { 0x00 };
+
+        Assert.Equal(text, Find(Il(load, array, call, ret)));
+        Assert.Equal(text, Find(Il(nop, load, array, nop, call, nop, ret)));
+        foreach (byte[] wrong in new[]
+        {
+            Array.Empty<byte>(), Il(ret), Il(load, ret), Il(load, array, call), Il(load, call, ret), Il(load, array, Op(0x28, other), ret),
+            Il(load, Op(0x28, other), call, ret), Il(load, load, array, call, ret), Il(load, array, call, load, ret),
+            Il(load, array, call, call, ret), Il(load, array, call, ret, ret), Il(Op(0x20, text), array, call, ret),
+            Il(load, array, Op(0x6F, translate), ret), Il(load, array, call, ret)[..^3],
+        })
+        {
+            Assert.Null(Find(wrong));
+        }
     }
 
     /// <summary>Every BM_TEXT string BetterUIX matches on still occurs in BetterMods (as a string literal or a string const).</summary>
@@ -346,8 +376,13 @@ internal sealed class BetterModsMetadata
 
     private readonly Dictionary<string, (HashSet<string> Members, Dictionary<string, object?> Constants)> types;
 
-    private BetterModsMetadata(string source, Dictionary<string, (HashSet<string>, Dictionary<string, object?>)> types, List<string> strings)
+    /// <summary>Type and property name -> the literal of a static getter that only translates it (<see cref="TranslatedLiteral"/>).</summary>
+    private readonly Dictionary<(string Type, string Member), string> translated;
+
+    private BetterModsMetadata(string source, Dictionary<string, (HashSet<string>, Dictionary<string, object?>)> types, List<string> strings,
+        Dictionary<(string, string), string> translated)
     {
+        this.translated = translated;
         Source = source;
         this.types = types;
         AllStrings = strings;
@@ -365,6 +400,46 @@ internal sealed class BetterModsMetadata
 
     public object? Constant(string type, string member)
         => types.TryGetValue(type, out var t) && t.Constants.TryGetValue(member, out object? v) ? v : null;
+
+    /// <summary>
+    /// The English wording of a text: a string const, or a static property that returns <c>Tr.T("...")</c> (BetterMods translates its texts
+    /// by their English wording). Null for anything else.
+    /// </summary>
+    public string? EnglishText(string type, string member)
+        => Constant(type, member) as string ?? translated.GetValueOrDefault((type, member));
+
+    /// <summary>
+    /// The user string token of a method body that is exactly <c>return Tr.T("...")</c>, nops aside: ldstr, <c>Array.Empty</c>
+    /// (<paramref name="isEmptyArray"/>), <c>Tr.T</c> (<paramref name="isTranslate"/>), ret. Null for any other body.
+    /// </summary>
+    internal static int? TranslatedLiteral(byte[] il, Func<int, bool> isEmptyArray, Func<int, bool> isTranslate)
+    {
+        const byte nop = 0x00, ldstr = 0x72, call = 0x28, ret = 0x2A;
+        int at = 0;
+        int? Token(byte code)
+        {
+            while (at < il.Length && il[at] == nop)
+            {
+                at++;
+            }
+            if (at + 5 > il.Length || il[at] != code)
+            {
+                return null;
+            }
+            at += 5;
+            return BitConverter.ToInt32(il, at - 4);
+        }
+        if (Token(ldstr) is not { } text || Token(call) is not { } array || !isEmptyArray(array) || Token(call) is not { } translate
+            || !isTranslate(translate))
+        {
+            return null;
+        }
+        while (at < il.Length && il[at] == nop)
+        {
+            at++;
+        }
+        return at == il.Length - 1 && il[at] == ret ? text : null;
+    }
 
     /// <summary>BETTERMODS_DLL, else the unpacked mod folder, else the newest bettermods_*.zip in the VintagestoryData Mods folder.</summary>
     private static BetterModsMetadata? Load()
@@ -406,6 +481,7 @@ internal sealed class BetterModsMetadata
         MetadataReader md = pe.GetMetadataReader();
         var types = new Dictionary<string, (HashSet<string>, Dictionary<string, object?>)>(StringComparer.Ordinal);
         var strings = new List<string>();
+        var translated = new Dictionary<(string, string), string>();
         foreach (TypeDefinitionHandle th in md.TypeDefinitions)
         {
             TypeDefinition td = md.GetTypeDefinition(th);
@@ -436,7 +512,15 @@ internal sealed class BetterModsMetadata
             }
             foreach (PropertyDefinitionHandle ph in td.GetProperties())
             {
-                members.Add(md.GetString(md.GetPropertyDefinition(ph).Name));
+                PropertyDefinition property = md.GetPropertyDefinition(ph);
+                string pn = md.GetString(property.Name);
+                members.Add(pn);
+                if (property.GetAccessors().Getter is { IsNil: false } getter && md.GetMethodDefinition(getter) is { RelativeVirtualAddress: not 0 } method
+                    && (method.Attributes & MethodAttributes.Static) != 0
+                    && TranslatedLiteral(pe.GetMethodBody(method.RelativeVirtualAddress).GetILBytes()!, t => IsEmptyArray(md, t), t => IsTranslate(md, t)) is { } token)
+                {
+                    translated[(full, pn)] = md.GetUserString((UserStringHandle)MetadataTokens.Handle(token));
+                }
             }
             types[full] = (members, constants);
         }
@@ -447,7 +531,32 @@ internal sealed class BetterModsMetadata
             strings.Add(md.GetUserString(us));
             us = md.GetNextHandle(us);
         }
-        return new BetterModsMetadata(source, types, strings);
+        return new BetterModsMetadata(source, types, strings, translated);
+    }
+
+    /// <summary><c>System.Array.Empty&lt;T&gt;()</c>.</summary>
+    private static bool IsEmptyArray(MetadataReader md, int token)
+    {
+        if (MetadataTokens.EntityHandle(token) is not { Kind: HandleKind.MethodSpecification } handle
+            || md.GetMethodSpecification((MethodSpecificationHandle)handle).Method is not { Kind: HandleKind.MemberReference } generic)
+        {
+            return false;
+        }
+        MemberReference method = md.GetMemberReference((MemberReferenceHandle)generic);
+        return md.GetString(method.Name) == "Empty" && method.Parent.Kind == HandleKind.TypeReference
+            && md.GetTypeReference((TypeReferenceHandle)method.Parent) is var type && md.GetString(type.Namespace) == "System" && md.GetString(type.Name) == "Array";
+    }
+
+    /// <summary><c>BetterMods.Localization.Tr.T</c>.</summary>
+    private static bool IsTranslate(MetadataReader md, int token)
+    {
+        if (MetadataTokens.EntityHandle(token) is not { Kind: HandleKind.MethodDefinition } handle)
+        {
+            return false;
+        }
+        MethodDefinition method = md.GetMethodDefinition((MethodDefinitionHandle)handle);
+        TypeDefinition type = md.GetTypeDefinition(method.GetDeclaringType());
+        return md.GetString(method.Name) == "T" && md.GetString(type.Namespace) == "BetterMods.Localization" && md.GetString(type.Name) == "Tr";
     }
 
     private static object? ReadConstant(MetadataReader md, Constant c)

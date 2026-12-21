@@ -4,14 +4,19 @@ using System.Collections.Generic;
 namespace BetterUIX.Controls.Theme;
 
 /// <summary>
-/// A language whose script Alegreya Sans does not have and BetterUIX ships its own font for (<c>assets/betteruix/fonts-lang/&lt;Language&gt;/</c>).
+/// A language whose script Alegreya Sans does not have and BetterUIX has its own font for (<c>assets/betteruix/fonts-lang/&lt;Language&gt;/</c>).
 /// </summary>
 /// <param name="Language">The game's language code (<c>assets/game/lang/languages.json</c>), also the font folder's name.</param>
-/// <param name="Family">The shipped family (name ID 1): Regular and, except Korean, Bold; there is no Medium cut.</param>
+/// <param name="Family">BetterUIX's family (name ID 1): Regular and, except Korean, Bold; there is no Medium cut.</param>
 /// <param name="VanillaStandard">The base font vanilla sets for this language on Windows (<c>GuiCompositeSettings.onLanguageChanged</c>).</param>
 /// <param name="VanillaDecorative">The decorative font vanilla sets for it.</param>
 /// <param name="Sample">Common characters of the script; a font that draws them all has the script.</param>
-public sealed record UixLanguageFont(string Language, string Family, string VanillaStandard, string VanillaDecorative, string Sample);
+/// <param name="Shipped">
+/// Whether the mod ships the font. False: a missing folder is normal and vanilla's font is used; a folder that is there is used all the same
+/// (docs/ADDING-CHINESE-FONTS.md).
+/// </param>
+public sealed record UixLanguageFont(string Language, string Family, string VanillaStandard, string VanillaDecorative, string Sample,
+    bool Shipped = true);
 
 /// <summary>Where the UI font of a <see cref="UixLanguageFontPlan"/> comes from.</summary>
 public enum UixLanguageFontSource
@@ -22,7 +27,7 @@ public enum UixLanguageFontSource
     /// <summary>A font the player (or another mod, through GuiStyle) set.</summary>
     Player,
 
-    /// <summary>BetterUIX's shipped font for the language.</summary>
+    /// <summary>BetterUIX's own font for the language.</summary>
     Bundled,
 
     /// <summary>The font vanilla uses for the language, or the system's <c>sans-serif</c> (Arabic, and when no font for the language is there).</summary>
@@ -124,17 +129,30 @@ public static class UixLanguageFonts
     /// <summary>Common Arabic letters; a font that draws them all has the script (<see cref="UixLanguageFont.Sample"/>).</summary>
     public const string ArabicSample = "ابتث";
 
-    /// <summary>Every language with a shipped font.</summary>
+    /// <summary>The answer of a <c>bundledProblem</c> when there are no files of the font at all (<see cref="IsProblem"/>).</summary>
+    public const string NoFiles = "it has no font files";
+
+    /// <summary>Every language BetterUIX has a font for, those not shipped included (<see cref="UixLanguageFont.Shipped"/>).</summary>
     public static IReadOnlyList<UixLanguageFont> All { get; } = Array.AsReadOnly(new[]
     {
         new UixLanguageFont("ja", "BetterUIX Sans JP", "meiryo", "meiryo", "あア日本語"),
         new UixLanguageFont("ko", "BetterUIX Sans KR", "Malgun Gothic", "Malgun Gothic", "한국어가"),
-        new UixLanguageFont("zh-cn", "BetterUIX Sans SC", "Microsoft YaHei Light", "Microsoft YaHei", "简体中文"),
-        new UixLanguageFont("zh-tw", "BetterUIX Sans TC", "Microsoft JhengHei UI Light", "Microsoft JhengHei UI", "繁體中文"),
+        new UixLanguageFont("zh-cn", "BetterUIX Sans SC", "Microsoft YaHei Light", "Microsoft YaHei", "简体中文", Shipped: false),
+        new UixLanguageFont("zh-tw", "BetterUIX Sans TC", "Microsoft JhengHei UI Light", "Microsoft JhengHei UI", "繁體中文", Shipped: false),
         new UixLanguageFont("th", "BetterUIX Sans Thai", "Leelawadee UI Semilight", "Leelawadee UI", "กขคท"),
     });
 
-    /// <summary>The shipped font of <paramref name="language"/> (case-insensitive, surrounding blanks ignored), or null.</summary>
+    /// <summary>
+    /// Whether <paramref name="problem"/> (why <paramref name="font"/> cannot be used, or null) is a fault to report: always for a shipped
+    /// font, for one that is not shipped only when it has files.
+    /// </summary>
+    public static bool IsProblem(UixLanguageFont font, string? problem)
+    {
+        ArgumentNullException.ThrowIfNull(font);
+        return problem is not null && (font.Shipped || problem != NoFiles);
+    }
+
+    /// <summary>BetterUIX's font of <paramref name="language"/> (case-insensitive, surrounding blanks ignored), shipped or not; else null.</summary>
     public static UixLanguageFont? For(string? language)
     {
         string code = language?.Trim() ?? "";
@@ -182,16 +200,17 @@ public static class UixLanguageFonts
     /// <item>Arabic: a start-up font that is not automatic and draws <see cref="ArabicSample"/>, else <c>sans-serif</c> for base and
     /// decorative text. Vanilla only changes the decorative setting for Arabic, so the start-up and configured base font can be the previous
     /// language's, and the start-up decorative font can be Lora; neither has Arabic glyphs;</item>
-    /// <item>any other language without a shipped font: the start-up font when that one is not automatic (the player's, or another mod's
+    /// <item>any other language not in <see cref="All"/>: the start-up font when that one is not automatic (the player's, or another mod's
     /// GuiStyle font), else the theme's;</item>
-    /// <item>a language with a shipped font: a start-up font that is not automatic and draws the script, else the shipped font, else
+    /// <item>a language in <see cref="All"/>: a start-up font that is not automatic and draws the script, else BetterUIX's font, else
     /// vanilla's font for this language where it resolves, else <c>sans-serif</c> for base and decorative text. Never the start-up font: it is
     /// another language's, or the player's without the script.</item>
     /// </list>
     /// </summary>
     /// <param name="inputs">Language, fonts and switch.</param>
     /// <param name="bundledProblem">
-    /// Null when the shipped font can be used, else why not. Only asked when the shipped font is wanted (it registers the files).
+    /// Null when BetterUIX's font can be used, else why not (<see cref="NoFiles"/>: it is not there). Only asked when the font is wanted (it
+    /// registers the files).
     /// </param>
     /// <param name="resolves">Whether the font system knows a family.</param>
     /// <param name="draws">Whether a family (first) has every character of a sample (second).</param>
@@ -249,13 +268,16 @@ public static class UixLanguageFonts
         {
             return new UixLanguageFontPlan(UixLanguageFontSource.Bundled, font.Family, font.Family, $"BetterUIX's font for language '{font.Language}'");
         }
+        bool fault = IsProblem(font, problem);
         if (resolves(font.VanillaStandard))
         {
             string decorative = resolves(font.VanillaDecorative) ? font.VanillaDecorative : font.VanillaStandard;
-            return new UixLanguageFontPlan(UixLanguageFontSource.VanillaLanguage, font.VanillaStandard, decorative,
-                $"the game's font for language '{font.Language}', because '{font.Family}' is not usable: {problem}");
+            return new UixLanguageFontPlan(UixLanguageFontSource.VanillaLanguage, font.VanillaStandard, decorative, fault
+                ? $"the game's font for language '{font.Language}', because '{font.Family}' is not usable: {problem}"
+                : $"no BetterUIX font for this language; using the game's font '{font.VanillaStandard}'");
         }
-        return SystemFont(font.Language, $"'{font.Family}' is not usable: {problem}; the game's font '{font.VanillaStandard}' is not installed");
+        return SystemFont(font.Language, (fault ? $"'{font.Family}' is not usable: {problem}" : "no BetterUIX font for this language")
+            + $"; the game's font '{font.VanillaStandard}' is not installed");
     }
 
     /// <summary>
@@ -265,7 +287,7 @@ public static class UixLanguageFonts
     /// <list type="number">
     /// <item>the UI font, when it has every character of the text;</item>
     /// <item>the player's font, when it has them;</item>
-    /// <item>a language with a shipped font: that font (<see cref="UixTextFontInputs.Enabled"/> only), else vanilla's font for the
+    /// <item>a language in <see cref="All"/>: BetterUIX's font (<see cref="UixTextFontInputs.Enabled"/> only), else vanilla's font for the
     /// language where it resolves and has the script, else <c>sans-serif</c>;</item>
     /// <item>Arabic: <c>sans-serif</c>;</item>
     /// <item>any other language (Latin, Cyrillic): Alegreya Sans when it has the characters, else <c>sans-serif</c> when that has them, else
@@ -273,7 +295,7 @@ public static class UixLanguageFonts
     /// </list>
     /// </summary>
     /// <param name="inputs">The text, its language and the fonts around it.</param>
-    /// <param name="bundledProblem">Null when the shipped font can be used, else why not. Only asked when it is wanted (it registers the files).</param>
+    /// <param name="bundledProblem">Null when BetterUIX's font can be used, else why not. Only asked when it is wanted (it registers the files).</param>
     /// <param name="resolves">Whether the font system knows a family.</param>
     /// <param name="draws">Whether text drawn with a family (first; an unknown one draws in the system's fallback) shows every visible
     /// character of a text (second).</param>
@@ -328,6 +350,25 @@ public static class UixLanguageFonts
         return SameName(family, UixUiFontWeights.FamilyName)
             ? typography with { FontFamily = UixUiFontWeights.FamilyName, MediumFontFamily = UixUiFontWeights.MediumFamilyName }
             : UixUiFontWeights.WithVanillaFonts(typography, family.Trim(), null);
+    }
+
+    /// <summary>
+    /// <paramref name="typography"/> with every family the font system does not know replaced by the game's font (the same instance when it
+    /// knows all): <paramref name="gameStandard"/>, for decorative text <paramref name="gameDecorative"/>. <c>sans-serif</c> stays: Windows
+    /// has no font of that name but draws its fallback for it, which is what is wanted, and the game's font can be another language's.
+    /// </summary>
+    public static UixTypography WithKnownFonts(UixTypography typography, string? gameStandard, string? gameDecorative, Func<string, bool> resolves)
+    {
+        ArgumentNullException.ThrowIfNull(typography);
+        ArgumentNullException.ThrowIfNull(resolves);
+        bool Known(string? name) => !string.IsNullOrWhiteSpace(name) && (SameName(name, UixUiFontWeights.VanillaDefaultFontName) || resolves(name));
+        string standard = string.IsNullOrWhiteSpace(gameStandard) ? UixUiFontWeights.VanillaDefaultFontName : gameStandard;
+        string family = Known(typography.FontFamily) ? typography.FontFamily : standard;
+        string medium = string.IsNullOrWhiteSpace(typography.MediumFontFamily) || Known(typography.MediumFontFamily) ? typography.MediumFontFamily : family;
+        string decorative = Known(typography.DecorativeFontFamily) ? typography.DecorativeFontFamily
+            : string.IsNullOrWhiteSpace(gameDecorative) ? standard : gameDecorative;
+        return family == typography.FontFamily && medium == typography.MediumFontFamily && decorative == typography.DecorativeFontFamily ? typography
+            : typography with { FontFamily = family, MediumFontFamily = medium, DecorativeFontFamily = decorative };
     }
 
     private static UixLanguageFontPlan ThemeFont(string language)
