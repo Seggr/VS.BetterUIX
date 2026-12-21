@@ -452,6 +452,10 @@ floors (§4.2) hold at maximum tint. Anchor: hotbar stability gauge (`UixHotbarH
   `BetterUIX.Controls/Core/UixLang.cs`) and the caller formats it with the real arguments; never `Lang.Get(key)` without
   arguments for a template with placeholders (the game's `string.Format` with no arguments throws inside it and logs an
   error on every call). A label the game translates too uses `UixLang.OwnOrGame` (our text for the language, else the game's).
+  On the main menu before the first world the game has none of our keys: `UixLang.Files` (`UixLangFiles`, set by `MainMenuHost`)
+  then reads our own lang files. So a text shown on the menu MUST go through `UixLang` / `UixStrings`, never `Lang.Get("betteruix:...")`.
+- Capitals and small caps go through `UixLetterCase` (Turkish i, German sharp s; a label with Arabic, CJK, kana, hangul or Thai letters is
+  drawn whole at full size), never `ToUpperInvariant` on a visible label.
 - Text sent to chat or returned from commands is VTML: a raw `<` starts a tag and swallows the rest. Escape plain text
   (mod ids, owner names, method names, report lines) with `UixVtml.Escape` / `EscapeLines`
   (`BetterUIX.Controls/Core/UixVtml.cs`); chat lang strings carry no raw `<`, `>` or `&`. Log output stays plain.

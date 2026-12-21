@@ -85,6 +85,9 @@ internal sealed class UixSettingsPages
     /// <summary>Plain help text (VTML stripped, hotkey codes replaced by their bindings).</summary>
     private static string? Help(string? key) => key is null || !Lang.HasTranslation(key) ? null : UixSettingsText.StripVtml(Lang.Get(key), HotkeyText);
 
+    /// <summary>The help text of our own <c>betteruix:</c><paramref name="key"/>, also on the main menu before the first world; null without one.</summary>
+    private static string? OwnHelp(string key) => L(key, "") is { Length: > 0 } text ? UixSettingsText.StripVtml(text, HotkeyText) : null;
+
     private static string? HotkeyText(string code)
         => ScreenManager.hotkeyManager?.HotKeys.TryGetValue(code, out HotKey? hk) == true && hk?.CurrentMapping is { } m ? m.ToString() : null;
 
@@ -730,7 +733,7 @@ internal sealed class UixSettingsPages
         }
         IReadOnlyList<UixThemePreset> presets = UixThemePresets.All;
         int? pending = null;
-        string? help = Help("betteruix:setting-hover-theme");
+        string? help = OwnHelp("setting-hover-theme");
         var value = new UixSettingValue<int>(
             () => pending ?? Math.Max(0, UixThemePresets.IndexOf(menu ? MainMenu.MainMenuUi.Preset?.Id : ThemeHost.Current?.Preset.Id)),
             v =>
@@ -857,7 +860,7 @@ internal sealed class UixSettingsPages
                 .WithSlant(Cairo.FontSlant.Normal));
         }
 
-        string? weightHelp = Help("betteruix:setting-hover-fontweight");
+        string? weightHelp = OwnHelp("setting-hover-fontweight");
         yield return new UixSettingRow
         {
             Id = FontWeightId,
@@ -881,7 +884,7 @@ internal sealed class UixSettingsPages
                     Apply(weights[v], pendingItalic ?? CurrentItalic());
                 }),
         };
-        string? italicHelp = Help("betteruix:setting-hover-fontitalic");
+        string? italicHelp = OwnHelp("setting-hover-fontitalic");
         yield return new UixSettingRow
         {
             Id = FontItalicId,

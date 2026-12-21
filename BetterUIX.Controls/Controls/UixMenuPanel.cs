@@ -211,7 +211,7 @@ public sealed class UixMenuPanel : IDisposable
                 case UixMenuItemKind.Separator:
                     break;
                 case UixMenuItemKind.Header:
-                    labels[i].Generate(item.Label.ToUpperInvariant(), smallFont);
+                    labels[i].Generate(UixLetterCase.Upper(item.Label, UixLang.Language), smallFont);
                     widest = Math.Max(widest, 2f * padX + labels[i].Width / scale);
                     break;
                 default:

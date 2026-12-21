@@ -60,7 +60,8 @@ internal static class LoginScreenBuilder
         UixFontWeight heading = theme.Typography.HeadingWeight;
         float titleHeight = (float)UixLabel.Measure(title, UixTextSize.Lg, heading, inner, theme).Height;
         float labelHeight = (float)UixLabel.LineHeight(UixTextSize.Base, null, theme);
-        UixLoginScreenRects r = UixLoginScreenLayout.Login(totp, titleHeight, labelHeight, MainMenuLeftPatch.ButtonHeight, cardWidth);
+        UixLoginScreenRects r = UixLoginScreenLayout.Login(totp, titleHeight, labelHeight, MainMenuLeftPatch.ButtonHeight, cardWidth,
+            MainMenuOrnateButton.RequiredWidth(Lang.Get("Forgot Password?")), MainMenuOrnateButton.RequiredWidth(Lang.Get("Quit")));
 
         // Left of the background's tree, a little below the window's vertical centre (under the image's title band); placed again on
         // every bounds recalculation (resize, GUI scale), see LoginCardBounds.

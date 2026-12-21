@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
+using System.Linq;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Theme;
@@ -108,55 +108,19 @@ public static class UixOrnateButtonStyles
     public const float SmallCapsScale = 0.70f;
 
     /// <summary>
-    /// The label's characters as shown, all uppercase (small caps are capitals too). This is the plain-text form of
-    /// <see cref="SmallCapsRuns"/> (their concatenation), e.g. for accessibility or logging; the drawn label's size
-    /// pattern comes from <see cref="SmallCapsRuns"/>.
+    /// The label's characters as shown: the concatenation of its <see cref="SmallCapsRuns(string?)"/>, e.g. for accessibility or logging; the
+    /// drawn label's size pattern comes from the runs.
     /// </summary>
-    public static string LabelText(string? text) => (text ?? "").ToUpperInvariant();
+    public static string LabelText(string? text) => string.Concat(SmallCapsRuns(text).Select(run => run.Text));
 
     /// <summary>
-    /// Splits a label into small-caps runs, all uppercased (invariant culture). In each whitespace-separated word the
-    /// first letter is a full-size capital and every following letter is a small capital (drawn at
-    /// <see cref="SmallCapsScale"/>); non-letters (whitespace, digits, punctuation) are full size. Adjacent characters
-    /// of the same size are merged into one run, so the runs alternate: "Map of the world" gives
-    /// <c>M</c> / <c>AP</c> (small) / <c>" O"</c> / <c>F</c> (small) / <c>" T"</c> / <c>HE</c> (small) /
-    /// <c>" W"</c> / <c>ORLD</c> (small). Null or empty gives no runs. The concatenated run text equals
-    /// <see cref="LabelText"/>.
+    /// A label's small-caps runs by the rules of the loaded language (<see cref="UixLetterCase.SmallCaps"/>). In each whitespace-separated
+    /// word the first letter is a full-size capital and every following letter is a small capital (drawn at <see cref="SmallCapsScale"/>);
+    /// non-letters are full size: "Map of the world" gives <c>M</c> / <c>AP</c> (small) / <c>" O"</c> / <c>F</c> (small) / <c>" T"</c> /
+    /// <c>HE</c> (small) / <c>" W"</c> / <c>ORLD</c> (small). A label with letters of a script without case (Arabic, Chinese, Japanese, Korean,
+    /// Thai) is one full-size run as written. Null or empty gives no runs.
     /// </summary>
-    public static IReadOnlyList<(string Text, bool Small)> SmallCapsRuns(string? text)
-    {
-        if (string.IsNullOrEmpty(text))
-        {
-            return Array.Empty<(string, bool)>();
-        }
-        var runs = new List<(string Text, bool Small)>();
-        var current = new StringBuilder();
-        bool currentSmall = false;
-        bool seenLetterInWord = false;
-        for (int i = 0; i < text.Length; i++)
-        {
-            char c = text[i];
-            bool small = false;
-            if (char.IsWhiteSpace(c))
-            {
-                seenLetterInWord = false;
-            }
-            else if (char.IsLetter(c))
-            {
-                small = seenLetterInWord;
-                seenLetterInWord = true;
-            }
-            if (current.Length > 0 && small != currentSmall)
-            {
-                runs.Add((current.ToString(), currentSmall));
-                current.Clear();
-            }
-            currentSmall = small;
-            current.Append(char.ToUpperInvariant(c));
-        }
-        runs.Add((current.ToString(), currentSmall));
-        return runs;
-    }
+    public static IReadOnlyList<(string Text, bool Small)> SmallCapsRuns(string? text) => UixLetterCase.SmallCaps(text, UixLang.Language);
 
     /// <summary>
     /// Per-state visuals: panel gradient top to bottom (Panel to PanelDark), ink text. Hover brightens the panel and

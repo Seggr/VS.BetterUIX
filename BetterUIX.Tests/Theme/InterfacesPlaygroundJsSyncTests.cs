@@ -1509,7 +1509,7 @@ public class InterfacesPlaygroundJsSyncTests
     [Fact]
     public void SettingsWindow_MatchesUixSettingsWindowLayout()
     {
-        AssertConstBlock("SETTINGS_WINDOW", typeof(UixSettingsWindowLayout), 33);
+        AssertConstBlock("SETTINGS_WINDOW", typeof(UixSettingsWindowLayout), 34);
     }
 
     [Fact]

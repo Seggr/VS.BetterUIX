@@ -232,6 +232,26 @@ public class UixLoginScreenLayoutTests
         Near(190f, r.Height, "Height");
     }
 
+    // ---------- A long "Forgot Password?" ----------
+
+    /// <summary>Halves (215 each of 440 less the gap) until a measured label needs more; Quit gives only what it does not need.</summary>
+    [Theory]
+    [InlineData(0f, 0f, 215f)]
+    [InlineData(200f, 120f, 215f)]
+    [InlineData(260.2f, 120f, 261f)]
+    [InlineData(400f, 120f, 310f)]
+    [InlineData(260f, 215f, 215f)]
+    [InlineData(260f, 300f, 215f)]
+    [InlineData(float.NaN, float.NaN, 215f)]
+    public void Login_ForgotTakesQuitsSpareRoom(float forgot, float quit, float expected)
+    {
+        UixLoginScreenRects r = UixLoginScreenLayout.Login(false, TitleH, LabelH, ButtonH, UixLoginScreenLayout.CardWidth, forgot, quit);
+        Near(expected, r.Forgot.Width, "Forgot.Width");
+        Near(430f - expected, r.Quit.Width, "Quit.Width");
+        Near(r.Forgot.Right + UixLoginScreenLayout.ButtonGap, r.Quit.X, "Quit.X");
+        Near(r.Login.Right, r.Quit.Right, "Quit.Right");
+    }
+
     // ---------- Status line growth ----------
 
     [Theory]

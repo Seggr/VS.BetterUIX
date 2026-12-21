@@ -219,6 +219,18 @@ public class UixSearchInput : UixTextFieldBase
         return new UixRect((float)Bounds.absX + r.X * scale, (float)Bounds.absY + r.Y * scale, r.Width * scale, r.Height * scale);
     }
 
+    /// <summary>To the field's right padding (the clear button is hidden while the field is empty), or to the trailing action icon.</summary>
+    protected override float? PlaceholderRoom
+    {
+        get
+        {
+            float scale = GuiScale;
+            float right = ActionIcon.HasValue ? SlotRect(Bounds.fixedWidth, Bounds.fixedHeight, 0).X
+                : (float)Bounds.OuterWidth / scale - UixFormMetrics.Input(UixInputSize.Md, CurrentTheme).PaddingX;
+            return right * scale - (float)(editor.Bounds.absX - Bounds.absX) - UixInputLayout.EditorTextInsetPx;
+        }
+    }
+
     /// <summary>The clear button: the right end, or left of the trailing action icon.</summary>
     private UixRect ClearRect => SlotAbs(ActionIcon.HasValue ? 1 : 0);
 

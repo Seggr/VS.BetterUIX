@@ -29,6 +29,16 @@ public class UixWorldEditLayoutTests
     // ---------- Shell ----------
 
     [Theory]
+    [InlineData(0f, 400f, 118f)]
+    [InlineData(110f, 400f, 118f)]
+    [InlineData(140.3f, 400f, 149f)]
+    [InlineData(500f, 400f, 200f)]
+    [InlineData(500f, 100f, 118f)]
+    [InlineData(float.NaN, float.NaN, 118f)]
+    public void FactsLabelColumn_GrowsToTheWidestLabel_UpToHalfTheCell(float widest, float cell, float expected)
+        => Assert.Equal(expected, UixWorldEditLayout.FactsLabelColumn(widest, cell));
+
+    [Theory]
     [InlineData(609f, 460f)]
     [InlineData(900f, 680f)]
     public void Shell_HeaderIsTheWorldsTabStrip_TitleBarContentFooterShared(float w, float h)
