@@ -31,6 +31,10 @@ public static class UixStrings
     public const string IconFilterKey = "controls-iconpicker-filter";
     public const string IconFilterDefault = "Filter icons…";
 
+    /// <summary>Icon picker with nothing left by the filter (<c>{0}</c> = the filter text).</summary>
+    public const string IconNoMatchKey = "controls-iconpicker-empty";
+    public const string IconNoMatchDefault = "No icons match “{0}”.";
+
     /// <summary>Stepper Next button: Next / Finish (last step) / Restart (all complete).</summary>
     public const string StepNextKey = "controls-stepper-next";
     public const string StepNextDefault = "Next";

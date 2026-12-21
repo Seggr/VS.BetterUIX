@@ -122,7 +122,7 @@ public sealed class BetterUixModSystem : ModSystem
         // early-load hook already applied them. Never removed in Dispose (the menu shows after this session).
         MainMenuEarlyEntry.LoadFromModSystem(api);
 
-        api.Input.RegisterHotKey(ShowcaseHotkey, "BetterUIX: toggle showcase", GlKeys.U, HotkeyType.GUIOrOtherControls,
+        api.Input.RegisterHotKey(ShowcaseHotkey, Lang.Get("betteruix:hotkey-showcase"), GlKeys.U, HotkeyType.GUIOrOtherControls,
             ctrlPressed: true, shiftPressed: true);
         api.Input.SetHotKeyHandler(ShowcaseHotkey, _ => ToggleShowcase());
 
@@ -164,7 +164,8 @@ public sealed class BetterUixModSystem : ModSystem
                 if (string.IsNullOrEmpty(query))
                 {
                     return TextCommandResult.Success(Lang.Get("betteruix:command-uixtheme-list") + "\n"
-                        + string.Join("\n", UixThemePresets.ListLines(host.Preset.Id)));
+                        + string.Join("\n", UixThemePresets.ListLines(host.Preset.Id, UixSettingsPages.PresetLabel,
+                            UixSettingsPages.L("command-uixtheme-active", "{0} (active)"))));
                 }
                 if (!UixThemePresets.TryFind(query, out UixThemePreset preset))
                 {
@@ -187,7 +188,7 @@ public sealed class BetterUixModSystem : ModSystem
                         api.ShowChatMessage(Lang.Get("betteruix:command-uixtheme-failed", preset.Id));
                     }
                 }, "betteruix-command-theme");
-                return TextCommandResult.Success(Lang.Get("betteruix:command-uixtheme-done", preset.Label));
+                return TextCommandResult.Success(Lang.Get("betteruix:command-uixtheme-done", UixSettingsPages.PresetLabel(preset)));
             });
     }
 

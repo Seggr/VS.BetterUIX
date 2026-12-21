@@ -81,7 +81,7 @@ internal static class UixSystemDialogs
     public const string SignalKey = "betteruix-signal";
 
     /// <summary>The log viewer heading (vanilla hardcodes the English text).</summary>
-    public const string LogHeading = "The following warnings and errors were reported during startup:";
+    public static string LogHeading => UixSettingsPages.L("logviewer-heading", "The following warnings and errors were reported during startup:");
 
     private static readonly FieldInfo? PlaystyleField = AccessTools.Field(typeof(GuiDialogFirstlaunchInfo), "playstyle");
     private static readonly MethodInfo? LinkMethod = Method(typeof(GuiDialogFirstlaunchInfo), "didClickLink", typeof(LinkTextComponent));

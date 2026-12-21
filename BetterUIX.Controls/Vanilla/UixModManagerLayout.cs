@@ -694,6 +694,7 @@ public static class UixModCardActions
     public const string FixDependenciesLabel = "Fix dependencies";
     public const string UpdatePrefix = "Update to ";
     public const string AvailableSuffix = " available";
+    public const string UpdatingLabel = "Updating...";
 
     /// <summary>The action a label stands for.</summary>
     public static UixModCardActionKind Classify(string? label)
@@ -719,7 +720,7 @@ public static class UixModCardActions
         {
             return UixModCardActionKind.FixDependencies;
         }
-        if (l.StartsWith(UpdatePrefix, StringComparison.Ordinal) || l.EndsWith(AvailableSuffix, StringComparison.Ordinal) || l == "Updating...")
+        if (l.StartsWith(UpdatePrefix, StringComparison.Ordinal) || l.EndsWith(AvailableSuffix, StringComparison.Ordinal) || l == UpdatingLabel)
         {
             return UixModCardActionKind.Update;
         }
@@ -781,8 +782,18 @@ public static class UixModManagerText
     public const string ImportProfile = "Import profile";
     public const string ViewingApplied = "Viewing the applied profile: changes apply at once.";
     public const string ViewingOther = "Viewing {0}: changes apply on Apply Profile.";
+    public const string ViewingUnnamed = "Viewing this profile: changes apply on Apply Profile.";
     public const string MoreActions = "Actions";
     public const string Separator = " · ";
+
+    /// <summary>The badge of a core mod.</summary>
+    public const string CoreBadge = "Core";
+
+    /// <summary>The badge of a mod with an update (<c>{0}</c> = the new version).</summary>
+    public const string UpdateBadge = "Update {0}";
+
+    /// <summary>The badge while an update is installed (BetterMods' own label for it: <see cref="UixModCardActions.UpdatingLabel"/>).</summary>
+    public const string UpdatingBadge = "Updating...";
 
     /// <summary>The chip's label (English).</summary>
     public static string ChipLabel(UixModChip chip) => chip switch
@@ -800,23 +811,34 @@ public static class UixModManagerText
 
     /// <summary>
     /// The status bar line: "6 of 11 mods on · 1 update available · Profile 1 applied" (the update part only with updates, the
-    /// profile part only with a name).
+    /// profile part only with a name), in <paramref name="texts"/> (null: English).
     /// </summary>
-    public static string Status(int on, int total, int updates, string? appliedProfile)
+    public static string Status(int on, int total, int updates, string? appliedProfile, UixModStatusTexts? texts = null)
     {
-        var parts = new List<string> { $"{Math.Max(0, on)} of {Math.Max(0, total)} mods on" };
+        texts ??= UixModStatusTexts.English;
+        var parts = new List<string> { string.Format(texts.Enabled, Math.Max(0, on), Math.Max(0, total)) };
         if (updates > 0)
         {
-            parts.Add(updates == 1 ? "1 update available" : $"{updates} updates available");
+            parts.Add(updates == 1 ? texts.Update : string.Format(texts.Updates, updates));
         }
         if (!string.IsNullOrWhiteSpace(appliedProfile))
         {
-            parts.Add(appliedProfile.Trim() + " applied");
+            parts.Add(string.Format(texts.Applied, appliedProfile.Trim()));
         }
         return string.Join(Separator, parts);
     }
 
     /// <summary>The sidebar hint for the viewed profile (<paramref name="viewedName"/>; applied: changes apply at once).</summary>
     public static string ViewingHint(bool viewingApplied, string? viewedName)
-        => viewingApplied ? ViewingApplied : string.Format(ViewingOther, string.IsNullOrWhiteSpace(viewedName) ? "this profile" : viewedName.Trim());
+        => viewingApplied ? ViewingApplied : string.IsNullOrWhiteSpace(viewedName) ? ViewingUnnamed : string.Format(ViewingOther, viewedName.Trim());
+}
+
+/// <summary>The parts of the status bar line (<see cref="UixModManagerText.Status"/>) as templates.</summary>
+/// <param name="Enabled">Mods switched on: <c>{0}</c> of <c>{1}</c>.</param>
+/// <param name="Update">Exactly one update.</param>
+/// <param name="Updates"><c>{0}</c> updates.</param>
+/// <param name="Applied">The applied profile (<c>{0}</c> = its name).</param>
+public sealed record UixModStatusTexts(string Enabled, string Update, string Updates, string Applied)
+{
+    public static UixModStatusTexts English { get; } = new("{0} of {1} mods on", "1 update available", "{0} updates available", "{0} applied");
 }
