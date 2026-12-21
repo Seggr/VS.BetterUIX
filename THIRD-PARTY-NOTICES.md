@@ -18,7 +18,28 @@ BetterUIX's own work except the fonts below.
 |---|---|---|---|
 | **Alegreya Sans** (version 2.004) - Thin, Light, Regular, Medium, Bold, ExtraBold, Black, each with its Italic (14 static cuts) | `assets/betteruix/fonts/AlegreyaSans-*.ttf` | Copyright 2013 The Alegreya Sans Project Authors (<https://github.com/huertatipografica/Alegreya-Sans>) | SIL Open Font License, Version 1.1. The full licence text ships beside the fonts in `assets/betteruix/fonts/OFL.txt`. |
 
-The fonts are redistributed unmodified and are not sold on their own.
+The Alegreya Sans fonts are redistributed unmodified.
+
+### Language fonts (modified)
+
+The fonts for Japanese, Korean, Chinese and Thai are **modified versions** of the fonts below, all under the SIL Open Font
+License, Version 1.1. The full licence text, with the copyright notices, ships beside each of them as `OFL.txt`.
+
+| Font as shipped | Files | Made from | Owners |
+|---|---|---|---|
+| **BetterUIX Sans JP** - Regular, Bold | `assets/betteruix/fonts-lang/ja/` | **Zen Kaku Gothic Antique**; characters merged from Noto Sans JP and Noto Sans | Copyright 2022 The Zen Kaku Gothic Project Authors (<https://github.com/googlefonts/zen-kakugothic>)<br>Copyright 2014-2021 Adobe (<http://www.adobe.com/>), with Reserved Font Name 'Source'<br>Copyright 2022 The Noto Project Authors (<https://github.com/notofonts/latin-greek-cyrillic>) |
+| **BetterUIX Sans KR** - Regular | `assets/betteruix/fonts-lang/ko/` | **Gowun Dodum**; characters merged from Noto Sans KR, TC and JP | Copyright 2021 The Gowun Dodum Project Authors (<https://github.com/yangheeryu/Gowun-Dodum>)<br>Copyright 2014-2021 Adobe (<http://www.adobe.com/>), with Reserved Font Name 'Source' |
+| **BetterUIX Sans SC** - Regular, Bold | `assets/betteruix/fonts-lang/zh-cn/` | **Noto Sans SC**; characters merged from Noto Sans | Copyright 2014-2021 Adobe (<http://www.adobe.com/>), with Reserved Font Name 'Source'<br>Copyright 2022 The Noto Project Authors (<https://github.com/notofonts/latin-greek-cyrillic>) |
+| **BetterUIX Sans TC** - Regular, Bold | `assets/betteruix/fonts-lang/zh-tw/` | **Noto Sans TC**; characters merged from Noto Sans SC, JP, KR and Noto Sans | Copyright 2014-2021 Adobe (<http://www.adobe.com/>), with Reserved Font Name 'Source'<br>Copyright 2022 The Noto Project Authors (<https://github.com/notofonts/latin-greek-cyrillic>) |
+| **BetterUIX Sans Thai** - Regular, Bold | `assets/betteruix/fonts-lang/th/` | **Noto Sans Thai Looped**; characters merged from Noto Sans and Noto Sans SC | Copyright 2022 The Noto Project Authors (<https://github.com/notofonts/thai>)<br>Copyright 2022 The Noto Project Authors (<https://github.com/notofonts/latin-greek-cyrillic>)<br>Copyright 2014-2021 Adobe (<http://www.adobe.com/>), with Reserved Font Name 'Source' |
+
+What was changed: renamed; static weights cut from the variable Noto fonts; characters added from the Noto fonts named above;
+line height set to that of Alegreya Sans; layout and vertical-metrics tables removed; in the Thai font the tone marks are drawn
+higher. None of the names uses the Reserved Font Name 'Source'. The original files come from
+<https://github.com/google/fonts> and <https://github.com/notofonts/notofonts.github.io>; the exact commits, checksums and the build
+script are in `tools/fonts-lang/` of the source repository.
+
+None of the fonts is sold on its own.
 
 ## Components BetterUIX builds against but does not redistribute
 

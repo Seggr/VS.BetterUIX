@@ -1,0 +1,77 @@
+{
+  "zen-regular": {
+    "file": "ZenKakuGothicAntique-Regular.ttf",
+    "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/zenkakugothicantique/ZenKakuGothicAntique-Regular.ttf",
+    "sha256": "e79b874ef1ae0cfe5b9d750f5990d408874300b17c7a02cb6e86e73a14a33005"
+  },
+  "zen-bold": {
+    "file": "ZenKakuGothicAntique-Bold.ttf",
+    "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/zenkakugothicantique/ZenKakuGothicAntique-Bold.ttf",
+    "sha256": "c0c631a6a4e51d4c29c8c84c40fca30b820e966d9a521c039029a19b4e438c29"
+  },
+  "gowun-regular": {
+    "file": "GowunDodum-Regular.ttf",
+    "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/gowundodum/GowunDodum-Regular.ttf",
+    "sha256": "a6e457933227483a11758fd0947bc74422a106d46f0bf057fdaa5af94a30067d"
+  },
+  "thai-regular": {
+    "file": "NotoSansThaiLooped-Regular.ttf",
+    "url": "https://raw.githubusercontent.com/notofonts/notofonts.github.io/1b7533d520de10deaac4179bd5c4735410868e2f/fonts/NotoSansThaiLooped/full/ttf/NotoSansThaiLooped-Regular.ttf",
+    "sha256": "d941d72ac9043b0a376fcc36f1dd538abfec690259915e89f68ca48cc5772726"
+  },
+  "thai-bold": {
+    "file": "NotoSansThaiLooped-Bold.ttf",
+    "url": "https://raw.githubusercontent.com/notofonts/notofonts.github.io/1b7533d520de10deaac4179bd5c4735410868e2f/fonts/NotoSansThaiLooped/full/ttf/NotoSansThaiLooped-Bold.ttf",
+    "sha256": "7f4d4d0a80cb7463f7e47b319149ed43e70c5ca0e01a4aff670dc78f0acc6162"
+  },
+  "noto-sc": {
+    "file": "NotoSansSC-wght.ttf",
+    "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf",
+    "sha256": "a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da"
+  },
+  "noto-tc": {
+    "file": "NotoSansTC-wght.ttf",
+    "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/notosanstc/NotoSansTC%5Bwght%5D.ttf",
+    "sha256": "864727d210d54f2537bbe23b3a839436c3992af72de9322af5270897246bd44f"
+  },
+  "noto-jp": {
+    "file": "NotoSansJP-wght.ttf",
+    "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/notosansjp/NotoSansJP%5Bwght%5D.ttf",
+    "sha256": "c2f3b4d463500a2ddcd3849cded1fceeb9fd6d1c32e6cbecd568453ba50fc68f"
+  },
+  "noto-kr": {
+    "file": "NotoSansKR-wght.ttf",
+    "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/notosanskr/NotoSansKR%5Bwght%5D.ttf",
+    "sha256": "194018e6b2b293a7964f037b25c0249ce1418bc9ab3c971060a03aa57861e252"
+  },
+  "noto-sans": {
+    "file": "NotoSans-wdth-wght.ttf",
+    "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/notosans/NotoSans%5Bwdth,wght%5D.ttf",
+    "sha256": "bfb7bb691513f12e734dc346c03a03f784912432d7e3fa8e56efcf906fe86b3d"
+  },
+  "zen-ofl": {
+    "file": "OFL.txt",
+    "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/zenkakugothicantique/OFL.txt",
+    "sha256": "0fac78a235c98d640cb06332eb5362c211d86fa03c011df438c35005d22ad2c7"
+  },
+  "gowun-ofl": {
+    "file": "OFL.txt",
+    "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/gowundodum/OFL.txt",
+    "sha256": "a7c73f9521cd646bbdfb6684c99a62311bbd7bce11898dc11ef0b3c69eda1aca"
+  },
+  "thai-ofl": {
+    "file": "OFL.txt",
+    "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/notosansthailooped/OFL.txt",
+    "sha256": "dad6e6abc2bf3fc37cc698af7607c3f4d4235039695713b222e5a034fb5b9b1c"
+  },
+  "noto-cjk-ofl": {
+    "file": "OFL.txt",
+    "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/notosanssc/OFL.txt",
+    "sha256": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9"
+  },
+  "noto-sans-ofl": {
+    "file": "OFL.txt",
+    "url": "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/notosans/OFL.txt",
+    "sha256": "cee9892f9f0cc8fe882c9e9537ee6a89621d86ee7ceaf70b02e2b2b1c25c061a"
+  }
+}
