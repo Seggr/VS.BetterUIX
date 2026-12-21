@@ -55,4 +55,23 @@ public static class UixGlyphCheck
         }
         return characters.Count > 0;
     }
+
+    /// <summary>
+    /// Whether italic <paramref name="text"/> has to be drawn upright: it has a visible character that <paramref name="slanted"/> (what the
+    /// italic face can draw) lacks and <paramref name="upright"/> (the same family and weight, not slanted) has. False when both lack it:
+    /// upright would show the same box. Characters outside the basic plane are not asked about.
+    /// </summary>
+    public static bool NeedsUpright(string? text, Func<char, bool> slanted, Func<char, bool> upright)
+    {
+        ArgumentNullException.ThrowIfNull(slanted);
+        ArgumentNullException.ThrowIfNull(upright);
+        foreach (Rune rune in VisibleCharacters(text))
+        {
+            if (rune.IsBmp && rune != Rune.ReplacementChar && !slanted((char)rune.Value) && upright((char)rune.Value))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
 }

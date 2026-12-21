@@ -381,7 +381,7 @@ public sealed class GourmandSummaryAlignmentPatchTests : IDisposable
         {
             var context = new MainMenuApiGuardTests.GameLoadContext(MainMenuApiGuardTests.GameDir);
             context.LoadFromAssemblyPath(MainMenuApiGuardTests.GameLibPath);
-            Assembly assembly = context.LoadFromAssemblyPath(MainMenuApiGuardTests.FindModAssembly());
+            Assembly assembly = context.LoadModForPatching();
             patch = assembly.GetType("BetterUIX.Vanilla.GourmandSummaryAlignmentPatch", throwOnError: true)!;
             host = assembly.GetType("BetterUIX.Vanilla.VanillaUiHost", throwOnError: true)!;
             modCompat = assembly.GetType("BetterUIX.Compat.ModCompat", throwOnError: true)!;

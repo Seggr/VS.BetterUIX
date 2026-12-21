@@ -171,22 +171,32 @@ internal static class FontWeightPatch
         }
         try
         {
-            if (FixedFonts.TryGetValue(__instance, out _))
+            if (Remapped(__instance, active) is { } face)
             {
-                return;
-            }
-            if (UixUiFontWeights.Remap(__instance.Fontname, __instance.FontWeight == FontWeight.Bold, __instance.Slant != FontSlant.Normal,
-                    active.Weight, active.Italic) is { } face)
-            {
-                // Oblique text that maps to italic stays oblique only when the remap keeps the slant as requested.
-                FontSlant slant = face.Italic ? (__instance.Slant == FontSlant.Oblique ? FontSlant.Oblique : FontSlant.Italic) : FontSlant.Normal;
-                ctx.SelectFontFace(face.Family, slant, face.Bold ? FontWeight.Bold : FontWeight.Normal);
+                ctx.SelectFontFace(face.Family, face.Slant, face.Weight);
             }
         }
         catch (Exception)
         {
             // Never break text drawing: the face vanilla selected stays.
         }
+    }
+
+    /// <summary>The face <c>SetupContext</c> leaves selected for <paramref name="font"/>, this patch's choice included.</summary>
+    public static (string Family, FontSlant Slant, FontWeight Weight) FaceOf(CairoFont font)
+        => (plan is { } active ? Remapped(font, active) : null) ?? (font.Fontname, font.Slant, font.FontWeight);
+
+    private static (string Family, FontSlant Slant, FontWeight Weight)? Remapped(CairoFont font, UixUiFontPlan active)
+    {
+        if (FixedFonts.TryGetValue(font, out _)
+            || UixUiFontWeights.Remap(font.Fontname, font.FontWeight == FontWeight.Bold, font.Slant != FontSlant.Normal,
+                active.Weight, active.Italic) is not { } face)
+        {
+            return null;
+        }
+        // Oblique text that maps to italic stays oblique only when the remap keeps the slant as requested.
+        FontSlant slant = face.Italic ? (font.Slant == FontSlant.Oblique ? FontSlant.Oblique : FontSlant.Italic) : FontSlant.Normal;
+        return (face.Family, slant, face.Bold ? FontWeight.Bold : FontWeight.Normal);
     }
 }
 

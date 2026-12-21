@@ -2,11 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using System.IO;
 using System.Reflection;
-using System.Reflection.Metadata;
-using System.Reflection.Metadata.Ecma335;
-using System.Reflection.PortableExecutable;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using BetterUIX.Controls.Vanilla;
@@ -319,7 +315,7 @@ public sealed class OverhaulLibUnpatchAllScopeHarmonyTests : IDisposable
         {
             var context = new MainMenuApiGuardTests.GameLoadContext(MainMenuApiGuardTests.GameDir);
             context.LoadFromAssemblyPath(MainMenuApiGuardTests.GameLibPath);
-            Assembly assembly = context.LoadFromStream(new MemoryStream(WithFreshMvid(File.ReadAllBytes(MainMenuApiGuardTests.FindModAssembly()))));
+            Assembly assembly = context.LoadModForPatching();
             ModAssembly = assembly;
             scope = assembly.GetType("BetterUIX.Vanilla.OverhaulLibUnpatchAllScope", throwOnError: true)!;
             modCompat = assembly.GetType("BetterUIX.Compat.ModCompat", throwOnError: true)!;
@@ -339,26 +335,6 @@ public sealed class OverhaulLibUnpatchAllScopeHarmonyTests : IDisposable
         public Assembly HarmonyAssembly { get; }
 
         public Assembly ModAssembly { get; }
-
-        /// <summary>
-        /// The mod's bytes with a new module version id. Other test classes load BetterUIX.dll into their own contexts too, and Harmony
-        /// 2.4.2 resolves a stored patch's method by module version id + token (<c>AccessTools.GetMethodByModuleAndToken</c>, a
-        /// <c>Parallel.ForEach</c> over every loaded assembly, last match wins): with several copies of one MVID, <c>Patch.PatchMethod</c>
-        /// lands on a random copy, and identity checks such as the scope's <c>IsPatched</c> turn nondeterministic. A unique MVID makes this
-        /// copy the only match. Only the #GUID heap entry of the module row is changed.
-        /// </summary>
-        private static byte[] WithFreshMvid(byte[] image)
-        {
-            using var pe = new PEReader(new MemoryStream(image));
-            MetadataReader md = pe.GetMetadataReader();
-            GuidHandle handle = md.GetModuleDefinition().Mvid;
-            Guid mvid = md.GetGuid(handle);
-            int at = pe.PEHeaders.MetadataStartOffset + md.GetHeapMetadataOffset(HeapIndex.Guid) + (MetadataTokens.GetHeapOffset(handle) - 1) * 16;
-            Assert.Equal(mvid.ToByteArray(), image.AsSpan(at, 16).ToArray());
-            byte[] copy = (byte[])image.Clone();
-            Guid.NewGuid().ToByteArray().CopyTo(copy, at);
-            return copy;
-        }
 
         public Type HarmonyType { get; }
 
