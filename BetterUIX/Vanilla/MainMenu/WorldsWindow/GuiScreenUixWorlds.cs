@@ -688,7 +688,7 @@ internal sealed class GuiScreenUixWorlds : GuiScreen
                     pubVisible = Array.Empty<int>();
                     var down = new WorldsRowModel
                     {
-                        Name = "Could not connect to master server",
+                        Name = T("worlds-masterdown-title", "Could not connect to master server"),
                         Glyph = WorldsGlyph.Of(UixIcon.XCircle),
                         Error = true,
                         Editable = false,

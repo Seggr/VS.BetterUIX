@@ -123,7 +123,7 @@ internal static class LoginScreenBuilder
         UixUpdateScreenRects r = UixLoginScreenLayout.Update((float)UixLabel.Measure(title, UixTextSize.Lg, heading, inner, theme).Height,
             MainMenuLeftPatch.ButtonHeight, cardWidth);
 
-        // Vanilla's literal (not a lang key) for the first status line, kept as is.
+        // The first status line: a literal in vanilla, translated here.
         CairoFont statusFont = MainMenuUi.Font(theme.Typography.Sizes.Get(UixTextSize.Base), theme.Typography.BodyWeight,
             UixFormStyles.MutedTextColor(theme));
         ElementBounds card = ElementBounds.Fixed(EnumDialogArea.CenterMiddle, 0, 0, r.Width, r.Height);
@@ -133,7 +133,7 @@ internal static class LoginScreenBuilder
         composer.AddInteractiveElement(watcher, KeyPrefix + "watcher");
         composer.AddInteractiveElement(new MenuCardBackdrop(api, ElementBounds.Fixed(0, 0, r.Width, r.Height)), KeyPrefix + "card");
         composer.AddInteractiveElement(new UixLabel(api, title, Fixed(r.Title), UixTextSize.Lg, heading), KeyPrefix + "title");
-        composer.AddDynamicText("Downloading releases meta information...", statusFont, Fixed(r.Status), StatusKey);
+        composer.AddDynamicText(MainMenuUi.Text("betteruix:mainmenu-update-status", "Downloading releases meta information..."), statusFont, Fixed(r.Status), StatusKey);
         // The home screen's ornate menu button, like the login card's.
         composer.AddInteractiveElement(new MainMenuOrnateButton(api, cancelText, cancel, Fixed(r.Cancel)), KeyPrefix + "cancel");
         composer.EndChildElements();

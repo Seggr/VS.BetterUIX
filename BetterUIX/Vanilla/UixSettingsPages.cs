@@ -604,7 +604,7 @@ internal sealed class UixSettingsPages
     {
         static UixSliderSpec Level() => Spec(0, 100, 1, UixSettingsFormat.Percent);
         string?[] devices = new string?[] { null }.Concat(ScreenManager.Platform.AvailableAudioDevices).ToArray();
-        string[] deviceNames = new[] { "Default" }.Concat(ScreenManager.Platform.AvailableAudioDevices).ToArray();
+        string[] deviceNames = new[] { L("settings-audiodevice-default", "Default") }.Concat(ScreenManager.Platform.AvailableAudioDevices).ToArray();
         var levels = new List<UixSettingRow>
         {
             Slider("mastersoundLevel", "setting-name-mastersoundlevel", null, () => ClientSettings.MasterSoundLevel, v => ClientSettings.MasterSoundLevel = v, Level()),
@@ -772,10 +772,14 @@ internal sealed class UixSettingsPages
             Help = help,
             Description = UixSettingsText.ShortDescription(help),
             Keywords = new[] { ThemeId, "theme", "preset", "betteruix" }.Concat(UixThemePresets.Ids).ToArray(),
-            Options = UixThemePresets.Labels,
+            Options = presets.Select(PresetLabel).ToArray(),
             Int = value,
         };
     }
+
+    /// <summary>A theme preset's shown name: the default one is translated, the others are proper names.</summary>
+    internal static string PresetLabel(UixThemePreset preset)
+        => preset.Id == UixThemePresets.DefaultId ? L("setting-theme-default", preset.Label) : preset.Label;
 
     /// <summary>
     /// The UI font weight (Alegreya Sans Thin .. Black) and italic rows under the Theme row: saved to betteruix-vanilla.json

@@ -1271,6 +1271,15 @@ public class UixModManagerTextTests
         Assert.Equal(expected, UixModManagerText.Status(on, total, updates, profile));
     }
 
+    [Theory]
+    [InlineData(1, "Mods an: 6 von 11 · Ein Update · Aktiv: A {0} B")]
+    [InlineData(4, "Mods an: 6 von 11 · Updates: 4 · Aktiv: A {0} B")]
+    public void Status_InGivenTexts_ProfileNameWithBraces(int updates, string expected)
+    {
+        var texts = new UixModStatusTexts("Mods an: {0} von {1}", "Ein Update", "Updates: {0}", "Aktiv: {0}");
+        Assert.Equal(expected, UixModManagerText.Status(6, 11, updates, "A {0} B", texts));
+    }
+
     [Fact]
     public void Status_UsesTheSeparator()
     {

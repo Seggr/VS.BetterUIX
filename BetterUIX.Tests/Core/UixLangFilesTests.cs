@@ -5,6 +5,8 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using BetterUIX.Controls.Core;
+using BetterUIX.Controls.Theme;
+using BetterUIX.Controls.Vanilla;
 using BetterUIX.Tests.Theme;
 using Newtonsoft.Json;
 using Xunit;
@@ -198,6 +200,80 @@ public sealed class UixLangFilesTests : IDisposable
         Assert.Contains("            UseOwnLangFiles();", File.ReadAllText(Path.Combine(vanilla, "MainMenu", "MainMenuHost.cs")));
     }
 
+    /// <summary>The mod's sources without the showcase (its demo texts stay English).</summary>
+    private static IEnumerable<(string Name, string Text)> ModSources()
+    {
+        string mod = Path.Combine(MainMenuPlaygroundJsSyncTests.FindRepoRoot(), "BetterUIX");
+        string[] skipped = { "bin", "obj", "Showcase" };
+        foreach (string file in Directory.GetFiles(mod, "*.cs", SearchOption.AllDirectories))
+        {
+            string relative = Path.GetRelativePath(mod, file);
+            if (!skipped.Contains(relative.Split(Path.DirectorySeparatorChar)[0]))
+            {
+                yield return (relative, File.ReadAllText(file));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Every text the mod looks up with an English fallback in the source has its key in en.json with the same English text; a new label
+    /// thus needs a key, and <see cref="ShippedFiles_EveryKeyIsInEnglish_WithTheSamePlaceholders_AndFormats"/> then its 32 translations.
+    /// </summary>
+    [Fact]
+    public void ModSource_EveryKeyWithAFallback_IsInEnglish_WithTheSameText()
+    {
+        var lookup = new Regex(@"\b(?:L|T|Text|TextOrGame)\(\s*""(?:betteruix:)?(?<key>[a-z][\w-]*)"",\s*(?:""(?<game>[^""]*)"",\s*)?""(?<text>(?:[^""\\]|\\.)*)""");
+        Dictionary<string, string> english = Shipped("en");
+        var failures = new Failures();
+        int found = 0;
+        foreach ((string name, string source) in ModSources())
+        {
+            string prefix = Path.GetFileName(name) == "UixSpawnerDialog.cs" ? "spawner-" : "";
+            foreach (Match m in lookup.Matches(source))
+            {
+                string key = prefix + m.Groups["key"].Value;
+                if (key == "mainmenu-mods")
+                {
+                    continue; // its fallback is UixModManagerText.Title: MainMenuLabelTests
+                }
+                found++;
+                failures.Check($"{name} {key}", JsonConvert.DeserializeObject<string>("\"" + m.Groups["text"].Value + "\""), english.GetValueOrDefault(key));
+            }
+        }
+        failures.AssertNone();
+        Assert.True(found > 250, $"Only {found} texts found.");
+    }
+
+    /// <summary>No label, button or line of the mod's windows is a literal: it goes through a lang key.</summary>
+    [Fact]
+    public void ModSource_NoLiteralTextInLabelsAndButtons()
+    {
+        var literal = new Regex(@"\.Add(?:Uix(?:Button|TextButton|Label)|DynamicText|StaticText)\(\s*\$?""[^""]*[A-Za-z]{2}[^""]*""");
+        var failures = new Failures();
+        foreach ((string name, string source) in ModSources())
+        {
+            failures.Check(name, "", string.Join(" ", literal.Matches(source).Select(m => m.Value)));
+        }
+        failures.AssertNone();
+    }
+
+    /// <summary>The status line, badges and the library's texts: defaults in constants, so compared with en.json here.</summary>
+    [Fact]
+    public void ShippedEnglish_IsTheModManagersDefaultText()
+    {
+        Dictionary<string, string> english = Shipped("en");
+        UixModStatusTexts status = UixModStatusTexts.English;
+        Assert.Equal(status, new UixModStatusTexts(english["modsscreen-status-enabled"], english["modsscreen-status-update"],
+            english["modsscreen-status-updates"], english["modsscreen-status-applied"]));
+        Assert.Equal(UixModManagerText.CoreBadge, english["modsscreen-badge-core"]);
+        Assert.Equal(UixModManagerText.UpdateBadge, english["modsscreen-badge-update"]);
+        Assert.Equal(UixModManagerText.UpdatingBadge, english["modsscreen-badge-updating"]);
+        Assert.Equal(UixModManagerText.ViewingApplied, english["modsscreen-viewing-applied"]);
+        Assert.Equal(UixModManagerText.ViewingOther, english["modsscreen-viewing-other"]);
+        Assert.Equal(UixModManagerText.ViewingUnnamed, english["modsscreen-viewing-unnamed"]);
+        Assert.Equal(UixThemePresets.Default.Label, english["setting-theme-default"]);
+    }
+
     // ---------- The shipped files ----------
 
     private static Dictionary<string, string> Shipped(string language)
@@ -237,6 +313,21 @@ public sealed class UixLangFilesTests : IDisposable
                 }
                 failures.Check($"{language} {key} formats", null, Record.Exception(() => string.Format(text, args))?.Message);
             }
+        }
+        failures.AssertNone();
+    }
+
+    /// <summary>The order of en.json and no byte order mark, so the files stay comparable.</summary>
+    [Fact]
+    public void ShippedFiles_SameKeyOrder_NoByteOrderMark()
+    {
+        string[] english = Shipped("en").Keys.ToArray();
+        var failures = new Failures();
+        foreach (string language in UixLanguageFontsTests.Languages)
+        {
+            string[] keys = Shipped(language).Keys.ToArray();
+            failures.Check(language + " order", string.Join(" ", english.Intersect(keys)), string.Join(" ", keys));
+            failures.Check(language + " byte order mark", false, File.ReadAllBytes(Path.Combine(RepoFolder, language + ".json")).AsSpan().StartsWith(Encoding.UTF8.Preamble));
         }
         failures.AssertNone();
     }

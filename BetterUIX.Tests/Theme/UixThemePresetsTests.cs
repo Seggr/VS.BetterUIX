@@ -244,6 +244,14 @@ public class UixThemePresetsTests
             UixThemePresets.ListLines("ash-blood"));
     }
 
+    [Fact]
+    public void ListLines_GivenLabelsAndActiveText()
+    {
+        Assert.Equal(
+            new[] { "aktiv: default - DEFAULT (DARK)", "ember-ash - EMBER & ASH", "ash-blood - ASH & BLOOD" },
+            UixThemePresets.ListLines("default", p => p.Label.ToUpperInvariant(), "aktiv: {0}"));
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("neon")]

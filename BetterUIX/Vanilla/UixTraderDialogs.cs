@@ -687,7 +687,7 @@ internal static class UixTraderDialogs
         }
         if (price > 10000)
         {
-            capi.TriggerIngameError(dialog, "lessthan10000gears", Lang.Get("Cannot sell for more than 10000 gears"));
+            capi.TriggerIngameError(dialog, "lessthan10000gears", UixSettingsPages.L("auction-maxprice", "Cannot sell for more than 10000 gears"));
             return;
         }
         if (playerAssets < auctionSys.GetDepositCost(slotInventory[0]) * weeks / auctionSys.DurationWeeksMul)
