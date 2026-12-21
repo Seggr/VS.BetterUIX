@@ -241,6 +241,8 @@ internal static class MainMenuHost
 
             UixVanillaUiConfig config = VanillaUiConfig.Load(Logger);
             Config = config;
+            // Also for the vanilla menu.
+            ArabicTextPatch.Install(Logger, config);
             if (!config.ReplaceMainMenu)
             {
                 Logger.Notification("[BetterUIX] Main menu welcome screen is off ({0} is false); keeping the vanilla main menu.",
@@ -356,6 +358,7 @@ internal static class MainMenuHost
                 }
             }
             FontWeightPatch.EnsurePatched(Logger);
+            ArabicTextPatch.Sync(Logger);
             ModsScreenPatch.TryEnsureShared();
         }
         catch (Exception ex)

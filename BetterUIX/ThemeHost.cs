@@ -347,6 +347,8 @@ internal sealed class ThemeHost : IDisposable
         FontKey key = CurrentFontKey();
         effectiveFontKey = key;
         fontSettingsChecked = Environment.TickCount64;
+        // Arabic needs more than a font; the first right-to-left language brings its patches.
+        ArabicTextPatch.Sync(logger);
         FontPlan = UixLanguageFonts.Decide(new UixLanguageFontInputs
         {
             Language = key.Language,

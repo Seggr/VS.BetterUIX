@@ -164,6 +164,7 @@ public sealed class UixTextTexture : IDisposable
         var ctx = new Context(surface);
         try
         {
+            UixArabicDrawing.OrderLines(font, Text, m.Lines, align: true);
             font.SetupContext(ctx);
             var util = new TextDrawUtil();
             foreach (TextLine line in m.Lines)

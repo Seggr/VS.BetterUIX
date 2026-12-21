@@ -85,6 +85,8 @@ public sealed class BetterUixModSystem : ModSystem
         OverhaulLibUnpatchAllScope.Install(logger, vanillaConfig);
         // The language's own font (Japanese, Korean, Chinese, Thai) is registered when the theme is computed below.
         ThemeHost.RememberLanguageFonts(vanillaConfig.LanguageFonts);
+        // Before anything of this session draws or measures text. A later language change: ThemeHost.
+        ArabicTextPatch.Install(logger, vanillaConfig);
         LanguageFonts.SetModSource(Mod.SourcePath);
         // After the font registration: a weight Cairo cannot resolve falls back to Regular.
         themeHost.SetFontChoice(vanillaConfig.UiFontWeight, vanillaConfig.UiFontItalic, live: false);

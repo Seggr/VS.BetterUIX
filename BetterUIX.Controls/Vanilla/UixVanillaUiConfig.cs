@@ -731,6 +731,12 @@ public sealed record UixVanillaUiConfig
     public bool LanguageFonts { get; init; } = true;
 
     /// <summary>
+    /// Arabic text is drawn joined and from right to left, in vanilla windows, BetterUIX and other mods alike, in game and on the main menu
+    /// (<see cref="Core.UixArabicText"/>). False: vanilla's separate letters from left to right.
+    /// </summary>
+    public bool ArabicText { get; init; } = true;
+
+    /// <summary>
     /// Mod ids (lower case, trimmed, no duplicates) that disable the hotbar replacement while any of them is enabled.
     /// Compared by content in <see cref="Equals(UixVanillaUiConfig?)"/>.
     /// </summary>
@@ -938,6 +944,7 @@ public sealed record UixVanillaUiConfig
             && UiFontWeight == other.UiFontWeight
             && UiFontItalic == other.UiFontItalic
             && LanguageFonts == other.LanguageFonts
+            && ArabicText == other.ArabicText
             && SameList(HotbarIncompatibleMods, other.HotbarIncompatibleMods)
             && SameModes(CompatModes, other.CompatModes)
             && SameList(CompatIgnoreOwners, other.CompatIgnoreOwners)
@@ -1050,6 +1057,7 @@ public sealed record UixVanillaUiConfig
         hash.Add(UiFontWeight);
         hash.Add(UiFontItalic);
         hash.Add(LanguageFonts);
+        hash.Add(ArabicText);
         if (HotbarIncompatibleMods is not null)
         {
             foreach (string id in HotbarIncompatibleMods)
@@ -1363,13 +1371,16 @@ public static class UixVanillaUiConfigJson
     /// <summary>The switch of the shipped per-language fonts (<see cref="FontKeys"/>).</summary>
     public const string LanguageFontsKey = nameof(UixVanillaUiConfig.LanguageFonts);
 
+    /// <summary>The switch of joined, right-to-left Arabic text (<see cref="FontKeys"/>).</summary>
+    public const string ArabicTextKey = nameof(UixVanillaUiConfig.ArabicText);
+
     /// <summary>
     /// The UI font settings, written after <see cref="MainMenuBackgroundFileKey"/> and before <see cref="CompatKeys"/>. A missing one sets
     /// <see cref="UixVanillaUiConfigResult.MissingFontKeys"/> only.
     /// </summary>
     public static IReadOnlyList<string> FontKeys { get; } = new[]
     {
-        UiFontWeightKey, UiFontItalicKey, LanguageFontsKey,
+        UiFontWeightKey, UiFontItalicKey, LanguageFontsKey, ArabicTextKey,
     };
 
     /// <summary>The known switch keys, in file order.</summary>
@@ -2109,6 +2120,7 @@ public static class UixVanillaUiConfigJson
                 UiFontWeight = ReadFontWeight(UiFontWeightKey, defaults.UiFontWeight),
                 UiFontItalic = ReadFont(UiFontItalicKey, defaults.UiFontItalic),
                 LanguageFonts = ReadFont(LanguageFontsKey, defaults.LanguageFonts),
+                ArabicText = ReadFont(ArabicTextKey, defaults.ArabicText),
                 CompatModes = ReadModes(CompatModesKey),
                 CompatIgnoreOwners = ReadOwners(CompatIgnoreOwnersKey),
                 IncompatibleMods = ReadIncompatible(IncompatibleModsKey, defaults.IncompatibleMods),
@@ -2338,6 +2350,7 @@ public static class UixVanillaUiConfigJson
             [UiFontWeightKey] = UixUiFontWeights.Name(Enum.IsDefined(config.UiFontWeight) ? config.UiFontWeight : UixUiFontWeights.Default),
             [UiFontItalicKey] = config.UiFontItalic,
             [LanguageFontsKey] = config.LanguageFonts,
+            [ArabicTextKey] = config.ArabicText,
             [CompatModesKey] = modes,
             [CompatIgnoreOwnersKey] = owners,
             [IncompatibleModsKey] = incompatible,

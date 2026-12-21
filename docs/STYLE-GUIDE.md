@@ -355,8 +355,7 @@ floors (§4.2) hold at maximum tint. Anchor: hotbar stability gauge (`UixHotbarH
   | `th` | BetterUIX Sans Thai | Regular, Bold | Leelawadee UI Semilight |
   | `ar` | none: the system's `sans-serif`, base and decorative | - | - |
 
-  Arabic stays on the system font because text is not shaped: Cairo's toy API neither joins nor reorders Arabic letters, in any
-  font. Rules (`UixLanguageFonts.Decide`, Controls; host `ThemeHost.FontPlan`), first match wins:
+  Arabic has no family of its own: the system font has every joined letter form the next point needs. Rules (`UixLanguageFonts.Decide`, Controls; host `ThemeHost.FontPlan`), first match wins:
   1. The language is the one whose text is loaded (`Lang.CurrentLocale`), never `ClientSettings.Language`: vanilla loads the
      configured language again on each world join, but reads its font settings only once at process start.
   2. A font the player set (`ClientSettings.DefaultFontName`) wins. The names vanilla writes itself (`sans-serif` and the fonts
@@ -372,6 +371,15 @@ floors (§4.2) hold at maximum tint. Anchor: hotbar stability gauge (`UixHotbarH
   Only the active language's folder is copied to the cache and registered (`BetterUIX/Fonts/LanguageFonts.cs`, `UixFontFiles`).
   BetterUIX family names MUST NOT be written to `ClientSettings`: without the mod the game could not draw its text. Off = the
   behaviour before language fonts (start-up font in game, Alegreya Sans on the main menu).
+- Arabic text (`ArabicText` in `betteruix-vanilla.json`, default true): Cairo's toy API draws one glyph per character from left to
+  right, so every string is exchanged on its way into Cairo for its presentation forms in visual order (`ArabicTextPatch`: prefixes on
+  `Context.ShowText` / `TextPath` / `TextExtents`; rules `UixArabicText`, `UixBidi`). Vanilla, BetterUIX and other mods get it alike.
+  - Draw and measure logical text, a whole line in ONE string. Never call `UixArabicText` in a control, never store its result, never
+    draw a label letter by letter or word by word (the pieces cannot join or change places).
+  - Right to left is decided per paragraph: `Lang.CurrentLocale` is a right-to-left language and the paragraph has Arabic. Rich text
+    parts and wrapped lines follow it, and more than one line is lined up on the right of the widest one. Windows are NOT mirrored:
+    labels, icons and controls keep their places, and spaces at the ends of a string stay on their side.
+  - A text field that draws its own caret takes it from `UixArabicDrawing.CaretX`.
 - Font objects MUST come from `UixFonts.Create(theme.Typography, size, weight)`; game fonts (`CairoFont.WhiteDetailText`
   etc.) only where the element stays vanilla-drawn (tier A/B). Main-menu, loading and Mods screen text uses
   `MainMenuUi.Font(size, weight)` (`UixFonts.Create` on `MainMenuUi.Theme`, whose families fall back to the game font only
@@ -1194,7 +1202,7 @@ Hover fill), `picker.cell`, `drawer.toggle`.
 
 | File | Owner | Content |
 |---|---|---|
-| `betteruix-vanilla.json` | `UixVanillaUiConfig` + `UixVanillaUiConfigJson` (Controls), loader `BetterUIX/Vanilla/VanillaUiConfig.cs` | Keys below, default true except `MainMenuBackgroundMotion` / `MainMenuBackgroundParticles` (false), `MainMenuBackgroundFile` (string, `""`), `UiFontWeight` (weight name, `"Regular"`) and `UiFontItalic` (false); `LanguageFonts` (§6); yield-mode objects / lists `CompatModes`, `CompatIgnoreOwners`, `IncompatibleMods` |
+| `betteruix-vanilla.json` | `UixVanillaUiConfig` + `UixVanillaUiConfigJson` (Controls), loader `BetterUIX/Vanilla/VanillaUiConfig.cs` | Keys below, default true except `MainMenuBackgroundMotion` / `MainMenuBackgroundParticles` (false), `MainMenuBackgroundFile` (string, `""`), `UiFontWeight` (weight name, `"Regular"`) and `UiFontItalic` (false); `LanguageFonts` and `ArabicText` (§6); yield-mode objects / lists `CompatModes`, `CompatIgnoreOwners`, `IncompatibleMods` |
 | `betteruix-theme.json` | `BetterUIX/ThemeConfig.cs` | `preset` + token overrides |
 | `betteruix-dialogsizes.json` | `BetterUIX/Vanilla/DialogSizeStore.cs` | Remembered window sizes |
 | `betteruix-mainmenu.json` | `UixMainMenuPrefs`, `UixGreetingDismissal`; store `MainMenuPrefsStore` | `dismissedGreetingHash`: SHA-256 of the greeting text the player closed (shown again when the text changes) |
@@ -1280,7 +1288,7 @@ checks stay as guards.
   `CinematicWelcomeText`, `CinematicFadeTransitions`, `CinematicLetterbox`, `CinematicHudIdleSeconds`, `CinematicHudHealthCritical`, `CinematicHudSatietyCritical`), `VanillaFixKeys`
   (`CoalesceCraftingGridMatching`, `CapMainMenuGcCatchUp`), `ChatKeys` (`ChatCopy`, `ChatCopyHistoryMax`), `HotbarIncompatibleMods`, then `MainMenuBackgroundKeys` (`AnimatedMainMenuBackground`,
   `MainMenuBackgroundMotion`, `MainMenuBackgroundParticles`), the string `MainMenuBackgroundFile`, then `FontKeys`
-  (`UiFontWeight`: `"Thin"` / `"Light"` / `"Regular"` / `"Medium"` / `"Bold"` / `"ExtraBold"` / `"Black"`, `UiFontItalic`, `LanguageFonts`), then
+  (`UiFontWeight`: `"Thin"` / `"Light"` / `"Regular"` / `"Medium"` / `"Bold"` / `"ExtraBold"` / `"Black"`, `UiFontItalic`, `LanguageFonts`, `ArabicText`), then
   `CompatKeys` (`CompatModes`, `CompatIgnoreOwners`, `IncompatibleMods`) (`UixVanillaUiConfigJson`).
 - When keys apply: like every key, the file is read when a host starts: the in-game host at client session start (a change applies
   on the next world join) and the main-menu host when it activates (once per game run: a change applies after a game restart).
@@ -1682,6 +1690,9 @@ checks stay as guards.
 - Language fonts (§6): `UixLanguageFonts` (table and `Decide`), `UixFontFiles` (one language's files from a mod folder or zip to
   `Cache/betteruix/fonts/lang/<code>/`), `UixGlyphCheck` (Controls, pure); `BetterUIX/Fonts/LanguageFonts.cs` (process-wide
   registration), `ThemeHost.FontPlan` / `SyncLanguageFont`. Files: `BetterUIX/assets/betteruix/fonts-lang/<code>/` (OFL).
+- Arabic text (§6): `UixArabicText` (letter forms, one line in visual order, `UixVisualLine` for carets), `UixBidi` (UAX #9 for a line),
+  `UixTextLineOrder` (lines made of parts), `UixArabicDrawing` / `UixArabicRichText` (Cairo and vanilla's rich text; Controls);
+  `BetterUIX/Vanilla/ArabicTextPatch.cs` (process-lifetime patches, also re-applied by the main menu's world-exit check).
 
 ### 13.7 Design items (scribe only)
 
