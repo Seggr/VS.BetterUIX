@@ -1195,7 +1195,7 @@ public class InterfacesPlaygroundJsSyncTests
     [Fact]
     public void MainMenuScreen_MatchesUixMainMenuScreenLayout()
     {
-        AssertConstBlock("MAIN_MENU_SCREEN", typeof(UixMainMenuScreenLayout), 22);
+        AssertConstBlock("MAIN_MENU_SCREEN", typeof(UixMainMenuScreenLayout), 25);
     }
 
     /// <summary>The bar text keeps vanilla's detail size (§6 exception, PG-01): BarFontSize 14 == GuiStyle.DetailFontSize.</summary>

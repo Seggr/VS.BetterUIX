@@ -439,6 +439,13 @@ public static class UixMainMenuLayout
 public readonly record struct UixMainMenuScreen(UixRect Bar, UixRect[] Buttons, UixRect Credits, UixRect Logo, UixRect Greeting,
     UixRect GreetingClose, UixMainMenuCreditsMode CreditsMode = UixMainMenuCreditsMode.Hidden);
 
+/// <summary>What <see cref="UixMainMenuScreenLayout.FitGreeting"/> decided: the greeting's font size and its box height (unscaled).</summary>
+public readonly record struct UixGreetingFit(float FontSize, float Height)
+{
+    /// <summary>The box of a text that fits the least height at full size.</summary>
+    public static UixGreetingFit Default => new(UixMainMenuScreenLayout.GreetingFontSize, UixMainMenuScreenLayout.GreetingHeight);
+}
+
 /// <summary>
 /// The credits column a window gets (<see cref="UixMainMenuScreen.CreditsMode"/>, playground <c>creditsMode</c>; narrow fallback,
 /// user decision 2026-12-08): the wide column when it fits, else the narrow one, else none.
@@ -471,7 +478,8 @@ public enum UixMainMenuCreditsMode
 /// too when shorter than <see cref="CreditsMinHeight"/>. <see cref="UixMainMenuScreen.CreditsMode"/> says which.</item>
 /// <item>Logo (user decision 2026-12-06): the whole image scaled uniformly to fit the whole window ("contain", never cropped,
 /// no cap), centred on the window; static. Everything else draws over it.</item>
-/// <item>Greeting (user decision 2026-12-06): <see cref="GreetingWidth"/> x <see cref="GreetingHeight"/>, horizontally centred
+/// <item>Greeting (user decision 2026-12-06): <see cref="GreetingWidth"/> wide and as high as its text needs, at least
+/// <see cref="GreetingHeight"/> (<see cref="FitGreeting"/>; it grows upwards), horizontally centred
 /// between the window centre and the credits column's left edge (the window's right edge when the credits are hidden),
 /// <see cref="GreetingBarGap"/> above the bar. It is shifted left as far as needed to stay <see cref="CenterGap"/> clear of the
 /// credits, and hidden when it does not fit between the column and the credits (<see cref="CenterGap"/> each side) or below
@@ -518,7 +526,7 @@ public static class UixMainMenuScreenLayout
     /// <summary>Padding around the greeting text inside its box (vanilla's dialog padding: (490 - 450) / 2).</summary>
     public const float GreetingPadding = 20f;
 
-    /// <summary>Height of vanilla's greeting box (170 px text plus the dialog padding each side).</summary>
+    /// <summary>Least height of the greeting box (170 px text plus the dialog padding each side); a longer text makes it higher.</summary>
     public const float GreetingHeight = 210f;
 
     /// <summary>Space between the greeting box and the bar.</summary>
@@ -564,13 +572,23 @@ public static class UixMainMenuScreenLayout
     /// <summary>Line height multiplier of the greeting text (PG-01).</summary>
     public const float GreetingLineHeight = 1.1f;
 
+    /// <summary>The greeting text shrinks down to this size (the <c>xs</c> token) when its box has too little room.</summary>
+    public const float GreetingMinFontSize = 13f;
+
+    /// <summary>The quote shrinks down to this size (the <c>xs</c> token) when the bar has too little room, then it is left out.</summary>
+    public const float QuoteMinFontSize = 13f;
+
+    /// <summary>Lower edge of the title's letters in the logo image, as a part of its height (<c>title.png</c>: 381 of 1187).</summary>
+    public const float LogoTitleBottom = 0.321f;
+
     /// <summary>
     /// The screen for a window <paramref name="windowWidth"/> x <paramref name="windowHeight"/>, vanilla's sidebar
     /// <paramref name="sidebarWidth"/> wide (screen pixels), <paramref name="buttonCount"/> buttons <paramref name="buttonHeight"/>
-    /// high (unscaled) and a logo of aspect <paramref name="logoAspect"/> (width / height; 0 = no logo).
+    /// high (unscaled) and a logo of aspect <paramref name="logoAspect"/> (width / height; 0 = no logo). <paramref name="greetingHeight"/>:
+    /// the greeting box's unscaled height (<see cref="FitGreeting"/>), never less than <see cref="GreetingHeight"/>.
     /// </summary>
     public static UixMainMenuScreen Compute(float windowWidth, float windowHeight, float guiScale, float sidebarWidth, int buttonCount,
-        float buttonHeight, float logoAspect)
+        float buttonHeight, float logoAspect, float greetingHeight = GreetingHeight)
     {
         float s = UixPixel.SafeScale(guiScale);
         float w = Finite(windowWidth);
@@ -630,7 +648,7 @@ public static class UixMainMenuScreenLayout
         float cx = (w / 2f + creditsLeft) / 2f;
 
         float gw = GreetingWidth * s;
-        float gh = GreetingHeight * s;
+        float gh = Math.Max(GreetingHeight, Finite(greetingHeight)) * s;
         float greetingBottom = barTop - GreetingBarGap * s;
         UixRect greeting = gw > 0f && gw <= zoneW && greetingBottom - gh >= Top * s
             ? new UixRect(Math.Clamp(cx - gw / 2f, zoneLeft, zoneRight - gw), greetingBottom - gh, gw, gh)
@@ -640,6 +658,68 @@ public static class UixMainMenuScreenLayout
         UixRect close = greeting.Width > 0f ? new UixRect(greeting.Right - ci - cs, greeting.Y + ci, cs, cs) : default;
         return new UixMainMenuScreen(bar, buttons, credits, logo, greeting, close, mode);
     }
+
+    /// <summary>
+    /// The font size and box height (unscaled) the greeting text gets on <paramref name="screen"/> (any <see cref="Compute"/> of the same
+    /// window and scale). <paramref name="textHeight"/>: the height the text needs at a font size. The box grows upwards from its place above
+    /// the bar: full size below the logo's title if there is room, else the text shrinks down to <see cref="GreetingMinFontSize"/>, else the
+    /// box may cover the title up to <see cref="Top"/>. Text that fits nowhere gets a height <see cref="Compute"/> hides the box for: a box
+    /// never shows with text running out of it.
+    /// </summary>
+    public static UixGreetingFit FitGreeting(UixMainMenuScreen screen, float guiScale, Func<float, float> textHeight)
+    {
+        ArgumentNullException.ThrowIfNull(textHeight);
+        float s = UixPixel.SafeScale(guiScale);
+        float bottom = screen.Bar.Y / s - GreetingBarGap;
+        float room = bottom - Top;
+        float roomBelowTitle = Math.Min(room, bottom - (screen.Logo.Y + screen.Logo.Height * LogoTitleBottom) / s);
+        float needed = GreetingHeight;
+        foreach (float limit in new[] { Math.Max(GreetingHeight, roomBelowTitle), room })
+        {
+            for (float size = GreetingFontSize; size >= GreetingMinFontSize; size -= 0.5f)
+            {
+                needed = Math.Max(GreetingHeight, MathF.Ceiling(Finite(textHeight(size)) + 2f * GreetingPadding));
+                if (needed <= limit)
+                {
+                    return new UixGreetingFit(size, needed);
+                }
+            }
+        }
+        return new UixGreetingFit(GreetingMinFontSize, needed);
+    }
+
+    /// <summary>
+    /// The font size for one line of bar text that is <paramref name="width"/> wide at <paramref name="size"/> and has
+    /// <paramref name="room"/> (same unit): unchanged when it fits, smaller down to <paramref name="minSize"/>, 0 when that is not enough.
+    /// </summary>
+    public static float FitBarText(float width, float room, float size, float minSize)
+    {
+        if (width <= room)
+        {
+            return size;
+        }
+        // Rounded down to a quarter: hinted widths do not shrink exactly with the size.
+        float fitting = MathF.Floor(size * Finite(room) / width * 4f) / 4f;
+        return fitting >= minSize ? fitting : 0f;
+    }
+
+    /// <summary>
+    /// Vanilla's account VTML (<c>mainmenu-loggedin</c>: name, line break, two links) as one line of the bar: <see cref="BarSeparator"/>
+    /// instead of the line break, between the links (vanilla leaves them one thin space, which reads as one link) and before
+    /// <paramref name="offline"/> (null: online).
+    /// </summary>
+    public static string AccountText(string vtml, string? offline)
+    {
+        ArgumentNullException.ThrowIfNull(vtml);
+        string line = LinkGap.Replace(LineBreaks.Replace(vtml, BarSeparator), "$1" + BarSeparator + "$2");
+        return offline is null ? line : line + BarSeparator + offline;
+    }
+
+    /// <summary>Between the parts of the bar's account text (VTML).</summary>
+    public const string BarSeparator = "&nbsp;&nbsp;\u00B7&nbsp;&nbsp;";
+
+    private static readonly Regex LineBreaks = new(@"<br\s*/?>|\n", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex LinkGap = new(@"(</a>)(?:\s|&nbsp;)*(<a\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>
     /// The logo rect of <see cref="Compute"/> (<see cref="UixMainMenuScreen.Logo"/>): an image of aspect <paramref name="logoAspect"/>

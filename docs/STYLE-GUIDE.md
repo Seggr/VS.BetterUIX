@@ -383,6 +383,11 @@ floors (§4.2) hold at maximum tint. Anchor: hotbar stability gauge (`UixHotbarH
     parts and wrapped lines follow it, and more than one line is lined up on the right of the widest one. Windows are NOT mirrored:
     labels, icons and controls keep their places, and spaces at the ends of a string stay on their side.
   - A text field that draws its own caret takes it from `UixArabicDrawing.CaretX`.
+- Italic MAY be used in every language: Cairo borrows no characters from another font, and a font's italic cut can lack a script its
+  upright cut has (Arial, Segoe UI and Times New Roman: Arabic, drawn as boxes). Such a string is drawn and measured upright, whole;
+  strings the italic cut can draw keep their italics (Latin, Cyrillic, and CJK / Thai, which Windows slants). Decided from pixels per
+  face and character (`UixUprightText`, `UixGlyphCheck.NeedsUpright`), by the patches of `ArabicText` (same switch), for vanilla,
+  BetterUIX and other mods. Never test for a language or font name.
 - Text in a language that is not the loaded one (a language's own name, `Lang.GetL`) MUST get its font from `ThemeHost.FontForText`,
   a paragraph from `ThemeHost.TextIn` (font and line-break rule), measured and drawn in that font; ask only for text about to show,
   because it can load a font. Rule: `UixLanguageFonts.ForText` (keep the UI font when it has every character).
@@ -792,6 +797,15 @@ the bundled default; the first that exists and decodes plays. A missing, unreada
 background stays. Disposed with the menu (`GuiCompositeMainMenuLeft.Dispose`); a world
 start freezes it (decoder freed, last frame kept for the loading screens). Frame delays of 10 ms or less play as 100 ms (browser
 rule) and the file's loop count is honoured (`UixFrameTimeline`).
+
+**Greeting box and bar text.** Text boxes on the menu are made from the measured text, never from the English one:
+- The greeting box is 490 wide and as high as its text plus 20 padding on each side, at least 210 (`UixGreetingText`,
+  `UixMainMenuScreenLayout.FitGreeting`). Its bottom edge stays 24 above the bar, it grows upwards, the close button moves with the
+  top-right corner. Too little room: it stays below the logo's title (`LogoTitleBottom`) as long as the text can shrink (15 down to 13),
+  then it may cover the title up to `Top`, then it is hidden. A box never shows with text running out of it. Text without spaces
+  (Chinese) wraps after any character when it would leave the box.
+- The account line is one line in the space up to the version, every part separated by ` · ` (`AccountText`), the two links included.
+- The quote takes the space between the two, shrinks from 14 to 13 if that makes it fit and is left out otherwise.
 
 **Menu continuity (user decision 2026-12-08).** A menu screen opens over the home screen instead of replacing it:
 - **Home layer behind screens** (`ShowHomeLayerBehindScreens`, `MainMenuHomeLayerFeature`, pure rules `UixMainMenuHome`): the
@@ -1704,6 +1718,7 @@ checks stay as guards.
   `th`), built by `tools/fonts-lang`. Adding the Chinese ones: [ADDING-CHINESE-FONTS.md](ADDING-CHINESE-FONTS.md).
 - Arabic text (§6): `UixArabicText` (letter forms, one line in visual order, `UixVisualLine` for carets), `UixBidi` (UAX #9 for a line),
   `UixTextLineOrder` (lines made of parts), `UixArabicDrawing` / `UixArabicRichText` (Cairo and vanilla's rich text; Controls);
+  `UixUprightText` (italic text whose italic cut lacks the script; `UixFaceGlyphs`: what a face can draw);
   `BetterUIX/Vanilla/ArabicTextPatch.cs` (process-lifetime patches, also re-applied by the main menu's world-exit check).
 
 ### 13.7 Design items (scribe only)

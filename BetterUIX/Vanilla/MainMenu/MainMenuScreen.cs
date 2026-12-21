@@ -54,10 +54,12 @@ internal static class MainMenuHomePatch
     private static MainMenuCreditsRenderer? credits;
     private static MainMenuMovieCreditsRenderer? movieCredits;
     private static LoadedTexture? quoteTexture;
-    private static (string Text, float Scale, UixTheme? Theme) quoteKey;
+    private static (string Text, float Scale, UixTheme? Theme, float Room) quoteKey;
     private static WeakReference<GuiScreenMainRight>? greetingScreen;
     private static GuiComposer? greetingComposer;
-    private static (UixRect Rect, UixRect Close, float Scale, UixTheme? Theme, string? Text, bool Dismissed) greetingKey;
+    private static (UixRect Rect, UixRect Close, float Scale, UixTheme? Theme, string? Text, bool Dismissed, float FontSize) greetingKey;
+    private static (UixRect Bar, UixRect Logo, float Scale, UixTheme? Theme, string? Text) greetingFitKey;
+    private static UixGreetingFit greetingFit;
     private static string? greetingHash;
     private static bool failed;
 
@@ -135,9 +137,10 @@ internal static class MainMenuHomePatch
     private static bool Live => !failed && MainMenuLeftPatch.IsLive;
 
     /// <summary>The layout for the live window (the sidebar values are the last composed ones).</summary>
-    private static UixMainMenuScreen Layout(ScreenManager manager, float scale)
+    private static UixMainMenuScreen Layout(ScreenManager manager, float scale, float greetingHeight = UixMainMenuScreenLayout.GreetingHeight)
         => UixMainMenuScreenLayout.Compute(manager.GamePlatform.WindowSize.Width, manager.GamePlatform.WindowSize.Height, scale,
-            MainMenuLeftPatch.SidebarWidth, MainMenuLeftPatch.ButtonCount, MainMenuLeftPatch.ButtonHeight, MainMenuLogo.Aspect(MainMenuHost.Logger));
+            MainMenuLeftPatch.SidebarWidth, MainMenuLeftPatch.ButtonCount, MainMenuLeftPatch.ButtonHeight, MainMenuLogo.Aspect(MainMenuHost.Logger),
+            greetingHeight);
 
     private static void HomePrefix(GuiScreenMainRight __instance, bool __2, out (LoadedTexture? Gray, LoadedTexture? Quote) __state)
     {
@@ -164,7 +167,13 @@ internal static class MainMenuHomePatch
             }
             float scale = MainMenuUi.GuiScale;
             UixMainMenuScreen layout = Layout(__instance.ScreenManager, scale);
-            EnsureGreeting(__instance, api, layout.Greeting, layout.GreetingClose, scale);
+            string text = Lang.Get("mainmenu-greeting");
+            UixGreetingFit fit = FitGreeting(api, layout, text, scale);
+            if (fit.Height > UixMainMenuScreenLayout.GreetingHeight)
+            {
+                layout = Layout(__instance.ScreenManager, scale, fit.Height);
+            }
+            EnsureGreeting(__instance, api, layout.Greeting, layout.GreetingClose, text, fit.FontSize, scale);
             DrawLayer(api, layout);
         }
         catch (Exception ex)
@@ -283,15 +292,47 @@ internal static class MainMenuHomePatch
     }
 
     /// <summary>
+    /// The font size and height the greeting <paramref name="text"/> needs in the menu's font (<see cref="UixMainMenuScreenLayout.FitGreeting"/>).
+    /// The text is only measured when something it depends on changed.
+    /// </summary>
+    private static UixGreetingFit FitGreeting(ICoreClientAPI api, UixMainMenuScreen layout, string text, float scale)
+    {
+        if (layout.Greeting.Width <= 0f)
+        {
+            return UixGreetingFit.Default;
+        }
+        (UixRect, UixRect, float, UixTheme?, string?) key = (layout.Bar, layout.Logo, scale, MainMenuUi.Theme, text);
+        if (greetingFitKey != key)
+        {
+            greetingFit = UixMainMenuScreenLayout.FitGreeting(layout, scale, size =>
+            {
+                (RichTextComponentBase[] components, float height) = UixGreetingText.Create(api, text, GreetingFont(size), GreetingTextWidth);
+                foreach (RichTextComponentBase component in components)
+                {
+                    component.Dispose();
+                }
+                return height;
+            });
+            greetingFitKey = key;
+        }
+        return greetingFit;
+    }
+
+    private const double GreetingTextWidth = UixMainMenuScreenLayout.GreetingWidth - 2 * UixMainMenuScreenLayout.GreetingPadding;
+
+    private static CairoFont GreetingFont(float size)
+        => MainMenuUi.Font(size, MainMenuUi.Theme.Typography.BodyWeight)
+            .WithLineHeightMultiplier(UixMainMenuScreenLayout.GreetingLineHeight); // theme face (TY-04); playground MAIN_MENU_SCREEN (PG-01)
+
+    /// <summary>
     /// Vanilla's greeting box rebuilt at <paramref name="rect"/> (screen pixels) in the <c>mainmenu.greeting</c> look with its close
     /// button at <paramref name="close"/>, unless the screen already shows our box for the same rects, scale, theme, text and
     /// dismissal. An empty rect or a dismissed text (<see cref="UixGreetingDismissal"/>, <see cref="MainMenuPrefsStore"/>): the
-    /// composer is disabled (no draw, no input). The text is vanilla's game lang entry <c>mainmenu-greeting</c>.
+    /// composer is disabled (no draw, no input). <paramref name="text"/> is vanilla's game lang entry <c>mainmenu-greeting</c>.
     /// </summary>
-    private static void EnsureGreeting(GuiScreenMainRight screen, ICoreClientAPI api, UixRect rect, UixRect close, float scale)
+    private static void EnsureGreeting(GuiScreenMainRight screen, ICoreClientAPI api, UixRect rect, UixRect close, string text, float fontSize, float scale)
     {
         UixTheme theme = MainMenuHost.Theme;
-        string text = Lang.Get("mainmenu-greeting");
         bool sameText = greetingKey.Text == text;
         if (!sameText || greetingHash is null)
         {
@@ -300,13 +341,12 @@ internal static class MainMenuHomePatch
         bool dismissed = string.Equals(MainMenuPrefsStore.Current.DismissedGreetingHash, greetingHash, StringComparison.OrdinalIgnoreCase);
         if (greetingComposer is not null && ReferenceEquals(screen.ElementComposer, greetingComposer) && sameText
             && greetingKey.Rect == rect && greetingKey.Close == close && greetingKey.Scale == scale
-            && ReferenceEquals(greetingKey.Theme, theme) && greetingKey.Dismissed == dismissed)
+            && ReferenceEquals(greetingKey.Theme, theme) && greetingKey.Dismissed == dismissed && greetingKey.FontSize == fontSize)
         {
             return;
         }
         UixVisual visual = UixStyleRegistry.Resolve(UixMainMenuStyles.GreetingClass, theme).Normal;
-        CairoFont font = MainMenuUi.Font(UixMainMenuScreenLayout.GreetingFontSize, MainMenuUi.Theme.Typography.BodyWeight)
-            .WithLineHeightMultiplier(UixMainMenuScreenLayout.GreetingLineHeight); // theme face (TY-04); playground MAIN_MENU_SCREEN (PG-01)
+        CairoFont font = GreetingFont(fontSize);
         font.Color = visual.TextColor.ToDoubles();
         double pad = UixMainMenuScreenLayout.GreetingPadding;
         bool shown = rect.Width > 0f && !dismissed;
@@ -315,8 +355,8 @@ internal static class MainMenuHomePatch
             : ElementBounds.Fixed(0.0, 0.0, UixMainMenuScreenLayout.GreetingWidth, UixMainMenuScreenLayout.GreetingHeight);
         GuiComposer composer = ScreenManager.GuiComposers.Create("welcomedialog", bounds)
             .AddStaticElement(new MainMenuGreetingBackground(api, ElementBounds.Fill, visual))
-            .AddRichtext(text, font,
-                ElementBounds.Fixed(pad, pad, UixMainMenuScreenLayout.GreetingWidth - 2 * pad, UixMainMenuScreenLayout.GreetingHeight - 2 * pad));
+            .AddRichtext(UixGreetingText.Create(api, text, font, GreetingTextWidth).Components,
+                ElementBounds.Fixed(pad, pad, GreetingTextWidth, UixMainMenuScreenLayout.GreetingHeight - 2 * pad));
         if (shown && close.Width > 0f)
         {
             // Only while the box shows: the close is a Tab stop, and vanilla's Tab fallback (ElementComposer.FocusElement) ignores
@@ -331,7 +371,7 @@ internal static class MainMenuHomePatch
         composer.Enabled = shown;
         screen.ElementComposer = composer;
         greetingComposer = composer;
-        greetingKey = (rect, close, scale, theme, text, dismissed);
+        greetingKey = (rect, close, scale, theme, text, dismissed, fontSize);
         greetingScreen = new WeakReference<GuiScreenMainRight>(screen);
     }
 
@@ -368,6 +408,7 @@ internal static class MainMenuHomePatch
         greetingScreen = null;
         greetingComposer = null;
         greetingKey = default;
+        greetingFitKey = default;
         if (!ours || screen is null)
         {
             return;
@@ -380,7 +421,7 @@ internal static class MainMenuHomePatch
         screen.Compose();
     }
 
-    /// <summary>The quote centred in the bar's free middle (between the account text and the version); skipped when it does not fit.</summary>
+    /// <summary>The quote centred in the bar's free middle (between the account text and the version), a little smaller when it needs that to fit; skipped when it still does not.</summary>
     private static void DrawQuote(GuiScreenMainRight screen, string? quote)
     {
         if (string.IsNullOrEmpty(quote))
@@ -390,18 +431,23 @@ internal static class MainMenuHomePatch
         ICoreClientAPI api = screen.ScreenManager.api;
         float scale = MainMenuUi.GuiScale;
         UixTheme theme = MainMenuHost.Theme;
-        if (quoteTexture is null || quoteKey.Text != quote || quoteKey.Scale != scale || !ReferenceEquals(quoteKey.Theme, theme))
-        {
-            quoteTexture?.Dispose();
-            CairoFont font = MainMenuUi.Font(UixMainMenuScreenLayout.BarFontSize, MainMenuUi.Theme.Typography.BodyWeight).WithSlant(FontSlant.Italic); // theme face, bar size 14 (TY-04, PG-01)
-            font.Color = UixStyleRegistry.Resolve(UixMainMenuStyles.BarClass, theme).Normal.TextColor.ToDoubles();
-            quoteTexture = api.Gui.TextTexture.GenTextTexture("“" + quote + "”", font);
-            quoteKey = (quote, scale, theme);
-        }
         UixRect bar = Layout(screen.ScreenManager, scale).Bar;
         float gap = UixMainMenuScreenLayout.BarPadding * scale;
         float left = Math.Max(bar.X + gap, MainMenuLeftPatch.AccountRight + gap);
         float right = Math.Min(bar.Right - gap, MainMenuBarElement.VersionLeft - gap);
+        if (quoteTexture is null || quoteKey != (quote, scale, theme, right - left))
+        {
+            quoteTexture?.Dispose();
+            quoteTexture = QuoteTexture(api, quote, theme, UixMainMenuScreenLayout.BarFontSize); // bar size 14 (TY-04, PG-01)
+            float size = UixMainMenuScreenLayout.FitBarText(quoteTexture.Width, right - left, UixMainMenuScreenLayout.BarFontSize,
+                UixMainMenuScreenLayout.QuoteMinFontSize);
+            if (size > 0f && size < UixMainMenuScreenLayout.BarFontSize)
+            {
+                quoteTexture.Dispose();
+                quoteTexture = QuoteTexture(api, quote, theme, size);
+            }
+            quoteKey = (quote, scale, theme, right - left);
+        }
         if (quoteTexture.Width > right - left || bar.Height <= 0f)
         {
             return;
@@ -409,6 +455,21 @@ internal static class MainMenuHomePatch
         float x = UixPixel.RoundHalfUp(left + (right - left - quoteTexture.Width) / 2f);
         float y = UixPixel.RoundHalfUp(bar.Y + (bar.Height - quoteTexture.Height) / 2f);
         api.Render.Render2DTexturePremultipliedAlpha(quoteTexture.TextureId, x, y, quoteTexture.Width, quoteTexture.Height);
+    }
+
+    private static LoadedTexture QuoteTexture(ICoreClientAPI api, string quote, UixTheme theme, float size)
+    {
+        CairoFont font = MainMenuUi.Font(size, MainMenuUi.Theme.Typography.BodyWeight).WithSlant(FontSlant.Italic); // theme face
+        font.Color = UixStyleRegistry.Resolve(UixMainMenuStyles.BarClass, theme).Normal.TextColor.ToDoubles();
+        string text = "“" + quote + "”";
+        // The size GenTextTexture(text, font) takes, plus the pixels the ink starts right of the pen beyond its slack: with the wide
+        // opening quote of the Chinese fonts the closing one was cut off.
+        var bounds = new ElementBounds();
+        font.AutoBoxSize(text, bounds);
+        double beyond = Math.Max(0.0, font.GetTextExtents(text).XBearing - GuiElement.scaled(2.0));
+        int width = (int)Math.Ceiling(GuiElement.scaled(bounds.fixedWidth + 1.0)) + (int)Math.Ceiling(beyond);
+        int height = (int)Math.Ceiling(GuiElement.scaled(bounds.fixedHeight + 1.0));
+        return api.Gui.TextTexture.GenTextTexture(text, font, width, height, background: null, orientation: EnumTextOrientation.Left);
     }
 
     /// <summary>A fully transparent 2 x 2 texture (made once per activation).</summary>

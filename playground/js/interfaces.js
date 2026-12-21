@@ -267,6 +267,9 @@ export const MAIN_MENU_SCREEN = {
   barAccountLineHeight: 1.15,
   greetingFontSize: 15,
   greetingLineHeight: 1.1,
+  greetingMinFontSize: 13,
+  quoteMinFontSize: 13,
+  logoTitleBottom: 0.321,
 };
 
 export const CREDITS_ROLL = {
@@ -4148,12 +4151,13 @@ export function mainMenuWorldTabStrip(tabs, scale = 1) {
  *   hidden too when shorter than creditsMinHeight.
  * - Logo (user decision 2026-12-06): the whole image scaled uniformly to fit the whole window (contain, never cropped), centred
  *   on the window; static, behind everything else (buttons, credits, greeting box and bar draw over it).
- * - Greeting (vanilla's box): horizontally centred between the window centre and the credits' left edge (the window's right edge
+ * - Greeting (vanilla's box): greetingHeight high (unscaled; the mod measures the text and gives at least M.greetingHeight, the box grows
+ *   upwards, UixMainMenuScreenLayout.FitGreeting), horizontally centred between the window centre and the credits' left edge (the window's right edge
  *   without credits), greetingBarGap above the bar; shifted left to stay centerGap clear of the credits; hidden when it does not
  *   fit between the column and the credits (centerGap each side) or would reach above top.
  * - Greeting close button: greetingCloseSize square, greetingCloseInset in from the box's top-right corner.
  */
-export function mainMenuScreen(windowWidth, windowHeight, scale, sidebarWidth, count, buttonHeight, logoAspect) {
+export function mainMenuScreen(windowWidth, windowHeight, scale, sidebarWidth, count, buttonHeight, logoAspect, greetingHeight = MAIN_MENU_SCREEN.greetingHeight) {
   const M = MAIN_MENU_SCREEN;
   const s = safeScale(scale);
   const fin = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
@@ -4206,7 +4210,7 @@ export function mainMenuScreen(windowWidth, windowHeight, scale, sidebarWidth, c
   const cx = (W / 2 + creditsLeft) / 2;
 
   const gw = M.greetingWidth * s;
-  const gh = M.greetingHeight * s;
+  const gh = Math.max(M.greetingHeight, fin(greetingHeight)) * s;
   const greetingBottom = barTop - M.greetingBarGap * s;
   const greeting = gw > 0 && gw <= zoneW && greetingBottom - gh >= M.top * s
     ? rect(clamp(cx - gw / 2, zoneLeft, zoneRight - gw), greetingBottom - gh, gw, gh)

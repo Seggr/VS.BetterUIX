@@ -374,12 +374,9 @@ internal static class MainMenuLeftPatch
         // GuiElementNewVersionText.
         ElementBounds newVersionBounds = ElementBounds.Fixed(0.0, 0.0,
             ElementStdBounds.mainMenuUnscaledLogoSize + 2 * ElementStdBounds.mainMenuUnscaledLogoHorPadding - 11, 60.0).WithFixedPadding(5.0);
-        // One line in the bar: vanilla's line break between "Logged in as" and the links becomes a separator.
-        string loginText = InlineBreaks.Replace(Lang.Get("mainmenu-loggedin", ClientSettings.PlayerName), Separator);
-        if (manager.ClientIsOffline)
-        {
-            loginText = loginText + Separator + Lang.Get("mainmenu-offline");
-        }
+        // One line in the bar, its parts separated.
+        string loginText = UixMainMenuScreenLayout.AccountText(Lang.Get("mainmenu-loggedin", ClientSettings.PlayerName),
+            manager.ClientIsOffline ? Lang.Get("mainmenu-offline") : null);
 
         var buttons = new List<(string Key, string Text, ActionConsumable OnClick)>();
         if (UseWorldsButton)
@@ -435,7 +432,7 @@ internal static class MainMenuLeftPatch
         var newVersionText = (GuiElement)newVersionCtor!.Invoke(new object[] { api, NewVersionFont(), newVersionBounds });
         newVersionOnClicked!.SetValue(newVersionText, (Action<string>)Delegate.CreateDelegate(typeof(Action<string>), left, updateGame!));
         composer
-            .AddRichtext(loginText, loginFont, Fixed(AccountRect(layout.Bar, scale), scale),
+            .AddRichtext(loginText, loginFont, Fixed(AccountRect(layout.Bar, (float)loginFont.GetTextExtents(GameVersion.LongGameVersion).XAdvance, scale), scale),
                 (Action<LinkTextComponent>)Delegate.CreateDelegate(typeof(Action<LinkTextComponent>), left, clickLink!), "logintext")
             .AddInteractiveElement(newVersionText, "newversion")
             .EndChildElements()
@@ -455,18 +452,16 @@ internal static class MainMenuLeftPatch
     /// <summary>Line height multiplier of vanilla's login VTML (<c>lineHeight="1.15"</c>; <c>MAIN_MENU_SCREEN.barAccountLineHeight</c>).</summary>
     private const float LoginLineHeight = UixMainMenuScreenLayout.BarAccountLineHeight;
 
-    private const string Separator = "&nbsp;&nbsp;\u00B7&nbsp;&nbsp;";
-
-    private static readonly System.Text.RegularExpressions.Regex InlineBreaks =
-        new(@"<br\s*/?>|\n", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
-
-    /// <summary>The account text's box: the bar's left half, inset by the bar padding, the line centred vertically.</summary>
-    private static UixRect AccountRect(UixRect bar, float scale)
+    /// <summary>
+    /// The account text's box: the bar up to the version text (<paramref name="versionWidth"/>), inset by the bar padding, the line centred
+    /// vertically. A second line would lie below the window.
+    /// </summary>
+    private static UixRect AccountRect(UixRect bar, float versionWidth, float scale)
     {
         float pad = UixMainMenuScreenLayout.BarPadding * scale;
         float line = LoginFontSize * LoginLineHeight * scale;
         float top = bar.Y + Math.Max(0f, (bar.Height - line) / 2f);
-        return new UixRect(bar.X + pad, top, Math.Max(0f, bar.Width / 2f - pad), Math.Max(0f, bar.Bottom - top));
+        return new UixRect(bar.X + pad, top, Math.Max(0f, bar.Width - versionWidth - 3f * pad), Math.Max(0f, bar.Bottom - top));
     }
 
     /// <summary>
