@@ -714,14 +714,21 @@ public sealed record UixVanillaUiConfig
     /// menu): body text draws in this cut, the medium role (buttons, labels) one step heavier (<see cref="UixUiFontWeights.MediumWeightOf"/>)
     /// and text drawn bold in a heavier real cut (<see cref="UixUiFontWeights.BoldWeightOf"/>); picked when Cairo selects the face
     /// (<see cref="UixUiFontWeights.Remap"/>), the theme and GuiStyle keep the family names. Default
-    /// <see cref="UixUiFontWeight.Regular"/> (the look before the picker existed). Ignored while vanilla's font is kept (a CJK / Thai /
-    /// Arabic language, <see cref="UixUiFontWeights.KeepsVanillaFont"/>). Stored as its name (<c>"Light"</c>); an unknown name reads as
+    /// <see cref="UixUiFontWeight.Regular"/> (the look before the picker existed). Ignored while another font replaces it (a CJK / Thai /
+    /// Arabic language or a font the player set, <see cref="UixLanguageFonts.Decide"/>). Stored as its name (<c>"Light"</c>); an unknown name reads as
     /// Regular, with a warning.
     /// </summary>
     public UixUiFontWeight UiFontWeight { get; init; } = UixUiFontWeights.Default;
 
     /// <summary>With <see cref="UiFontWeight"/>: the UI font's italic cut (text already italic stays italic). Default false.</summary>
     public bool UiFontItalic { get; init; }
+
+    /// <summary>
+    /// Japanese, Korean, Chinese and Thai use a font BetterUIX ships for that language, in game and on the main menu
+    /// (<see cref="UixLanguageFonts"/>: it follows the loaded language, a font the player set wins, and vanilla's font for the language is
+    /// the fallback). False: the behaviour before (the font the game started with; the main menu keeps Alegreya Sans).
+    /// </summary>
+    public bool LanguageFonts { get; init; } = true;
 
     /// <summary>
     /// Mod ids (lower case, trimmed, no duplicates) that disable the hotbar replacement while any of them is enabled.
@@ -930,6 +937,7 @@ public sealed record UixVanillaUiConfig
             && string.Equals(MainMenuBackgroundFile, other.MainMenuBackgroundFile, StringComparison.Ordinal)
             && UiFontWeight == other.UiFontWeight
             && UiFontItalic == other.UiFontItalic
+            && LanguageFonts == other.LanguageFonts
             && SameList(HotbarIncompatibleMods, other.HotbarIncompatibleMods)
             && SameModes(CompatModes, other.CompatModes)
             && SameList(CompatIgnoreOwners, other.CompatIgnoreOwners)
@@ -1041,6 +1049,7 @@ public sealed record UixVanillaUiConfig
         hash.Add(MainMenuBackgroundFile, StringComparer.Ordinal);
         hash.Add(UiFontWeight);
         hash.Add(UiFontItalic);
+        hash.Add(LanguageFonts);
         if (HotbarIncompatibleMods is not null)
         {
             foreach (string id in HotbarIncompatibleMods)
@@ -1184,7 +1193,7 @@ public sealed record UixVanillaUiConfigResult(UixVanillaUiConfig Config, bool Ne
 
     /// <summary>
     /// True when the file parsed but lacks some <see cref="UixVanillaUiConfigJson.FontKeys"/> (written before the UI font weight picker
-    /// existed). Independent of the other flags; the host rewrites the file when any flag is set.
+    /// or the language fonts existed). Independent of the other flags; the host rewrites the file when any flag is set.
     /// </summary>
     public bool MissingFontKeys { get; init; }
 
@@ -1351,13 +1360,16 @@ public static class UixVanillaUiConfigJson
     /// <summary>The UI font's italic switch (<see cref="FontKeys"/>).</summary>
     public const string UiFontItalicKey = nameof(UixVanillaUiConfig.UiFontItalic);
 
+    /// <summary>The switch of the shipped per-language fonts (<see cref="FontKeys"/>).</summary>
+    public const string LanguageFontsKey = nameof(UixVanillaUiConfig.LanguageFonts);
+
     /// <summary>
     /// The UI font settings, written after <see cref="MainMenuBackgroundFileKey"/> and before <see cref="CompatKeys"/>. A missing one sets
     /// <see cref="UixVanillaUiConfigResult.MissingFontKeys"/> only.
     /// </summary>
     public static IReadOnlyList<string> FontKeys { get; } = new[]
     {
-        UiFontWeightKey, UiFontItalicKey,
+        UiFontWeightKey, UiFontItalicKey, LanguageFontsKey,
     };
 
     /// <summary>The known switch keys, in file order.</summary>
@@ -2096,6 +2108,7 @@ public static class UixVanillaUiConfigJson
                 MainMenuBackgroundFile = ReadBackgroundFile(MainMenuBackgroundFileKey, defaults.MainMenuBackgroundFile),
                 UiFontWeight = ReadFontWeight(UiFontWeightKey, defaults.UiFontWeight),
                 UiFontItalic = ReadFont(UiFontItalicKey, defaults.UiFontItalic),
+                LanguageFonts = ReadFont(LanguageFontsKey, defaults.LanguageFonts),
                 CompatModes = ReadModes(CompatModesKey),
                 CompatIgnoreOwners = ReadOwners(CompatIgnoreOwnersKey),
                 IncompatibleMods = ReadIncompatible(IncompatibleModsKey, defaults.IncompatibleMods),
@@ -2324,6 +2337,7 @@ public static class UixVanillaUiConfigJson
             [MainMenuBackgroundFileKey] = UixMainMenuBackground.SanitizeFileName(config.MainMenuBackgroundFile) ?? "",
             [UiFontWeightKey] = UixUiFontWeights.Name(Enum.IsDefined(config.UiFontWeight) ? config.UiFontWeight : UixUiFontWeights.Default),
             [UiFontItalicKey] = config.UiFontItalic,
+            [LanguageFontsKey] = config.LanguageFonts,
             [CompatModesKey] = modes,
             [CompatIgnoreOwnersKey] = owners,
             [IncompatibleModsKey] = incompatible,

@@ -340,10 +340,38 @@ floors (§4.2) hold at maximum tint. Anchor: hotbar stability gauge (`UixHotbarH
   Light -> Regular, Regular -> Medium, Medium -> Bold, Bold -> ExtraBold, ExtraBold / Black -> Black); body bold -> Thin ->
   Regular, Light -> Medium, Regular -> Bold, Medium -> ExtraBold, Bold / ExtraBold / Black -> Black; medium bold -> the bold
   rule applied to the medium weight. Italic applies to both roles. Other families are never touched. Default Regular upright =
-  the look before the picker (no patch installed). A CJK / Thai / Arabic language (or a non-default
-  `ClientSettings.DefaultFontName`) keeps vanilla's base and decorative font: no Alegreya Sans override, picker disabled. A
-  change redraws at once (`UiFontLive`): a new theme instance (BetterUIX views re-bake), `MarkAllDialogsForRecompose` on the
-  vanilla composers, vanilla's stack-size number cache, and on the menu the sidebar.
+  the look before the picker (no patch installed). The picker is disabled while another font replaces Alegreya Sans (language
+  fonts below, or a font the player set). A change redraws at once (`UiFontLive`): a new theme instance (BetterUIX views
+  re-bake), `MarkAllDialogsForRecompose` on the vanilla composers, vanilla's stack-size number cache, and on the menu the sidebar.
+- Language fonts (`LanguageFonts` in `betteruix-vanilla.json`, default true): Alegreya Sans covers Latin and Cyrillic only, so
+  these languages use their own family for body, medium role (no Medium cut) and decorative text, in game and on the main menu:
+
+  | Language | Family (`assets/betteruix/fonts-lang/<code>/`) | Cuts | Vanilla's font (fallback) |
+  |---|---|---|---|
+  | `ja` | BetterUIX Sans JP | Regular, Bold | meiryo |
+  | `ko` | BetterUIX Sans KR | Regular (Cairo synthesises bold) | Malgun Gothic |
+  | `zh-cn` | BetterUIX Sans SC | Regular, Bold | Microsoft YaHei Light |
+  | `zh-tw` | BetterUIX Sans TC | Regular, Bold | Microsoft JhengHei UI Light |
+  | `th` | BetterUIX Sans Thai | Regular, Bold | Leelawadee UI Semilight |
+  | `ar` | none: the system's `sans-serif`, base and decorative | - | - |
+
+  Arabic stays on the system font because text is not shaped: Cairo's toy API neither joins nor reorders Arabic letters, in any
+  font. Rules (`UixLanguageFonts.Decide`, Controls; host `ThemeHost.FontPlan`), first match wins:
+  1. The language is the one whose text is loaded (`Lang.CurrentLocale`), never `ClientSettings.Language`: vanilla loads the
+     configured language again on each world join, but reads its font settings only once at process start.
+  2. A font the player set (`ClientSettings.DefaultFontName`) wins. The names vanilla writes itself (`sans-serif` and the fonts
+     in the table) are not a player's choice, so English after Japanese is Alegreya Sans again without a restart. A start-up
+     `GuiStyle` font of another origin wins too, for a table language or Arabic only if it has the script.
+  3. Arabic: `sans-serif` for base and decorative text, not an automatic start-up font: vanilla's switch to Arabic changes only
+     the decorative setting, so the base font can still be the previous language's (meiryo), and the start-up decorative one Lora.
+  4. The table's family, if its files register, Cairo finds it and it draws the script's characters (`UixGlyphCheck`; measuring
+     Latin text proves nothing).
+  5. Vanilla's font for that language if installed, else `sans-serif` for base and decorative text (never the start-up font: it
+     can be another language's, or the player's without the script). The reason is logged once.
+
+  Only the active language's folder is copied to the cache and registered (`BetterUIX/Fonts/LanguageFonts.cs`, `UixFontFiles`).
+  BetterUIX family names MUST NOT be written to `ClientSettings`: without the mod the game could not draw its text. Off = the
+  behaviour before language fonts (start-up font in game, Alegreya Sans on the main menu).
 - Font objects MUST come from `UixFonts.Create(theme.Typography, size, weight)`; game fonts (`CairoFont.WhiteDetailText`
   etc.) only where the element stays vanilla-drawn (tier A/B). Main-menu, loading and Mods screen text uses
   `MainMenuUi.Font(size, weight)` (`UixFonts.Create` on `MainMenuUi.Theme`, whose families fall back to the game font only
@@ -1166,7 +1194,7 @@ Hover fill), `picker.cell`, `drawer.toggle`.
 
 | File | Owner | Content |
 |---|---|---|
-| `betteruix-vanilla.json` | `UixVanillaUiConfig` + `UixVanillaUiConfigJson` (Controls), loader `BetterUIX/Vanilla/VanillaUiConfig.cs` | Keys below, default true except `MainMenuBackgroundMotion` / `MainMenuBackgroundParticles` (false), `MainMenuBackgroundFile` (string, `""`), `UiFontWeight` (weight name, `"Regular"`) and `UiFontItalic` (false); yield-mode objects / lists `CompatModes`, `CompatIgnoreOwners`, `IncompatibleMods` |
+| `betteruix-vanilla.json` | `UixVanillaUiConfig` + `UixVanillaUiConfigJson` (Controls), loader `BetterUIX/Vanilla/VanillaUiConfig.cs` | Keys below, default true except `MainMenuBackgroundMotion` / `MainMenuBackgroundParticles` (false), `MainMenuBackgroundFile` (string, `""`), `UiFontWeight` (weight name, `"Regular"`) and `UiFontItalic` (false); `LanguageFonts` (§6); yield-mode objects / lists `CompatModes`, `CompatIgnoreOwners`, `IncompatibleMods` |
 | `betteruix-theme.json` | `BetterUIX/ThemeConfig.cs` | `preset` + token overrides |
 | `betteruix-dialogsizes.json` | `BetterUIX/Vanilla/DialogSizeStore.cs` | Remembered window sizes |
 | `betteruix-mainmenu.json` | `UixMainMenuPrefs`, `UixGreetingDismissal`; store `MainMenuPrefsStore` | `dismissedGreetingHash`: SHA-256 of the greeting text the player closed (shown again when the text changes) |
@@ -1252,7 +1280,7 @@ checks stay as guards.
   `CinematicWelcomeText`, `CinematicFadeTransitions`, `CinematicLetterbox`, `CinematicHudIdleSeconds`, `CinematicHudHealthCritical`, `CinematicHudSatietyCritical`), `VanillaFixKeys`
   (`CoalesceCraftingGridMatching`, `CapMainMenuGcCatchUp`), `ChatKeys` (`ChatCopy`, `ChatCopyHistoryMax`), `HotbarIncompatibleMods`, then `MainMenuBackgroundKeys` (`AnimatedMainMenuBackground`,
   `MainMenuBackgroundMotion`, `MainMenuBackgroundParticles`), the string `MainMenuBackgroundFile`, then `FontKeys`
-  (`UiFontWeight`: `"Thin"` / `"Light"` / `"Regular"` / `"Medium"` / `"Bold"` / `"ExtraBold"` / `"Black"`, `UiFontItalic`), then
+  (`UiFontWeight`: `"Thin"` / `"Light"` / `"Regular"` / `"Medium"` / `"Bold"` / `"ExtraBold"` / `"Black"`, `UiFontItalic`, `LanguageFonts`), then
   `CompatKeys` (`CompatModes`, `CompatIgnoreOwners`, `IncompatibleMods`) (`UixVanillaUiConfigJson`).
 - When keys apply: like every key, the file is read when a host starts: the in-game host at client session start (a change applies
   on the next world join) and the main-menu host when it activates (once per game run: a change applies after a game restart).
@@ -1650,6 +1678,10 @@ checks stay as guards.
   `TitleBarStatusText`, reuses `label.muted`; the count slot reads "n results", "Loading…" for an empty list while the build runs), and
   the group header rows the new class `flatlist.group`. Client settings `betteruixEbhCategoryCode`,
   `betteruixEbhItemCategory`, `betteruixEbhSearchScope`. Lang keys `ebh-bookmark`, `ebh-bookmarked`, `ebh-searchoptions`.
+
+- Language fonts (§6): `UixLanguageFonts` (table and `Decide`), `UixFontFiles` (one language's files from a mod folder or zip to
+  `Cache/betteruix/fonts/lang/<code>/`), `UixGlyphCheck` (Controls, pure); `BetterUIX/Fonts/LanguageFonts.cs` (process-wide
+  registration), `ThemeHost.FontPlan` / `SyncLanguageFont`. Files: `BetterUIX/assets/betteruix/fonts-lang/<code>/` (OFL).
 
 ### 13.7 Design items (scribe only)
 

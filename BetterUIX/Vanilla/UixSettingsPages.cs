@@ -767,8 +767,8 @@ internal sealed class UixSettingsPages
     /// The UI font weight (Alegreya Sans Thin .. Black) and italic rows under the Theme row: saved to betteruix-vanilla.json
     /// (<see cref="VanillaUiConfig.SaveFontChoice"/>) and applied live on the next tick, in game and on the main menu alike
     /// (<see cref="UiFontLive.Apply"/>: the theme host's theme and the font plan, then every BetterUIX view and vanilla composer that baked
-    /// text redraws, this window included through its theme check). Disabled, with a note, while vanilla's own font is kept (a CJK / Thai /
-    /// Arabic language), the theme's font is not Alegreya Sans, or the font patch could not be installed.
+    /// text redraws, this window included through its theme check). Disabled, with a note, while another font replaces the theme's (a CJK /
+    /// Thai / Arabic language or a font the player set, <see cref="ThemeHost.FontPlan"/>), the theme's font is not Alegreya Sans, or the font patch could not be installed.
     /// </summary>
     private IEnumerable<UixSettingRow> FontRows()
     {
@@ -778,14 +778,14 @@ internal sealed class UixSettingsPages
         {
             yield break;
         }
-        // Reading the theme computes the host's font state (KeepsVanillaFont, FontWeightApplies).
+        // Reading the theme computes the host's font state (FontPlan, FontWeightApplies).
         _ = host?.Theme;
-        bool keepsVanilla = host?.KeepsVanillaFont
+        bool otherFont = host?.FontPlan.ReplacesThemeFont
             ?? UixUiFontWeights.KeepsVanillaFont(Lang.CurrentLocale, UixGuiStyleWriter.VanillaStandardFontName ?? GuiStyle.StandardFontName,
                 ClientSettings.DefaultFontName);
-        bool patchMissing = !keepsVanilla && host is { FontPatchUnavailable: true };
-        bool otherFamily = !keepsVanilla && !patchMissing && host is { FontWeightApplies: false };
-        bool enabled = !keepsVanilla && !otherFamily;
+        bool patchMissing = !otherFont && host is { FontPatchUnavailable: true };
+        bool otherFamily = !otherFont && !patchMissing && host is { FontWeightApplies: false };
+        bool enabled = !otherFont && !otherFamily;
         IReadOnlyList<UixUiFontWeight> weights = UixUiFontWeights.All;
         int? pendingWeight = null;
         bool? pendingItalic = null;
@@ -814,8 +814,8 @@ internal sealed class UixSettingsPages
         }
 
         // Each option is a fixed preview of its own cut, upright, whatever the chosen weight and italic toggle (PreviewFaceOf, exempt from
-        // the remap through FontWeightPatch.MarkFixed). Only while the picker is enabled: vanilla's fonts (CJK / Thai / Arabic) or another
-        // theme family keep the list's font. A family Cairo does not resolve keeps it too (checked once per family per page build, at
+        // the remap through FontWeightPatch.MarkFixed). Only while the picker is enabled: a language's or the player's font or another
+        // theme family keeps the list's font. A family Cairo does not resolve keeps it too (checked once per family per page build, at
         // compose on the main thread).
         var resolvedFamilies = new Dictionary<string, bool>(StringComparer.Ordinal);
         CairoFont OptionFace(int index, CairoFont font)
@@ -892,10 +892,15 @@ internal sealed class UixSettingsPages
                     Apply(pendingWeight is { } w ? weights[w] : CurrentWeight(), on);
                 }),
         };
-        if (keepsVanilla)
+        if (host?.FontPlan.Source == UixLanguageFontSource.Player)
+        {
+            yield return Note("betteruixFontNote", L("setting-note-fontweight-custom",
+                "The game's settings name a font of your own, so BetterUIX keeps it and the font weight cannot be changed."));
+        }
+        else if (otherFont)
         {
             yield return Note("betteruixFontNote", L("setting-note-fontweight-language",
-                "Your language uses the game's own font, so BetterUIX keeps it and the font weight cannot be changed."));
+                "Your language uses its own font, which has no other weights to choose from, so the font weight cannot be changed."));
         }
         else if (otherFamily)
         {

@@ -251,6 +251,7 @@ internal static class MainMenuHost
             // The theme early (before any menu piece resolves a class): the main menu's ThemeHost unless an in-game one is current. The
             // UI font choice comes from the same file (the settings window keeps it current afterwards).
             ThemeHost.RememberFontChoice(config.UiFontWeight, config.UiFontItalic);
+            ThemeHost.RememberLanguageFonts(config.LanguageFonts);
             menuThemeFailed = false;
             if (ThemeHost.Current is null || ReferenceEquals(ThemeHost.Current, menuThemeHost))
             {

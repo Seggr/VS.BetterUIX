@@ -4,6 +4,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Text;
+using BetterUIX.Controls.Theme;
 using Cairo;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
@@ -87,6 +88,63 @@ internal sealed class FontRegistrar : IDisposable
         }
         logger.Notification("[BetterUIX] Registered {0}/{1} font files for this process ({2}).", count, files.Count, RuntimeInformation.OSDescription);
         return count;
+    }
+
+    /// <summary>
+    /// Registers the font files of one language, <c>assets/&lt;domain&gt;/fonts-lang/&lt;language&gt;/</c> of <paramref name="sourcePath"/> (a mod
+    /// folder or zip), from their copy in <c>Cache/betteruix/fonts/lang/&lt;language&gt;/</c> (<see cref="UixFontFiles"/>). Returns the number of
+    /// files registered; 0 (not logged) when the source has none.
+    /// </summary>
+    public int RegisterLanguageFonts(string sourcePath, string domain, string language)
+    {
+        string cacheDir = Path.Combine(GamePaths.Cache, "betteruix", "fonts", "lang");
+        IReadOnlyList<string> files = UixFontFiles.CacheLanguageFonts(sourcePath, domain, language, cacheDir,
+            message => logger.Warning("[BetterUIX] {0}", message));
+        int count = 0;
+        foreach (string file in files)
+        {
+            if (RegisterFile(file))
+            {
+                registeredFiles.Add(file);
+                count++;
+            }
+        }
+        if (files.Count > 0)
+        {
+            logger.Notification("[BetterUIX] Registered {0}/{1} font files for language '{2}'.", count, files.Count, language);
+        }
+        return count;
+    }
+
+    /// <summary>
+    /// Checks that <paramref name="family"/> has every character of <paramref name="characters"/> (<see cref="UixGlyphCheck"/>).
+    /// <see cref="CairoResolvesFamily"/> only measures Latin text, which a font without the language's script passes too.
+    /// </summary>
+    public static bool CairoDrawsCharacters(string family, string characters)
+    {
+        const int size = 48;
+        byte[] Draw(string text)
+        {
+            using var surface = new ImageSurface(Format.Argb32, size, size);
+            using (var ctx = new Context(surface))
+            {
+                ctx.SelectFontFace(family, FontSlant.Normal, FontWeight.Normal);
+                ctx.SetFontSize(32.0);
+                ctx.MoveTo(6.0, 36.0);
+                ctx.ShowText(text);
+            }
+            surface.Flush();
+            byte[] pixels = new byte[surface.Stride * size];
+            Marshal.Copy(surface.DataPtr, pixels, 0, pixels.Length);
+            return pixels;
+        }
+        var drawn = new List<byte[]>();
+        foreach (Rune character in characters.EnumerateRunes())
+        {
+            drawn.Add(Draw(character.ToString()));
+        }
+        // An unassigned code point and a private-use one: what this font shows for a character it does not have.
+        return UixGlyphCheck.AllDrawn(drawn, new[] { Draw("\u0378"), Draw("\uE83A") });
     }
 
     /// <summary>

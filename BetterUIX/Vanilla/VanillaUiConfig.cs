@@ -91,7 +91,8 @@ internal static class VanillaUiConfig
             logger.Notification("[BetterUIX] Vanilla UI yield mode: non-Auto modes [{0}]; ignored Harmony owners [{1}]; incompatible mods [{2}]",
                 string.Join(", ", c.CompatModes.Select(p => p.Key + "=" + p.Value)), string.Join(", ", c.CompatIgnoreOwners),
                 string.Join("; ", c.IncompatibleMods.Select(p => p.Key + ": " + string.Join(", ", p.Value))));
-            logger.Notification("[BetterUIX] UI font: weight={0}, italic={1}", UixUiFontWeights.Name(c.UiFontWeight), c.UiFontItalic);
+            logger.Notification("[BetterUIX] UI font: weight={0}, italic={1}, language fonts={2}", UixUiFontWeights.Name(c.UiFontWeight), c.UiFontItalic,
+                c.LanguageFonts);
             logger.Notification("[BetterUIX] Other-mod compat switches (each only while that mod is loaded): Gourmand summary alignment={0}, "
                 + "HydrateOrDiedrate stats bridge={1}, settings Mod settings page={2}, settings native BetterMods tabs={3}, "
                 + "host foreign character tab={4}, A Culinary Artillery mixing bowl={5}, Combat Overhaul character tab={6}, Combat Overhaul armor tab={7}, "

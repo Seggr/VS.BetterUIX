@@ -29,12 +29,21 @@ internal sealed class ThemeHost : IDisposable
     private static UixUiFontWeight requestedFontWeight = UixUiFontWeights.Default;
     private static bool requestedFontItalic;
 
+    /// <summary>How often <see cref="Theme"/> looks at the game's font settings again (ms); the loaded language is checked every time.</summary>
+    private const long FontSettingsCheckMs = 500;
+
+    /// <summary>The <c>LanguageFonts</c> switch, process-wide like the font choice (<see cref="RememberLanguageFonts"/>).</summary>
+    private static bool languageFonts = true;
+
     private readonly ILogger logger;
     private readonly string overridesJson;
     private readonly bool writesGuiStyle;
     private UixGuiStyleWriter? guiStyle;
     private UixThemeSelection selection;
     private UixTheme? effectiveTheme;
+    private FontKey effectiveFontKey;
+    private long fontSettingsChecked;
+    private UixTheme? shownTheme;
     private string? loggedFontState;
     private bool holdsFontPatch;
     private bool disposed;
@@ -69,13 +78,30 @@ internal sealed class ThemeHost : IDisposable
     /// The host's theme: the selected preset with the UI font applied (<see cref="SetFontChoice"/>). The typography keeps the Alegreya
     /// Sans role families whatever the weight (<see cref="UixUiFontWeights"/>: <see cref="FontWeightPatch"/> picks the cut when text is
     /// drawn); a non-default choice gives a NEW theme instance, so every view that re-bakes text when the theme instance changes redraws.
-    /// The in-game host swaps in vanilla's fonts for a CJK / Thai / Arabic language (<see cref="KeepsVanillaFont"/>; the main menu's host
-    /// keeps its theme fonts there, as before). The selected preset's own instance for the default choice. Same instance until the preset
-    /// or the font choice changes.
+    /// A CJK / Thai / Arabic language or a font the player set replaces the theme's fonts (<see cref="FontPlan"/>). The selected preset's
+    /// own instance for the default choice. Same instance until the preset, the font choice or the font for the loaded language changes
+    /// (vanilla loads the configured language on each world join, without a restart).
     /// </summary>
-    public UixTheme Theme => effectiveTheme ??= Effective(selection.Theme);
+    public UixTheme Theme
+    {
+        get
+        {
+            if (effectiveTheme is not { } current)
+            {
+                return effectiveTheme = Effective(selection.Theme);
+            }
+            if (!FontKeyChanged())
+            {
+                return current;
+            }
+            UixLanguageFontPlan before = FontPlan;
+            UixTheme next = Effective(selection.Theme);
+            // Same font after all (a language that uses the same one, a setting that only matters for another language): nothing to redraw.
+            return effectiveTheme = FontPlan.HasSameFonts(before) ? current : next;
+        }
+    }
 
-    /// <summary>The UI font weight in effect (the requested one, or Regular when Cairo cannot resolve it / vanilla's font is kept).</summary>
+    /// <summary>The UI font weight in effect (the requested one, or Regular when Cairo cannot resolve it / another font replaces the theme's).</summary>
     public UixUiFontWeight FontWeight { get; private set; } = UixUiFontWeights.Default;
 
     /// <summary>Whether the UI font's italic cut is in effect.</summary>
@@ -88,14 +114,14 @@ internal sealed class ThemeHost : IDisposable
     public bool RequestedFontItalic => requestedFontItalic;
 
     /// <summary>
-    /// True while vanilla's base font is kept (<see cref="UixUiFontWeights.KeepsVanillaFont"/>: a CJK / Thai / Arabic language or a
-    /// non-default ClientSettings font): no weight mapping (and, in game, no Alegreya Sans override). Valid once <see cref="Theme"/> was read.
+    /// Which font the loaded language uses (<see cref="UixLanguageFonts.Decide"/>). While it replaces the theme's font
+    /// (<see cref="UixLanguageFontPlan.ReplacesThemeFont"/>) no weight mapping applies. Valid once <see cref="Theme"/> was read.
     /// </summary>
-    public bool KeepsVanillaFont { get; private set; }
+    public UixLanguageFontPlan FontPlan { get; private set; } = new(UixLanguageFontSource.Theme, null, null, "");
 
     /// <summary>
-    /// Whether the UI font choice can apply: vanilla's font not kept, the theme's base family Alegreya Sans (a theme file that sets another
-    /// family turns the picker off) and the font patch available. Valid once <see cref="Theme"/> was read.
+    /// Whether the UI font choice can apply: the theme's font not replaced (<see cref="FontPlan"/>), the theme's base family Alegreya
+    /// Sans (a theme file that sets another family turns the picker off) and the font patch available. Valid once <see cref="Theme"/> was read.
     /// </summary>
     public bool FontWeightApplies { get; private set; }
 
@@ -117,6 +143,9 @@ internal sealed class ThemeHost : IDisposable
         requestedFontWeight = Enum.IsDefined(weight) ? weight : UixUiFontWeights.Default;
         requestedFontItalic = italic;
     }
+
+    /// <summary>Sets the process-wide <c>LanguageFonts</c> switch (a config read, before a host computes its theme).</summary>
+    public static void RememberLanguageFonts(bool enabled) => languageFonts = enabled;
 
     public UixThemePreset Preset => Selection.Preset;
 
@@ -152,6 +181,7 @@ internal sealed class ThemeHost : IDisposable
     /// </summary>
     public void ApplyToGuiStyle()
     {
+        shownTheme = Theme;
         if (!writesGuiStyle || GuiStyleMode == UixCompatMode.Off)
         {
             return;
@@ -252,6 +282,49 @@ internal sealed class ThemeHost : IDisposable
     }
 
     /// <summary>
+    /// For the running session: puts the font of the loaded language into the runtime theme and GuiStyle when it changed since the last
+    /// write (vanilla loads the configured language again on a language asset reload). True when it did; the caller then redraws what bakes
+    /// text (<see cref="Vanilla.UiFontLive.RedrawInGame"/>). The main menu follows by itself, it reads <see cref="Theme"/> every frame.
+    /// </summary>
+    public bool SyncLanguageFont()
+    {
+        if (!writesGuiStyle || disposed)
+        {
+            return false;
+        }
+        UixTheme theme = Theme;
+        if (shownTheme is null || ReferenceEquals(theme, shownTheme))
+        {
+            return false;
+        }
+        UixRuntime.Current?.SetTheme(theme);
+        ApplyToGuiStyle();
+        PresetChanged?.Invoke(Preset);
+        return true;
+    }
+
+    /// <summary>What <see cref="FontPlan"/> was decided from, as far as it can change while a host lives.</summary>
+    private readonly record struct FontKey(string? Language, string? Standard, string? Decorative, bool LanguageFonts);
+
+    private static FontKey CurrentFontKey()
+        => new(Lang.CurrentLocale, ClientSettings.DefaultFontName, ClientSettings.DecorativeFontName, languageFonts);
+
+    private bool FontKeyChanged()
+    {
+        if (Lang.CurrentLocale == effectiveFontKey.Language && languageFonts == effectiveFontKey.LanguageFonts)
+        {
+            // Reading a setting allocates, and the theme is read many times per frame.
+            long now = Environment.TickCount64;
+            if (now - fontSettingsChecked < FontSettingsCheckMs)
+            {
+                return false;
+            }
+            fontSettingsChecked = now;
+        }
+        return CurrentFontKey() != effectiveFontKey;
+    }
+
+    /// <summary>
     /// The selected theme with the UI font applied, <see cref="FontWeightPatch.Plan"/> updated (while this host is <see cref="Current"/>)
     /// and the font patch held once the choice needs it.
     /// </summary>
@@ -271,9 +344,19 @@ internal sealed class ThemeHost : IDisposable
             vanillaStandard = UixGuiStyleWriter.VanillaStandardFontName ?? GuiStyle.StandardFontName;
             vanillaDecorative = UixGuiStyleWriter.VanillaDecorativeFontName ?? GuiStyle.DecorativeFontName;
         }
-        string language = Lang.CurrentLocale ?? "";
-        string configured = ClientSettings.DefaultFontName;
-        KeepsVanillaFont = UixUiFontWeights.KeepsVanillaFont(language, vanillaStandard, configured);
+        FontKey key = CurrentFontKey();
+        effectiveFontKey = key;
+        fontSettingsChecked = Environment.TickCount64;
+        FontPlan = UixLanguageFonts.Decide(new UixLanguageFontInputs
+        {
+            Language = key.Language,
+            ConfiguredStandard = key.Standard,
+            ConfiguredDecorative = key.Decorative,
+            StartupStandard = vanillaStandard,
+            StartupDecorative = vanillaDecorative,
+            Enabled = key.LanguageFonts,
+            MainMenu = !writesGuiStyle,
+        }, font => LanguageFonts.Problem(font, logger), LanguageFonts.Resolves, LanguageFonts.Draws);
         UixTypography typography = theme.Typography;
         UixUiFontPlan? plan = null;
         string state;
@@ -281,15 +364,10 @@ internal sealed class ThemeHost : IDisposable
         FontPatchUnavailable = false;
         FontWeight = UixUiFontWeights.Default;
         FontItalic = false;
-        if (KeepsVanillaFont)
+        if (FontPlan.ReplacesThemeFont)
         {
-            if (writesGuiStyle)
-            {
-                typography = UixUiFontWeights.WithVanillaFonts(typography, vanillaStandard ?? configured,
-                    vanillaDecorative ?? ClientSettings.DecorativeFontName);
-            }
-            state = $"language '{language}' with vanilla's font '{vanillaStandard ?? configured}' (ClientSettings: '{configured}'): keeping "
-                + "vanilla's base and decorative font; no Alegreya Sans override, UI font weight off";
+            typography = FontPlan.Apply(typography);
+            state = $"language '{key.Language}': '{typography.FontFamily}', {FontPlan.Reason}; UI font weight off";
         }
         else if (!UixUiFontWeights.AppliesTo(typography))
         {
