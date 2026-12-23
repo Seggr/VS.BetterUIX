@@ -26,7 +26,7 @@ public sealed class MainMenuApiGuardTests
     private const string GameNamespace = "Vintagestory.Client.Gui";
 
     /// <summary>The game install (same rule as Directory.Build.props: VINTAGE_STORY, else the default install).</summary>
-    internal static string GameDir => Environment.GetEnvironmentVariable("VINTAGE_STORY") is { Length: > 0 } dir ? dir : @"A:\Vintagestory-1.22.7";
+    internal static string GameDir => Environment.GetEnvironmentVariable("VINTAGE_STORY") is { Length: > 0 } dir ? dir : @"A:\Vintagestory-1.22.8";
 
     internal static string GameLibPath => Path.Combine(GameDir, "VintagestoryLib.dll");
 

@@ -3,7 +3,7 @@
 Only needed when the character sets change: build_fonts.py reads the committed lists. Needs Windows (the vanilla
 fonts are read from C:/Windows/Fonts) and a Vintage Story install.
 
-    python -I find_gaps.py --sources <cache folder of build_fonts.py> --game A:/Vintagestory-1.22.7
+    python -I find_gaps.py --sources <cache folder of build_fonts.py> --game A:/Vintagestory-1.22.8
 """
 import argparse
 import glob

@@ -44,7 +44,7 @@ SHA-256 values. The same inputs give byte-identical fonts.
 `find_gaps.py` writes them. It needs Windows and the game:
 
 ```powershell
-cache\venv\Scripts\python -I find_gaps.py --sources cache --game A:\Vintagestory-1.22.7
+cache\venv\Scripts\python -I find_gaps.py --sources cache --game A:\Vintagestory-1.22.8
 ```
 
 A font must have every character of the game's language files, and every character vanilla's Windows font for that language
