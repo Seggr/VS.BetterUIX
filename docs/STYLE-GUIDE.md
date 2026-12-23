@@ -1083,6 +1083,11 @@ through the hole it leaves: make that the style class DEFAULT so documents can s
 `itemtooltip.card`, defaults to an opaque fill at opacity 1). Trade-off: a translucent override of such a class brings the
 see-through hole back wherever another composer lies under it.
 
+Equal z: text and icons share their panel's z and pass the depth test (LEQUAL) only when both depths are bit-identical. A custom
+shader therefore takes z through the model-view matrix like vanilla's `Render2DTexture` (`UixDepthMatrix.TranslateZ`, vertex z 0),
+never as a vertex z: that rounds differently on some GPUs and hides the text. No depth bias either (it breaks shapes drawn over
+vanilla textures at the same z).
+
 Modal stacking: one modal at a time, popups above it, hover suppressed beneath (`UixOverlays`); unified host DES-0014.
 
 ## 12. Motion
@@ -1564,8 +1569,8 @@ checks stay as guards.
   Tooltip, TooltipForLast.
 - Rendering (`BetterUIX.Controls/Rendering/`): `SdfShapeRenderer` (`AmbientOpacity`: a group opacity multiplied into every draw,
   set and restored by whoever fades drawers it does not own, e.g. the cinematic HUD fade), `UixShapeStyle`, `Tween`, `AnimatedValue`, `UixEasing`,
-  `UixGlStateGuard`, `UixPixelAlpha`, `UixPixel` (pixel snapping, §8.2), `UixFrameTimeline` (animated image clock: browser
-  short-delay rule, Skia loop count, elapsed -> frame); shaders `BetterUIX/assets/betteruix/shaders/uixshape.{vsh,fsh}`.
+  `UixGlStateGuard`, `UixPixelAlpha`, `UixDepthMatrix` (z into the model-view matrix, §11), `UixPixel` (pixel snapping, §8.2),
+  `UixFrameTimeline` (animated image clock: browser short-delay rule, Skia loop count, elapsed -> frame); shaders `BetterUIX/assets/betteruix/shaders/uixshape.{vsh,fsh}`.
 - Core: `UixSafeApi`, `UixEscapeRouting`, `UixOverlays`, `UixPopups` (+ `UixScissor.PixelCover`), `UixTextTexture` /
   `UixTextLayout`, `UixIconTexture`, `UixIconScale` (§10.3 sizes + R3 strokes), `UixStrings` (library lang keys, §6),
   `UixLang.Template` (unformatted lang template with fallback, §6), `UixVtml` (`Escape` / `EscapeLines`, chat VTML, §6),
