@@ -45,7 +45,7 @@ required=(
 # Third-party Lib DLLs the build needs; one the archive's Lib/ lacks is taken from NuGet.
 # <dll>|<package id>|<version>|<path in the package>|<sha512 of the .nupkg>
 # OpenTK 4.9.4: Vintage Story 1.22.x's VintagestoryLib references OpenTK.Graphics 4.9.4.0, and these package DLLs are
-# byte-identical to the ones in a 1.22.7 install's Lib/.
+# byte-identical to the ones in a 1.22.8 install's Lib/.
 third_party=(
   "OpenTK.Graphics.dll|opentk.graphics|4.9.4|lib/netcoreapp3.1/OpenTK.Graphics.dll|213ea2908936cba87c57c40969b9007866a81cf8975ba01f54d39c90a6bf273c15560145764c46f10e420853e311dbdcb6729c2c697cb3cad5b3dcb3cab434e4"
   "OpenTK.Core.dll|opentk.core|4.9.4|lib/netstandard2.1/OpenTK.Core.dll|3e5d41111933e543180b794f42e43e15d5a9767acad447310d0702dffa24df57baaa44792004cb847fc0a3c56b8441415326d97477cb20b069bc21e4a7e59fc7"

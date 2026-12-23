@@ -9,7 +9,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <!-- Game install folder. Override with the VINTAGE_STORY environment variable or /p:VINTAGE_STORY=... -->
-    <VINTAGE_STORY Condition="'$(VINTAGE_STORY)' == ''">A:\Vintagestory-1.22.7</VINTAGE_STORY>
+    <VINTAGE_STORY Condition="'$(VINTAGE_STORY)' == ''">A:\Vintagestory-1.22.8</VINTAGE_STORY>
   </PropertyGroup>
 
   <!-- Optional fallback for THIRD-PARTY libraries only: a partial reference set used as VINTAGE_STORY (e.g. bare

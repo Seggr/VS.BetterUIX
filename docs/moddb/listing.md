@@ -36,7 +36,8 @@ Suggested **tags** (use whichever of these the DB's tag list offers): `GUI`, `Qo
 
 **Changelogs** belong to each release in the **Files** tab (one per uploaded zip), not in the
 description. Tag each release with the game versions it supports: `modinfo.json` declares 1.22.0 as
-the minimum, CI builds and tests against **1.22.7**, and the build refuses any non-1.22 game.
+the minimum, CI builds and packages against that same **1.22.0**, local builds and tests (`build.ps1`, `test.ps1`)
+use the **1.22.8** install by default, and the build refuses any non-1.22 game.
 
 ## Screenshots
 

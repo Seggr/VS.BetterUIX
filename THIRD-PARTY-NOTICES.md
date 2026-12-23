@@ -43,7 +43,7 @@ None of the fonts is sold on its own.
 
 Every assembly reference in `BetterUIX/BetterUIX.csproj` is marked `<Private>false</Private>`, so none of them is
 copied into the build output or the release zip. They are loaded at run time from the player's own Vintage Story
-install. The versions below are those of the Vintage Story 1.22.7 install the mod is built against. Licences can
+install. The versions below are those of the Vintage Story 1.22.8 install the mod is built against. Licences can
 change; the linked source is authoritative, not this summary.
 
 | Component | Owner | Licence / terms | Source |
