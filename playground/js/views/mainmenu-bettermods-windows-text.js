@@ -1,4 +1,4 @@
-// Texts of the BetterMods window mock-ups (bettermods-windows.js): BetterMods' own wording, copied from its language files, plus
+// Texts of the BetterMods windows (mainmenu-bettermods-windows.js): BetterMods' own wording, copied from its language files, plus
 // invented sample data (mod names, licences, log lines, numbers). Nothing here is synced with anything.
 
 /** The license window's strings (BetterMods src/Localization/lang/*.json; English = the keys). */
@@ -149,12 +149,12 @@ export const TICKS = [
 
 /** Confirm questions that lost their icon and tone (BetterMods' own titles and texts; sample names). */
 export const QUESTIONS = {
-  purge: { title: 'Purge unused versions of Stone Quarry?', icon: 'trash', tone: 'danger', confirm: 'Purge', variant: 'danger',
+  purge: { title: 'Purge unused versions of Stone Quarry?', confirm: 'Purge',
     body: 'No profile or running game uses these copies of Stone Quarry:\n\n- 2.8.1: stonequarry_2.8.1.zip\n- 2.9.0: stonequarry_2.9.0.zip\n- 3.0.0: stonequarry_3.0.0.zip\n\nThey go to the Recycle Bin.\n\nKept: 3.0.1\n\nA copy that is in use (loaded this session) is left alone; restart the game and purge again.' },
-  restore: { title: '3 mods this world uses are not installed', icon: 'layers', tone: 'warning', confirm: 'Download and play', extra: 'Play anyway', variant: 'primary',
+  restore: { title: '3 mods this world uses are not installed', confirm: 'Download and play', extra: 'Play anyway',
     body: 'The world <strong>Riverbend</strong> last loaded with these mods, which are not installed any more:\n  - Riverfolk (riverfolk) 0.9.2\n  - Lantern Roads (lanternroads) 1.3.0\n  - Herb Garden (herbgarden) 1.8.0\n\n<strong>Download and play</strong> fetches exactly these versions from the mod DB, switches them on in the profile <strong>Modded survival</strong> and starts the world.\n<strong>Play anyway</strong> starts the world without them.' },
-  failed: { title: 'Not every mod could be restored', icon: 'alert-triangle', tone: 'warning', confirm: 'Play anyway', variant: 'primary',
+  failed: { title: 'Not every mod could be restored', confirm: 'Play anyway',
     body: 'Not restored:\n- Herb Garden 1.8.0: the mod DB did not answer\n\nRestored and switched on in <strong>Modded survival</strong>:\n- Riverfolk 0.9.2\n- Lantern Roads 1.3.0\n\nThe world has not been started. <strong>Play anyway</strong> starts it without what is missing; the details are in the BetterMods log (click the red notice).' },
-  restart: { title: 'Restart needed', icon: 'refresh', tone: 'warning', confirm: 'Play anyway', cancel: 'Back', variant: 'primary',
+  restart: { title: 'Restart needed', confirm: 'Play anyway', cancel: 'Back',
     body: 'Restored and switched on:\n- Riverfolk 0.9.2\n- Lantern Roads 1.3.0\n\nRestart the game to use the new version of Lantern Roads. This session already loaded another version, so the world would load without it now.\n<strong>Play anyway</strong> starts it regardless.' },
 };
