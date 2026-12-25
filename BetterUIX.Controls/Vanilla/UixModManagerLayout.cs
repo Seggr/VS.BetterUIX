@@ -700,6 +700,11 @@ public static class UixModCardActions
     public const string OpenPageLabel = "Open mod page";
     public const string AddShortcutLabel = "Add Shortcut";
     public const string FixDependenciesLabel = "Fix dependencies";
+
+    /// <summary>The menu entry; <see cref="CopySteamOptionsCardLabel"/> is BetterMods' shorter one for a classic card.</summary>
+    public const string CopySteamOptionsLabel = "Copy Steam launch options";
+    public const string CopySteamOptionsCardLabel = "Copy Steam options";
+    public const string PurgeVersionsLabel = "Purge unused versions";
     public const string UpdatePrefix = "Update to ";
     public const string AvailableSuffix = " available";
     public const string UpdatingLabel = "Updating...";
@@ -743,6 +748,14 @@ public static class UixModCardActions
         if (l == FixDependenciesLabel || l == "Fixing...")
         {
             return UixModCardActionKind.FixDependencies;
+        }
+        if (l is CopySteamOptionsLabel or CopySteamOptionsCardLabel)
+        {
+            return UixModCardActionKind.CopySteamOptions;
+        }
+        if (l == PurgeVersionsLabel)
+        {
+            return UixModCardActionKind.PurgeVersions;
         }
         if (l.StartsWith(UpdatePrefix, StringComparison.Ordinal) || l.EndsWith(AvailableSuffix, StringComparison.Ordinal) || l == UpdatingLabel)
         {

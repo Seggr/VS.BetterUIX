@@ -3,13 +3,16 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
+using System.Runtime.Loader;
 using BetterUIX.Controls.Theme;
 using BetterUIX.Controls.Vanilla;
 using BetterUIX.Tests.Vanilla.CrashRepro;
 using Cairo;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.API.Config;
 using Xunit;
 
 namespace BetterUIX.Tests.Vanilla;
@@ -304,6 +307,286 @@ public sealed class BetterModsRestyleGameTests
         Assert.Same(before, text.Font);
         Assert.Null(run.Invoke(undo, null)); // nothing left to do
         Assert.Equal(2, order.Count);
+    }
+
+    /// <summary>An interface of the game whose members answer what a function says, by method name (else null / default).</summary>
+    public class Fake : DispatchProxy
+    {
+        private System.Func<string, object?[], object?> answer = (_, _) => null;
+
+        public static T Create<T>(System.Func<string, object?[], object?> answer) where T : class
+        {
+            T proxy = Create<T, Fake>();
+            ((Fake)(object)proxy).answer = answer;
+            return proxy;
+        }
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            Type type = targetMethod!.ReturnType;
+            return answer(targetMethod.Name, args ?? Array.Empty<object?>())
+                ?? (type == typeof(void) || !type.IsValueType ? null : Activator.CreateInstance(type));
+        }
+    }
+
+    /// <summary>Takes a press like a scrollbar handle: whatever comes after it in the composer is not told.</summary>
+    private sealed class PressTaker : GuiElement
+    {
+        public PressTaker(ICoreClientAPI capi, ElementBounds bounds) : base(capi, bounds)
+        {
+        }
+    }
+
+    private static GuiComposer Composer(ICoreClientAPI capi)
+    {
+        ElementBounds bounds = ElementBounds.Fixed(0, 0, 300, 100);
+        bounds.ParentBounds = ElementBounds.Empty;
+        return (GuiComposer)typeof(GuiComposer).GetConstructor(Instance, null, new[] { typeof(ICoreClientAPI), typeof(ElementBounds), typeof(string) }, null)!
+            .Invoke(new object[] { capi, bounds, "test" });
+    }
+
+    private static KeyValuePair<string, GuiElement>[] Elements(GuiComposer composer, string field)
+        => ((Dictionary<string, GuiElement>)typeof(GuiComposer).GetField(field, Instance)!.GetValue(composer)!).ToArray();
+
+    /// <summary>The elements BetterUIX adds to a window's title row: gone after a failed restyle, dictionaries and bounds as before.</summary>
+    [GameInstalledFact]
+    public void AddedElements_AreTakenBack()
+    {
+        ICoreClientAPI capi = FakeClientApi.Create();
+        Type windows = Mod(ModsScreen + "BetterModsWindows");
+        // Without BetterMods this only resolves the composer's fields.
+        Call(windows, "Apply", NewHarmony(), new RecordingLogger(), new List<MethodBase>());
+        GuiComposer composer = Composer(capi);
+        ElementBounds row = ElementBounds.Fixed(10, 10, 280, 80);
+        composer.BeginChildElements(row).AddStaticElement(new PressTaker(capi, Bounds()), "static").AddInteractiveElement(new PressTaker(capi, Bounds()), "button")
+            .EndChildElements();
+        (KeyValuePair<string, GuiElement>[] Statics, KeyValuePair<string, GuiElement>[] Interactive, ElementBounds[] Own, ElementBounds[] Row) Now()
+            => (Elements(composer, "staticElements"), Elements(composer, "interactiveElements"), composer.Bounds.ChildBounds.ToArray(), row.ChildBounds.ToArray());
+        var before = Now();
+
+        object undo = Activator.CreateInstance(Mod(ModsScreen + "ComposerUndo"))!;
+        var line = new PressTaker(capi, Bounds());
+        var close = (GuiElement)Activator.CreateInstance(Mod(ModsScreen + "BetterModsCloseButton"), capi, Bounds(), Screen())!;
+        Call(windows, "AddToRow", composer, line, "test-line", row, undo);
+        Call(windows, "AddToRow", composer, close, "test-close", row, undo);
+        var added = Now();
+        Assert.Equal(before.Statics.Length + 2, added.Statics.Length);
+        Assert.Same(close, Assert.Single(added.Interactive.Except(before.Interactive)).Value);
+        Assert.Equal(before.Own, added.Own);
+        Assert.Equal(before.Row.Concat(new[] { line.Bounds, close.Bounds }), added.Row);
+        Assert.Same(row, close.Bounds.ParentBounds);
+
+        Assert.Null(undo.GetType().GetMethod("Run", Instance)!.Invoke(undo, null));
+        var after = Now();
+        Assert.Equal(before.Statics, after.Statics);
+        Assert.Equal(before.Interactive, after.Interactive);
+        Assert.Equal(before.Own, after.Own);
+        Assert.Equal(before.Row, after.Row);
+    }
+
+    // ---------- close X ----------
+
+    private static readonly Lazy<Type> CountingScreen = new(() =>
+    {
+        // GuiScreen comes from the game's own load context, so a subclass can only be made there.
+        Type screen = Loaded.Value.Game.GetType("GuiScreen", throwOnError: true)!;
+        using AssemblyLoadContext.ContextualReflectionScope scope = AssemblyLoadContext.EnterContextualReflection(Loaded.Value.Game);
+        TypeBuilder type = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName("CountingScreen"), AssemblyBuilderAccess.Run)
+            .DefineDynamicModule("CountingScreen").DefineType("CountingScreen", TypeAttributes.Public, screen);
+        FieldBuilder closed = type.DefineField("Closed", typeof(int), FieldAttributes.Public);
+        ILGenerator il = type.DefineConstructor(MethodAttributes.Public, CallingConventions.Standard, Type.EmptyTypes).GetILGenerator();
+        il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Ldnull);
+        il.Emit(OpCodes.Ldnull);
+        il.Emit(OpCodes.Call, screen.GetConstructors().Single());
+        il.Emit(OpCodes.Ret);
+        il = type.DefineMethod("OnBackPressed", MethodAttributes.Public | MethodAttributes.Virtual | MethodAttributes.HideBySig, typeof(bool), Type.EmptyTypes)
+            .GetILGenerator();
+        il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Ldfld, closed);
+        il.Emit(OpCodes.Ldc_I4_1);
+        il.Emit(OpCodes.Add);
+        il.Emit(OpCodes.Stfld, closed);
+        il.Emit(OpCodes.Ldc_I4_1);
+        il.Emit(OpCodes.Ret);
+        return type.CreateType();
+    });
+
+    /// <summary>A screen that counts in <c>Closed</c> how often its close action was called.</summary>
+    private static object Screen() => Activator.CreateInstance(CountingScreen.Value)!;
+
+    /// <summary>
+    /// The close X in a real composer behind an element that takes presses, as the scrollbar is: only a left click on the X itself closes,
+    /// and a press whose release got lost ends when the mouse leaves.
+    /// </summary>
+    [GameInstalledFact]
+    public void CloseX_OnlyALeftClickOnItCloses()
+    {
+        float scale = RuntimeEnv.GUIScale;
+        try
+        {
+            RuntimeEnv.GUIScale = 1f;
+            (int X, int Y) mouse = (0, 0);
+            IInputAPI input = Fake.Create<IInputAPI>((name, _) => name switch { "get_MouseX" => mouse.X, "get_MouseY" => mouse.Y, _ => (object?)null });
+            ICoreClientAPI capi = Fake.Create<ICoreClientAPI>((name, _) => name == "get_Input" ? input : null);
+            object screen = Screen();
+            FieldInfo closed = screen.GetType().GetField("Closed")!;
+            int Closed() => (int)closed.GetValue(screen)!;
+            var close = (GuiElement)Activator.CreateInstance(Mod(ModsScreen + "BetterModsCloseButton"), capi, ElementBounds.Fixed(200, 10, 24, 24), screen)!;
+            GuiComposer composer = Composer(capi);
+            composer.AddInteractiveElement(new PressTaker(capi, ElementBounds.Fixed(10, 10, 20, 80)), "scrollbar").AddInteractiveElement(close, "x");
+            composer.Bounds.CalcWorldBounds();
+            (int X, int Y) onX = (212, 22), beside = (20, 50);
+            Assert.True(close.IsPositionInside(onX.X, onX.Y) && !close.IsPositionInside(beside.X, beside.Y));
+            void Frame((int X, int Y) at)
+            {
+                mouse = at;
+                close.RenderInteractiveElements(0.016f);
+            }
+            void Press((int X, int Y) at, EnumMouseButton button = EnumMouseButton.Left)
+            {
+                Frame(at);
+                composer.OnMouseDown(new MouseEvent(at.X, at.Y, button, 0));
+                Frame(at);
+            }
+            bool Release((int X, int Y) at, EnumMouseButton button = EnumMouseButton.Left)
+            {
+                Frame(at);
+                var release = new MouseEvent(at.X, at.Y, button, 0);
+                composer.OnMouseUp(release);
+                return release.Handled;
+            }
+
+            Press(beside);
+            Assert.False(Release(onX));
+            Press(onX, EnumMouseButton.Right);
+            Assert.False(Release(onX, EnumMouseButton.Right));
+            Press(onX);
+            Assert.False(Release(beside));
+            Press(onX); // its release never comes
+            Press(beside);
+            Assert.False(Release(onX));
+            Assert.Equal(0, Closed());
+
+            Press(onX);
+            Assert.Equal(0, Closed());
+            Assert.True(Release(onX));
+            Assert.Equal(1, Closed());
+            Assert.False(Release(onX));
+            Assert.Equal(1, Closed());
+        }
+        finally
+        {
+            RuntimeEnv.GUIScale = scale;
+        }
+    }
+
+    // ---------- queue cards ----------
+
+    /// <summary>The fields of BetterMods' queue card that BetterUIX reads.</summary>
+    private sealed class Card : GuiElement
+    {
+        public string title = "Stone Quarry", subline = "stonequarry 3.0.1", status = "waiting";
+        public bool statusIsError = false, hasCheckbox = true, isChecked = true, dimmed = false;
+        public LoadedTexture cardTexture = new(null) { IgnoreUndisposed = true };
+
+        public Card(ICoreClientAPI capi) : base(capi, ElementBounds.Fixed(0, 0, 400, 70)) => Bounds.ParentBounds = ElementBounds.Empty;
+    }
+
+    /// <summary>The record of field accessors for <see cref="Card"/>, as <c>Apply</c> makes it for BetterMods' type.</summary>
+    private static object CardFields(Type windows)
+    {
+        MethodInfo access = Loaded.Value.Harmony.GetType("HarmonyLib.AccessTools", throwOnError: true)!.GetMethods(Static)
+            .Single(m => m.Name == "FieldRefAccess" && m.GetGenericArguments().Length == 1
+                && m.GetParameters().Select(p => p.ParameterType).SequenceEqual(new[] { typeof(Type), typeof(string) }));
+        ConstructorInfo create = windows.GetNestedType("CardFields", BindingFlags.NonPublic)!.GetConstructors().Single();
+        return create.Invoke(create.GetParameters().Select(p =>
+        {
+            string field = p.Name == "Texture" ? "cardTexture" : char.ToLowerInvariant(p.Name![0]) + p.Name[1..];
+            return access.MakeGenericMethod(typeof(Card).GetField(field)!.FieldType).Invoke(null, new object[] { typeof(Card), field });
+        }).ToArray());
+    }
+
+    /// <summary>
+    /// One picture per card, a new one only for another size, scale or theme; BetterMods draws its own (true) when the part is off or
+    /// BetterUIX's drawing fails.
+    /// </summary>
+    [GameInstalledFact]
+    public void QueueCard_IsBakedOnce_AndLeftToBetterModsWhenOff()
+    {
+        CrashReproHost.EnsureNativeCairo();
+        Type windows = Mod(ModsScreen + "BetterModsWindows"), state = Mod(ModsScreen + "ModsScreenState");
+        Type runtime = Mod("BetterUIX.Vanilla.MainMenu.MainMenuUixRuntime"), host = Mod("BetterUIX.Vanilla.MainMenu.MainMenuHost");
+        PropertyInfo bridge = state.GetProperty("Bridge", Static)!;
+        FieldInfo theme = host.GetField("theme", Static)!, fontsTried = runtime.GetField("fontsTried", Static)!, hostLogger = host.GetField("logger", Static)!;
+        (object? Theme, object? Tried, object? Logger) saved = (theme.GetValue(null), fontsTried.GetValue(null), hostLogger.GetValue(null));
+        float scale = RuntimeEnv.GUIScale;
+        int bakes = 0;
+        bool broken = false;
+        IGuiAPI gui = Fake.Create<IGuiAPI>((name, args) =>
+        {
+            if (name == "LoadOrUpdateCairoTexture")
+            {
+                if (broken)
+                {
+                    throw new InvalidOperationException("no texture");
+                }
+                bakes++;
+                ((LoadedTexture)args[2]!).TextureId = 1;
+            }
+            return null;
+        });
+        ICoreClientAPI capi = Fake.Create<ICoreClientAPI>((name, _) => name == "get_Gui" ? gui : null);
+        var logger = new RecordingLogger();
+        bool Skips(Card card) => !(bool)Call(windows, "CardPrefix", card, capi)!;
+        try
+        {
+            RuntimeEnv.GUIScale = 1f;
+            fontsTried.SetValue(null, true); // the bundled fonts are not next to this copy of the mod
+            hostLogger.SetValue(null, logger);
+            theme.SetValue(null, ThemeOf(UixThemePresets.Ids.First()));
+            Call(state, "Reset");
+            Call(windows, "Reset");
+            var card = new Card(capi);
+            Assert.False(Skips(card)); // not patched
+            windows.GetField("card", Static)!.SetValue(null, CardFields(windows));
+            Assert.False(Skips(card)); // the Mods screen restyle is not applied
+            Assert.Equal(0, bakes);
+            bridge.SetValue(null, RuntimeHelpers.GetUninitializedObject(bridge.PropertyType));
+
+            void Bakes(int expected, string why)
+            {
+                Assert.True(Skips(card) && Skips(card), $"{why}: BetterMods bakes it ({string.Join(" | ", logger.Warnings)})");
+                Assert.True(bakes == expected, $"{why}: {bakes} bakes instead of {expected}");
+            }
+            Bakes(1, "first");
+            card.Bounds.fixedWidth = 420;
+            Bakes(2, "another size");
+            RuntimeEnv.GUIScale = 1.25f;
+            Bakes(3, "another scale");
+            theme.SetValue(null, ThemeOf(UixThemePresets.Ids.Last()));
+            Bakes(4, "another theme");
+            Assert.True(Skips(new Card(capi)));
+            Assert.Equal(5, bakes); // BetterMods makes new cards on a refresh
+            Assert.Empty(logger.Warnings);
+
+            broken = true;
+            Assert.False(Skips(new Card(capi)));
+            Assert.Single(logger.Warnings);
+            broken = false;
+            Assert.False(Skips(card)); // the part is off from now on
+            Assert.Equal(5, bakes);
+        }
+        finally
+        {
+            Call(windows, "Reset");
+            Call(state, "Reset");
+            theme.SetValue(null, saved.Theme);
+            fontsTried.SetValue(null, saved.Tried);
+            hostLogger.SetValue(null, saved.Logger);
+            RuntimeEnv.GUIScale = scale;
+        }
     }
 
     // ---------- license dialog and another theme ----------

@@ -67,6 +67,9 @@ internal static class BetterModsWindows
     private static readonly UixBypassedHookLog CardHooks = new();
     private static MethodInfo? cardCompose;
 
+    /// <summary>Other mods' patches on what <see cref="CardPrefix"/> skips are looked for once per activation.</summary>
+    private static bool cardHooksChecked;
+
     /// <summary>What the queue card draws, read from its private fields.</summary>
     private sealed record CardFields(AccessTools.FieldRef<object, string> Title, AccessTools.FieldRef<object, string> Subline,
         AccessTools.FieldRef<object, string> Status, AccessTools.FieldRef<object, bool> StatusIsError, AccessTools.FieldRef<object, bool> HasCheckbox,
@@ -110,7 +113,7 @@ internal static class BetterModsWindows
                         AccessTools.FieldRefAccess<bool>(cardType, "hasCheckbox"), AccessTools.FieldRefAccess<bool>(cardType, "isChecked"),
                         AccessTools.FieldRefAccess<bool>(cardType, "dimmed"), AccessTools.FieldRefAccess<LoadedTexture>(cardType, "cardTexture"));
                     cardCompose = p.Method(cardType, nameof(GuiElement.ComposeElements), typeof(Context), typeof(ImageSurface));
-                    p.Prefix(cardCompose, typeof(BetterModsWindows), nameof(CardPrefix));
+                    p.LastPrefix(cardCompose, typeof(BetterModsWindows), nameof(CardPrefix));
                     Add(p, new Spec(QueueName, UixBetterModsText.QueueComposer, Buttons((p.Constant("BackButtonKey"), UixButtonVariant.Outline),
                         (p.Constant("ClearButtonKey"), UixButtonVariant.Outline), (p.Constant("InstallButtonKey"), UixButtonVariant.Primary)), false,
                         UixIcon.Download, false, StatusKey: p.Constant("StatusKey"), Cards: true));
@@ -154,6 +157,7 @@ internal static class BetterModsWindows
         Specs.Clear();
         card = null;
         cardCompose = null;
+        cardHooksChecked = false;
         CardBakes.Clear();
         CardHooks.Reset();
     }
@@ -449,8 +453,12 @@ internal static class BetterModsWindows
             {
                 return false;
             }
-            VanillaBypassedHooks.Report(ModsScreenState.Logger, CardHooks, "BetterUIX's look of BetterMods' install queue cards",
-                $"Set \"{UixVanillaUiConfigJson.RestyleBetterModsInstallQueueKey}\": false in {VanillaUiConfig.FileName} for BetterMods' own cards", SkippedByCard());
+            if (!cardHooksChecked)
+            {
+                cardHooksChecked = true;
+                VanillaBypassedHooks.Report(ModsScreenState.Logger, CardHooks, "BetterUIX's look of BetterMods' install queue cards",
+                    $"Set \"{UixVanillaUiConfigJson.RestyleBetterModsInstallQueueKey}\": false in {VanillaUiConfig.FileName} for BetterMods' own cards", SkippedByCard());
+            }
             using var surface = new ImageSurface(Format.Argb32, w, h);
             using Context ctx = GuiElement.GenContext(surface);
             bool checkbox = fields.HasCheckbox(__instance);

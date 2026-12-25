@@ -548,7 +548,7 @@ public class UixBetterModsPopupIdTests
     /// <summary>BetterMods' id for a pop-up of no special kind.</summary>
     private const string Other = "other";
 
-    /// <summary>Not a question screen: the license window, which BetterUIX tells by its type (BetterMods 1.2.17 up).</summary>
+    /// <summary>Not a question screen: the license window, which BetterUIX tells by its type (BetterMods 1.2.18 up, for game 1.23 1.3.12 up).</summary>
     private const string License = "license";
 
     /// <summary>
@@ -1100,10 +1100,8 @@ internal sealed class BetterModsMetadata
         foreach (TypeDefinitionHandle th in md.TypeDefinitions)
         {
             TypeDefinition td = md.GetTypeDefinition(th);
-            string ns = md.GetString(td.Namespace);
-            string name = md.GetString(td.Name);
-            string full = ns.Length > 0 ? ns + "." + name : name;
-            string shaped = FullName(md, th) + ".";
+            string full = FullName(md, th);
+            string shaped = full + ".";
             var members = new HashSet<string>(StringComparer.Ordinal);
             var constants = new Dictionary<string, object?>(StringComparer.Ordinal);
             foreach (FieldDefinitionHandle fh in td.GetFields())

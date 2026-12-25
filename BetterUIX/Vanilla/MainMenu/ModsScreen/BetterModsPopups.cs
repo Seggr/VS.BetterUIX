@@ -923,7 +923,11 @@ internal sealed class BetterModsCloseButton : GuiElement
 
     public override void RenderInteractiveElements(float deltaTime)
     {
-        if (hover.TextureId != 0 && Bounds.PointInside(api.Input.MouseX, api.Input.MouseY))
+        if (!Bounds.PointInside(api.Input.MouseX, api.Input.MouseY))
+        {
+            click.Cancel(); // a press whose release never came must not wait for the end of a later drag
+        }
+        else if (hover.TextureId != 0)
         {
             api.Render.Render2DTexturePremultipliedAlpha(hover.TextureId, Bounds.renderX, Bounds.renderY, hover.Width, hover.Height);
         }

@@ -94,11 +94,15 @@ internal sealed class BetterModsPatcher
 
     public void Prefix(MethodInfo original, Type owner, string name) => Add(original, owner, name, prefix: true);
 
-    private void Add(MethodInfo original, Type owner, string name, bool prefix)
+    /// <summary>A prefix that runs after every other mod's (as <see cref="VanillaCompat.LastPrefix"/>): for one that replaces the original.</summary>
+    public void LastPrefix(MethodInfo original, Type owner, string name) => Add(original, owner, name, prefix: true, Priority.Last);
+
+    private void Add(MethodInfo original, Type owner, string name, bool prefix, int priority = Priority.Normal)
     {
         MethodInfo own = AccessTools.DeclaredMethod(owner, name) ?? throw new MissingMethodException(owner.Name, name);
         applied.Add((original, own)); // listed first, so a failed patch is removed too
-        harmony.Patch(original, prefix: prefix ? new HarmonyMethod(own) : null, postfix: prefix ? null : new HarmonyMethod(own));
+        var patch = new HarmonyMethod(own) { priority = priority };
+        harmony.Patch(original, prefix: prefix ? patch : null, postfix: prefix ? null : patch);
     }
 
     /// <summary>Where the text buttons of a composer are, for <see cref="UixBetterModsButtons"/>.</summary>
