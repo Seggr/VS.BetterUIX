@@ -340,26 +340,33 @@ internal static partial class BetterModsIngame
     }
 
     /// <summary>
-    /// Draws a texture of whole px and puts it into <paramref name="texture"/>. <paramref name="straightAlpha"/>: for a texture BetterMods
-    /// draws without premultiplied alpha (<c>Render2DTexture</c>).
+    /// Draws a texture of whole px and puts it into <paramref name="texture"/>. <paramref name="finish"/> may change its pixels (B, G, R, A,
+    /// premultiplied) before that.
     /// </summary>
-    private static void Bake(ICoreClientAPI api, int width, int height, ref LoadedTexture texture, Action<Context> paint, bool straightAlpha = false)
+    private static void Bake(ICoreClientAPI api, int width, int height, ref LoadedTexture texture, Action<Context> paint, Action<byte[]>? finish = null)
     {
         using var surface = new ImageSurface(Format.Argb32, Math.Max(1, width), Math.Max(1, height));
         using (var ctx = new Context(surface))
         {
             paint(ctx);
         }
-        if (straightAlpha)
+        if (finish is not null)
         {
-            surface.Flush();
-            byte[] pixels = new byte[surface.Stride * surface.Height];
-            Marshal.Copy(surface.DataPtr, pixels, 0, pixels.Length);
-            UixStraightAlpha.FromPremultiplied(pixels);
+            byte[] pixels = Pixels(surface);
+            finish(pixels);
             Marshal.Copy(pixels, 0, surface.DataPtr, pixels.Length);
             surface.MarkDirty();
         }
         TextureUpload.Upload(api, surface, ref texture);
+    }
+
+    /// <summary>A copy of a surface's pixels.</summary>
+    private static byte[] Pixels(ImageSurface surface)
+    {
+        surface.Flush();
+        byte[] pixels = new byte[surface.Stride * surface.Height];
+        Marshal.Copy(surface.DataPtr, pixels, 0, pixels.Length);
+        return pixels;
     }
 
     private static UixVisual Look(string className, UixTheme theme) => UixStyleRegistry.Resolve(className, theme).Normal;

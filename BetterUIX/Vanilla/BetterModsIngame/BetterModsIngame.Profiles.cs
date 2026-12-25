@@ -38,6 +38,8 @@ internal static partial class BetterModsIngame
     private static AccessTools.FieldRef<object, int>? bakedHoveredTab;
     private static AccessTools.FieldRef<object, int>? selectedChip;
     private static AccessTools.FieldRef<object, int>? bulkState;
+    private static Type? bulkType;
+    private static Type? chipsType;
     private static FieldInfo? chipsField;
     private static MethodInfo? chipText;
     private static MethodInfo? chipLabel;
@@ -74,7 +76,9 @@ internal static partial class BetterModsIngame
         bakedHoveredTab = OptionalInt(UixBetterModsIngameContract.ProfileTabs, UixBetterModsIngameContract.BakedHoveredTab);
         selectedChip = Field<int>(UixBetterModsIngameContract.ModChips, "selected");
         bulkState = Field<int>(UixBetterModsIngameContract.BulkToggle, "State");
-        chipsField = AccessTools.DeclaredField(TypeOf(UixBetterModsIngameContract.ModChips), "chips");
+        bulkType = TypeOf(UixBetterModsIngameContract.BulkToggle);
+        chipsType = TypeOf(UixBetterModsIngameContract.ModChips);
+        chipsField = AccessTools.DeclaredField(chipsType, "chips");
         chipText = Method(UixBetterModsIngameContract.ChipRules, "Text");
         chipLabel = Method(UixBetterModsIngameContract.ChipRules, "Label");
 
@@ -124,7 +128,7 @@ internal static partial class BetterModsIngame
             ReportSkippedHooks();
             modList = (GuiElementCellList<ModCellEntry>)list!;
             chipsNarrow = layout == UixBetterModsProfilesLayout.Native;
-            emptyDrawer = OfType(interactive, UixBetterModsIngameContract.BulkToggle) ?? OfType(interactive, UixBetterModsIngameContract.ModChips);
+            emptyDrawer = OfType(interactive, bulkType) ?? OfType(interactive, chipsType);
             if (!chipsNarrow)
             {
                 BakeTabsAgain(profiles!);
@@ -138,8 +142,7 @@ internal static partial class BetterModsIngame
             return true;
         });
 
-    private static GuiElement? OfType(Dictionary<string, GuiElement> elements, string type)
-        => elements.Values.FirstOrDefault(e => string.Equals(e.GetType().FullName, type, StringComparison.Ordinal));
+    private static GuiElement? OfType(Dictionary<string, GuiElement> elements, Type? type) => elements.Values.FirstOrDefault(e => e.GetType() == type);
 
     /// <summary>A field BetterUIX can do without: null when this BetterMods does not have it.</summary>
     private static AccessTools.FieldRef<object, int>? OptionalInt(string type, string name)
@@ -210,7 +213,7 @@ internal static partial class BetterModsIngame
                         TabText(ctx, theme, tab, names[i], x, widths[i], height, underline: false);
                     }
                 }
-            }, straightAlpha: true);
+            }, static pixels => UixStraightAlpha.FromPremultiplied(pixels)); // BetterMods draws it with Render2DTexture
         }
         catch (Exception ex)
         {
@@ -231,21 +234,14 @@ internal static partial class BetterModsIngame
             bool viewed = __0 == activeIndex!(__instance);
             string name = ___tabNames[__0];
             int width = ___tabWidths[__0];
-            ElementBounds bounds = __instance.Bounds;
             int height = Math.Max(1, (int)__instance.Bounds.InnerHeight + 1);
             Bake(elementApi!(__instance), width, height, ref __1, ctx =>
             {
                 UixVisual v = viewed ? Look(UixModsScreenStyles.ProfileTabViewedClass, theme)
                     : UixStyleRegistry.Resolve(UixModsScreenStyles.ProfileTabClass, theme).Hover;
-                if (!viewed)
-                {
-                    // Drawn over the strip, which has this name too: cover it, else it shows through the fill beside the new one.
-                    Rectangle(ctx, WindowColor(theme, bounds), 0, 0, width, height);
-                    TabRule(ctx, theme, width, height);
-                }
                 ModsPaint.Fill(ctx, v with { BorderWidth = 0f }, 0, 0, width, height);
                 TabText(ctx, theme, v, name, 0, width, height, underline: viewed);
-            });
+            }, viewed ? null : pixels => TakeOutStrip(pixels, theme, name, width, height));
         }
         catch (Exception ex)
         {
@@ -261,12 +257,18 @@ internal static partial class BetterModsIngame
         Rectangle(ctx, line.BorderColor, 0, height - thickness, width, thickness);
     }
 
-    /// <summary>The opaque colour of the window behind an element (its surface runs from top to bottom).</summary>
-    private static UixColor WindowColor(UixTheme theme, ElementBounds element)
+    /// <summary>
+    /// Takes the resting name in the strip out of the texture of the hovered tab, which has the same name at the same px. Nothing covers it:
+    /// what is behind the strip may be the game's own background, and any plate would show.
+    /// </summary>
+    private static void TakeOutStrip(byte[] pixels, UixTheme theme, string name, int width, int height)
     {
-        UixVisual window = UixLegacyStyles.DialogBackground(theme, shade: false, 1f, 0f).Surface;
-        double part = element.ParentBounds is { OuterHeight: > 0 } parent ? (element.absY + element.InnerHeight / 2 - parent.absY) / parent.OuterHeight : 0;
-        return UixColor.Lerp(window.FillFrom, window.FillTo, (float)Math.Clamp(part, 0, 1)) with { A = 1f };
+        using var strip = new ImageSurface(Format.Argb32, width, height);
+        using (var ctx = new Context(strip))
+        {
+            TabText(ctx, theme, Look(UixModsScreenStyles.ProfileTabClass, theme), name, 0, width, height, underline: false);
+        }
+        UixShowThrough.Remove(pixels, Pixels(strip), theme.Colors.Surface);
     }
 
     private static void TabText(Context ctx, UixTheme theme, in UixVisual tab, string name, double x, double width, double height, bool underline)

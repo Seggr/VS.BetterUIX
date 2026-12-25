@@ -248,6 +248,38 @@ public static class UixStraightAlpha
     }
 }
 
+/// <summary>
+/// For a texture drawn over another one that has the same text in another colour and stays: the soft edges of both would add up and the
+/// text would look bolder. Pure.
+/// </summary>
+public static class UixShowThrough
+{
+    /// <summary>
+    /// Takes out of <paramref name="top"/>, in place, what shows of <paramref name="below"/> through it, so that both together look like the
+    /// top alone. Pixels are premultiplied, 4 bytes with the alpha last (Cairo's ARGB32 on little-endian), of the same size;
+    /// <paramref name="below"/> is drawn without premultiplied alpha (<see cref="UixStraightAlpha"/>). <paramref name="ground"/> is about the
+    /// colour behind both: it only matters at the edges of the text, where both are empty nothing changes.
+    /// </summary>
+    public static void Remove(Span<byte> top, ReadOnlySpan<byte> below, UixColor ground)
+    {
+        ReadOnlySpan<float> behind = stackalloc float[] { ground.B, ground.G, ground.R };
+        for (int i = 0; i + 3 < top.Length && i + 3 < below.Length; i += 4)
+        {
+            int covered = below[i + 3];
+            float through = 1f - top[i + 3] / 255f;
+            if (covered == 0 || through <= 0f)
+            {
+                continue;
+            }
+            for (int c = 0; c < 3; c++)
+            {
+                float shown = Math.Min(below[i + c], covered) - covered * behind[c];
+                top[i + c] = (byte)Math.Clamp(MathF.Round(top[i + c] - shown * through), 0f, 255f);
+            }
+        }
+    }
+}
+
 /// <summary>What a text of BetterMods' in-game windows says, from its font (never from its words).</summary>
 public enum UixBetterModsTextRole
 {
