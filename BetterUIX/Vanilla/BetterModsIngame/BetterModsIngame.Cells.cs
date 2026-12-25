@@ -42,7 +42,9 @@ internal static partial class BetterModsIngame
         public bool Painted;
 
         public int Version = -1;
-        public bool SwitchPlaced;
+
+        /// <summary>Drawn at least once: from then on hovers and the switch move, before that they start where they belong.</summary>
+        public bool Shown;
 
         /// <summary>The parts of a compact row (unscaled, from the cell's outer corner); null: a classic card.</summary>
         public UixModRowParts? Row;
@@ -71,6 +73,7 @@ internal static partial class BetterModsIngame
     private static AccessTools.FieldRef<GuiElementModCell, int>? cellLeftHover;
     private static AccessTools.FieldRef<GuiElementModCell, int>? cellRightHover;
     private static AccessTools.FieldRef<GuiElementModCell, int>? cellSwitchOn;
+    private static Action<GuiElementModCell>? composeCell;
     private static System.Func<ModCellEntry, bool>? isCompact;
     private static System.Func<ModCellEntry, bool>? hasUpdateMarker;
     private static System.Func<ModCellEntry, int>? iconButtonCount;
@@ -99,7 +102,9 @@ internal static partial class BetterModsIngame
             new[] { typeof(GuiElementModCell), typeof(string).MakeByRefType(), typeof(CairoFont).MakeByRefType(), typeof(double).MakeByRefType() });
 
         patcher.Patch(Method(UixBetterModsIngameContract.ProfilesDialog, "CreateModCell"), postfix: nameof(CreateCellPostfix));
-        patcher.Patch(Method(typeof(GuiElementModCell), "Compose"), postfix: nameof(CellComposePostfix));
+        MethodInfo compose = Method(typeof(GuiElementModCell), "Compose");
+        patcher.Patch(compose, postfix: nameof(CellComposePostfix));
+        composeCell = compose.CreateDelegate<Action<GuiElementModCell>>();
         patcher.Patch(Method(typeof(GuiElementModCell), nameof(GuiElementModCell.OnRenderInteractiveElements), typeof(ICoreClientAPI), typeof(float)),
             prefix: nameof(CellRenderPrefix), postfix: nameof(CellRenderPostfix));
     }
@@ -407,15 +412,43 @@ internal static partial class BetterModsIngame
 
     // ---------- per frame ----------
 
+    /// <summary>
+    /// The game composes a cell in its first render, which is after <see cref="CellRenderPrefix"/>. A cell without a texture is composed
+    /// here, so that its first frame already has everything that lies under the texture.
+    /// </summary>
+    private static bool ComposeFirst(GuiElementModCell cell, CellLook look)
+    {
+        if (cellTexture!(cell) is not { TextureId: 0 })
+        {
+            return false;
+        }
+        try
+        {
+            composeCell!(cell);
+        }
+        catch (Exception)
+        {
+            return false; // the game composes it itself now, with the same outcome
+        }
+        return look.Painted;
+    }
+
     public static void CellRenderPrefix(GuiElementModCell __instance, ICoreClientAPI __0, float __1)
     {
-        if (!Cells.TryGetValue(__instance, out CellLook? look) || !look.Painted)
+        if (!Cells.TryGetValue(__instance, out CellLook? look))
         {
             return;
         }
         if (Session(ProfilesName, ProfilesOn, __0) is not { } rt)
         {
-            Unpaint(__instance, look, null);
+            if (look.Painted)
+            {
+                Unpaint(__instance, look, null);
+            }
+            return;
+        }
+        if (!look.Painted && !ComposeFirst(__instance, look))
+        {
             return;
         }
         if (look.Version != MainMenuUi.Version)
@@ -439,7 +472,7 @@ internal static partial class BetterModsIngame
             bool hovered = b.PointInside(mx, my) && b.ParentBounds?.ParentBounds is { } clip && clip.PointInside(mx, my) && !ProfilesPopupOpen();
             string cls = Failed(__instance) ? UixModsScreenStyles.CardErrorClass : __instance.On ? UixModsScreenStyles.CardClass : UixModsScreenStyles.CardOffClass;
             UixStateStyles card = UixStyleRegistry.Resolve(cls, theme);
-            Draw(rt, UixVisual.Lerp(card.Normal, card.Hover, Animate(look.Hover, hovered, theme, __1)), ModsPaint.Rect(ox, oy, b.OuterWidth, b.OuterHeight), s);
+            Draw(rt, UixVisual.Lerp(card.Normal, card.Hover, Animate(look.Hover, hovered, theme, __1, look.Shown)), ModsPaint.Rect(ox, oy, b.OuterWidth, b.OuterHeight), s);
 
             // A compact row shows an empty well for a mod without an icon, a card does not (its text starts at the left then).
             if (look.Row is not null || __instance.cell?.Mod?.Icon is not null)
@@ -451,7 +484,7 @@ internal static partial class BetterModsIngame
             {
                 UixStateStyles more = UixStyleRegistry.Resolve(UixModsScreenStyles.CardButtonIconClass, theme);
                 bool hot = hovered && Inside(look.More, mx - b.absX, my - b.absY);
-                Draw(rt, UixVisual.Lerp(more.Normal, more.Hover, Animate(look.MoreHover, hot, theme, __1)), Offset(look.More, ox, oy), s);
+                Draw(rt, UixVisual.Lerp(more.Normal, more.Hover, Animate(look.MoreHover, hot, theme, __1, look.Shown)), Offset(look.More, ox, oy), s);
             }
             foreach ((UixRect rect, string className) in look.Icons)
             {
@@ -488,7 +521,7 @@ internal static partial class BetterModsIngame
             }
             if (look.Picker.Width > 0)
             {
-                float t = Animate(look.PickerHover, hovered && Inside(look.Picker, mx - b.absX, my - b.absY), theme, __1);
+                float t = Animate(look.PickerHover, hovered && Inside(look.Picker, mx - b.absX, my - b.absY), theme, __1, look.Shown);
                 if (t > 0.001f)
                 {
                     UixVisual hover = UixStyleRegistry.Resolve(UixModsScreenStyles.CardVersionClass, theme).Hover;
@@ -497,15 +530,14 @@ internal static partial class BetterModsIngame
             }
 
             float target = __instance.On ? 1f : 0f;
-            if (!look.SwitchPlaced)
+            if (!look.Shown)
             {
                 look.Switch.SnapTo(target);
-                look.SwitchPlaced = true;
             }
             look.Switch.AnimateTo(target, theme.Motion.Seconds(UixDuration.Normal), UixEasing.Resolve(theme.Motion.EasingStandard));
             look.Switch.Update(__1);
             bool enabled = __instance.OnMouseDownOnCellRight is not null;
-            float over = Animate(look.SwitchHover, enabled && hovered && mx - b.absX > split, theme, __1);
+            float over = Animate(look.SwitchHover, enabled && hovered && mx - b.absX > split, theme, __1, look.Shown);
             UixRect square = look.Row is { } row
                 ? UixBetterModsIngameLayout.RowSwitch(row, s)
                 : UixModCardLayout.Switch(b.absPaddingX, b.absPaddingY, b.InnerWidth, s);
@@ -516,6 +548,7 @@ internal static partial class BetterModsIngame
                 Draw(rt, UixLegacyStyles.SwitchTrack(theme, p, over, enabled), g.Track, g.Unit);
                 Draw(rt, UixLegacyStyles.SwitchThumb(theme, p, enabled), UixLegacySwitchLayout.Thumb(g, p), g.Unit);
             }
+            look.Shown = true;
         }
         catch (Exception ex)
         {
@@ -529,9 +562,16 @@ internal static partial class BetterModsIngame
 
     private static bool Inside(UixRect r, double x, double y) => x >= r.X && x < r.Right && y >= r.Y && y < r.Bottom;
 
-    /// <summary>Moves a hover animation on by one frame; its progress from 0 to 1.</summary>
-    private static float Animate(AnimatedValue<float> value, bool on, UixTheme theme, float dt)
+    /// <summary>
+    /// Moves a hover animation on by one frame; its progress from 0 to 1. With <paramref name="shown"/> false (never drawn yet) it starts at
+    /// its end: the filter makes all cells anew on each letter, and the one under the pointer must not fade in each time.
+    /// </summary>
+    private static float Animate(AnimatedValue<float> value, bool on, UixTheme theme, float dt, bool shown = true)
     {
+        if (!shown)
+        {
+            value.SnapTo(on ? 1f : 0f);
+        }
         value.AnimateTo(on ? 1f : 0f, theme.Motion.Seconds(UixDuration.Fast), UixEasing.Resolve(theme.Motion.EasingStandard));
         value.Update(dt);
         return Math.Clamp(value.Value, 0f, 1f);
@@ -552,5 +592,6 @@ internal static partial class BetterModsIngame
     {
         Cells.Clear();
         cellBridge = null;
+        composeCell = null;
     }
 }

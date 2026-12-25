@@ -46,6 +46,7 @@ internal static partial class ModsCardPatch
     private static AccessTools.FieldRef<GuiElementModCell, int>? rightHighlight;
     private static AccessTools.FieldRef<GuiElementModCell, int>? switchOn;
     private static AccessTools.FieldRef<GuiElement, ICoreClientAPI>? elementApi;
+    private static Action<GuiElementModCell>? composeCell;
 
     /// <summary>Per-cell paint state.</summary>
     private sealed class CellPaint
@@ -53,7 +54,10 @@ internal static partial class ModsCardPatch
         public bool Painted;
         public bool Runtime;
         public int Version = -1;
+
+        /// <summary>Drawn at least once: from then on hovers and the switch move, before that they start where they belong.</summary>
         public bool Started;
+
         public AnimatedValue<float> Switch { get; } = AnimatedValue.Float(0f);
         public AnimatedValue<float> Hover { get; } = AnimatedValue.Float(0f);
         public AnimatedValue<float> SwitchHover { get; } = AnimatedValue.Float(0f);
@@ -135,6 +139,8 @@ internal static partial class ModsCardPatch
             rightHighlight = AccessTools.FieldRefAccess<GuiElementModCell, int>("rightHighlightTextureId");
             switchOn = AccessTools.FieldRefAccess<GuiElementModCell, int>("switchOnTextureId");
             elementApi = AccessTools.FieldRefAccess<GuiElement, ICoreClientAPI>("api");
+            composeCell = (AccessTools.DeclaredMethod(typeof(GuiElementModCell), "Compose", Type.EmptyTypes)
+                ?? throw new MissingMethodException(nameof(GuiElementModCell), "Compose")).CreateDelegate<Action<GuiElementModCell>>();
             return true;
         }
         catch (Exception ex)
@@ -458,13 +464,46 @@ internal static partial class ModsCardPatch
 
     // ---------- per frame ----------
 
+    /// <summary>
+    /// The game composes a cell in its first render, which is after <see cref="RenderPrefix"/>. A cell without a texture is composed here,
+    /// so that its first frame already has everything that lies under the texture.
+    /// </summary>
+    private static bool ComposeFirst(GuiElementModCell cell, CellPaint paint)
+    {
+        if (cellTexture!(cell) is not { TextureId: 0 })
+        {
+            return false;
+        }
+        try
+        {
+            composeCell!(cell);
+        }
+        catch (Exception)
+        {
+            return false; // the game composes it itself now, with the same outcome
+        }
+        return paint.Painted;
+    }
+
+    /// <summary>Moves a hover animation on by one frame; its progress from 0 to 1. In a cell's first frame it starts at its end.</summary>
+    private static float Animate(CellPaint paint, AnimatedValue<float> value, bool on, UixMotion motion, float dt)
+    {
+        if (!paint.Started)
+        {
+            value.SnapTo(on ? 1f : 0f);
+        }
+        value.AnimateTo(on ? 1f : 0f, motion.Seconds(UixDuration.Fast), UixEasing.Resolve(motion.EasingStandard));
+        value.Update(dt);
+        return Math.Clamp(value.Value, 0f, 1f);
+    }
+
     public static void RenderPrefix(GuiElementModCell __instance, ICoreClientAPI __0, float __1)
     {
-        if (!paints.TryGetValue(__instance, out CellPaint? paint) || !paint.Painted)
+        if (!paints.TryGetValue(__instance, out CellPaint? paint))
         {
             return;
         }
-        if (!ModsScreenState.Active(Part) || ModsScreenState.Bridge is not { } bridge)
+        if (!ModsScreenState.Active(Part) || ModsScreenState.Bridge is not { } bridge || (!paint.Painted && !ComposeFirst(__instance, paint)))
         {
             return;
         }
@@ -487,20 +526,16 @@ internal static partial class ModsCardPatch
                 return;
             }
             UixTheme theme = rt.Theme;
-            UixMotion motion = theme.Motion;
-            System.Func<float, float> easing = UixEasing.Resolve(motion.EasingStandard);
             ElementBounds b = __instance.Bounds;
             ModContainer? mod = __instance.cell?.Mod;
             bool failed = mod?.Info is null || mod.Error.HasValue;
             int mx = __0.Input.MouseX;
             int my = __0.Input.MouseY;
             bool hovered = b.PointInside(mx, my) && !(ModsScreenState.Screen is { } screen && bridge.PopupOpen(screen));
-            paint.Hover.AnimateTo(hovered ? 1f : 0f, motion.Seconds(UixDuration.Fast), easing);
-            paint.Hover.Update(__1);
             string cls = failed ? UixModsScreenStyles.CardErrorClass
                 : __instance.On ? UixModsScreenStyles.CardClass : UixModsScreenStyles.CardOffClass;
             UixStateStyles styles = UixStyleRegistry.Resolve(cls, theme);
-            UixVisual v = UixVisual.Lerp(styles.Normal, styles.Hover, Math.Clamp(paint.Hover.Value, 0f, 1f));
+            UixVisual v = UixVisual.Lerp(styles.Normal, styles.Hover, Animate(paint, paint.Hover, hovered, theme.Motion, __1));
             float scale = (float)ModsPaint.Scale;
             rt.Shapes.Draw(v.ToShapeStyle(ModsPaint.Rect((int)b.absX, (int)b.absY, b.OuterWidth, b.OuterHeight), theme, scale), UixZ.Base);
             if (paint.Row && paint.Parts is { } parts)
@@ -557,14 +592,12 @@ internal static partial class ModsCardPatch
             if (!paint.Started)
             {
                 paint.Switch.SnapTo(target);
-                paint.Started = true;
             }
             paint.Switch.AnimateTo(target, motion.Seconds(UixDuration.Normal), easing);
             paint.Switch.Update(__1);
             bool enabled = __instance.OnMouseDownOnCellRight is not null;
             Vintagestory.API.MathTools.Vec2d? local = b.PositionInside(__0.Input.MouseX, __0.Input.MouseY);
-            paint.SwitchHover.AnimateTo(enabled && local is not null && local.X > split ? 1f : 0f, motion.Seconds(UixDuration.Fast), easing);
-            paint.SwitchHover.Update(__1);
+            float over = Animate(paint, paint.SwitchHover, enabled && local is not null && local.X > split, motion, __1);
             UixRect square = paint.Row && paint.Parts is { } rowParts
                 ? RowSwitchSquare(rowParts, s)
                 : UixModCardLayout.Switch(b.absPaddingX, b.absPaddingY, b.InnerWidth, s);
@@ -572,13 +605,14 @@ internal static partial class ModsCardPatch
             {
                 RenderRowOver(__instance, paint, overParts, rt, __1);
             }
+            paint.Started = true;
             UixLegacySwitchGeometry g = UixLegacySwitchLayout.Compute((float)((int)b.absX + square.X), (float)((int)b.absY + square.Y), square.Width, 0f);
             if (g.Unit <= 0f)
             {
                 return;
             }
             float p = Math.Clamp(paint.Switch.Value, 0f, 1f);
-            rt.Shapes.Draw(UixLegacyStyles.SwitchTrack(theme, p, paint.SwitchHover.Value, enabled).ToShapeStyle(g.Track, theme, g.Unit), UixZ.Base);
+            rt.Shapes.Draw(UixLegacyStyles.SwitchTrack(theme, p, over, enabled).ToShapeStyle(g.Track, theme, g.Unit), UixZ.Base);
             rt.Shapes.Draw(UixLegacyStyles.SwitchThumb(theme, p, enabled).ToShapeStyle(UixLegacySwitchLayout.Thumb(g, p), theme, g.Unit), UixZ.Base);
         }
         catch (Exception ex)
@@ -599,8 +633,6 @@ internal static partial class ModsCardPatch
             return;
         }
         UixTheme theme = rt.Theme;
-        UixMotion motion = theme.Motion;
-        System.Func<float, float> easing = UixEasing.Resolve(motion.EasingStandard);
         float s = (float)ModsPaint.Scale;
         ICoreClientAPI api = elementApi!(cell);
         float ox = (int)cell.Bounds.absX;
@@ -608,10 +640,8 @@ internal static partial class ModsCardPatch
         foreach (IconButtonPaint icon in paint.Icons)
         {
             bool hot = cellHovered && icon.Button.Clickable && !ModManagerLayout.MenuCoversRows && Over(cell, icon.Rect, api);
-            icon.Hover.AnimateTo(hot ? 1f : 0f, motion.Seconds(UixDuration.Fast), easing);
-            icon.Hover.Update(dt);
             UixStateStyles styles = UixStyleRegistry.Resolve(icon.Button.Icon?.ClassName ?? UixModsScreenStyles.CardButtonIconClass, theme);
-            UixVisual v = UixVisual.Lerp(styles.Normal, styles.Hover, Math.Clamp(icon.Hover.Value, 0f, 1f));
+            UixVisual v = UixVisual.Lerp(styles.Normal, styles.Hover, Animate(paint, icon.Hover, hot, theme.Motion, dt));
             rt.Shapes.Draw(v.ToShapeStyle(Scaled(icon.Rect, ox, oy, s), theme, s), UixZ.Base);
         }
     }
