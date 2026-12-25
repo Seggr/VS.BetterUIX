@@ -1,9 +1,9 @@
 # BetterMods' remaining windows
 
-Approved by the user on 2026-12-24. The pictures are the approved mock-ups (theme Ash & Blood), not screenshots of the game.
+Approved by the user on 2026-12-24, except picture 43. The pictures are the approved mock-ups (theme Ash & Blood), not screenshots of the game.
 The playground shows the same sheets as the mirror of the shipped look: Interfaces view, "BetterMods' other windows"
 (`playground/js/views/mainmenu-bettermods-windows.js`) for pictures 01 to 19 and "BetterMods dialogs in a world"
-(`playground/js/views/ingame-bettermods.js`) for pictures 20 to 42.
+(`playground/js/views/ingame-bettermods.js`) for pictures 20 to 43.
 
 | Picture | Shows | Config key (`ModConfig/betteruix-vanilla.json`) |
 |---|---|---|
@@ -24,6 +24,7 @@ The playground shows the same sheets as the mirror of the shipped look: Interfac
 | 30 - 34 | Mod browser in a world | `RestyleBetterModsBrowserDialog` |
 | 35 - 37 | Config editor in a world | `RestyleBetterModsConfigDialog` |
 | 38 - 42 | Mod Profiles in German and Russian, at GUI scale 1.25 and 2, in the smallest window | `RestyleBetterModsProfilesDialog` |
+| 43 (**not approved yet**) | Mod Profiles in a world, classic layout in a low window: an empty filter without the icon | `RestyleBetterModsProfilesDialog` |
 
 ## Choices for pictures 01 to 19
 
@@ -62,3 +63,4 @@ The playground shows the same sheets as the mirror of the shipped look: Interfac
   cards have badges for the type and for "Core" only, the rest is in the note, the marker and the buttons.
 - The chosen entry of the version menu has the same highlight as the drop-down lists on the main menu (primary at 25 %), a little
   stronger than in picture 25.
+- Picture 29, lower part: newer BetterMods lowers the classic list until the dialog fits the window, so its edges are no longer cut.

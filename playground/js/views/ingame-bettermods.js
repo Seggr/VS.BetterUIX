@@ -1,13 +1,13 @@
 // BetterMods' three big dialogs in a world as BetterUIX paints them (C#: BetterUIX/Vanilla/BetterModsIngame/*): Mod Profiles
 // (GuiDialogModProfiles, native and classic layout), the mod browser (GuiDialogModDbBrowser) and the config editor
-// (GuiDialogConfigEditor). Approved 2026-12-24 (docs/concepts/bettermods-windows, pictures 20 to 42). PAINT ONLY: every position, size,
-// text and element order is BetterMods'. The numbers C# paints with come from ../ingame-bettermods-consts.js (synced); BMI holds the
+// (GuiDialogConfigEditor). Approved 2026-12-24 (docs/concepts/bettermods-windows, pictures 20 to 42; 43 is not approved yet).
+// PAINT ONLY: every position, size, text and element order is BetterMods'. The numbers C# paints with come from ../ingame-bettermods-consts.js (synced); BMI holds the
 // rest of BetterMods' own layout, which only this page needs. Each entry is one sheet (data-bi-sheet) of labelled states.
 // Texts and sample data: ingame-bettermods-text.js.
 
 import { esc, icon, section } from './_html.js';
 import { themeToCssVars } from '../theme.js';
-import { BM_ACCENT, BM_INGAME, profileAccent, profileTextRight } from '../ingame-bettermods-consts.js';
+import { BM_ACCENT, BM_INGAME, emptyPlaces, profileAccent, profileTextRight } from '../ingame-bettermods-consts.js';
 import { editorColumns } from '../mainmenu-bettermods-consts.js';
 import { MODS_MOCK, MODS_STYLE, modCardLayout } from '../mainmenu-mods-consts.js';
 import { styleVars as popupVars } from './mainmenu-bettermods.js';
@@ -78,6 +78,8 @@ const BMI = {
   // Mod Profiles, classic layout
   classicWidth: 700,
   classicMin: 320,
+  classicMinList: 92,
+  classicAround: 174,
   tabRow: 30,
   tabGap: 4,
   toolbarGap: 6,
@@ -178,6 +180,16 @@ function dialog(name, w, h, inner, over = '', movable = 'Movable') {
   const box = `left:${P - 1}px;top:${P - 1}px;width:${w}px;height:${h}px`;
   const html = K.win({ w: w + 2 * P, h: h + 2 * P, title: name, barHeight: BMI.titleBar, body: `<div class="mk-abs" style="${box}">${inner}</div>` }).replace(/>Movable</, `>${esc(movable)}<`);
   return { w: w + 2 * P, h: h + 2 * P, html: html + (over ? `<div class="mk-abs" style="${box}">${over}</div>` : '') };
+}
+
+/** "Nothing found" in the middle of a list h high (UixBetterModsIngameLayout.EmptyPlaces): a low list has no room for the icon. */
+function emptyText(filter, h) {
+  const p = emptyPlaces(h);
+  const line = (y, size, color, weight, value) => `<span class="mk-abs" style="left:0;width:100%;top:calc(50% + ${y - LINE[size] / 2}px);height:${LINE[size]}px;line-height:${LINE[size]}px;text-align:center;white-space:nowrap;font-size:${size}px;color:${color};font-weight:${weight}">${esc(value)}</span>`;
+  return `<div class="mk-abs" data-uix-style="mods.empty" style="left:0;top:0;width:100%;height:${h}px;color:${COLOR.muted}">`
+    + (p.icon ? `<span class="mk-abs" style="left:calc(50% - ${G.emptyIcon / 2}px);top:calc(50% + ${G.emptyIconY - G.emptyIcon / 2}px);height:${G.emptyIcon}px">${icon('search', { size: G.emptyIcon })}</span>` : '')
+    + line(p.lineY, G.emptyLineSize, COLOR.text, 'var(--uix-weight-heading)', `No mods match "${filter}"`)
+    + line(p.hintY, G.emptyHintSize, COLOR.muted, 400, 'The filter looks at mod names and mod ids.') + '</div>';
 }
 
 const even = (v) => Math.round(v / 2) * 2;
@@ -410,7 +422,7 @@ function native(o = {}) {
   const rowPitch = B.row + B.rowGap;
   const contentH = shownMods.length * rowPitch - B.rowGap + 2 * B.listPad;
   const rows = shownMods.map((m, i) => modRow(m, cellW, B.listPad + i * rowPitch, { L, hover: m.id === o.menu ? 'version' : o.hover?.[m.id] })).join('');
-  const emptyHtml = o.empty ? `<div class="uix-mods-empty mk-abs" data-uix-style="mods.empty" style="left:0;top:0;width:100%;height:100%">${icon('search', { size: 30 })}<p>No mods match "${esc(o.filter)}"</p><small>The filter looks at mod names and mod ids.</small></div>` : '';
+  const emptyHtml = o.empty ? emptyText(o.filter, bodyBottom - top - 2 * B.insetPad) : '';
   parts.push(well(mx, top, insetW, bodyBottom - top, `<div class="mk-abs" style="left:${B.listPad}px;top:0">${rows}</div>${emptyHtml}`, { contentH: Math.max(bodyBottom - top - 6, contentH), scroll: o.scroll ?? 0 }));
 
   // status bar
@@ -430,14 +442,15 @@ function native(o = {}) {
 
 // ---------- Mod Profiles, classic layout ----------
 
-/** o: W, H, scale, profiles, viewed, mods, tabScroll 0..1, scroll. */
+/** o: W, H, scale, profiles, viewed, mods, tabScroll 0..1, scroll, filter with empty (no mod matches it). */
 function classic(o = {}) {
   const B = BMI;
   const L = D.TEXT.en;
   const uw = (o.W ?? 1280) / (o.scale ?? 1);
   const uh = (o.H ?? 720) / (o.scale ?? 1);
   const w = clamp(uw - 2 * B.padding - B.reserve, B.classicMin, B.classicWidth);
-  const listH = clamp(uh - 260 - B.rowShift, 200 - B.rowShift, 520 - B.rowShift);
+  // BetterMods' DialogHeights.ProfileList: the list gives way until the dialog fits, down to about one card.
+  const listH = Math.min(clamp(uh - 260, 200, 520) - B.rowShift, Math.max(uh - B.classicAround - B.rowShift, B.classicMinList));
   const profiles = o.profiles ?? D.PROFILES;
   const viewed = o.viewed ?? 0;
   const mods = o.mods ?? D.MODS;
@@ -461,15 +474,16 @@ function classic(o = {}) {
   const boxX = B.insetPad + B.listPad + cellW - B.cellPadX - 29;
   const sortW = Math.max(...L.sorts.map((s) => Math.ceil(buttonInk(s, 15)))) + B.buttonPadX + 1;
   const filterW = Math.min(220, boxX - sortW - 40 - 3 * B.toolbarGap);
-  parts.push(field(0, barY, filterW, B.header, L.filter, { placeholder: true }), button(filterW + B.toolbarGap, barY, sortW, B.header, L.sorts[0]));
+  parts.push(field(0, barY, filterW, B.header, o.filter ?? L.filter, { placeholder: !o.filter }), button(filterW + B.toolbarGap, barY, sortW, B.header, L.sorts[0]));
   const cx = filterW + sortW + 2 * B.toolbarGap;
-  parts.push(text(cx, barY, boxX - B.toolbarGap - cx, fill(L.count, mods.filter((m) => m.on).length, mods.length), { size: 14, h: 28, align: 'right', color: COLOR.muted, cls: 'label.muted' }));
-  parts.push(`<input type="checkbox" class="uix-checkbox mk-bi-bulk" data-uix-style="mods.bulk.mixed" data-bi-mixed aria-label="All shown mods" style="${at(boxX + 3.5, barY + 5, 18, 18)}">`);
+  parts.push(text(cx, barY, boxX - B.toolbarGap - cx, (o.empty ? `${fill(L.shown, 0)} · ` : '') + fill(L.count, mods.filter((m) => m.on).length, mods.length), { size: 14, h: 28, align: 'right', color: COLOR.muted, cls: 'label.muted' }));
+  parts.push(`<input type="checkbox" class="uix-checkbox mk-bi-bulk" data-uix-style="${o.empty ? 'checkbox' : 'mods.bulk.mixed'}"${o.empty ? '' : ' data-bi-mixed'} aria-label="All shown mods" style="${at(boxX + 3.5, barY + 5, 18, 18)}">`);
   // list
   const top = B.top + B.tabRow + 4 + B.rowShift;
   const pitch = card.height + 5;
-  const contentH = mods.length * pitch - 5 + 2 * B.listPad;
-  parts.push(well(0, top, w, listH, `<div class="mk-abs" style="left:${B.listPad}px;top:0">${mods.map((m, i) => modCard(m, cellW, B.listPad + i * pitch, { L, hover: o.hover === m.id })).join('')}</div>`, { contentH, scroll: o.scroll ?? 0 }));
+  const shown = o.empty ? [] : mods;
+  const contentH = Math.max(listH - 2 * B.insetPad, shown.length * pitch - 5 + 2 * B.listPad);
+  parts.push(well(0, top, w, listH, `${o.empty ? emptyText(o.filter, listH - 2 * B.insetPad) : ''}<div class="mk-abs" style="left:${B.listPad}px;top:0">${shown.map((m, i) => modCard(m, cellW, B.listPad + i * pitch, { L, hover: o.hover === m.id })).join('')}</div>`, { contentH, scroll: o.scroll ?? 0 }));
   // notice, buttons
   const [note, tone] = noticeOf(mods, L);
   parts.push(text(0, top + listH + 8, w, wrap(note, w, 14)[0], { size: 14, h: 22, color: COLOR[tone] ?? COLOR.muted, cls: 'mods.note' }));
@@ -776,8 +790,15 @@ const S = {
     const o = { W: 1280, H: 720, scale: 2 };
     return sheet('Classic layout: many profiles, smallest case', [
       cell('Tabs scrolled to the end', stage(classic({ profiles: D.LONG_PROFILES, viewed: 9, tabScroll: 1, hoverTab: 10 }), { crop: K.rect(0, 0, 768, 330) }), 'mouse over a tab; the strip scrolls with the mouse wheel'),
-      cell('GUI scale 2 in a 1280 x 720 window', stage(classic(o), o), 'the native layout does not fit; BetterMods\' classic dialog is 14 units taller than this window, so its edges are cut').replace('mk-bi-cell', 'mk-bi-cell is-wide'),
+      cell('GUI scale 2 in a 1280 x 720 window', stage(classic(o), o), 'the native layout does not fit; BetterMods\' classic dialog lowers its list until it fits this window').replace('mk-bi-cell', 'mk-bi-cell is-wide'),
     ], { cols: 2 });
+  },
+  'bi-classic-low': () => {
+    const o = { W: 1024, H: 600, scale: 2, filter: 'windmill', empty: true };
+    return sheet('Mod Profiles in a low window: the filter finds nothing', [
+      cell('GUI scale 2 in a 1024 x 600 window', stage(classic(o), o), 'one card high, the lowest list BetterMods makes: no icon, the two lines in its middle'),
+      cell('GUI scale 1 in a 1280 x 720 window, for comparison', stage(classic({ ...o, W: 1280, H: 720, scale: 1 }), { crop: 10 }), 'a list with room for the icon'),
+    ], { note: 'Classic layout, the only one that gets so low. The icon needs 92 units inside the list\'s frame.' });
   },
   'bi-browser': () => sheet('Mod browser in a world: list', [cell('Mod list', stage(browserList({ hover: 1 })), 'mouse over the second row')], { note: 'Game window 1280 x 720 at GUI scale 1.' }),
   'bi-browser-states': () => sheet('Mod browser: loading, error, open drop-downs', [
@@ -829,6 +850,7 @@ const specs = [
   spec('bi-empty', 'Mod Profiles: empty result', 'GuiDialogModProfiles (native)', ['mods.empty']),
   spec('bi-classic', 'Mod Profiles, classic', 'GuiDialogModProfiles (classic)', ['mods.profiletab / .viewed', 'mods.card / .off / .dim / .error', 'mods.cardbutton', 'mods.updatestatus']),
   spec('bi-classic-tabs', 'Mod Profiles, classic: tabs scrolled, small window', 'GuiDialogModProfiles (classic)', ['mods.profiletab / .viewed']),
+  spec('bi-classic-low', 'Mod Profiles, classic: empty result in a low window', 'GuiDialogModProfiles (classic)', ['mods.empty']),
   spec('bi-browser', 'Mod browser', 'GuiDialogModDbBrowser', BROWSER_CLASSES),
   spec('bi-browser-states', 'Mod browser: states', 'GuiDialogModDbBrowser', BROWSER_CLASSES),
   spec('bi-browser-detail', 'Mod browser: one mod', 'GuiDialogModDbBrowser', BROWSER_CLASSES),

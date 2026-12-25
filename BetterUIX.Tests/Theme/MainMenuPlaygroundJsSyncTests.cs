@@ -633,7 +633,7 @@ public class MainMenuPlaygroundJsSyncTests
     public void IngameBetterModsJs_HasNoUnsyncedConstBlocks()
         => AssertNoUnsyncedBlocks(IngameBetterModsJs, new[] { "BM_INGAME", "BM_ACCENT" }, Array.Empty<string>());
 
-    /// <summary>The ports place the accent bar and the end of a profile's name by the synced blocks, like the C# ones.</summary>
+    /// <summary>The ports place the accent bar, the end of a profile's name and the text of an empty list by the synced blocks, like the C# ones.</summary>
     [Fact]
     public void IngameBetterModsPorts_UseTheSyncedBlocks()
     {
@@ -642,6 +642,9 @@ public class MainMenuPlaygroundJsSyncTests
             "x: item.x + BM_ACCENT.x * s, y: item.y + BM_ACCENT.insetY * s, w: BM_ACCENT.width * s, h");
         AssertModuleContains(IngameBetterModsJs, "profileTextRight", ModuleFunctionBody(IngameBetterModsJs, "profileTextRight"),
             "return width - (BM_INGAME.dotRight + (applied ? BM_INGAME.dot + BM_INGAME.dotGap : 0)) * scale;");
+        AssertModuleContains(IngameBetterModsJs, "emptyPlaces", ModuleFunctionBody(IngameBetterModsJs, "emptyPlaces"),
+            "return height >= 2 * (G.emptyIcon / 2 - G.emptyIconY)",
+            "lineY: (G.emptyLineY - G.emptyHintY) / 2, hintY: (G.emptyHintY - G.emptyLineY) / 2");
     }
 
     /// <summary>editorColumns reads the ConfigEditor.FillRows column rules from BM_EDITOR (PG-04: they were literals 60 / 8 / 40 / 10).</summary>

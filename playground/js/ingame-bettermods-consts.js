@@ -62,3 +62,11 @@ export function profileAccent(item, scale) {
 export function profileTextRight(width, applied, scale) {
   return width - (BM_INGAME.dotRight + (applied ? BM_INGAME.dot + BM_INGAME.dotGap : 0)) * scale;
 }
+
+/** UixBetterModsIngameLayout.EmptyPlaces: a list `height` high too low for the icon has only the two lines, around its middle. */
+export function emptyPlaces(height) {
+  const G = BM_INGAME;
+  return height >= 2 * (G.emptyIcon / 2 - G.emptyIconY)
+    ? { icon: true, lineY: G.emptyLineY, hintY: G.emptyHintY }
+    : { icon: false, lineY: (G.emptyLineY - G.emptyHintY) / 2, hintY: (G.emptyHintY - G.emptyLineY) / 2 };
+}
