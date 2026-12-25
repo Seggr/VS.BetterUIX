@@ -24,13 +24,15 @@ public sealed record UixStateStyles(UixVisual Normal, UixVisual Hover, UixVisual
 
 /// <summary>
 /// A named style class, like a CSS class: a function of the theme that yields per-state visuals.
-/// Results are cached per theme instance (themes are immutable records).
+/// Results are cached per theme instance (themes are immutable records); a class derived from another registered class
+/// (<see cref="FollowsRegistry"/>) is also rebuilt after every change of <see cref="UixStyleRegistry"/>.
 /// </summary>
 public sealed class UixVariant
 {
     private readonly Func<UixTheme, UixStateStyles> build;
     private UixTheme? cachedTheme;
     private UixStateStyles? cachedStyles;
+    private int cachedGeneration;
 
     public UixVariant(string name, Func<UixTheme, UixStateStyles> build)
     {
@@ -42,15 +44,24 @@ public sealed class UixVariant
         this.build = build ?? throw new ArgumentNullException(nameof(build));
     }
 
+    internal UixVariant(string name, Func<UixTheme, UixStateStyles> build, bool followsRegistry)
+        : this(name, build)
+        => FollowsRegistry = followsRegistry;
+
+    /// <summary>Whether the build reads other classes of the registry, so its result goes stale when one of them is replaced.</summary>
+    internal bool FollowsRegistry { get; }
+
     public string Name { get; }
 
     public UixStateStyles Resolve(UixTheme theme)
     {
         ArgumentNullException.ThrowIfNull(theme);
-        if (!ReferenceEquals(theme, cachedTheme) || cachedStyles is null)
+        int generation = FollowsRegistry ? UixStyleRegistry.Generation : 0;
+        if (!ReferenceEquals(theme, cachedTheme) || cachedStyles is null || generation != cachedGeneration)
         {
             cachedStyles = build(theme);
             cachedTheme = theme;
+            cachedGeneration = generation;
         }
         return cachedStyles;
     }
@@ -71,7 +82,7 @@ public sealed class UixVariant
 /// <c>auction.cell.icon</c> (trade looks, <see cref="UixTradeStyles"/>), <c>chat.tab</c>, <c>chat.tab.active</c>, <c>chat.unread</c>,
 /// <c>chat.input</c>, <c>chat.input.group</c> (chat looks, <see cref="UixChatStyles"/>), <c>hint.info</c>, <c>hotkey.well</c>, <c>status.ok</c>,
 /// <c>status.error</c> (tool dialog looks, <see cref="UixToolDialogStyles"/>), <c>toggle</c>, <c>toggle.on</c>, <c>dropdown</c>, <c>dropdown.menu</c>,
-/// <c>dropdown.option</c>, <c>slider.track</c>, <c>slider.fill</c>, <c>slider.value</c>, <c>slider.alarm</c> (castable vanilla controls, <see cref="UixVanillaControlStyles"/>),
+/// <c>dropdown.option</c>, <c>dropdown.option.selected</c>, <c>slider.track</c>, <c>slider.fill</c>, <c>slider.value</c>, <c>slider.alarm</c> (castable vanilla controls, <see cref="UixVanillaControlStyles"/>),
 /// <c>nutrition.fruit</c>, <c>nutrition.vegetable</c>, <c>nutrition.grain</c>, <c>nutrition.protein</c>, <c>nutrition.dairy</c>, <c>nutrition.track</c>,
 /// <c>nutrition.tooltip</c> (HUD nutrition bar, <see cref="UixNutritionBarStyles"/>), <c>mainmenu.credits.name</c>,
 /// <c>mainmenu.credits.heading</c>, <c>mainmenu.credits.title</c>, <c>mainmenu.credits.subtitle</c>, <c>mainmenu.credits.subheading</c>, <c>mainmenu.credits.role</c>, <c>mainmenu.footer</c>, <c>mainmenu.greeting</c>, <c>mainmenu.greeting.close</c>, <c>mainmenu.bar</c>, <c>mainmenu.worldtabs</c>, <c>mainmenu.worldtab</c>, <c>mainmenu.worldtab.active</c>, <c>mainmenu.home.scrim</c>, <c>mainmenu.login.background</c> (main menu welcome screen and account screens, <see cref="UixMainMenuStyles"/>),
@@ -116,9 +127,12 @@ public static class UixStyleRegistry
         RegisterBuiltIns();
     }
 
-    public static void Register(string name, Func<UixTheme, UixStateStyles> build)
+    public static void Register(string name, Func<UixTheme, UixStateStyles> build) => Register(name, build, followsRegistry: false);
+
+    /// <summary><paramref name="followsRegistry"/>: the build reads other registered classes (<see cref="UixVariant.FollowsRegistry"/>).</summary>
+    private static void Register(string name, Func<UixTheme, UixStateStyles> build, bool followsRegistry)
     {
-        var variant = new UixVariant(name, build);
+        var variant = new UixVariant(name, build, followsRegistry);
         lock (Gate)
         {
             Variants[name] = variant;
@@ -141,7 +155,7 @@ public static class UixStyleRegistry
         {
             throw new KeyNotFoundException($"Style '{document.Name}': unknown base style class '{baseName}'.");
         }
-        Register(document.Name, theme => document.Resolve(theme, baseVariant?.Resolve(theme)));
+        Register(document.Name, theme => document.Resolve(theme, baseVariant?.Resolve(theme)), baseVariant?.FollowsRegistry ?? false);
     }
 
     public static bool TryGet(string name, out UixVariant variant)
@@ -342,6 +356,7 @@ public static class UixStyleRegistry
         Register(UixVanillaControlStyles.DropDownClass, UixVanillaControlStyles.DropDown);
         Register(UixVanillaControlStyles.DropDownMenuClass, UixVanillaControlStyles.DropDownMenu);
         Register(UixVanillaControlStyles.DropDownOptionClass, UixVanillaControlStyles.DropDownOption);
+        Register(UixVanillaControlStyles.DropDownOptionSelectedClass, UixVanillaControlStyles.DropDownOptionSelectedFromRegistry, followsRegistry: true);
         Register(UixVanillaControlStyles.SliderTrackClass, UixVanillaControlStyles.SliderTrack);
         Register(UixVanillaControlStyles.SliderFillClass, UixVanillaControlStyles.SliderFill);
         Register(UixVanillaControlStyles.SliderValueClass, UixVanillaControlStyles.SliderValue);

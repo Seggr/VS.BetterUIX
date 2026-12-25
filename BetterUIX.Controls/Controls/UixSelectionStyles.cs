@@ -108,6 +108,12 @@ public static class UixSelectionStyles
 
     public const float DisabledOpacity = 0.5f;
 
+    /// <summary>
+    /// How far the hover fill of a popup / drop-down row is mixed from the raised surface toward white (<see cref="ItemHighlight"/>). The
+    /// lists lie on <see cref="RaisedSurface"/>, so the plain token would be invisible on them. Playground <c>LIST_ROW.hoverLighten</c>.
+    /// </summary>
+    public const float ItemHoverLighten = 0.15f;
+
     /// <summary>The "nav" class: uniform text colour, 50% when disabled.</summary>
     public static UixStateStyles Nav(UixTheme theme)
     {
@@ -160,11 +166,14 @@ public static class UixSelectionStyles
         return new UixStateStyles(normal, hovered, UixItemStates.Pressed(hovered), normal with { Opacity = DisabledOpacity });
     }
 
-    /// <summary>Row highlight (hover / keyboard active): raised surface; danger rows use danger at 18%.</summary>
+    /// <summary>
+    /// Row highlight (hover / keyboard active) of a row on a raised surface (popup, menu, drop-down list): the raised surface mixed
+    /// <see cref="ItemHoverLighten"/> toward white; danger rows use danger at 18%.
+    /// </summary>
     public static UixColor ItemHighlight(UixColorTokens c, bool danger)
     {
         ArgumentNullException.ThrowIfNull(c);
-        return danger ? c.Danger.WithAlpha(c.Danger.A * 0.18f) : c.SurfaceRaised;
+        return danger ? c.Danger.WithAlpha(c.Danger.A * 0.18f) : c.SurfaceRaised.Lighten(ItemHoverLighten);
     }
 
     /// <summary>Row label colour: text; danger rows use danger mixed 15% towards white.</summary>

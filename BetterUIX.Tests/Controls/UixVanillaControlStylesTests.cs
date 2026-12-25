@@ -22,6 +22,9 @@ public class UixVanillaControlStylesTests
         Assert.Equal("dropdown", UixVanillaControlStyles.DropDownClass);
         Assert.Equal("dropdown.menu", UixVanillaControlStyles.DropDownMenuClass);
         Assert.Equal("dropdown.option", UixVanillaControlStyles.DropDownOptionClass);
+        Assert.Equal("dropdown.option.selected", UixVanillaControlStyles.DropDownOptionSelectedClass);
+        Assert.Equal(0.16f, UixVanillaControlStyles.OptionSelectedTint);
+        Assert.Equal(0.3f, UixVanillaControlStyles.OptionSelectedHoverTint);
         Assert.Equal("slider.track", UixVanillaControlStyles.SliderTrackClass);
         Assert.Equal("slider.fill", UixVanillaControlStyles.SliderFillClass);
         Assert.Equal("slider.value", UixVanillaControlStyles.SliderValueClass);
@@ -125,6 +128,63 @@ public class UixVanillaControlStylesTests
     }
 
     [Fact]
+    public void DropDownOptionSelected_PerState()
+    {
+        UixStateStyles option = UixVanillaControlStyles.DropDownOption(Theme);
+        UixStateStyles s = UixVanillaControlStyles.DropDownOptionSelected(Theme, option);
+        Assert.Equal(option.Active, s.Normal);
+        UixColor hover = C.SurfaceRaised.Mix(UixColor.White, 0.15f).Mix(C.Primary, 0.3f);
+        Assert.Equal(hover, s.Hover.FillFrom);
+        Assert.Equal(hover, s.Hover.FillTo);
+        Assert.Equal(C.Text, s.Hover.TextColor);
+        Assert.Equal(C.Primary, s.Hover.BorderColor);
+        Assert.Equal(0f, s.Hover.BorderWidth);
+        Assert.Equal(UixItemStates.Pressed(s.Hover), s.Active);
+        Assert.Equal(option.Active with { Opacity = UixFormStyles.DisabledOpacity }, s.Disabled);
+    }
+
+    public static IEnumerable<object[]> PresetIds() => UixThemePresets.Ids.Select(id => new object[] { id });
+
+    /// <summary>The colour a fill shows on an opaque background.</summary>
+    private static UixColor On(UixColor fill, UixColor background) => background.Mix(fill.WithAlpha(1f), fill.A);
+
+    private static float MaxChannelDifference(UixColor a, UixColor b)
+        => Math.Max(Math.Abs(a.R - b.R), Math.Max(Math.Abs(a.G - b.G), Math.Abs(a.B - b.B)));
+
+    /// <summary>A hover fill taken from the token of the list's own surface is invisible: every row fill is measured on the list, per theme.</summary>
+    [Theory]
+    [MemberData(nameof(PresetIds))]
+    public void ListRowFills_AreVisibleAndReadable_OnTheList(string presetId)
+    {
+        UixTheme theme = UixThemePresets.Get(presetId).Theme;
+        UixColor text = theme.Colors.Text;
+        UixVisual list = UixVanillaControlStyles.DropDownMenu(theme).Normal;
+        UixVisual popover = UixSelectionStyles.Popover(theme);
+        UixStateStyles option = UixVanillaControlStyles.DropDownOption(theme);
+        UixStateStyles selected = UixVanillaControlStyles.DropDownOptionSelected(theme, option);
+        UixStateStyles menu = UixSelectionStyles.MenuItem(theme, danger: false);
+        foreach (UixColor surface in new[] { list.FillFrom, list.FillTo, popover.FillFrom, popover.FillTo })
+        {
+            Assert.Equal(1f, surface.A);
+            UixColor hover = On(option.Hover.FillFrom, surface);
+            UixColor rest = On(selected.Normal.FillFrom, surface);
+            UixColor both = On(selected.Hover.FillFrom, surface);
+
+            Assert.True(UixColor.ContrastRatio(hover, surface) >= 1.4f, $"{presetId}: hover {hover} on {surface}");
+            Assert.True(UixColor.ContrastRatio(On(menu.Hover.FillFrom, surface), surface) >= 1.4f, $"{presetId}: menu.item hover on {surface}");
+            Assert.True(UixColor.ContrastRatio(both, rest) >= 1.4f, $"{presetId}: selected + hover {both} against selected {rest}");
+            // Against the plain hover the hue separates them too, so both the ratio and one colour channel (24 of 255) must move.
+            Assert.True(UixColor.ContrastRatio(both, hover) >= 1.15f, $"{presetId}: selected + hover {both} against hover {hover}");
+            Assert.True(MaxChannelDifference(both, hover) >= 24f / 255f, $"{presetId}: selected + hover {both} against hover {hover}");
+
+            foreach (UixColor fill in new[] { surface, hover, rest, both, On(menu.Hover.FillFrom, surface), On(menu.Active.FillFrom, surface) })
+            {
+                Assert.True(UixColor.ContrastRatio(text, fill) >= 4.5f, $"{presetId}: text on {fill}");
+            }
+        }
+    }
+
+    [Fact]
     public void SliderTrack_Gradient_FullRadius()
     {
         UixStateStyles s = UixVanillaControlStyles.SliderTrack(Theme);
@@ -186,6 +246,8 @@ public class UixVanillaControlStylesTests
         Assert.Throws<ArgumentNullException>(() => UixVanillaControlStyles.DropDown(null!));
         Assert.Throws<ArgumentNullException>(() => UixVanillaControlStyles.DropDownMenu(null!));
         Assert.Throws<ArgumentNullException>(() => UixVanillaControlStyles.DropDownOption(null!));
+        Assert.Throws<ArgumentNullException>(() => UixVanillaControlStyles.DropDownOptionSelected(null!, UixVanillaControlStyles.DropDownOption(Theme)));
+        Assert.Throws<ArgumentNullException>(() => UixVanillaControlStyles.DropDownOptionSelected(Theme, null!));
         Assert.Throws<ArgumentNullException>(() => UixVanillaControlStyles.SliderTrack(null!));
         Assert.Throws<ArgumentNullException>(() => UixVanillaControlStyles.SliderFill(null!));
         Assert.Throws<ArgumentNullException>(() => UixVanillaControlStyles.SliderValue(null!));
@@ -207,6 +269,7 @@ public sealed class UixVanillaControlStyleRegistryTests : IDisposable
         "dropdown" => UixVanillaControlStyles.DropDown(theme),
         "dropdown.menu" => UixVanillaControlStyles.DropDownMenu(theme),
         "dropdown.option" => UixVanillaControlStyles.DropDownOption(theme),
+        "dropdown.option.selected" => UixVanillaControlStyles.DropDownOptionSelected(theme, UixVanillaControlStyles.DropDownOption(theme)),
         "slider.track" => UixVanillaControlStyles.SliderTrack(theme),
         "slider.fill" => UixVanillaControlStyles.SliderFill(theme),
         "slider.value" => UixVanillaControlStyles.SliderValue(theme),
@@ -216,8 +279,60 @@ public sealed class UixVanillaControlStyleRegistryTests : IDisposable
 
     private static readonly string[] Names =
     {
-        "toggle", "toggle.on", "dropdown", "dropdown.menu", "dropdown.option", "slider.track", "slider.fill", "slider.value", "slider.alarm",
+        "toggle", "toggle.on", "dropdown", "dropdown.menu", "dropdown.option", "dropdown.option.selected", "slider.track", "slider.fill", "slider.value", "slider.alarm",
     };
+
+    private const string RedActiveOption = """
+        { "name": "dropdown.option", "base": "dropdown.option", "states": { "active": { "fill": "#ff0000" } } }
+        """;
+
+    /// <summary>A style document written before <c>dropdown.option.selected</c> existed still restyles the resting selected row.</summary>
+    [Fact]
+    public void OptionDocument_StillRestylesTheSelectedRow()
+    {
+        UixTheme theme = UixDefaultTheme.Dark;
+        UixColor red = UixColor.FromHex("#ff0000");
+        // Resolved before the document arrives: the derived class must not keep its cached look.
+        Assert.NotEqual(red, UixStyleRegistry.Resolve("dropdown.option.selected", theme).Normal.FillFrom);
+
+        UixStyleRegistry.Register(UixVisualJson.Parse(RedActiveOption));
+
+        UixStateStyles selected = UixStyleRegistry.Resolve("dropdown.option.selected", theme);
+        Assert.Equal(red, selected.Normal.FillFrom);
+        Assert.Equal(red, selected.Normal.FillTo);
+        Assert.Equal(UixStyleRegistry.Resolve("dropdown.option", theme).Active, selected.Normal);
+
+        UixStyleRegistry.ResetToBuiltIns();
+        Assert.Equal(Factory("dropdown.option.selected", theme), UixStyleRegistry.Resolve("dropdown.option.selected", theme));
+    }
+
+    [Fact]
+    public void SelectedDocument_OnTopOfItself_KeepsFollowingTheOption()
+    {
+        UixTheme theme = UixDefaultTheme.Dark;
+        UixStyleRegistry.Register(UixVisualJson.Parse("""
+            { "name": "dropdown.option.selected", "base": "dropdown.option.selected", "states": { "hover": { "fill": "#00ff00" } } }
+            """));
+        Assert.Equal(UixColor.FromHex("#00ff00"), UixStyleRegistry.Resolve("dropdown.option.selected", theme).Hover.FillFrom);
+
+        UixStyleRegistry.Register(UixVisualJson.Parse(RedActiveOption));
+
+        UixStateStyles selected = UixStyleRegistry.Resolve("dropdown.option.selected", theme);
+        Assert.Equal(UixColor.FromHex("#ff0000"), selected.Normal.FillFrom);
+        Assert.Equal(UixColor.FromHex("#00ff00"), selected.Hover.FillFrom);
+    }
+
+    /// <summary>A document may base the option on the class derived from it; that must resolve instead of recursing.</summary>
+    [Fact]
+    public void OptionBasedOnSelected_DoesNotRecurse()
+    {
+        UixTheme theme = UixDefaultTheme.Dark;
+        UixStyleRegistry.Register(UixVisualJson.Parse("""
+            { "name": "dropdown.option", "base": "dropdown.option.selected", "states": {} }
+            """));
+        Assert.NotNull(UixStyleRegistry.Resolve("dropdown.option", theme));
+        Assert.NotNull(UixStyleRegistry.Resolve("dropdown.option.selected", theme));
+    }
 
     public static IEnumerable<object[]> NamesByPreset()
         => UixThemePresets.Ids.SelectMany(id => Names.Select(n => new object[] { n, id }));

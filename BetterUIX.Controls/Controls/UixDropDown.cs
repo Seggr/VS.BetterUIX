@@ -359,6 +359,7 @@ public class UixListMenu : GuiElementListMenu
         runtime.Shapes.Draw(menu.ToShapeStyle(box, theme, gs), ListZ);
 
         UixStateStyles option = UixStyleRegistry.Resolve(UixVanillaControlStyles.DropDownOptionClass, theme);
+        UixStateStyles selectedOption = UixStyleRegistry.Resolve(UixVanillaControlStyles.DropDownOptionSelectedClass, theme);
         GuiElementSwitch[]? switches = multiSelect ? SwitchesGetter?.Invoke(this) : null;
         float checkSize = (float)checkFor;
         api.Render.PushScissor(visibleBounds);
@@ -372,9 +373,9 @@ public class UixListMenu : GuiElementListMenu
                     continue;
                 }
                 bool selected = IsSelected(i, switches);
-                UixInteractionState state = i == HoveredIndex ? UixInteractionState.Hover
-                    : selected && !multiSelect ? UixInteractionState.Active : UixInteractionState.Normal;
-                UixVisual v = option.Resolve(state);
+                // Multi-select rows stay neutral: their check box shows the selection.
+                UixVisual v = (selected && !multiSelect ? selectedOption : option)
+                    .Resolve(i == HoveredIndex ? UixInteractionState.Hover : UixInteractionState.Normal);
                 if (v.FillFrom.A > 0.001f || v.FillTo.A > 0.001f)
                 {
                     runtime.Shapes.Draw(v.ToShapeStyle(row, theme, gs), ListZ + 1f);

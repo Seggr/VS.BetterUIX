@@ -1405,7 +1405,7 @@
 .uix-menu__item:hover:not([aria-disabled="true"]),
 .uix-menu__item.is-active,
 .uix-menu__item:focus-visible {
-  background: var(--uix-color-surface-raised);
+  background: var(--uix-row-hover);
 }
 
 .uix-menu__item:focus-visible {
@@ -4349,7 +4349,7 @@ button.uix-chip[aria-pressed="true"]:active:not(:disabled) {
 /* ST-01 remainder (TODO-0272): the wash darkens in place, only the content moves 1 px (the hit area never moves).
  * menu.item(.danger): popup list / menu rows (UixMenuPanel). */
 .uix-menu__item:active:not([aria-disabled="true"]) {
-  background: color-mix(in srgb, var(--uix-color-surface-raised) 80%, black);
+  background: var(--uix-row-pressed);
   transition-duration: var(--uix-motion-fast);
 }
 
@@ -4784,7 +4784,8 @@ body[data-motion="off"] .uix-tooltip {
 .uix-iface-vtoggle[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--uix-color-primary) 30%, var(--uix-color-surface)); }
 .uix-iface-vtoggle[aria-pressed="true"]:active { background: color-mix(in srgb, var(--uix-color-primary) 36%, var(--uix-color-surface)); }
 .uix-iface-vtoggle__icon { position: absolute; display: grid; place-items: center; }
-/* dropdown: the input well; open = primary border. dropdown.menu: popover surface. dropdown.option: row highlight / selected tint. */
+/* dropdown: the input well; open = primary border. dropdown.menu: popover surface. dropdown.option: row highlight
+ * (.is-active = the keyboard row); dropdown.option.selected: the tint, brighter under the pointer; check box rows stay neutral. */
 .uix-iface-vdrop-wrap { position: absolute; }
 .uix-iface-vdrop {
   position: absolute; inset: 0; box-sizing: border-box; display: flex; align-items: center; padding: 0 0 0 5px; cursor: pointer; text-align: left;
@@ -4806,14 +4807,16 @@ body[data-motion="off"] .uix-tooltip {
   box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 26px; margin: 2px; padding: 0 3px; white-space: nowrap; cursor: pointer;
   border-radius: var(--uix-radius-sm); color: var(--uix-color-text); font-family: var(--uix-font-body); font-size: var(--uix-text-sm);
 }
-.uix-iface-vdrop__option[aria-selected="true"] { background: color-mix(in srgb, var(--uix-color-primary) 16%, transparent); }
-.uix-iface-vdrop__option:hover { background: var(--uix-color-surface-raised); filter: brightness(1.15); }
+.uix-iface-vdrop__option + .uix-iface-vdrop__option { margin-top: 4px; } /* the margins collapse: pitch 30 (UixVanillaControlLayout.ListLineHeight) */
+.uix-iface-vdrop__option[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+.uix-iface-vdrop__option:is(:hover, .is-active):not([aria-disabled="true"]) { background: var(--uix-row-hover); }
+:not([data-multi]) > .uix-iface-vdrop__menu > .uix-iface-vdrop__option[aria-selected="true"] { background: var(--uix-row-selected); }
+:not([data-multi]) > .uix-iface-vdrop__menu > .uix-iface-vdrop__option[aria-selected="true"]:is(:hover, .is-active):not([aria-disabled="true"]) { background: var(--uix-row-selected-hover); }
 .uix-iface-vdrop__check {
   flex: none; width: 14px; height: 14px; display: grid; place-items: center; box-sizing: border-box; color: transparent;
   border-radius: var(--uix-radius-sm); border: 1px solid color-mix(in srgb, var(--uix-color-border) 70%, white);
   background: color-mix(in srgb, var(--uix-color-background) 60%, transparent);
 }
-[data-multi] .uix-iface-vdrop__option[aria-selected="true"] { background: transparent; }
 [data-multi] .uix-iface-vdrop__option[aria-selected="true"] .uix-iface-vdrop__check { background: var(--uix-color-primary); border-color: var(--uix-color-primary); color: var(--uix-color-on-primary); }
 /* slider.track / slider.fill / thumb (slider) / value bubble (slider.value). */
 .uix-iface-vslider { position: absolute; cursor: pointer; touch-action: none; outline: none; }

@@ -15,6 +15,8 @@ namespace BetterUIX.Controls.Controls;
 /// <item><c>dropdown.menu</c> (<see cref="DropDownMenuClass"/>): the open list box.</item>
 /// <item><c>dropdown.option</c> (<see cref="DropDownOptionClass"/>): one list row: normal, hover (pointer / keyboard row), active (a selected
 /// row; its border colour is the check mark colour), disabled.</item>
+/// <item><c>dropdown.option.selected</c> (<see cref="DropDownOptionSelectedClass"/>): the selected row of a single-select list: normal and
+/// hover. Follows <c>dropdown.option</c> until it is overridden itself (<see cref="DropDownOptionSelected"/>).</item>
 /// <item><c>slider.track</c> / <c>slider.fill</c> (<see cref="SliderTrackClass"/> / <see cref="SliderFillClass"/>): the slider track and its
 /// filled part up to the thumb (the thumb keeps the existing <c>slider</c> class); <c>slider.value</c> (<see cref="SliderValueClass"/>): the
 /// value bubble shown above the thumb while hovering or dragging (also the resting text colour); <c>slider.alarm</c>
@@ -28,6 +30,7 @@ public static class UixVanillaControlStyles
     public const string DropDownClass = "dropdown";
     public const string DropDownMenuClass = "dropdown.menu";
     public const string DropDownOptionClass = "dropdown.option";
+    public const string DropDownOptionSelectedClass = "dropdown.option.selected";
     public const string SliderTrackClass = "slider.track";
     public const string SliderFillClass = "slider.fill";
     public const string SliderValueClass = "slider.value";
@@ -35,6 +38,15 @@ public static class UixVanillaControlStyles
 
     /// <summary>Elevation of the open dropdown list.</summary>
     public const float MenuElevation = 3f;
+
+    /// <summary>Alpha of the primary tint of a selected list row (playground <c>LIST_ROW.optionSelectedTint</c>).</summary>
+    public const float OptionSelectedTint = 0.16f;
+
+    /// <summary>
+    /// How far the hover fill is mixed toward primary on the selected list row under the pointer (playground
+    /// <c>LIST_ROW.optionSelectedHoverTint</c>).
+    /// </summary>
+    public const float OptionSelectedHoverTint = 0.3f;
 
     /// <summary>Elevation of the slider value bubble.</summary>
     public const float ValueElevation = 2f;
@@ -85,8 +97,8 @@ public static class UixVanillaControlStyles
     }
 
     /// <summary>
-    /// A list row: transparent with the text colour; hover = the menu row highlight (raised surface, sm radius); active (selected) = primary at
-    /// 16 % with the text colour and the primary as border colour (the check mark; no border is drawn); disabled fades.
+    /// A list row: transparent with the text colour; hover = the menu row highlight (<see cref="UixSelectionStyles.ItemHighlight"/>, sm radius);
+    /// active (selected) = primary at <see cref="OptionSelectedTint"/> with the text colour and the primary as border colour (the check mark; no border is drawn); disabled fades.
     /// </summary>
     public static UixStateStyles DropDownOption(UixTheme theme)
     {
@@ -94,8 +106,50 @@ public static class UixVanillaControlStyles
         UixColorTokens c = theme.Colors;
         UixVisual normal = new UixVisual { TextColor = c.Text, BorderColor = UixColor.Transparent, Radius = theme.Radii.Sm }.WithFill(UixColor.Transparent);
         UixVisual hover = normal.WithFill(UixSelectionStyles.ItemHighlight(c, false));
-        UixVisual active = normal.WithFill(c.Primary.WithAlpha(c.Primary.A * 0.16f)) with { BorderColor = c.Primary };
+        UixVisual active = normal.WithFill(c.Primary.WithAlpha(c.Primary.A * OptionSelectedTint)) with { BorderColor = c.Primary };
         return new UixStateStyles(normal, hover, active, normal with { Opacity = UixFormStyles.DisabledOpacity });
+    }
+
+    /// <summary>
+    /// The selected row of a single-select list, derived from <paramref name="option"/> (<c>dropdown.option</c>) so that a style document
+    /// written for that class alone keeps restyling the selected row: normal = its active look; hover = its hover fill mixed
+    /// <see cref="OptionSelectedHoverTint"/> toward primary; active = that hover pressed (the list does not draw it: a press picks the row);
+    /// disabled = the normal look at the option's disabled opacity.
+    /// </summary>
+    public static UixStateStyles DropDownOptionSelected(UixTheme theme, UixStateStyles option)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        ArgumentNullException.ThrowIfNull(option);
+        UixColor primary = theme.Colors.Primary;
+        UixVisual normal = option.Active;
+        UixVisual hover = option.Hover.WithGradient(option.Hover.FillFrom.Mix(primary, OptionSelectedHoverTint),
+            option.Hover.FillTo.Mix(primary, OptionSelectedHoverTint), option.Hover.GradientAngle) with { BorderColor = normal.BorderColor };
+        return new UixStateStyles(normal, hover, UixItemStates.Pressed(hover), normal with { Opacity = option.Disabled.Opacity });
+    }
+
+    [ThreadStatic]
+    private static bool resolvingOption;
+
+    /// <summary>
+    /// The registered default of <c>dropdown.option.selected</c>: <see cref="DropDownOptionSelected(UixTheme, UixStateStyles)"/> of the
+    /// <c>dropdown.option</c> class as registered now. When that class is itself based on this one (a style document may name any base),
+    /// the inner call uses the built-in option look instead of recursing.
+    /// </summary>
+    internal static UixStateStyles DropDownOptionSelectedFromRegistry(UixTheme theme)
+    {
+        if (resolvingOption)
+        {
+            return DropDownOptionSelected(theme, DropDownOption(theme));
+        }
+        resolvingOption = true;
+        try
+        {
+            return DropDownOptionSelected(theme, UixStyleRegistry.Resolve(DropDownOptionClass, theme));
+        }
+        finally
+        {
+            resolvingOption = false;
+        }
     }
 
     /// <summary>Slider track: the <see cref="UixFormStyles.SliderTrack"/> gradient, full radius; disabled fades.</summary>

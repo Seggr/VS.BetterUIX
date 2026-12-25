@@ -403,7 +403,7 @@ public sealed class UixMenuAndPickerItemClassTests : IDisposable
             }
             else
             {
-                Assert.Equal(c.SurfaceRaised, s.Hover.FillFrom);
+                Assert.Equal(c.SurfaceRaised.Mix(UixColor.White, 0.15f), s.Hover.FillFrom);
                 Assert.Equal(c.Text, s.Hover.TextColor);
             }
             // Active: the pressed recipe of the hover.

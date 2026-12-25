@@ -14,7 +14,8 @@ namespace BetterUIX.Tests.Theme;
 /// Text-level C#/JS parity (no Node) for the UI audit wave 5 state constants mirrored in <c>playground/js/theme.js</c>:
 /// <c>export const ITEM_STATES = { ... };</c> must hold exactly the public float consts of <see cref="UixItemStates"/>, and
 /// <c>export const FORM_DISABLED = { ... };</c> exactly the public <c>Disabled*</c> float consts of <see cref="UixFormStyles"/>
-/// (camelCase keys, equal values).
+/// (camelCase keys, equal values). <c>LIST_ROW</c> mirrors the row fill consts of <see cref="UixSelectionStyles"/> and
+/// <see cref="UixVanillaControlStyles"/>.
 /// </summary>
 public class StatesPlaygroundJsSyncTests
 {
@@ -98,6 +99,30 @@ public class StatesPlaygroundJsSyncTests
     [Fact]
     public void FormDisabled_MatchesUixFormStylesDisabledConsts()
         => AssertMirrors("FORM_DISABLED", typeof(UixFormStyles), f => f.Name.StartsWith("Disabled", StringComparison.Ordinal), 3);
+
+    [Fact]
+    public void ListRow_MatchesRowFillConsts()
+    {
+        Dictionary<string, float> js = Entries("LIST_ROW").ToDictionary(e => e.Key, e => float.Parse(e.Value, CultureInfo.InvariantCulture));
+        Assert.Equal(3, js.Count);
+        Assert.Equal(UixSelectionStyles.ItemHoverLighten, js["itemHoverLighten"]);
+        Assert.Equal(UixVanillaControlStyles.OptionSelectedTint, js["optionSelectedTint"]);
+        Assert.Equal(UixVanillaControlStyles.OptionSelectedHoverTint, js["optionSelectedHoverTint"]);
+    }
+
+    [Fact]
+    public void ControlsCss_RowsUseTheMirroredFills()
+    {
+        string css = File.ReadAllText(Path.Combine(FindRepoRoot(), "playground", "css", "controls.css")).Replace("\r\n", "\n");
+        foreach (string name in new[] { "hover", "pressed", "selected", "selected-hover" })
+        {
+            Assert.Contains($"v['--uix-row-{name}']", ReadThemeJs());
+            Assert.Contains($"background: var(--uix-row-{name});", css);
+        }
+        Match rule = Regex.Match(css, @"(?m)^\.uix-iface-vdrop__option:is\(:hover[^{]*\{(?<body>[^}]*)\}");
+        Assert.True(rule.Success, "controls.css: no hover rule for .uix-iface-vdrop__option.");
+        Assert.DoesNotContain("filter", rule.Groups["body"].Value);
+    }
 
     [Fact]
     public void ButtonStyles_GhostDisabled_UsesFormDisabledMuted()

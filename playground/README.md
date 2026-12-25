@@ -114,7 +114,7 @@ embedded into `BetterUIX.Controls.dll` unchanged (see `UixThemePresets`): edit t
   `.uix-iface-tool-status` = `status.ok` / `status.error`, info icon `.uix-iface-tool-info` = `hint.info`, hotkey well
   `.uix-iface-tool-hotkey` = `hotkey.well`; `UixCreativeToolDialogLayout` ports in the `CREATIVE_TOOLS` block), the batch-7c castable
   vanilla controls (toggle / icon buttons `.uix-iface-vtoggle` = `toggle` / `toggle.on`, dropdowns `.uix-iface-vdrop*` = `dropdown` /
-  `dropdown.menu` / `dropdown.option`, sliders `.uix-iface-vslider*` = `slider.track` / `slider.fill` / `slider.value`; ports
+  `dropdown.menu` / `dropdown.option` / `dropdown.option.selected`, sliders `.uix-iface-vslider*` = `slider.track` / `slider.fill` / `slider.value`; ports
   `sliderControlGeometry` / `toggleIconRect` / `dropDownArrowRect` / `listRowRect` in `VANILLA_CONTROLS`), the generic JSON dialogs
   in vanilla's layout and footprint (teleporter manager, WorldEdit controls / move tool options / settings / tool bar; `jsonDialogLayout`,
   `jsonLabelWidth`, `jsonDialogAllowed`, `splitDynamicSelect` in `JSON_DIALOG`) and the two-column spawner config (`spawnerLayout` /
