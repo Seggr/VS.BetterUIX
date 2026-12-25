@@ -3733,8 +3733,13 @@ body.is-picking .uix-iface-grip { pointer-events: auto; }
   display: none;
 }
 
-/* Layer sidebar (UixMapLayerSidebar: raised surface, radius md, elevation 2, opacity 0.88). */
-.uix-iface-sidebar {
+/* Layer sidebar (UixMapLayerSidebar). Only the panel surface (raised, border, radius md, elevation 2) is see-through, opacity 0.88;
+   the rows, check boxes and texts are drawn on it at full opacity. Positions count from the panel's outer edge, like the game's. */
+.uix-iface-sidebar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
   border-radius: var(--uix-radius-md);
   border: 1px solid var(--uix-color-border);
   background: linear-gradient(180deg, color-mix(in srgb, var(--uix-color-surface-raised), white 2%), var(--uix-color-surface-raised)) border-box;
@@ -3759,12 +3764,15 @@ body.is-picking .uix-iface-grip { pointer-events: auto; }
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background-color var(--uix-motion-fast) var(--uix-ease-standard);
+  transition: background-color var(--uix-motion-fast) var(--uix-ease-standard), color var(--uix-motion-fast) var(--uix-ease-standard);
 }
 
-.uix-iface-sidebar__header:hover,
-.uix-iface-sidebar__row:hover {
-  background: var(--uix-color-surface-raised);
+/* map.sidebar.row (UixMapSidebarStyles): a white wash that follows the see-through panel, and the text colour; no pressed look of its
+   own (the check box has one). .is-hover = the forced state of the mock-up. */
+.uix-iface-sidebar__header:is(:hover, .is-hover),
+.uix-iface-sidebar__row:is(:hover, .is-hover) {
+  background: var(--uix-row-wash);
+  color: var(--uix-color-text);
 }
 
 .uix-iface-sidebar__header {

@@ -432,7 +432,8 @@ export const ITEM_STATES = {
 
 // Rows of popup lists, menus and drop-downs (they lie on surface-raised): hover = surface-raised mixed itemHoverLighten to white
 // (UixSelectionStyles); a selected drop-down row = primary at optionSelectedTint, under the pointer = the hover fill mixed
-// optionSelectedHoverTint to primary (UixVanillaControlStyles). CSS: --uix-row-*.
+// optionSelectedHoverTint to primary (UixVanillaControlStyles). Rows on a see-through panel (map layer sidebar, UixMapSidebarStyles)
+// hover with a white wash at itemHoverLighten alpha instead: the same colour on an opaque panel. CSS: --uix-row-*.
 export const LIST_ROW = {
   itemHoverLighten: 0.15,
   optionSelectedTint: 0.16,
@@ -521,6 +522,7 @@ export function rowFills(theme) {
     pressed: C.darken(hover, ITEM_STATES.pressDarken),
     selected: C.multiplyAlpha(primary, LIST_ROW.optionSelectedTint),
     selectedHover: C.mix(hover, primary, LIST_ROW.optionSelectedHoverTint),
+    wash: C.withAlpha(C.WHITE, LIST_ROW.itemHoverLighten),
   };
 }
 
@@ -604,6 +606,7 @@ export function themeToCssVars(theme) {
   v['--uix-row-pressed'] = C.toHex(row.pressed);
   v['--uix-row-selected'] = C.toHex(row.selected);
   v['--uix-row-selected-hover'] = C.toHex(row.selectedHover);
+  v['--uix-row-wash'] = C.toHex(row.wash);
 
   // Inventory slot frames (UixSlotStyles.Resolve) and slot geometry (UixSlotGridLayout); see js/inventory.js.
   v['--uix-slot-size'] = `${SLOT_GRID.slotSize}px`;

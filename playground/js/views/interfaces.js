@@ -871,9 +871,9 @@ function renderSidebar(el, state) {
   const showExtras = !state.collapsed && state.layers.some((l) => l[2] && l[1]);
   const extras = Number(el.dataset.extrasHeight);
   const inner = width - 2 * SB.padding;
-  const parts = [`<button type="button" class="uix-iface-sidebar__header" data-header style="left:${SB.padding / 2}px;top:${SB.padding}px;width:${width - SB.padding}px;height:${SB.headerHeight}px;padding:0 ${SB.padding / 2}px" aria-expanded="${!state.collapsed}"><span>Map layers</span>${icon(state.collapsed ? 'chevron-down' : 'chevron-up', { size: SB.chevronSize })}</button>`];
+  const parts = [`<button type="button" class="uix-iface-sidebar__header" data-uix-style="map.sidebar.row" data-header style="left:${SB.padding / 2}px;top:${SB.padding}px;width:${width - SB.padding}px;height:${SB.headerHeight}px;padding:0 ${SB.padding / 2}px" aria-expanded="${!state.collapsed}"><span>Map layers</span>${icon(state.collapsed ? 'chevron-down' : 'chevron-up', { size: SB.chevronSize })}</button>`];
   if (!state.collapsed) {
-    state.layers.forEach(([name, on], i) => parts.push(`<button type="button" class="uix-iface-sidebar__row" role="checkbox" aria-checked="${on}" data-row="${i}" style="left:${SB.padding / 2}px;top:${I.sidebarRowTop(i)}px;width:${width - SB.padding}px;height:${SB.rowHeight}px;padding-left:${SB.padding / 2}px"><span class="uix-iface-sidebar__check" data-uix-style="${on ? 'checkbox.checked' : 'checkbox'}">${icon('check', { size: SB.checkSize - 2, stroke: 2 })}</span>${esc(name)}</button>`));
+    state.layers.forEach(([name, on], i) => parts.push(`<button type="button" class="uix-iface-sidebar__row" data-uix-style="map.sidebar.row" role="checkbox" aria-checked="${on}" data-row="${i}" style="left:${SB.padding / 2}px;top:${I.sidebarRowTop(i)}px;width:${width - SB.padding}px;height:${SB.rowHeight}px;padding-left:${SB.padding / 2}px"><span class="uix-iface-sidebar__check" data-uix-style="${on ? 'checkbox.checked' : 'checkbox'}">${icon('check', { size: SB.checkSize - 2, stroke: 2 })}</span>${esc(name)}</button>`));
   }
   if (showExtras) {
     const top = I.sidebarRowsHeight(state.layers.length, false);
