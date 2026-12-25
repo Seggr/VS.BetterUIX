@@ -42,6 +42,8 @@ internal static class TextureUpload
         var fresh = new LoadedTexture(api);
         api.Gui.LoadOrUpdateCairoTexture(surface, true, ref fresh);
         int old = texture.TextureId;
+        // Of another size the game would have made a new texture too: nothing was worked around then.
+        bool inPlace = texture.Width == surface.Width && texture.Height == surface.Height;
         texture.TextureId = fresh.TextureId;
         texture.Width = fresh.Width;
         texture.Height = fresh.Height;
@@ -51,6 +53,9 @@ internal static class TextureUpload
         {
             api.Gui.DeleteTexture(old);
         }
-        ModCompat.Used(Workaround);
+        if (inPlace)
+        {
+            ModCompat.Used(Workaround);
+        }
     }
 }
