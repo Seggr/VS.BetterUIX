@@ -177,7 +177,7 @@ const measure = document.createElement('canvas').getContext('2d');
 const inkWidth = (text) => { measure.font = '600 15px sans-serif'; return Math.ceil(measure.measureText(text).width); };
 
 /** BetterMods' VTML subset (sample strings only): strong, font opacity, a href, newlines. */
-function vtml(s) {
+export function vtml(s) {
   return esc(s)
     .replace(/&lt;strong&gt;/g, '<b>').replace(/&lt;\/strong&gt;/g, '</b>')
     .replace(/&lt;font opacity=&quot;0\.6&quot;&gt;/g, '<span class="uix-bmp-dim">').replace(/&lt;\/font&gt;/g, '</span>')
@@ -542,7 +542,7 @@ function demo() {
     + `<div class="uix-mainmenu uix-bmp-stage${browser ? ' has-menu' : ''}" data-bmp-stage tabindex="-1" style="width:${W}px;height:${H}px;transform:scale(${fit});${lastTheme ? ornateShadowVars(lastTheme) : ''};${styleVars()}">${stageInner()}</div></div></figure>`;
 }
 
-const styleVars = () => `--bmp-scrim:${BM_STYLE.scrimAlpha * 100}%;--bmp-dim:${BM_STYLE.dimTextAlpha};--bmp-link-ul:${BM_STYLE.linkUnderlineAlpha * 100}%;`
+export const styleVars = () => `--bmp-scrim:${BM_STYLE.scrimAlpha * 100}%;--bmp-dim:${BM_STYLE.dimTextAlpha};--bmp-link-ul:${BM_STYLE.linkUnderlineAlpha * 100}%;`
   + `--bmp-row:${BM_STYLE.rowFillAlpha * 100}%;--bmp-row-hover:${BM_STYLE.rowHoverFillAlpha * 100}%;--bmp-logo:${BM_STYLE.logoWellAlpha * 100}%;--bmp-rule:${BM_STYLE.headerRuleAlpha * 100}%;`
   + `--bmp-dd-hl:${BM_STYLE.dropDownHighlightAlpha * 100}%;--bmp-focus-wash:${BM_STYLE.inputFocusWashAlpha * 100}%;--bmp-hl:${BM_STYLE.highlightFillAlpha * 100}%;--bmp-hl-text:${BM_STYLE.highlightTextLighten * 100}%`;
 
