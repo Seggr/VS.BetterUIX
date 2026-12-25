@@ -1161,6 +1161,11 @@ public class UixModCardActionsTests
     [InlineData("Update to 1.2.7", UixModCardActionKind.Update)]
     [InlineData("1.2.7 available", UixModCardActionKind.Update)]
     [InlineData("Updating...", UixModCardActionKind.Update)]
+    [InlineData("Copy Steam launch options", UixModCardActionKind.CopySteamOptions)]
+    [InlineData("Copy Steam options", UixModCardActionKind.CopySteamOptions)] // the shorter label of a classic card
+    [InlineData("Purge unused versions", UixModCardActionKind.PurgeVersions)]
+    [InlineData("Purge unused versions of Stone Quarry?", UixModCardActionKind.Other)] // the question, not the button
+    [InlineData("Purge", UixModCardActionKind.Other)]
     [InlineData("Delete", UixModCardActionKind.Other)]
     [InlineData("", UixModCardActionKind.Other)]
     [InlineData("   ", UixModCardActionKind.Other)]
@@ -1236,7 +1241,8 @@ public class UixModCardActionsTests
     [InlineData("OpenPage", UixModCardActionKind.OpenPage)]
     [InlineData("AddShortcut", UixModCardActionKind.AddShortcut)]
     [InlineData("Other", null)]
-    [InlineData("PurgeVersions", null)]
+    [InlineData("CopySteamOptions", UixModCardActionKind.CopySteamOptions)]
+    [InlineData("PurgeVersions", UixModCardActionKind.PurgeVersions)]
     [InlineData("SomethingNew", null)]
     [InlineData("update", null)] // case-sensitive (an enum member name)
     [InlineData("", null)]
@@ -1255,7 +1261,7 @@ public class UixModCardActionsTests
         string?[] labels =
         {
             "Settings", "Open mod page", "Add Shortcut", "Fix dependencies", "Fixing...", "Update to 1.2.7", "1.2.7 available", "Updating...",
-            "Delete", "", null,
+            "Copy Steam launch options", "Copy Steam options", "Purge unused versions", "Delete", "", null,
         };
         Assert.All(labels, label => Assert.Equal(UixModCardActions.Classify(label), UixModCardActions.Classify(null, label)));
     }

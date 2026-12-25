@@ -554,9 +554,39 @@ public class MainMenuPlaygroundJsSyncTests
     [Fact]
     public void BmBrowser_MatchesUixBetterModsBrowserLayout() => AssertConstBlock(BetterModsJs, "BM_BROWSER", typeof(UixBetterModsBrowserLayout), 30);
 
-    /// <summary>BM_STYLE = the 8 PUBLIC float consts of <see cref="UixBetterModsStyles"/> (its 3 private ones are not mirrored).</summary>
     [Fact]
-    public void BmStyle_MatchesUixBetterModsStyles() => AssertConstBlock(BetterModsJs, "BM_STYLE", typeof(UixBetterModsStyles), 12);
+    public void BmWindow_MatchesUixBetterModsWindowLayout() => AssertConstBlock(BetterModsJs, "BM_WINDOW", typeof(UixBetterModsWindowLayout), 5);
+
+    [Fact]
+    public void BmQueue_MatchesUixBetterModsQueueCardLayout() => AssertConstBlock(BetterModsJs, "BM_QUEUE", typeof(UixBetterModsQueueCardLayout), 14);
+
+    [Fact]
+    public void BmToast_MatchesUixBetterModsToastLayout() => AssertConstBlock(BetterModsJs, "BM_TOAST", typeof(UixBetterModsToastLayout), 10);
+
+    [Fact]
+    public void BmSlider_MatchesUixTallSliderLayout() => AssertConstBlock(BetterModsJs, "BM_SLIDER", typeof(UixTallSliderLayout), 7);
+
+    /// <summary>BM_STYLE = the public float consts of <see cref="UixBetterModsStyles"/> (its private ones are not mirrored).</summary>
+    [Fact]
+    public void BmStyle_MatchesUixBetterModsStyles() => AssertConstBlock(BetterModsJs, "BM_STYLE", typeof(UixBetterModsStyles), 19);
+
+    /// <summary>
+    /// QUESTION_KINDS ({ name: { id, icon, tone, confirm } }) equals <see cref="UixBetterModsQuestions.Ids"/> and <see cref="UixBetterModsQuestions.Kinds"/>.
+    /// </summary>
+    [Fact]
+    public void QuestionKinds_JsTableMatchesUixBetterModsQuestions()
+    {
+        // A table of rows, not a flat literal: ObjectLiteralBody does not read it.
+        Match block = Regex.Match(ReadModule(BetterModsJs), @"(?ms)^export\s+const\s+QUESTION_KINDS\s*=\s*\{(?<body>.*?)^\};");
+        Assert.True(block.Success, $"playground/js/{BetterModsJs}: export const QUESTION_KINDS = {{ ... }}; not found.");
+        Dictionary<string, string> js = Regex.Matches(block.Groups["body"].Value,
+                @"(?<key>\w+):\s*\{\s*id:\s*'(?<id>[^']*)'\s*,\s*icon:\s*'(?<icon>[^']*)'\s*,\s*tone:\s*'(?<tone>[^']*)'\s*,\s*confirm:\s*'(?<confirm>[^']*)'\s*\}")
+            .ToDictionary(m => Pascal(m.Groups["key"].Value),
+                m => $"{m.Groups["id"].Value} {m.Groups["icon"].Value} {m.Groups["tone"].Value} {m.Groups["confirm"].Value}");
+        Dictionary<string, string> cs = UixBetterModsQuestions.Kinds.ToDictionary(k => k.Key.ToString(),
+            k => $"{UixBetterModsQuestions.Ids[k.Key]} {BetterUIX.Controls.Controls.UixIconNames.Name(k.Value.Icon!.Value)} {k.Value.Tone} {k.Value.Confirm}".ToLowerInvariant());
+        Assert.Equal(cs.OrderBy(k => k.Key, StringComparer.Ordinal), js.OrderBy(k => k.Key, StringComparer.Ordinal));
+    }
 
     [Fact]
     public void BmText_MatchesUixBetterModsText()
@@ -571,7 +601,7 @@ public class MainMenuPlaygroundJsSyncTests
         Dictionary<string, string> cs = typeof(UixBetterModsText).GetFields(BindingFlags.Public | BindingFlags.Static)
             .Where(f => f.IsLiteral && f.FieldType == typeof(string))
             .ToDictionary(f => f.Name, f => (string)f.GetRawConstantValue()!, StringComparer.Ordinal);
-        Assert.Equal(19, cs.Count);
+        Assert.Equal(26, cs.Count);
         AssertSameKeys(BetterModsJs, "BM_TEXT", cs.Keys, js.Select(e => e.Key), "the public string consts of UixBetterModsText");
         foreach ((string key, string raw) in js)
         {
@@ -582,7 +612,8 @@ public class MainMenuPlaygroundJsSyncTests
 
     [Fact]
     public void BetterModsJs_HasNoUnsyncedConstBlocks()
-        => AssertNoUnsyncedBlocks(BetterModsJs, new[] { "BM_POPUP", "BM_EDITOR", "BM_BROWSER", "BM_STYLE", "BM_TEXT", "POPUP_KINDS" },
+        => AssertNoUnsyncedBlocks(BetterModsJs, new[] { "BM_POPUP", "BM_EDITOR", "BM_BROWSER", "BM_WINDOW", "BM_QUEUE", "BM_TOAST",
+                "BM_SLIDER", "BM_STYLE", "BM_TEXT", "POPUP_KINDS", "QUESTION_KINDS" },
             // Playground-only: BM_MOCK (the mock stage, no C# counterpart). BROWSER_SORTS / BROWSER_DEFAULT_SORT / BROWSER_FACETS /
             // BROWSER_CLEAR_WIDTH mirror BetterMods' own ModDbBrowserUi.SortOptions / ModDbBrowserLayout.AddTopBar (BetterMods code, not a
             // BetterUIX C# const; BetterUIX restyles the screen BetterMods builds), so there is nothing in BetterUIX.Controls to sync with.

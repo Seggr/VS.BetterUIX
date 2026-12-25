@@ -1014,6 +1014,8 @@ internal static class ModManagerLayout
         UixModCardActionKind.AddShortcut => UixIcon.Bookmark,
         UixModCardActionKind.Update => UixIcon.Download,
         UixModCardActionKind.FixDependencies => UixIcon.AlertTriangle,
+        UixModCardActionKind.CopySteamOptions => UixIcon.Copy,
+        UixModCardActionKind.PurgeVersions => UixIcon.Trash,
         _ => null,
     };
 

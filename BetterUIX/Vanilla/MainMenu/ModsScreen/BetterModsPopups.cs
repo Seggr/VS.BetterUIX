@@ -64,6 +64,7 @@ internal static class BetterModsPopups
     private static AccessTools.FieldRef<GuiComposer, Dictionary<string, GuiElement>>? staticElements;
     private static AccessTools.FieldRef<GuiComposer, Dictionary<string, GuiElement>>? interactiveElements;
     private static (int Texture, int Version, ICoreClientAPI? Api) scrim;
+    private static UixBetterModsQuestionTitles? questionTitles;
 
     /// <summary>
     /// Checks the contract per screen and patches the screens that hold (their composing constructor) plus the frozen backdrop and the
@@ -132,8 +133,9 @@ internal static class BetterModsPopups
             harmony.Patch(inputCompose, prefix: new HarmonyMethod(inputPrefix), postfix: new HarmonyMethod(inputPostfix));
             applied.Add((inputCompose, inputPrefix));
             applied.Add((inputCompose, inputPostfix));
-            BetterModsControls.Apply(harmony, applied);
+            BetterModsControls.Apply(harmony, logger, applied);
             BetterModsBrowser.Apply(harmony, applied, browser);
+            questionTitles = BetterModsQuestionTitles.Resolve();
         }
         catch (Exception ex)
         {
@@ -297,6 +299,7 @@ internal static class BetterModsPopups
     public static void Reset()
     {
         Specs.Clear();
+        questionTitles = null;
         BetterModsControls.Reset();
         if (scrim.Texture != 0)
         {
@@ -341,6 +344,30 @@ internal static class BetterModsPopups
                 ModsScreenState.Logger.Warning("[BetterUIX] BetterMods {0}: recomposing after the failure failed: {1}", spec.Name, recompose.Message);
             }
         }
+    }
+
+    /// <summary>
+    /// The question's look: by BetterMods' popup id, else one of the questions without an id (compared with the titles BetterMods
+    /// itself gives now, so in any language), else by the older title table.
+    /// </summary>
+    private static UixBetterModsPopupKind QuestionKind(GuiScreen screen, Spec spec, string? title)
+    {
+        string? id = ReadPopupKind(screen, spec);
+        if ((id is null || !UixBetterModsPopupKinds.ById.ContainsKey(id)) && questionTitles is { } titles)
+        {
+            try
+            {
+                if (UixBetterModsQuestions.Recognise(title, titles) is { } question)
+                {
+                    return UixBetterModsQuestions.Kinds[question];
+                }
+            }
+            catch (Exception)
+            {
+                // BetterMods' own text code failed: the question just gets no icon.
+            }
+        }
+        return UixBetterModsPopupKinds.For(id, title);
     }
 
     private static void Decorate(GuiScreen screen, GuiComposer? composer, Spec spec)
@@ -391,9 +418,7 @@ internal static class BetterModsPopups
             }
         }
 
-        UixBetterModsPopupKind kind = spec.Question
-            ? UixBetterModsPopupKinds.For(ReadPopupKind(screen, spec), title?.Text)
-            : UixBetterModsPopupKinds.Neutral;
+        UixBetterModsPopupKind kind = spec.Question ? QuestionKind(screen, spec, title?.Text) : UixBetterModsPopupKinds.Neutral;
         // Cancel is the only button when no other known button is on the composer (confirm "OK only" forms, an editor that cannot save).
         bool onlyCancel = !spec.Roles.Any(r => r.Value != UixBetterModsButtonRole.Cancel && interactive.ContainsKey(r.Key));
         bool hasAlternative = spec.Roles.Any(r => r.Value is UixBetterModsButtonRole.Switch or UixBetterModsButtonRole.Migrate
@@ -503,25 +528,28 @@ internal static class BetterModsPopups
     }
 
     /// <summary>
-    /// The config editor's list (a vanilla <see cref="GuiElementContainer"/> that composes its rows itself): Reset buttons ghost,
-    /// row texts in the theme's tones, text inputs in the input look. Switches, sliders, drop-downs and number inputs keep vanilla's
-    /// look on the menu (no menu-side restyle of those element types yet).
+    /// The config editor's list (a vanilla <see cref="GuiElementContainer"/> that composes its rows itself): Reset buttons outline, row
+    /// texts in the theme's tones, the controls marked for <see cref="BetterModsControls"/>. A field with an error text under it gets the
+    /// <c>input.invalid</c> look (the rows have no keys, <see cref="UixBetterModsEditorRows"/> reads their order).
     /// </summary>
     private static void DecorateContainer(GuiElementContainer container, UixTheme theme)
     {
-        foreach (GuiElement child in container.Elements.ToArray())
+        GuiElement[] children = container.Elements.ToArray();
+        // Before the texts are recoloured: BetterMods' error colour tells the error lines apart.
+        IReadOnlyList<int> invalid = UixBetterModsEditorRows.InvalidFields(Array.ConvertAll(children, RowElement));
+        for (int i = 0; i < children.Length; i++)
         {
-            Type type = child.GetType();
-            if (type == typeof(GuiElementTextButton))
+            GuiElement child = children[i];
+            if (Is(child, typeof(GuiElementTextButton)))
             {
                 UixButtonVariant variant = UixBetterModsPopupKinds.ButtonVariant(UixBetterModsButtonRole.Reset, UixBetterModsPopupKinds.Neutral);
-                ModsScreenState.MarkStyled(child, UixButtonStyles.ClassName(variant), theme.Typography.Sizes.Sm);
+                ModsScreenState.MarkStyled(child, UixButtonStyles.ClassName(variant), theme.Typography.Sizes.Sm, ElementLookOptions.DisabledLook);
             }
-            else if (type == typeof(GuiElementStaticText))
+            else if (child.GetType() == typeof(GuiElementStaticText))
             {
                 RecolourByTone((GuiElementStaticText)child, theme);
             }
-            else if (type == typeof(GuiElementTextInput) && child is GuiElementTextInput input)
+            else if (Is(child, typeof(GuiElementTextInput)) && child is GuiElementTextInput input)
             {
                 ModsScreenState.Mark(input);
                 input.Font = Recoloured(input.Font, theme.Colors.Text);
@@ -530,23 +558,54 @@ internal static class BetterModsPopups
             {
                 MarkControl(child, theme);
             }
+            if (invalid.Contains(i))
+            {
+                ModsScreenState.MarkStyled(child, UixFormStyles.InputInvalidClass);
+            }
         }
     }
 
-    /// <summary>Exact vanilla switch / slider / drop-down / number input: marked for <see cref="BetterModsControls"/>, text in the theme colour.</summary>
+    private static UixBetterModsRowElement RowElement(GuiElement element)
+        => Is(element, typeof(GuiElementTextInput)) || Is(element, typeof(GuiElementNumberInput)) ? UixBetterModsRowElement.Field
+            : Is(element, typeof(GuiElementSwitch)) || Is(element, typeof(GuiElementSlider)) || Is(element, typeof(GuiElementDropDown))
+                ? UixBetterModsRowElement.Control
+            : element is GuiElementStaticText { Font.Color: { } color } && Same(color, GuiStyle.ErrorTextColor) ? UixBetterModsRowElement.Error
+            : UixBetterModsRowElement.Other;
+
+    /// <summary>
+    /// Exactly the vanilla type <paramref name="vanilla"/>, or BetterMods' own version of it that only clips the drawing
+    /// (<see cref="UixBetterModsPopupContract.ClippedPrefix"/>). Any other subclass draws itself and is left alone.
+    /// </summary>
+    private static bool Is(GuiElement element, Type vanilla) => element.GetType() == vanilla || IsClipped(element, vanilla);
+
+    private static bool IsClipped(GuiElement element, Type vanilla)
+        => vanilla.IsInstanceOfType(element)
+            && element.GetType().FullName == UixBetterModsPopupContract.ClippedPrefix + vanilla.Name["GuiElement".Length..];
+
+    /// <summary>
+    /// A switch / slider / drop-down / number input: marked for <see cref="BetterModsControls"/>, text in the theme colour. BetterMods' own
+    /// clipped versions get the large switch and the tall slider (approved with them); vanilla's types keep the look they had.
+    /// </summary>
     private static void MarkControl(GuiElement element, UixTheme theme)
     {
-        Type type = element.GetType();
-        if (type == typeof(GuiElementSwitch) || type == typeof(GuiElementSlider))
+        if (IsClipped(element, typeof(GuiElementSwitch)))
+        {
+            ModsScreenState.MarkStyled(element, UixFormStyles.SwitchClass, null, ElementLookOptions.Large);
+        }
+        else if (IsClipped(element, typeof(GuiElementSlider)))
+        {
+            ModsScreenState.MarkStyled(element, UixFormStyles.SliderClass, null, ElementLookOptions.Large);
+        }
+        else if (element.GetType() == typeof(GuiElementSwitch) || element.GetType() == typeof(GuiElementSlider))
         {
             ModsScreenState.Mark(element);
         }
-        else if (type == typeof(GuiElementDropDown) && element is GuiElementDropDown dropDown)
+        else if (Is(element, typeof(GuiElementDropDown)) && element is GuiElementDropDown dropDown)
         {
             ModsScreenState.Mark(dropDown);
             dropDown.Font = Recoloured(dropDown.Font, theme.Colors.Text);
         }
-        else if (type == typeof(GuiElementNumberInput) && element is GuiElementNumberInput number)
+        else if (Is(element, typeof(GuiElementNumberInput)) && element is GuiElementNumberInput number)
         {
             ModsScreenState.Mark(number);
             number.Font = Recoloured(number.Font, theme.Colors.Text);
@@ -620,7 +679,8 @@ internal static class BetterModsPopups
     /// </summary>
     public static void RenderPrefix(GuiScreen __instance, float __0)
     {
-        if (Specs.Count == 0 || __instance is null || !Specs.TryGetValue(__instance.GetType(), out Spec? own) || !own.Frozen
+        if (Specs.Count == 0 || __instance is null
+            || !(Specs.TryGetValue(__instance.GetType(), out Spec? own) ? own.Frozen : BetterModsWindows.Covers(__instance.GetType()))
             || !ModsScreenState.Active(FrozenPart))
         {
             return;
@@ -630,7 +690,7 @@ internal static class BetterModsPopups
         try
         {
             GuiScreen? parent = __instance.ParentScreen;
-            for (int i = 0; i < 8 && parent is not null && Specs.TryGetValue(parent.GetType(), out Spec? under) && under.Question; i++)
+            for (int i = 0; i < 8 && parent is not null && ShowsThrough(parent.GetType()); i++)
             {
                 parent = parent.ParentScreen;
             }
@@ -670,6 +730,10 @@ internal static class BetterModsPopups
             }
         }
     }
+
+    /// <summary>A question (or a transient window) under this one is skipped: the screen it was opened on shows instead.</summary>
+    private static bool ShowsThrough(Type screen)
+        => Specs.TryGetValue(screen, out Spec? spec) ? spec.Question : BetterModsWindows.IsTransient(screen);
 
     private static int ScrimTexture(ICoreClientAPI api)
     {
@@ -726,7 +790,7 @@ internal static class BetterModsPopups
         {
             ElementBounds b = __instance.Bounds;
             b.CalcWorldBounds();
-            UixVisual v = UixStyleRegistry.Resolve(UixFormStyles.InputClass, MainMenuUi.Theme).Normal;
+            UixVisual v = BetterModsControls.FieldLook(__instance, MainMenuUi.Theme);
             ModsPaint.Fill(__0, v, b.drawX, b.drawY, b.OuterWidth, b.OuterHeight);
             var scratch = new Scratch();
             __state = scratch;
@@ -802,11 +866,6 @@ internal sealed class BetterModsTitleIcon : GuiElement
             ctx.Fill();
             return;
         }
-        IReadOnlyList<UixPathCommand>? commands = UixIconPaths.Commands(icon.Value);
-        if (commands is null)
-        {
-            return;
-        }
         double size = scaled(UixBetterModsPopupLayout.TitleIconSize);
         double cy;
         ctx.Save();
@@ -821,54 +880,14 @@ internal sealed class BetterModsTitleIcon : GuiElement
         {
             ctx.Restore();
         }
-        double x = Bounds.drawX;
-        double y = cy - size / 2.0;
-        ctx.Save();
-        try
-        {
-            ctx.Translate(x, y);
-            ctx.Scale(size / 24.0, size / 24.0);
-            ctx.LineCap = LineCap.Round;
-            ctx.LineJoin = LineJoin.Round;
-            ctx.LineWidth = UixIconScale.ViewBoxStroke(2.0, (float)size); // R3 stroke (TY-09)
-            ctx.NewPath();
-            foreach (UixPathCommand c in commands)
-            {
-                switch (c.Op)
-                {
-                    case UixPathOp.MoveTo:
-                        ctx.MoveTo(c.X, c.Y);
-                        break;
-                    case UixPathOp.LineTo:
-                        ctx.LineTo(c.X, c.Y);
-                        break;
-                    case UixPathOp.CubicTo:
-                        ctx.CurveTo(c.X1, c.Y1, c.X2, c.Y2, c.X, c.Y);
-                        break;
-                    case UixPathOp.Close:
-                        ctx.ClosePath();
-                        break;
-                    case UixPathOp.Circle:
-                        ctx.NewSubPath();
-                        ctx.Arc(c.X, c.Y, c.X1, 0, 2 * Math.PI);
-                        ctx.ClosePath();
-                        break;
-                }
-            }
-            ctx.SetSourceRGBA(color.R, color.G, color.B, color.A);
-            ctx.Stroke();
-        }
-        finally
-        {
-            ctx.Restore();
-        }
+        ModsPaint.Icon(ctx, icon.Value, Bounds.drawX, cy - size / 2.0, size, color);
     }
 }
 
 /// <summary>
-/// The header close X of BetterMods' big screens (config editor): an icon button at the title row's right end that calls the screen's
-/// own close action, <see cref="GuiScreen.OnBackPressed"/> (BetterMods: Cancel / close, the same as Escape). The shared close recipe
-/// (<c>button.close</c>): muted icon, text icon on a neutral square on hover; 24 hit.
+/// The header close X of BetterMods' big screens (config editor, license, install queue, log): an icon button at the title row's right end
+/// that calls the screen's own close action, <see cref="GuiScreen.OnBackPressed"/> (BetterMods: Cancel / close, the same as Escape), on a
+/// left click that began on it. The shared close recipe (<c>button.close</c>): muted icon, text icon on a neutral square on hover; 24 hit.
 /// </summary>
 internal sealed class BetterModsCloseButton : GuiElement
 {
@@ -876,6 +895,7 @@ internal sealed class BetterModsCloseButton : GuiElement
     public const double Size = 24;
 
     private readonly WeakReference<GuiScreen> screen;
+    private readonly UixClickLatch click = new();
     private LoadedTexture hover;
 
     public BetterModsCloseButton(ICoreClientAPI capi, ElementBounds bounds, GuiScreen screen)
@@ -892,56 +912,44 @@ internal sealed class BetterModsCloseButton : GuiElement
         UixTheme theme = MainMenuUi.Theme;
         // The shared close recipe (button.close, CO-01): muted icon at rest, neutral hover square with the text icon.
         UixStateStyles styles = UixCloseButtonStyles.Resolve(theme);
-        DrawX(ctx, Bounds.drawX, Bounds.drawY, Bounds.OuterWidth, styles.Normal.TextColor);
+        ModsPaint.CloseMark(ctx, Bounds.drawX, Bounds.drawY, Bounds.OuterWidth, styles.Normal.TextColor);
         int px = Math.Max(1, (int)Bounds.OuterWidth);
         using var hs = new ImageSurface(Format.Argb32, px, px);
         using var hc = new Context(hs);
         ModsPaint.Fill(hc, styles.Hover, 0, 0, px, px);
-        DrawX(hc, 0, 0, px, styles.Hover.TextColor);
+        ModsPaint.CloseMark(hc, 0, 0, px, styles.Hover.TextColor);
         api.Gui.LoadOrUpdateCairoTexture(hs, true, ref hover);
-    }
-
-    private static void DrawX(Context ctx, double x, double y, double size, UixColor color)
-    {
-        double arm = size * 0.22;
-        double cx = x + size / 2;
-        double cy = y + size / 2;
-        ctx.Save();
-        try
-        {
-            ctx.NewPath();
-            ctx.MoveTo(cx - arm, cy - arm);
-            ctx.LineTo(cx + arm, cy + arm);
-            ctx.MoveTo(cx + arm, cy - arm);
-            ctx.LineTo(cx - arm, cy + arm);
-            ctx.LineCap = LineCap.Round;
-            ctx.LineWidth = UixPixel.Line((float)(size / 12), 1f); // size is device px already
-            ctx.SetSourceRGBA(color.R, color.G, color.B, color.A);
-            ctx.Stroke();
-        }
-        finally
-        {
-            ctx.Restore();
-        }
     }
 
     public override void RenderInteractiveElements(float deltaTime)
     {
-        if (hover.TextureId != 0 && Bounds.PointInside(api.Input.MouseX, api.Input.MouseY))
+        if (!Bounds.PointInside(api.Input.MouseX, api.Input.MouseY))
+        {
+            click.Cancel(); // a press whose release never came must not wait for the end of a later drag
+        }
+        else if (hover.TextureId != 0)
         {
             api.Render.Render2DTexturePremultipliedAlpha(hover.TextureId, Bounds.renderX, Bounds.renderY, hover.Width, hover.Height);
         }
     }
 
-    public override void OnMouseDownOnElement(ICoreClientAPI api, MouseEvent args)
+    public override void OnMouseDown(ICoreClientAPI api, MouseEvent args)
     {
-        base.OnMouseDownOnElement(api, args);
-        args.Handled = true;
+        click.Down(args.Button == EnumMouseButton.Left, IsPositionInside(args.X, args.Y));
+        base.OnMouseDown(api, args);
     }
 
-    public override void OnMouseUpOnElement(ICoreClientAPI api, MouseEvent args)
+    /// <summary>
+    /// The composer tells every element about a release, so one that ends a drag of the scrollbar over the X arrives here too; closing then
+    /// would answer the license question.
+    /// </summary>
+    public override void OnMouseUp(ICoreClientAPI api, MouseEvent args)
     {
-        base.OnMouseUpOnElement(api, args);
+        base.OnMouseUp(api, args);
+        if (!click.Up(args.Button == EnumMouseButton.Left, IsPositionInside(args.X, args.Y)))
+        {
+            return;
+        }
         args.Handled = true;
         if (screen.TryGetTarget(out GuiScreen? target))
         {
