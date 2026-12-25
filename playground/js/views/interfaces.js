@@ -2888,12 +2888,15 @@ function vToggle(r, { label = '', glyph = '', pressed = false, toggleable = true
     + `${group ? ` data-vgroup="${esc(group)}" data-vindex="${index}"` : ''}${toggleable && !group ? ' data-vtoggle' : ''} data-report="${esc(report || name || label)}">${inner}</button>`;
 }
 
-/** G12: the closed dropdown (dropdown) with its list (dropdown.menu / dropdown.option); multi = check boxes. */
+/** Style class of a drop-down row: only single-select rows have a selected look (check box rows stay neutral). */
+const optionStyle = (selected, multi) => (selected && !multi ? 'dropdown.option.selected' : 'dropdown.option');
+
+/** G12: the closed dropdown (dropdown) with its list (dropdown.menu / dropdown.option / dropdown.option.selected); multi = check boxes. */
 function vDropDown(r, options, selected, { name = '', multi = false } = {}) {
   const sel = new Set([].concat(selected));
   const names = options.filter(([v]) => sel.has(v)).map(([, n]) => n);
   const value = multi && names.length > 1 ? names.join(', ') : names[0] ?? '';
-  const rows = options.map(([v, n]) => `<div class="uix-iface-vdrop__option" data-uix-style="dropdown.option" role="option" aria-selected="${sel.has(v)}" data-value="${esc(v)}">`
+  const rows = options.map(([v, n]) => `<div class="uix-iface-vdrop__option" data-uix-style="${optionStyle(sel.has(v), multi)}" role="option" aria-selected="${sel.has(v)}" data-value="${esc(v)}">`
     + `${multi ? `<span class="uix-iface-vdrop__check" data-uix-style="${sel.has(v) ? 'checkbox.checked' : 'checkbox'}">${icon('check', { size: 11, stroke: 3 })}</span>` : ''}<span>${esc(n)}</span></div>`).join('');
   return `<div class="uix-iface-vdrop-wrap" style="${px(r)}" data-vdrop${multi ? ' data-multi' : ''} data-name="${esc(name)}">`
     + `<button type="button" class="uix-iface-vdrop" data-uix-style="dropdown" aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(name)}">`
@@ -3057,7 +3060,10 @@ function wireJsonDialogs(root, report) {
         opt.querySelector('.uix-iface-vdrop__check').dataset.uixStyle = on ? 'checkbox.checked' : 'checkbox';
       }
       else {
-        menu.querySelectorAll('[data-value]').forEach((o) => o.setAttribute('aria-selected', String(o === opt)));
+        menu.querySelectorAll('[data-value]').forEach((o) => {
+          o.setAttribute('aria-selected', String(o === opt));
+          o.dataset.uixStyle = optionStyle(o === opt, multi);
+        });
         menu.hidden = true;
         button.setAttribute('aria-expanded', 'false');
       }
@@ -3148,7 +3154,7 @@ export default {
         creativeInventory(theme, fonts))
       + section('Creative tool dialogs (UixCreativeToolDialogLayout)', `Batch 7b: the creative / admin tool dialogs on the compact shell with vanilla's element keys and types. Command / conditional / ticker block editors keep vanilla's widths (${I.CREATIVE_TOOLS.commandContentWidth} / ${I.CREATIVE_TOOLS.conditionContentWidth} / ${I.CREATIVE_TOOLS.tickerContentWidth}); the commands text area scrolls in game; the switches are the vanilla element (restyled); the conditional block's syntax status sits in a status.ok / status.error well (empty = panel) and its Latching help is a hint.info icon (hover). The loot / block randomizer has a chance field under each slot; the tile constraint keeps vanilla's ${I.CREATIVE_TOOLS.tileLabelWidth} px label column and a field vanilla disables stays disabled. The macro editor keeps vanilla's hotkey capture (dynamic text) in a hotkey.well. With VSCreativeMod: the WorldEdit scroll tool mode (no title bar) and the file confirmation. Pick a well or the info icon with the Style exporter: it exports the registered class. Clicks only report.`,
         creativeToolDialogs(theme))
-      + section('JSON dialogs, castable controls and spawner (UixJsonDialogLayout / UixSpawnerLayout / UixVanillaControlLayout)', `Batch 7c: G11 toggle / icon buttons (toggle, toggle.on; in game vanilla's icon codes such as worldedit/chiselbrush), G12 dropdowns (dropdown, dropdown.menu, dropdown.option; single and multi select, the list registers for Escape) and G13 sliders (slider.track, slider.fill, thumb = slider, slider.value bubble) are the vanilla element classes in game, so GetToggleButton / GetDropDown / GetSlider and ReloadValues keep working; hit areas stay vanilla's (the slider track spans exactly vanilla's mouse range). The generic JSON dialog (teleporter manager, WorldEdit tool bar / settings / controls / tool options) keeps vanilla's layout, footprint (WorldEdit's panels sit side by side), size multiplier and <code>&lt;type&gt;-&lt;n&gt;</code> keys; no title bar, labels measured in the theme font + ${I.JSON_DIALOG.labelGap}. Only tpManager and worldedit-* convert; other mods' JSON dialogs stay vanilla. The spawner config splits into two ${I.SPAWNER.columnWidth} wide columns (approved). Icons are stand-ins; clicks only report.`,
+      + section('JSON dialogs, castable controls and spawner (UixJsonDialogLayout / UixSpawnerLayout / UixVanillaControlLayout)', `Batch 7c: G11 toggle / icon buttons (toggle, toggle.on; in game vanilla's icon codes such as worldedit/chiselbrush), G12 dropdowns (dropdown, dropdown.menu, dropdown.option, dropdown.option.selected; single and multi select, the list registers for Escape) and G13 sliders (slider.track, slider.fill, thumb = slider, slider.value bubble) are the vanilla element classes in game, so GetToggleButton / GetDropDown / GetSlider and ReloadValues keep working; hit areas stay vanilla's (the slider track spans exactly vanilla's mouse range). The generic JSON dialog (teleporter manager, WorldEdit tool bar / settings / controls / tool options) keeps vanilla's layout, footprint (WorldEdit's panels sit side by side), size multiplier and <code>&lt;type&gt;-&lt;n&gt;</code> keys; no title bar, labels measured in the theme font + ${I.JSON_DIALOG.labelGap}. Only tpManager and worldedit-* convert; other mods' JSON dialogs stay vanilla. The spawner config splits into two ${I.SPAWNER.columnWidth} wide columns (approved). Icons are stand-ins; clicks only report.`,
         jsonDialogs(theme))
       + section('Character creation and barber (UixCharacterCreationLayout)', `Batch 6b: the Skin &amp; Voice / Class tabs (vanilla hangs them above the window) move inside and the title follows the tab; both tabs share one ${I.CHARACTER_CREATION.columnWidth * 2 + I.CHARACTER_CREATION.columnGap * 2 + I.CHARACTER_CREATION.previewWidth + 20} wide frame (vanilla 757). Colour parts are swatch grids (hover for the colour name), dropdown parts arrow pickers (the arrows cycle, the select opens the full list); the column break after Voice pitch is vanilla's colbreak, a column that does not fit grows the window. The model wells keep vanilla's widths (${I.CHARACTER_CREATION.previewWidth} / ${I.CHARACTER_CREATION.classPreviewWidth}: vanilla renders the player at fixed offsets from them). Class tab: arrows around the class name, counter, the vanilla VTML description with #84ff84 / #ff8484 mapped to success / danger and the quote to the focus ring. The barber is compact (one column) with a cost badge on each changed part and vanilla's cost line. Clicks only report.`,
         characterCreationDialogs(theme))

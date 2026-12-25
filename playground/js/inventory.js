@@ -186,6 +186,14 @@ export const VANILLA_UI_SWITCHES = {
   restyleMainMenuDevLog: true,
   skinEvenBetterHandbook: true,
   restyleBetterModsIconButtons: true,
+  restyleBetterModsLicense: true,
+  restyleBetterModsInstallQueue: true,
+  restyleBetterModsLog: true,
+  restyleBetterModsProgress: true,
+  restyleBetterModsToasts: true,
+  restyleBetterModsLicenseDialog: true,
+  restyleBetterModsOpenPageDialog: true,
+  restyleBetterModsPerformanceDialog: true,
 };
 
 export const SLOT_STATES = Object.keys(SLOT_STATE_BORDER);

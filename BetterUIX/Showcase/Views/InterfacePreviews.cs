@@ -875,7 +875,8 @@ internal sealed class ShowcaseMapWindow : ShowcaseWindowPreview
         int mx = api.Input.MouseX;
         int my = api.Input.MouseY;
         int hit = IsPointerOver(mx, my) ? HitAt(mx, my) : UixMapSidebarLayout.NoHit;
-        UixColor wash = UixSelectionStyles.ItemHighlight(c, false);
+        // The sidebar keeps its own wash; the popup rows' highlight (UixSelectionStyles.ItemHighlight) is lighter.
+        UixColor wash = c.SurfaceRaised;
         float radius = theme.Radii.Sm * scale;
 
         float headerTop = y0 + pad;

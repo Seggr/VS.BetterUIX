@@ -27,7 +27,7 @@ public sealed partial class InterfacesView
     private static double ComposeJsonDialogsSection(GuiComposer composer, ShowcaseViewContext context, ShowcaseText t, double y, double width)
     {
         y = t.Header(composer, "JSON dialogs, castable controls and spawner (UixJsonDialogLayout / UixSpawnerLayout)", 0, y, width);
-        y = t.Hint(composer, "Batch 7c: G11 toggle / icon buttons (toggle, toggle.on; vanilla icon codes), G12 dropdowns (dropdown, dropdown.menu, dropdown.option; single and multi select) and G13 sliders (slider.track, slider.fill, slider.value) are the vanilla element classes, so GetToggleButton / GetDropDown / GetSlider keep working. The generic JSON dialog (teleporter manager, WorldEdit) keeps vanilla's layout, size and element keys; the spawner config splits into two columns.", 0, y, width);
+        y = t.Hint(composer, "Batch 7c: G11 toggle / icon buttons (toggle, toggle.on; vanilla icon codes), G12 dropdowns (dropdown, dropdown.menu, dropdown.option, dropdown.option.selected; single and multi select) and G13 sliders (slider.track, slider.fill, slider.value) are the vanilla element classes, so GetToggleButton / GetDropDown / GetSlider keep working. The generic JSON dialog (teleporter manager, WorldEdit) keeps vanilla's layout, size and element keys; the spawner config splits into two columns.", 0, y, width);
         y = t.Hint(composer, "JSON panels are built from the game's dialog assets with sample values; changes only report.", 0, y, width) + ShowcaseText.HeaderGap;
         var row = new Flow(composer, t, width, y);
         ComposeCastableControls(composer, context, row);

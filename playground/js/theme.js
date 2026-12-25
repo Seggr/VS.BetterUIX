@@ -430,6 +430,15 @@ export const ITEM_STATES = {
   pressOffsetY: 1,
 };
 
+// Rows of popup lists, menus and drop-downs (they lie on surface-raised): hover = surface-raised mixed itemHoverLighten to white
+// (UixSelectionStyles); a selected drop-down row = primary at optionSelectedTint, under the pointer = the hover fill mixed
+// optionSelectedHoverTint to primary (UixVanillaControlStyles). CSS: --uix-row-*.
+export const LIST_ROW = {
+  itemHoverLighten: 0.15,
+  optionSelectedTint: 0.16,
+  optionSelectedHoverTint: 0.3,
+};
+
 // UixFormStyles disabled opacities (STYLE-GUIDE 4.4, audit CO-04): element, non-text part, muted text.
 export const FORM_DISABLED = {
   disabledOpacity: 0.5,
@@ -501,6 +510,18 @@ export function buttonStyles(theme) {
     }
   }
   return out;
+}
+
+/** Fills of a list row on the raised surface (LIST_ROW; colours of color.js). */
+export function rowFills(theme) {
+  const primary = C.parseHex(theme.colors.primary);
+  const hover = C.lighten(C.parseHex(theme.colors['surface-raised']), LIST_ROW.itemHoverLighten);
+  return {
+    hover,
+    pressed: C.darken(hover, ITEM_STATES.pressDarken),
+    selected: C.multiplyAlpha(primary, LIST_ROW.optionSelectedTint),
+    selectedHover: C.mix(hover, primary, LIST_ROW.optionSelectedHoverTint),
+  };
 }
 
 export function cardStyles(theme) {
@@ -576,6 +597,13 @@ export function themeToCssVars(theme) {
   v['--uix-card-raised-to'] = card.raised.to;
   v['--uix-card-raised-border'] = card.raised.border;
   v['--uix-card-hover-border'] = card.hoverBorder;
+
+  // Popup / menu / drop-down rows (menu.item, dropdown.option, dropdown.option.selected).
+  const row = rowFills(theme);
+  v['--uix-row-hover'] = C.toHex(row.hover);
+  v['--uix-row-pressed'] = C.toHex(row.pressed);
+  v['--uix-row-selected'] = C.toHex(row.selected);
+  v['--uix-row-selected-hover'] = C.toHex(row.selectedHover);
 
   // Inventory slot frames (UixSlotStyles.Resolve) and slot geometry (UixSlotGridLayout); see js/inventory.js.
   v['--uix-slot-size'] = `${SLOT_GRID.slotSize}px`;
