@@ -377,6 +377,26 @@ public sealed record UixVanillaUiConfig
     public bool RestyleBetterModsPerformanceDialog { get; init; } = true;
 
     /// <summary>
+    /// In a world: BetterMods' Mod Profiles window (<c>GuiDialogModProfiles</c>, both layouts): profile list / tabs, chips, toggle-all
+    /// box, mod rows and cards, version menu, rename panel, notices, and a text when the filter finds nothing. Paint only. Window, well,
+    /// buttons and fields come from the global restyles. False: BetterMods' look.
+    /// </summary>
+    public bool RestyleBetterModsProfilesDialog { get; init; } = true;
+
+    /// <summary>
+    /// In a world: BetterMods' mod browser (<c>GuiDialogModDbBrowser</c>): rows, texts, Queue install as the primary button. Paint only.
+    /// False: BetterMods' look.
+    /// </summary>
+    public bool RestyleBetterModsBrowserDialog { get; init; } = true;
+
+    /// <summary>
+    /// In a world: BetterMods' config editor (<c>GuiDialogConfigEditor</c>): its own clipped controls drawn like the rest (large switch,
+    /// tall slider with its value), fields with an error, lighter error texts, Save as the primary button. Paint only. False: BetterMods'
+    /// look.
+    /// </summary>
+    public bool RestyleBetterModsConfigDialog { get; init; } = true;
+
+    /// <summary>
     /// World loading screens: vanilla's singleplayer load / multiplayer connect (GuiScreenConnectingToServer), leaving a world
     /// (GuiScreenExitingServer) and the disconnected screen (GuiScreenDisconnected) repainted in place in the welcome-screen look
     /// (logo, translucent panel, themed scrollbar, ornate button, bottom bar). Needs the main-menu gate. Developer mode's loading
@@ -942,6 +962,9 @@ public sealed record UixVanillaUiConfig
             && RestyleBetterModsLicenseDialog == other.RestyleBetterModsLicenseDialog
             && RestyleBetterModsOpenPageDialog == other.RestyleBetterModsOpenPageDialog
             && RestyleBetterModsPerformanceDialog == other.RestyleBetterModsPerformanceDialog
+            && RestyleBetterModsProfilesDialog == other.RestyleBetterModsProfilesDialog
+            && RestyleBetterModsBrowserDialog == other.RestyleBetterModsBrowserDialog
+            && RestyleBetterModsConfigDialog == other.RestyleBetterModsConfigDialog
             && RestyleBetterModsScreen == other.RestyleBetterModsScreen
             && RestyleLoadingScreens == other.RestyleLoadingScreens
             && RestylePauseMenu == other.RestylePauseMenu
@@ -1063,6 +1086,9 @@ public sealed record UixVanillaUiConfig
         hash.Add(RestyleBetterModsLicenseDialog);
         hash.Add(RestyleBetterModsOpenPageDialog);
         hash.Add(RestyleBetterModsPerformanceDialog);
+        hash.Add(RestyleBetterModsProfilesDialog);
+        hash.Add(RestyleBetterModsBrowserDialog);
+        hash.Add(RestyleBetterModsConfigDialog);
         hash.Add(RestyleBetterModsScreen);
         hash.Add(RestyleLoadingScreens);
         hash.Add(RestylePauseMenu);
@@ -1359,6 +1385,9 @@ public static class UixVanillaUiConfigJson
     public const string RestyleBetterModsLicenseDialogKey = nameof(UixVanillaUiConfig.RestyleBetterModsLicenseDialog);
     public const string RestyleBetterModsOpenPageDialogKey = nameof(UixVanillaUiConfig.RestyleBetterModsOpenPageDialog);
     public const string RestyleBetterModsPerformanceDialogKey = nameof(UixVanillaUiConfig.RestyleBetterModsPerformanceDialog);
+    public const string RestyleBetterModsProfilesDialogKey = nameof(UixVanillaUiConfig.RestyleBetterModsProfilesDialog);
+    public const string RestyleBetterModsBrowserDialogKey = nameof(UixVanillaUiConfig.RestyleBetterModsBrowserDialog);
+    public const string RestyleBetterModsConfigDialogKey = nameof(UixVanillaUiConfig.RestyleBetterModsConfigDialog);
     public const string RestyleScrollbarsKey = nameof(UixVanillaUiConfig.RestyleScrollbars);
     public const string RestyleSlotTintsKey = nameof(UixVanillaUiConfig.RestyleSlotTints);
     public const string RestyleInsetsKey = nameof(UixVanillaUiConfig.RestyleInsets);
@@ -1471,7 +1500,8 @@ public static class UixVanillaUiConfigJson
         ReplaceMainMenuLoginUpdateKey, ReplaceMainMenuServerDashboardKey, RestyleMainMenuDevLogKey, SkinEvenBetterHandbookKey,
         RestyleBetterModsIconButtonsKey, RestyleBetterModsLicenseKey, RestyleBetterModsInstallQueueKey, RestyleBetterModsLogKey,
         RestyleBetterModsProgressKey, RestyleBetterModsToastsKey, RestyleBetterModsLicenseDialogKey, RestyleBetterModsOpenPageDialogKey,
-        RestyleBetterModsPerformanceDialogKey,
+        RestyleBetterModsPerformanceDialogKey, RestyleBetterModsProfilesDialogKey, RestyleBetterModsBrowserDialogKey,
+        RestyleBetterModsConfigDialogKey,
     };
 
     /// <summary>
@@ -2143,6 +2173,9 @@ public static class UixVanillaUiConfigJson
                 RestyleBetterModsLicenseDialog = Read(RestyleBetterModsLicenseDialogKey, defaults.RestyleBetterModsLicenseDialog),
                 RestyleBetterModsOpenPageDialog = Read(RestyleBetterModsOpenPageDialogKey, defaults.RestyleBetterModsOpenPageDialog),
                 RestyleBetterModsPerformanceDialog = Read(RestyleBetterModsPerformanceDialogKey, defaults.RestyleBetterModsPerformanceDialog),
+                RestyleBetterModsProfilesDialog = Read(RestyleBetterModsProfilesDialogKey, defaults.RestyleBetterModsProfilesDialog),
+                RestyleBetterModsBrowserDialog = Read(RestyleBetterModsBrowserDialogKey, defaults.RestyleBetterModsBrowserDialog),
+                RestyleBetterModsConfigDialog = Read(RestyleBetterModsConfigDialogKey, defaults.RestyleBetterModsConfigDialog),
                 RestyleScrollbars = ReadRestyle(RestyleScrollbarsKey, defaults.RestyleScrollbars),
                 RestyleSlotTints = ReadRestyle(RestyleSlotTintsKey, defaults.RestyleSlotTints),
                 RestyleInsets = ReadRestyle(RestyleInsetsKey, defaults.RestyleInsets),
@@ -2381,6 +2414,9 @@ public static class UixVanillaUiConfigJson
             [RestyleBetterModsLicenseDialogKey] = config.RestyleBetterModsLicenseDialog,
             [RestyleBetterModsOpenPageDialogKey] = config.RestyleBetterModsOpenPageDialog,
             [RestyleBetterModsPerformanceDialogKey] = config.RestyleBetterModsPerformanceDialog,
+            [RestyleBetterModsProfilesDialogKey] = config.RestyleBetterModsProfilesDialog,
+            [RestyleBetterModsBrowserDialogKey] = config.RestyleBetterModsBrowserDialog,
+            [RestyleBetterModsConfigDialogKey] = config.RestyleBetterModsConfigDialog,
             [RestyleScrollbarsKey] = config.RestyleScrollbars,
             [RestyleSlotTintsKey] = config.RestyleSlotTints,
             [RestyleInsetsKey] = config.RestyleInsets,

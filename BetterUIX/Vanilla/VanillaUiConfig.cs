@@ -78,7 +78,8 @@ internal static class VanillaUiConfig
                 c.ReplaceMainMenuLoginUpdate, c.ReplaceMainMenuServerDashboard, c.RestyleMainMenuDevLog, string.Join(", ", c.HotbarIncompatibleMods),
                 c.SkinEvenBetterHandbook, c.RestyleBetterModsIconButtons, c.RestyleBetterModsLicense, c.RestyleBetterModsInstallQueue,
                 c.RestyleBetterModsLog, c.RestyleBetterModsProgress, c.RestyleBetterModsToasts, c.RestyleBetterModsLicenseDialog,
-                c.RestyleBetterModsOpenPageDialog, c.RestyleBetterModsPerformanceDialog);
+                c.RestyleBetterModsOpenPageDialog, c.RestyleBetterModsPerformanceDialog, c.RestyleBetterModsProfilesDialog,
+                c.RestyleBetterModsBrowserDialog, c.RestyleBetterModsConfigDialog);
             logger.Notification("[BetterUIX] Vanilla UI global restyle: scrollbars={0}, slot tints={1}, insets={2}, switches={3}, "
                 + "dialog backgrounds={4}, game overlays={5}, stat bars={6}, item tooltips={7}, key hints={8}, "
                 + "hide vanilla focus overlay={9}, block info HUD={10}, tutorial HUD={11}, boss bar label={12}, dev tool dialogs={13}, "
