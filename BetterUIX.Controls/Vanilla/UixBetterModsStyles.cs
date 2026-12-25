@@ -45,7 +45,7 @@ public static class UixBetterModsStyles
 
     /// <summary>
     /// An entry of a BetterMods popup menu (version menu, "..." menu) on <see cref="PopupClass"/>: Hover = the pointer's entry. The chosen
-    /// entry is <see cref="HighlightClass"/>.
+    /// entry is <c>dropdown.option.selected</c>; its check mark has the text colour of <see cref="HighlightClass"/>.
     /// </summary>
     public const string MenuEntryClass = "bettermods.menu.entry";
 
@@ -99,7 +99,7 @@ public static class UixBetterModsStyles
     public const float RowHoverFillAlpha = 0.6f;
 
     /// <summary>How much white is mixed into the raised surface under a hovered popup menu entry.</summary>
-    public const float MenuHoverLighten = 0.15f;
+    public const float MenuHoverLighten = UixSelectionStyles.ItemHoverLighten;
 
     /// <summary>Alpha of the theme background for the logo well of a browser row.</summary>
     public const float LogoWellAlpha = 0.55f;
@@ -317,12 +317,12 @@ public static class UixBetterModsStyles
             .WithFill(c.Primary.MultiplyAlpha(InputFocusWashAlpha)));
     }
 
-    /// <summary>A popup menu entry: no fill; under the pointer the popup's raised surface lightened by <see cref="MenuHoverLighten"/>.</summary>
+    /// <summary>A popup menu entry: no fill; under the pointer the highlight of every row on a raised surface (<see cref="UixSelectionStyles.ItemHighlight"/>).</summary>
     public static UixStateStyles MenuEntry(UixTheme theme)
     {
         ArgumentNullException.ThrowIfNull(theme);
         UixVisual normal = new UixVisual { Radius = theme.Radii.Sm, TextColor = theme.Colors.Text }.WithFill(UixColor.Transparent);
-        UixVisual hover = normal.WithFill(theme.Colors.SurfaceRaised.Lighten(MenuHoverLighten));
+        UixVisual hover = normal.WithFill(UixSelectionStyles.ItemHighlight(theme.Colors, false));
         return new UixStateStyles(normal, hover, hover, normal with { Opacity = 0.5f });
     }
 

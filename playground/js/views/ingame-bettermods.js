@@ -8,7 +8,7 @@
 import { esc, icon, section } from './_html.js';
 import { themeToCssVars } from '../theme.js';
 import { BM_ACCENT, BM_INGAME, profileAccent, profileTextRight } from '../ingame-bettermods-consts.js';
-import { BM_STYLE, editorColumns } from '../mainmenu-bettermods-consts.js';
+import { editorColumns } from '../mainmenu-bettermods-consts.js';
 import { MODS_MOCK, MODS_STYLE, modCardLayout } from '../mainmenu-mods-consts.js';
 import { styleVars as popupVars } from './mainmenu-bettermods.js';
 import * as D from './ingame-bettermods-text.js';
@@ -167,8 +167,9 @@ const field = (x, y, w, h, value, { placeholder = false, dropdown = false, open 
 /** The open list of a drop-down (dropdown.menu / dropdown.option). sel: chosen index (or Set with multi), hover: index. */
 function dropMenu(x, y, w, options, { sel = -1, hover = -1, multi = false } = {}) {
   const chosen = (i) => (multi ? sel.has(i) : sel === i);
-  return `<div class="uix-iface-vdrop__menu mk-bi-menu" data-uix-style="dropdown.menu"${multi ? ' data-multi' : ''} style="left:${x}px;top:${y}px;width:${w}px">`
-    + options.map((o, i) => `<div class="uix-iface-vdrop__option${i === hover ? ' is-hover' : ''}" data-uix-style="dropdown.option" aria-selected="${chosen(i)}">${multi ? `<span class="uix-iface-vdrop__check" data-uix-style="checkbox">${icon('check', { size: 10 })}</span>` : ''}${esc(o)}</div>`).join('') + '</div>';
+  // The wrapper: the row rules of controls.css look for data-multi on the menu's parent.
+  return `<div style="display:contents"${multi ? ' data-multi' : ''}><div class="uix-iface-vdrop__menu mk-bi-menu" data-uix-style="dropdown.menu" style="left:${x}px;top:${y}px;width:${w}px">`
+    + options.map((o, i) => `<div class="uix-iface-vdrop__option${i === hover ? ' is-active' : ''}" data-uix-style="${chosen(i) && !multi ? 'dropdown.option.selected' : 'dropdown.option'}" aria-selected="${chosen(i)}">${multi ? `<span class="uix-iface-vdrop__check" data-uix-style="checkbox">${icon('check', { size: 10 })}</span>` : ''}${esc(o)}</div>`).join('') + '</div></div>';
 }
 
 /** The game's dialog around BetterMods' content (content coordinates start at the dialog padding). over: popups drawn last, uncut. */
@@ -283,7 +284,7 @@ function versionMenu(right, y, { entries = D.VERSIONS, hover = 1, status = '' } 
   const rows = entries.map(([t, hint, flags], i) => {
     const f = (k) => flags.split(' ').includes(k);
     const color = f('more') ? 'color-mix(in srgb, var(--uix-color-primary) 70%, white)' : '';
-    return `<div class="mk-bi-entry${f('sel') ? ' is-sel' : ''}${i === hover ? ' is-hover' : ''}" data-uix-style="${f('sel') ? 'bettermods.highlight' : f('db') ? 'mods.version.remote' : 'bettermods.menu.entry'}" style="top:${G.menuPad - 1 + i * (B.menuLine + 6)}px;height:${B.menuLine + 6}px;padding-left:${G.menuEntryX}px">`
+    return `<div class="mk-bi-entry${f('sel') ? ' is-sel' : ''}${i === hover ? ' is-hover' : ''}" data-uix-style="${f('sel') ? 'dropdown.option.selected' : f('db') ? 'mods.version.remote' : 'bettermods.menu.entry'}" style="top:${G.menuPad - 1 + i * (B.menuLine + 6)}px;height:${B.menuLine + 6}px;padding-left:${G.menuEntryX}px">`
       + `<i style="width:${G.menuMarker}px;margin-right:${G.menuMarkerGap}px">${f('sel') ? icon('check', { size: 14 }) : f('db') ? icon('download', { size: 13 }) : ''}</i><span${f('db') ? ' class="is-db"' : ''}${color ? ` style="color:${color}"` : ''}>${esc(t)}</span>${hint ? `<small${f('warn') ? ` style="color:${COLOR.warning}"` : ''}>${esc(hint)}</small>` : ''}</div>`;
   }).join('') + (status ? `<div class="mk-bi-entry" style="top:${G.menuPad - 1 + entries.length * (B.menuLine + 6)}px;height:${B.menuLine + 6}px;padding-left:${lead}px"><small style="margin:0">${esc(status)}</small></div>` : '');
   return `<div class="mk-bi-popup" data-uix-style="bettermods.popup" style="${at(right - w, y, w, h)}">${rows}</div>`;
@@ -823,7 +824,7 @@ const specs = [
   spec('bi-rows', 'Mod Profiles: row states', 'GuiElementModCell (BetterMods row)', PROFILE_CLASSES),
   spec('bi-applied', 'Mod Profiles: other profile, notices', 'GuiDialogModProfiles (native)', PROFILE_CLASSES),
   spec('bi-long', 'Mod Profiles: long names', 'GuiDialogModProfiles (native)', PROFILE_CLASSES),
-  spec('bi-version', 'Mod Profiles: version menu', 'GuiElementVersionMenu', ['bettermods.popup', 'bettermods.menu.entry', 'bettermods.highlight', 'mods.version.remote']),
+  spec('bi-version', 'Mod Profiles: version menu', 'GuiElementVersionMenu', ['bettermods.popup', 'bettermods.menu.entry', 'dropdown.option.selected', 'bettermods.highlight', 'mods.version.remote']),
   spec('bi-rename', 'Mod Profiles: rename panel', 'GuiElementRenamePanel', ['bettermods.popup', 'input / input.invalid', 'button.outline / button.danger', 'mods.note', 'bettermods.status']),
   spec('bi-empty', 'Mod Profiles: empty result', 'GuiDialogModProfiles (native)', ['mods.empty']),
   spec('bi-classic', 'Mod Profiles, classic', 'GuiDialogModProfiles (classic)', ['mods.profiletab / .viewed', 'mods.card / .off / .dim / .error', 'mods.cardbutton', 'mods.updatestatus']),
@@ -941,15 +942,15 @@ const css = `
 .mk-bi-field__step { flex: none; align-self: stretch; width: 17px; display: grid; grid-template-rows: 1fr 1fr; place-items: center; border-left: 1px solid var(--uix-color-border); color: var(--uix-color-text-muted); }
 .mk-bi-menu.uix-iface-vdrop__menu { min-width: 0; max-height: none; overflow: hidden; }
 .mk-bi-menu .uix-iface-vdrop__option { font-size: 15px; }
-.mk-bi-menu .uix-iface-vdrop__option.is-hover { background: var(--uix-color-surface-raised); filter: brightness(1.15); }
 .mk-bi-popup { position: absolute; box-sizing: border-box; border-radius: var(--uix-radius-md); border: 1px solid var(--uix-color-border); box-shadow: var(--uix-elevation-3); background: linear-gradient(180deg, color-mix(in srgb, var(--uix-color-surface-raised) 98%, white), var(--uix-color-surface-raised)); }
 .mk-bi-entry { position: absolute; left: 4px; right: 4px; display: flex; align-items: center; box-sizing: border-box; border-radius: var(--uix-radius-sm); font-size: 16px; white-space: nowrap; }
 .mk-bi-entry > i { flex: none; display: grid; place-items: center; color: var(--uix-color-text-muted); }
 .mk-bi-entry > small { margin-left: 10px; font-size: 14px; color: var(--uix-color-text-muted); }
 .mk-bi-entry > .is-db { opacity: var(--mods-remote); }
-.mk-bi-entry.is-sel { background: color-mix(in srgb, var(--uix-color-primary) 16%, transparent); }
+.mk-bi-entry.is-sel { background: var(--uix-row-selected); }
 .mk-bi-entry.is-sel > i { color: color-mix(in srgb, var(--uix-color-primary) 70%, white); }
-.mk-bi-entry.is-hover { background: color-mix(in srgb, var(--uix-color-surface-raised) ${(1 - BM_STYLE.menuHoverLighten) * 100}%, white); }
+.mk-bi-entry.is-hover { background: var(--uix-row-hover); }
+.mk-bi-entry.is-sel.is-hover { background: var(--uix-row-selected-hover); }
 .mk-bi-entry.is-hover > .is-db { opacity: 1; }
 .mk-bi-shot { display: grid; place-items: center; border-radius: var(--uix-radius-md); color: hsl(14 55% 72%); background: radial-gradient(120% 120% at 50% 30%, hsl(14 35% 30%), hsl(14 30% 14%)); }
 .mk-bi-head { font-family: var(--uix-font-heading); font-weight: var(--uix-weight-heading); box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--uix-color-border) 50%, transparent); }

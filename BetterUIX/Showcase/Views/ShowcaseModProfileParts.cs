@@ -103,7 +103,8 @@ internal sealed class ShowcaseModProfileParts : GuiElement
         double marker = scaled(UixBetterModsIngameLayout.MenuMarker);
         ModsPaint.Fill(ctx, Look(UixBetterModsStyles.PopupClass, theme), 0, 0, width, scaled(Height));
         UixStateStyles entry = UixStyleRegistry.Resolve(UixBetterModsStyles.MenuEntryClass, theme);
-        UixVisual chosen = Look(UixBetterModsStyles.HighlightClass, theme) with { Radius = entry.Normal.Radius };
+        UixVisual chosen = Look(UixVanillaControlStyles.DropDownOptionSelectedClass, theme) with { BorderWidth = 0f };
+        UixColor mark = Look(UixBetterModsStyles.HighlightClass, theme).TextColor;
         CairoFont font = ModsPaint.Font(theme, theme.Typography.Sizes.Base, theme.Typography.BodyWeight, entry.Normal.TextColor);
         for (int i = 0; i < Versions.Length; i++)
         {
@@ -113,7 +114,7 @@ internal sealed class ShowcaseModProfileParts : GuiElement
             if (i < 2)
             {
                 ModsPaint.Icon(ctx, i == 0 ? UixIcon.Download : UixIcon.Check, pad + scaled(UixBetterModsIngameLayout.MenuEntryX),
-                    top + (line - marker) / 2, marker, v.TextColor);
+                    top + (line - marker) / 2, marker, i == 1 ? mark : v.TextColor);
             }
             ModsPaint.Line(ctx, font, Versions[i], scaled(UixBetterModsIngameLayout.MenuTextX), top + line / 2);
         }

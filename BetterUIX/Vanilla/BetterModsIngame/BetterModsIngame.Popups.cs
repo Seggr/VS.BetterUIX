@@ -17,8 +17,8 @@ namespace BetterUIX.Vanilla;
 
 /// <summary>
 /// The menus and the rename panel of Mod Profiles, in a world only (on the main menu <c>BetterModsBrowser</c> colours them): frame
-/// (<c>bettermods.popup</c>), menu entries (<c>bettermods.menu.entry</c>, <c>bettermods.highlight</c> for the current one,
-/// <c>mods.version.remote</c> for one that is not installed), name field and Delete button. POSTFIXES on their bakes.
+/// (<c>bettermods.popup</c>), menu entries (<c>bettermods.menu.entry</c>, <c>dropdown.option.selected</c> for the current one with the
+/// text colour of <c>bettermods.highlight</c> for its mark, <c>mods.version.remote</c> for one that is not installed), name field and Delete button. POSTFIXES on their bakes.
 /// </summary>
 internal static partial class BetterModsIngame
 {
@@ -210,14 +210,14 @@ internal static partial class BetterModsIngame
     {
         double pad = GuiElement.scaled(UixBetterModsIngameLayout.MenuPad);
         UixStateStyles item = UixStyleRegistry.Resolve(UixBetterModsStyles.MenuEntryClass, theme);
-        UixVisual chosen = Look(UixBetterModsStyles.HighlightClass, theme);
+        UixStateStyles row = selected ? UixStyleRegistry.Resolve(UixVanillaControlStyles.DropDownOptionSelectedClass, theme) : item;
         if (hover)
         {
-            ModsPaint.Fill(ctx, item.Hover, pad, top + 1, width - 2 * pad, line - 2);
+            ModsPaint.Fill(ctx, row.Hover with { BorderWidth = 0f }, pad, top + 1, width - 2 * pad, line - 2);
         }
         else if (selected)
         {
-            ModsPaint.Fill(ctx, chosen with { Radius = item.Normal.Radius }, pad, top, width - 2 * pad, line);
+            ModsPaint.Fill(ctx, row.Normal with { BorderWidth = 0f }, pad, top, width - 2 * pad, line);
         }
 
         bool download = entry is not null && entryDownload!(entry);
@@ -234,7 +234,7 @@ internal static partial class BetterModsIngame
         if (selected || download)
         {
             ModsPaint.Icon(ctx, selected ? UixIcon.Check : UixIcon.Download, UixPixel.RoundHalfUp(markerX), UixPixel.RoundHalfUp(centre - marker / 2), marker,
-                selected ? Ink(chosen) : text, MarkerStroke);
+                selected ? Look(UixBetterModsStyles.HighlightClass, theme).TextColor : text, MarkerStroke);
         }
 
         string hint = entry is null ? "" : entryHint!(entry) ?? "";

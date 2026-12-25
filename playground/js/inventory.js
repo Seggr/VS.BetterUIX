@@ -194,6 +194,9 @@ export const VANILLA_UI_SWITCHES = {
   restyleBetterModsLicenseDialog: true,
   restyleBetterModsOpenPageDialog: true,
   restyleBetterModsPerformanceDialog: true,
+  restyleBetterModsProfilesDialog: true,
+  restyleBetterModsBrowserDialog: true,
+  restyleBetterModsConfigDialog: true,
 };
 
 export const SLOT_STATES = Object.keys(SLOT_STATE_BORDER);
