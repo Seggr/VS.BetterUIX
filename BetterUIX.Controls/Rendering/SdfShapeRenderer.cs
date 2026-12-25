@@ -19,6 +19,8 @@ public sealed class SdfShapeRenderer : IDisposable
 
     private readonly ICoreClientAPI capi;
     private readonly string assetDomain;
+    // Reused by every draw (render thread only; UniformMatrix uploads it at once).
+    private readonly float[] modelViewAtZ = new float[16];
     private IShaderProgram? program;
     private MeshRef? quad;
     private bool disposed;
@@ -134,8 +136,9 @@ public sealed class SdfShapeRenderer : IDisposable
         try
         {
             prog.UniformMatrix("projectionMatrix", render.CurrentProjectionMatrix);
-            prog.UniformMatrix("modelViewMatrix", render.CurrentModelviewMatrix);
-            prog.Uniform("zDepth", z);
+            // z goes into the matrix, from the double-precision stack, exactly like Render2DTexture: see UixDepthMatrix.
+            UixDepthMatrix.TranslateZ(render.MvMatrix.Top, z, modelViewAtZ);
+            prog.UniformMatrix("modelViewMatrix", modelViewAtZ);
             SetSharedUniforms(prog, style);
             if (!style.HasShadow)
             {
