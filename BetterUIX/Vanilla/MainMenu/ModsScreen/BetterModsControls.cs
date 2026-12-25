@@ -46,30 +46,74 @@ internal static class BetterModsControls
     private static AccessTools.FieldRef<GuiElementSlider, int>? sliderMin;
     private static AccessTools.FieldRef<GuiElementSlider, int>? sliderMax;
 
-    /// <summary>Patches the four control types (switch through the shared list). Throws on a Harmony failure (caller cleans up).</summary>
-    public static void Apply(Harmony harmony, List<(MethodBase Original, MethodInfo Patch)> applied)
+    /// <summary>
+    /// Patches the four control types (switch through the shared list), each on its own: a control the game changed keeps the game's look
+    /// (logged), the others get theirs. Never throws.
+    /// </summary>
+    public static void Apply(Harmony harmony, ILogger logger, List<(MethodBase Original, MethodInfo Patch)> applied)
     {
-        sliderHandle = AccessTools.FieldRefAccess<GuiElementSlider, LoadedTexture>("handleTexture");
-        sliderFill = AccessTools.FieldRefAccess<GuiElementSlider, LoadedTexture>("sliderFillTexture");
-        sliderValue = AccessTools.FieldRefAccess<GuiElementSlider, int>("currentValue");
-        sliderMin = AccessTools.FieldRefAccess<GuiElementSlider, int>("minValue");
-        sliderMax = AccessTools.FieldRefAccess<GuiElementSlider, int>("maxValue");
         Type[] compose = { typeof(Context), typeof(ImageSurface) };
+        TryControl(harmony, logger, applied, "switches", _ =>
+        {
+            MethodInfo original = Declared(typeof(GuiElementSwitch), nameof(GuiElement.ComposeElements), compose);
+            try
+            {
+                ModsScreenPatch.AddShared(original, Own(nameof(SwitchComposePrefix)), prefix: true);
+                ModsScreenPatch.AddShared(original, Own(nameof(SwitchComposePostfix)), prefix: false);
+            }
+            catch (Exception)
+            {
+                ModsScreenPatch.DropShared(original, Own(nameof(SwitchComposePrefix)));
+                ModsScreenPatch.DropShared(original, Own(nameof(SwitchComposePostfix)));
+                throw;
+            }
+        });
+        bool sliders = TryControl(harmony, logger, applied, "sliders", own =>
+        {
+            sliderHandle = AccessTools.FieldRefAccess<GuiElementSlider, LoadedTexture>("handleTexture");
+            sliderFill = AccessTools.FieldRefAccess<GuiElementSlider, LoadedTexture>("sliderFillTexture");
+            sliderValue = AccessTools.FieldRefAccess<GuiElementSlider, int>("currentValue");
+            sliderMin = AccessTools.FieldRefAccess<GuiElementSlider, int>("minValue");
+            sliderMax = AccessTools.FieldRefAccess<GuiElementSlider, int>("maxValue");
+            Patch(harmony, own, Declared(typeof(GuiElementSlider), nameof(GuiElement.ComposeElements), compose),
+                prefix: nameof(ScratchComposePrefix), postfix: nameof(ScratchDispose));
+            Patch(harmony, own, Declared(typeof(GuiElementSlider), nameof(GuiElement.RenderInteractiveElements), new[] { typeof(float) }),
+                prefix: nameof(SliderRenderPrefix), finalizer: nameof(SliderRenderFinalizer));
+            Patch(harmony, own, Declared(typeof(GuiElementSlider), "ComposeFillTexture", Type.EmptyTypes), postfix: nameof(SliderFillPostfix));
+            Patch(harmony, own, Declared(typeof(GuiElementSlider), "ComposeRestingTextElement", Type.EmptyTypes), postfix: nameof(SliderValuePostfix));
+        });
+        if (!sliders)
+        {
+            sliderHandle = sliderFill = null;
+            sliderValue = sliderMin = sliderMax = null;
+        }
+        TryControl(harmony, logger, applied, "drop-downs", own => Patch(harmony, own, Declared(typeof(GuiElementDropDown), nameof(GuiElement.ComposeElements), compose),
+            prefix: nameof(ScratchComposePrefix), postfix: nameof(DropDownComposePostfix)));
+        TryControl(harmony, logger, applied, "number fields", own => Patch(harmony, own,
+            Declared(typeof(GuiElementNumberInput), nameof(GuiElementNumberInput.ComposeTextElements), compose),
+            prefix: nameof(ScratchComposePrefix), postfix: nameof(NumberComposePostfix)));
+    }
 
-        MethodInfo switchCompose = Declared(typeof(GuiElementSwitch), nameof(GuiElement.ComposeElements), compose);
-        ModsScreenPatch.AddShared(switchCompose, Own(nameof(SwitchComposePrefix)), prefix: true);
-        ModsScreenPatch.AddShared(switchCompose, Own(nameof(SwitchComposePostfix)), prefix: false);
-
-        Patch(harmony, applied, Declared(typeof(GuiElementSlider), nameof(GuiElement.ComposeElements), compose),
-            prefix: nameof(ScratchComposePrefix), postfix: nameof(ScratchDispose));
-        Patch(harmony, applied, Declared(typeof(GuiElementSlider), nameof(GuiElement.RenderInteractiveElements), new[] { typeof(float) }),
-            prefix: nameof(SliderRenderPrefix), finalizer: nameof(SliderRenderFinalizer));
-        Patch(harmony, applied, Declared(typeof(GuiElementSlider), "ComposeFillTexture", Type.EmptyTypes), postfix: nameof(SliderFillPostfix));
-        Patch(harmony, applied, Declared(typeof(GuiElementSlider), "ComposeRestingTextElement", Type.EmptyTypes), postfix: nameof(SliderValuePostfix));
-        Patch(harmony, applied, Declared(typeof(GuiElementDropDown), nameof(GuiElement.ComposeElements), compose),
-            prefix: nameof(ScratchComposePrefix), postfix: nameof(DropDownComposePostfix));
-        Patch(harmony, applied, Declared(typeof(GuiElementNumberInput), nameof(GuiElementNumberInput.ComposeTextElements), compose),
-            prefix: nameof(ScratchComposePrefix), postfix: nameof(NumberComposePostfix));
+    /// <summary>
+    /// Runs <paramref name="patch"/>, which lists its patches in the list it gets. They join <paramref name="applied"/>, or are removed when
+    /// it throws (one warning, false).
+    /// </summary>
+    internal static bool TryControl(Harmony harmony, ILogger logger, List<(MethodBase Original, MethodInfo Patch)> applied, string name,
+        Action<List<(MethodBase Original, MethodInfo Patch)>> patch)
+    {
+        var own = new List<(MethodBase Original, MethodInfo Patch)>();
+        try
+        {
+            patch(own);
+        }
+        catch (Exception ex)
+        {
+            BetterModsPatcher.Unpatch(harmony, own);
+            logger.Warning("[BetterUIX] BetterMods config editor: could not restyle its {0}; they keep the game's look: {1}", name, ex.Message);
+            return false;
+        }
+        applied.AddRange(own);
+        return true;
     }
 
     /// <summary>Deletes the cached textures (patches removed / re-applied).</summary>
@@ -104,8 +148,7 @@ internal static class BetterModsControls
         MethodInfo? pre = prefix is null ? null : Own(prefix);
         MethodInfo? post = postfix is null ? null : Own(postfix);
         MethodInfo? fin = finalizer is null ? null : Own(finalizer);
-        harmony.Patch(original, prefix: pre is null ? null : new HarmonyMethod(pre), postfix: post is null ? null : new HarmonyMethod(post),
-            finalizer: fin is null ? null : new HarmonyMethod(fin));
+        // Listed first, so that a failed patch is removed too.
         if (pre is not null)
         {
             applied.Add((original, pre));
@@ -118,6 +161,8 @@ internal static class BetterModsControls
         {
             applied.Add((original, fin));
         }
+        harmony.Patch(original, prefix: pre is null ? null : new HarmonyMethod(pre), postfix: post is null ? null : new HarmonyMethod(post),
+            finalizer: fin is null ? null : new HarmonyMethod(fin));
     }
 
     private static bool Applies(object element) => ModsScreenState.IsMarked(element) && ModsScreenState.Active(Part);

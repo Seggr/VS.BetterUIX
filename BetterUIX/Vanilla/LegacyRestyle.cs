@@ -248,6 +248,7 @@ internal static class LegacyRestyle
                 {
                     if (composer is not null && HasBakedRestyle(composer))
                     {
+                        BetterModsDialogs.ApplyTheme(composer);
                         composer.ReCompose();
                     }
                 }

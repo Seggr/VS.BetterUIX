@@ -301,14 +301,15 @@ export function popupKind(title) {
 }
 
 /**
- * The four questions BetterMods gives no popup id. C# recognises them by the title BetterMods itself writes for them, in any language
- * (UixBetterModsQuestions.Recognise); this is only what each looks like.
+ * The questions BetterMods gives no popup id up to 1.2.18. C# recognises them by the title BetterMods itself writes for them, in any
+ * language (UixBetterModsQuestions.Recognise), or by the id later versions give them; this is only what each looks like. purge has two
+ * titles: "Purge unused versions of ...?" and "Uninstall ...?".
  */
 export const QUESTION_KINDS = {
-  purge: { icon: 'trash', tone: 'danger', confirm: 'danger' },
-  restore: { icon: 'layers', tone: 'warning', confirm: 'primary' },
-  restoreFailed: { icon: 'alert-triangle', tone: 'warning', confirm: 'primary' },
-  restart: { icon: 'refresh', tone: 'warning', confirm: 'primary' },
+  purge: { id: 'purge-versions', icon: 'trash', tone: 'danger', confirm: 'danger' },
+  restore: { id: 'missing-world-mods', icon: 'layers', tone: 'warning', confirm: 'primary' },
+  restoreFailed: { id: 'restore-incomplete', icon: 'alert-triangle', tone: 'warning', confirm: 'primary' },
+  restart: { id: 'restart-optional', icon: 'refresh', tone: 'warning', confirm: 'primary' },
 };
 
 /**

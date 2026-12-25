@@ -53,6 +53,13 @@ internal static class ModsScreenState
         looks.AddOrUpdate(element, new ElementLook(className, fontSize, options));
     }
 
+    /// <summary>Takes back <see cref="Mark"/> and <see cref="MarkStyled"/>: the element draws like BetterMods' again from its next compose on.</summary>
+    public static void Unmark(object element)
+    {
+        marked.Remove(element);
+        looks.Remove(element);
+    }
+
     /// <summary>The style class / text size given by <see cref="MarkStyled"/> (null: the Mods screen's own look).</summary>
     public static ElementLook? LookOf(object? element) => element is not null && looks.TryGetValue(element, out ElementLook? look) ? look : null;
 

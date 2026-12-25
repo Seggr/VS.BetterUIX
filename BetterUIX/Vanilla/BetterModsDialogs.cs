@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using BetterUIX.Compat;
 using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
@@ -34,6 +35,11 @@ internal static class BetterModsDialogs
 
     private static AccessTools.FieldRef<GuiComposer, Dictionary<string, GuiElement>>? staticElements;
     private static AccessTools.FieldRef<GuiComposer, Dictionary<string, GuiElement>>? interactiveElements;
+    private static readonly object Marker = new();
+
+    /// <summary>The license windows whose text colours are BetterUIX's, and their notice texts (the game's warning colour is gone from them).</summary>
+    private static readonly ConditionalWeakTable<GuiComposer, object> LicenseComposers = new();
+    private static readonly ConditionalWeakTable<RichTextComponentBase, object> Notices = new();
     private static string? acceptKey;
     private static string? bodyKey;
 
@@ -81,7 +87,11 @@ internal static class BetterModsDialogs
                 return false;
             }
             Buttons(interactive, accept);
-            LicenseTexts(composer, interactive, body, theme);
+            if (LicenseTexts(staticElements!(composer).Values, interactive.Values, body, theme))
+            {
+                LicenseComposers.AddOrUpdate(composer, Marker);
+                composer.ReCompose(); // keeps the scroll position and which buttons are enabled
+            }
             return true;
         });
 
@@ -137,13 +147,13 @@ internal static class BetterModsDialogs
     }
 
     /// <summary>
-    /// The page number muted, the notice (the only text in the game's warning colour) in the lighter warning tone. Composing once more
-    /// keeps the scroll position and which buttons are enabled.
+    /// The page number muted, the notice (the only text in the game's warning colour) in the lighter warning tone. The colours are copied
+    /// into the fonts, so this runs again for another theme. True when a text got a colour: the window must be composed again.
     /// </summary>
-    private static void LicenseTexts(GuiComposer composer, Dictionary<string, GuiElement> interactive, GuiElementRichtext body, UixTheme theme)
+    internal static bool LicenseTexts(IEnumerable<GuiElement> statics, IEnumerable<GuiElement> interactive, GuiElement body, UixTheme theme)
     {
         bool changed = false;
-        foreach (GuiElement element in staticElements!(composer).Values)
+        foreach (GuiElement element in statics)
         {
             if (element.GetType() == typeof(GuiElementStaticText) && element is GuiElementStaticText { Font: { } font } text)
             {
@@ -152,7 +162,7 @@ internal static class BetterModsDialogs
             }
         }
         double[] tone = UixBetterModsStyles.ToneColor(theme, UixBetterModsTone.Warning).ToDoubles();
-        foreach (GuiElement element in interactive.Values)
+        foreach (GuiElement element in interactive)
         {
             if (ReferenceEquals(element, body) || element is not GuiElementRichtext { Components: { } components })
             {
@@ -160,16 +170,37 @@ internal static class BetterModsDialogs
             }
             foreach (RichTextComponentBase component in components)
             {
-                if (component is RichTextComponent { Font: { } font } text && BetterModsPopups.Same(font.Color, GuiStyle.WarningTextColor))
+                if (component is RichTextComponent { Font: { } font } text
+                    && (Notices.TryGetValue(text, out _) || BetterModsPopups.Same(font.Color, GuiStyle.WarningTextColor)))
                 {
+                    Notices.AddOrUpdate(text, Marker);
                     text.Font = font.Clone().WithColor(tone);
                     changed = true;
                 }
             }
         }
-        if (changed)
+        return changed;
+    }
+
+    /// <summary>
+    /// The theme changed while <paramref name="composer"/> is open: the license window's texts get the new theme's colours. The caller
+    /// composes it again; BetterMods is not asked to rebuild its window, because that would count a text as opened.
+    /// </summary>
+    public static void ApplyTheme(GuiComposer composer)
+    {
+        if (!LicenseComposers.TryGetValue(composer, out _)
+            || LegacyRestyle.Runtime(LicenseName, c => c.RestyleBetterModsLicenseDialog) is not { } runtime
+            || composer.GetElement(bodyKey) is not { } body)
         {
-            composer.ReCompose();
+            return;
+        }
+        try
+        {
+            LicenseTexts(staticElements!(composer).Values, interactiveElements!(composer).Values, body, runtime.Theme);
+        }
+        catch (Exception ex)
+        {
+            LegacyRestyle.Fail(LicenseName, ex);
         }
     }
 
@@ -178,5 +209,7 @@ internal static class BetterModsDialogs
     {
         acceptKey = null;
         bodyKey = null;
+        LicenseComposers.Clear();
+        Notices.Clear();
     }
 }

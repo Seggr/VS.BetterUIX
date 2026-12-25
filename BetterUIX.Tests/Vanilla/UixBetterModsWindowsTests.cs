@@ -172,6 +172,28 @@ public class UixBetterModsWindowsTests
         Assert.Throws<ArgumentNullException>(() => UixBetterModsButtons.IsLicense(null!, "accept"));
     }
 
+    /// <summary>
+    /// BetterMods after 1.2.18 gives the other buttons keys too. Which button is which is still told by where it is, so neither those names
+    /// nor the older "element-7" ones matter.
+    /// </summary>
+    [Fact]
+    public void IsLicense_WithBetterModsNewerKeys()
+    {
+        const string accept = "bettermods-license-accept", decline = "bettermods-license-decline", close = "bettermods-license-close",
+            prev = "bettermods-license-prev", next = "bettermods-license-next", license = "bettermods-license-showlicense",
+            agreement = "bettermods-license-showagreement";
+        UixBetterModsButtonPlace[] all =
+        {
+            Left(license, 100), Left(agreement, 100), Left(prev, 420), Right(next, 420), Left(decline, 500), Left(close, 500), Right(accept, 500),
+        };
+        Assert.True(UixBetterModsButtons.IsLicense(all, accept));
+        Assert.True(UixBetterModsButtons.IsLicense(all.Reverse().ToArray(), accept));
+        Assert.True(UixBetterModsButtons.IsLicense(new[] { Left(decline, 500), Right(accept, 500) }, accept));
+        Assert.True(UixBetterModsButtons.IsLicense(all.Select((b, i) => b.Key == accept ? b : b with { Key = "element-" + i }).ToArray(), accept));
+        Assert.False(UixBetterModsButtons.IsLicense(all.Where(b => b.Key != accept).ToArray(), accept));
+        Assert.False(UixBetterModsButtons.IsLicense(all.Where(b => b.Key != decline && b.Key != close).ToArray(), accept));
+    }
+
     [Fact]
     public void OpenPage_TheRightmostOfTheRow()
     {

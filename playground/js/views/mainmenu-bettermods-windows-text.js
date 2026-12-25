@@ -151,6 +151,8 @@ export const TICKS = [
 export const QUESTIONS = {
   purge: { title: 'Purge unused versions of Stone Quarry?', confirm: 'Purge',
     body: 'No profile or running game uses these copies of Stone Quarry:\n\n- 2.8.1: stonequarry_2.8.1.zip\n- 2.9.0: stonequarry_2.9.0.zip\n- 3.0.0: stonequarry_3.0.0.zip\n\nThey go to the Recycle Bin.\n\nKept: 3.0.1\n\nA copy that is in use (loaded this session) is left alone; restart the game and purge again.' },
+  uninstall: { title: 'Uninstall Stone Quarry?', confirm: 'Uninstall',
+    body: 'Stone Quarry is switched off in every profile and in the game\'s mod settings. This removes all 2 installed copies - the mod will be uninstalled:\n\n- 2.9.0: stonequarry_2.9.0.zip\n- 3.0.1: stonequarry_3.0.1.zip\n\nThey go to the Recycle Bin.\n\nA world that lists it offers to download it again when it starts.\n\nA copy that is in use (loaded this session) is left alone; restart the game and purge again.' },
   restore: { title: '3 mods this world uses are not installed', confirm: 'Download and play', extra: 'Play anyway',
     body: 'The world <strong>Riverbend</strong> last loaded with these mods, which are not installed any more:\n  - Riverfolk (riverfolk) 0.9.2\n  - Lantern Roads (lanternroads) 1.3.0\n  - Herb Garden (herbgarden) 1.8.0\n\n<strong>Download and play</strong> fetches exactly these versions from the mod DB, switches them on in the profile <strong>Modded survival</strong> and starts the world.\n<strong>Play anyway</strong> starts the world without them.' },
   failed: { title: 'Not every mod could be restored', confirm: 'Play anyway',
