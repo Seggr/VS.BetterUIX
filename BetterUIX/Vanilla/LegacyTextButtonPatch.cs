@@ -25,7 +25,7 @@ namespace BetterUIX.Vanilla;
 /// states (normal, hover = vanilla's <c>isOver</c>, active = <c>SetActive</c> or held, disabled). Vanilla's text keeps its font, size,
 /// orientation and vertical offset: the <c>ComposeElements</c> POSTFIX bakes it once more in white into a texture of its own (vanilla's
 /// textures stay intact for the fallback), the <c>RenderInteractiveElements</c> PREFIX draws the body and then that texture tinted with the
-/// state's text colour; the press offset moves the drawing only (bounds and hit area never move). A <c>Dispose</c> POSTFIX frees the texture.
+/// state's text colour (a window BetterUIX knows can give a button another class, <see cref="SetClass"/>); the press offset moves the drawing only (bounds and hit area never move). A <c>Dispose</c> POSTFIX frees the texture.
 /// Skipped (vanilla drawing): without a runtime or with <see cref="UixVanillaUiConfig.RestyleTextButtons"/> off, for
 /// <see cref="EnumButtonStyle.None"/> (text-only) buttons, for subclasses that override a draw method (<see cref="Controls.Controls.UixTextButton"/>,
 /// the main-menu buttons, mods' own buttons), and for buttons the Mods screen restyle marked (<see cref="ModsScreenPatch.TextButtonPostfix"/>,
@@ -46,6 +46,12 @@ internal static class LegacyTextButtonPatch
         (nameof(GuiElementTextButton.ComposeElements), new[] { typeof(Context), typeof(ImageSurface) }),
         (nameof(GuiElementTextButton.RenderInteractiveElements), new[] { typeof(float) }),
     };
+
+    /// <summary>Buttons with a style class of their own (<see cref="SetClass"/>).</summary>
+    private static ConditionalWeakTable<GuiElementTextButton, string> classes = new();
+
+    /// <summary>The looks of those classes, for the current theme and registry generation.</summary>
+    private static readonly Dictionary<string, UixStateStyles> ClassStyles = new(StringComparer.Ordinal);
 
     private static UixStateStyles? styles;
     private static UixTheme? stylesTheme;
@@ -171,7 +177,7 @@ internal static class LegacyTextButtonPatch
         {
             UixTheme theme = runtime.Theme;
             UixInteractionState state = UixLegacyTextButtonStyle.State(__instance.Enabled, ___active, ___currentlyMouseDownOnElement, ___isOver);
-            UixVisual target = Styles(theme).Resolve(state);
+            UixVisual target = Styles(theme, __instance).Resolve(state);
             if (paint.Visual is null)
             {
                 paint.Visual = new AnimatedValue<UixVisual>(target, UixVisual.Lerp);
@@ -216,16 +222,32 @@ internal static class LegacyTextButtonPatch
 
     public static void DisposePostfix(GuiElementTextButton __instance) => Forget(__instance);
 
-    private static UixStateStyles Styles(UixTheme theme)
+    /// <summary>
+    /// Draws <paramref name="button"/> with the button class <paramref name="className"/> (<c>button.primary</c>, <c>button.outline</c>)
+    /// instead of <c>button.secondary</c>: for windows where BetterUIX knows what a button does. Takes effect with the next frame.
+    /// </summary>
+    public static void SetClass(GuiElementTextButton button, string className) => classes.AddOrUpdate(button, className);
+
+    private static UixStateStyles Styles(UixTheme theme, GuiElementTextButton button)
     {
         int generation = UixStyleRegistry.Generation;
         if (styles is null || !ReferenceEquals(theme, stylesTheme) || generation != stylesGeneration)
         {
             styles = UixLegacyTextButtonStyle.Styles(theme);
+            ClassStyles.Clear();
             stylesTheme = theme;
             stylesGeneration = generation;
         }
-        return styles;
+        if (!classes.TryGetValue(button, out string? own))
+        {
+            return styles;
+        }
+        if (!ClassStyles.TryGetValue(own, out UixStateStyles? look))
+        {
+            look = UixLegacyTextButtonStyle.Styles(theme, own);
+            ClassStyles[own] = look;
+        }
+        return look;
     }
 
     private static void Forget(GuiElementTextButton button)
@@ -246,6 +268,8 @@ internal static class LegacyTextButtonPatch
         }
         Paints.Clear();
         VanillaDrawing.Clear();
+        classes = new ConditionalWeakTable<GuiElementTextButton, string>();
+        ClassStyles.Clear();
         styles = null;
         stylesTheme = null;
         stylesGeneration = -1;

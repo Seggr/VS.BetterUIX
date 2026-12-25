@@ -680,6 +680,12 @@ public enum UixModCardActionKind
     AddShortcut,
     Update,
     FixDependencies,
+
+    /// <summary>Copies the Steam launch options (menu only; in BetterMods' order, after the actions above).</summary>
+    CopySteamOptions,
+
+    /// <summary>Deletes the unused versions of a mod, after a question (menu only; in BetterMods' order, after the actions above).</summary>
+    PurgeVersions,
 }
 
 /// <summary>
@@ -706,6 +712,8 @@ public static class UixModCardActions
         "Settings" => UixModCardActionKind.Settings,
         "OpenPage" => UixModCardActionKind.OpenPage,
         "AddShortcut" => UixModCardActionKind.AddShortcut,
+        "CopySteamOptions" => UixModCardActionKind.CopySteamOptions,
+        "PurgeVersions" => UixModCardActionKind.PurgeVersions,
         _ => null,
     };
 

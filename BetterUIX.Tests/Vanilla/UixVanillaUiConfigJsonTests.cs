@@ -57,6 +57,14 @@ public class UixVanillaUiConfigJsonTests
         RestyleMainMenuDevLog = false,
         SkinEvenBetterHandbook = false,
         RestyleBetterModsIconButtons = false,
+        RestyleBetterModsLicense = false,
+        RestyleBetterModsInstallQueue = false,
+        RestyleBetterModsLog = false,
+        RestyleBetterModsProgress = false,
+        RestyleBetterModsToasts = false,
+        RestyleBetterModsLicenseDialog = false,
+        RestyleBetterModsOpenPageDialog = false,
+        RestyleBetterModsPerformanceDialog = false,
     };
 
     private const string AllFalseJson = """
@@ -107,7 +115,15 @@ public class UixVanillaUiConfigJsonTests
           "ReplaceMainMenuServerDashboard": false,
           "RestyleMainMenuDevLog": false,
           "SkinEvenBetterHandbook": false,
-          "RestyleBetterModsIconButtons": false
+          "RestyleBetterModsIconButtons": false,
+          "RestyleBetterModsLicense": false,
+          "RestyleBetterModsInstallQueue": false,
+          "RestyleBetterModsLog": false,
+          "RestyleBetterModsProgress": false,
+          "RestyleBetterModsToasts": false,
+          "RestyleBetterModsLicenseDialog": false,
+          "RestyleBetterModsOpenPageDialog": false,
+          "RestyleBetterModsPerformanceDialog": false
         }
         """;
 
@@ -273,7 +289,9 @@ public class UixVanillaUiConfigJsonTests
                 "CustomizePlaystyleAsDialog", "ShowMovieCredits", "ReplaceMainMenuWorldEdit", "QuickReturnHome",
                 "ShowHomeLayerBehindScreens", "ReplaceMainMenuConfirm", "ReplaceMainMenuMessage", "ReplaceMainMenuModDownloads",
                 "ReplaceMainMenuLoginUpdate", "ReplaceMainMenuServerDashboard", "RestyleMainMenuDevLog", "SkinEvenBetterHandbook",
-                "RestyleBetterModsIconButtons" },
+                "RestyleBetterModsIconButtons", "RestyleBetterModsLicense", "RestyleBetterModsInstallQueue", "RestyleBetterModsLog",
+                "RestyleBetterModsProgress", "RestyleBetterModsToasts", "RestyleBetterModsLicenseDialog", "RestyleBetterModsOpenPageDialog",
+                "RestyleBetterModsPerformanceDialog" },
             UixVanillaUiConfigJson.Keys);
         Assert.Equal("ReplaceContainerDialog", UixVanillaUiConfigJson.ReplaceContainerDialogKey);
         Assert.Equal("ReplaceHotbar", UixVanillaUiConfigJson.ReplaceHotbarKey);
@@ -488,6 +506,14 @@ public class UixVanillaUiConfigJsonTests
               "RestyleMainMenuDevLog": false, // developer log screen
               "SkinEvenBetterHandbook": false, // EvenBetterHandbook skin
               "RestyleBetterModsIconButtons": false, // BetterMods icon card buttons
+              "RestyleBetterModsLicense": false, // BetterMods windows
+              "RestyleBetterModsInstallQueue": false,
+              "RestyleBetterModsLog": false,
+              "RestyleBetterModsProgress": false,
+              "RestyleBetterModsToasts": false,
+              "RestyleBetterModsLicenseDialog": false,
+              "RestyleBetterModsOpenPageDialog": false,
+              "RestyleBetterModsPerformanceDialog": false,
             }
             """;
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
@@ -730,13 +756,21 @@ public class UixVanillaUiConfigJsonTests
               "ReplaceMainMenuServerDashboard": "host",
               "RestyleMainMenuDevLog": "devlog",
               "SkinEvenBetterHandbook": "ebh",
-              "RestyleBetterModsIconButtons": "icons"
+              "RestyleBetterModsIconButtons": "icons",
+              "RestyleBetterModsLicense": "window0",
+              "RestyleBetterModsInstallQueue": "window1",
+              "RestyleBetterModsLog": "window2",
+              "RestyleBetterModsProgress": "window3",
+              "RestyleBetterModsToasts": "window4",
+              "RestyleBetterModsLicenseDialog": "window5",
+              "RestyleBetterModsOpenPageDialog": "window6",
+              "RestyleBetterModsPerformanceDialog": "window7"
             }
             """;
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
         Assert.Equal(UixVanillaUiConfig.Default, r.Config);
         Assert.False(r.NeedsRewrite);
-        Assert.Equal(47, r.Errors.Count);
+        Assert.Equal(55, r.Errors.Count);
         Assert.Equal(UixVanillaUiConfigJson.Keys.Count, r.Errors.Count);
         foreach (string key in UixVanillaUiConfigJson.Keys)
         {
@@ -1456,7 +1490,9 @@ public class UixVanillaUiConfigJsonTests
             "RestylePauseMenu", "CustomizePlaystyleAsDialog", "ShowMovieCredits", "ReplaceMainMenuWorldEdit",
             "QuickReturnHome", "ShowHomeLayerBehindScreens", "ReplaceMainMenuConfirm", "ReplaceMainMenuMessage",
             "ReplaceMainMenuModDownloads", "ReplaceMainMenuLoginUpdate", "ReplaceMainMenuServerDashboard", "RestyleMainMenuDevLog",
-            "SkinEvenBetterHandbook", "RestyleBetterModsIconButtons",
+            "SkinEvenBetterHandbook", "RestyleBetterModsIconButtons", "RestyleBetterModsLicense", "RestyleBetterModsInstallQueue",
+            "RestyleBetterModsLog", "RestyleBetterModsProgress", "RestyleBetterModsToasts", "RestyleBetterModsLicenseDialog",
+            "RestyleBetterModsOpenPageDialog", "RestyleBetterModsPerformanceDialog",
         };
 
     public static IEnumerable<object[]> CoreWindowKeyNames() => CoreWindowNames.Select(k => new object[] { k });
@@ -1503,6 +1539,14 @@ public class UixVanillaUiConfigJsonTests
         "RestyleMainMenuDevLog" => c with { RestyleMainMenuDevLog = value },
         "SkinEvenBetterHandbook" => c with { SkinEvenBetterHandbook = value },
         "RestyleBetterModsIconButtons" => c with { RestyleBetterModsIconButtons = value },
+        "RestyleBetterModsLicense" => c with { RestyleBetterModsLicense = value },
+        "RestyleBetterModsInstallQueue" => c with { RestyleBetterModsInstallQueue = value },
+        "RestyleBetterModsLog" => c with { RestyleBetterModsLog = value },
+        "RestyleBetterModsProgress" => c with { RestyleBetterModsProgress = value },
+        "RestyleBetterModsToasts" => c with { RestyleBetterModsToasts = value },
+        "RestyleBetterModsLicenseDialog" => c with { RestyleBetterModsLicenseDialog = value },
+        "RestyleBetterModsOpenPageDialog" => c with { RestyleBetterModsOpenPageDialog = value },
+        "RestyleBetterModsPerformanceDialog" => c with { RestyleBetterModsPerformanceDialog = value },
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, null),
     };
 
@@ -1582,7 +1626,9 @@ public class UixVanillaUiConfigJsonTests
                 ShowHomeLayerBehindScreens = true, ReplaceMainMenuConfirm = true, ReplaceMainMenuMessage = true,
                 ReplaceMainMenuModDownloads = true, ReplaceMainMenuLoginUpdate = true, ReplaceMainMenuServerDashboard = true,
                 RestyleMainMenuDevLog = true, SkinEvenBetterHandbook = true,
-                RestyleBetterModsIconButtons = true },
+                RestyleBetterModsIconButtons = true, RestyleBetterModsLicense = true, RestyleBetterModsInstallQueue = true,
+                RestyleBetterModsLog = true, RestyleBetterModsProgress = true, RestyleBetterModsToasts = true,
+                RestyleBetterModsLicenseDialog = true, RestyleBetterModsOpenPageDialog = true, RestyleBetterModsPerformanceDialog = true },
             r.Config);
         Assert.True(r.NeedsRewrite);
         Assert.Empty(r.Warnings);

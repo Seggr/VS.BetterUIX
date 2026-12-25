@@ -314,7 +314,7 @@ function editorRows(file, innerW) {
     html += `<div class="uix-bmp-ed__row" style="grid-template-columns:${cols.labelWidth}px ${cols.controlX - cols.labelWidth}px ${cols.controlWidth}px ${resetW ? `8px ${resetW}px` : ''};min-height:${E.rowHeight}px">`
       + `<div class="uix-bmp-ed__label"><span${it.hover ? ` class="has-tip" data-tooltip="${esc(it.hover)}"` : ''} style="-webkit-line-clamp:${E.maxLabelLines}">${esc(it.title)}</span>${notes}</div><span></span>`
       + `<div class="uix-bmp-ed__control" style="height:${E.rowHeight}px">${editorControl(it, cols.controlWidth)}</div>`
-      + (resetW ? `<span></span>${it.def !== undefined ? btn('Reset', { variant: 'ghost', size: 'sm', cls: 'uix-bmp-ed__reset', disabled: !changed, attrs: `data-uix-style="button.ghost" data-bmp-reset="${it.key}" title="${changed ? `Back to ${esc(String(it.def))}` : 'Already the default'}"` }) : '<span></span>'}` : '')
+      + (resetW ? `<span></span>${it.def !== undefined ? btn('Reset', { variant: 'outline', size: 'sm', cls: 'uix-bmp-ed__reset', disabled: !changed, attrs: `data-uix-style="button.outline" data-bmp-reset="${it.key}" title="${changed ? `Back to ${esc(String(it.def))}` : 'Already the default'}"` }) : '<span></span>'}` : '')
       + '</div>'
       + (it.error ? `<p class="uix-bmp-ed__error">${icon('x-circle', { size: 13 })}${esc(it.title)}: ${esc(it.error)}</p>` : '');
   }
@@ -544,7 +544,7 @@ function demo() {
 
 export const styleVars = () => `--bmp-scrim:${BM_STYLE.scrimAlpha * 100}%;--bmp-dim:${BM_STYLE.dimTextAlpha};--bmp-link-ul:${BM_STYLE.linkUnderlineAlpha * 100}%;`
   + `--bmp-row:${BM_STYLE.rowFillAlpha * 100}%;--bmp-row-hover:${BM_STYLE.rowHoverFillAlpha * 100}%;--bmp-logo:${BM_STYLE.logoWellAlpha * 100}%;--bmp-rule:${BM_STYLE.headerRuleAlpha * 100}%;`
-  + `--bmp-dd-hl:${BM_STYLE.dropDownHighlightAlpha * 100}%;--bmp-focus-wash:${BM_STYLE.inputFocusWashAlpha * 100}%;--bmp-hl:${BM_STYLE.highlightFillAlpha * 100}%;--bmp-hl-text:${BM_STYLE.highlightTextLighten * 100}%`;
+  + `--bmp-dd-hl:${BM_STYLE.dropDownHighlightAlpha * 100}%;--bmp-focus-wash:${BM_STYLE.inputFocusWashAlpha * 100}%;--bmp-hl:${BM_STYLE.highlightFillAlpha * 100}%;--bmp-hl-text:${BM_STYLE.highlightTextLighten * 100}%;--bmp-error:${BM_STYLE.errorLighten * 100}%`;
 
 /**
  * Audit CL-02 parts (UixBetterModsStyles): the looks BetterUIX bakes into BetterMods' own controls, shown as swatches so the
@@ -854,4 +854,5 @@ export function wireBetterModsScreens(root, report) {
 export const BETTERMODS_STYLE_CLASSES = [
   'bettermods.scrim', 'bettermods.body', 'bettermods.link', 'bettermods.header', 'bettermods.status', 'bettermods.popup',
   'bettermods.browse.row', 'bettermods.browse.logo', 'bettermods.dropdown.highlight', 'bettermods.input.focus', 'bettermods.highlight',
+  'bettermods.toast', 'bettermods.toast.error', 'bettermods.toast.accent', 'bettermods.toast.error.accent',
 ];

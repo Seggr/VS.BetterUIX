@@ -1,25 +1,27 @@
-// CONCEPT, not approved yet: the BetterMods windows BetterUIX does not theme so far (license, install queue, log, progress, toast on
-// the main menu; license, open mod page and performance dialogs in a world), the config editor's row controls and the four confirm
-// questions that lost their icon and tone. PAINT ONLY: every position, size, text and element order is BetterMods' (numbers in BMW,
-// read from its source); additions BetterMods lacks are in the separate "Optional additions" card, labelled as such.
-// Each card is one sheet (data-bm-sheet) of labelled states; the concept PNGs are screenshots of these sheets.
-// Playground only: nothing here is synced with C#. Texts: bettermods-windows-text.js.
+// BetterMods' license, install queue, log and progress windows and its notifications on the main menu, its license, open mod page and
+// performance dialogs in a world, the config editor's row controls and the four questions without a popup id, as BetterUIX paints them
+// (C#: BetterModsWindows.cs, BetterModsToasts.cs, BetterModsRowPaint.cs, BetterModsDialogs.cs, UixBetterModsQuestions.cs). Approved
+// 2026-12-24 (docs/concepts/bettermods-windows). PAINT ONLY: every position, size, text and element order is BetterMods'.
+// The numbers C# paints with come from ../mainmenu-bettermods-consts.js (synced); BMW holds the rest of BetterMods' own layout, which
+// only this page needs. Each entry is one sheet (data-bm-sheet) of labelled states. Texts: mainmenu-bettermods-windows-text.js.
 
-import { esc, icon } from '../_html.js';
-import { themeToCssVars } from '../../theme.js';
-import { BM_POPUP, confirmDialogWidth, editorColumns, popupBodyMaxHeight, popupBodyWidth } from '../../mainmenu-bettermods-consts.js';
-import { modsWindowRect } from '../../mainmenu-mods-consts.js';
-import { styleVars, vtml } from '../mainmenu-bettermods.js';
-import * as D from './bettermods-windows-text.js';
-import * as K from './kit.js';
+import { esc, icon, section } from './_html.js';
+import { themeToCssVars } from '../theme.js';
+import {
+  BM_POPUP, BM_QUEUE, BM_SLIDER, BM_STYLE, BM_TOAST, BM_WINDOW, QUESTION_KINDS, confirmDialogWidth, editorColumns, popupBodyMaxHeight, popupBodyWidth,
+  queueBoxLeft, queueTextWidth, sliderValueOnBar, toastCloseBox, toastTextWidth, windowCloseX,
+} from '../mainmenu-bettermods-consts.js';
+import { modsWindowRect } from '../mainmenu-mods-consts.js';
+import { styleVars, vtml } from './mainmenu-bettermods.js';
+import * as D from './mainmenu-bettermods-windows-text.js';
+import * as K from './mockups/kit.js';
 
 const { I } = K;
 
-/** BetterMods' numbers (unscaled): LicensePromptLayout, GuiScreenModInstallQueue, GuiScreenBetterModsLog / Progress, BetterModsToast. */
-export const BMW = {
+/** The rest of BetterMods' numbers (unscaled): LicensePromptLayout, GuiScreenModInstallQueue, GuiScreenBetterModsLog / Progress, BetterModsToast. */
+const BMW = {
   padding: 20,
   gap: 10,
-  licenseTitle: 40,
   licenseWidth: 700,
   licenseMinWidth: 320,
   licenseHeading: 24,
@@ -31,28 +33,17 @@ export const BMW = {
   buttonGap: 12,
   inset: 3,
   gutter: 40,
-  screenTitle: 34,
   buttonRow: 40,
   statusGap: 6,
   statusHeight: 20,
   heightReserve: 120,
   queueWidth: 640,
-  queueCard: 68,
   queueCardGap: 4,
-  queueLogo: 58,
-  queuePad: 5,
-  queueBox: 25,
-  queueBoxPad: 12,
   queueEmpty: 60,
   queueNoteGap: 8,
-  queueDim: 0.45,
   logWidth: 820,
   progressWidth: 560,
   progressStatus: 90,
-  toastWidth: 380,
-  toastPad: 10,
-  toastAccent: 5,
-  toastClose: 14,
   toastMinHeight: 36,
   toastGap: 8,
   toastMarginX: 15,
@@ -120,8 +111,8 @@ function lines(x, y, w, rows, { size = 16, lh = LINE[size], family = '', weight 
 const COLOR = {
   muted: 'var(--uix-color-text-muted)',
   warning: 'color-mix(in srgb, var(--uix-color-warning) 80%, white)',
-  /** 70 % instead of bettermods.status' 85 %: these lines are 14 px high and 85 % reaches only 4 : 1 on the card. */
-  danger: 'color-mix(in srgb, var(--uix-color-danger) 70%, white)',
+  /** UixBetterModsStyles.ErrorText: the lines are 14 px high, so the danger colour is lightened to at least 4.5 : 1. */
+  danger: `color-mix(in srgb, white ${BM_STYLE.errorLighten * 100}%, var(--uix-color-danger))`,
   text: 'var(--uix-color-text)',
 };
 /** The log's own line colours: BetterMods writes the game's error and warning colour into the text (GuiStyle, main menu). */
@@ -152,12 +143,12 @@ function well(x, y, bodyW, bodyH, inner, { contentH = bodyH, scroll = 0 } = {}) 
     + (visible < 1 ? `<i class="uix-iface-scrollbar__thumb mk-abs" data-uix-style="scrollbar.thumb" style="${K.px({ ...track, y: track.y + at, h: thumbH })}"></i>` : '');
 }
 
-/** The window's title as BetterMods places it (left, its own box). lead: a painted title icon (optional additions only). */
+/** The window's title as BetterMods places it (left, its own box). lead: BetterUIX's title icon, with the line under the row (rule). */
 function title(text, w, h, { family = '', lead = '', rule = false, shaped = false } = {}) {
   return `<div class="mk-bm-title${rule ? ' is-ruled' : ''}" data-uix-style="${rule ? 'bettermods.header' : 'label'}" style="left:0;top:0;width:${w}px;height:${h}px;${family ? `font-family:${esc(family)};` : ''}">${lead ? icon(lead, { size: BM_POPUP.titleIconSize }) : ''}<b>${drawn(text, shaped)}</b></div>`;
 }
 
-const closeX = (w) => `<button type="button" class="uix-iface-titlebar__close mk-abs" data-uix-style="button.close" style="left:${w - 24}px;top:5px;width:24px;height:24px" aria-label="Close">${icon('x', { size: 14 })}</button>`;
+const closeX = (w) => `<button type="button" class="uix-iface-titlebar__close mk-abs" data-uix-style="button.close" style="left:${windowCloseX(w)}px;top:${BM_WINDOW.closeTop}px;width:${BM_WINDOW.closeSize}px;height:${BM_WINDOW.closeSize}px" aria-label="Close">${icon('x', { size: 14 })}</button>`;
 
 /** The dialog card of a main-menu window around its content (BetterMods' dialog padding). */
 const card = (w, h, inner) => ({ w: w + 2 * BMW.padding, h: h + 2 * BMW.padding,
@@ -211,7 +202,7 @@ const fill = (s, ...a) => s.replace(/\{(\d)\}/g, (_, i) => a[Number(i)]);
 /**
  * LicensePromptView + LicensePromptLayout.Fit. o: lang, W / H (game window px), scale, world (title bar), two (license + agreement),
  * changed, decline (text key), number (title "1 of 3"), page [n, of], doc 'license' | 'agreement' | 'details', opened (all texts were
- * on screen), body (paragraphs), scroll 0..1, close (label key), states { button: state }, lead / rule / x (optional additions), shaped.
+ * on screen), body (paragraphs), scroll 0..1, close (label key), states { button: state }, shaped.
  */
 function license(o = {}) {
   const lang = o.lang ?? 'en';
@@ -262,9 +253,9 @@ function license(o = {}) {
   const mainRows = doc === 'details' ? details.flatMap((t) => wrap(t, bodyW - 4, 15, font)) : (o.body ?? [`${(o.name ?? 'Hearth & Kiln').replace(/ [0-9.]+$/, '').toUpperCase()} - MOD LICENSE`, ...D.LICENSE_BODY.slice(1)]).flatMap((t) => wrap(t, bodyW - 4, 15, { family: LATIN() }));
   const contentH = Math.max(lay.body, mainRows.length * BODY_LINE + 6);
 
-  let y = o.world ? 0 : B.licenseTitle;
+  let y = o.world ? 0 : BM_WINDOW.licenseTitleHeight;
   const parts = [];
-  if (!o.world) parts.push(title(o.number ? fill(L.titleN, ...o.number) : L.title, w, B.licenseTitle, { family: own, lead: o.lead, rule: o.rule, shaped: o.shaped }) + (o.x ? closeX(w) : ''));
+  if (!o.world) parts.push(title(o.number ? fill(L.titleN, ...o.number) : L.title, w, BM_WINDOW.licenseTitleHeight, { family: own, lead: 'file', rule: true, shaped: o.shaped }) + closeX(w));
   parts.push(lines(0, y, w, lay.scrolls ? name : whole, { family: own, shaped: o.shaped }));
   y += lay.header + B.gap;
   if (o.two) {
@@ -298,17 +289,14 @@ const FIRST = { two: true, changed: true, page: [1, 2] };
 // ---------- 6: install queue ----------
 
 function queueCard(q, i, w) {
-  const B = BMW;
-  const y = i * (B.queueCard + B.queueCardGap);
-  const left = B.queuePad + B.queueLogo + 8;
-  const right = q.box === null ? w - B.queuePad : w - B.queueBoxPad - B.queueBox - 10;
-  const boxY = (B.queueCard - B.queueBox) / 2;
-  const text = (top, lh, size, value, style) => `<span class="mk-bm-line is-cut" style="left:${left}px;top:${top}px;width:${right - left}px;height:${lh}px;line-height:${lh}px;font-size:${size}px;${style}">${esc(value)}</span>`;
-  const dim = q.box === false ? `opacity:${B.queueDim}` : '';
-  return `<div class="mk-abs" style="left:0;top:${y}px;width:${w}px;height:${B.queueCard}px"><div class="uix-bmp-row mk-bm-qcard mk-abs" data-uix-style="bettermods.browse.row" style="inset:0;${dim}">`
-    + `<span class="uix-bmp-row__logo mk-abs" data-uix-style="bettermods.browse.logo" style="left:${B.queuePad - 1}px;top:${B.queuePad - 1}px;width:${B.queueLogo}px;height:${B.queueLogo}px;--_hue:${q.hue}">${icon(q.icon, { size: 26 })}</span></div>`
-    + `<div class="mk-abs" style="inset:0;${dim}">${text(4, 24, 19, q.name, 'font-weight:700')}${text(27, 17, 14, q.sub, `color:${COLOR.muted}`)}${text(45, 17, 14, q.status, `color:${q.error ? COLOR.danger : 'color-mix(in srgb, var(--uix-color-text) 80%, transparent)'}`)}</div>`
-    + (q.box === null ? '' : `<input type="checkbox" class="uix-checkbox mk-abs mk-bm-check" data-uix-style="${q.box ? 'checkbox.checked' : 'checkbox'}" style="left:${w - B.queueBoxPad - B.queueBox}px;top:${boxY}px"${q.box ? ' checked' : ''} aria-label="${esc(q.name)}">`)
+  const Q = BM_QUEUE;
+  const y = i * (Q.height + BMW.queueCardGap);
+  const text = (top, lh, size, value, style) => `<span class="mk-bm-line is-cut" style="left:${Q.textLeft}px;top:${top}px;width:${queueTextWidth(w, q.box !== null)}px;height:${lh}px;line-height:${lh}px;font-size:${size}px;${style}">${esc(value)}</span>`;
+  const dim = q.box === false ? `opacity:${Q.dimAlpha}` : '';
+  return `<div class="mk-abs" style="left:0;top:${y}px;width:${w}px;height:${Q.height}px"><div class="uix-bmp-row mk-bm-qcard mk-abs" data-uix-style="bettermods.browse.row" style="inset:0;${dim}">`
+    + `<span class="uix-bmp-row__logo mk-abs" data-uix-style="bettermods.browse.logo" style="left:${Q.pad - 1}px;top:${Q.pad - 1}px;width:${Q.logo}px;height:${Q.logo}px;--_hue:${q.hue}">${icon(q.icon, { size: 26 })}</span></div>`
+    + `<div class="mk-abs" style="inset:0;${dim}">${text(Q.titleTop - 1, 24, 19, q.name, 'font-weight:700')}${text(Q.sublineTop, 17, 14, q.sub, `color:${COLOR.muted}`)}${text(Q.statusTop, 17, 14, q.status, `color:${q.error ? COLOR.danger : `color-mix(in srgb, var(--uix-color-text) ${Q.statusAlpha * 100}%, transparent)`}`)}</div>`
+    + (q.box === null ? '' : `<input type="checkbox" class="uix-checkbox mk-abs mk-bm-check" data-uix-style="${q.box ? 'checkbox.checked' : 'checkbox'}" style="left:${queueBoxLeft(w)}px;top:${(Q.height - Q.box) / 2}px;width:${Q.box}px;height:${Q.box}px"${q.box ? ' checked' : ''} aria-label="${esc(q.name)}">`)
     + '</div>';
 }
 
@@ -321,13 +309,13 @@ function queue(o) {
   const n = o.items.length;
   const note = n ? wrap(D.QUEUE_NOTE, bodyW, 14) : [];
   const noteH = n ? note.length * LINE[14] + 2 : 0;
-  const listH = n ? n * (B.queueCard + B.queueCardGap) - B.queueCardGap : B.queueEmpty;
-  const fixed = B.screenTitle + B.gap + 2 * B.inset + (n ? B.queueNoteGap + noteH : 0) + B.statusGap + B.statusHeight + B.gap + B.buttonRow;
+  const listH = n ? n * (BM_QUEUE.height + B.queueCardGap) - B.queueCardGap : B.queueEmpty;
+  const fixed = BM_WINDOW.titleHeight + B.gap + 2 * B.inset + (n ? B.queueNoteGap + noteH : 0) + B.statusGap + B.statusHeight + B.gap + B.buttonRow;
   const viewH = Math.min(listH, (o.H ?? 720) - B.heightReserve - fixed);
   const inner = n ? o.items.map((q, i) => queueCard(q, i, bodyW)).join('')
     : lines(8, 8, bodyW - 16, wrap(D.QUEUE_EMPTY, bodyW - 16, 14), { size: 14, color: COLOR.muted });
-  let y = B.screenTitle + B.gap;
-  const parts = [title(`Mod install queue (${o.count ?? n})`, w, B.screenTitle, { lead: o.lead, rule: o.rule }) + (o.x ? closeX(w) : ''), well(0, y, bodyW, viewH, inner, { contentH: listH, scroll: o.scroll ?? 0 })];
+  let y = BM_WINDOW.titleHeight + B.gap;
+  const parts = [title(`Mod install queue (${o.count ?? n})`, w, BM_WINDOW.titleHeight, { lead: 'download', rule: true }) + closeX(w), well(0, y, bodyW, viewH, inner, { contentH: listH, scroll: o.scroll ?? 0 })];
   y += viewH + 2 * B.inset;
   if (n) {
     parts.push(lines(0, y + B.queueNoteGap, bodyW, note.map((text) => ({ text, cls: 'label.muted' })), { size: 14, color: COLOR.muted }));
@@ -360,10 +348,10 @@ function log(o) {
   });
   if (o.dropped) rows.unshift({ text: `(${o.dropped} earlier lines not kept - the log file has everything)`, color: COLOR.muted });
   const contentH = rows.length * LOG_LINE + 10;
-  const fixed = B.screenTitle + B.gap + 2 * B.inset + B.statusGap + B.statusHeight + B.gap + B.buttonRow;
+  const fixed = BM_WINDOW.titleHeight + B.gap + 2 * B.inset + B.statusGap + B.statusHeight + B.gap + B.buttonRow;
   const viewH = Math.max(80, Math.min(contentH, (o.H ?? 720) - B.heightReserve - fixed));
-  let y = B.screenTitle + B.gap;
-  const parts = [title(o.title, w, B.screenTitle, { lead: o.lead, rule: o.rule }) + (o.x ? closeX(w) : ''),
+  let y = BM_WINDOW.titleHeight + B.gap;
+  const parts = [title(o.title, w, BM_WINDOW.titleHeight, { lead: 'list', rule: true }) + closeX(w),
     well(0, y, bodyW, viewH, lines(2, 0, bodyW - 4, rows, { size: 14, lh: LOG_LINE, family: MONO, style: 'white-space:pre;' }), { contentH: Math.max(viewH, contentH), scroll: o.scroll ?? 0 })];
   y += viewH + 2 * B.inset + B.statusGap;
   parts.push(status(0, y, bodyW, ...o.status));
@@ -381,27 +369,28 @@ function log(o) {
 function progress({ name, text, cancel = false, states = {} }) {
   const B = BMW;
   const w = B.progressWidth;
-  const top = B.screenTitle + B.gap;
+  const top = BM_WINDOW.titleHeight + B.gap;
   const cw = smallWidth('Cancel');
   const h = top + B.progressStatus + (cancel ? B.licenseRow : 0);
-  return card(w, h, title(name, w, B.screenTitle) + lines(0, top, w, wrap(text, w, 17), { size: 17, lh: LINE[17] })
+  return card(w, h, title(name, w, BM_WINDOW.titleHeight) + lines(0, top, w, wrap(text, w, 17), { size: 17, lh: LINE[17] })
     + (cancel ? button(0, top + B.progressStatus, cw, SMALL_H, 'Cancel', { state: states.cancel }) : ''));
 }
 
 // ---------- 9: toast ----------
 
-function toast({ text, detail = '', error = false, hover = false, badge = false }) {
-  const B = BMW;
-  const left = B.toastAccent + B.toastPad + (badge ? 24 : 0);
-  const tw = B.toastWidth - left - B.toastPad - (error ? B.toastClose + B.toastPad / 2 : 0);
+function toast({ text, detail = '', error = false, hover = false }) {
+  const T = BM_TOAST;
+  const tw = toastTextWidth(error);
   const t = wrap(text, tw, 16, { weight: 700 });
   const d = detail ? wrap(detail, tw, 14) : [];
-  const h = Math.max(B.toastMinHeight, B.toastPad + t.length * LINE[16] + (d.length ? 3 + d.length * LINE[14] : 0) + B.toastPad);
-  return { h, html: `<div class="mk-bm-toast${hover ? ' is-hover' : ''}" data-uix-style="toast" data-tone="${error ? 'danger' : 'info'}" style="width:${B.toastWidth}px;height:${h}px"><i class="mk-bm-toast__accent" style="left:2px;top:2px;width:${B.toastAccent}px;height:${h - 6}px"></i>`
-    + (badge ? `<span class="mk-bm-toast__icon" style="left:${B.toastAccent + B.toastPad - 1}px;top:${B.toastPad}px">${icon(error ? 'x-circle' : 'info', { size: 18 })}</span>` : '')
-    + lines(left - 1, B.toastPad - 1, tw, t, { size: 16, weight: 700 })
-    + lines(left - 1, B.toastPad + t.length * LINE[16] + 2, tw, d, { size: 14, color: COLOR.muted })
-    + (error ? `<span class="mk-bm-toast__close" data-uix-style="button.close" style="left:${B.toastWidth - 5 - B.toastClose - 3}px;top:6px;width:${B.toastClose}px;height:${B.toastClose}px">${icon('x', { size: 14 })}</span>` : '') + '</div>' };
+  const h = Math.max(BMW.toastMinHeight, T.pad + t.length * LINE[16] + (d.length ? T.detailGap + d.length * LINE[14] : 0) + T.pad);
+  const x = toastCloseBox();
+  const cls = error ? 'bettermods.toast.error' : 'bettermods.toast';
+  // Positions are inside the 1 px border.
+  return { h, html: `<div class="mk-bm-toast${hover ? ' is-hover' : ''}" data-uix-style="${cls}" data-tone="${error ? 'danger' : 'info'}" style="width:${T.width}px;height:${h}px"><i class="mk-bm-toast__accent" data-uix-style="${cls}.accent" style="left:${T.accentInsetPx - 1}px;top:${T.accentInsetPx - 1}px;width:${T.accent}px;height:${h - 2 * T.accentInsetPx}px;border-radius:${T.accentRadius}px"></i>`
+    + lines(T.textLeft - 1, T.pad - 1, tw, t, { size: 16, weight: 700 })
+    + lines(T.textLeft - 1, T.pad + t.length * LINE[16] + T.detailGap - 1, tw, d, { size: 14, color: COLOR.muted })
+    + (error ? `<span class="mk-bm-toast__close" data-uix-style="button.close" style="left:${x.x - 1}px;top:${x.y - 1}px;width:${x.w}px;height:${x.h}px">${icon('x', { size: 14 })}</span>` : '') + '</div>' };
 }
 
 /** The main menu's bottom right corner with toasts stacked as BetterMods does: the newest at the bottom, 8 apart. */
@@ -412,12 +401,12 @@ function toastCorner(list, { w = 640, h = 330 } = {}) {
   const html = [...list].reverse().map((t) => {
     const top = bottom - t.h;
     bottom = top - BMW.toastGap;
-    return `<div class="mk-abs" style="left:${W - BMW.toastMarginX - BMW.toastWidth}px;top:${top}px">${t.html}</div>`;
+    return `<div class="mk-abs" style="left:${W - BMW.toastMarginX - BM_TOAST.width}px;top:${top}px">${t.html}</div>`;
   }).join('');
   return `<div class="mk-bm-frame" style="width:${w}px;height:${h}px"><div class="uix-mainmenu uix-bmp-stage" style="left:${w - W}px;top:${h - H}px;width:${W}px;height:${H}px;${styleVars()}">${ghost('Mods', W, H)}`
     + `<div class="uix-mainmenu__bar" data-uix-style="mainmenu.bar" style="left:0;top:${H - BMW.menuBar}px;width:${W}px;height:${BMW.menuBar}px;${I.mainMenuBarStyle(1, sc)}"><span class="uix-mainmenu__quote"></span><span class="uix-mainmenu__version">v1.22.8</span></div>${html}</div></div>`;
 }
-const toastAlone = (t) => `<div class="mk-bm-frame mk-bm-pad" style="width:${BMW.toastWidth + 40}px;height:${t.h + 40}px"><div class="mk-abs" style="left:20px;top:20px">${t.html}</div></div>`;
+const toastAlone = (t) => `<div class="mk-bm-frame mk-bm-pad" style="width:${BM_TOAST.width + 40}px;height:${t.h + 40}px"><div class="mk-abs" style="left:20px;top:20px">${t.html}</div></div>`;
 
 // ---------- 10: in-game dialogs ----------
 
@@ -496,18 +485,20 @@ function vanillaControl(it, x, y, w, h) {
   return `<span class="mk-bm-v mk-bm-v__well${off}" style="${at}"><b>${esc(it.v)}</b>${end}</span>`;
 }
 
-/** The same bounds with the approved control looks (Cairo restyle of the vanilla controls). full: the switch fills its square; thin: the slim
- * slider of the other windows instead of a bar as high as the game's, on which the value stays readable. */
-function themedControl(it, x, y, w, h, { full = false, thin = false } = {}) {
+/** The same bounds with BetterUIX's looks: the switch fills its square, the slider is a bar as high as the game's with the value on it
+ * (or right of the thumb while the bar is too short, as the game does). */
+function themedControl(it, x, y, w, h) {
   if (it.c === 'switch') {
-    const g = I.legacySwitchGeometry(x, y, 26, full ? 0 : 4);
+    const g = I.legacySwitchGeometry(x, y, 26, 0);
     return `<button type="button" role="switch" class="uix-iface-switch mk-abs${it.off ? ' mk-bm-off' : ''}" data-uix-style="${it.v ? 'switch.checked' : 'switch'}" aria-checked="${it.v}" aria-label="${esc(it.t)}" style="${K.px(g.track)};--_u:${g.unit}"></button>`;
   }
   if (it.c === 'slider') {
-    const V = I.VANILLA_CONTROLS;
-    const g = I.sliderControlGeometry({ x: 0, y: 0, w, h }, V.sliderPadding, V.sliderHandleWidth, it.v, it.min, it.max, thin ? 8 : 18, thin ? V.sliderThumbSize : 22);
-    const value = `<b class="mk-bm-slidervalue" style="${thin ? 'left:0;right:0;text-align:center' : 'left:9px;color:var(--uix-color-on-primary)'}">${it.v}${it.unit}</b>`;
-    return `<div class="uix-iface-vslider${it.off ? ' is-disabled' : ''}${thin ? '' : ' is-tall'} mk-bm-slider" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><span class="uix-iface-vslider__track" data-uix-style="slider.track" style="${K.px(g.track)}"></span><span class="uix-iface-vslider__fill" data-uix-style="slider.fill" style="${K.px(g.fill)}"></span><span class="uix-iface-vslider__thumb" data-uix-style="slider" style="${K.px(g.thumb)}"></span>${value}</div>`;
+    const S = BM_SLIDER;
+    const g = I.sliderControlGeometry({ x: 0, y: 0, w, h }, S.padding, S.handleWidth, it.v, it.min, it.max, h - 2 * S.padding, S.thumb);
+    const label = `${it.v}${it.unit}`;
+    const onBar = sliderValueOnBar(g.fill.w, ink(label, 16) + 2 * S.valuePadding);
+    const value = `<b class="mk-bm-slidervalue" style="${onBar ? `left:${S.valueStart}px;color:var(--uix-color-on-primary)` : `left:${g.fill.w + S.handleWidth + S.valuePadding}px`}">${label}</b>`;
+    return `<div class="uix-iface-vslider${it.off ? ' is-disabled' : ''} is-tall mk-bm-slider" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"><span class="uix-iface-vslider__track" data-uix-style="slider.track" style="${K.px(g.track)}"></span><span class="uix-iface-vslider__fill" data-uix-style="slider.fill" style="${K.px(g.fill)}"></span><span class="uix-iface-vslider__thumb" data-uix-style="slider" style="${K.px(g.thumb)}"></span>${value}</div>`;
   }
   const cls = it.c === 'dropdown' ? 'dropdown' : it.error ? 'input.invalid' : 'input';
   const end = it.c === 'dropdown' ? `<i class="mk-bm-field__chev">${icon('chevron-down', { size: 12 })}</i>`
@@ -516,7 +507,7 @@ function themedControl(it, x, y, w, h, { full = false, thin = false } = {}) {
 }
 
 /** The rows of ConfigEditor.FillRows inside the editor's list well (content width innerW). */
-function editorRows(items, innerW, after, look = {}) {
+function editorRows(items, innerW, after) {
   const hasReset = items.some((i) => i.d !== undefined);
   const rw = hasReset ? smallWidth('Reset', undefined, 6) : 0;
   const cols = editorColumns(innerW, rw);
@@ -531,10 +522,10 @@ function editorRows(items, innerW, after, look = {}) {
     const label = wrap(it.t, cols.labelWidth, 16);
     html += lines(0, y + 4, cols.labelWidth, label, { size: 16 });
     let h = Math.max(26, 4 + label.length * 20);
-    html += (after ? themedControl(it, cols.controlX, y, cols.controlWidth, 26, look) : vanillaControl(it, cols.controlX, y, cols.controlWidth, 26));
+    html += (after ? themedControl(it, cols.controlX, y, cols.controlWidth, 26) : vanillaControl(it, cols.controlX, y, cols.controlWidth, 26));
     if (it.d !== undefined) {
       const changed = String(it.d) !== String(it.v);
-      html += after ? button(innerW - rw, y + 1, rw, 24, 'Reset', { variant: 'outline', state: changed ? '' : 'disabled', size: 14 })
+      html += after ? button(innerW - rw, y + 1, rw, 24, 'Reset', { variant: 'outline', state: changed ? '' : 'disabled', size: 15 })
         : `<span class="mk-bm-v mk-bm-v__btn${changed ? '' : ' is-off'}" style="left:${innerW - rw}px;top:${y + 1}px;width:${rw}px;height:24px">Reset</span>`;
     }
     if (it.note) {
@@ -553,22 +544,23 @@ function editorRows(items, innerW, after, look = {}) {
 
 const editorWell = (items, after, opts = {}) => {
   const innerW = 560;
-  const r = editorRows(items, innerW, after, opts);
+  const r = editorRows(items, innerW, after);
   return `<div class="mk-bm-frame mk-bm-editorstage" style="width:${innerW + 60}px;height:${r.h + 54 + (opts.note ? 24 : 0)}px">${opts.note ? lines(20, 14, innerW, [{ text: opts.note, cls: 'bettermods.status' }], { size: 14, color: COLOR.warning }) : ''}`
     + `<div class="uix-iface-inset mk-abs" data-uix-style="bettermods.body" style="left:20px;top:${opts.note ? 40 : 20}px;width:${innerW + 20}px;height:${r.h + 14}px"><div class="mk-abs" style="left:9px;top:9px;width:${innerW}px;height:${r.h}px">${r.html}</div></div></div>`;
 };
 
 // ---------- 12: confirm questions ----------
 
-/** GuiScreenBetterModsConfirm as BetterUIX paints it; after = the kind's icon, tone and confirm button. */
-function question(q, after) {
+/** GuiScreenBetterModsConfirm as BetterUIX paints it; kind = its row of QUESTION_KINDS, null = without one. */
+function question(q, kind) {
+  const after = kind !== null;
   const w = confirmDialogWidth(1280, 1, largeWidth(q.confirm) + largeWidth(q.cancel ?? 'Cancel') + (q.extra ? largeWidth(q.extra) + 12 : 0) + 12);
   const bw = largeWidth(q.confirm);
   const buttons = button(0, 0, largeWidth(q.cancel ?? 'Cancel'), LARGE_H, q.cancel ?? 'Cancel', { size: 17 })
     + (q.extra ? button(w - bw - 12 - largeWidth(q.extra), 0, largeWidth(q.extra), LARGE_H, q.extra, { size: 17 }) : '')
-    + button(w - bw, 0, bw, LARGE_H, q.confirm, { size: 17, variant: after ? q.variant : 'primary' });
+    + button(w - bw, 0, bw, LARGE_H, q.confirm, { size: 17, variant: after ? kind.confirm : 'primary' });
   return `<div class="mk-bm-frame mk-bm-qstage" style="width:${w + 80}px"><div class="uix-bmp-scrim mk-abs" style="inset:0"></div><div class="uix-bmp-dialog mk-bm-question" data-uix-style="bettermods.popup" style="width:${w + 40}px;padding:${BMW.padding - 1}px;${styleVars()}">`
-    + `<div class="uix-bmp-title" data-tone="${after ? q.tone : 'neutral'}" style="height:${BM_POPUP.titleHeight}px">${after ? icon(q.icon, { size: BM_POPUP.titleIconSize }) : ''}<b>${esc(q.title)}</b></div>`
+    + `<div class="uix-bmp-title" data-tone="${after ? kind.tone : 'neutral'}" style="height:${BM_POPUP.titleHeight}px">${after ? icon(kind.icon, { size: BM_POPUP.titleIconSize }) : ''}<b>${esc(q.title)}</b></div>`
     + `<div class="mk-bm-qbody" style="margin-top:${BM_POPUP.titleGap}px"><div class="uix-iface-inset" data-uix-style="bettermods.body" style="width:${popupBodyWidth(w) + 6}px;max-height:${popupBodyMaxHeight(720)}px"><div class="uix-bmp-body__text">${vtml(q.body)}</div></div><i class="uix-iface-scrollbar__track" data-uix-style="scrollbar.track"></i></div>`
     + `<div style="position:relative;margin-top:${BM_POPUP.buttonGap}px;height:${BM_POPUP.buttonRowHeight}px">${buttons}</div></div></div>`;
 }
@@ -606,7 +598,7 @@ const specs = [
   },
   {
     id: 'bm-04-license-languages', title: 'License window: languages', vanilla: 'GuiScreenLicensePrompt', controls: USES,
-    render: () => sheet('License window: languages (game window 1280 x 720, GUI scale 1; the license text itself is never translated)', [
+    render: () => sheet('License window: languages (game window 1280 x 720, GUI scale 1; the license text is English here; BetterMods shows a translated text when the mod has one)', [
       cell('German', stage(license({ ...FIRST, lang: 'de' }), { crop: 24 })),
       cell('Russian', stage(license({ ...FIRST, lang: 'ru' }), { crop: 24 }), 'long labels still fit side by side at this width'),
       cell('Chinese (zh-cn)', stage(license({ ...FIRST, lang: 'zh-cn' }), { crop: 24 })),
@@ -653,7 +645,7 @@ const specs = [
     ], { cols: 2 }),
   },
   {
-    id: 'bm-11-toast', title: 'Notifications', vanilla: 'BetterModsToast', controls: ['toast', 'button.close'],
+    id: 'bm-11-toast', title: 'Notifications', vanilla: 'BetterModsToast', controls: ['bettermods.toast', 'bettermods.toast.accent', 'bettermods.toast.error', 'bettermods.toast.error.accent', 'button.close'],
     render: () => {
       const info = toast({ text: 'Restored 3 mods for this world', detail: 'Riverbend' });
       const error = { text: 'Purge: 1 of 3 copies could not be removed', detail: 'Click for details', error: true };
@@ -661,7 +653,7 @@ const specs = [
       return sheet('Notifications (toasts) of the main menu', [
         cell('Three at once, bottom right', toastCorner([info, toast(error), toast({ text: 'Switched off, because you declined the license: Lantern Roads' })]), 'newest at the bottom, just above the bottom bar'),
         cell('Info', toastAlone(info)), cell('Error', toastAlone(toast(error))),
-        cell('Error, mouse over', toastAlone(toast({ ...error, hover: true })), 'new: BetterMods only stops the countdown'),
+        cell('Error, mouse over', toastAlone(toast({ ...error, hover: true })), 'BetterMods itself only stops the countdown'),
         cell('Long text', toastAlone(long)),
       ], { cols: 2 }).replace('<figure class="mk-bm-cell">', '<figure class="mk-bm-cell is-wide">');
     },
@@ -681,44 +673,63 @@ const specs = [
       cell('After', editorWell(EDITOR, true), 'same places and sizes; the invalid number has a red border'),
       cell('Before, file that cannot be edited', editorWell(EDITOR_READONLY, false, { note: 'Server setting: edit it on the server' })),
       cell('After, file that cannot be edited', editorWell(EDITOR_READONLY, true, { note: 'Server setting: edit it on the server' }), 'every control disabled, no Reset'),
-      cell('Variant: larger switch', editorWell(EDITOR.slice(1, 3), true, { full: true }), 'fills its 26 x 26 square; above it keeps the game\'s 4 px margin'),
-      cell('Variant: slim slider', editorWell(EDITOR.slice(3, 4), true, { thin: true }), 'as in other windows; the value then crosses the bar'),
+      cell('Slider: low values', editorWell([{ ...EDITOR[3], v: EDITOR[3].min }, { ...EDITOR[3], v: EDITOR[3].min + (EDITOR[3].max - EDITOR[3].min) / 10 }], true), 'the value is right of the thumb while the bar is too short for it, as in the game'),
     ], { cols: 2 }),
   },
   {
-    id: 'bm-15-questions', title: 'Questions without an icon today', vanilla: 'GuiScreenBetterModsConfirm', controls: [...USES, 'button.danger', 'button.primary', 'button.outline'],
-    render: () => sheet('Four questions that lost their icon and colour: before and after', ['purge', 'restore', 'failed', 'restart'].flatMap((k) => [
-      cell('Before', question(D.QUESTIONS[k], false), 'no icon, normal button'),
-      cell('After', question(D.QUESTIONS[k], true), { purge: 'red bin, red Purge button (it deletes files)', restore: 'yellow layers: mods missing', failed: 'yellow warning sign', restart: 'yellow restart arrow' }[k])]), { cols: 2 }),
-  },
-  {
-    id: 'bm-16-optional', title: 'Optional additions', vanilla: '(not in BetterMods)', controls: ['bettermods.header', 'button.close', 'toast'],
-    render: () => sheet('Optional additions: NOT in BetterMods today, only if you want them', [
-      cell('Icon, line and X on the license window', stage(license({ ...FIRST, lead: 'file', rule: true, x: true }), { crop: 24 }), 'X = Escape: closes without an answer'),
-      cell('Icon, line and X on the queue', stage(queue({ items: D.QUEUE_LONG.slice(0, 3), lead: 'download', rule: true, x: true }), { crop: 24 }), 'the same header as the config editor and the mod browser'),
-      cell('Icon, line and X on the log', stage(log({ title: 'Restoring mods for a world', lines: D.LOG_SHORT.slice(3), status: ['2 errors, 1 warning - started 21:14:05', ''], lead: 'list', rule: true, x: true }), { crop: 24 })),
-      cell('Icon in notifications', toastAlone(toast({ text: 'Purge: 1 of 3 copies could not be removed', detail: 'Click for details', error: true, badge: true })), 'the text moves 24 px to the right'),
-    ], { cols: 2 }),
+    id: 'bm-15-questions', title: 'Questions without a popup id', vanilla: 'GuiScreenBetterModsConfirm', controls: [...USES, 'button.danger', 'button.primary', 'button.outline'],
+    render: () => sheet('Four questions BetterMods gives no id: without and with BetterUIX\'s icon and tone', [['purge', 'purge'], ['restore', 'restore'], ['failed', 'restoreFailed'], ['restart', 'restart']].flatMap(([k, kind]) => [
+      cell('Before', question(D.QUESTIONS[k], null), 'no icon, normal button'),
+      cell('After', question(D.QUESTIONS[k], QUESTION_KINDS[kind]), { purge: 'red bin, red Purge button (it deletes files)', restore: 'yellow layers: mods missing', failed: 'yellow warning sign', restart: 'yellow restart arrow' }[k])]), { cols: 2 }),
   },
   scaleSpec('bm-17-scale-050', 0.5, 1280, 720, 'The smallest GUI scale of the style guide\'s test list.'),
   scaleSpec('bm-18-scale-125', 1.25, 1280, 720, ''),
   scaleSpec('bm-19-scale-200', 2, 1920, 1080, 'The largest GUI scale; the window has 960 x 540 units.'),
 ];
 
-/** Text is measured, so a sheet is drawn again once the theme fonts are there. */
-const redraw = (spec) => (el) => {
-  const wanted = ['400 15px', '500 15px', '700 16px'].map((f) => document.fonts.load(`${f} ${LATIN()}`, 'Aя'));
-  Promise.all(wanted).then(() => {
-    if (!el.isConnected) return;
-    el.querySelector('.mk-card__stage').innerHTML = spec.render();
-    K.layoutTitleBars(el);
-    el.dataset.bmReady = '';
-  });
+let current = specs[0].id;
+let lastTheme = null;
+
+const sheetHtml = () => {
+  const spec = specs.find((s) => s.id === current);
+  return `<figcaption>${esc(spec.title)} <code>${esc(spec.vanilla)}</code></figcaption>${spec.render()}`;
 };
 
-export default specs.map((s) => ({ assembly: 'BetterMods', priority: 'P2', difficulty: 'M', note: '', ...s, mount: redraw(s) }));
+/** One sheet at a time (some hold several 1280 x 720 game windows); the pills choose it. */
+export function betterModsWindowsSection(theme) {
+  lastTheme = theme;
+  K.setup(theme);
+  return section('BetterMods windows, notifications and row controls (UixBetterModsWindowLayout / UixBetterModsQueueCardLayout / UixBetterModsToastLayout / UixTallSliderLayout)',
+    'BetterMods\' license, install queue, log and progress windows and its notifications on the main menu, its three dialogs in a world, the config editor\'s row controls and the four questions without a popup id. Paint only: BetterMods\' places, sizes, texts, order and behaviour stay. License, queue and log get the header of the config editor (icon, line, X = Escape); each window has its own key in ModConfig/betteruix-vanilla.json.',
+    `<style>${css}</style><div class="uix-tabs uix-tabs--pill uix-bmp-pills"><div class="uix-tabs__list" role="tablist">${specs.map((s) => `<button type="button" class="uix-tab" role="tab" aria-selected="${s.id === current}" data-bmw-sheet="${s.id}">${esc(s.title)}</button>`).join('')}</div></div>`
+    + `<div class="uix-iface-row"><figure class="uix-iface-item" data-bmw-root style="overflow:auto;max-width:100%">${sheetHtml()}</figure></div>`);
+}
 
-export const css = `
+export function wireBetterModsWindows(root, report) {
+  const host = () => root.querySelector('[data-bmw-root]');
+  const redraw = () => {
+    if (!host()) return;
+    K.setup(lastTheme);
+    host().innerHTML = sheetHtml();
+    K.layoutTitleBars(host());
+    host().dataset.bmReady = current;
+  };
+  // Text is measured, so the sheet is drawn again once the theme fonts are there.
+  Promise.all(['400 15px', '500 15px', '700 16px'].map((f) => document.fonts.load(`${f} ${LATIN()}`, 'A\u044f'))).then(() => { if (root.isConnected) redraw(); });
+  root.addEventListener('click', (e) => {
+    const tab = e.target.closest('[data-bmw-sheet]');
+    if (tab) {
+      current = tab.dataset.bmwSheet;
+      root.querySelectorAll('[data-bmw-sheet]').forEach((b) => b.setAttribute('aria-selected', String(b === tab)));
+      redraw();
+      return;
+    }
+    const button = e.target.closest('[data-bmw-root] button');
+    if (button) report(`BetterMods window: ${button.getAttribute('aria-label') || button.textContent.trim()} (preview only)`);
+  });
+}
+
+const css = `
 .mk-bm-sheet { width: max-content; box-sizing: border-box; padding: 20px; background: var(--uix-color-background); color: var(--uix-color-text); font-family: var(--uix-font-body); }
 .mk-bm-sheet > h5 { margin: 0 0 4px; font-family: var(--uix-font-heading); font-weight: var(--uix-weight-heading); font-size: 20px; line-height: 26px; }
 .mk-bm-sheet > p { margin: 0 0 4px; font-size: 15px; line-height: 20px; color: var(--uix-color-text-muted); }
@@ -742,16 +753,15 @@ export const css = `
 .uix-btn.mk-bm-focus { outline: 2px solid var(--uix-color-focus-ring); outline-offset: 2px; }
 .mk-bm-well { overflow: hidden; }
 .uix-bmp-row.mk-bm-qcard { cursor: default; display: block; padding: 0; }
-.uix-checkbox.mk-bm-check { width: 25px; height: 25px; margin: 0; }
-.mk-bm-toast { position: relative; box-sizing: border-box; border-radius: var(--uix-radius-md); border: 1px solid var(--uix-card-border); box-shadow: var(--uix-elevation-3);
-  --_c: color-mix(in srgb, var(--uix-color-text-muted) 80%, transparent);
+.uix-checkbox.mk-bm-check { margin: 0; }
+.mk-bm-toast { position: relative; box-sizing: border-box; border-radius: var(--uix-radius-md); border: 1px solid var(--uix-card-border); 
+  --_c: color-mix(in srgb, var(--uix-color-text-muted) ${BM_STYLE.toastAccentAlpha * 100}%, transparent);
   background: linear-gradient(180deg, color-mix(in srgb, var(--uix-color-surface-raised) 98%, white), var(--uix-color-surface-raised)); }
 .mk-bm-toast[data-tone="danger"] { --_c: var(--uix-color-danger);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--uix-color-danger) 14%, var(--uix-color-surface-raised)), color-mix(in srgb, var(--uix-color-danger) 10%, var(--uix-color-surface-raised))); }
-.mk-bm-toast[data-tone="danger"].is-hover { border-color: color-mix(in srgb, var(--uix-color-danger) 70%, white);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--uix-color-danger) 24%, var(--uix-color-surface-raised)), color-mix(in srgb, var(--uix-color-danger) 20%, var(--uix-color-surface-raised))); }
-.mk-bm-toast__accent { position: absolute; border-radius: 2px; background: var(--_c); }
-.mk-bm-toast__icon { position: absolute; display: grid; color: color-mix(in srgb, var(--_c) 75%, white); }
+  background: linear-gradient(180deg, color-mix(in srgb, var(--uix-color-danger) ${BM_STYLE.toastErrorFrom * 100}%, var(--uix-color-surface-raised)), color-mix(in srgb, var(--uix-color-danger) ${BM_STYLE.toastErrorTo * 100}%, var(--uix-color-surface-raised))); }
+.mk-bm-toast[data-tone="danger"].is-hover { border-color: color-mix(in srgb, white ${BM_STYLE.toastErrorHoverBorderLighten * 100}%, var(--uix-color-danger));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--uix-color-danger) ${BM_STYLE.toastErrorHoverFrom * 100}%, var(--uix-color-surface-raised)), color-mix(in srgb, var(--uix-color-danger) ${BM_STYLE.toastErrorHoverTo * 100}%, var(--uix-color-surface-raised))); }
+.mk-bm-toast__accent { position: absolute; background: var(--_c); }
 .mk-bm-toast__close { position: absolute; display: grid; place-items: center; color: var(--uix-color-text-muted); }
 .mk-bm-toast.is-hover .mk-bm-toast__close { color: var(--uix-color-text); }
 .mk-bm-editorstage { background: linear-gradient(180deg, var(--uix-card-from), var(--uix-card-to)); }

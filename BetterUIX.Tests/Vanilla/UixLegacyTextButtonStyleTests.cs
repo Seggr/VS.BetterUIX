@@ -85,6 +85,22 @@ public class UixLegacyTextButtonStyleTests
         Assert.Equal(cls.Disabled with { Radius = r }, s.Disabled);
     }
 
+    /// <summary>A button BetterUIX knows (BetterMods' dialogs) gets another button class with the same radius.</summary>
+    [Theory]
+    [InlineData("button.primary")]
+    [InlineData("button.outline")]
+    [InlineData("button.secondary")]
+    public void Styles_OfAClass_EqualsThatClassWithMdRadius(string name)
+    {
+        UixStateStyles cls = UixStyleRegistry.Resolve(name, Theme);
+        UixStateStyles s = UixLegacyTextButtonStyle.Styles(Theme, name);
+        float r = Theme.Radii.Md;
+        Assert.Equal(cls.Normal with { Radius = r }, s.Normal);
+        Assert.Equal(cls.Hover with { Radius = r }, s.Hover);
+        Assert.Equal(cls.Active with { Radius = r }, s.Active);
+        Assert.Equal(cls.Disabled with { Radius = r }, s.Disabled);
+    }
+
     [Fact]
     public void Styles_StatesDiffer_SoVanillaStatesStayVisible()
     {

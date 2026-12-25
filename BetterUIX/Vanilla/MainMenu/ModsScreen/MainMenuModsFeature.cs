@@ -76,6 +76,9 @@ internal static class MainMenuModsFeature
                 Patch(harmony, patched, bridge.TabsRender, postfix: After(nameof(ModsScreenPatch.TabsRenderPostfix), typeof(ModsScreenPatch)));
                 // Round 3: BetterMods' question screens (painted by the shared draws above). Last, never throws, cleans up after itself.
                 BetterModsPopups.Apply(harmony, logger, patched);
+                // BetterMods' license, install queue, log and progress windows and its notifications (a key each): never throw either.
+                BetterModsWindows.Apply(harmony, logger, patched);
+                BetterModsToasts.Apply(harmony, logger, patched);
                 // BetterMods 1.2.8+'s own close X in the shared close recipe: optional, never throws, cleans up after itself.
                 ApplyCloseRestyle(harmony, logger, bridge, patched);
                 // BetterMods 1.2.15+'s icon card buttons (key RestyleBetterModsIconButtons): optional, never throws, cleans up after itself.
@@ -218,6 +221,8 @@ internal static class MainMenuModsFeature
         ModsCardPatch.Reset();
         ModsScreenPatch.Reset();
         BetterModsPopups.Reset();
+        BetterModsWindows.Reset();
+        BetterModsToasts.Reset();
         BetterModsCloseRestyle.Reset();
         BetterModsIconButtons.Reset();
         BetterModsNativeLayout.Reset();
@@ -234,7 +239,7 @@ internal static class MainMenuModsFeature
     private static readonly Type[] PatchClasses =
     {
         typeof(ModsCardPatch), typeof(ModsScreenPatch), typeof(ModManagerLayout), typeof(BetterModsPopups), typeof(BetterModsCloseRestyle),
-        typeof(BetterModsIconButtons),
+        typeof(BetterModsIconButtons), typeof(BetterModsControls), typeof(BetterModsWindows), typeof(BetterModsToasts),
     };
 
     /// <summary>Patches <paramref name="original"/>, listed first so a failed patch is rolled back too.</summary>
