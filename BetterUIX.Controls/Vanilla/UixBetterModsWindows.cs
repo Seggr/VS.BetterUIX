@@ -8,7 +8,7 @@ namespace BetterUIX.Controls.Vanilla;
 // BetterMods' windows of the second restyle (approved renders: docs/concepts/bettermods-windows): the license, install queue, log and
 // progress windows and the notifications of the main menu, the config editor's row controls and the in-game dialogs' buttons. Paint
 // only: the numbers describe where BetterMods puts things. Playground mirror: BM_WINDOW, BM_QUEUE, BM_TOAST and BM_SLIDER in
-// js/mainmenu-bettermods-consts.js. The four questions without a popup id are in UixBetterModsQuestions.cs.
+// js/mainmenu-bettermods-consts.js. The questions without a popup id are in UixBetterModsQuestions.cs.
 
 /// <summary><c>BM_WINDOW</c>: the header BetterUIX paints on the license, queue and log windows (unscaled).</summary>
 public static class UixBetterModsWindowLayout

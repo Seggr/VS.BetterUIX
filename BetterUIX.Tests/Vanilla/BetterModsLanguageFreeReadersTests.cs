@@ -55,12 +55,12 @@ public sealed class BetterModsLanguageFreeReadersTests
             object titles = resolve.Invoke(null, null)!;
             string? Call(string property, params object[] args)
                 => (string?)((Delegate?)titles.GetType().GetProperty(property)!.GetValue(titles))?.DynamicInvoke(args);
-            return new[] { Call("Purge", "Kiln"), Call("Restore", 3), Call("RestoreFailed"), Call("Restart") };
+            return new[] { Call("Purge", "Kiln"), Call("Restore", 3), Call("RestoreFailed"), Call("Restart"), Call("Uninstall", "Kiln") };
         }
 
-        Assert.Equal(new string?[4], Read());
+        Assert.Equal(new string?[5], Read());
         DefineQuestionRules();
-        Assert.Equal(new[] { "purge Kiln", "some mods", "failed", "restart" }, Read());
+        Assert.Equal(new[] { "purge Kiln", "some mods", "failed", "restart", "uninstall Kiln" }, Read());
     }
 
     /// <summary>BetterMods' purge and restore rules with their titles as a method, a property and a constant.</summary>
@@ -71,11 +71,15 @@ public sealed class BetterModsLanguageFreeReadersTests
         ModuleBuilder module = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName("BetterModsQuestions"), AssemblyBuilderAccess.Run)
             .DefineDynamicModule("BetterModsQuestions");
         TypeBuilder purge = module.DefineType("BetterMods.Profiles.VersionPurgeRules", staticClass);
-        ILGenerator il = purge.DefineMethod("ConfirmTitle", staticMethod, typeof(string), new[] { typeof(string) }).GetILGenerator();
-        il.Emit(OpCodes.Ldstr, "purge ");
-        il.Emit(OpCodes.Ldarg_0);
-        il.Emit(OpCodes.Call, typeof(string).GetMethod(nameof(string.Concat), new[] { typeof(string), typeof(string) })!);
-        il.Emit(OpCodes.Ret);
+        ILGenerator il;
+        foreach ((string method, string text) in new[] { ("ConfirmTitle", "purge "), ("UninstallTitle", "uninstall ") })
+        {
+            il = purge.DefineMethod(method, staticMethod, typeof(string), new[] { typeof(string) }).GetILGenerator();
+            il.Emit(OpCodes.Ldstr, text);
+            il.Emit(OpCodes.Ldarg_0);
+            il.Emit(OpCodes.Call, typeof(string).GetMethod(nameof(string.Concat), new[] { typeof(string), typeof(string) })!);
+            il.Emit(OpCodes.Ret);
+        }
         purge.CreateType();
 
         TypeBuilder restore = module.DefineType("BetterMods.Profiles.WorldRestoreRules", staticClass);

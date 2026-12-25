@@ -7,10 +7,13 @@ using BetterUIX.Controls.Core;
 
 namespace BetterUIX.Controls.Vanilla;
 
-/// <summary>BetterMods questions that have no popup id of their own (<c>PopupKind</c> "other").</summary>
+/// <summary>
+/// BetterMods questions that had no popup id of their own (<c>PopupKind</c> "other") up to BetterMods 1.2.18; later versions give them the
+/// ids of <see cref="UixBetterModsQuestions.Ids"/>.
+/// </summary>
 public enum UixBetterModsQuestion
 {
-    /// <summary>"Purge unused versions of {0}?"</summary>
+    /// <summary>"Purge unused versions of {0}?", or "Uninstall {0}?" when no copy of the mod would be left.</summary>
     Purge,
 
     /// <summary>"{0} mods this world uses are not installed"</summary>
@@ -31,24 +34,28 @@ public enum UixBetterModsQuestion
 /// <param name="Restore">The restore question's title for a number of mods.</param>
 /// <param name="RestoreFailed">The title of the message after a restore with failures.</param>
 /// <param name="Restart">The title of the restart question after a restore.</param>
+/// <param name="Uninstall">The purge question's title for a mod name when every copy goes.</param>
 public sealed record UixBetterModsQuestionTitles(Func<string, string?>? Purge, Func<int, string?>? Restore, Func<string?>? RestoreFailed,
-    Func<string?>? Restart);
+    Func<string?>? Restart, Func<string, string?>? Uninstall = null);
 
 /// <summary>
-/// Recognises the four questions of <see cref="UixBetterModsQuestion"/> in every language: the title on the screen is compared with the
+/// Recognises the questions of <see cref="UixBetterModsQuestion"/> in every language: the title on the screen is compared with the
 /// title BetterMods would write now, never with an English text. <see cref="Kinds"/> says how each is painted (playground
 /// <c>QUESTION_KINDS</c>). Pure.
 /// </summary>
 public static class UixBetterModsQuestions
 {
-    /// <summary>Stands in for the mod name when BetterMods is asked for its purge title.</summary>
+    /// <summary>Stands in for the mod name when BetterMods is asked for its purge titles.</summary>
     public const string NameProbe = "BetterUixProbe";
 
     /// <summary>BetterMods cuts a long title and ends it with this.</summary>
     private const string Cut = "...";
 
-    /// <summary>Least number of characters around the mod name (or before a cut) that tell one title from another.</summary>
+    /// <summary>Least length (<see cref="Weight"/>) of the text around the mod name, or before a cut, that tells one title from another.</summary>
     private const int MinAnchor = 4;
+
+    /// <summary>First character of the East Asian scripts, where one character says about as much as two letters.</summary>
+    private const char FirstWide = '\u2E80';
 
     /// <summary>How each question is painted: icon, tone and confirm button.</summary>
     public static readonly IReadOnlyDictionary<UixBetterModsQuestion, UixBetterModsPopupKind> Kinds =
@@ -59,6 +66,15 @@ public static class UixBetterModsQuestions
             [UixBetterModsQuestion.RestoreFailed] = new(UixIcon.AlertTriangle, UixBetterModsTone.Warning, UixButtonVariant.Primary),
             [UixBetterModsQuestion.Restart] = new(UixIcon.Refresh, UixBetterModsTone.Warning, UixButtonVariant.Primary),
         };
+
+    /// <summary>The popup id BetterMods gives each question in versions after 1.2.18 (<see cref="UixBetterModsPopupKinds.ById"/>).</summary>
+    public static readonly IReadOnlyDictionary<UixBetterModsQuestion, string> Ids = new Dictionary<UixBetterModsQuestion, string>
+    {
+        [UixBetterModsQuestion.Purge] = "purge-versions",
+        [UixBetterModsQuestion.Restore] = "missing-world-mods",
+        [UixBetterModsQuestion.RestoreFailed] = "restore-incomplete",
+        [UixBetterModsQuestion.Restart] = "restart-optional",
+    };
 
     /// <summary>The question a title belongs to, or null.</summary>
     public static UixBetterModsQuestion? Recognise(string? title, UixBetterModsQuestionTitles titles)
@@ -81,7 +97,7 @@ public static class UixBetterModsQuestions
         {
             return UixBetterModsQuestion.Restore;
         }
-        return titles.Purge is { } purge && IsPurge(shown, purge) ? UixBetterModsQuestion.Purge : null;
+        return IsNamed(shown, titles.Purge) || IsNamed(shown, titles.Uninstall) ? UixBetterModsQuestion.Purge : null;
     }
 
     /// <summary>The title as BetterMods displays it: invisible characters dropped, white space collapsed, trimmed.</summary>
@@ -144,10 +160,13 @@ public static class UixBetterModsQuestions
         return false;
     }
 
-    /// <summary>The title around the mod name must match; of a cut title only the part before the name can be compared.</summary>
-    private static bool IsPurge(string shown, Func<string, string?> title)
+    /// <summary>
+    /// The title around the mod name must match. Of a cut title the text before the name is compared, or the start of the text after it:
+    /// some languages put the name first.
+    /// </summary>
+    private static bool IsNamed(string shown, Func<string, string?>? title)
     {
-        string probe = Normalise(title(NameProbe));
+        string probe = Normalise(title?.Invoke(NameProbe));
         int at = probe.IndexOf(NameProbe, StringComparison.Ordinal);
         if (at < 0)
         {
@@ -155,11 +174,46 @@ public static class UixBetterModsQuestions
         }
         string before = probe[..at];
         string after = probe[(at + NameProbe.Length)..];
-        if (before.Trim().Length + after.Trim().Length >= MinAnchor && shown.Length > before.Length + after.Length
-            && shown.StartsWith(before, StringComparison.Ordinal) && shown.EndsWith(after, StringComparison.Ordinal))
+        if (!shown.StartsWith(before, StringComparison.Ordinal))
+        {
+            return false;
+        }
+        if (Weight(before) + Weight(after) >= MinAnchor && shown.Length > before.Length + after.Length && shown.EndsWith(after, StringComparison.Ordinal))
         {
             return true;
         }
-        return before.Trim().Length >= MinAnchor && CutOf(shown) is not null && shown.StartsWith(before, StringComparison.Ordinal);
+        return CutOf(shown) is { } kept && (Weight(before) >= MinAnchor || EndsInStartOf(kept, before.Length, after));
+    }
+
+    /// <summary>
+    /// Whether <paramref name="kept"/>, past its first <paramref name="skip"/> characters and at least one of the name, ends with the
+    /// start of <paramref name="after"/>.
+    /// </summary>
+    private static bool EndsInStartOf(string kept, int skip, string after)
+    {
+        for (int length = Math.Min(after.Length, kept.Length - skip - 1); length > 0; length--)
+        {
+            string start = after[..length].TrimEnd();
+            if (Weight(start) < MinAnchor)
+            {
+                return false;
+            }
+            if (kept.EndsWith(start, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>The length of <paramref name="text"/> without the blanks around it; an East Asian character counts twice.</summary>
+    private static int Weight(string text)
+    {
+        int weight = 0;
+        foreach (char c in text.AsSpan().Trim())
+        {
+            weight += c >= FirstWide ? 2 : 1;
+        }
+        return weight;
     }
 }

@@ -1,5 +1,5 @@
 // BetterMods' license, install queue, log and progress windows and its notifications on the main menu, its license, open mod page and
-// performance dialogs in a world, the config editor's row controls and the four questions without a popup id, as BetterUIX paints them
+// performance dialogs in a world, the config editor's row controls and the questions without a popup id, as BetterUIX paints them
 // (C#: BetterModsWindows.cs, BetterModsToasts.cs, BetterModsRowPaint.cs, BetterModsDialogs.cs, UixBetterModsQuestions.cs). Approved
 // 2026-12-24 (docs/concepts/bettermods-windows). PAINT ONLY: every position, size, text and element order is BetterMods'.
 // The numbers C# paints with come from ../mainmenu-bettermods-consts.js (synced); BMW holds the rest of BetterMods' own layout, which
@@ -678,9 +678,9 @@ const specs = [
   },
   {
     id: 'bm-15-questions', title: 'Questions without a popup id', vanilla: 'GuiScreenBetterModsConfirm', controls: [...USES, 'button.danger', 'button.primary', 'button.outline'],
-    render: () => sheet('Four questions BetterMods gives no id: without and with BetterUIX\'s icon and tone', [['purge', 'purge'], ['restore', 'restore'], ['failed', 'restoreFailed'], ['restart', 'restart']].flatMap(([k, kind]) => [
+    render: () => sheet('The questions BetterMods gives no id (up to 1.2.18): without and with BetterUIX\'s icon and tone', [['purge', 'purge'], ['uninstall', 'purge'], ['restore', 'restore'], ['failed', 'restoreFailed'], ['restart', 'restart']].flatMap(([k, kind]) => [
       cell('Before', question(D.QUESTIONS[k], null), 'no icon, normal button'),
-      cell('After', question(D.QUESTIONS[k], QUESTION_KINDS[kind]), { purge: 'red bin, red Purge button (it deletes files)', restore: 'yellow layers: mods missing', failed: 'yellow warning sign', restart: 'yellow restart arrow' }[k])]), { cols: 2 }),
+      cell('After', question(D.QUESTIONS[k], QUESTION_KINDS[kind]), { purge: 'red bin, red Purge button (it deletes files)', uninstall: 'the same when no copy of the mod would be left', restore: 'yellow layers: mods missing', failed: 'yellow warning sign', restart: 'yellow restart arrow' }[k])]), { cols: 2 }),
   },
   scaleSpec('bm-17-scale-050', 0.5, 1280, 720, 'The smallest GUI scale of the style guide\'s test list.'),
   scaleSpec('bm-18-scale-125', 1.25, 1280, 720, ''),
@@ -700,7 +700,7 @@ export function betterModsWindowsSection(theme) {
   lastTheme = theme;
   K.setup(theme);
   return section('BetterMods windows, notifications and row controls (UixBetterModsWindowLayout / UixBetterModsQueueCardLayout / UixBetterModsToastLayout / UixTallSliderLayout)',
-    'BetterMods\' license, install queue, log and progress windows and its notifications on the main menu, its three dialogs in a world, the config editor\'s row controls and the four questions without a popup id. Paint only: BetterMods\' places, sizes, texts, order and behaviour stay. License, queue and log get the header of the config editor (icon, line, X = Escape); each window has its own key in ModConfig/betteruix-vanilla.json.',
+    'BetterMods\' license, install queue, log and progress windows and its notifications on the main menu, its three dialogs in a world, the config editor\'s row controls and the questions without a popup id. Paint only: BetterMods\' places, sizes, texts, order and behaviour stay. License, queue and log get the header of the config editor (icon, line, X = Escape); each window has its own key in ModConfig/betteruix-vanilla.json.',
     `<style>${css}</style><div class="uix-tabs uix-tabs--pill uix-bmp-pills"><div class="uix-tabs__list" role="tablist">${specs.map((s) => `<button type="button" class="uix-tab" role="tab" aria-selected="${s.id === current}" data-bmw-sheet="${s.id}">${esc(s.title)}</button>`).join('')}</div></div>`
     + `<div class="uix-iface-row"><figure class="uix-iface-item" data-bmw-root style="overflow:auto;max-width:100%">${sheetHtml()}</figure></div>`);
 }

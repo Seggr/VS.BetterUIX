@@ -570,15 +570,18 @@ public class MainMenuPlaygroundJsSyncTests
     [Fact]
     public void BmStyle_MatchesUixBetterModsStyles() => AssertConstBlock(BetterModsJs, "BM_STYLE", typeof(UixBetterModsStyles), 19);
 
-    /// <summary>QUESTION_KINDS ({ name: { icon, tone, confirm } }) equals <see cref="UixBetterModsQuestions.Kinds"/>.</summary>
+    /// <summary>
+    /// QUESTION_KINDS ({ name: { id, icon, tone, confirm } }) equals <see cref="UixBetterModsQuestions.Ids"/> and <see cref="UixBetterModsQuestions.Kinds"/>.
+    /// </summary>
     [Fact]
     public void QuestionKinds_JsTableMatchesUixBetterModsQuestions()
     {
         Dictionary<string, string> js = Regex.Matches(ObjectLiteralBody(BetterModsJs, "QUESTION_KINDS"),
-                @"(?<key>\w+):\s*\{\s*icon:\s*'(?<icon>[^']*)'\s*,\s*tone:\s*'(?<tone>[^']*)'\s*,\s*confirm:\s*'(?<confirm>[^']*)'\s*\}")
-            .ToDictionary(m => Pascal(m.Groups["key"].Value), m => $"{m.Groups["icon"].Value} {m.Groups["tone"].Value} {m.Groups["confirm"].Value}");
+                @"(?<key>\w+):\s*\{\s*id:\s*'(?<id>[^']*)'\s*,\s*icon:\s*'(?<icon>[^']*)'\s*,\s*tone:\s*'(?<tone>[^']*)'\s*,\s*confirm:\s*'(?<confirm>[^']*)'\s*\}")
+            .ToDictionary(m => Pascal(m.Groups["key"].Value),
+                m => $"{m.Groups["id"].Value} {m.Groups["icon"].Value} {m.Groups["tone"].Value} {m.Groups["confirm"].Value}");
         Dictionary<string, string> cs = UixBetterModsQuestions.Kinds.ToDictionary(k => k.Key.ToString(),
-            k => $"{BetterUIX.Controls.Controls.UixIconNames.Name(k.Value.Icon!.Value)} {k.Value.Tone} {k.Value.Confirm}".ToLowerInvariant());
+            k => $"{UixBetterModsQuestions.Ids[k.Key]} {BetterUIX.Controls.Controls.UixIconNames.Name(k.Value.Icon!.Value)} {k.Value.Tone} {k.Value.Confirm}".ToLowerInvariant());
         Assert.Equal(cs.OrderBy(k => k.Key, StringComparer.Ordinal), js.OrderBy(k => k.Key, StringComparer.Ordinal));
     }
 

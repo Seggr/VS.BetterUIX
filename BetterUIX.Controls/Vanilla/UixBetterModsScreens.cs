@@ -236,9 +236,14 @@ public static class UixBetterModsPopupKinds
     /// <summary>The title table in match order (first match wins), verbatim from the playground's <c>POPUP_KINDS</c>; the fallback of <see cref="ById"/>.</summary>
     public static readonly IReadOnlyList<(Regex Match, UixBetterModsPopupKind Kind)> Table = Rows.Select(r => (r.Match, r.Kind)).ToArray();
 
-    /// <summary>The kinds by BetterMods' language-free id (<see cref="UixBetterModsPopupContract.PopupKindProperty"/>, ordinal).</summary>
+    /// <summary>
+    /// The kinds by BetterMods' language-free id (<see cref="UixBetterModsPopupContract.PopupKindProperty"/>, ordinal): the rows above and
+    /// the questions of <see cref="UixBetterModsQuestions"/>, which older versions leave without an id.
+    /// </summary>
     public static readonly IReadOnlyDictionary<string, UixBetterModsPopupKind> ById =
-        Rows.Where(r => r.Id is not null).ToDictionary(r => r.Id!, r => r.Kind, StringComparer.Ordinal);
+        Rows.Where(r => r.Id is not null).Select(r => (Id: r.Id!, r.Kind))
+            .Concat(UixBetterModsQuestions.Kinds.Select(q => (Id: UixBetterModsQuestions.Ids[q.Key], Kind: q.Value)))
+            .ToDictionary(r => r.Id, r => r.Kind, StringComparer.Ordinal);
 
     /// <summary>
     /// The kind of a BetterMods popup: by its <paramref name="popupKind"/> id when that is one we know, else (null, empty, "other", a newer
@@ -315,7 +320,7 @@ public static class UixBetterModsPopupContract
     public const string RestoreRules = "BetterMods.Profiles.WorldRestoreRules";
 
     /// <summary>
-    /// The config editor's controls since BetterMods 1.3.8: subclasses of vanilla's that only add clipping to the drawing
+    /// The config editor's controls since BetterMods 1.2.10: subclasses of vanilla's that only add clipping to the drawing
     /// (<c>GuiElementClippedTextInput</c>, ...Switch, ...). Optional: older builds use vanilla's own types.
     /// </summary>
     public const string ClippedPrefix = "BetterMods.Gui.GuiElementClipped";

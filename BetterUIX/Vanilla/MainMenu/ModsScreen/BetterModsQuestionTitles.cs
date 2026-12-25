@@ -6,7 +6,7 @@ using HarmonyLib;
 namespace BetterUIX.Vanilla.MainMenu.ModsScreen;
 
 /// <summary>
-/// Asks BetterMods for the titles of its four questions without a popup id (<see cref="UixBetterModsQuestions"/>), in the language it
+/// Asks BetterMods for the titles of its questions without a popup id (<see cref="UixBetterModsQuestions"/>), in the language it
 /// uses now. Everything here is optional: an older BetterMods without a member just has no such question, and nothing is logged.
 /// </summary>
 internal static class BetterModsQuestionTitles
@@ -17,7 +17,7 @@ internal static class BetterModsQuestionTitles
         Type? purge = AccessTools.TypeByName(UixBetterModsPopupContract.PurgeRules);
         Type? restore = AccessTools.TypeByName(UixBetterModsPopupContract.RestoreRules);
         return new UixBetterModsQuestionTitles(Method<string>(purge, "ConfirmTitle"), Method<int>(restore, "PromptTitle"),
-            Text(restore, "FailureTitle"), Text(restore, "RestartTitle"));
+            Text(restore, "FailureTitle"), Text(restore, "RestartTitle"), Method<string>(purge, "UninstallTitle"));
     }
 
     private static Func<T, string?>? Method<T>(Type? type, string name)

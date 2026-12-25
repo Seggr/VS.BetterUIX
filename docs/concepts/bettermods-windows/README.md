@@ -25,7 +25,8 @@ The playground shows the same sheets as the mirror of the shipped look: Interfac
 - Config editor rows: the larger switch, and the tall slider with the value on the bar.
 - Notifications: the look under the mouse yes, the extra icon of picture 16 no.
 - Questions: icon and tone as in picture 15. Purge has the danger button, the other three a yellow icon. They are
-  recognised by BetterMods' own language entries, in every language, never by their English text.
+  recognised by BetterMods' own language entries, in every language, never by their English text; BetterMods versions after
+  1.2.18 give them an id, which then decides.
 - Small error text is a lighter red (danger mixed with 30 % white, at least 4.5:1), also in the BetterMods popups that were
   themed before.
 - Log: "Copy error" is the primary button; the colours of the lines and the monospace font stay.
@@ -33,6 +34,8 @@ The playground shows the same sheets as the mirror of the shipped look: Interfac
 
 ## Corrections to the pictures
 
+- Picture 15 leaves out the second form of the purge question, "Uninstall ...?", which BetterMods asks when no copy of the
+  mod would be left. It looks the same as Purge. The playground sheet shows both.
 - Pictures 01 - 05 say that license texts are never translated. That is wrong: BetterMods shows a translated text when the
   mod has one. The playground caption is corrected.
 - Picture 16 shows a notification icon that was not chosen, and picture 14 also shows the smaller switch and the thin
