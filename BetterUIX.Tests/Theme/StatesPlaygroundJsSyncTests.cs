@@ -192,8 +192,8 @@ public class StatesPlaygroundJsSyncTests
     }
 
     /// <summary>
-    /// <c>map.sidebar.row</c> (<see cref="UixMapSidebarStyles"/>): hovered rows take the text colour, and only the panel surface is
-    /// see-through (<see cref="UixMapSidebarLayout.PanelOpacity"/>), not the rows and texts on it.
+    /// <c>map.sidebar.row</c> (<see cref="UixMapSidebarStyles"/>): muted text at rest, the text colour on hover and for a layer that
+    /// is on, and only the panel surface is see-through (<see cref="UixMapSidebarLayout.PanelOpacity"/>), not the rows and texts on it.
     /// </summary>
     [Fact]
     public void ControlsCss_MapSidebar_ComposesLikeTheGame()
@@ -204,6 +204,12 @@ public class StatesPlaygroundJsSyncTests
         Assert.Equal(2, hover.Length);
         Assert.All(hover, r => Assert.Contains("color: var(--uix-color-text);", r.Body));
 
+        string[] TextColors(string selector) => rules.Where(r => r.Selector == selector)
+            .SelectMany(r => Regex.Matches(r.Body, @"(?<![\w-])color:\s*(?<value>[^;]+);")).Select(m => m.Groups["value"].Value).ToArray();
+        Assert.Equal(new[] { "var(--uix-color-text-muted)" }, TextColors(".uix-iface-sidebar__header"));
+        Assert.Equal(new[] { "var(--uix-color-text-muted)" }, TextColors(".uix-iface-sidebar__row"));
+        Assert.Equal(new[] { "var(--uix-color-text)" }, TextColors(".uix-iface-sidebar__row[aria-checked=\"true\"]"));
+
         (string Selector, string Body)[] faded = rules.Where(r => r.Selector.StartsWith(".uix-iface-sidebar", StringComparison.Ordinal)
             && Regex.IsMatch(r.Body, @"(?<![\w-])opacity\s*:")).ToArray();
         (string selector, string body) = Assert.Single(faded);
@@ -212,7 +218,8 @@ public class StatesPlaygroundJsSyncTests
 
         string js = File.ReadAllText(Path.Combine(FindRepoRoot(), "playground", "js", "views", "interfaces.js"));
         Assert.Contains($"class=\"uix-iface-sidebar__header\" data-uix-style=\"{UixMapSidebarStyles.RowClass}\"", js);
-        Assert.Contains($"class=\"uix-iface-sidebar__row\" data-uix-style=\"{UixMapSidebarStyles.RowClass}\"", js);
+        // Not on a layer that is on: the exporter would write its text colour as the class's rest colour.
+        Assert.Contains($"class=\"uix-iface-sidebar__row\"${{on ? '' : ' data-uix-style=\"{UixMapSidebarStyles.RowClass}\"'}} role=", js);
     }
 
     /// <summary>Every state that gives a menu row the neutral hover fill gives a danger row its danger fill.</summary>

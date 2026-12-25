@@ -863,7 +863,11 @@ function worldMap(f, theme) {
   return item('World map', windowHtml('worldmap', size.w, size.h, 'World Map', body, { barHeight: I.TITLE_BAR.vanillaTitleBarHeight }));
 }
 
-/** UixMapLayerSidebar: header + chevron, check rows, extras (divider, title, ore filter) while Prospecting is on. */
+/**
+ * UixMapLayerSidebar: header + chevron, check rows, extras (divider, title, ore filter) while Prospecting is on.
+ * Only the header and the layers that are off carry the map.sidebar.row marker: a layer that is on rests in the text colour, which the
+ * style exporter would write as the class's rest colour (the game takes it from the theme, UixMapSidebarStyles.Blend).
+ */
 function renderSidebar(el, state) {
   const SB = I.MAP_SIDEBAR;
   const width = parseFloat(el.style.width);
@@ -873,7 +877,7 @@ function renderSidebar(el, state) {
   const inner = width - 2 * SB.padding;
   const parts = [`<button type="button" class="uix-iface-sidebar__header" data-uix-style="map.sidebar.row" data-header style="left:${SB.padding / 2}px;top:${SB.padding}px;width:${width - SB.padding}px;height:${SB.headerHeight}px;padding:0 ${SB.padding / 2}px" aria-expanded="${!state.collapsed}"><span>Map layers</span>${icon(state.collapsed ? 'chevron-down' : 'chevron-up', { size: SB.chevronSize })}</button>`];
   if (!state.collapsed) {
-    state.layers.forEach(([name, on], i) => parts.push(`<button type="button" class="uix-iface-sidebar__row" data-uix-style="map.sidebar.row" role="checkbox" aria-checked="${on}" data-row="${i}" style="left:${SB.padding / 2}px;top:${I.sidebarRowTop(i)}px;width:${width - SB.padding}px;height:${SB.rowHeight}px;padding-left:${SB.padding / 2}px"><span class="uix-iface-sidebar__check" data-uix-style="${on ? 'checkbox.checked' : 'checkbox'}">${icon('check', { size: SB.checkSize - 2, stroke: 2 })}</span>${esc(name)}</button>`));
+    state.layers.forEach(([name, on], i) => parts.push(`<button type="button" class="uix-iface-sidebar__row"${on ? '' : ' data-uix-style="map.sidebar.row"'} role="checkbox" aria-checked="${on}" data-row="${i}" style="left:${SB.padding / 2}px;top:${I.sidebarRowTop(i)}px;width:${width - SB.padding}px;height:${SB.rowHeight}px;padding-left:${SB.padding / 2}px"><span class="uix-iface-sidebar__check" data-uix-style="${on ? 'checkbox.checked' : 'checkbox'}">${icon('check', { size: SB.checkSize - 2, stroke: 2 })}</span>${esc(name)}</button>`));
   }
   if (showExtras) {
     const top = I.sidebarRowsHeight(state.layers.length, false);

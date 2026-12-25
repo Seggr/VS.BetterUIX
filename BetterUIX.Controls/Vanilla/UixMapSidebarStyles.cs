@@ -26,7 +26,9 @@ public static class UixMapSidebarStyles
     /// <summary>
     /// A sidebar row: no fill and muted text at rest, radius sm; Hover = white at <see cref="UixSelectionStyles.ItemHoverLighten"/> alpha
     /// with the text colour. Active = Hover on purpose (documented exception, STYLE-GUIDE 10.1): a press switches the layer at once and
-    /// the row's check box shows the pressed look. Disabled fades to <see cref="UixFormStyles.DisabledMutedOpacity"/> (muted text; the
+    /// the row's check box shows the pressed look. A style document can give the layer rows an Active look, with two limits: the header has
+    /// no pressed state (it is always drawn with press 0), and an Active <c>offset-y</c> moves only the row's fill, not its check box and
+    /// text. Disabled fades to <see cref="UixFormStyles.DisabledMutedOpacity"/> (muted text; the
     /// sidebar has no disabled rows).
     /// </summary>
     public static UixStateStyles Row(UixTheme theme)
