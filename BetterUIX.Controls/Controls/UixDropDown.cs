@@ -19,8 +19,8 @@ namespace BetterUIX.Controls.Controls;
 /// type-ahead, the list's hit rows, its scrolling and the multi-select switches (vanilla's value text is still composed by vanilla, in the
 /// themed font). Only the drawing changes: the field resolves <see cref="UixVanillaControlStyles.DropDownClass"/> with a chevron, and the list
 /// (<see cref="GuiElementDropDown.listMenu"/>, replaced by a <see cref="UixListMenu"/> wired to vanilla's own selection callback) draws
-/// <see cref="UixVanillaControlStyles.DropDownMenuClass"/> / <see cref="UixVanillaControlStyles.DropDownOptionClass"/> rows in vanilla's row
-/// geometry. The open list registers with <see cref="UixPopups"/>, so the game's Escape closes it before the dialog (Escape routing). Without
+/// <see cref="UixVanillaControlStyles.DropDownMenuClass"/> / <see cref="UixVanillaControlStyles.DropDownOptionClass"/> /
+/// <see cref="UixVanillaControlStyles.DropDownOptionSelectedClass"/> rows in vanilla's row geometry. The open list registers with <see cref="UixPopups"/>, so the game's Escape closes it before the dialog (Escape routing). Without
 /// a running <see cref="UixRuntime"/>, or after a drawing error, vanilla draws (the list too, when vanilla's private callback is missing).
 /// </summary>
 public class UixDropDown : GuiElementDropDown, IUixPopupOwner, IUixFocusRingOwner
@@ -241,7 +241,8 @@ public class UixDropDown : GuiElementDropDown, IUixPopupOwner, IUixFocusRingOwne
 /// <summary>
 /// The themed list of a <see cref="UixDropDown"/>: a vanilla <see cref="GuiElementListMenu"/> (selection, hover row, keyboard, type-ahead, the
 /// multi-select switches, scrolling and every hit test stay vanilla's) that draws <see cref="UixVanillaControlStyles.DropDownMenuClass"/> and
-/// <see cref="UixVanillaControlStyles.DropDownOptionClass"/> rows at vanilla's row pitch (<see cref="UixVanillaControlLayout.ListLineHeight"/> x
+/// <see cref="UixVanillaControlStyles.DropDownOptionClass"/> / <see cref="UixVanillaControlStyles.DropDownOptionSelectedClass"/> rows
+/// (<see cref="UixVanillaControlStyles.ListRow"/>) at vanilla's row pitch (<see cref="UixVanillaControlLayout.ListLineHeight"/> x
 /// <see cref="GuiElement.Scale"/>) instead of vanilla's baked list texture; multi-select rows show a check box where vanilla draws its switch.
 /// The scrollbar is vanilla's (restyled globally by <c>RestyleScrollbars</c>). Labels are re-rasterised when the names change
 /// (<see cref="GuiElementListMenu.SetList"/>). Any drawing error: vanilla draws from then on.
@@ -359,6 +360,7 @@ public class UixListMenu : GuiElementListMenu
         runtime.Shapes.Draw(menu.ToShapeStyle(box, theme, gs), ListZ);
 
         UixStateStyles option = UixStyleRegistry.Resolve(UixVanillaControlStyles.DropDownOptionClass, theme);
+        UixStateStyles selectedOption = UixStyleRegistry.Resolve(UixVanillaControlStyles.DropDownOptionSelectedClass, theme);
         GuiElementSwitch[]? switches = multiSelect ? SwitchesGetter?.Invoke(this) : null;
         float checkSize = (float)checkFor;
         api.Render.PushScissor(visibleBounds);
@@ -372,9 +374,7 @@ public class UixListMenu : GuiElementListMenu
                     continue;
                 }
                 bool selected = IsSelected(i, switches);
-                UixInteractionState state = i == HoveredIndex ? UixInteractionState.Hover
-                    : selected && !multiSelect ? UixInteractionState.Active : UixInteractionState.Normal;
-                UixVisual v = option.Resolve(state);
+                UixVisual v = UixVanillaControlStyles.ListRow(option, selectedOption, selected, multiSelect, i == HoveredIndex);
                 if (v.FillFrom.A > 0.001f || v.FillTo.A > 0.001f)
                 {
                     runtime.Shapes.Draw(v.ToShapeStyle(row, theme, gs), ListZ + 1f);

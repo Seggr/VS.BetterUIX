@@ -490,7 +490,8 @@ public sealed record UixVanillaUiConfig
 
     /// <summary>
     /// Global restyle (tier B, TODO-0208): vanilla dropdowns (<c>AddDropDown</c> / <c>AddMultiSelectDropDown</c>) get the themed field with a
-    /// chevron and the themed list (the <c>dropdown</c>, <c>dropdown.menu</c>, <c>dropdown.option</c> classes of <c>UixDropDown</c>).
+    /// chevron and the themed list (the <c>dropdown</c>, <c>dropdown.menu</c>, <c>dropdown.option</c>, <c>dropdown.option.selected</c> classes
+    /// of <c>UixDropDown</c>).
     /// </summary>
     public bool RestyleDropDowns { get; init; } = true;
 

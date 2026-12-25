@@ -92,9 +92,10 @@ public class UixSelectionStylesTests
     }
 
     [Fact]
-    public void ItemHighlight_PlainIsRaisedSurface_DangerIs18Percent()
+    public void ItemHighlight_PlainIsLightenedRaisedSurface_DangerIs18Percent()
     {
-        Assert.Equal(C.SurfaceRaised, UixSelectionStyles.ItemHighlight(C, danger: false));
+        Assert.Equal(0.15f, UixSelectionStyles.ItemHoverLighten);
+        Assert.Equal(C.SurfaceRaised.Mix(UixColor.White, 0.15f), UixSelectionStyles.ItemHighlight(C, danger: false));
         UixColor d = UixSelectionStyles.ItemHighlight(C, danger: true);
         Assert.Equal(C.Danger.R, d.R);
         Assert.Equal(C.Danger.G, d.G);

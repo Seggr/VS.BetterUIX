@@ -837,7 +837,8 @@ internal sealed class UixMapLayerSidebar : GuiElementVerticalTabs, IUixFocusRing
         runtime.Shapes.Draw(panel.ToShapeStyle(new UixRect(x0, y0, width, height), theme, scale), PanelZ);
 
         int hit = HitTest(api.Input.MouseX, api.Input.MouseY);
-        UixColor wash = UixSelectionStyles.ItemHighlight(c, false);
+        // The sidebar keeps its own wash; the popup rows' highlight (UixSelectionStyles.ItemHighlight) is lighter.
+        UixColor wash = c.SurfaceRaised;
         float radius = theme.Radii.Sm * scale;
 
         // Header: title and collapse chevron.
