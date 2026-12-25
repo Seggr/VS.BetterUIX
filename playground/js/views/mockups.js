@@ -14,6 +14,7 @@ import * as minor from './mockups/minor.js';
 import * as proposals from './mockups/proposals.js';
 import * as modmanager from './mockups/modmanager.js';
 import * as hudlayout from './mockups/hud-layout.js';
+import * as dropdownHover from './mockups/dropdown-hover.js';
 import { sectionFromHash } from '../section-nav.js';
 
 const BATCHES = [
@@ -31,6 +32,8 @@ const BATCHES = [
     note: 'Interactive layout proposal: vanilla top-centre block info + tool-mode icon vs. the icon beside the crosshair and the info panel above the temporal gear (fixed name line, height cap, held-item name lane). Pick the layout, panel content, screen and GUI scale; drag the sliders. Deep links: #/mockups/hudlayout, #/mockups/pr-blockinfo-crosshair.' },
   { id: 'modmanager', label: 'Mod manager', title: 'Installed mods: alternative layouts', mod: modmanager,
     note: 'Three alternative arrangements of the main-menu Mods window (vanilla GuiScreenMods as extended by BetterMods; the approved paint-only restyle is in Interfaces > Main menu Mods window). Every variant keeps all of its functions: update status + Update all, Find New Mods, profile tabs (applied dot, + copies, right-click rename), filter, Sort, count + bulk switch, per-mod version / switch / actions, Export / Import / Apply Profile, Open Mods Folder, Reload Mods. Design only: existing controls and registered style classes; highlighted labels are gaps. Window 920 x 640 (same footprint as the restyle), GUI scale 1, sample data; nothing is saved. Deep links: #/mockups/modmanager, #/mockups/mm-a, mm-b, mm-c.' },
+  { id: 'dropdown-hover', label: 'List hover', title: 'Drop-down and menu rows: a hover you can see', mod: dropdownHover,
+    note: 'Approved 2026-12-25: variant A, for drop-downs and popup / context menus (built). The old look against two variants, in every theme. Hover = surface-raised mixed 15 % to white; selected = primary 16 % (unchanged); selected with the mouse on it = the hover fill mixed 30 % to primary. Deep links: #/mockups/dropdown-hover, #/mockups/dh-default.' },
 ];
 
 /** Each batch module: default export = array of window specs; optional `export const css` = batch-only styles. */
