@@ -573,7 +573,15 @@ public class UixVanillaUiConfigJsonTests
               "replaceMAINmenuSERVERdashboard": false,
               "restyleMAINmenuDEVlog": false,
               "SKINevenBETTERhandbook": false,
-              "restyleBETTERmodsICONbuttons": false
+              "restyleBETTERmodsICONbuttons": false,
+              "restyleBETTERmodsLICENSE": false,
+              "RESTYLEbettermodsinstallqueue": false,
+              "restylebettermodsLOG": false,
+              "RESTYLEBETTERMODSPROGRESS": false,
+              "restylebettermodstoasts": false,
+              "restyleBETTERmodsLICENSEdialog": false,
+              "RestyleBetterModsOPENpageDIALOG": false,
+              "restylebettermodsPERFORMANCEdialog": false
             }
             """;
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);

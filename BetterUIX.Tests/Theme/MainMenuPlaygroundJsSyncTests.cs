@@ -576,7 +576,10 @@ public class MainMenuPlaygroundJsSyncTests
     [Fact]
     public void QuestionKinds_JsTableMatchesUixBetterModsQuestions()
     {
-        Dictionary<string, string> js = Regex.Matches(ObjectLiteralBody(BetterModsJs, "QUESTION_KINDS"),
+        // A table of rows, not a flat literal: ObjectLiteralBody does not read it.
+        Match block = Regex.Match(ReadModule(BetterModsJs), @"(?ms)^export\s+const\s+QUESTION_KINDS\s*=\s*\{(?<body>.*?)^\};");
+        Assert.True(block.Success, $"playground/js/{BetterModsJs}: export const QUESTION_KINDS = {{ ... }}; not found.");
+        Dictionary<string, string> js = Regex.Matches(block.Groups["body"].Value,
                 @"(?<key>\w+):\s*\{\s*id:\s*'(?<id>[^']*)'\s*,\s*icon:\s*'(?<icon>[^']*)'\s*,\s*tone:\s*'(?<tone>[^']*)'\s*,\s*confirm:\s*'(?<confirm>[^']*)'\s*\}")
             .ToDictionary(m => Pascal(m.Groups["key"].Value),
                 m => $"{m.Groups["id"].Value} {m.Groups["icon"].Value} {m.Groups["tone"].Value} {m.Groups["confirm"].Value}");
