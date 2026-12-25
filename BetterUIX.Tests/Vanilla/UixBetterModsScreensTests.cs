@@ -218,10 +218,10 @@ public class UixBetterModsPopupKindsTests
     }
 
     [Fact]
-    public void ButtonVariant_Extra_Outline_Reset_Ghost()
+    public void ButtonVariant_ExtraAndReset_Outline()
     {
         Assert.Equal(UixButtonVariant.Outline, UixBetterModsPopupKinds.ButtonVariant(UixBetterModsButtonRole.Extra, DeleteKind));
-        Assert.Equal(UixButtonVariant.Ghost, UixBetterModsPopupKinds.ButtonVariant(UixBetterModsButtonRole.Reset, UixBetterModsPopupKinds.Neutral));
+        Assert.Equal(UixButtonVariant.Outline, UixBetterModsPopupKinds.ButtonVariant(UixBetterModsButtonRole.Reset, UixBetterModsPopupKinds.Neutral));
     }
 
     [Fact]
@@ -250,6 +250,29 @@ public class UixBetterModsPopupContractTests
         yield return ("ConfigEditor", UixBetterModsPopupContract.ConfigEditorMembers, 4);
         yield return ("ModDbBrowser", UixBetterModsPopupContract.ModDbBrowserMembers, 8);
         yield return ("ModsPopups", UixBetterModsPopupContract.ModsPopupMembers, 5);
+    }
+
+    /// <summary>The windows only newer BetterMods versions have, each with the type that says whether it is there.</summary>
+    internal static IEnumerable<(string Name, string Type, IReadOnlyList<(string Type, string Member)> Members, int Count)> OptionalLists()
+    {
+        yield return ("License", UixBetterModsPopupContract.LicenseScreen, UixBetterModsPopupContract.LicenseMembers, 4);
+        yield return ("Queue", UixBetterModsPopupContract.QueueScreen, UixBetterModsPopupContract.QueueMembers, 15);
+        yield return ("Log", UixBetterModsPopupContract.LogScreen, UixBetterModsPopupContract.LogMembers, 8);
+        yield return ("Progress", UixBetterModsPopupContract.ProgressScreen, UixBetterModsPopupContract.ProgressMembers, 2);
+        yield return ("Toast", UixBetterModsPopupContract.Toast, UixBetterModsPopupContract.ToastMembers, 13);
+    }
+
+    [Fact]
+    public void OptionalMemberCounts_NoDuplicates_NotInARequiredList()
+    {
+        string[] required = Lists().SelectMany(l => l.Members).Select(m => m.Type).Distinct().ToArray();
+        foreach ((string name, string type, IReadOnlyList<(string Type, string Member)> members, int count) in OptionalLists())
+        {
+            Assert.True(members.Count == count, $"{name}: {members.Count} members, expected {count}");
+            Assert.True(members.Distinct().Count() == members.Count, $"{name}: duplicate members");
+            Assert.Equal((type, name == "Toast" ? "Render" : "Compose"), members[0]);
+            Assert.All(members, m => Assert.DoesNotContain(m.Type, required));
+        }
     }
 
     [Fact]
@@ -443,9 +466,21 @@ public class UixBetterModsLayoutPinTests
     [BetterModsInstalledFact]
     public void Text_EveryStringOccursInBetterMods()
     {
-        IReadOnlyList<string> strings = BetterModsMetadata.Instance.AllStrings;
+        BetterModsMetadata m = BetterModsMetadata.Instance;
+        IReadOnlyList<string> strings = m.AllStrings;
+        // A window this BetterMods does not have yet has no name to find either.
+        string[] absent = new[]
+        {
+            (nameof(UixBetterModsText.LicenseComposer), UixBetterModsPopupContract.LicenseScreen),
+            (nameof(UixBetterModsText.QueueComposer), UixBetterModsPopupContract.QueueScreen),
+            (nameof(UixBetterModsText.LogComposer), UixBetterModsPopupContract.LogScreen),
+            (nameof(UixBetterModsText.ProgressComposer), UixBetterModsPopupContract.ProgressScreen),
+            (nameof(UixBetterModsText.LicenseDialogComposer), UixBetterModsPopupContract.LicenseDialog),
+            (nameof(UixBetterModsText.OpenPageDialogComposer), UixBetterModsPopupContract.OpenPageDialog),
+            (nameof(UixBetterModsText.PerformanceDialogComposer), UixBetterModsPopupContract.PerformanceDialog),
+        }.Where(w => !m.HasType(w.Item2)).Select(w => w.Item1).ToArray();
         string[] missing = typeof(UixBetterModsText).GetFields(BindingFlags.Public | BindingFlags.Static)
-            .Where(f => f.IsLiteral && f.FieldType == typeof(string))
+            .Where(f => f.IsLiteral && f.FieldType == typeof(string) && !absent.Contains(f.Name))
             .Select(f => (f.Name, Value: (string)f.GetRawConstantValue()!))
             .Where(t => !strings.Any(s => s.Contains(t.Value, StringComparison.Ordinal)))
             .Select(t => $"{t.Name} = \"{t.Value}\"")
@@ -462,6 +497,14 @@ public class UixBetterModsLayoutPinTests
         foreach ((string name, IReadOnlyList<(string Type, string Member)> members, int _) in UixBetterModsPopupContractTests.Lists())
         {
             missing.AddRange(UixBetterModsPopupContract.Missing(members, m.HasMember).Select(x => name + ": " + x));
+        }
+        // The windows of newer versions: all of their members, or no such window.
+        foreach ((string name, string type, IReadOnlyList<(string Type, string Member)> members, int _) in UixBetterModsPopupContractTests.OptionalLists())
+        {
+            if (m.HasType(type))
+            {
+                missing.AddRange(UixBetterModsPopupContract.Missing(members, m.HasMember).Select(x => name + ": " + x));
+            }
         }
         Assert.True(missing.Count == 0, $"Contract members missing in {m.Source}: [{string.Join(", ", missing)}]");
     }
@@ -878,6 +921,8 @@ internal sealed class BetterModsMetadata
         => types.TryGetValue(type, out var t) ? t.Constants : new Dictionary<string, object?>();
 
     public bool HasPublicStringProperty(string type, string property) => publicStrings.Contains(type + "." + property);
+
+    public bool HasType(string type) => types.ContainsKey(type);
 
     public bool HasMember(string type, string member) => types.TryGetValue(type, out var t) && t.Members.Contains(member);
 

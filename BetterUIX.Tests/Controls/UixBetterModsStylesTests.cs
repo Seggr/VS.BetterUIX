@@ -18,6 +18,7 @@ public class UixBetterModsStylesTests
     {
         "bettermods.scrim", "bettermods.body", "bettermods.link", "bettermods.header", "bettermods.status", "bettermods.popup",
         "bettermods.browse.row", "bettermods.browse.logo", "bettermods.dropdown.highlight", "bettermods.input.focus", "bettermods.highlight",
+        "bettermods.toast", "bettermods.toast.error", "bettermods.toast.accent", "bettermods.toast.error.accent",
     };
 
     internal static UixStateStyles Factory(string name, UixTheme theme) => name switch
@@ -33,14 +34,18 @@ public class UixBetterModsStylesTests
         UixBetterModsStyles.DropDownHighlightClass => UixBetterModsStyles.DropDownHighlight(theme),
         UixBetterModsStyles.InputFocusClass => UixBetterModsStyles.InputFocus(theme),
         UixBetterModsStyles.HighlightClass => UixBetterModsStyles.Highlight(theme),
+        UixBetterModsStyles.ToastClass => UixBetterModsStyles.Toast(theme),
+        UixBetterModsStyles.ToastErrorClass => UixBetterModsStyles.ToastError(theme),
+        UixBetterModsStyles.ToastAccentClass => UixBetterModsStyles.ToastAccent(theme),
+        UixBetterModsStyles.ToastErrorAccentClass => UixBetterModsStyles.ToastErrorAccent(theme),
         _ => throw new ArgumentOutOfRangeException(nameof(name)),
     };
 
     [Fact]
-    public void AllClasses_ElevenDistinct_InRegistrationOrder()
+    public void AllClasses_FifteenDistinct_InRegistrationOrder()
     {
         Assert.Equal(Names, UixBetterModsStyles.AllClasses);
-        Assert.Equal(11, UixBetterModsStyles.AllClasses.Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(15, UixBetterModsStyles.AllClasses.Distinct(StringComparer.Ordinal).Count());
         Assert.All(UixBetterModsStyles.AllClasses, n => Assert.StartsWith("bettermods.", n, StringComparison.Ordinal));
     }
 
@@ -59,6 +64,56 @@ public class UixBetterModsStylesTests
         Assert.Equal(0.06f, UixBetterModsStyles.InputFocusWashAlpha);
         Assert.Equal(0.25f, UixBetterModsStyles.HighlightFillAlpha);
         Assert.Equal(0.3f, UixBetterModsStyles.HighlightTextLighten);
+        Assert.Equal(0.14f, UixBetterModsStyles.ToastErrorFrom);
+        Assert.Equal(0.1f, UixBetterModsStyles.ToastErrorTo);
+        Assert.Equal(0.24f, UixBetterModsStyles.ToastErrorHoverFrom);
+        Assert.Equal(0.2f, UixBetterModsStyles.ToastErrorHoverTo);
+        Assert.Equal(0.3f, UixBetterModsStyles.ToastErrorHoverBorderLighten);
+        Assert.Equal(0.8f, UixBetterModsStyles.ToastAccentAlpha);
+        Assert.Equal(0.3f, UixBetterModsStyles.ErrorLighten);
+    }
+
+    // ---------- notifications ----------
+
+    [Theory]
+    [MemberData(nameof(PresetIds))]
+    public void Toast_RaisedSurface_CardBorder_NoShadow(string presetId)
+    {
+        UixTheme theme = UixThemePresets.Get(presetId).Theme;
+        UixStateStyles s = UixBetterModsStyles.Toast(theme);
+        Assert.Equal(theme.Radii.Md, s.Normal.Radius);
+        Assert.Equal(1f, s.Normal.FillFrom.A);
+        Assert.Equal(0f, s.Normal.Elevation); // BetterMods' texture ends at the notification's edge
+        Assert.Equal(theme.Colors.Text, s.Normal.TextColor);
+        UixWorldsStylesTests.AssertUniform(s);
+    }
+
+    [Theory]
+    [MemberData(nameof(PresetIds))]
+    public void ToastError_DangerMixedIn_MoreOfItUnderTheMouse(string presetId)
+    {
+        UixTheme theme = UixThemePresets.Get(presetId).Theme;
+        UixColorTokens c = theme.Colors;
+        UixStateStyles s = UixBetterModsStyles.ToastError(theme);
+        Assert.Equal(c.SurfaceRaised.Mix(c.Danger, 0.14f), s.Normal.FillFrom);
+        Assert.Equal(c.SurfaceRaised.Mix(c.Danger, 0.1f), s.Normal.FillTo);
+        Assert.Equal(UixBetterModsStyles.Toast(theme).Normal.BorderColor, s.Normal.BorderColor);
+        Assert.Equal(c.SurfaceRaised.Mix(c.Danger, 0.24f), s.Hover.FillFrom);
+        Assert.Equal(c.SurfaceRaised.Mix(c.Danger, 0.2f), s.Hover.FillTo);
+        Assert.Equal(c.Danger.Lighten(0.3f), s.Hover.BorderColor);
+        Assert.Equal(s.Hover, s.Active);
+        Assert.Equal(s.Normal, s.Disabled);
+    }
+
+    [Fact]
+    public void ToastAccents_MutedAt08_AndDanger_RadiusOfTheLayout()
+    {
+        UixVisual info = UixBetterModsStyles.ToastAccent(Theme).Normal;
+        UixVisual error = UixBetterModsStyles.ToastErrorAccent(Theme).Normal;
+        Assert.Equal(C.TextMuted.MultiplyAlpha(0.8f), info.FillFrom);
+        Assert.Equal(C.Danger, error.FillFrom);
+        Assert.Equal(UixBetterModsToastLayout.AccentRadius, info.Radius);
+        Assert.Equal(UixBetterModsToastLayout.AccentRadius, error.Radius);
     }
 
     // ---------- audit CL-02 (wave 3): former inline looks as classes ----------
@@ -217,7 +272,21 @@ public class UixBetterModsStylesTests
 
     [Fact]
     public void ErrorText_DangerLightened()
-        => Assert.Equal(C.Danger.Lighten(0.15f), UixBetterModsStyles.ErrorText(Theme));
+        => Assert.Equal(C.Danger.Lighten(0.3f), UixBetterModsStyles.ErrorText(Theme));
+
+    /// <summary>Error lines are 14 px high, so they need 4.5 : 1 on every surface they are written on.</summary>
+    [Theory]
+    [MemberData(nameof(PresetIds))]
+    public void ErrorText_ReadableOnEverySurface(string presetId)
+    {
+        UixTheme theme = UixThemePresets.Get(presetId).Theme;
+        UixColor text = UixBetterModsStyles.ErrorText(theme);
+        foreach (UixColor surface in new[] { theme.Colors.Background, theme.Colors.Surface, theme.Colors.SurfaceRaised })
+        {
+            float contrast = UixColor.ContrastRatio(text, surface);
+            Assert.True(contrast >= 4.5f, $"{presetId}: {contrast:0.00} on {surface}");
+        }
+    }
 
     [Fact]
     public void Factories_NullTheme_Throw()

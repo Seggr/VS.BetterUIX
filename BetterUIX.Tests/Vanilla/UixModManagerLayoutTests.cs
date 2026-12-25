@@ -1236,7 +1236,8 @@ public class UixModCardActionsTests
     [InlineData("OpenPage", UixModCardActionKind.OpenPage)]
     [InlineData("AddShortcut", UixModCardActionKind.AddShortcut)]
     [InlineData("Other", null)]
-    [InlineData("PurgeVersions", null)]
+    [InlineData("CopySteamOptions", UixModCardActionKind.CopySteamOptions)]
+    [InlineData("PurgeVersions", UixModCardActionKind.PurgeVersions)]
     [InlineData("SomethingNew", null)]
     [InlineData("update", null)] // case-sensitive (an enum member name)
     [InlineData("", null)]
