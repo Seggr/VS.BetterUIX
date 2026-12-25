@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using BetterUIX.Compat;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Theme;
@@ -150,7 +151,7 @@ internal static class LegacyTextButtonPatch
                 font.StrokeWidth = strokeWidth;
             }
             LoadedTexture label = paint.Label;
-            host.Api.Gui.LoadOrUpdateCairoTexture(surface, true, ref label);
+            TextureUpload.Upload(host.Api, surface, ref label);
             paint.Label = label;
         }
         catch (Exception ex)
