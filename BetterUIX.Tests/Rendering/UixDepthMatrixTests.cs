@@ -13,8 +13,10 @@ using Xunit;
 namespace BetterUIX.Tests.Rendering;
 
 /// <summary>
-/// <see cref="UixDepthMatrix"/>: a shape and vanilla's text at the same z must get bit-identical depths, whichever way a GPU evaluates
-/// <c>projection * modelView * vertex</c>. The vanilla side is rebuilt with the game's own matrix classes, in the call order of
+/// <see cref="UixDepthMatrix"/>: a shape and vanilla's text at the same z must get bit-identical depths when both evaluate
+/// <c>projection * modelView * vertex</c> alike: either order of multiplication, with or without fused multiply-add, but always the same
+/// mode on both sides. One side fused and the other separate is not covered (it can differ by one depth step).
+/// The vanilla side is rebuilt with the game's own matrix classes, in the call order of
 /// <c>ClientMain.Render2DTexture</c> / <c>MainMenuRenderAPI.Render2DTexture</c> (1.22.7).
 /// </summary>
 public class UixDepthMatrixTests
@@ -76,8 +78,8 @@ public class UixDepthMatrixTests
     }
 
     /// <summary>
-    /// The bug: with z in the vertex, a GPU that multiplies the matrices first puts vanilla's text behind the panel at the base z (LEQUAL
-    /// rejects it); evaluated right to left the depths agree, which is why most machines never showed it.
+    /// Why z is not in the vertex: with the in-game projection, multiplying the matrices first (separate multiply and add) puts vanilla's
+    /// text behind the panel at the base z (LEQUAL can reject it); evaluated right to left the depths agree.
     /// </summary>
     [Fact]
     public void ZInTheVertex_PutsTextBehindThePanel_WhenMatricesAreMultipliedFirst()

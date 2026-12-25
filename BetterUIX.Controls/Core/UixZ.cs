@@ -4,7 +4,7 @@ namespace BetterUIX.Controls.Core;
 /// Named ortho depths of the STYLE-GUIDE section 11 bands (audit LZ-01 / LZ-02): draw calls take their z from here, from
 /// <c>composer.zDepth</c> / an element's <c>ZDepth</c> plus a named offset, or from a private named constant listed in section 11 -
 /// never a literal. The GUI draws with depth test LEQUAL: a larger z is in front, and at an equal z the
-/// later draw wins - which only holds while every draw puts z into the model-view matrix like vanilla (<c>UixDepthMatrix</c>).
+/// later draw wins if both depths come out equal: every draw puts z into the model-view matrix like vanilla (<c>UixDepthMatrix</c>, limits there).
 /// </summary>
 public static class UixZ
 {

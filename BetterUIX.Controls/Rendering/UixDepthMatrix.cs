@@ -6,9 +6,14 @@ namespace BetterUIX.Controls.Rendering;
 /// The model-view matrix of a BetterUIX shape at GUI depth z, with the SAME float depth terms as vanilla's <c>Render2DTexture</c>.
 /// <para>
 /// Why z goes into the matrix: shapes (<c>uixshape</c> shader) and text / icons (vanilla <c>gui</c> shader) are drawn at the same z under
-/// depth func LEQUAL, so text only shows on its panel when both programs compute the same depth. Vanilla adds z to the matrix in
+/// depth func LEQUAL, so text shows reliably on its panel only when both programs compute the same depth. Vanilla adds z to the matrix in
 /// double, casts to float and draws vertices with z 0. With z in the vertex instead, a GPU / driver that evaluates
-/// <c>projection * modelView</c> first rounds differently: at z 50 the text lands one 24-bit depth step behind the panel and vanishes.
+/// <c>projection * modelView</c> first can round differently: in game at z 50 the text can land one 24-bit depth step behind the panel
+/// and be hidden.
+/// </para>
+/// <para>
+/// What it does not guarantee: these are still two programs without <c>invariant gl_Position</c>. Equal inputs give equal depths when
+/// both evaluate them alike, in either order of multiplication; fused multiply-add in only one of them can still differ by one step.
 /// </para>
 /// </summary>
 public static class UixDepthMatrix

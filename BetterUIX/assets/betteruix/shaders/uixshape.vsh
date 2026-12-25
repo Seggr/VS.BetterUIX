@@ -6,7 +6,8 @@ layout(location = 0) in vec3 vertexPositionIn;
 
 uniform mat4 projectionMatrix;
 // Includes the GUI z (UixDepthMatrix.cs); never add z to the vertex. Vanilla's gui shader draws the text on a shape at the same z under
-// depth func LEQUAL, and only the same inputs (z in the matrix, vertex z 0) round to the same depth on every GPU.
+// depth func LEQUAL, so both get the same inputs (z in the matrix, vertex z 0). They stay two programs: the depths are sure to be
+// equal only when both evaluate the product alike.
 uniform mat4 modelViewMatrix;
 uniform vec4 quadRect;
 

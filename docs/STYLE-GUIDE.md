@@ -1091,10 +1091,11 @@ through the hole it leaves: make that the style class DEFAULT so documents can s
 `itemtooltip.card`, defaults to an opaque fill at opacity 1). Trade-off: a translucent override of such a class brings the
 see-through hole back wherever another composer lies under it.
 
-Equal z: text and icons share their panel's z and pass the depth test (LEQUAL) only when both depths are bit-identical. A custom
+Equal z: text and icons share their panel's z and pass the depth test (LEQUAL) reliably only when both depths are equal. A custom
 shader therefore takes z through the model-view matrix like vanilla's `Render2DTexture` (`UixDepthMatrix.TranslateZ`, vertex z 0),
-never as a vertex z: that rounds differently on some GPUs and hides the text. No depth bias either (it breaks shapes drawn over
-vanilla textures at the same z).
+never as a vertex z: that can round differently on some GPUs / drivers and can hide the text. Same inputs give equal depths when both
+programs evaluate them alike; the order of multiplication does not matter, but fused multiply-add in only one of them can still
+differ by one 24-bit depth step. No depth bias either (it breaks shapes drawn over vanilla textures at the same z).
 
 Modal stacking: one modal at a time, popups above it, hover suppressed beneath (`UixOverlays`); unified host DES-0014.
 
