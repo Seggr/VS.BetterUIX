@@ -278,6 +278,8 @@
   "modsscreen-viewing-applied": "Отворен је активни профил: измене важе одмах.",
   "modsscreen-viewing-other": "Отворен је {0}: измене ће важити када примените профил.",
   "modsscreen-viewing-unnamed": "Отворен је овај профил: измене ће важити када га примените.",
+  "modsscreen-empty": "Ниједан мод не одговара филтеру „{0}“",
+  "modsscreen-empty-hint": "Филтер претражује називе и ID-ове модова.",
   "loading-saving-world": "Чување света...",
   "controls-hotkey-prompt": "Притисните тастер…",
   "controls-iconpicker-empty": "Нема икона за „{0}“.",

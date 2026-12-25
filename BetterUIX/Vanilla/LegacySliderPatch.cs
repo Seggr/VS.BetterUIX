@@ -161,9 +161,19 @@ internal static class LegacySliderPatch
 
     /// <summary>
     /// Draws <paramref name="slider"/> with a bar as high as the element and its value on it (<see cref="UixSliderControl.DrawThemedTall"/>):
-    /// for windows BetterUIX knows.
+    /// for windows BetterUIX knows. <paramref name="tall"/> false: the slim one again.
     /// </summary>
-    public static void SetTall(GuiElementSlider slider) => Tall.AddOrUpdate(slider, slider);
+    public static void SetTall(GuiElementSlider slider, bool tall = true)
+    {
+        if (tall)
+        {
+            Tall.AddOrUpdate(slider, slider);
+        }
+        else
+        {
+            Tall.Remove(slider);
+        }
+    }
 
     /// <summary>Asks <see cref="LegacyRestyle.DrawsLikeVanilla"/> again for every type.</summary>
     internal static void ForgetTypes() => VanillaDrawing.Clear();

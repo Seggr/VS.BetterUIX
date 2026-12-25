@@ -278,6 +278,8 @@
   "modsscreen-viewing-applied": "Отворен е активният профил: промените се прилагат веднага.",
   "modsscreen-viewing-other": "Отворен е {0}: промените влизат в сила, когато приложиш профила.",
   "modsscreen-viewing-unnamed": "Отворен е този профил: промените влизат в сила, когато го приложиш.",
+  "modsscreen-empty": "Няма модове, отговарящи на „{0}“",
+  "modsscreen-empty-hint": "Филтърът търси в имената и идентификаторите на модовете.",
   "loading-saving-world": "Запазване на света...",
   "controls-hotkey-prompt": "Натисни клавиш…",
   "controls-iconpicker-empty": "Няма икони за „{0}“.",

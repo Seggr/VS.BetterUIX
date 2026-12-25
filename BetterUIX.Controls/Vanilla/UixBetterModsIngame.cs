@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Theme;
@@ -66,6 +67,9 @@ public static class UixBetterModsIngameLayout
     public const double UpdateMarkerGap = 6;
     public const double CardTitleGap = 10;
 
+    /// <summary>Gap between a classic card's version and the note after it.</summary>
+    public const double VersionNoteGap = 5;
+
     /// <summary>Gap between two chips.</summary>
     public const double ChipGap = 8;
 
@@ -105,6 +109,30 @@ public static class UixBetterModsIngameLayout
     public static double ProfileTextRight(double width, bool applied, double scale)
         => width - (DotRight + (applied ? Dot + DotGap : 0)) * scale;
 
+    /// <summary>The badge variant of BetterMods' <c>ModBadgeTone</c> (its order: neutral, info, success, warning).</summary>
+    public static UixBadgeVariant BadgeOf(int tone) => tone switch
+    {
+        1 => UixBadgeVariant.Info,
+        2 => UixBadgeVariant.Success,
+        3 => UixBadgeVariant.Warning,
+        _ => UixBadgeVariant.Secondary,
+    };
+
+    /// <summary>The square of a compact row's switch (px, from the row's corner), in the middle of the switch column.</summary>
+    public static UixRect RowSwitch(UixModRowParts parts, double scale)
+    {
+        ArgumentNullException.ThrowIfNull(parts);
+        double side = UixModCardLayout.SwitchSquare * UixModCardLayout.SwitchScale * scale;
+        return new UixRect((float)(parts.Switch.CenterX * scale - side / 2), (float)(parts.Switch.CenterY * scale - side / 2), (float)side, (float)side);
+    }
+
+    /// <summary>A colour as the 0xAARRGGBB number <c>IRenderAPI.RenderRectangle</c> takes.</summary>
+    public static int Argb(UixColor color)
+    {
+        static int Byte(float v) => (int)(Math.Clamp(v, 0f, 1f) * 255f + 0.5f);
+        return (Byte(color.A) << 24) | (Byte(color.R) << 16) | (Byte(color.G) << 8) | Byte(color.B);
+    }
+
     /// <summary>The first item of the list that shows at <paramref name="scrollPx"/>.</summary>
     public static int FirstVisible(double scrollPx, double pitchPx)
         => pitchPx <= 0 || !double.IsFinite(scrollPx) ? 0 : Math.Max(0, (int)Math.Floor(scrollPx / pitchPx));
@@ -135,6 +163,30 @@ public static class UixBetterModsIngameLayout
                 && text[label.Length..].Trim() is { Length: > 0 } count
                 ? (label, count)
                 : (text, "");
+}
+
+/// <summary>
+/// Pixels for a texture the game draws without premultiplied alpha (<c>IRenderAPI.Render2DTexture</c>): Cairo's are premultiplied, so
+/// half-transparent parts would come out too dark. Pure.
+/// </summary>
+public static class UixStraightAlpha
+{
+    /// <summary>Converts 4-byte pixels with the alpha last (Cairo's ARGB32 on little-endian: B, G, R, A) in place.</summary>
+    public static void FromPremultiplied(Span<byte> pixels)
+    {
+        for (int i = 0; i + 3 < pixels.Length; i += 4)
+        {
+            int a = pixels[i + 3];
+            if (a is 0 or 255)
+            {
+                continue;
+            }
+            for (int c = i; c < i + 3; c++)
+            {
+                pixels[c] = (byte)Math.Min(255, (pixels[c] * 255 + a / 2) / a);
+            }
+        }
+    }
 }
 
 /// <summary>What a text of BetterMods' in-game windows says, from its font (never from its words).</summary>
@@ -299,7 +351,6 @@ public static class UixBetterModsIngameContract
     public const string CellLayout = "BetterMods.Gui.ModCellLayout";
     public const string Card = "BetterMods.Gui.ModCard";
     public const string ProfileUi = "BetterMods.Gui.ModsScreenProfileUi";
-    public const string Toolbar = "BetterMods.Gui.ModListToolbar";
 
     /// <summary>The Mod Profiles window: its elements, what they bake and the fields that say what to paint.</summary>
     public static readonly IReadOnlyList<(string Type, string Member)> ProfilesMembers = new (string, string)[]
@@ -342,7 +393,6 @@ public static class UixBetterModsIngameContract
         (CellLayout, "Badges"),
         (Card, "MenuButtons"),
         (ProfileUi, "ApplyButtonKey"),
-        (Toolbar, "ToggleKey"),
     };
 
     /// <summary>The version menu and the rename panel (also used on the main menu, where <c>BetterModsBrowser</c> paints them).</summary>
@@ -388,6 +438,7 @@ public static class UixBetterModsIngameContract
     /// <summary>The mod browser: its element keys and what its rows draw.</summary>
     public static readonly IReadOnlyList<(string Type, string Member)> BrowserMembers = new (string, string)[]
     {
+        (BrowserDialog, "ComposerName"),
         (BrowserDialog, "Compose"),
         (UixBetterModsPopupContract.ModDbBrowserUi, "TitleKey"),
         (UixBetterModsPopupContract.ModDbBrowserUi, "InstallKey"),
@@ -405,9 +456,9 @@ public static class UixBetterModsIngameContract
     /// <summary>The config editor: its element keys.</summary>
     public static readonly IReadOnlyList<(string Type, string Member)> ConfigMembers = new (string, string)[]
     {
+        (ConfigDialog, "ComposerName"),
         (ConfigDialog, "Compose"),
         (UixBetterModsPopupContract.ConfigEditor, "ContainerKey"),
-        (UixBetterModsPopupContract.ConfigEditor, "CancelButtonKey"),
         (UixBetterModsPopupContract.ConfigEditor, "SaveButtonKey"),
     };
 

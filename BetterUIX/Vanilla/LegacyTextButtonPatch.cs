@@ -224,9 +224,18 @@ internal static class LegacyTextButtonPatch
 
     /// <summary>
     /// Draws <paramref name="button"/> with the button class <paramref name="className"/> (<c>button.primary</c>, <c>button.outline</c>)
-    /// instead of <c>button.secondary</c>: for windows where BetterUIX knows what a button does. Takes effect with the next frame.
+    /// instead of <c>button.secondary</c> (null = that one again): for windows where BetterUIX knows what a button does. Takes effect with
+    /// the next frame.
     /// </summary>
-    public static void SetClass(GuiElementTextButton button, string className) => classes.AddOrUpdate(button, className);
+    public static void SetClass(GuiElementTextButton button, string? className)
+    {
+        if (className is null)
+        {
+            classes.Remove(button);
+            return;
+        }
+        classes.AddOrUpdate(button, className);
+    }
 
     /// <summary>Asks <see cref="LegacyRestyle.DrawsLikeVanilla"/> again for every type.</summary>
     internal static void ForgetTypes() => VanillaDrawing.Clear();

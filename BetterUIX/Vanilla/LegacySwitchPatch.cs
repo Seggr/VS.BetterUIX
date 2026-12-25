@@ -151,8 +151,18 @@ internal static class LegacySwitchPatch
         }
     }
 
-    /// <summary>Draws <paramref name="sw"/> as large as its box, without vanilla's padding around it: for windows BetterUIX knows.</summary>
-    public static void SetLarge(GuiElementSwitch sw) => Large.AddOrUpdate(sw, sw);
+    /// <summary>Draws <paramref name="sw"/> as large as its box, without vanilla's padding around it: for windows BetterUIX knows. <paramref name="large"/> false takes that back.</summary>
+    public static void SetLarge(GuiElementSwitch sw, bool large = true)
+    {
+        if (large)
+        {
+            Large.AddOrUpdate(sw, sw);
+        }
+        else
+        {
+            Large.Remove(sw);
+        }
+    }
 
     /// <summary>Forgets the per-switch state (host disposal).</summary>
     public static void Reset()

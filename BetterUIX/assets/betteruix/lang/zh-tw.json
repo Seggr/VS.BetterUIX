@@ -278,6 +278,8 @@
   "modsscreen-viewing-applied": "正在檢視已應用的方案：變更立即生效。",
   "modsscreen-viewing-other": "正在檢視 {0}：應用該方案後變更才會生效。",
   "modsscreen-viewing-unnamed": "正在檢視此方案：應用該方案後變更才會生效。",
+  "modsscreen-empty": "沒有符合「{0}」的模組",
+  "modsscreen-empty-hint": "篩選會搜尋模組名稱與模組 ID。",
   "loading-saving-world": "正在儲存世界...",
   "controls-hotkey-prompt": "請按下按鍵…",
   "controls-iconpicker-empty": "沒有符合「{0}」的圖示。",

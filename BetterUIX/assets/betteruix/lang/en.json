@@ -289,6 +289,8 @@
   "modsscreen-viewing-applied": "Viewing the applied profile: changes apply at once.",
   "modsscreen-viewing-other": "Viewing {0}: changes apply on Apply Profile.",
   "modsscreen-viewing-unnamed": "Viewing this profile: changes apply on Apply Profile.",
+  "modsscreen-empty": "No mods match \"{0}\"",
+  "modsscreen-empty-hint": "The filter looks at mod names and mod ids.",
   "loading--block": "--- World loading screens: add loading-* keys directly below this line, each ending with a comma ---",
   "loading-saving-world": "Saving the world...",
   "controls--block": "--- Controls library (BetterUIX.Controls, UixStrings): add controls-* keys directly below this line, each ending with a comma ---",

@@ -278,6 +278,8 @@
   "modsscreen-viewing-applied": "Oglądasz aktywny profil: zmiany działają od razu.",
   "modsscreen-viewing-other": "Oglądasz {0}: zmiany zadziałają po zastosowaniu profilu.",
   "modsscreen-viewing-unnamed": "Oglądasz ten profil: zmiany zadziałają po jego zastosowaniu.",
+  "modsscreen-empty": "Żaden mod nie pasuje do „{0}”",
+  "modsscreen-empty-hint": "Filtr przeszukuje nazwy i identyfikatory modów.",
   "loading-saving-world": "Zapisywanie świata...",
   "controls-hotkey-prompt": "Naciśnij klawisz…",
   "controls-iconpicker-empty": "Brak ikon pasujących do „{0}”.",

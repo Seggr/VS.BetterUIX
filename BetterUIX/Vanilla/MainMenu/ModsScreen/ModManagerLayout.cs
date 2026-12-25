@@ -964,7 +964,7 @@ internal static class ModManagerLayout
 
     private static readonly Dictionary<UixIcon, (UixIconTexture Texture, double Scale)> BulkIcons = new();
 
-    internal static UixIconTexture BulkIcon(ICoreClientAPI api, UixIcon icon)
+    private static UixIconTexture BulkIcon(ICoreClientAPI api, UixIcon icon)
     {
         double s = ModsPaint.Scale;
         if (BulkIcons.TryGetValue(icon, out (UixIconTexture Texture, double Scale) entry) && Math.Abs(entry.Scale - s) < 1e-6)

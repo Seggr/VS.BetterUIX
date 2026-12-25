@@ -278,6 +278,8 @@
   "modsscreen-viewing-applied": "Rodomas pritaikytas profilis: pakeitimai įsigalioja iš karto.",
   "modsscreen-viewing-other": "Rodomas {0}: pakeitimai įsigalios pritaikius profilį.",
   "modsscreen-viewing-unnamed": "Rodomas šis profilis: pakeitimai įsigalios jį pritaikius.",
+  "modsscreen-empty": "Nėra modų, atitinkančių „{0}“",
+  "modsscreen-empty-hint": "Filtras ieško modų pavadinimuose ir ID.",
   "loading-saving-world": "Išsaugomas pasaulis...",
   "controls-hotkey-prompt": "Paspauskite klavišą…",
   "controls-iconpicker-empty": "Pagal „{0}“ piktogramų nerasta.",

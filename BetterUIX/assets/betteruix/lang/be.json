@@ -278,6 +278,8 @@
   "modsscreen-viewing-applied": "Адкрыты актыўны профіль: змены ўжываюцца адразу.",
   "modsscreen-viewing-other": "Адкрыты профіль {0}: змены набудуць моц, калі вы яго ўжыеце.",
   "modsscreen-viewing-unnamed": "Адкрыты гэты профіль: змены набудуць моц, калі вы яго ўжыеце.",
+  "modsscreen-empty": "Няма модаў, якія адпавядаюць «{0}»",
+  "modsscreen-empty-hint": "Фільтр шукае ў назвах і ідэнтыфікатарах модаў.",
   "loading-saving-world": "Захаванне свету...",
   "controls-hotkey-prompt": "Націсніце клавішу…",
   "controls-iconpicker-empty": "Няма значкоў па запыце «{0}».",

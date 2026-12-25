@@ -278,6 +278,8 @@
   "modsscreen-viewing-applied": "正在查看已应用的方案：更改立即生效。",
   "modsscreen-viewing-other": "正在查看 {0}：应用该方案后更改才会生效。",
   "modsscreen-viewing-unnamed": "正在查看此方案：应用该方案后更改才会生效。",
+  "modsscreen-empty": "没有与“{0}”匹配的模组",
+  "modsscreen-empty-hint": "筛选会查找模组名称和模组 ID。",
   "loading-saving-world": "正在保存世界...",
   "controls-hotkey-prompt": "请按下按键…",
   "controls-iconpicker-empty": "没有与“{0}”匹配的图标。",

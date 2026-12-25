@@ -930,10 +930,18 @@ internal static class LegacyTextInputPatch
         => States.TryGetValue(field, out State? s) && s.Composed && Active(field) is not null;
 
     /// <summary>
-    /// Draws <paramref name="field"/> with the field class <paramref name="className"/> (<c>input.invalid</c>) instead of <c>input</c>: for
-    /// windows where BetterUIX knows that its value is wrong.
+    /// Draws <paramref name="field"/> with the field class <paramref name="className"/> (<c>input.invalid</c>) instead of <c>input</c>
+    /// (null = that one again): for windows where BetterUIX knows that its value is wrong.
     /// </summary>
-    public static void SetClass(GuiElementTextInput field, string className) => Classes.AddOrUpdate(field, className);
+    public static void SetClass(GuiElementTextInput field, string? className)
+    {
+        if (className is null)
+        {
+            Classes.Remove(field);
+            return;
+        }
+        Classes.AddOrUpdate(field, className);
+    }
 
     /// <summary>Forgets the per-field state (host disposal).</summary>
     public static void Reset()

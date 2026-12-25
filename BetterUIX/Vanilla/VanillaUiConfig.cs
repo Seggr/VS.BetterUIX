@@ -64,7 +64,7 @@ internal static class VanillaUiConfig
                 + "main menu world edit={36}, quick return home={37}, home layer behind screens={38}, main menu confirm={39}, "
                 + "main menu message={40}, mod downloads={41}, login and update screens={42}, server dashboard={43}, "
                 + "developer log restyle={44}, EvenBetterHandbook skin={46}, BetterMods icon buttons={47}, BetterMods windows: license={48}, "
-                + "install queue={49}, log={50}, progress={51}, toasts={52}, license dialog={53}, open page dialog={54}, performance dialog={55}; "
+                + "install queue={49}, log={50}, progress={51}, toasts={52}, license dialog={53}, open page dialog={54}, performance dialog={55}, profiles dialog={56}, browser dialog={57}, config dialog={58}; "
                 + "hotbar-incompatible mods: [{45}]",
                 c.ReplaceContainerDialog, c.ReplaceHotbar, c.ReplaceWaypointDialogs, c.ReplaceWorldMapFrame, c.ReplaceTitleBarMovableMenu,
                 c.ReplaceMachineDialogs, c.ReplaceSelectorDialogs, c.ReplaceInventoryDialog, c.ReplaceCharacterDialog, c.ReplaceDeathScreen,
