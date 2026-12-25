@@ -61,7 +61,7 @@ public class UixVanillaUiConfigMainMenuRound2KeysTests
         // (audit CF-01), then QuickReturnHome and ShowHomeLayerBehindScreens (main menu continuity, 2026-12-08) are appended after the
         // round 2 keys, then the main-menu run 2 keys (ReplaceMainMenuConfirm, ReplaceMainMenuMessage, ReplaceMainMenuModDownloads,
         // ReplaceMainMenuLoginUpdate, ReplaceMainMenuServerDashboard, RestyleMainMenuDevLog), then SkinEvenBetterHandbook (EvenBetterHandbook
-        // skin), then RestyleBetterModsIconButtons (BetterMods icon card buttons), then the eight
+        // skin), then RestyleBetterModsIconButtons (BetterMods icon card buttons), then the eleven
         // RestyleBetterMods... window keys (approved 2026-12-24). Merge-stable: the chain from
         // ReplaceMainMenu in order (neighbours, not distances from the end).
         string[] chain = new[] { "ReplaceMainMenu" }.Concat(Round2Keys).Concat(new[]
@@ -71,10 +71,11 @@ public class UixVanillaUiConfigMainMenuRound2KeysTests
             "ReplaceMainMenuLoginUpdate", "ReplaceMainMenuServerDashboard", "RestyleMainMenuDevLog", "SkinEvenBetterHandbook",
             "RestyleBetterModsIconButtons", "RestyleBetterModsLicense", "RestyleBetterModsInstallQueue", "RestyleBetterModsLog",
             "RestyleBetterModsProgress", "RestyleBetterModsToasts", "RestyleBetterModsLicenseDialog", "RestyleBetterModsOpenPageDialog",
-            "RestyleBetterModsPerformanceDialog",
+            "RestyleBetterModsPerformanceDialog", "RestyleBetterModsProfilesDialog", "RestyleBetterModsBrowserDialog",
+            "RestyleBetterModsConfigDialog",
         }).ToArray();
         Assert.Equal(chain, keys.SkipWhile(k => k != "ReplaceMainMenu").Take(chain.Length));
-        Assert.Equal(55, keys.Count);
+        Assert.Equal(58, keys.Count);
         foreach (string key in Round2Keys)
         {
             Assert.DoesNotContain(key, UixVanillaUiConfigJson.RestyleKeys);
