@@ -15,6 +15,7 @@ using HarmonyLib;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.Client.NoObf;
+using FitText = BetterUIX.Controls.Vanilla.UixBetterModsFitText;
 
 namespace BetterUIX.Vanilla;
 
@@ -33,6 +34,8 @@ internal static partial class BetterModsIngame
     private static AccessTools.FieldRef<object, string>? filterText;
     private static AccessTools.FieldRef<object, int>? chipFilter;
     private static AccessTools.FieldRef<object, int>? activeIndex;
+    private static AccessTools.FieldRef<object, int>? bakedActiveTab;
+    private static AccessTools.FieldRef<object, int>? bakedHoveredTab;
     private static AccessTools.FieldRef<object, int>? selectedChip;
     private static AccessTools.FieldRef<object, int>? bulkState;
     private static FieldInfo? chipsField;
@@ -48,6 +51,10 @@ internal static partial class BetterModsIngame
     private static GuiElementCellList<ModCellEntry>? modList;
 
     private static bool chipsNarrow;
+
+    /// <summary>Which element draws the text of an empty list: the toggle-all box, or the chips of a window without a toolbar.</summary>
+    private static GuiElement? emptyDrawer;
+
     private static EmptyText? emptyText;
     private static readonly Dictionary<UixIcon, (UixIconTexture Texture, double Scale)> BulkIcons = new();
 
@@ -63,6 +70,8 @@ internal static partial class BetterModsIngame
         filterText = Field<string>(UixBetterModsIngameContract.ProfilesDialog, "filterText");
         chipFilter = Field<int>(UixBetterModsIngameContract.ProfilesDialog, "chipFilter");
         activeIndex = Field<int>(UixBetterModsIngameContract.ProfileTabs, "ActiveIndex");
+        bakedActiveTab = OptionalInt(UixBetterModsIngameContract.ProfileTabs, UixBetterModsIngameContract.BakedActiveTab);
+        bakedHoveredTab = OptionalInt(UixBetterModsIngameContract.ProfileTabs, UixBetterModsIngameContract.BakedHoveredTab);
         selectedChip = Field<int>(UixBetterModsIngameContract.ModChips, "selected");
         bulkState = Field<int>(UixBetterModsIngameContract.BulkToggle, "State");
         chipsField = AccessTools.DeclaredField(TypeOf(UixBetterModsIngameContract.ModChips), "chips");
@@ -78,6 +87,7 @@ internal static partial class BetterModsIngame
         patcher.Patch(Method(UixBetterModsIngameContract.ProfileList, nameof(GuiElement.RenderInteractiveElements)), prefix: nameof(ProfileListRenderPrefix));
         patcher.Patch(Method(UixBetterModsIngameContract.ModChips, "ComposeRow"), postfix: nameof(ChipRowPostfix));
         patcher.Patch(Method(UixBetterModsIngameContract.ModChips, "ComposeHover"), postfix: nameof(ChipHoverPostfix));
+        patcher.Patch(Method(UixBetterModsIngameContract.ModChips, nameof(GuiElement.RenderInteractiveElements)), postfix: nameof(ChipsRenderPostfix));
         patcher.Replace(Method(UixBetterModsIngameContract.BulkToggle, nameof(GuiElement.ComposeElements)), nameof(BulkComposePrefix));
         patcher.Replace(Method(UixBetterModsIngameContract.BulkToggle, nameof(GuiElement.RenderInteractiveElements)), nameof(BulkRenderPrefix));
         patcher.Replace(Method(UixBetterModsIngameContract.Chrome, nameof(GuiElement.ComposeElements)), nameof(RulesPrefix));
@@ -114,6 +124,12 @@ internal static partial class BetterModsIngame
             ReportSkippedHooks();
             modList = (GuiElementCellList<ModCellEntry>)list!;
             chipsNarrow = layout == UixBetterModsProfilesLayout.Native;
+            emptyDrawer = OfType(interactive, UixBetterModsIngameContract.BulkToggle) ?? OfType(interactive, UixBetterModsIngameContract.ModChips);
+            if (!chipsNarrow)
+            {
+                BakeTabsAgain(profiles!);
+                undo.Add(() => BakeTabsAgain(profiles!));
+            }
             Buttons(interactive, chipsNarrow ? applyKey : UixBetterModsProfiles.ClassicApply(PlacedButtons(interactive)), undo);
             foreach (GuiElement element in staticElements!(composer).Values.Concat(interactive.Values))
             {
@@ -121,6 +137,29 @@ internal static partial class BetterModsIngame
             }
             return true;
         });
+
+    private static GuiElement? OfType(Dictionary<string, GuiElement> elements, string type)
+        => elements.Values.FirstOrDefault(e => string.Equals(e.GetType().FullName, type, StringComparison.Ordinal));
+
+    /// <summary>A field BetterUIX can do without: null when this BetterMods does not have it.</summary>
+    private static AccessTools.FieldRef<object, int>? OptionalInt(string type, string name)
+        => AccessTools.DeclaredField(TypeOf(type), name) is { } field && field.FieldType == typeof(int) ? AccessTools.FieldRefAccess<object, int>(field) : null;
+
+    /// <summary>
+    /// BetterMods bakes the viewed and the hovered tab only when another tab becomes it, so a recompose alone would leave them in the colours
+    /// of before (another theme, or a restyle that went off). -1 is its own "not baked yet".
+    /// </summary>
+    private static void BakeTabsAgain(GuiElement tabs)
+    {
+        if (bakedActiveTab is not null)
+        {
+            bakedActiveTab(tabs) = -1;
+        }
+        if (bakedHoveredTab is not null)
+        {
+            bakedHoveredTab(tabs) = -1;
+        }
+    }
 
     private static List<UixBetterModsPlacedButton> PlacedButtons(Dictionary<string, GuiElement> interactive)
         => interactive.Where(e => e.Value is GuiElementTextButton)
@@ -160,9 +199,7 @@ internal static partial class BetterModsIngame
             (string[] names, int[] widths, double[] offsets) = (___tabNames, ___tabWidths, ___tabOffsets);
             Bake(elementApi!(__instance), width, height, ref ___stripTexture, ctx =>
             {
-                UixVisual line = Look(UixStatusBarStyles.StatusBarClass, theme);
-                double thickness = UixPixel.Line(line.BorderWidth, (float)ModsPaint.Scale);
-                Rectangle(ctx, line.BorderColor, 0, height - thickness, width, thickness);
+                TabRule(ctx, theme, width, height);
                 UixVisual tab = Look(UixModsScreenStyles.ProfileTabClass, theme);
                 for (int i = 0; i < names.Length; i++)
                 {
@@ -170,7 +207,7 @@ internal static partial class BetterModsIngame
                     int x = (int)(left - scroll + offsets[i]) - (int)left;
                     if (i != viewed && x + widths[i] >= 0 && x <= width)
                     {
-                        TabText(ctx, theme, tab, names[i], x, height, scaledUnderline: 0);
+                        TabText(ctx, theme, tab, names[i], x, widths[i], height, underline: false);
                     }
                 }
             }, straightAlpha: true);
@@ -194,13 +231,20 @@ internal static partial class BetterModsIngame
             bool viewed = __0 == activeIndex!(__instance);
             string name = ___tabNames[__0];
             int width = ___tabWidths[__0];
+            ElementBounds bounds = __instance.Bounds;
             int height = Math.Max(1, (int)__instance.Bounds.InnerHeight + 1);
             Bake(elementApi!(__instance), width, height, ref __1, ctx =>
             {
                 UixVisual v = viewed ? Look(UixModsScreenStyles.ProfileTabViewedClass, theme)
                     : UixStyleRegistry.Resolve(UixModsScreenStyles.ProfileTabClass, theme).Hover;
+                if (!viewed)
+                {
+                    // Drawn over the strip, which has this name too: cover it, else it shows through the fill beside the new one.
+                    Rectangle(ctx, WindowColor(theme, bounds), 0, 0, width, height);
+                    TabRule(ctx, theme, width, height);
+                }
                 ModsPaint.Fill(ctx, v with { BorderWidth = 0f }, 0, 0, width, height);
-                TabText(ctx, theme, v, name, 0, height, viewed ? width : 0);
+                TabText(ctx, theme, v, name, 0, width, height, underline: viewed);
             });
         }
         catch (Exception ex)
@@ -209,16 +253,41 @@ internal static partial class BetterModsIngame
         }
     }
 
-    private static void TabText(Context ctx, UixTheme theme, in UixVisual tab, string name, double x, double height, double scaledUnderline)
+    /// <summary>The hairline under the tab strip.</summary>
+    private static void TabRule(Context ctx, UixTheme theme, double width, double height)
     {
-        CairoFont font = ModsPaint.Font(theme, theme.Typography.Sizes.Base, theme.Typography.BodyWeight, Ink(tab));
-        ModsPaint.Line(ctx, font, name, x + GuiElement.scaled(UixBetterModsIngameLayout.TabPadX), height / 2);
-        if (scaledUnderline > 0)
+        UixVisual line = Look(UixStatusBarStyles.StatusBarClass, theme);
+        double thickness = UixPixel.Line(line.BorderWidth, (float)ModsPaint.Scale);
+        Rectangle(ctx, line.BorderColor, 0, height - thickness, width, thickness);
+    }
+
+    /// <summary>The opaque colour of the window behind an element (its surface runs from top to bottom).</summary>
+    private static UixColor WindowColor(UixTheme theme, ElementBounds element)
+    {
+        UixVisual window = UixLegacyStyles.DialogBackground(theme, shade: false, 1f, 0f).Surface;
+        double part = element.ParentBounds is { OuterHeight: > 0 } parent ? (element.absY + element.InnerHeight / 2 - parent.absY) / parent.OuterHeight : 0;
+        return UixColor.Lerp(window.FillFrom, window.FillTo, (float)Math.Clamp(part, 0, 1)) with { A = 1f };
+    }
+
+    private static void TabText(Context ctx, UixTheme theme, in UixVisual tab, string name, double x, double width, double height, bool underline)
+    {
+        FitText fit = Fit(theme, name, "", 0, theme.Typography.Sizes.Base, UixBetterModsIngameLayout.TabTextRoom(width, ModsPaint.Scale));
+        CairoFont font = ModsPaint.Font(theme, fit.Size, theme.Typography.BodyWeight, Ink(tab));
+        ModsPaint.Line(ctx, font, fit.Label, x + GuiElement.scaled(UixBetterModsIngameLayout.TabPadX), height / 2);
+        if (underline)
         {
             double thickness = Math.Max(1, Math.Round(GuiElement.scaled(UixBetterModsIngameLayout.TabUnderline)));
-            Rectangle(ctx, tab.BorderColor, x, height - thickness, scaledUnderline, thickness);
+            Rectangle(ctx, tab.BorderColor, x, height - thickness, width, thickness);
         }
     }
+
+    /// <summary>
+    /// A text and what follows it, at a size where both stay in <paramref name="room"/> px. BetterMods gave the box the width of the text in
+    /// the game's font, which can be less than ours needs.
+    /// </summary>
+    private static FitText Fit(UixTheme theme, string label, string after, double gap, float size, double room)
+        => FitText.Of(label, after, (float)gap, (float)room, size, theme.Typography.Sizes.Xs,
+            (text, s) => (float)ModsPaint.Width(ModsPaint.Font(theme, s, theme.Typography.BodyWeight, UixColor.White), text));
 
     private static void Rectangle(Context ctx, UixColor color, double x, double y, double w, double h)
     {
@@ -399,19 +468,40 @@ internal static partial class BetterModsIngame
         }
     }
 
+    /// <summary>
+    /// <c>GuiElementModChips.RenderInteractiveElements</c> POSTFIX: the text of an empty list when the window has no toggle-all box
+    /// (BetterMods then failed to add its toolbar; the chips still filter).
+    /// </summary>
+    public static void ChipsRenderPostfix(GuiElement __instance)
+    {
+        if (!ReferenceEquals(emptyDrawer, __instance) || InProfiles(__instance) is not { } rt)
+        {
+            return;
+        }
+        try
+        {
+            RenderEmptyText(elementApi!(__instance), rt.Theme);
+        }
+        catch (Exception ex)
+        {
+            Fail(ProfilesName, ex);
+        }
+    }
+
     private static void PaintChip(Context ctx, UixTheme theme, in UixVisual v, object chip, int[] counts, double x, double width, double height)
     {
         ModsPaint.Fill(ctx, v, x, 0, width, height);
         int index = Convert.ToInt32(chip);
         (string label, string count) = UixBetterModsIngameLayout.ChipText(
             chipText!.Invoke(null, new[] { chip, index < counts.Length ? counts[index] : 0 }) as string, chipLabel!.Invoke(null, new[] { chip }) as string);
-        CairoFont font = ModsPaint.Font(theme, theme.Typography.Sizes.Sm, theme.Typography.BodyWeight, Ink(v));
-        double gap = count.Length == 0 ? 0 : GuiElement.scaled(UixBetterModsIngameLayout.ChipCountGap);
-        double labelWidth = ModsPaint.Width(font, label);
-        double left = x + (width - labelWidth - gap - ModsPaint.Width(font, count)) / 2;
-        ModsPaint.Line(ctx, font, label, left, height / 2);
-        CairoFont muted = ModsPaint.Font(theme, theme.Typography.Sizes.Sm, theme.Typography.BodyWeight, Look(UixModsScreenStyles.NoteClass, theme).TextColor);
-        ModsPaint.Line(ctx, muted, count, left + labelWidth + gap, height / 2);
+        double gap = GuiElement.scaled(UixBetterModsIngameLayout.ChipCountGap);
+        FitText fit = Fit(theme, label, count, gap, theme.Typography.Sizes.Sm, UixBetterModsIngameLayout.ChipTextRoom(width, ModsPaint.Scale));
+        CairoFont font = ModsPaint.Font(theme, fit.Size, theme.Typography.BodyWeight, Ink(v));
+        double labelWidth = ModsPaint.Width(font, fit.Label);
+        double left = x + (width - labelWidth - (fit.After.Length == 0 ? 0 : gap + ModsPaint.Width(font, fit.After))) / 2;
+        ModsPaint.Line(ctx, font, fit.Label, left, height / 2);
+        CairoFont muted = ModsPaint.Font(theme, fit.Size, theme.Typography.BodyWeight, Look(UixModsScreenStyles.NoteClass, theme).TextColor);
+        ModsPaint.Line(ctx, muted, fit.After, left + labelWidth + gap, height / 2);
     }
 
     // ---------- toggle-all box ----------
@@ -459,7 +549,10 @@ internal static partial class BetterModsIngame
             {
                 BulkIcon(api, state == UixTriState.All ? UixIcon.Check : UixIcon.Dash).RenderCentered(box.CenterX, box.CenterY, Ink(v), UixZ.Base);
             }
-            RenderEmptyText(api, theme);
+            if (ReferenceEquals(emptyDrawer, __instance))
+            {
+                RenderEmptyText(api, theme);
+            }
             return false;
         }
         catch (Exception ex)
@@ -616,6 +709,7 @@ internal static partial class BetterModsIngame
         profilesDialog = null;
         popupOpen = null;
         modList = null;
+        emptyDrawer = null;
         emptyText?.Dispose();
         emptyText = null;
         foreach ((UixIconTexture texture, _) in BulkIcons.Values)

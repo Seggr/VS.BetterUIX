@@ -25,6 +25,8 @@ export const BM_INGAME = {
   versionNoteGap: 5,
   chipGap: 8,
   chipCountGap: 5,
+  chipFitPad: 6,
+  menuHintGap: 4,
   menuPad: 5,
   menuEntryX: 10,
   menuMarker: 14,

@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using System.Reflection;
 using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Rendering;
@@ -8,6 +10,8 @@ using BetterUIX.Vanilla.MainMenu.ModsScreen;
 using Cairo;
 using HarmonyLib;
 using Vintagestory.API.Client;
+using Vintagestory.Client.Gui;
+using FitText = BetterUIX.Controls.Vanilla.UixBetterModsFitText;
 
 namespace BetterUIX.Vanilla;
 
@@ -32,6 +36,14 @@ internal static partial class BetterModsIngame
     private static AccessTools.FieldRef<object, bool>? entryMuted;
     private static AccessTools.FieldRef<object, bool>? entryDownload;
 
+    /// <summary>BetterMods' own bakes of an open menu and an open rename panel, in its order.</summary>
+    private static Type? menuType;
+
+    private static MethodInfo[] menuBakes = Array.Empty<MethodInfo>();
+    private static Type? panelType;
+    private static MethodInfo? panelBake;
+    private static MethodInfo? panelOpen;
+
     private static void ApplyPopups(Patcher patcher)
     {
         string entry = TypeOf(UixBetterModsPopupContract.VersionMenu).GetField("entries", AccessTools.all)?.FieldType.GetElementType()?.FullName
@@ -41,7 +53,12 @@ internal static partial class BetterModsIngame
         entryMuted = Field<bool>(entry, "Muted");
         entryDownload = Field<bool>(entry, "Download");
 
+        menuType = TypeOf(UixBetterModsPopupContract.VersionMenu);
+        menuBakes = new[] { "ResetHoverBars", "ComposeBody", "ComposeFrame" }.Select(n => Method(UixBetterModsPopupContract.VersionMenu, n)).ToArray();
         Type panel = TypeOf(UixBetterModsPopupContract.RenamePanel);
+        panelType = panel;
+        panelBake = Method(UixBetterModsPopupContract.RenamePanel, "Compose");
+        panelOpen = AccessTools.DeclaredPropertyGetter(panel, "IsOpen") ?? throw new MissingMemberException(panel.Name, "IsOpen");
         System.Func<string> Text(string name)
             => (AccessTools.DeclaredPropertyGetter(panel, name) ?? throw new MissingMemberException(panel.Name, name)).CreateDelegate<System.Func<string>>();
         renameHint = Text("HintText");
@@ -55,6 +72,41 @@ internal static partial class BetterModsIngame
         patcher.Patch(Method(UixBetterModsPopupContract.VersionMenu, "ComposeHover"), postfix: nameof(MenuHoverPostfix));
         patcher.Patch(Method(UixBetterModsPopupContract.RenamePanel, "ComposeBody"), postfix: nameof(RenameBodyPostfix));
         patcher.Patch(Method(UixBetterModsPopupContract.RenamePanel, "ComposeButtonState"), postfix: nameof(RenameButtonPostfix));
+        patcher.Patch(ComposerCompose(), postfix: nameof(PopupsComposedPostfix));
+    }
+
+    /// <summary>
+    /// After Mod Profiles was composed again (another theme, or a restyle that went off): BetterMods bakes a menu or the rename panel only
+    /// when it opens, so one that is open would keep its old look. This runs BetterMods' own bakes; nothing is laid out or read anew.
+    /// </summary>
+    public static void PopupsComposedPostfix(GuiComposer __instance)
+    {
+        if (profilesComposer is null || __instance.Api is null or MainMenuAPI
+            || !string.Equals(__instance.DialogName, profilesComposer, StringComparison.Ordinal))
+        {
+            return;
+        }
+        try
+        {
+            foreach (GuiElement element in interactiveElements!(__instance).Values)
+            {
+                if (element.GetType() == menuType && element is GuiElementListMenu { IsOpened: true })
+                {
+                    foreach (MethodInfo bake in menuBakes)
+                    {
+                        bake.Invoke(element, null);
+                    }
+                }
+                else if (element.GetType() == panelType && panelOpen!.Invoke(element, null) is true)
+                {
+                    panelBake!.Invoke(element, null);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            LegacyRestyle.Fail(PopupsName, ex); // not composed again: that would end up here once more
+        }
     }
 
     /// <summary>The runtime when the menus of a session's Mod Profiles are painted.</summary>
@@ -80,7 +132,7 @@ internal static partial class BetterModsIngame
         }
         catch (Exception ex)
         {
-            LegacyRestyle.Fail(PopupsName, ex);
+            Fail(PopupsName, ex);
         }
     }
 
@@ -124,7 +176,7 @@ internal static partial class BetterModsIngame
         }
         catch (Exception ex)
         {
-            LegacyRestyle.Fail(PopupsName, ex);
+            Fail(PopupsName, ex);
         }
     }
 
@@ -149,7 +201,7 @@ internal static partial class BetterModsIngame
         }
         catch (Exception ex)
         {
-            LegacyRestyle.Fail(PopupsName, ex);
+            Fail(PopupsName, ex);
         }
     }
 
@@ -185,18 +237,18 @@ internal static partial class BetterModsIngame
                 selected ? Ink(chosen) : text, MarkerStroke);
         }
 
-        float size = (float)menu.Font.UnscaledFontsize;
-        CairoFont font = ModsPaint.Font(theme, size, theme.Typography.BodyWeight, text);
-        string label = menu.Names[index] ?? "";
+        string hint = entry is null ? "" : entryHint!(entry) ?? "";
+        double gap = GuiElement.scaled(UixBetterModsIngameLayout.MenuHintGap);
+        FitText fit = Fit(theme, menu.Names[index] ?? "", hint, gap, (float)menu.Font.UnscaledFontsize, UixBetterModsIngameLayout.MenuTextRoom(width, ModsPaint.Scale));
+        CairoFont font = ModsPaint.Font(theme, fit.Size, theme.Typography.BodyWeight, text);
         double x = GuiElement.scaled(UixBetterModsIngameLayout.MenuTextX);
-        ModsPaint.Line(ctx, font, label, x, centre);
-        if (entry is null || entryHint!(entry) is not { Length: > 0 } hint)
+        ModsPaint.Line(ctx, font, fit.Label, x, centre);
+        if (fit.After.Length > 0)
         {
-            return;
+            CairoFont hintFont = ModsPaint.Font(theme, fit.Size, theme.Typography.BodyWeight,
+                entryHintWarns!(entry!) ? UixBetterModsStyles.ToneColor(theme, UixBetterModsTone.Warning) : note);
+            ModsPaint.Line(ctx, hintFont, fit.After, x + ModsPaint.Width(font, fit.Label) + gap, centre);
         }
-        CairoFont hintFont = ModsPaint.Font(theme, size, theme.Typography.BodyWeight,
-            entryHintWarns!(entry) ? UixBetterModsStyles.ToneColor(theme, UixBetterModsTone.Warning) : note);
-        ModsPaint.Line(ctx, hintFont, hint, x + ModsPaint.Width(font, label) + ModsPaint.Width(font, " "), centre);
     }
 
     /// <summary>"There is more this way", in the menu's own padding.</summary>
@@ -247,7 +299,7 @@ internal static partial class BetterModsIngame
         }
         catch (Exception ex)
         {
-            LegacyRestyle.Fail(PopupsName, ex);
+            Fail(PopupsName, ex);
         }
     }
 
@@ -274,7 +326,7 @@ internal static partial class BetterModsIngame
         }
         catch (Exception ex)
         {
-            LegacyRestyle.Fail(PopupsName, ex);
+            Fail(PopupsName, ex);
         }
     }
 }

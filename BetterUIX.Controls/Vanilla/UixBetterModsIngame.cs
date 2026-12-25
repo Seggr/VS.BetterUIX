@@ -76,6 +76,12 @@ public static class UixBetterModsIngameLayout
     /// <summary>Space between a chip's label and its count.</summary>
     public const double ChipCountGap = 5;
 
+    /// <summary>Least distance of a chip's text from its ends.</summary>
+    public const double ChipFitPad = 6;
+
+    /// <summary>Space between a menu entry's text and the hint after it.</summary>
+    public const double MenuHintGap = 4;
+
     /// <summary>Version menu: frame padding, entry padding, marker column and the gap after it.</summary>
     public const double MenuPad = 5;
 
@@ -154,6 +160,18 @@ public static class UixBetterModsIngameLayout
         => new(UixPixel.RoundHalfUp((float)(x + (width - size) / 2)), UixPixel.RoundHalfUp((float)(y + (height - size) / 2)), (float)size, (float)size);
 
     /// <summary>
+    /// Room for a tab's name (px) in a tab <paramref name="width"/> px wide: it may use half of the padding on its right, because BetterMods
+    /// measures the ink of the text and not its advance.
+    /// </summary>
+    public static double TabTextRoom(double width, double scale) => Math.Max(0, width - 1.5 * TabPadX * scale);
+
+    /// <summary>Room for a chip's label and count (px).</summary>
+    public static double ChipTextRoom(double width, double scale) => Math.Max(0, width - 2 * ChipFitPad * scale);
+
+    /// <summary>Room for a menu entry's text and hint (px) in a menu <paramref name="width"/> px wide.</summary>
+    public static double MenuTextRoom(double width, double scale) => Math.Max(0, width - (MenuTextX + MenuEntryX / 2 + MenuPad) * scale);
+
+    /// <summary>
     /// Splits BetterMods' chip text into label and count: the count is <paramref name="label"/>'s remainder. Anything else: the whole
     /// text as label.
     /// </summary>
@@ -163,6 +181,33 @@ public static class UixBetterModsIngameLayout
                 && text[label.Length..].Trim() is { Length: > 0 } count
                 ? (label, count)
                 : (text, "");
+}
+
+/// <summary>
+/// A label and a second text after it that fit a box together. <paramref name="After"/> is "" when there is none or no room for it.
+/// </summary>
+public readonly record struct UixBetterModsFitText(string Label, string After, float Size)
+{
+    /// <summary>
+    /// Both at <paramref name="size"/> when they fit <paramref name="room"/>, else smaller, then the label shortened
+    /// (<see cref="UixTextFit.DisplayLabel"/>). When not even that is enough, the label stays and the second text goes.
+    /// <paramref name="measure"/>: a text's width at a size, in the unit of the room.
+    /// </summary>
+    public static UixBetterModsFitText Of(string? label, string? after, float gap, float room, float size, float floor, Func<string, float, float> measure)
+    {
+        ArgumentNullException.ThrowIfNull(measure);
+        string first = label ?? "";
+        if (!string.IsNullOrEmpty(after))
+        {
+            UixFittedText both = UixTextFit.DisplayLabel(first, room, size, floor, (text, s) => measure(text, s) + gap + measure(after, s));
+            if (both.Text.Length > 0 && both.Text != UixTextFit.Ellipsis)
+            {
+                return new UixBetterModsFitText(both.Text, after, both.FontSize);
+            }
+        }
+        UixFittedText alone = UixTextFit.DisplayLabel(first, room, size, floor, measure);
+        return new UixBetterModsFitText(alone.Text, "", alone.FontSize);
+    }
 }
 
 /// <summary>
@@ -352,6 +397,14 @@ public static class UixBetterModsIngameContract
     public const string Card = "BetterMods.Gui.ModCard";
     public const string ProfileUi = "BetterMods.Gui.ModsScreenProfileUi";
 
+    /// <summary>
+    /// Optional fields of <see cref="ProfileTabs"/>: which tab the two tab textures show, -1 before the first bake. Without them the viewed and
+    /// the hovered tab keep their old colours until another tab becomes it.
+    /// </summary>
+    public const string BakedActiveTab = "composedActiveIndex";
+
+    public const string BakedHoveredTab = "composedHoverIndex";
+
     /// <summary>The Mod Profiles window: its elements, what they bake and the fields that say what to paint.</summary>
     public static readonly IReadOnlyList<(string Type, string Member)> ProfilesMembers = new (string, string)[]
     {
@@ -362,6 +415,7 @@ public static class UixBetterModsIngameContract
         (ProfilesDialog, "CreateModCell"),
         (ProfilesDialog, "filterText"),
         (ProfilesDialog, "chipFilter"),
+        (ProfileTabs, "ActiveIndex"),
         (ProfileTabs, "ComposeStrip"),
         (ProfileTabs, "ComposeHighlight"),
         (ProfileTabs, "stripTexture"),
@@ -378,12 +432,15 @@ public static class UixBetterModsIngameContract
         (ProfileList, "scrollOffset"),
         (ModChips, "ComposeRow"),
         (ModChips, "ComposeHover"),
+        (ModChips, "RenderInteractiveElements"),
         (ModChips, "chips"),
         (ModChips, "unscaledWidths"),
         (ModChips, "selected"),
         (ModChips, "counts"),
         (ModChips, "texture"),
         (ModChips, "hoverTexture"),
+        (ChipRules, "Text"),
+        (ChipRules, "Label"),
         (BulkToggle, "ComposeElements"),
         (BulkToggle, "RenderInteractiveElements"),
         (BulkToggle, "State"),
@@ -401,6 +458,8 @@ public static class UixBetterModsIngameContract
         (UixBetterModsPopupContract.PopupChrome, "ComposeFrame"),
         (UixBetterModsPopupContract.VersionMenu, "ComposeBody"),
         (UixBetterModsPopupContract.VersionMenu, "ComposeHover"),
+        (UixBetterModsPopupContract.VersionMenu, "ComposeFrame"),
+        (UixBetterModsPopupContract.VersionMenu, "ResetHoverBars"),
         (UixBetterModsPopupContract.VersionMenu, "popupWidth"),
         (UixBetterModsPopupContract.VersionMenu, "popupHeight"),
         (UixBetterModsPopupContract.VersionMenu, "contentTop"),
@@ -410,6 +469,8 @@ public static class UixBetterModsIngameContract
         (UixBetterModsPopupContract.VersionMenu, "entries"),
         (UixBetterModsPopupContract.VersionMenu, "selectionShown"),
         (UixBetterModsPopupContract.VersionMenu, "hoverBars"),
+        (UixBetterModsPopupContract.RenamePanel, "Compose"),
+        (UixBetterModsPopupContract.RenamePanel, "IsOpen"),
         (UixBetterModsPopupContract.RenamePanel, "ComposeBody"),
         (UixBetterModsPopupContract.RenamePanel, "ComposeButtonState"),
         (UixBetterModsPopupContract.RenamePanel, "bodyTexture"),
