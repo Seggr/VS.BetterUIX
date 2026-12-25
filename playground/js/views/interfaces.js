@@ -13,6 +13,7 @@ import { worldsSection, wireWorlds, worldsWelcomeScreen } from './mainmenu-world
 import { worldEditSection, wireWorldEdit } from './mainmenu-worldedit.js';
 import { mainMenuModsSection, wireMainMenuMods, mainMenuModsWelcomeScreen } from './mainmenu-mods.js';
 import { betterModsScreensSection, wireBetterModsScreens } from './mainmenu-bettermods.js';
+import { betterModsWindowsSection, wireBetterModsWindows } from './mainmenu-bettermods-windows.js';
 import { loadingScreensSection, wireLoadingScreens } from './mainmenu-loading.js';
 import { pauseMenuSection, wirePauseMenu } from './ingame-pause.js';
 import { mainMenuConfirmSection } from './mainmenu-confirm.js';
@@ -993,6 +994,15 @@ function legacyButtons() {
   return `<div class="uix-iface-legacy-host" style="width:${x - B.gap}px;height:${B.height}px">${html}</div>`;
 }
 
+/** The same buttons where BetterUIX knows what they do (BetterMods' dialogs in a world): one primary, the others outline. */
+function knownButtons() {
+  const B = LEGACY_BUTTON;
+  const buttons = [['Cancel', 'outline', true], ['Open', 'primary', true], ['Accept', 'primary', false]];
+  const html = buttons.map(([label, variant, enabled], i) => btn(label, { variant, size: 'sm', disabled: !enabled,
+    attrs: `style="${px({ x: i * (B.smallWidth + B.gap), y: (B.height - B.smallHeight) / 2, w: B.smallWidth, h: B.smallHeight })}" data-report="Vanilla button ${label}"` })).join('');
+  return `<div class="uix-iface-legacy-host" style="width:${buttons.length * (B.smallWidth + B.gap) - B.gap}px;height:${B.height}px">${html}</div>`;
+}
+
 /** The vanilla sliders (plain, alarm above 80, disabled): vanilla's 20 px bounds, the G13 slider look. */
 function legacySliders() {
   const S = LEGACY_SLIDER;
@@ -1009,7 +1019,7 @@ function legacyElements(theme) {
   const pitch = VANILLA_SLOT.size + VANILLA_SLOT.padding;
   const slots = LEGACY_SLOT_COLORS.map((hex, i) => `<div class="uix-iface-legacy-slot" style="left:${i * pitch}px;width:${VANILLA_SLOT.size}px;height:${VANILLA_SLOT.size}px;background:${I.vanillaSlotTint(theme, hex)}" title="${hex ?? 'plain slot'}"></div>`).join('');
   const grid = `<div class="uix-iface-legacy-host" style="width:${LEGACY_SLOT_COLORS.length * pitch - VANILLA_SLOT.padding}px;height:${VANILLA_SLOT.size}px">${slots}</div>`;
-  return `<div class="uix-iface-row">${item('AddShadedDialogBG', card('uix-iface-legacy-bg--shaded', 200, LEGACY_HEIGHT))}${item('AddDialogBG (no shade)', card('', 200, LEGACY_HEIGHT))}${item('AddInset 0.85 + scrollbar', withBar(LEGACY_INSET_WIDTH, 0.85, VANILLA_SCROLLBAR_WIDTH, false, 3, 'vertical'))}${item('AddInset 0.5 + compact bar', withBar(LEGACY_INSET_WIDTH, 0.5, COMPACT_SCROLLBAR_WIDTH, true, 2, 'compact'))}${item('AddSwitch (4 states)', switches)}${item('AddButton / AddSmallButton (4 states)', legacyButtons())}${item('AddSlider (plain, alarm, disabled)', legacySliders())}${legacyFormItems()}${item('AddItemSlotGrid, hex tints', grid)}${item('AddVerticalTabs (dev tool dialogs)', devToolTabs())}</div>`;
+  return `<div class="uix-iface-row">${item('AddShadedDialogBG', card('uix-iface-legacy-bg--shaded', 200, LEGACY_HEIGHT))}${item('AddDialogBG (no shade)', card('', 200, LEGACY_HEIGHT))}${item('AddInset 0.85 + scrollbar', withBar(LEGACY_INSET_WIDTH, 0.85, VANILLA_SCROLLBAR_WIDTH, false, 3, 'vertical'))}${item('AddInset 0.5 + compact bar', withBar(LEGACY_INSET_WIDTH, 0.5, COMPACT_SCROLLBAR_WIDTH, true, 2, 'compact'))}${item('AddSwitch (4 states)', switches)}${item('AddButton / AddSmallButton (4 states)', legacyButtons())}${item("AddSmallButton in BetterMods' dialogs", knownButtons())}${item('AddSlider (plain, alarm, disabled)', legacySliders())}${legacyFormItems()}${item('AddItemSlotGrid, hex tints', grid)}${item('AddVerticalTabs (dev tool dialogs)', devToolTabs())}</div>`;
 }
 
 // ---------- HUD (batch 2) ----------
@@ -3170,6 +3180,7 @@ export default {
       + worldEditSection(theme)
       + mainMenuModsSection(theme)
       + betterModsScreensSection(theme)
+      + betterModsWindowsSection(theme)
       + loadingScreensSection(theme)
       + pauseMenuSection(theme)
       + mainMenuSettingsSection(theme)
@@ -3203,6 +3214,7 @@ export default {
     wireWorldEdit(root, report);
     wireMainMenuMods(root, report);
     wireBetterModsScreens(root, report);
+    wireBetterModsWindows(root, report);
     wireLoadingScreens(root, report);
     wirePauseMenu(root, report);
     wireMainMenuSettings(root, report, () => lastTheme);

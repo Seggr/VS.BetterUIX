@@ -47,10 +47,17 @@ internal static class ModsScreenState
     /// confirm button <c>button.danger</c>, ...); the shared marked draws use the class instead of the Mods screen's look.
     /// <paramref name="fontSize"/> (unscaled) overrides the text size of a re-baked button.
     /// </summary>
-    public static void MarkStyled(object element, string className, float? fontSize = null)
+    public static void MarkStyled(object element, string className, float? fontSize = null, ElementLookOptions options = ElementLookOptions.None)
     {
         Mark(element);
-        looks.AddOrUpdate(element, new ElementLook(className, fontSize));
+        looks.AddOrUpdate(element, new ElementLook(className, fontSize, options));
+    }
+
+    /// <summary>Takes back <see cref="Mark"/> and <see cref="MarkStyled"/>: the element draws like BetterMods' again from its next compose on.</summary>
+    public static void Unmark(object element)
+    {
+        marked.Remove(element);
+        looks.Remove(element);
     }
 
     /// <summary>The style class / text size given by <see cref="MarkStyled"/> (null: the Mods screen's own look).</summary>
@@ -101,4 +108,20 @@ internal static class ModsScreenState
 }
 
 /// <summary>A per-element look of a marked element: its style class and, for re-baked buttons, the text size (unscaled; null = small).</summary>
-internal sealed record ElementLook(string Class, float? FontSize);
+internal sealed record ElementLook(string Class, float? FontSize, ElementLookOptions Options = ElementLookOptions.None)
+{
+    public bool Has(ElementLookOptions option) => (Options & option) != 0;
+}
+
+/// <summary>What a look changes besides its style class.</summary>
+[Flags]
+internal enum ElementLookOptions
+{
+    None = 0,
+
+    /// <summary>A disabled button shows its class's Disabled look instead of vanilla's dark square over the normal one.</summary>
+    DisabledLook = 1,
+
+    /// <summary>BetterMods' config editor rows: the switch fills its square, the slider is a bar as high as vanilla's well.</summary>
+    Large = 2,
+}

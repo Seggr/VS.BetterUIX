@@ -49,6 +49,9 @@ public static class UixLegacyTextButtonStyle
     }
 
     /// <summary>The <see cref="ClassName"/> styles with the <see cref="Size"/> corner radius (resolve once per theme and registry generation).</summary>
-    public static UixStateStyles Styles(UixTheme theme)
-        => UixButtonStyles.WithSizeRadius(UixStyleRegistry.Resolve(ClassName, theme), Size, theme);
+    public static UixStateStyles Styles(UixTheme theme) => Styles(theme, ClassName);
+
+    /// <summary>The same for another button class (<c>button.primary</c>, <c>button.outline</c>).</summary>
+    public static UixStateStyles Styles(UixTheme theme, string className)
+        => UixButtonStyles.WithSizeRadius(UixStyleRegistry.Resolve(className, theme), Size, theme);
 }

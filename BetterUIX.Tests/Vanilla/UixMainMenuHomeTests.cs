@@ -351,7 +351,7 @@ public class UixVanillaUiConfigMainMenuContinuityKeysTests
         IReadOnlyList<string> keys = UixVanillaUiConfigJson.Keys;
         // The main-menu run 2 keys (ReplaceMainMenuConfirm, ...) are appended after them. Merge-stable: neighbours, not distances
         // from the end.
-        Assert.Equal(47, keys.Count);
+        Assert.Equal(55, keys.Count);
         Assert.Equal(new[] { "ReplaceMainMenuWorldEdit", "QuickReturnHome", "ShowHomeLayerBehindScreens", "ReplaceMainMenuConfirm" },
             keys.SkipWhile(k => k != "ReplaceMainMenuWorldEdit").Take(4));
     }

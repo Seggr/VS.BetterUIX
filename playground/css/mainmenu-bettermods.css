@@ -62,7 +62,7 @@
 .uix-bmp-intro { margin: 0 0 6px; color: var(--uix-color-text-muted); font-size: var(--uix-text-sm); line-height: 1.4; }
 .uix-bmp-label { display: flex; align-items: flex-end; padding-bottom: 3px; box-sizing: border-box; font-size: var(--uix-text-sm); }
 .uix-bmp-input { width: 100%; box-sizing: border-box; flex: none; }
-.uix-bmp-error { display: flex; align-items: center; gap: 6px; margin: 0; flex: none; color: color-mix(in srgb, var(--uix-color-danger) 85%, white); font-size: var(--uix-text-sm); }
+.uix-bmp-error { display: flex; align-items: center; gap: 6px; margin: 0; flex: none; color: color-mix(in srgb, white var(--bmp-error, 30%), var(--uix-color-danger)); font-size: var(--uix-text-sm); }
 
 /* Window card for BetterMods' big screens (config editor, mod DB browser): the Mods window's card, header row instead of the
  * plain title (bettermods.header: heading font + hairline, close X = Escape). Padding = BetterMods' dialogBase padding. */
@@ -84,7 +84,7 @@
 .uix-bmp-status { display: flex; align-items: center; gap: 6px; min-height: 20px; margin: 0; font-size: var(--uix-text-sm); color: var(--uix-color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .uix-bmp-status[data-tone="success"] { color: color-mix(in srgb, var(--uix-color-success) 80%, white); }
 .uix-bmp-status[data-tone="warning"] { color: color-mix(in srgb, var(--uix-color-warning) 80%, white); }
-.uix-bmp-status[data-tone="danger"] { color: color-mix(in srgb, var(--uix-color-danger) 85%, white); }
+.uix-bmp-status[data-tone="danger"] { color: color-mix(in srgb, white var(--bmp-error, 30%), var(--uix-color-danger)); }
 
 /* Config editor */
 .uix-bmp-editor { display: flex; flex-direction: column; gap: 8px; }
@@ -107,7 +107,7 @@
 .uix-bmp-ed__control > :not(.uix-switch) { width: 100%; min-width: 0; }
 .uix-bmp-ed__control .uix-input, .uix-bmp-ed__control .uix-select__trigger, .uix-bmp-ed__control .uix-number { height: 26px; min-height: 0; box-sizing: border-box; }
 .uix-bmp-ed__reset { height: 24px; }
-.uix-bmp-ed__error { display: flex; align-items: center; gap: 6px; margin: -2px 0 0; color: color-mix(in srgb, var(--uix-color-danger) 85%, white); font-size: var(--uix-text-xs); }
+.uix-bmp-ed__error { display: flex; align-items: center; gap: 6px; margin: -2px 0 0; color: color-mix(in srgb, white var(--bmp-error, 30%), var(--uix-color-danger)); font-size: var(--uix-text-xs); }
 
 /* Mod DB browser: children use content coordinates (BetterMods' composer bounds). */
 .uix-bmp-content { position: absolute; }
@@ -178,7 +178,7 @@
 .uix-bmp-rename__row { display: flex; align-items: center; gap: 12px; }
 .uix-bmp-rename__row .uix-btn { height: 22px; }
 .uix-bmp-rename__status { font-size: var(--uix-text-xs); color: var(--uix-color-text-muted); white-space: nowrap; }
-.uix-bmp-rename__status[data-tone="danger"] { color: color-mix(in srgb, var(--uix-color-danger) 85%, white); }
+.uix-bmp-rename__status[data-tone="danger"] { color: color-mix(in srgb, white var(--bmp-error, 30%), var(--uix-color-danger)); }
 
 /* Audit CL-02 parts strip (UixBetterModsStyles DropDownHighlight / InputFocus / Highlight). */
 .uix-bmp-parts { display: flex; flex-wrap: wrap; gap: var(--uix-space-4); margin-top: var(--uix-space-4); }

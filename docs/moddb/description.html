@@ -78,7 +78,7 @@
 <li style="margin: 6px 0;"><strong>Plays nice with other UI mods</strong> - yield mode hands a window back to vanilla and the other mod when that mod patches it; <code style="background: #efe8da; padding: 1px 5px; border-radius: 4px;">.uixcompat</code> shows what applied and what yielded.</li>
 <li style="margin: 6px 0;"><strong>Fails safe</strong> - a patch that a game update broke, or any error while building a window, falls back to the vanilla window.</li>
 <li style="margin: 6px 0;"><strong>Made for every GUI scale</strong> - crisp shapes on whole pixels, windows that clamp to the screen and scroll, menu screens that rebuild when you resize or change the scale.</li>
-<li style="margin: 6px 0;"><strong>BetterMods' Mods screen</strong> restyled to match.</li>
+<li style="margin: 6px 0;"><strong>BetterMods' Mods screen</strong> restyled to match, with its license, install queue, log and progress windows and its notifications.</li>
 <li style="margin: 6px 0;"><strong>For modders</strong> - themed toasts and modals, the active theme and your own style classes, with or without a reference to BetterUIX.</li>
 <li style="margin: 6px 0;"><strong>Restyle without code</strong> - every look is a named style class that a JSON file can override, made with the browser design playground's style exporter.</li>
 </ul>
@@ -200,7 +200,7 @@
 <tbody>
 <tr>
 <td style="vertical-align: top; padding: 7px 10px; border: 1px solid #e1d8c7; background: #e7dece; width: 120px;"><strong>Main menu</strong><br>(needs BetterMods)</td>
-<td style="padding: 7px 10px; border: 1px solid #e1d8c7; background: #fffdf8; overflow-wrap: anywhere;">ReplaceMainMenu (the gate for this group), ReplaceMainMenuWorlds, ReplaceMainMenuWorldEdit, CustomizePlaystyleAsDialog, ReplaceMainMenuSettings, ShowMovieCredits, QuickReturnHome, ShowHomeLayerBehindScreens, ReplaceMainMenuConfirm, ReplaceMainMenuMessage, ReplaceMainMenuModDownloads, ReplaceMainMenuLoginUpdate, ReplaceMainMenuServerDashboard, RestyleMainMenuDevLog, RestyleBetterModsScreen, RestyleLoadingScreens</td>
+<td style="padding: 7px 10px; border: 1px solid #e1d8c7; background: #fffdf8; overflow-wrap: anywhere;">ReplaceMainMenu (the gate for this group), ReplaceMainMenuWorlds, ReplaceMainMenuWorldEdit, CustomizePlaystyleAsDialog, ReplaceMainMenuSettings, ShowMovieCredits, QuickReturnHome, ShowHomeLayerBehindScreens, ReplaceMainMenuConfirm, ReplaceMainMenuMessage, ReplaceMainMenuModDownloads, ReplaceMainMenuLoginUpdate, ReplaceMainMenuServerDashboard, RestyleMainMenuDevLog, RestyleBetterModsScreen, RestyleBetterModsLicense, RestyleBetterModsInstallQueue, RestyleBetterModsLog, RestyleBetterModsProgress, RestyleBetterModsToasts, RestyleLoadingScreens</td>
 </tr>
 <tr>
 <td style="vertical-align: top; padding: 7px 10px; border: 1px solid #e1d8c7; background: #e7dece;"><strong>Menu background</strong></td>
@@ -208,7 +208,7 @@
 </tr>
 <tr>
 <td style="vertical-align: top; padding: 7px 10px; border: 1px solid #e1d8c7; background: #e7dece;"><strong>In-game windows</strong></td>
-<td style="padding: 7px 10px; border: 1px solid #e1d8c7; overflow-wrap: anywhere;">ReplaceInventoryDialog, ReplaceCreativeInventory, ReplaceCharacterDialog, ReplaceCharacterStatsPanel, MergeEnvironmentPanel, ReplaceContainerDialog, ReplaceMachineDialogs, ReplaceSelectorDialogs, ReplaceTraderDialogs, ReplaceHandbookDialog, ReplaceJournalDialog, ReplaceBookDialogs, ReplaceTextInputDialogs, ReplaceWorldMapFrame, ReplaceWaypointDialogs, ReplaceChatDialog, ReplaceNpcDialogue, ReplaceCharacterCreation, ReplaceDeathScreen, ReplaceSettingsWindow, ReplaceConfirmDialog, ReplaceSystemDialogs, ReplaceCreativeToolDialogs, ReplaceJsonDialogs, ReplaceTitleBarMovableMenu, RouteEscapeToPopups, RestylePauseMenu</td>
+<td style="padding: 7px 10px; border: 1px solid #e1d8c7; overflow-wrap: anywhere;">ReplaceInventoryDialog, ReplaceCreativeInventory, ReplaceCharacterDialog, ReplaceCharacterStatsPanel, MergeEnvironmentPanel, ReplaceContainerDialog, ReplaceMachineDialogs, ReplaceSelectorDialogs, ReplaceTraderDialogs, ReplaceHandbookDialog, ReplaceJournalDialog, ReplaceBookDialogs, ReplaceTextInputDialogs, ReplaceWorldMapFrame, ReplaceWaypointDialogs, ReplaceChatDialog, ReplaceNpcDialogue, ReplaceCharacterCreation, ReplaceDeathScreen, ReplaceSettingsWindow, ReplaceConfirmDialog, ReplaceSystemDialogs, ReplaceCreativeToolDialogs, ReplaceJsonDialogs, ReplaceTitleBarMovableMenu, RouteEscapeToPopups, RestylePauseMenu, RestyleBetterModsLicenseDialog, RestyleBetterModsOpenPageDialog, RestyleBetterModsPerformanceDialog</td>
 </tr>
 <tr>
 <td style="vertical-align: top; padding: 7px 10px; border: 1px solid #e1d8c7; background: #e7dece;"><strong>HUD</strong></td>

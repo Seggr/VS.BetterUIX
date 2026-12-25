@@ -1,4 +1,5 @@
 using System;
+using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Theme;
 
@@ -42,6 +43,18 @@ public static class UixBetterModsStyles
     /// </summary>
     public const string HighlightClass = "bettermods.highlight";
 
+    /// <summary>A notification of BetterMods on the main menu (<c>BetterModsToast</c>): fill, border, radius, text colour.</summary>
+    public const string ToastClass = "bettermods.toast";
+
+    /// <summary>An error notification; Hover is its look under the mouse (it takes clicks).</summary>
+    public const string ToastErrorClass = "bettermods.toast.error";
+
+    /// <summary>The bar down a notification's left edge (fill, radius).</summary>
+    public const string ToastAccentClass = "bettermods.toast.accent";
+
+    /// <summary>The bar down an error notification's left edge (fill, radius).</summary>
+    public const string ToastErrorAccentClass = "bettermods.toast.error.accent";
+
     /// <summary>White alpha of the dropdown hover highlight (vanilla's highlight strength).</summary>
     public const float DropDownHighlightAlpha = 0.06f;
 
@@ -58,6 +71,7 @@ public static class UixBetterModsStyles
     {
         ScrimClass, BodyClass, LinkClass, HeaderClass, StatusClass, PopupClass, BrowseRowClass, BrowseLogoClass,
         DropDownHighlightClass, InputFocusClass, HighlightClass,
+        ToastClass, ToastErrorClass, ToastAccentClass, ToastErrorAccentClass,
     };
 
     // ---------- BM_STYLE (playground mirror) ----------
@@ -86,11 +100,30 @@ public static class UixBetterModsStyles
     /// <summary>Alpha of the border colour for the header's hairline.</summary>
     public const float HeaderRuleAlpha = 0.7f;
 
+    /// <summary>How far danger is mixed into an error notification's surface at the top, and at the bottom.</summary>
+    public const float ToastErrorFrom = 0.14f;
+
+    public const float ToastErrorTo = 0.1f;
+
+    /// <summary>The same under the mouse.</summary>
+    public const float ToastErrorHoverFrom = 0.24f;
+
+    public const float ToastErrorHoverTo = 0.2f;
+
+    /// <summary>How far the border of an error notification under the mouse is lightened from danger.</summary>
+    public const float ToastErrorHoverBorderLighten = 0.3f;
+
+    /// <summary>Alpha of the muted text colour in a notification's accent bar.</summary>
+    public const float ToastAccentAlpha = 0.8f;
+
+    /// <summary>
+    /// How far the danger colour is lightened for error text (prompt error line, status lines, log). These lines are 14 px high; 70 %
+    /// danger keeps them at 4.5 : 1 on the card and in the wells (15 % lightening reached only about 4 : 1).
+    /// </summary>
+    public const float ErrorLighten = 0.3f;
+
     /// <summary>How far a tone colour (title icon, status) is lightened toward white for the dark surfaces (not mirrored).</summary>
     private const float ToneLighten = 0.2f;
-
-    /// <summary>How far the danger colour is lightened for error text (prompt error line; not mirrored).</summary>
-    private const float ErrorLighten = 0.15f;
 
     /// <summary>How far the primary colour is lightened for link text (playground: primary 70 % + white; not mirrored).</summary>
     private const float LinkLighten = 0.3f;
@@ -109,6 +142,10 @@ public static class UixBetterModsStyles
         UixStyleRegistry.Register(DropDownHighlightClass, DropDownHighlight);
         UixStyleRegistry.Register(InputFocusClass, InputFocus);
         UixStyleRegistry.Register(HighlightClass, Highlight);
+        UixStyleRegistry.Register(ToastClass, Toast);
+        UixStyleRegistry.Register(ToastErrorClass, ToastError);
+        UixStyleRegistry.Register(ToastAccentClass, ToastAccent);
+        UixStyleRegistry.Register(ToastErrorAccentClass, ToastErrorAccent);
     }
 
     /// <summary>The frozen parent's backdrop: the theme background at <see cref="ScrimAlpha"/>, square, full window.</summary>
@@ -187,6 +224,51 @@ public static class UixBetterModsStyles
         return UixStateStyles.Uniform(v);
     }
 
+    /// <summary>
+    /// A notification: the raised surface with the card's hairline border, radius md. No elevation: BetterMods' texture ends at the
+    /// notification's edge, so a drop shadow has no room.
+    /// </summary>
+    public static UixStateStyles Toast(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return UixStateStyles.Uniform(UixSelectionStyles.RaisedSurface(theme, theme.Radii.Md, 0f) with
+        {
+            BorderColor = UixCardStyles.Card(theme, raised: false).Normal.BorderColor,
+        });
+    }
+
+    /// <summary>
+    /// An error notification: danger mixed into the raised surface (<see cref="ToastErrorFrom"/> to <see cref="ToastErrorTo"/>); under
+    /// the mouse more of it and a danger border.
+    /// </summary>
+    public static UixStateStyles ToastError(UixTheme theme)
+    {
+        UixVisual plain = Toast(theme).Normal;
+        UixColorTokens c = theme.Colors;
+        UixVisual normal = plain.WithGradient(c.SurfaceRaised.Mix(c.Danger, ToastErrorFrom), c.SurfaceRaised.Mix(c.Danger, ToastErrorTo));
+        UixVisual hover = plain.WithGradient(c.SurfaceRaised.Mix(c.Danger, ToastErrorHoverFrom), c.SurfaceRaised.Mix(c.Danger, ToastErrorHoverTo)) with
+        {
+            BorderColor = c.Danger.Lighten(ToastErrorHoverBorderLighten),
+        };
+        return new UixStateStyles(normal, hover, hover, normal);
+    }
+
+    /// <summary>A notification's accent bar: muted text colour at <see cref="ToastAccentAlpha"/>.</summary>
+    public static UixStateStyles ToastAccent(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return UixStateStyles.Uniform(Accent(theme.Colors.TextMuted.MultiplyAlpha(ToastAccentAlpha)));
+    }
+
+    /// <summary>An error notification's accent bar: danger.</summary>
+    public static UixStateStyles ToastErrorAccent(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return UixStateStyles.Uniform(Accent(theme.Colors.Danger));
+    }
+
+    private static UixVisual Accent(UixColor color) => new UixVisual { Radius = UixBetterModsToastLayout.AccentRadius }.WithFill(color);
+
     /// <summary>The colour of a tone on the dark surfaces (title icons, status lines): info = primary, neutral = text.</summary>
     public static UixColor ToneColor(UixTheme theme, UixBetterModsTone tone)
     {
@@ -201,7 +283,7 @@ public static class UixBetterModsStyles
         };
     }
 
-    /// <summary>Error text (the prompt's validation line): danger lightened for the dark card.</summary>
+    /// <summary>Error text (validation and status lines): danger lightened by <see cref="ErrorLighten"/>.</summary>
     public static UixColor ErrorText(UixTheme theme)
     {
         ArgumentNullException.ThrowIfNull(theme);

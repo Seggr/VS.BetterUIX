@@ -735,6 +735,25 @@ public sealed partial class InterfacesView : IShowcaseView
             button.Enabled = enabled;
         }
 
+        // The same vanilla buttons in a window whose buttons BetterUIX knows (LegacyTextButtonPatch.SetClass): BetterMods' license, open
+        // mod page and performance dialogs (BetterModsDialogs) have one primary button and outline ones.
+        (string Label, UixButtonVariant Variant, bool Enabled)[] known =
+        {
+            ("Cancel", UixButtonVariant.Outline, true), ("Open", UixButtonVariant.Primary, true), ("Accept", UixButtonVariant.Primary, false),
+        };
+        (x, y) = row.Place("AddSmallButton in BetterMods' dialogs", known.Length * (LegacySmallButtonWidth + LegacyButtonGap) - LegacyButtonGap, LegacyButtonHeight);
+        for (int i = 0; i < known.Length; i++)
+        {
+            (string label, UixButtonVariant variant, bool enabled) = known[i];
+            string key = "legacy-known-button-" + i;
+            composer.AddSmallButton(label, () => { context.ReportClick("Vanilla button " + label); return true; },
+                ElementBounds.Fixed(x + i * (LegacySmallButtonWidth + LegacyButtonGap), y + (LegacyButtonHeight - LegacySmallButtonHeight) / 2,
+                    LegacySmallButtonWidth, LegacySmallButtonHeight), EnumButtonStyle.Normal, key);
+            GuiElementTextButton button = composer.GetButton(key);
+            button.Enabled = enabled;
+            LegacyTextButtonPatch.SetClass(button, UixButtonStyles.ClassName(variant));
+        }
+
         // Sliders (RestyleSliders): plain (unit %), alarm above 80, disabled; vanilla GuiElementSlider (height 20).
         (int Value, int? Alarm, bool Enabled, string Name)[] sliders = { (40, null, true, "plain"), (60, 80, true, "alarm 80"), (30, null, false, "disabled") };
         (x, y) = row.Place("AddSlider (plain, alarm, disabled)", sliders.Length * (LegacySliderWidth + LegacySliderGap) - LegacySliderGap, LegacySliderHeight);

@@ -6,6 +6,11 @@
 //   BM_POPUP   -> UixBetterModsPopupLayout   (GuiScreenBetterModsConfirm / TextPrompt / ProfileMismatch)
 //   BM_EDITOR  -> UixBetterModsEditorLayout  (GuiScreenConfigEditor + ConfigEditor)
 //   BM_BROWSER -> UixBetterModsBrowserLayout (GuiScreenModDbBrowser + ModDbBrowserLayout + GuiElementModRow)
+//   BM_WINDOW  -> UixBetterModsWindowLayout  (license, install queue, log, progress: title row and close X)
+//   BM_QUEUE   -> UixBetterModsQueueCardLayout (GuiElementQueueCard)
+//   BM_TOAST   -> UixBetterModsToastLayout   (BetterModsToast)
+//   BM_SLIDER  -> UixTallSliderLayout        (the config editor rows' slider, value on the bar)
+//   QUESTION_KINDS -> UixBetterModsQuestions.Kinds
 //   BM_STYLE   -> UixBetterModsStyles        (alphas the bettermods.* classes mix with the theme)
 //   BM_TEXT    -> UixBetterModsText          (BetterMods strings BetterUIX matches on; verbatim)
 // BM_MOCK is playground-only. The functions below are ports for BetterUIX.Controls (public, Harmony-free, unit-testable).
@@ -106,6 +111,55 @@ export const BM_BROWSER = {
   facetGap: 14,
 };
 
+export const BM_WINDOW = {
+  licenseTitleHeight: 40,
+  titleHeight: 34,
+  closeSize: 24,
+  closeTop: 5,
+  closeGap: 8,
+};
+
+export const BM_QUEUE = {
+  height: 68,
+  pad: 5,
+  logo: 58,
+  textGap: 8,
+  titleTop: 5,
+  sublineTop: 27,
+  statusTop: 45,
+  box: 25,
+  boxRightPad: 12,
+  boxGap: 10,
+  dimAlpha: 0.45,
+  minTextWidth: 20,
+  statusAlpha: 0.8,
+  textLeft: 71,
+};
+
+export const BM_TOAST = {
+  width: 380,
+  pad: 10,
+  accent: 5,
+  close: 14,
+  closeInset: 2,
+  detailGap: 3,
+  minTextWidth: 60,
+  /** Device px: BetterMods does not scale it. */
+  accentInsetPx: 3,
+  accentRadius: 2,
+  textLeft: 15,
+};
+
+export const BM_SLIDER = {
+  padding: 4,
+  handleWidth: 15,
+  thumb: 22,
+  valueStart: 9,
+  valueClearance: 8,
+  valuePadding: 7,
+  valueRoomPx: 10,
+};
+
 export const BM_STYLE = {
   scrimAlpha: 0.62,
   dimTextAlpha: 0.6,
@@ -119,6 +173,13 @@ export const BM_STYLE = {
   inputFocusWashAlpha: 0.06,
   highlightFillAlpha: 0.25,
   highlightTextLighten: 0.3,
+  toastErrorFrom: 0.14,
+  toastErrorTo: 0.1,
+  toastErrorHoverFrom: 0.24,
+  toastErrorHoverTo: 0.2,
+  toastErrorHoverBorderLighten: 0.3,
+  toastAccentAlpha: 0.8,
+  errorLighten: 0.3,
 };
 
 export const BM_TEXT = {
@@ -127,6 +188,13 @@ export const BM_TEXT = {
   mismatchComposer: 'mainmenu-bettermods-profilemismatch',
   editorComposer: 'mainmenu-bettermods-configeditor',
   browserComposer: 'bettermods-moddbbrowser',
+  licenseComposer: 'mainmenu-bettermods-license',
+  queueComposer: 'mainmenu-bettermods-installqueue',
+  logComposer: 'mainmenu-bettermods-log',
+  progressComposer: 'mainmenu-bettermods-progress',
+  licenseDialogComposer: 'bettermods-license',
+  openPageDialogComposer: 'bettermods-openmodpage',
+  performanceDialogComposer: 'bettermods-performance',
   confirmDefault: 'Confirm',
   cancelDefault: 'Cancel',
   titleDefault: 'Please confirm',
@@ -233,6 +301,18 @@ export function popupKind(title) {
 }
 
 /**
+ * The questions BetterMods gives no popup id up to 1.2.18. C# recognises them by the title BetterMods itself writes for them, in any
+ * language (UixBetterModsQuestions.Recognise), or by the id later versions give them; this is only what each looks like. purge has two
+ * titles: "Purge unused versions of ...?" and "Uninstall ...?".
+ */
+export const QUESTION_KINDS = {
+  purge: { id: 'purge-versions', icon: 'trash', tone: 'danger', confirm: 'danger' },
+  restore: { id: 'missing-world-mods', icon: 'layers', tone: 'warning', confirm: 'primary' },
+  restoreFailed: { id: 'restore-incomplete', icon: 'alert-triangle', tone: 'warning', confirm: 'primary' },
+  restart: { id: 'restart-optional', icon: 'refresh', tone: 'warning', confirm: 'primary' },
+};
+
+/**
  * The confirm screen's buttons left to right as BetterMods places them: Cancel LeftFixed, the extra RightFixed shifted left by
  * the confirm button + 12, the confirm RightFixed. variant = what BetterUIX paints (Cancel outline, extra outline, confirm by kind).
  */
@@ -309,6 +389,27 @@ export function mismatchButtons(p) {
   else if (canMigrate) b.push({ key: 'bettermods-mismatch-migrate', label: p.runningTag ? `Copy for ${p.runningTag}` : 'Copy and play', align: 'right', variant: 'primary' });
   return b;
 }
+
+// ---------- license, install queue, log and progress windows, notifications ----------
+
+/** UixBetterModsWindowLayout.CloseX: left edge of the close X in a content of this width. */
+export const windowCloseX = (contentWidth) => contentWidth - BM_WINDOW.closeSize;
+
+/** UixBetterModsQueueCardLayout.BoxLeft / TextWidth. */
+export const queueBoxLeft = (width) => width - BM_QUEUE.boxRightPad - BM_QUEUE.box;
+export const queueTextWidth = (width, checkbox) => Math.max(BM_QUEUE.minTextWidth,
+  (checkbox ? queueBoxLeft(width) - BM_QUEUE.boxGap : width - BM_QUEUE.pad) - BM_QUEUE.textLeft);
+
+/** UixBetterModsToastLayout.TextWidth / CloseBox at GUI scale 1. */
+export const toastTextWidth = (closable) => Math.max(BM_TOAST.minTextWidth,
+  BM_TOAST.width - (BM_TOAST.textLeft + BM_TOAST.pad) - (closable ? BM_TOAST.close + BM_TOAST.pad / 2 : 0));
+export function toastCloseBox() {
+  const inset = BM_TOAST.pad / 2 + BM_TOAST.closeInset;
+  return { x: BM_TOAST.width - inset - BM_TOAST.close, y: inset, w: BM_TOAST.close, h: BM_TOAST.close };
+}
+
+/** UixTallSliderLayout.ValueOnBar: whether the value (this wide with vanilla's padding) still fits left of the thumb. */
+export const sliderValueOnBar = (handlePosition, boxWidth) => handlePosition - BM_SLIDER.valueRoomPx >= boxWidth + BM_SLIDER.valueClearance;
 
 // ---------- config editor ----------
 
