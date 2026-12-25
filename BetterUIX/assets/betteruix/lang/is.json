@@ -278,6 +278,8 @@
   "modsscreen-viewing-applied": "Virki prófíllinn er til sýnis: breytingar taka gildi strax.",
   "modsscreen-viewing-other": "Til sýnis: {0}. Breytingar taka gildi þegar prófíllinn er virkjaður.",
   "modsscreen-viewing-unnamed": "Þessi prófíll er til sýnis. Breytingar taka gildi þegar hann er virkjaður.",
+  "modsscreen-empty": "Engin viðbót passar við „{0}“",
+  "modsscreen-empty-hint": "Sían leitar í heitum og auðkennum viðbóta.",
   "loading-saving-world": "Vista veröldina...",
   "controls-hotkey-prompt": "Ýttu á takka…",
   "controls-iconpicker-empty": "Engin tákn passa við \"{0}\".",

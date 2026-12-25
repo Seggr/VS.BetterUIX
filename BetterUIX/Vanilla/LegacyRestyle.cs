@@ -28,6 +28,7 @@ internal static class LegacyRestyle
 {
     /// <summary>Per element type and patch (its static vanilla-type and draw-method arrays, compared by reference).</summary>
     private static readonly ConcurrentDictionary<(Type Type, Type[] VanillaTypes, (string Name, Type[] Parameters)[] Methods), bool> VanillaDrawing = new();
+    private static readonly ConcurrentDictionary<Type, bool> Wrappers = new();
     private static readonly HashSet<string> LoggedFailures = new(StringComparer.Ordinal);
     private static readonly HashSet<string> FailedPatches = new(StringComparer.Ordinal);
 
@@ -84,8 +85,27 @@ internal static class LegacyRestyle
         return vanilla;
     }
 
+    /// <summary>
+    /// Types that only wrap a vanilla control (their overrides call the base method): <see cref="DrawsLikeVanilla"/> looks at the control
+    /// they wrap. For mods BetterUIX knows; call it before such an element is made (a drop-down decides in its constructor).
+    /// </summary>
+    public static void AcceptWrapper(Type type)
+    {
+        if (type.BaseType is null || !Wrappers.TryAdd(type, true))
+        {
+            return;
+        }
+        VanillaDrawing.Clear();
+        LegacySliderPatch.ForgetTypes();
+        LegacyTextButtonPatch.ForgetTypes();
+    }
+
     private static bool Declares(Type type, Type[] vanillaTypes, (string Name, Type[] Parameters)[] methods)
     {
+        while (Wrappers.ContainsKey(type) && type.BaseType is { } wrapped)
+        {
+            type = wrapped;
+        }
         foreach ((string name, Type[] parameters) in methods)
         {
             MethodInfo? method = type.GetMethod(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, parameters, null);
@@ -291,6 +311,7 @@ internal static class LegacyRestyle
             FailedPatches.Clear();
             LoggedFailures.Clear();
         }
+        Wrappers.Clear();
         VanillaDrawing.Clear();
     }
 }

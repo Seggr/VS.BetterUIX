@@ -278,6 +278,8 @@
   "modsscreen-viewing-applied": "Zobrazený aktívny profil: zmeny sa prejavia ihneď.",
   "modsscreen-viewing-other": "Zobrazený {0}: zmeny sa prejavia po použití profilu.",
   "modsscreen-viewing-unnamed": "Zobrazený tento profil: zmeny sa prejavia po jeho použití.",
+  "modsscreen-empty": "Filtru „{0}“ nezodpovedá žiadny mod",
+  "modsscreen-empty-hint": "Filter hľadá v názvoch a ID modov.",
   "loading-saving-world": "Ukladám svet...",
   "controls-hotkey-prompt": "Stlač kláves…",
   "controls-iconpicker-empty": "Žiadne ikony pre „{0}“.",

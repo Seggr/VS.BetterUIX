@@ -278,6 +278,8 @@
   "modsscreen-viewing-applied": "Visar den tillämpade profilen: ändringar gäller direkt.",
   "modsscreen-viewing-other": "Visar {0}: ändringar gäller när profilen tillämpas.",
   "modsscreen-viewing-unnamed": "Visar den här profilen: ändringar gäller när den tillämpas.",
+  "modsscreen-empty": "Inga moddar matchar \"{0}\"",
+  "modsscreen-empty-hint": "Filtret söker i moddarnas namn och ID.",
   "loading-saving-world": "Sparar världen...",
   "controls-hotkey-prompt": "Tryck på tangent…",
   "controls-iconpicker-empty": "Inga ikoner matchar \"{0}\".",

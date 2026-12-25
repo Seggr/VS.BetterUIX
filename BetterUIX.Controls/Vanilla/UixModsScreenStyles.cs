@@ -14,9 +14,10 @@ namespace BetterUIX.Controls.Vanilla;
 /// <see cref="CardVersionClass"/>, <see cref="CardButtonClass"/>, <see cref="CardButtonWarningClass"/>, <see cref="CardButtonDisabledClass"/>,
 /// <see cref="ProfileTabAppliedClass"/>, <see cref="UpdateStatusClass"/> (tones), <see cref="NoteClass"/> (mod manager layout notes),
 /// <see cref="CardButtonIconClass"/>, <see cref="CardButtonIconOffClass"/>, <see cref="CardButtonIconSlashClass"/> (BetterMods' icon card
-/// buttons, <see cref="UixVanillaUiConfig.RestyleBetterModsIconButtons"/>). Registered for the playground and the next round
-/// (BetterMods' tab strip and version drop-down are not restyled yet): <see cref="ProfileTabClass"/>, <see cref="ProfileTabViewedClass"/>,
-/// <see cref="VersionRemoteClass"/>, <see cref="EmptyClass"/>. No longer drawn since the detail pane and card selection were removed
+/// buttons, <see cref="UixVanillaUiConfig.RestyleBetterModsIconButtons"/>), <see cref="ProfileAccentClass"/> (viewed profile in a profile
+/// list), <see cref="BulkMixedClass"/> (toggle-all box), and in BetterMods' in-game window
+/// (<see cref="UixVanillaUiConfig.RestyleBetterModsProfilesDialog"/>) also <see cref="ProfileTabClass"/>,
+/// <see cref="ProfileTabViewedClass"/>, <see cref="VersionRemoteClass"/> and <see cref="EmptyClass"/>. No longer drawn since the detail pane and card selection were removed
 /// (2026-12-05; kept registered so existing style documents still resolve): <see cref="CardSelectedClass"/>, <see cref="DetailClass"/>.
 /// </para>
 /// </summary>
@@ -59,13 +60,22 @@ public static class UixModsScreenStyles
     /// </summary>
     public const string CardButtonIconSlashClass = "mods.cardbutton.icon.slash";
 
+    /// <summary>The bar at the left edge of the viewed profile in a profile list (fill, radius; <see cref="UixProfileAccent"/>).</summary>
+    public const string ProfileAccentClass = "mods.profile.accent";
+
+    /// <summary>
+    /// The toggle-all box while only some of the listed mods are on: the box, its dash in the text colour (all on:
+    /// <c>checkbox.checked</c>, none: <c>checkbox</c>).
+    /// </summary>
+    public const string BulkMixedClass = "mods.bulk.mixed";
+
     /// <summary>Every class of this feature, in registration order (playground <c>MODS_STYLE_CLASSES</c>).</summary>
     public static readonly string[] AllClasses =
     {
         CardClass, CardSelectedClass, CardOffClass, CardErrorClass, CardIconClass, CardVersionClass, CardButtonClass,
         CardButtonWarningClass, CardButtonDisabledClass, ProfileTabClass, ProfileTabViewedClass, ProfileTabAppliedClass, DetailClass,
         EmptyClass, VersionRemoteClass, UpdateStatusClass, NoteClass, CardDimClass, CardButtonIconClass, CardButtonIconOffClass,
-        CardButtonIconSlashClass,
+        CardButtonIconSlashClass, ProfileAccentClass, BulkMixedClass,
     };
 
     // ---------- MODS_STYLE (playground mirror) ----------
@@ -135,7 +145,34 @@ public static class UixModsScreenStyles
         UixStyleRegistry.Register(CardButtonIconClass, theme => CardButtonIcon(theme, off: false));
         UixStyleRegistry.Register(CardButtonIconOffClass, theme => CardButtonIcon(theme, off: true));
         UixStyleRegistry.Register(CardButtonIconSlashClass, CardButtonIconSlash);
+        UixStyleRegistry.Register(ProfileAccentClass, ProfileAccent);
+        UixStyleRegistry.Register(BulkMixedClass, BulkMixed);
     }
+
+    /// <summary>The viewed profile's bar: the primary colour, rounded ends.</summary>
+    public static UixStateStyles ProfileAccent(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return UixStateStyles.Uniform(new UixVisual { Radius = UixProfileAccent.Radius }.WithFill(theme.Colors.Primary));
+    }
+
+    /// <summary>The toggle-all box for "some on": the checked box, its dash in the colour of a tick on primary.</summary>
+    public static UixStateStyles BulkMixed(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        UixStateStyles box = UixFormStyles.Checkbox(theme, isChecked: true);
+        UixColor dash = theme.Colors.OnPrimary;
+        return new UixStateStyles(box.Normal with { TextColor = dash }, box.Hover with { TextColor = dash }, box.Active with { TextColor = dash },
+            box.Disabled with { TextColor = dash });
+    }
+
+    /// <summary>The class of BetterMods' "toggle all" box: checked for all, mixed for some, plain for none.</summary>
+    public static string BulkClass(UixTriState state) => state switch
+    {
+        UixTriState.All => UixFormStyles.CheckboxCheckedClass,
+        UixTriState.Some => BulkMixedClass,
+        _ => UixFormStyles.CheckboxClass,
+    };
 
     /// <summary>
     /// A square icon card button: the framed card button (<see cref="CardButton"/>, <c>mods.cardbutton</c>: raised fill, border, radius

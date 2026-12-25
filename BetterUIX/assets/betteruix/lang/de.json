@@ -278,6 +278,8 @@
   "modsscreen-viewing-applied": "Angewendetes Profil wird angezeigt: Änderungen gelten sofort.",
   "modsscreen-viewing-other": "Angezeigt: {0}. Änderungen gelten, sobald das Profil angewendet wird.",
   "modsscreen-viewing-unnamed": "Dieses Profil wird angezeigt: Änderungen gelten, sobald es angewendet wird.",
+  "modsscreen-empty": "Keine Mods passen zu „{0}“",
+  "modsscreen-empty-hint": "Der Filter durchsucht Mod-Namen und Mod-IDs.",
   "loading-saving-world": "Welt wird gespeichert...",
   "controls-hotkey-prompt": "Taste drücken…",
   "controls-iconpicker-empty": "Keine Symbole passen zu „{0}“.",

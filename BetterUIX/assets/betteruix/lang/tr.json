@@ -278,6 +278,8 @@
   "modsscreen-viewing-applied": "Uygulanan profil görüntüleniyor: değişiklikler hemen geçerli olur.",
   "modsscreen-viewing-other": "Görüntülenen: {0}. Değişiklikler profil uygulanınca geçerli olur.",
   "modsscreen-viewing-unnamed": "Bu profil görüntüleniyor. Değişiklikler profil uygulanınca geçerli olur.",
+  "modsscreen-empty": "\"{0}\" ile eşleşen eklenti yok",
+  "modsscreen-empty-hint": "Filtre, eklenti adlarında ve eklenti kimliklerinde arama yapar.",
   "loading-saving-world": "Dünya kaydediliyor...",
   "controls-hotkey-prompt": "Bir tuşa bas…",
   "controls-iconpicker-empty": "\"{0}\" ile eşleşen simge yok.",

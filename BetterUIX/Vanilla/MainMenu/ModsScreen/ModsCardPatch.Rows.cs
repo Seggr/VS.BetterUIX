@@ -279,11 +279,8 @@ internal static partial class ModsCardPatch
             return;
         }
         ICoreClientAPI api = elementApi!(cell);
-        UixMotion motion = theme.Motion;
         bool hot = Over(cell, parts.Menu, api) && !ModManagerLayout.MenuCoversRows;
-        paint.MenuHover.AnimateTo(hot ? 1f : 0f, motion.Seconds(UixDuration.Fast), UixEasing.Resolve(motion.EasingStandard));
-        paint.MenuHover.Update(dt);
-        float t = Math.Clamp(paint.MenuHover.Value, 0f, 1f);
+        float t = Animate(paint, paint.MenuHover, hot, theme.Motion, dt);
         UixStateStyles more = UixStyleRegistry.Resolve(UixModsScreenStyles.CardButtonIconClass, theme);
         UixVisual v = UixVisual.Lerp(more.Normal, more.Hover, t);
         rt.Shapes.Draw(v.ToShapeStyle(Scaled(parts.Menu, ox, oy, s), theme, s), UixZ.Base);
@@ -300,12 +297,9 @@ internal static partial class ModsCardPatch
         float s = (float)ModsPaint.Scale;
         ElementBounds b = cell.Bounds;
         ICoreClientAPI api = elementApi!(cell);
-        UixMotion motion = theme.Motion;
         // ST-03: hover tests the same >= 24 hit as the click (OnRowLeft); the ring stays on the drawn trigger.
         bool hot = Over(cell, UixModRowLayout.VersionHit(paint.VersionRect, parts.Version), api) && !ModManagerLayout.MenuCoversRows;
-        paint.VersionHover.AnimateTo(hot ? 1f : 0f, motion.Seconds(UixDuration.Fast), UixEasing.Resolve(motion.EasingStandard));
-        paint.VersionHover.Update(dt);
-        float t = Math.Clamp(paint.VersionHover.Value, 0f, 1f);
+        float t = Animate(paint, paint.VersionHover, hot, theme.Motion, dt);
         if (t > 0.001f)
         {
             UixVisual hover = UixStyleRegistry.Resolve(UixModsScreenStyles.CardVersionClass, theme).Hover;

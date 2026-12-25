@@ -64,7 +64,7 @@ internal static class VanillaUiConfig
                 + "main menu world edit={36}, quick return home={37}, home layer behind screens={38}, main menu confirm={39}, "
                 + "main menu message={40}, mod downloads={41}, login and update screens={42}, server dashboard={43}, "
                 + "developer log restyle={44}, EvenBetterHandbook skin={46}, BetterMods icon buttons={47}, BetterMods windows: license={48}, "
-                + "install queue={49}, log={50}, progress={51}, toasts={52}, license dialog={53}, open page dialog={54}, performance dialog={55}; "
+                + "install queue={49}, log={50}, progress={51}, toasts={52}, license dialog={53}, open page dialog={54}, performance dialog={55}, profiles dialog={56}, browser dialog={57}, config dialog={58}; "
                 + "hotbar-incompatible mods: [{45}]",
                 c.ReplaceContainerDialog, c.ReplaceHotbar, c.ReplaceWaypointDialogs, c.ReplaceWorldMapFrame, c.ReplaceTitleBarMovableMenu,
                 c.ReplaceMachineDialogs, c.ReplaceSelectorDialogs, c.ReplaceInventoryDialog, c.ReplaceCharacterDialog, c.ReplaceDeathScreen,
@@ -78,7 +78,8 @@ internal static class VanillaUiConfig
                 c.ReplaceMainMenuLoginUpdate, c.ReplaceMainMenuServerDashboard, c.RestyleMainMenuDevLog, string.Join(", ", c.HotbarIncompatibleMods),
                 c.SkinEvenBetterHandbook, c.RestyleBetterModsIconButtons, c.RestyleBetterModsLicense, c.RestyleBetterModsInstallQueue,
                 c.RestyleBetterModsLog, c.RestyleBetterModsProgress, c.RestyleBetterModsToasts, c.RestyleBetterModsLicenseDialog,
-                c.RestyleBetterModsOpenPageDialog, c.RestyleBetterModsPerformanceDialog);
+                c.RestyleBetterModsOpenPageDialog, c.RestyleBetterModsPerformanceDialog, c.RestyleBetterModsProfilesDialog,
+                c.RestyleBetterModsBrowserDialog, c.RestyleBetterModsConfigDialog);
             logger.Notification("[BetterUIX] Vanilla UI global restyle: scrollbars={0}, slot tints={1}, insets={2}, switches={3}, "
                 + "dialog backgrounds={4}, game overlays={5}, stat bars={6}, item tooltips={7}, key hints={8}, "
                 + "hide vanilla focus overlay={9}, block info HUD={10}, tutorial HUD={11}, boss bar label={12}, dev tool dialogs={13}, "

@@ -4,6 +4,7 @@ using System.Reflection;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Theme;
+using BetterUIX.Controls.Vanilla;
 using Cairo;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -116,6 +117,26 @@ public class UixSliderControl : GuiElementSlider
     /// </summary>
     public static void DrawThemed(UixRuntime runtime, ICoreClientAPI capi, GuiElementSlider slider, in UixVanillaSliderState state,
         UixSliderTexts texts, float z)
+        => Draw(runtime, capi, slider, state, texts, z, tall: false);
+
+    /// <summary>
+    /// Like <see cref="DrawThemed"/> with a bar as high as the element (<see cref="UixTallSliderLayout"/>) and the resting value on it, or
+    /// beside the thumb where it does not fit: for vanilla sliders that show their value in the bar.
+    /// </summary>
+    public static void DrawThemedTall(UixRuntime runtime, ICoreClientAPI capi, GuiElementSlider slider, in UixVanillaSliderState state,
+        UixSliderTexts texts, float z)
+        => Draw(runtime, capi, slider, state, texts, z, tall: true);
+
+    private static UixSliderControlGeometry TallGeometry(UixRect bounds, int value, int min, int max, float unit)
+    {
+        UixTallSliderGeometry g = UixTallSliderLayout.Compute(bounds.Width, bounds.Height, value, min, max, unit);
+        UixRect At(UixRect r) => new(bounds.X + r.X, bounds.Y + r.Y, r.Width, r.Height);
+        UixRect thumb = At(g.Thumb);
+        return new UixSliderControlGeometry(At(g.Track), At(g.Fill), thumb, thumb.CenterX, UixVanillaControlLayout.SliderFraction(value, min, max));
+    }
+
+    private static void Draw(UixRuntime runtime, ICoreClientAPI capi, GuiElementSlider slider, in UixVanillaSliderState state,
+        UixSliderTexts texts, float z, bool tall)
     {
         ArgumentNullException.ThrowIfNull(runtime);
         ArgumentNullException.ThrowIfNull(capi);
@@ -131,11 +152,15 @@ public class UixSliderControl : GuiElementSlider
         bool enabled = slider.Enabled;
         ElementBounds b = slider.Bounds;
         var bounds = new UixRect((float)b.renderX, (float)b.renderY, (float)b.InnerWidth, (float)b.InnerHeight);
-        UixSliderControlGeometry g = UixVanillaControlLayout.Slider(bounds, (float)state.Padding, (float)state.HandleWidth, value, min, max,
+        UixSliderControlGeometry g = tall ? TallGeometry(bounds, value, min, max, unit) : UixVanillaControlLayout.Slider(bounds, (float)state.Padding, (float)state.HandleWidth, value, min, max,
             UixVanillaControlLayout.SliderTrackHeight * unit, UixVanillaControlLayout.SliderThumbSize * unit);
         UixInteractionState interaction = enabled ? UixInteractionState.Normal : UixInteractionState.Disabled;
 
         UixVisual track = UixStyleRegistry.Resolve(UixVanillaControlStyles.SliderTrackClass, theme).Resolve(interaction);
+        if (tall)
+        {
+            track = track with { Radius = theme.Radii.Sm }; // the slim bar of the class is a pill
+        }
         runtime.Shapes.Draw(track.ToShapeStyle(g.Track, theme, gs), z);
         int alarm = state.Alarm;
         if (alarm > min && alarm < max)
@@ -149,6 +174,10 @@ public class UixSliderControl : GuiElementSlider
         if (g.Fill.Width > 0.5f)
         {
             UixVisual fill = UixStyleRegistry.Resolve(UixVanillaControlStyles.SliderFillClass, theme).Resolve(interaction);
+            if (tall)
+            {
+                fill = fill with { Radius = theme.Radii.Sm };
+            }
             runtime.Shapes.Draw(fill.ToShapeStyle(g.Fill, theme, gs), z);
         }
         bool down = state.Down;
@@ -187,6 +216,15 @@ public class UixSliderControl : GuiElementSlider
                 texts.RestingUnit = state.Unit;
             }
             UixVisual v = UixStyleRegistry.Resolve(UixVanillaControlStyles.SliderValueClass, theme).Resolve(interaction);
+            if (tall)
+            {
+                double at = UixTallSliderLayout.HandlePosition(bounds.Width, value, min, max, unit);
+                bool onBar = UixTallSliderLayout.TextOnBar(at, texts.Resting.Width, unit);
+                UixColor ink = onBar ? theme.Colors.OnPrimary : theme.Colors.Text;
+                texts.Resting.Render(UixPixel.RoundHalfUp((float)(bounds.X + UixTallSliderLayout.TextX(at, onBar, unit))),
+                    UixPixel.RoundHalfUp(bounds.CenterY - texts.Resting.Height / 2f), ink.MultiplyAlpha(v.Opacity), z + 1f);
+                return;
+            }
             texts.Resting.Render(UixPixel.RoundHalfUp(bounds.CenterX - texts.Resting.Width / 2f), UixPixel.RoundHalfUp(bounds.CenterY - texts.Resting.Height / 2f),
                 v.TextColor.MultiplyAlpha(v.Opacity), z + 1f);
         }

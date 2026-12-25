@@ -772,6 +772,29 @@ public sealed partial class InterfacesView : IShowcaseView
             slider.Enabled = enabled;
         }
 
+        // The same switch and slider in the rows of BetterMods' config editor (LegacySwitchPatch.SetLarge, LegacySliderPatch.SetTall): as
+        // large as their box, the slider's value on its bar.
+        const double rowControl = UixBetterModsEditorLayout.RowHeight;
+        (x, y) = row.Place("Rows of BetterMods' config editor", 2 * (rowControl + LegacySwitchGap) + LegacySliderWidth, rowControl);
+        for (int i = 0; i < 2; i++)
+        {
+            string key = "legacy-large-switch-" + i;
+            composer.AddSwitch(value => context.ReportClick("Large switch: " + (value ? "on" : "off")),
+                ElementBounds.Fixed(x + i * (rowControl + LegacySwitchGap), y, rowControl, rowControl), key, rowControl, VanillaSwitchPadding);
+            composer.GetSwitch(key).SetValue(i == 1);
+            LegacySwitchPatch.SetLarge(composer.GetSwitch(key));
+        }
+        composer.AddSlider(v => { context.ReportClick($"Tall slider: {v}%"); return true; },
+            ElementBounds.Fixed(x + 2 * (rowControl + LegacySwitchGap), y, LegacySliderWidth, rowControl), "legacy-tall-slider");
+        GuiElementSlider tall = composer.GetSlider("legacy-tall-slider");
+        LegacySliderPatch.SetTall(tall);
+        tall.SetValues(65, 0, 100, 1, "%");
+
+        // What BetterUIX paints into BetterMods' Mod Profiles window: viewed profile, toggle-all box, version menu.
+        (x, y) = row.Place("BetterMods' Mod Profiles (parts)", ShowcaseModProfileParts.Width, ShowcaseModProfileParts.Height);
+        composer.AddInteractiveElement(new ShowcaseStaticHost(capi, ElementBounds.Fixed(x, y, ShowcaseModProfileParts.Width, ShowcaseModProfileParts.Height), 0,
+            b => new ShowcaseModProfileParts(capi, b)));
+
         // Form elements (TODO-0208): real vanilla dropdowns, toggle / icon buttons and text fields, drawn by RestyleDropDowns /
         // RestyleToggleButtons / RestyleTextInputs (the UixDropDown / UixToggleButton / UixNumberEditor looks; behaviour vanilla's).
         ComposeLegacyFormElements(composer, context, row);

@@ -278,6 +278,8 @@
   "modsscreen-viewing-applied": "Näytetään käytössä oleva profiili: muutokset tulevat voimaan heti.",
   "modsscreen-viewing-other": "Näytetään: {0}. Muutokset tulevat voimaan, kun profiili otetaan käyttöön.",
   "modsscreen-viewing-unnamed": "Näytetään tämä profiili. Muutokset tulevat voimaan, kun se otetaan käyttöön.",
+  "modsscreen-empty": "Mikään modi ei vastaa hakua \"{0}\"",
+  "modsscreen-empty-hint": "Suodatin hakee modien nimistä ja tunnuksista.",
   "loading-saving-world": "Tallennetaan maailmaa...",
   "controls-hotkey-prompt": "Paina näppäintä…",
   "controls-iconpicker-empty": "Mikään kuvake ei vastaa hakua \"{0}\".",

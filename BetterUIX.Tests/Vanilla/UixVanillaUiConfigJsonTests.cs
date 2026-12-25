@@ -65,6 +65,9 @@ public class UixVanillaUiConfigJsonTests
         RestyleBetterModsLicenseDialog = false,
         RestyleBetterModsOpenPageDialog = false,
         RestyleBetterModsPerformanceDialog = false,
+        RestyleBetterModsProfilesDialog = false,
+        RestyleBetterModsBrowserDialog = false,
+        RestyleBetterModsConfigDialog = false,
     };
 
     private const string AllFalseJson = """
@@ -123,7 +126,10 @@ public class UixVanillaUiConfigJsonTests
           "RestyleBetterModsToasts": false,
           "RestyleBetterModsLicenseDialog": false,
           "RestyleBetterModsOpenPageDialog": false,
-          "RestyleBetterModsPerformanceDialog": false
+          "RestyleBetterModsPerformanceDialog": false,
+          "RestyleBetterModsProfilesDialog": false,
+          "RestyleBetterModsBrowserDialog": false,
+          "RestyleBetterModsConfigDialog": false
         }
         """;
 
@@ -291,7 +297,8 @@ public class UixVanillaUiConfigJsonTests
                 "ReplaceMainMenuLoginUpdate", "ReplaceMainMenuServerDashboard", "RestyleMainMenuDevLog", "SkinEvenBetterHandbook",
                 "RestyleBetterModsIconButtons", "RestyleBetterModsLicense", "RestyleBetterModsInstallQueue", "RestyleBetterModsLog",
                 "RestyleBetterModsProgress", "RestyleBetterModsToasts", "RestyleBetterModsLicenseDialog", "RestyleBetterModsOpenPageDialog",
-                "RestyleBetterModsPerformanceDialog" },
+                "RestyleBetterModsPerformanceDialog", "RestyleBetterModsProfilesDialog", "RestyleBetterModsBrowserDialog",
+                "RestyleBetterModsConfigDialog" },
             UixVanillaUiConfigJson.Keys);
         Assert.Equal("ReplaceContainerDialog", UixVanillaUiConfigJson.ReplaceContainerDialogKey);
         Assert.Equal("ReplaceHotbar", UixVanillaUiConfigJson.ReplaceHotbarKey);
@@ -514,6 +521,9 @@ public class UixVanillaUiConfigJsonTests
               "RestyleBetterModsLicenseDialog": false,
               "RestyleBetterModsOpenPageDialog": false,
               "RestyleBetterModsPerformanceDialog": false,
+              "RestyleBetterModsProfilesDialog": false,
+              "RestyleBetterModsBrowserDialog": false,
+              "RestyleBetterModsConfigDialog": false,
             }
             """;
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
@@ -581,7 +591,10 @@ public class UixVanillaUiConfigJsonTests
               "restylebettermodstoasts": false,
               "restyleBETTERmodsLICENSEdialog": false,
               "RestyleBetterModsOPENpageDIALOG": false,
-              "restylebettermodsPERFORMANCEdialog": false
+              "restylebettermodsPERFORMANCEdialog": false,
+              "RestyleBetterModsPROFILESdialog": false,
+              "restylebettermodsbrowserdialog": false,
+              "RESTYLEBETTERMODSCONFIGDIALOG": false
             }
             """;
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
@@ -772,13 +785,16 @@ public class UixVanillaUiConfigJsonTests
               "RestyleBetterModsToasts": "window4",
               "RestyleBetterModsLicenseDialog": "window5",
               "RestyleBetterModsOpenPageDialog": "window6",
-              "RestyleBetterModsPerformanceDialog": "window7"
+              "RestyleBetterModsPerformanceDialog": "window7",
+              "RestyleBetterModsProfilesDialog": "window8",
+              "RestyleBetterModsBrowserDialog": "window9",
+              "RestyleBetterModsConfigDialog": "window10"
             }
             """;
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
         Assert.Equal(UixVanillaUiConfig.Default, r.Config);
         Assert.False(r.NeedsRewrite);
-        Assert.Equal(55, r.Errors.Count);
+        Assert.Equal(58, r.Errors.Count);
         Assert.Equal(UixVanillaUiConfigJson.Keys.Count, r.Errors.Count);
         foreach (string key in UixVanillaUiConfigJson.Keys)
         {
@@ -1500,7 +1516,8 @@ public class UixVanillaUiConfigJsonTests
             "ReplaceMainMenuModDownloads", "ReplaceMainMenuLoginUpdate", "ReplaceMainMenuServerDashboard", "RestyleMainMenuDevLog",
             "SkinEvenBetterHandbook", "RestyleBetterModsIconButtons", "RestyleBetterModsLicense", "RestyleBetterModsInstallQueue",
             "RestyleBetterModsLog", "RestyleBetterModsProgress", "RestyleBetterModsToasts", "RestyleBetterModsLicenseDialog",
-            "RestyleBetterModsOpenPageDialog", "RestyleBetterModsPerformanceDialog",
+            "RestyleBetterModsOpenPageDialog", "RestyleBetterModsPerformanceDialog", "RestyleBetterModsProfilesDialog",
+            "RestyleBetterModsBrowserDialog", "RestyleBetterModsConfigDialog",
         };
 
     public static IEnumerable<object[]> CoreWindowKeyNames() => CoreWindowNames.Select(k => new object[] { k });
@@ -1555,6 +1572,9 @@ public class UixVanillaUiConfigJsonTests
         "RestyleBetterModsLicenseDialog" => c with { RestyleBetterModsLicenseDialog = value },
         "RestyleBetterModsOpenPageDialog" => c with { RestyleBetterModsOpenPageDialog = value },
         "RestyleBetterModsPerformanceDialog" => c with { RestyleBetterModsPerformanceDialog = value },
+        "RestyleBetterModsProfilesDialog" => c with { RestyleBetterModsProfilesDialog = value },
+        "RestyleBetterModsBrowserDialog" => c with { RestyleBetterModsBrowserDialog = value },
+        "RestyleBetterModsConfigDialog" => c with { RestyleBetterModsConfigDialog = value },
         _ => throw new ArgumentOutOfRangeException(nameof(key), key, null),
     };
 
@@ -1636,7 +1656,8 @@ public class UixVanillaUiConfigJsonTests
                 RestyleMainMenuDevLog = true, SkinEvenBetterHandbook = true,
                 RestyleBetterModsIconButtons = true, RestyleBetterModsLicense = true, RestyleBetterModsInstallQueue = true,
                 RestyleBetterModsLog = true, RestyleBetterModsProgress = true, RestyleBetterModsToasts = true,
-                RestyleBetterModsLicenseDialog = true, RestyleBetterModsOpenPageDialog = true, RestyleBetterModsPerformanceDialog = true },
+                RestyleBetterModsLicenseDialog = true, RestyleBetterModsOpenPageDialog = true, RestyleBetterModsPerformanceDialog = true,
+                RestyleBetterModsProfilesDialog = true, RestyleBetterModsBrowserDialog = true, RestyleBetterModsConfigDialog = true },
             r.Config);
         Assert.True(r.NeedsRewrite);
         Assert.Empty(r.Warnings);

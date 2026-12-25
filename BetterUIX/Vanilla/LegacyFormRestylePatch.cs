@@ -572,6 +572,9 @@ internal static class LegacyTextInputPatch
 
     private static readonly ConditionalWeakTable<GuiElement, State> States = new();
 
+    /// <summary>Fields with a style class of their own (<see cref="SetClass"/>).</summary>
+    private static readonly ConditionalWeakTable<GuiElement, string> Classes = new();
+
     private static AccessTools.FieldRef<GuiElement, bool>? hasFocusRef;
     private static AccessTools.FieldRef<GuiElementControl, bool>? enabledRef;
     private static AccessTools.FieldRef<GuiElementTextInput, LoadedTexture>? placeholderRef;
@@ -750,8 +753,8 @@ internal static class LegacyTextInputPatch
             bool enabled = enabledRef(control);
 
             UixInteractionState state = UixLegacyFormRestyle.FieldState(enabled, focused, b.PointInside(mouseX, mouseY));
-            UixVisual v = LegacyFormRestyle.Animate(ref s.Field, UixStyleRegistry.Resolve(UixFormStyles.InputClass, theme).Resolve(state), state, theme,
-                __0);
+            string look = Classes.TryGetValue(__instance, out string? own) ? own : UixFormStyles.InputClass;
+            UixVisual v = LegacyFormRestyle.Animate(ref s.Field, UixStyleRegistry.Resolve(look, theme).Resolve(state), state, theme, __0);
             runtime.Shapes.Draw(v.ToShapeStyle(rect, theme, scale), LegacyFormRestyle.Z);
             if (__instance is GuiElementNumberInput)
             {
@@ -926,6 +929,24 @@ internal static class LegacyTextInputPatch
     public static bool DrawsOwnFocusRing(GuiElementEditableTextBase field)
         => States.TryGetValue(field, out State? s) && s.Composed && Active(field) is not null;
 
+    /// <summary>
+    /// Draws <paramref name="field"/> with the field class <paramref name="className"/> (<c>input.invalid</c>) instead of <c>input</c>
+    /// (null = that one again): for windows where BetterUIX knows that its value is wrong.
+    /// </summary>
+    public static void SetClass(GuiElementTextInput field, string? className)
+    {
+        if (className is null)
+        {
+            Classes.Remove(field);
+            return;
+        }
+        Classes.AddOrUpdate(field, className);
+    }
+
     /// <summary>Forgets the per-field state (host disposal).</summary>
-    public static void Reset() => States.Clear();
+    public static void Reset()
+    {
+        States.Clear();
+        Classes.Clear();
+    }
 }

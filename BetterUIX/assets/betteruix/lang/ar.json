@@ -278,6 +278,8 @@
   "modsscreen-viewing-applied": "ملف التعريف المعروض مطبق: تسري التغييرات فورًا.",
   "modsscreen-viewing-other": "معروض الآن {0}: تسري التغييرات عند تطبيق ملف التعريف.",
   "modsscreen-viewing-unnamed": "معروض الآن ملف التعريف هذا: تسري التغييرات عند تطبيقه.",
+  "modsscreen-empty": "لا توجد تعديلات تطابق \"{0}\"",
+  "modsscreen-empty-hint": "يبحث الفلتر في أسماء التعديلات ومعرّفاتها.",
   "loading-saving-world": "جارٍ حفظ العالم...",
   "controls-hotkey-prompt": "اضغط مفتاحًا…",
   "controls-iconpicker-empty": "لا توجد أيقونات تطابق \"{0}\".",

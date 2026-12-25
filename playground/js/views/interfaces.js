@@ -14,6 +14,7 @@ import { worldEditSection, wireWorldEdit } from './mainmenu-worldedit.js';
 import { mainMenuModsSection, wireMainMenuMods, mainMenuModsWelcomeScreen } from './mainmenu-mods.js';
 import { betterModsScreensSection, wireBetterModsScreens } from './mainmenu-bettermods.js';
 import { betterModsWindowsSection, wireBetterModsWindows } from './mainmenu-bettermods-windows.js';
+import { ingameBetterModsSection, wireIngameBetterMods } from './ingame-bettermods.js';
 import { loadingScreensSection, wireLoadingScreens } from './mainmenu-loading.js';
 import { pauseMenuSection, wirePauseMenu } from './ingame-pause.js';
 import { mainMenuConfirmSection } from './mainmenu-confirm.js';
@@ -3185,6 +3186,7 @@ export default {
       + mainMenuModsSection(theme)
       + betterModsScreensSection(theme)
       + betterModsWindowsSection(theme)
+      + ingameBetterModsSection(theme)
       + loadingScreensSection(theme)
       + pauseMenuSection(theme)
       + mainMenuSettingsSection(theme)
@@ -3219,6 +3221,7 @@ export default {
     wireMainMenuMods(root, report);
     wireBetterModsScreens(root, report);
     wireBetterModsWindows(root, report);
+    wireIngameBetterMods(root, report);
     wireLoadingScreens(root, report);
     wirePauseMenu(root, report);
     wireMainMenuSettings(root, report, () => lastTheme);
