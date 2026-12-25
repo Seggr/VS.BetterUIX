@@ -347,7 +347,7 @@ internal static class BetterModsPopups
     }
 
     /// <summary>
-    /// The question's look: by BetterMods' popup id, else one of the four questions without an id (compared with the titles BetterMods
+    /// The question's look: by BetterMods' popup id, else one of the questions without an id (compared with the titles BetterMods
     /// itself gives now, so in any language), else by the older title table.
     /// </summary>
     private static UixBetterModsPopupKind QuestionKind(GuiScreen screen, Spec spec, string? title)
@@ -885,9 +885,9 @@ internal sealed class BetterModsTitleIcon : GuiElement
 }
 
 /// <summary>
-/// The header close X of BetterMods' big screens (config editor): an icon button at the title row's right end that calls the screen's
-/// own close action, <see cref="GuiScreen.OnBackPressed"/> (BetterMods: Cancel / close, the same as Escape). The shared close recipe
-/// (<c>button.close</c>): muted icon, text icon on a neutral square on hover; 24 hit.
+/// The header close X of BetterMods' big screens (config editor, license, install queue, log): an icon button at the title row's right end
+/// that calls the screen's own close action, <see cref="GuiScreen.OnBackPressed"/> (BetterMods: Cancel / close, the same as Escape), on a
+/// left click that began on it. The shared close recipe (<c>button.close</c>): muted icon, text icon on a neutral square on hover; 24 hit.
 /// </summary>
 internal sealed class BetterModsCloseButton : GuiElement
 {
@@ -895,6 +895,7 @@ internal sealed class BetterModsCloseButton : GuiElement
     public const double Size = 24;
 
     private readonly WeakReference<GuiScreen> screen;
+    private readonly UixClickLatch click = new();
     private LoadedTexture hover;
 
     public BetterModsCloseButton(ICoreClientAPI capi, ElementBounds bounds, GuiScreen screen)
@@ -928,15 +929,23 @@ internal sealed class BetterModsCloseButton : GuiElement
         }
     }
 
-    public override void OnMouseDownOnElement(ICoreClientAPI api, MouseEvent args)
+    public override void OnMouseDown(ICoreClientAPI api, MouseEvent args)
     {
-        base.OnMouseDownOnElement(api, args);
-        args.Handled = true;
+        click.Down(args.Button == EnumMouseButton.Left, IsPositionInside(args.X, args.Y));
+        base.OnMouseDown(api, args);
     }
 
-    public override void OnMouseUpOnElement(ICoreClientAPI api, MouseEvent args)
+    /// <summary>
+    /// The composer tells every element about a release, so one that ends a drag of the scrollbar over the X arrives here too; closing then
+    /// would answer the license question.
+    /// </summary>
+    public override void OnMouseUp(ICoreClientAPI api, MouseEvent args)
     {
-        base.OnMouseUpOnElement(api, args);
+        base.OnMouseUp(api, args);
+        if (!click.Up(args.Button == EnumMouseButton.Left, IsPositionInside(args.X, args.Y)))
+        {
+            return;
+        }
         args.Handled = true;
         if (screen.TryGetTarget(out GuiScreen? target))
         {
