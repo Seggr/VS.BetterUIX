@@ -101,6 +101,20 @@ public static class UixBetterModsIngameLayout
     public const double EmptyLineY = 5;
     public const double EmptyHintY = 32;
 
+    /// <summary>
+    /// What of the "nothing found" text shows in a list <paramref name="height"/> high (unscaled): in a low window the icon goes and the two
+    /// lines share the middle. The numbers are the lines' distance from it.
+    /// </summary>
+    public static (bool Icon, double LineY, double HintY) EmptyPlaces(double height)
+        => height >= 2 * (EmptyIcon / 2 - EmptyIconY) ? (true, EmptyLineY, EmptyHintY) : (false, (EmptyLineY - EmptyHintY) / 2, (EmptyHintY - EmptyLineY) / 2);
+
+    /// <summary>
+    /// Height (px) of the surface of a row in the mod browser. BetterMods' status line may start in the lower part of the last row, and it is
+    /// in the window's static texture, which the surface would cover: the surface ends above it.
+    /// </summary>
+    public static double BrowseRowHeight(double top, double height, double? statusTop)
+        => statusTop is { } status && status > top + height / 2 && status < top + height ? status - top : height;
+
     /// <summary>Size of the "nothing found" line.</summary>
     public const double EmptyLineSize = 16;
 

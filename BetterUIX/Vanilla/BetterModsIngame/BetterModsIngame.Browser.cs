@@ -36,6 +36,11 @@ internal static partial class BetterModsIngame
     private static string? browserComposer;
     private static string? browserTitleKey;
     private static string? installKey;
+
+    /// <summary>Optional: the key of the list's status line, and that line in the window composed last.</summary>
+    private static string? browserStatusKey;
+
+    private static GuiElement? browserStatus;
     private static Type? rowType;
     private static AccessTools.FieldRef<object, CairoFont>[] rowFonts = Array.Empty<AccessTools.FieldRef<object, CairoFont>>();
     private static AccessTools.FieldRef<object, int>? rowLinkColor;
@@ -48,6 +53,7 @@ internal static partial class BetterModsIngame
         Type ui = TypeOf(UixBetterModsPopupContract.ModDbBrowserUi);
         browserTitleKey = BetterModsPatcher.Constant(ui, "TitleKey");
         installKey = BetterModsPatcher.Constant(ui, "InstallKey");
+        browserStatusKey = AccessTools.DeclaredField(ui, "StatusKey") is { IsStatic: true } status ? status.GetValue(null) as string : null;
         rowType = TypeOf(UixBetterModsPopupContract.ModRow);
         rowFonts = new[] { "titleFont", "metaFont", "sublineFont", "authorFont" }.Select(n => Field<CairoFont>(UixBetterModsPopupContract.ModRow, n)).ToArray();
         rowLinkColor = Field<int>(UixBetterModsPopupContract.ModRow, "authorLinkArgb");
@@ -69,6 +75,7 @@ internal static partial class BetterModsIngame
                 return false;
             }
             Buttons(interactive, installKey, undo);
+            browserStatus = browserStatusKey is null ? null : statics.GetValueOrDefault(browserStatusKey) ?? interactive.GetValueOrDefault(browserStatusKey);
             foreach (GuiElement element in statics.Values.Concat(interactive.Values))
             {
                 if (element.GetType() == rowType)
@@ -183,7 +190,8 @@ internal static partial class BetterModsIngame
             UixVisual v = UixVisual.Lerp(row.Normal, row.Hover, Animate(look.Hover, hovered, theme, __0));
             float x = (int)b.renderX;
             float y = (int)b.renderY;
-            Draw(rt, v, ModsPaint.Rect(x, y, b.OuterWidth, b.OuterHeight), (float)ModsPaint.Scale);
+            double height = UixBetterModsIngameLayout.BrowseRowHeight(b.absY, b.OuterHeight, browserStatus?.Bounds.absY);
+            Draw(rt, v, ModsPaint.Rect(x, y, b.OuterWidth, height), (float)ModsPaint.Scale);
             elementApi!(__instance).Render.Render2DTexturePremultipliedAlpha(content.TextureId, x, y, content.Width, content.Height);
             __state = ___hovering;
             ___hovering = false;
@@ -217,5 +225,6 @@ internal static partial class BetterModsIngame
     {
         FreeRows();
         Rows.Clear();
+        browserStatus = null;
     }
 }

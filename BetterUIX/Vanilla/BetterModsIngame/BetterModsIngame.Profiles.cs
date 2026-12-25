@@ -648,9 +648,13 @@ internal static partial class BetterModsIngame
             UixColor muted = Look(UixModsScreenStyles.EmptyClass, theme).TextColor;
             float cx = (float)(area.renderX + area.InnerWidth / 2);
             float cy = (float)(area.renderY + area.InnerHeight / 2);
-            icon.RenderCentered(cx, cy + (float)GuiElement.scaled(UixBetterModsIngameLayout.EmptyIconY), muted, UixZ.Base);
-            RenderCentred(line, cx, cy + (float)GuiElement.scaled(UixBetterModsIngameLayout.EmptyLineY), theme.Colors.Text);
-            RenderCentred(hint, cx, cy + (float)GuiElement.scaled(UixBetterModsIngameLayout.EmptyHintY), muted);
+            (bool showsIcon, double lineY, double hintY) = UixBetterModsIngameLayout.EmptyPlaces(area.InnerHeight / s);
+            if (showsIcon)
+            {
+                icon.RenderCentered(cx, cy + (float)GuiElement.scaled(UixBetterModsIngameLayout.EmptyIconY), muted, UixZ.Base);
+            }
+            RenderCentred(line, cx, cy + (float)GuiElement.scaled(lineY), theme.Colors.Text);
+            RenderCentred(hint, cx, cy + (float)GuiElement.scaled(hintY), muted);
         }
 
         private static void RenderCentred(UixTextTexture text, float cx, float cy, UixColor color)
