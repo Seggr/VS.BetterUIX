@@ -155,7 +155,8 @@ public static class UixStyleRegistry
     /// of its current definition. Later re-registrations of the base do not affect this class. That includes a document for
     /// <c>dropdown.option.selected</c> based on itself: it keeps the <c>dropdown.option</c> look of the time it was loaded, so the
     /// document for <c>dropdown.option</c> has to load first (files load in name order: <c>dropdown.option.json</c> comes before
-    /// <c>dropdown.option.selected.json</c>).
+    /// <c>dropdown.option.selected.json</c>), and it still keeps the look it was first based on when an edited <c>dropdown.option</c>
+    /// document is reloaded in the same game session.
     /// </summary>
     public static void Register(UixStyleDocument document)
     {

@@ -153,21 +153,29 @@ public class UixVanillaControlStylesTests
         Assert.Equal(option.Active.BorderColor, s.Normal.BorderColor);
     }
 
+    /// <summary>The mix is weighted by alpha (CSS color-mix); <paramref name="onTheList"/> is what a white hover fill shows on the list.</summary>
     [Theory]
-    [InlineData(0f)]
-    [InlineData(0.2f)]
-    public void DropDownOptionSelected_TintsATranslucentHover(float alpha)
+    [InlineData(0f, "#393a66")]
+    [InlineData(0.06f, "#42436f")]
+    [InlineData(0.2f, "#575884")]
+    public void DropDownOptionSelected_TintsATranslucentHover(float alpha, string onTheList)
     {
         UixStateStyles option = UixVanillaControlStyles.DropDownOption(Theme);
         UixColor from = UixColor.White.WithAlpha(alpha);
         UixColor to = C.Danger.WithAlpha(alpha);
         option = option with { Hover = option.Hover.WithGradient(from, to, 90f) };
         UixVisual hover = UixVanillaControlStyles.DropDownOptionSelected(Theme, option).Hover;
-        Assert.Equal(UixColor.Lerp(from, C.Primary, 0.3f), hover.FillFrom);
-        Assert.Equal(UixColor.Lerp(to, C.Primary, 0.3f), hover.FillTo);
         Assert.Equal(90f, hover.GradientAngle);
-        Assert.Equal(alpha + (C.Primary.A - alpha) * 0.3f, hover.FillFrom.A, 4);
-        Assert.True(hover.FillFrom.A > alpha);
+        float a = alpha * 0.7f + 0.3f;
+        foreach ((UixColor fill, UixColor mixed) in new[] { (from, hover.FillFrom), (to, hover.FillTo) })
+        {
+            Assert.Equal(a, mixed.A, 4);
+            Assert.Equal((fill.R * alpha * 0.7f + C.Primary.R * 0.3f) / a, mixed.R, 4);
+            Assert.Equal((fill.G * alpha * 0.7f + C.Primary.G * 0.3f) / a, mixed.G, 4);
+            Assert.Equal((fill.B * alpha * 0.7f + C.Primary.B * 0.3f) / a, mixed.B, 4);
+        }
+        Assert.Equal("#27272a", C.SurfaceRaised.ToHex());
+        Assert.Equal(onTheList, On(hover.FillFrom, C.SurfaceRaised).ToHex());
     }
 
     [Theory]

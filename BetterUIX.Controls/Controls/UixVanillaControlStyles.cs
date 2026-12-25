@@ -114,8 +114,9 @@ public static class UixVanillaControlStyles
     /// <summary>
     /// The selected row of a single-select list, derived from <paramref name="option"/> (<c>dropdown.option</c>) so that a style document
     /// written for that class alone keeps restyling the selected row: normal = its active look; hover = its hover look with the fill mixed
-    /// <see cref="OptionSelectedHoverTint"/> toward primary (alpha included, so a translucent or absent hover fill is tinted too); active = that hover pressed (the list does not draw it: a press picks the row);
-    /// disabled = the normal look at the option's disabled opacity.
+    /// <see cref="OptionSelectedHoverTint"/> toward primary, weighted by alpha like CSS <c>color-mix</c> (a transparent hover fill
+    /// becomes primary at that share); active = that hover pressed (the list does not draw it: a press picks the row); disabled = the
+    /// normal look at the option's disabled opacity.
     /// </summary>
     public static UixStateStyles DropDownOptionSelected(UixTheme theme, UixStateStyles option)
     {
@@ -123,9 +124,19 @@ public static class UixVanillaControlStyles
         ArgumentNullException.ThrowIfNull(option);
         UixColor primary = theme.Colors.Primary;
         UixVisual normal = option.Active;
-        UixVisual hover = option.Hover.WithGradient(UixColor.Lerp(option.Hover.FillFrom, primary, OptionSelectedHoverTint),
-            UixColor.Lerp(option.Hover.FillTo, primary, OptionSelectedHoverTint), option.Hover.GradientAngle);
+        UixVisual hover = option.Hover.WithGradient(MixByAlpha(option.Hover.FillFrom, primary, OptionSelectedHoverTint),
+            MixByAlpha(option.Hover.FillTo, primary, OptionSelectedHoverTint), option.Hover.GradientAngle);
         return new UixStateStyles(normal, hover, UixItemStates.Pressed(hover), normal with { Opacity = option.Disabled.Opacity });
+    }
+
+    /// <summary>
+    /// CSS <c>color-mix(in srgb, b amount, a)</c>: alpha is interpolated and each colour counts by its share of that alpha. Two opaque
+    /// colours give the same as <see cref="UixColor.Lerp"/>.
+    /// </summary>
+    private static UixColor MixByAlpha(UixColor a, UixColor b, float amount)
+    {
+        float alpha = a.A + (b.A - a.A) * amount;
+        return alpha <= 0f ? UixColor.Transparent : UixColor.Lerp(a, b, b.A * amount / alpha) with { A = alpha };
     }
 
     /// <summary>
