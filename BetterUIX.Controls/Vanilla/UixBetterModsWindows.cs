@@ -177,6 +177,14 @@ public static class UixTallSliderLayout
     /// </summary>
     public static double ValueShift(bool onBar) => (onBar ? ValueStart - ValuePadding : 0) - ValueClearance / 2;
 
+    /// <summary>Whether a value <paramref name="textWidthPx"/> wide goes on the bar: <see cref="ValueOnBar"/> with vanilla's widened box.</summary>
+    public static bool TextOnBar(double handlePositionPx, double textWidthPx, double scale)
+        => ValueOnBar(handlePositionPx, textWidthPx + ValueClearance * scale);
+
+    /// <summary>Where the value starts, in px from the slider's left edge: on the bar, or vanilla's place right of the handle.</summary>
+    public static double TextX(double handlePositionPx, bool onBar, double scale)
+        => onBar ? ValueStart * scale : (Padding + HandleWidth / 2 + ValuePadding) * scale + handlePositionPx + ValueRoomPx;
+
     private static UixRect Rect(double x, double y, double w, double h) => new((float)x, (float)y, (float)w, (float)h);
 }
 

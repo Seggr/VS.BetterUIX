@@ -228,6 +228,9 @@ internal static class LegacyTextButtonPatch
     /// </summary>
     public static void SetClass(GuiElementTextButton button, string className) => classes.AddOrUpdate(button, className);
 
+    /// <summary>Asks <see cref="LegacyRestyle.DrawsLikeVanilla"/> again for every type.</summary>
+    internal static void ForgetTypes() => VanillaDrawing.Clear();
+
     private static UixStateStyles Styles(UixTheme theme, GuiElementTextButton button)
     {
         int generation = UixStyleRegistry.Generation;
