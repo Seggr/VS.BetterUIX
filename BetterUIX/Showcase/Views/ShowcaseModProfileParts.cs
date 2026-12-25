@@ -14,7 +14,7 @@ namespace BetterUIX.Showcase.Views;
 /// the accent bar on the viewed profile and the dot on the applied one, the toggle-all box in its three states, and a version menu.
 /// Static: hosted in a <see cref="ShowcaseStaticHost"/>.
 /// </summary>
-internal sealed class ShowcaseModProfileParts : GuiElement
+internal sealed class ShowcaseModProfileParts : UixPassiveElement
 {
     private const double ListWidth = 184;
     private const double Gap = 24;
