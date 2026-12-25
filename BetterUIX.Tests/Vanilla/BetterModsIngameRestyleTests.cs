@@ -776,6 +776,9 @@ public sealed class BetterModsIngameRestyleTests
 
         public int Calls { get; private set; }
 
+        /// <summary><see cref="Compose"/> as a delegate that takes a mod cell; by method name only an exact signature would bind.</summary>
+        public Delegate As(Type type) => Delegate.CreateDelegate(type, this, typeof(CellComposer).GetMethod(nameof(Compose))!);
+
         public void Compose(object cell)
         {
             Calls++;
@@ -802,7 +805,7 @@ public sealed class BetterModsIngameRestyleTests
         CellComposer Composer(Action compose)
         {
             var composer = new CellComposer(compose);
-            statics.Set(type, "composeCell", Delegate.CreateDelegate(typeof(Action<>).MakeGenericType(cellType), composer, nameof(CellComposer.Compose)));
+            statics.Set(type, "composeCell", composer.As(typeof(Action<>).MakeGenericType(cellType)));
             return composer;
         }
         bool First() => (bool)Call(type, "ComposeFirst", cell, look)!;
@@ -849,7 +852,7 @@ public sealed class BetterModsIngameRestyleTests
             bridge.SetValue(null, RuntimeHelpers.GetUninitializedObject(bridge.PropertyType)); // the main menu's Mods screen is restyled
             statics.Set(type, "cellTexture", FieldRef(cellType, cellType, "modcellTexture"));
             var composer = new CellComposer(() => { }); // leaves the cell unpainted, so the prefix has nothing to draw
-            statics.Set(type, "composeCell", Delegate.CreateDelegate(typeof(Action<>).MakeGenericType(cellType), composer, nameof(CellComposer.Compose)));
+            statics.Set(type, "composeCell", composer.As(typeof(Action<>).MakeGenericType(cellType)));
 
             Call(type, prefix, cell, game.Api, 0.016f);
             Assert.Equal(1, composer.Calls);

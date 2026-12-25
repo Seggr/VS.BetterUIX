@@ -624,7 +624,7 @@ public class MainMenuPlaygroundJsSyncTests
     private const string IngameBetterModsJs = "ingame-bettermods-consts.js";
 
     [Fact]
-    public void BmIngame_MatchesUixBetterModsIngameLayout() => AssertConstBlock(IngameBetterModsJs, "BM_INGAME", typeof(UixBetterModsIngameLayout), 29);
+    public void BmIngame_MatchesUixBetterModsIngameLayout() => AssertConstBlock(IngameBetterModsJs, "BM_INGAME", typeof(UixBetterModsIngameLayout), 31);
 
     [Fact]
     public void BmAccent_MatchesUixProfileAccent() => AssertConstBlock(IngameBetterModsJs, "BM_ACCENT", typeof(UixProfileAccent), 4);

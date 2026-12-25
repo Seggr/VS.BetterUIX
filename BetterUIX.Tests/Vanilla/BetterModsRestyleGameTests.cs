@@ -136,7 +136,8 @@ public sealed class BetterModsRestyleGameTests
         HashSet<string> known = UixBetterModsIngameContract.ProfilesMembers.Concat(UixBetterModsIngameContract.PopupMembers)
             .Concat(UixBetterModsIngameContract.BrowserMembers).Select(m => m.Member).ToHashSet(StringComparer.Ordinal);
         string[] injected = Mod("BetterUIX.Vanilla.BetterModsIngame").GetMethods(Static | BindingFlags.DeclaredOnly)
-            .SelectMany(m => m.GetParameters()).Select(p => p.Name!).Where(n => n.StartsWith(prefix, StringComparison.Ordinal))
+            .SelectMany(m => m.GetParameters()).Select(p => p.Name ?? "") // the closure of a local function has no name
+            .Where(n => n.StartsWith(prefix, StringComparison.Ordinal))
             .Select(n => n[prefix.Length..]).Distinct().ToArray();
         Assert.True(injected.Length >= 30, $"only {injected.Length} injected fields found");
         Assert.All(injected, name => Assert.True(known.Contains(name) || FieldOf(typeof(GuiElementListMenu), name) is not null, name));
