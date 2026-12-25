@@ -475,6 +475,8 @@ internal sealed class VanillaUiHost : IDisposable
         // BetterMods' license, open mod page and performance windows: the primary button and two text tones on top of the global restyles
         // (a key each, only with RestyleTextButtons; postfixes on their private Compose()).
         BetterModsDialogs.Register(host, config);
+        // BetterMods' Mod Profiles, mod browser and config editor in a world.
+        BetterModsIngame.Register(host, config);
         return host;
     }
 
@@ -649,6 +651,7 @@ internal sealed class VanillaUiHost : IDisposable
         HudExtraStatbars.Reset();
         HydrateOrDiedrateDeficitStrip.Reset();
         BetterModsDialogs.Reset();
+        BetterModsIngame.Reset();
         LegacyTextButtonPatch.Reset();
         LegacySliderPatch.Reset();
         LegacyDropDownPatch.Reset();

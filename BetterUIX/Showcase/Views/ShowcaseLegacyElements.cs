@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using BetterUIX.Compat;
 using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
 using Cairo;
@@ -45,7 +46,7 @@ internal sealed class ShowcaseStaticHost : UixElement
         using var surface = new ImageSurface(Format.Argb32, w, h);
         using Context ctx = genContext(surface);
         inner.ComposeElements(ctx, surface);
-        generateTexture(surface, ref texture);
+        TextureUpload.Upload(api, surface, ref texture);
     }
 
     protected override void RenderElement(float deltaTime, UixVisual visual, UixRuntime runtime)

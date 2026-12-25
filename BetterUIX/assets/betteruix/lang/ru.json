@@ -278,6 +278,8 @@
   "modsscreen-viewing-applied": "Открыт активный профиль: изменения применяются сразу.",
   "modsscreen-viewing-other": "Открыт профиль {0}: изменения вступят в силу, когда вы его примените.",
   "modsscreen-viewing-unnamed": "Открыт этот профиль: изменения вступят в силу, когда вы его примените.",
+  "modsscreen-empty": "Нет модов по запросу «{0}»",
+  "modsscreen-empty-hint": "Фильтр ищет в названиях и идентификаторах модов.",
   "loading-saving-world": "Сохранение мира...",
   "controls-hotkey-prompt": "Нажмите клавишу…",
   "controls-iconpicker-empty": "Нет значков по запросу «{0}».",

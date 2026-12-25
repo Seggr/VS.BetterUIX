@@ -278,6 +278,8 @@
   "modsscreen-viewing-applied": "Viser den aktive profilen: endringer gjelder med en gang.",
   "modsscreen-viewing-other": "Viser {0}: endringer gjelder når profilen tas i bruk.",
   "modsscreen-viewing-unnamed": "Viser denne profilen: endringer gjelder når den tas i bruk.",
+  "modsscreen-empty": "Ingen modder samsvarer med «{0}»",
+  "modsscreen-empty-hint": "Filteret søker i modnavn og mod-ID-er.",
   "loading-saving-world": "Lagrer verdenen...",
   "controls-hotkey-prompt": "Trykk på en tast…",
   "controls-iconpicker-empty": "Ingen ikoner samsvarer med \"{0}\".",

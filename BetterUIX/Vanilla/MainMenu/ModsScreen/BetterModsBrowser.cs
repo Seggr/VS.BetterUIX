@@ -20,7 +20,7 @@ namespace BetterUIX.Vanilla.MainMenu.ModsScreen;
 /// placeholder (the logo itself still renders over it); the row's fonts are recoloured (title text, meta / subline muted, author link).
 /// </item>
 /// <item>The Mods screen's two popups (version picker <c>GuiElementVersionMenu</c>, rename panel <c>GuiElementRenamePanel</c>), on the
-/// main menu only (the in-game Mod Profiles dialog keeps BetterMods' look): their body / hover / button bakes run with the vanilla
+/// main menu only (those of a world: <c>BetterModsIngame.Popups.cs</c>): their body / hover / button bakes run with the vanilla
 /// <see cref="GuiStyle"/> colours they read swapped for theme values (prefix) and restored right after (finalizer), and
 /// <c>PopupChrome.ComposeFrame</c> bakes a themed border (<c>bettermods.popup</c>) instead of the dark bevel.</item>
 /// </list>

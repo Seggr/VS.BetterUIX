@@ -278,6 +278,8 @@
   "modsscreen-viewing-applied": "กำลังดูโปรไฟล์ที่ใช้งานอยู่: การเปลี่ยนแปลงมีผลทันที",
   "modsscreen-viewing-other": "กำลังดู {0}: การเปลี่ยนแปลงมีผลเมื่อใช้โปรไฟล์นี้",
   "modsscreen-viewing-unnamed": "กำลังดูโปรไฟล์นี้: การเปลี่ยนแปลงมีผลเมื่อใช้โปรไฟล์นี้",
+  "modsscreen-empty": "ไม่มีม็อดที่ตรงกับ \"{0}\"",
+  "modsscreen-empty-hint": "ตัวกรองค้นหาจากชื่อม็อดและไอดีม็อด",
   "loading-saving-world": "กำลังบันทึกโลก...",
   "controls-hotkey-prompt": "กดปุ่ม…",
   "controls-iconpicker-empty": "ไม่พบไอคอนที่ตรงกับ \"{0}\"",

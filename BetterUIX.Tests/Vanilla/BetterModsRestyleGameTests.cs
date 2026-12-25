@@ -125,6 +125,34 @@ public sealed class BetterModsRestyleGameTests
         Assert.True(checkedFields >= atLeast, $"{type}: only {checkedFields} injected fields found");
     }
 
+    /// <summary>
+    /// The three big windows in a world inject private fields of BetterMods, which is not there in a test. Every one of them must be in the
+    /// list that is checked before patching (or be a field of the game's own list menu), else an older BetterMods costs a warning.
+    /// </summary>
+    [GameInstalledFact]
+    public void IngameWindows_InjectedFields_AreInTheContract()
+    {
+        const string prefix = "___";
+        HashSet<string> known = UixBetterModsIngameContract.ProfilesMembers.Concat(UixBetterModsIngameContract.PopupMembers)
+            .Concat(UixBetterModsIngameContract.BrowserMembers).Select(m => m.Member).ToHashSet(StringComparer.Ordinal);
+        string[] injected = Mod("BetterUIX.Vanilla.BetterModsIngame").GetMethods(Static | BindingFlags.DeclaredOnly)
+            .SelectMany(m => m.GetParameters()).Select(p => p.Name ?? "") // the closure of a local function has no name
+            .Where(n => n.StartsWith(prefix, StringComparison.Ordinal))
+            .Select(n => n[prefix.Length..]).Distinct().ToArray();
+        Assert.True(injected.Length >= 30, $"only {injected.Length} injected fields found");
+        Assert.All(injected, name => Assert.True(known.Contains(name) || FieldOf(typeof(GuiElementListMenu), name) is not null, name));
+    }
+
+    /// <summary>What the rows and cards of Mod Profiles read from the game's mod cell.</summary>
+    [GameInstalledTheory]
+    [InlineData("modcellTexture", "LoadedTexture")]
+    [InlineData("warningIcon", "IAsset")]
+    [InlineData("leftHighlightTextureId", "Int32")]
+    [InlineData("rightHighlightTextureId", "Int32")]
+    [InlineData("switchOnTextureId", "Int32")]
+    public void ModCell_FieldsAreThere(string field, string type)
+        => Assert.Equal(type, FieldOf(Loaded.Value.Game.GetType("Vintagestory.Client.NoObf.GuiElementModCell", throwOnError: true)!, field)?.FieldType.Name);
+
     /// <summary>A private field of a base type is not listed on the type itself.</summary>
     private static FieldInfo? FieldOf(Type type, string name)
     {

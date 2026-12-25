@@ -30,6 +30,9 @@ internal static class LegacySwitchPatch
 
     private static readonly ConditionalWeakTable<GuiElementSwitch, SwitchMotion> Motions = new();
 
+    /// <summary>Switches drawn as large as their box (<see cref="SetLarge"/>).</summary>
+    private static readonly ConditionalWeakTable<GuiElementSwitch, object> Large = new();
+
     private static readonly Type[] VanillaTypes = { typeof(GuiElementSwitch) };
 
     private static readonly (string, Type[])[] DrawMethods =
@@ -130,7 +133,8 @@ internal static class LegacySwitchPatch
             float x = (float)(b.renderX + b.absPaddingX);
             float y = (float)(b.renderY + b.absPaddingY);
             float size = (float)Math.Min(b.InnerWidth, b.InnerHeight);
-            UixLegacySwitchGeometry g = UixLegacySwitchLayout.Compute(x, y, size, (float)GuiElement.scaled(___unscaledPadding));
+            UixLegacySwitchGeometry g = UixLegacySwitchLayout.Compute(x, y, size,
+                Large.TryGetValue(__instance, out _) ? 0f : (float)GuiElement.scaled(___unscaledPadding));
             if (g.Unit <= 0f)
             {
                 return false;
@@ -147,6 +151,23 @@ internal static class LegacySwitchPatch
         }
     }
 
-    /// <summary>Forgets the per-switch animations (host disposal).</summary>
-    public static void Reset() => Motions.Clear();
+    /// <summary>Draws <paramref name="sw"/> as large as its box, without vanilla's padding around it: for windows BetterUIX knows. <paramref name="large"/> false takes that back.</summary>
+    public static void SetLarge(GuiElementSwitch sw, bool large = true)
+    {
+        if (large)
+        {
+            Large.AddOrUpdate(sw, sw);
+        }
+        else
+        {
+            Large.Remove(sw);
+        }
+    }
+
+    /// <summary>Forgets the per-switch state (host disposal).</summary>
+    public static void Reset()
+    {
+        Motions.Clear();
+        Large.Clear();
+    }
 }

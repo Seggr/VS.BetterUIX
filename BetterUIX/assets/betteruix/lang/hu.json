@@ -278,6 +278,8 @@
   "modsscreen-viewing-applied": "Az alkalmazott profil látható: a módosítások azonnal életbe lépnek.",
   "modsscreen-viewing-other": "Megtekintve: {0}. A módosítások a profil alkalmazásakor lépnek életbe.",
   "modsscreen-viewing-unnamed": "Ez a profil látható. A módosítások az alkalmazásakor lépnek életbe.",
+  "modsscreen-empty": "Egyetlen mod sem felel meg ennek: „{0}”",
+  "modsscreen-empty-hint": "A szűrő a modok nevében és azonosítójában keres.",
   "loading-saving-world": "Világ mentése...",
   "controls-hotkey-prompt": "Nyomj egy gombot…",
   "controls-iconpicker-empty": "Nincs a keresésnek megfelelő ikon: „{0}”.",

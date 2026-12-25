@@ -278,6 +278,8 @@
   "modsscreen-viewing-applied": "適用中のプロファイルを表示しています。変更はすぐに反映されます。",
   "modsscreen-viewing-other": "{0} を表示しています。変更はプロファイルの適用時に反映されます。",
   "modsscreen-viewing-unnamed": "このプロファイルを表示しています。変更は適用時に反映されます。",
+  "modsscreen-empty": "「{0}」に一致するModはありません",
+  "modsscreen-empty-hint": "フィルターはModの名前とIDを検索します。",
   "loading-saving-world": "ワールドを保存中...",
   "controls-hotkey-prompt": "キーを押してください…",
   "controls-iconpicker-empty": "「{0}」に一致するアイコンはありません。",

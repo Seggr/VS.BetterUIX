@@ -43,6 +43,12 @@ public static class UixBetterModsStyles
     /// </summary>
     public const string HighlightClass = "bettermods.highlight";
 
+    /// <summary>
+    /// An entry of a BetterMods popup menu (version menu, "..." menu) on <see cref="PopupClass"/>: Hover = the pointer's entry. The chosen
+    /// entry is <c>dropdown.option.selected</c>; its check mark has the text colour of <see cref="HighlightClass"/>.
+    /// </summary>
+    public const string MenuEntryClass = "bettermods.menu.entry";
+
     /// <summary>A notification of BetterMods on the main menu (<c>BetterModsToast</c>): fill, border, radius, text colour.</summary>
     public const string ToastClass = "bettermods.toast";
 
@@ -72,6 +78,7 @@ public static class UixBetterModsStyles
         ScrimClass, BodyClass, LinkClass, HeaderClass, StatusClass, PopupClass, BrowseRowClass, BrowseLogoClass,
         DropDownHighlightClass, InputFocusClass, HighlightClass,
         ToastClass, ToastErrorClass, ToastAccentClass, ToastErrorAccentClass,
+        MenuEntryClass,
     };
 
     // ---------- BM_STYLE (playground mirror) ----------
@@ -90,6 +97,9 @@ public static class UixBetterModsStyles
 
     /// <summary>Alpha multiplier of the raised surface for a hovered mod DB browser row.</summary>
     public const float RowHoverFillAlpha = 0.6f;
+
+    /// <summary>How much white is mixed into the raised surface under a hovered popup menu entry.</summary>
+    public const float MenuHoverLighten = UixSelectionStyles.ItemHoverLighten;
 
     /// <summary>Alpha of the theme background for the logo well of a browser row.</summary>
     public const float LogoWellAlpha = 0.55f;
@@ -146,6 +156,7 @@ public static class UixBetterModsStyles
         UixStyleRegistry.Register(ToastErrorClass, ToastError);
         UixStyleRegistry.Register(ToastAccentClass, ToastAccent);
         UixStyleRegistry.Register(ToastErrorAccentClass, ToastErrorAccent);
+        UixStyleRegistry.Register(MenuEntryClass, MenuEntry);
     }
 
     /// <summary>The frozen parent's backdrop: the theme background at <see cref="ScrimAlpha"/>, square, full window.</summary>
@@ -304,6 +315,15 @@ public static class UixBetterModsStyles
         UixColorTokens c = theme.Colors;
         return UixStateStyles.Uniform(new UixVisual { Radius = theme.Radii.Md, BorderColor = c.FocusRing, BorderWidth = UixFocusRing.Width }
             .WithFill(c.Primary.MultiplyAlpha(InputFocusWashAlpha)));
+    }
+
+    /// <summary>A popup menu entry: no fill; under the pointer the highlight of every row on a raised surface (<see cref="UixSelectionStyles.ItemHighlight"/>).</summary>
+    public static UixStateStyles MenuEntry(UixTheme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        UixVisual normal = new UixVisual { Radius = theme.Radii.Sm, TextColor = theme.Colors.Text }.WithFill(UixColor.Transparent);
+        UixVisual hover = normal.WithFill(UixSelectionStyles.ItemHighlight(theme.Colors, false));
+        return new UixStateStyles(normal, hover, hover, normal with { Opacity = 0.5f });
     }
 
     /// <summary>Selection highlight: primary at <see cref="HighlightFillAlpha"/>, text primary lightened <see cref="HighlightTextLighten"/>.</summary>

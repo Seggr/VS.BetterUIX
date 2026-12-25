@@ -893,8 +893,8 @@ internal static class ModManagerLayout
     public static bool IsReplaced(object? tabs) => tabs is not null && replacedTabs.TryGetValue(tabs, out _) && ModsScreenState.Active(Part);
 
     /// <summary>
-    /// BetterMods' bulk checkbox render PREFIX: the BetterUIX checkbox (<c>checkbox</c> / <c>checkbox.checked</c>, a check for all, a
-    /// dash for some), centred on BetterMods' 25 px box. BetterMods' state, input and handler stay.
+    /// BetterMods' bulk checkbox render PREFIX: the BetterUIX checkbox (<c>checkbox</c>, <c>checkbox.checked</c> with a check for all,
+    /// <c>mods.bulk.mixed</c> with a dash for some), centred on BetterMods' 25 px box. BetterMods' state, input and handler stay.
     /// </summary>
     public static bool BulkRenderPrefix(GuiElement __instance)
     {
@@ -912,7 +912,7 @@ internal static class ModManagerLayout
             UixTheme theme = rt.Theme;
             UixTriState state = manager.BulkState(__instance);
             bool enabled = __instance is GuiElementControl control ? control.Enabled : true;
-            UixStateStyles styles = UixStyleRegistry.Resolve(state == UixTriState.None ? UixFormStyles.CheckboxClass : UixFormStyles.CheckboxCheckedClass, theme);
+            UixStateStyles styles = UixStyleRegistry.Resolve(UixModsScreenStyles.BulkClass(state), theme);
             bool hot = enabled && __instance.Bounds.PointInside(api.Input.MouseX, api.Input.MouseY);
             UixVisual v = enabled ? (hot ? styles.Hover : styles.Normal) : styles.Disabled;
             float s = (float)ModsPaint.Scale;

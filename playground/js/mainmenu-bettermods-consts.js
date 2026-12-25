@@ -180,6 +180,7 @@ export const BM_STYLE = {
   toastErrorHoverBorderLighten: 0.3,
   toastAccentAlpha: 0.8,
   errorLighten: 0.3,
+  menuHoverLighten: 0.15,
 };
 
 export const BM_TEXT = {

@@ -32,6 +32,9 @@ internal static class LegacySliderPatch
 
     private static readonly ConditionalWeakTable<GuiElementSlider, UixSliderTexts> Texts = new();
 
+    /// <summary>Sliders with a bar as high as the element (<see cref="SetTall"/>).</summary>
+    private static readonly ConditionalWeakTable<GuiElementSlider, object> Tall = new();
+
     private static readonly ConcurrentDictionary<Type, bool> VanillaDrawing = new();
 
     private static readonly Type[] VanillaTypes = { typeof(GuiElementSlider) };
@@ -138,7 +141,14 @@ internal static class LegacySliderPatch
         {
             var state = new UixVanillaSliderState(__instance.GetValue(), ___minValue, ___maxValue, ___alarmValue, ___unit, ___mouseDownOnSlider,
                 ___mouseOnSlider, ___padding, ___handleWidth);
-            UixSliderControl.DrawThemed(runtime, host.Api, __instance, state, texts, UixZ.Base);
+            if (Tall.TryGetValue(__instance, out _))
+            {
+                UixSliderControl.DrawThemedTall(runtime, host.Api, __instance, state, texts, UixZ.Base);
+            }
+            else
+            {
+                UixSliderControl.DrawThemed(runtime, host.Api, __instance, state, texts, UixZ.Base);
+            }
             return false;
         }
         catch (Exception ex)
@@ -148,6 +158,25 @@ internal static class LegacySliderPatch
             return true;
         }
     }
+
+    /// <summary>
+    /// Draws <paramref name="slider"/> with a bar as high as the element and its value on it (<see cref="UixSliderControl.DrawThemedTall"/>):
+    /// for windows BetterUIX knows. <paramref name="tall"/> false: the slim one again.
+    /// </summary>
+    public static void SetTall(GuiElementSlider slider, bool tall = true)
+    {
+        if (tall)
+        {
+            Tall.AddOrUpdate(slider, slider);
+        }
+        else
+        {
+            Tall.Remove(slider);
+        }
+    }
+
+    /// <summary>Asks <see cref="LegacyRestyle.DrawsLikeVanilla"/> again for every type.</summary>
+    internal static void ForgetTypes() => VanillaDrawing.Clear();
 
     public static void DisposePostfix(GuiElementSlider __instance) => Forget(__instance);
 
@@ -168,6 +197,7 @@ internal static class LegacySliderPatch
             entry.Value.Dispose();
         }
         Texts.Clear();
+        Tall.Clear();
         VanillaDrawing.Clear();
         scratchContext?.Dispose();
         scratchContext = null;

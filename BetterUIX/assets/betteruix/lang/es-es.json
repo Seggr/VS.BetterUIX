@@ -278,6 +278,8 @@
   "modsscreen-viewing-applied": "Estás viendo el perfil aplicado: los cambios se aplican al instante.",
   "modsscreen-viewing-other": "Estás viendo {0}: los cambios se aplican al aplicar el perfil.",
   "modsscreen-viewing-unnamed": "Estás viendo este perfil: los cambios tendrán efecto al aplicarlo.",
+  "modsscreen-empty": "Ningún mod coincide con «{0}»",
+  "modsscreen-empty-hint": "El filtro busca en los nombres y los ID de los mods.",
   "loading-saving-world": "Guardando el mundo...",
   "controls-hotkey-prompt": "Pulsa una tecla…",
   "controls-iconpicker-empty": "Ningún icono coincide con «{0}».",

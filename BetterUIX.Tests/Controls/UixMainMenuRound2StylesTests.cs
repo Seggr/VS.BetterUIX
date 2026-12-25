@@ -185,10 +185,10 @@ public class UixModsScreenStylesTests
     private static readonly UixColorTokens C = Theme.Colors;
 
     [Fact]
-    public void AllClasses_21_Distinct_ModsPrefix()
+    public void AllClasses_23_Distinct_ModsPrefix()
     {
-        Assert.Equal(21, UixModsScreenStyles.AllClasses.Length);
-        Assert.Equal(21, UixModsScreenStyles.AllClasses.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.Equal(23, UixModsScreenStyles.AllClasses.Length);
+        Assert.Equal(23, UixModsScreenStyles.AllClasses.Distinct(StringComparer.OrdinalIgnoreCase).Count());
         Assert.All(UixModsScreenStyles.AllClasses, n => Assert.StartsWith("mods.", n));
         Assert.Equal(
             new[]
@@ -196,7 +196,7 @@ public class UixModsScreenStylesTests
                 "mods.card", "mods.card.selected", "mods.card.off", "mods.card.error", "mods.card.icon", "mods.card.version", "mods.cardbutton",
                 "mods.cardbutton.warning", "mods.cardbutton.disabled", "mods.profiletab", "mods.profiletab.viewed", "mods.profiletab.applied",
                 "mods.detail", "mods.empty", "mods.version.remote", "mods.updatestatus", "mods.note", "mods.card.dim",
-                "mods.cardbutton.icon", "mods.cardbutton.icon.off", "mods.cardbutton.icon.slash",
+                "mods.cardbutton.icon", "mods.cardbutton.icon.off", "mods.cardbutton.icon.slash", "mods.profile.accent", "mods.bulk.mixed",
             },
             UixModsScreenStyles.AllClasses);
     }
@@ -506,6 +506,8 @@ public sealed class UixMainMenuRound2StyleRegistryTests : IDisposable
         UixModsScreenStyles.CardButtonIconClass => UixModsScreenStyles.CardButtonIcon(theme, off: false),
         UixModsScreenStyles.CardButtonIconOffClass => UixModsScreenStyles.CardButtonIcon(theme, off: true),
         UixModsScreenStyles.CardButtonIconSlashClass => UixModsScreenStyles.CardButtonIconSlash(theme),
+        UixModsScreenStyles.ProfileAccentClass => UixModsScreenStyles.ProfileAccent(theme),
+        UixModsScreenStyles.BulkMixedClass => UixModsScreenStyles.BulkMixed(theme),
         _ => throw new ArgumentOutOfRangeException(nameof(name)),
     };
 

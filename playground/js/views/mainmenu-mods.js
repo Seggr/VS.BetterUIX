@@ -323,10 +323,10 @@ function modsWindow(win) {
     + btn(SORT_LABELS[state.sort], { variant: 'outline', size: 'sm', iconRight: 'chevrons-up-down', cls: 'uix-mods-sort', attrs: `style="width:${MODS_MOCK.sortWidth}px" data-uix-style="button.outline" data-mods-sort title="Cycles Name, Enabled first, Updates first (not saved)"` })
     + `<span class="uix-mods-count" data-uix-style="label">${esc(modsCountText(onCount, MODS.length, shown.length, filtering))}</span></div>`
     + `<span class="uix-mods-master" style="left:${L.masterX + (MODS_CARD.switchColumn - 18) / 2}px;top:${L.toolbar.y + (L.toolbar.h - 18) / 2}px" title="Switch every shown mod (never BetterMods, core or blocked mods)">`
-    + `<input type="checkbox" class="uix-checkbox" data-uix-style="${master === 'none' ? 'checkbox' : 'checkbox.checked'}" aria-label="Switch all shown mods" data-mods-master="${master}"${master === 'all' ? ' checked' : ''}></span>`;
+    + `<input type="checkbox" class="uix-checkbox" data-uix-style="${master === 'none' ? 'checkbox' : master === 'some' ? 'mods.bulk.mixed' : 'checkbox.checked'}" aria-label="Switch all shown mods" data-mods-master="${master}"${master === 'all' ? ' checked' : ''}></span>`;
   const cards = shown.length
     ? shown.map((m) => card(m, L.cardWidth)).join('')
-    : `<div class="uix-mods-empty" data-uix-style="mods.empty">${icon('search', { size: 30 })}<p>No mods match “${esc(state.filter.trim())}”</p><small>The filter matches mod names and mod ids.</small>`
+    : `<div class="uix-mods-empty" data-uix-style="mods.empty">${icon('search', { size: 30 })}<p>No mods match "${esc(state.filter.trim())}"</p><small>The filter looks at mod names and mod ids.</small>`
       + btn('Clear filter', { variant: 'outline', size: 'sm', attrs: 'data-uix-style="button.outline" data-mods-clear' }) + '</div>';
   // The list scrolls with the BetterUIX scrollbar look (in game: vanilla's "scrollbar" element, drawn by UixScrollbar.DrawThemed).
   const list = `<div class="uix-iface-inset uix-mods-list" style="${px(L.list)}" role="list" aria-label="Installed mods"><div class="uix-mods-list__scroll" style="padding:${MODS_MOCK.listPadding}px">${cards}</div></div>`;
@@ -591,4 +591,5 @@ export const MODS_STYLE_CLASSES = [
   'mods.cardbutton', 'mods.cardbutton.warning', 'mods.cardbutton.disabled', 'mods.profiletab', 'mods.profiletab.viewed',
   'mods.profiletab.applied', 'mods.detail', 'mods.empty', 'mods.version.remote', 'mods.updatestatus', 'mods.note',
   'mods.card.dim', 'mods.cardbutton.icon', 'mods.cardbutton.icon.off', 'mods.cardbutton.icon.slash',
+  'mods.profile.accent', 'mods.bulk.mixed',
 ];

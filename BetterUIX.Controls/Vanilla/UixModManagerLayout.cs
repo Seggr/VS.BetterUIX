@@ -840,6 +840,14 @@ public static class UixModManagerText
     public const string MoreActions = "Actions";
     public const string Separator = " · ";
 
+    /// <summary>An empty mod list: <c>{0}</c> = the filter text or the chosen chip; the line below it only with a filter text.</summary>
+    public const string Empty = "No mods match \"{0}\"";
+
+    public const string EmptyHint = "The filter looks at mod names and mod ids.";
+
+    public const string EmptyKey = "betteruix:modsscreen-empty";
+    public const string EmptyHintKey = "betteruix:modsscreen-empty-hint";
+
     /// <summary>The badge of a core mod.</summary>
     public const string CoreBadge = "Core";
 

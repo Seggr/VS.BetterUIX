@@ -278,6 +278,8 @@
   "modsscreen-viewing-applied": "Je bekijkt het toegepaste profiel: wijzigingen zijn direct van kracht.",
   "modsscreen-viewing-other": "Je bekijkt {0}: wijzigingen gelden zodra je het profiel toepast.",
   "modsscreen-viewing-unnamed": "Je bekijkt dit profiel: wijzigingen gelden zodra je het toepast.",
+  "modsscreen-empty": "Geen mods gevonden voor \"{0}\"",
+  "modsscreen-empty-hint": "Het filter zoekt in namen en ID's van mods.",
   "loading-saving-world": "Wereld wordt bewaard...",
   "controls-hotkey-prompt": "Druk op een toets…",
   "controls-iconpicker-empty": "Geen pictogrammen gevonden voor \"{0}\".",

@@ -278,6 +278,8 @@
   "modsscreen-viewing-applied": "Đang xem hồ sơ đang áp dụng: thay đổi có hiệu lực ngay.",
   "modsscreen-viewing-other": "Đang xem {0}: thay đổi có hiệu lực khi áp dụng hồ sơ.",
   "modsscreen-viewing-unnamed": "Đang xem hồ sơ này: thay đổi có hiệu lực khi áp dụng hồ sơ.",
+  "modsscreen-empty": "Không có mod nào khớp với \"{0}\"",
+  "modsscreen-empty-hint": "Bộ lọc tìm trong tên và ID của mod.",
   "loading-saving-world": "Đang lưu thế giới...",
   "controls-hotkey-prompt": "Nhấn một phím…",
   "controls-iconpicker-empty": "Không có biểu tượng nào khớp với \"{0}\".",

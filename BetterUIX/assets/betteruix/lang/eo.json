@@ -278,6 +278,8 @@
   "modsscreen-viewing-applied": "Vi vidas la aplikitan profilon: ŝanĝoj efikas tuj.",
   "modsscreen-viewing-other": "Vi vidas {0}: ŝanĝoj efikos, kiam vi aplikos la profilon.",
   "modsscreen-viewing-unnamed": "Vi vidas ĉi tiun profilon: ŝanĝoj efikos, kiam vi aplikos ĝin.",
+  "modsscreen-empty": "Neniu modifo kongruas kun \"{0}\"",
+  "modsscreen-empty-hint": "La filtrilo serĉas en nomoj kaj identigiloj de modifoj.",
   "loading-saving-world": "Konservas la mondon...",
   "controls-hotkey-prompt": "Premu klavon…",
   "controls-iconpicker-empty": "Neniu bildsimbolo kongruas kun \"{0}\".",

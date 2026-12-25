@@ -278,6 +278,8 @@
   "modsscreen-viewing-applied": "적용된 프로필을 보는 중: 변경 사항이 즉시 적용됩니다.",
   "modsscreen-viewing-other": "{0} 보는 중: 프로필을 적용하면 변경 사항이 적용됩니다.",
   "modsscreen-viewing-unnamed": "이 프로필 보는 중: 프로필을 적용하면 변경 사항이 적용됩니다.",
+  "modsscreen-empty": "\"{0}\"와(과) 일치하는 모드가 없습니다",
+  "modsscreen-empty-hint": "필터는 모드 이름과 모드 ID를 검색합니다.",
   "loading-saving-world": "세계 저장 중...",
   "controls-hotkey-prompt": "키를 누르세요…",
   "controls-iconpicker-empty": "\"{0}\"에 맞는 아이콘이 없습니다.",
