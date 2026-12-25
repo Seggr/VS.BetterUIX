@@ -133,7 +133,7 @@ internal static class BetterModsPopups
             harmony.Patch(inputCompose, prefix: new HarmonyMethod(inputPrefix), postfix: new HarmonyMethod(inputPostfix));
             applied.Add((inputCompose, inputPrefix));
             applied.Add((inputCompose, inputPostfix));
-            BetterModsControls.Apply(harmony, applied);
+            BetterModsControls.Apply(harmony, logger, applied);
             BetterModsBrowser.Apply(harmony, applied, browser);
             questionTitles = BetterModsQuestionTitles.Resolve();
         }

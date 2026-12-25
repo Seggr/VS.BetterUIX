@@ -52,21 +52,27 @@ internal sealed class BetterModsPatcher
         }
         catch (Exception ex)
         {
-            foreach ((MethodBase original, MethodInfo own) in patcher.applied)
-            {
-                try
-                {
-                    harmony.Unpatch(original, own);
-                }
-                catch (Exception)
-                {
-                    // Best effort: the rest is removed with the main-menu patches.
-                }
-            }
+            Unpatch(harmony, patcher.applied);
             logger.Warning("[BetterUIX] BetterMods {0}: could not patch it; it keeps BetterMods' look: {1}", name, ex.Message);
             return;
         }
         patched.AddRange(patcher.applied.Select(a => a.Original).Distinct());
+    }
+
+    /// <summary>Removes exactly these patches, best effort: what is left goes with the main-menu patches.</summary>
+    public static void Unpatch(Harmony harmony, IEnumerable<(MethodBase Original, MethodInfo Patch)> applied)
+    {
+        foreach ((MethodBase original, MethodInfo own) in applied)
+        {
+            try
+            {
+                harmony.Unpatch(original, own);
+            }
+            catch (Exception)
+            {
+                // The next one may still work.
+            }
+        }
     }
 
     /// <summary>A type of BetterMods by its full name.</summary>

@@ -78,9 +78,11 @@ internal static class ModsScreenPatch
         SharedPatches.Add((dialogBackground, AccessTools.DeclaredMethod(typeof(ModsScreenPatch), nameof(DialogBackgroundPrefix)), true));
         SharedPatches.Add((inset, AccessTools.DeclaredMethod(typeof(ModsScreenPatch), nameof(InsetPrefix)), true));
         SharedPatches.Add((textButton, AccessTools.DeclaredMethod(typeof(ModsScreenPatch), nameof(TextButtonPostfix)), false));
-        MethodInfo textButtonRender = AccessTools.DeclaredMethod(typeof(GuiElementTextButton), nameof(GuiElementTextButton.RenderInteractiveElements),
-            new[] { typeof(float) }) ?? throw new MissingMethodException(nameof(GuiElementTextButton), nameof(GuiElementTextButton.RenderInteractiveElements));
-        SharedPatches.Add((textButtonRender, AccessTools.DeclaredMethod(typeof(ModsScreenPatch), nameof(TextButtonRenderPrefix)), true));
+        if (buttonDisabled is not null && AccessTools.DeclaredMethod(typeof(GuiElementTextButton), nameof(GuiElementTextButton.RenderInteractiveElements),
+            new[] { typeof(float) }) is { } textButtonRender)
+        {
+            SharedPatches.Add((textButtonRender, AccessTools.DeclaredMethod(typeof(ModsScreenPatch), nameof(TextButtonRenderPrefix)), true));
+        }
         SharedPatches.Add((scrollbarCompose, AccessTools.DeclaredMethod(typeof(ModsScreenPatch), nameof(ScrollbarComposePrefix)), true));
         SharedPatches.Add((scrollbarRecompose, AccessTools.DeclaredMethod(typeof(ModsScreenPatch), nameof(ScrollbarRecomposePrefix)), true));
         SharedPatches.Add((scrollbarRender, AccessTools.DeclaredMethod(typeof(ModsScreenPatch), nameof(ScrollbarRenderPrefix)), true));
@@ -122,6 +124,16 @@ internal static class ModsScreenPatch
             SharedPatches.Add((original, patch, prefix));
         }
         EnsureShared();
+    }
+
+    /// <summary>Takes back <see cref="AddShared"/>, also when it threw: a patch that stays listed would fail again on every screen. Never throws.</summary>
+    internal static void DropShared(MethodBase original, MethodInfo patch)
+    {
+        SharedPatches.RemoveAll(p => p.Original == original && p.Patch == patch);
+        if (sharedHarmony is { } harmony)
+        {
+            BetterModsPatcher.Unpatch(harmony, new[] { (original, patch) });
+        }
     }
 
     /// <summary>Re-applies a shared patch another owner of the id removed. Throws on a Harmony failure (callers log).</summary>
@@ -174,17 +186,40 @@ internal static class ModsScreenPatch
             clippingBounds = AccessTools.FieldRefAccess<GuiScreenMods, ElementBounds>("clippingBounds");
             staticElements = AccessTools.FieldRefAccess<GuiComposer, Dictionary<string, GuiElement>>("staticElements");
             interactiveElements = AccessTools.FieldRefAccess<GuiComposer, Dictionary<string, GuiElement>>("interactiveElements");
-            buttonNormal = AccessTools.FieldRefAccess<GuiElementTextButton, LoadedTexture>("normalTexture");
-            buttonHover = AccessTools.FieldRefAccess<GuiElementTextButton, LoadedTexture>("hoverTexture");
-            buttonActive = AccessTools.FieldRefAccess<GuiElementTextButton, LoadedTexture>("activeTexture");
-            buttonDisabled = AccessTools.FieldRefAccess<GuiElementTextButton, LoadedTexture>("disabledTexture");
             elementApi = AccessTools.FieldRefAccess<GuiElement, ICoreClientAPI>("api");
+            ResolveButtonFields(logger);
             return true;
         }
         catch (Exception ex)
         {
             logger.Warning("[BetterUIX] Mods screen restyle: GuiScreenMods / GuiComposer do not look like 1.22.7 ({0}); only the cards are restyled.", ex.Message);
             return false;
+        }
+    }
+
+    /// <summary>The text button's textures. Without them only the buttons keep the game's look, or only the disabled ones.</summary>
+    private static void ResolveButtonFields(ILogger logger)
+    {
+        buttonNormal = buttonHover = buttonActive = buttonDisabled = null;
+        try
+        {
+            AccessTools.FieldRef<GuiElementTextButton, LoadedTexture> normal = AccessTools.FieldRefAccess<GuiElementTextButton, LoadedTexture>("normalTexture");
+            buttonHover = AccessTools.FieldRefAccess<GuiElementTextButton, LoadedTexture>("hoverTexture");
+            buttonActive = AccessTools.FieldRefAccess<GuiElementTextButton, LoadedTexture>("activeTexture");
+            buttonNormal = normal;
+        }
+        catch (Exception ex)
+        {
+            logger.Warning("[BetterUIX] Mods screen restyle: GuiElementTextButton does not look like 1.22.7; the buttons keep the game's look: {0}", ex.Message);
+            return;
+        }
+        try
+        {
+            buttonDisabled = AccessTools.FieldRefAccess<GuiElementTextButton, LoadedTexture>("disabledTexture");
+        }
+        catch (Exception ex)
+        {
+            logger.Warning("[BetterUIX] Mods screen restyle: GuiElementTextButton does not look like 1.22.7; disabled buttons keep the game's look: {0}", ex.Message);
         }
     }
 
@@ -484,9 +519,9 @@ internal static class ModsScreenPatch
             Bake(api, theme, styles.Normal, text, w, h, size, ref buttonNormal(__instance));
             Bake(api, theme, styles.Hover, text, w, h, size, ref buttonHover!(__instance));
             Bake(api, theme, styles.Active, text, w, h, size, ref buttonActive!(__instance));
-            if (look?.Has(ElementLookOptions.DisabledLook) == true)
+            if (buttonDisabled is not null && look?.Has(ElementLookOptions.DisabledLook) == true)
             {
-                Bake(api, theme, styles.Disabled, text, w, h, size, ref buttonDisabled!(__instance));
+                Bake(api, theme, styles.Disabled, text, w, h, size, ref buttonDisabled(__instance));
             }
         }
         catch (Exception ex)
