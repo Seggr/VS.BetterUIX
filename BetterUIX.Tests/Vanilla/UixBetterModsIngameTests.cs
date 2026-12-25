@@ -83,6 +83,118 @@ public class UixBetterModsIngameTests
     public void ChipText_SplitsTheCountOff(string? text, string? label, string expectedLabel, string expectedCount)
         => Assert.Equal((expectedLabel, expectedCount), UixBetterModsIngameLayout.ChipText(text, label));
 
+    // ---------- text that has to stay in its box ----------
+
+    /// <summary>Every letter is half as wide as the text is high.</summary>
+    private static float Measure(string text, float size) => text.Length * size / 2f;
+
+    private static UixBetterModsFitText Fit(string label, string after, float room) => UixBetterModsFitText.Of(label, after, 5f, room, 16f, 13f, Measure);
+
+    [Theory]
+    [InlineData("Updates", "12", 200f, "Updates", "12", 16f)] // room enough: the theme's size
+    [InlineData("Updates", "", 56f, "Updates", "", 16f)]
+    [InlineData("Updates", "12", 70f, "Updates", "12", 13.6f)] // smaller, but whole
+    [InlineData("Aktualisierungen", "12", 70f, null, "12", 13.6f)] // shortened, the count stays
+    [InlineData("Updates", "12", 24f, null, "", 13.6f)] // no room for both: the count goes
+    [InlineData("", "12", 200f, "", "", 16f)]
+    public void FitText_ShrinksThenShortens(string label, string after, float room, string? expectedLabel, string expectedAfter, float expectedSize)
+    {
+        UixBetterModsFitText fit = Fit(label, after, room);
+        Assert.Equal(expectedAfter, fit.After);
+        Assert.Equal(expectedSize, fit.Size, 0.01f);
+        if (expectedLabel is not null)
+        {
+            Assert.Equal(expectedLabel, fit.Label);
+        }
+        else
+        {
+            Assert.True(fit.Label.Length < label.Length && fit.Label.EndsWith(UixTextFit.Ellipsis, StringComparison.Ordinal), fit.Label);
+        }
+    }
+
+    [Fact]
+    public void FitText_NeverLeavesItsRoom()
+    {
+        foreach (string label in new[] { "A", "Profil", "Alle Mods mit Aktualisierungen anzeigen", "\u6240\u6709\u6a21\u7ec4" })
+        {
+            foreach (string after in new[] { "", "3", "(nicht installiert)" })
+            {
+                for (float room = 0; room <= 400; room += 7)
+                {
+                    UixBetterModsFitText fit = Fit(label, after, room);
+                    float width = Measure(fit.Label, fit.Size) + (fit.After.Length == 0 ? 0 : 5f + Measure(fit.After, fit.Size));
+                    Assert.True(width <= room + 0.01f, $"{label} {after} in {room}: '{fit.Label}' '{fit.After}' is {width} wide");
+                }
+            }
+        }
+    }
+
+    /// <summary>The rooms grow with the box and the scale, stay inside the box, and a box too small has none.</summary>
+    [Theory]
+    [InlineData(0.5)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void TextRooms_AreInsideTheirBox(double scale)
+    {
+        foreach (System.Func<double, double, double> room in new System.Func<double, double, double>[]
+        {
+            UixBetterModsIngameLayout.TabTextRoom, UixBetterModsIngameLayout.ChipTextRoom, UixBetterModsIngameLayout.MenuTextRoom,
+        })
+        {
+            double width = 200 * scale;
+            Assert.InRange(room(width, scale), 1, width - 1);
+            Assert.Equal(room(200, 1) * scale, room(width, scale), 6);
+            Assert.Equal(0, room(2, scale));
+        }
+        // From the text's start its room ends inside the tab and the menu.
+        Assert.True(UixBetterModsIngameLayout.TabPadX + UixBetterModsIngameLayout.TabTextRoom(80, 1) < 80);
+        Assert.True(UixBetterModsIngameLayout.MenuTextX + UixBetterModsIngameLayout.MenuTextRoom(80, 1) < 80);
+    }
+
+    // ---------- low windows ----------
+
+    [Theory]
+    [InlineData(400d, true)]
+    [InlineData(92d, true)]
+    [InlineData(91d, false)]
+    [InlineData(60d, false)]
+    public void EmptyPlaces_InALowList_WithoutTheIcon(double height, bool icon)
+    {
+        (bool showsIcon, double line, double hint) = UixBetterModsIngameLayout.EmptyPlaces(height);
+        Assert.Equal(icon, showsIcon);
+        Assert.Equal(UixBetterModsIngameLayout.EmptyHintY - UixBetterModsIngameLayout.EmptyLineY, hint - line);
+        Assert.True(line - UixBetterModsIngameLayout.EmptyLineSize / 2 >= -height / 2);
+        Assert.True(hint + UixBetterModsIngameLayout.EmptyHintSize / 2 <= height / 2);
+        if (icon)
+        {
+            Assert.True(UixBetterModsIngameLayout.EmptyIconY - UixBetterModsIngameLayout.EmptyIcon / 2 >= -height / 2);
+        }
+    }
+
+    [Theory]
+    [InlineData(null, 80d)] // no status line
+    [InlineData(400d, 80d)] // below the row
+    [InlineData(180d, 80d)] // where the row ends
+    [InlineData(171d, 71d)] // over its lower margin: the surface ends above the text
+    [InlineData(120d, 80d)] // not over this row's margin
+    [InlineData(20d, 80d)]
+    public void BrowseRowHeight_EndsAboveTheStatus(double? status, double expected)
+        => Assert.Equal(expected, UixBetterModsIngameLayout.BrowseRowHeight(100, 80, status));
+
+    // ---------- menu rows ----------
+
+    /// <summary>The version menu's rows look like every other row on a raised surface.</summary>
+    [Fact]
+    public void MenuEntry_HoversLikeADropDownRow()
+    {
+        foreach (UixTheme theme in UixThemePresets.Ids.Select(id => UixThemePresets.Get(id).Theme))
+        {
+            UixStateStyles entry = UixBetterModsStyles.MenuEntry(theme), row = UixVanillaControlStyles.DropDownOption(theme);
+            Assert.Equal((row.Hover.FillFrom, row.Hover.FillTo, row.Hover.Radius), (entry.Hover.FillFrom, entry.Hover.FillTo, entry.Hover.Radius));
+            Assert.Equal(row.Normal.TextColor, entry.Normal.TextColor);
+        }
+    }
+
     // ---------- rows ----------
 
     [Theory]
@@ -235,6 +347,29 @@ public class UixBetterModsIngameTests
             Assert.Equal(members.Count, members.Distinct().Count());
             Assert.All(members, m => Assert.StartsWith("BetterMods.", m.Type, StringComparison.Ordinal));
         }
+    }
+
+    /// <summary>The installed BetterMods has everything the four lists name (else the restyle of that window stays off, without a message).</summary>
+    [BetterModsInstalledFact]
+    public void Contract_HoldsAgainstTheInstalledBetterMods()
+    {
+        BetterModsMetadata m = BetterModsMetadata.Instance;
+        string[] missing = new[]
+        {
+            UixBetterModsIngameContract.ProfilesMembers, UixBetterModsIngameContract.PopupMembers, UixBetterModsIngameContract.BrowserMembers,
+            UixBetterModsIngameContract.ConfigMembers,
+        }.SelectMany(members => UixBetterModsPopupContract.Missing(members, m.HasMember)).ToArray();
+        Assert.True(missing.Length == 0, $"not in {m.Source}: {string.Join(", ", missing)}");
+    }
+
+    /// <summary>What the restyle can do without, but then with a visible fault: all of it is in the versions known so far.</summary>
+    [BetterModsInstalledFact]
+    public void OptionalMembers_AreInTheInstalledBetterMods()
+    {
+        BetterModsMetadata m = BetterModsMetadata.Instance;
+        Assert.Equal("instance Int32", m.Shape(UixBetterModsIngameContract.ProfileTabs, UixBetterModsIngameContract.BakedActiveTab));
+        Assert.Equal("instance Int32", m.Shape(UixBetterModsIngameContract.ProfileTabs, UixBetterModsIngameContract.BakedHoveredTab));
+        Assert.IsType<string>(m.Constant(UixBetterModsPopupContract.ModDbBrowserUi, "StatusKey"));
     }
 
     [Fact]
