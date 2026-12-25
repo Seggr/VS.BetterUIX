@@ -548,7 +548,7 @@ public class UixBetterModsPopupIdTests
     /// <summary>BetterMods' id for a pop-up of no special kind.</summary>
     private const string Other = "other";
 
-    /// <summary>Not a question screen: the license window, which BetterUIX tells by its type (BetterMods 1.2.17 up).</summary>
+    /// <summary>Not a question screen: the license window, which BetterUIX tells by its type (BetterMods 1.2.18 up, for game 1.23 1.3.12 up).</summary>
     private const string License = "license";
 
     /// <summary>
