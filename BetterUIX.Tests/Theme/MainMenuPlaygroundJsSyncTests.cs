@@ -568,7 +568,7 @@ public class MainMenuPlaygroundJsSyncTests
 
     /// <summary>BM_STYLE = the public float consts of <see cref="UixBetterModsStyles"/> (its private ones are not mirrored).</summary>
     [Fact]
-    public void BmStyle_MatchesUixBetterModsStyles() => AssertConstBlock(BetterModsJs, "BM_STYLE", typeof(UixBetterModsStyles), 19);
+    public void BmStyle_MatchesUixBetterModsStyles() => AssertConstBlock(BetterModsJs, "BM_STYLE", typeof(UixBetterModsStyles), 20);
 
     /// <summary>
     /// QUESTION_KINDS ({ name: { id, icon, tone, confirm } }) equals <see cref="UixBetterModsQuestions.Ids"/> and <see cref="UixBetterModsQuestions.Kinds"/>.
@@ -618,6 +618,31 @@ public class MainMenuPlaygroundJsSyncTests
             // BROWSER_CLEAR_WIDTH mirror BetterMods' own ModDbBrowserUi.SortOptions / ModDbBrowserLayout.AddTopBar (BetterMods code, not a
             // BetterUIX C# const; BetterUIX restyles the screen BetterMods builds), so there is nothing in BetterUIX.Controls to sync with.
             new[] { "BM_MOCK", "BROWSER_SORTS", "BROWSER_DEFAULT_SORT", "BROWSER_FACETS", "BROWSER_CLEAR_WIDTH" });
+
+    // ---------- BetterMods dialogs in a world ----------
+
+    private const string IngameBetterModsJs = "ingame-bettermods-consts.js";
+
+    [Fact]
+    public void BmIngame_MatchesUixBetterModsIngameLayout() => AssertConstBlock(IngameBetterModsJs, "BM_INGAME", typeof(UixBetterModsIngameLayout), 29);
+
+    [Fact]
+    public void BmAccent_MatchesUixProfileAccent() => AssertConstBlock(IngameBetterModsJs, "BM_ACCENT", typeof(UixProfileAccent), 4);
+
+    [Fact]
+    public void IngameBetterModsJs_HasNoUnsyncedConstBlocks()
+        => AssertNoUnsyncedBlocks(IngameBetterModsJs, new[] { "BM_INGAME", "BM_ACCENT" }, Array.Empty<string>());
+
+    /// <summary>The ports place the accent bar and the end of a profile's name by the synced blocks, like the C# ones.</summary>
+    [Fact]
+    public void IngameBetterModsPorts_UseTheSyncedBlocks()
+    {
+        AssertModuleContains(IngameBetterModsJs, "profileAccent", ModuleFunctionBody(IngameBetterModsJs, "profileAccent"),
+            "const h = item.h - 2 * BM_ACCENT.insetY * s;",
+            "x: item.x + BM_ACCENT.x * s, y: item.y + BM_ACCENT.insetY * s, w: BM_ACCENT.width * s, h");
+        AssertModuleContains(IngameBetterModsJs, "profileTextRight", ModuleFunctionBody(IngameBetterModsJs, "profileTextRight"),
+            "return width - (BM_INGAME.dotRight + (applied ? BM_INGAME.dot + BM_INGAME.dotGap : 0)) * scale;");
+    }
 
     /// <summary>editorColumns reads the ConfigEditor.FillRows column rules from BM_EDITOR (PG-04: they were literals 60 / 8 / 40 / 10).</summary>
     [Fact]

@@ -34,7 +34,7 @@ public static class UixProfileAccent
 /// <summary>
 /// Lengths (unscaled) of BetterMods' in-game Mod Profiles window that BetterUIX paints to, as BetterMods lays them out
 /// (<c>GuiElementProfileList</c>, <c>GuiElementProfileTabs</c>, <c>GuiElementModChips</c>, <c>GuiElementVersionMenu</c>,
-/// <c>GuiElementRenamePanel</c>; playground: <c>BMI</c> in <c>js/mainmenu-bettermods-ingame-consts.js</c>).
+/// <c>GuiElementRenamePanel</c>; playground: <c>BM_INGAME</c> in <c>js/ingame-bettermods-consts.js</c>).
 /// </summary>
 public static class UixBetterModsIngameLayout
 {

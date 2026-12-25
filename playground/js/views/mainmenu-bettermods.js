@@ -855,4 +855,5 @@ export const BETTERMODS_STYLE_CLASSES = [
   'bettermods.scrim', 'bettermods.body', 'bettermods.link', 'bettermods.header', 'bettermods.status', 'bettermods.popup',
   'bettermods.browse.row', 'bettermods.browse.logo', 'bettermods.dropdown.highlight', 'bettermods.input.focus', 'bettermods.highlight',
   'bettermods.toast', 'bettermods.toast.error', 'bettermods.toast.accent', 'bettermods.toast.error.accent',
+  'bettermods.menu.entry',
 ];

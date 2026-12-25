@@ -1,24 +1,25 @@
-// CONCEPT, not approved yet: three BetterMods dialogs of a loaded world in the BetterUIX look: Mod Profiles (GuiDialogModProfiles, its
-// native and its classic layout), the mod browser (GuiDialogModDbBrowser) and the config editor (GuiDialogConfigEditor).
-// PAINT ONLY: every position, size, text and element order is BetterMods' (numbers in BMI, read from its source); anything it does not
-// have is a separate cell labelled "Variant" or "Optional addition". look 'before' draws what the game shows today: the parts the
-// in-game restyle already reaches keep the theme, BetterMods' own drawing is a stand-in with its fill values.
-// Each card is one sheet (data-bi-sheet) of labelled states; the concept PNGs are screenshots of these sheets.
-// Playground only: nothing here is synced with C#. Sample data and texts: bettermods-ingame-text.js.
+// BetterMods' three big dialogs in a world as BetterUIX paints them (C#: BetterUIX/Vanilla/BetterModsIngame/*): Mod Profiles
+// (GuiDialogModProfiles, native and classic layout), the mod browser (GuiDialogModDbBrowser) and the config editor
+// (GuiDialogConfigEditor). Approved 2026-12-24 (docs/concepts/bettermods-windows, pictures 20 to 42). PAINT ONLY: every position, size,
+// text and element order is BetterMods'. The numbers C# paints with come from ../ingame-bettermods-consts.js (synced); BMI holds the
+// rest of BetterMods' own layout, which only this page needs. Each entry is one sheet (data-bi-sheet) of labelled states.
+// Texts and sample data: ingame-bettermods-text.js.
 
-import { esc, icon } from '../_html.js';
-import { themeToCssVars } from '../../theme.js';
-import { editorColumns } from '../../mainmenu-bettermods-consts.js';
-import { MODS_MOCK, MODS_STYLE, modCardLayout } from '../../mainmenu-mods-consts.js';
-import { styleVars as popupVars } from '../mainmenu-bettermods.js';
-import * as D from './bettermods-ingame-text.js';
-import * as K from './kit.js';
+import { esc, icon, section } from './_html.js';
+import { themeToCssVars } from '../theme.js';
+import { BM_ACCENT, BM_INGAME, profileAccent, profileTextRight } from '../ingame-bettermods-consts.js';
+import { BM_STYLE, editorColumns } from '../mainmenu-bettermods-consts.js';
+import { MODS_MOCK, MODS_STYLE, modCardLayout } from '../mainmenu-mods-consts.js';
+import { styleVars as popupVars } from './mainmenu-bettermods.js';
+import * as D from './ingame-bettermods-text.js';
+import * as K from './mockups/kit.js';
 
 const { I } = K;
+const G = BM_INGAME;
 
-/** BetterMods' numbers (unscaled): ModManagerLayoutRules, GuiDialogModProfiles, ModListToolbar, GuiElementVersionMenu / RenamePanel,
+/** The rest of BetterMods' numbers (unscaled): ModManagerLayoutRules, GuiDialogModProfiles, ModListToolbar, GuiElementVersionMenu / RenamePanel,
  *  ModDbBrowserLayout, GuiElementModRow, ConfigEditor. */
-export const BMI = {
+const BMI = {
   padding: 20,
   top: 30,
   titleBar: 31,
@@ -39,8 +40,6 @@ export const BMI = {
   statusButton: 26,
   filter: 240,
   filterMin: 120,
-  profileItem: 30,
-  profileGap: 2,
   groupLabel: 18,
   sideGap: 6,
   buttonGap: 6,
@@ -68,14 +67,9 @@ export const BMI = {
   badgePadX: 6,
   badgeGap: 6,
   // popups
-  menuPad: 5,
-  menuEntryX: 10,
-  menuMarker: 14,
-  menuMarkerGap: 7,
   menuMinWidth: 100,
   menuAnchorGap: 3,
   menuLine: 24,
-  renamePad: 6,
   renameInput: 28,
   renameGap: 5,
   renameRow: 22,
@@ -85,7 +79,6 @@ export const BMI = {
   classicWidth: 700,
   classicMin: 320,
   tabRow: 30,
-  tabPad: 9,
   tabGap: 4,
   toolbarGap: 6,
   rowShift: 40,
@@ -210,7 +203,6 @@ const strip = (w, h, inner) => `<div class="mk-bi-frame mk-bi-strip" style="widt
 // ---------- mod rows (native layout) ----------
 
 const badge = (tone, label, w) => `<span class="uix-badge uix-badge--${tone} mk-bi-badge" data-uix-style="badge.${tone}" style="width:${w}px;height:${BMI.badgeH}px">${esc(label)}</span>`;
-const plainBadge = (tone, label, w) => `<span class="mk-bi-vbadge" data-tone="${tone}" style="width:${w}px;height:${BMI.badgeH}px">${esc(label)}</span>`;
 
 /** The notice line while nothing more urgent is up: BetterMods' update hint, else its default sentence. */
 function noticeOf(mods, L) {
@@ -229,20 +221,16 @@ function badgesOf(m, L) {
   return out;
 }
 
-const modIcon = (m, box, size, after) => (after
-  ? `<span class="uix-mods-icon" data-uix-style="mods.card.icon" style="--_hue:${m.hue};width:${box}px;height:${box}px">${icon(m.icon, { size })}</span>`
-  : `<span class="mk-bi-vicon" style="--_hue:${m.hue};width:${box}px;height:${box}px">${icon(m.icon, { size })}</span>`);
+const modIcon = (m, box, size) => `<span class="uix-mods-icon" data-uix-style="mods.card.icon" style="--_hue:${m.hue};width:${box}px;height:${box}px">${icon(m.icon, { size })}</span>`;
 
-/** The on / off control: BetterUIX's switch at 75 %, as on the main menu; before: the game's box with its water fill. */
-function modSwitch(cx, cy, on, after) {
+/** The on / off control: BetterUIX's switch at 75 %, as on the main menu. */
+function modSwitch(cx, cy, on) {
   const side = 27;
-  return after
-    ? `<span class="uix-mods-card__switch mk-abs" style="${at(cx - side / 2, cy - side / 2, side, side)}"><input type="checkbox" role="switch" class="uix-switch" data-uix-style="${on ? 'switch.checked' : 'switch'}" aria-label="On"${on ? ' checked' : ''}></span>`
-    : `<span class="mk-bi-vwell mk-abs" style="${at(cx - 12.5, cy - 12.5, 25, 25)}">${on ? '<i class="mk-bi-vwater" style="inset:4px"></i>' : ''}</span>`;
+  return `<span class="uix-mods-card__switch mk-abs" style="${at(cx - side / 2, cy - side / 2, side, side)}"><input type="checkbox" role="switch" class="uix-switch" data-uix-style="${on ? 'switch.checked' : 'switch'}" aria-label="On"${on ? ' checked' : ''}></span>`;
 }
 
 /** One 52 px row, w = cell width. hover: '' | 'row' | 'version' | 'menu'. */
-function modRow(m, w, y, { L = D.TEXT.en, after = true, hover = '' } = {}) {
+function modRow(m, w, y, { L = D.TEXT.en, hover = '' } = {}) {
   const B = BMI;
   const split = w - 2 * B.cellPadX - B.switchColumn;
   const verX = split - B.columnGap - B.versionW;
@@ -252,12 +240,12 @@ function modRow(m, w, y, { L = D.TEXT.en, after = true, hover = '' } = {}) {
   const mid = B.row / 2;
   const badges = badgesOf(m, L).map(([tone, label]) => [tone, label, Math.ceil(ink(label, 11, { weight: 700 })) + 2 * B.badgePadX]);
   const room = Math.max(60, tw - badges.reduce((n, b) => n + b[2] + B.badgeGap, 0));
-  const shown = elide(m.name, room, 16, { weight: 700, heading: after });
-  let bx = tx + ink(shown, 16, { weight: 700, heading: after });
+  const shown = elide(m.name, room, 16, { weight: 700, heading: true });
+  let bx = tx + ink(shown, 16, { weight: 700, heading: true });
   const badgeHtml = badges.map(([tone, label, bw]) => {
     const x = bx + B.badgeGap;
     bx = x + bw;
-    return bx > tx + tw + 1 ? '' : `<span class="mk-abs" style="${at(x, mid - B.lineOffset - B.badgeH / 2, bw, B.badgeH)}">${(after ? badge : plainBadge)(tone, label, bw)}</span>`;
+    return bx > tx + tw + 1 ? '' : `<span class="mk-abs" style="${at(x, mid - B.lineOffset - B.badgeH / 2, bw, B.badgeH)}">${badge(tone, label, bw)}</span>`;
   }).join('');
   const sub = m.error ? fill(L.error, m.error) : `${m.author} - ${m.desc}`;
   const picker = (m.versions ?? 1) > 1;
@@ -267,56 +255,52 @@ function modRow(m, w, y, { L = D.TEXT.en, after = true, hover = '' } = {}) {
     const vw = Math.ceil(ink(v, 14)) + (picker ? 2 * B.versionPadX + B.versionChevron : 0);
     const r = at(verX + B.versionW - vw, mid - B.versionH / 2, vw, B.versionH);
     version = !picker ? text(verX + B.versionW - vw - 4, mid - 11, vw + 4, v, { size: 14, h: 22, align: 'right', color: COLOR.muted, cls: 'label.muted' })
-      : after ? `<span class="uix-mods-version is-picker mk-abs mk-bi-ver${hover === 'version' ? ' is-hover' : ''}" data-uix-style="mods.card.version" style="${r}">${esc(v)}${icon('chevron-down', { size: 12 })}</span>`
-        : `<span class="mk-bi-vver mk-abs" style="${r}">${esc(v)}<i></i></span>`;
+      : `<span class="uix-mods-version is-picker mk-abs mk-bi-ver${hover === 'version' ? ' is-hover' : ''}" data-uix-style="mods.card.version" style="${r}">${esc(v)}${icon('chevron-down', { size: 12 })}</span>`;
   }
-  const menu = !m.actions ? '' : after
-    ? `<button type="button" class="uix-mods-iconbtn mk-abs${hover === 'menu' ? ' is-hover' : ''}" data-uix-style="mods.cardbutton.icon" aria-label="Actions" style="${at(menuX, mid - 14, 28, 28)}">${icon('more', { size: 14 })}</button>`
-    : `<span class="mk-bi-vsq mk-abs" style="${at(menuX, mid - 14, 28, 28)}">${icon('more', { size: 14 })}</span>`;
+  const menu = !m.actions ? '' : `<button type="button" class="uix-mods-iconbtn mk-abs${hover === 'menu' ? ' is-hover' : ''}" data-uix-style="mods.cardbutton.icon" aria-label="Actions" style="${at(menuX, mid - 14, 28, 28)}">${icon('more', { size: 14 })}</button>`;
   const state = m.error ? 'error' : m.on ? 'on' : 'off';
   const cls = { error: 'mods.card.error', on: 'mods.card', off: 'mods.card.off' }[state];
-  const body = `<span class="mk-abs" style="${at(B.rowIconX, mid - 20, 40, 40)}">${modIcon(m, 40, 22, after)}</span>`
-    + text(tx, mid - B.lineOffset - 10, tw, shown, { size: 16, weight: 700, heading: after }) + badgeHtml
+  const body = `<span class="mk-abs" style="${at(B.rowIconX, mid - 20, 40, 40)}">${modIcon(m, 40, 22)}</span>`
+    + text(tx, mid - B.lineOffset - 10, tw, shown, { size: 16, weight: 700, heading: true }) + badgeHtml
     + text(tx, mid + B.lineOffset - 8.5, tw, sub, { size: 14, color: m.error ? COLOR.danger : COLOR.muted, cls: 'mods.note' }) + menu + version;
   const boxX = w - 2 * B.cellPadX - 16.5 + B.cellPadX;
   return `<div class="mk-abs" style="${at(0, y, w, B.row)}">`
-    + (after ? `<div class="uix-mods-card mk-bi-card${hover ? ' is-hover' : ''}" data-uix-style="${cls}" data-state="${state}"></div>` : `<div class="mk-bi-vcard${hover ? ' is-hover' : ''}"></div>`)
+    + (`<div class="uix-mods-card mk-bi-card${hover ? ' is-hover' : ''}" data-uix-style="${cls}" data-state="${state}"></div>`)
     + body
-    + (state === 'off' ? (after ? `<span class="uix-mods-card__dim mk-bi-dim" data-uix-style="mods.card.dim" style="${at(2, 2, split - 2, B.row - 4)}"></span>` : '<span class="mk-bi-vdim"></span>') : '')
-    + modSwitch(boxX, mid, m.on, after) + '</div>';
+    + (state === 'off' ? (`<span class="uix-mods-card__dim mk-bi-dim" data-uix-style="mods.card.dim" style="${at(2, 2, split - 2, B.row - 4)}"></span>`) : '')
+    + modSwitch(boxX, mid, m.on) + '</div>';
 }
 
 // ---------- popups of Mod Profiles ----------
 
 /** GuiElementVersionMenu: right edge on the version button's right edge, 3 px under it. mode: list | loading. */
-function versionMenu(right, y, { entries = D.VERSIONS, hover = 1, after = true, status = '' } = {}) {
+function versionMenu(right, y, { entries = D.VERSIONS, hover = 1, status = '' } = {}) {
   const B = BMI;
-  const lead = B.menuEntryX + B.menuMarker + B.menuMarkerGap;
+  const lead = G.menuEntryX + G.menuMarker + G.menuMarkerGap;
   const widest = Math.max(...entries.map(([t, hint]) => ink(t, 16) + (hint ? 10 + ink(hint, 14) : 0)), status ? ink(status, 14) : 0);
-  const w = Math.ceil(Math.max(B.menuMinWidth, 2 * B.menuPad + lead + widest + B.menuEntryX));
-  const h = 2 * B.menuPad + (entries.length + (status ? 1 : 0)) * (B.menuLine + 6);
+  const w = Math.ceil(Math.max(B.menuMinWidth, 2 * G.menuPad + lead + widest + G.menuEntryX));
+  const h = 2 * G.menuPad + (entries.length + (status ? 1 : 0)) * (B.menuLine + 6);
   const rows = entries.map(([t, hint, flags], i) => {
     const f = (k) => flags.split(' ').includes(k);
     const color = f('more') ? 'color-mix(in srgb, var(--uix-color-primary) 70%, white)' : '';
-    return `<div class="mk-bi-entry${f('sel') ? ' is-sel' : ''}${i === hover ? ' is-hover' : ''}${after ? '' : ' is-before'}" data-uix-style="${f('db') ? 'mods.version.remote' : 'dropdown.option'}" style="top:${B.menuPad - 1 + i * (B.menuLine + 6)}px;height:${B.menuLine + 6}px;padding-left:${B.menuEntryX}px">`
-      + `<i style="width:${B.menuMarker}px;margin-right:${B.menuMarkerGap}px">${f('sel') ? icon('check', { size: 14 }) : f('db') ? icon('download', { size: 13 }) : ''}</i><span${f('db') ? ' class="is-db"' : ''}${color && after ? ` style="color:${color}"` : ''}>${esc(t)}</span>${hint ? `<small${f('warn') ? ` style="color:${COLOR.warning}"` : ''}>${esc(hint)}</small>` : ''}</div>`;
-  }).join('') + (status ? `<div class="mk-bi-entry" style="top:${B.menuPad - 1 + entries.length * (B.menuLine + 6)}px;height:${B.menuLine + 6}px;padding-left:${lead}px"><small style="margin:0">${esc(status)}</small></div>` : '');
-  return `<div class="${after ? 'mk-bi-popup' : 'mk-bi-vpopup'}" ${after ? 'data-uix-style="bettermods.popup"' : ''} style="${at(right - w, y, w, h)}">${rows}</div>`;
+    return `<div class="mk-bi-entry${f('sel') ? ' is-sel' : ''}${i === hover ? ' is-hover' : ''}" data-uix-style="${f('sel') ? 'bettermods.highlight' : f('db') ? 'mods.version.remote' : 'bettermods.menu.entry'}" style="top:${G.menuPad - 1 + i * (B.menuLine + 6)}px;height:${B.menuLine + 6}px;padding-left:${G.menuEntryX}px">`
+      + `<i style="width:${G.menuMarker}px;margin-right:${G.menuMarkerGap}px">${f('sel') ? icon('check', { size: 14 }) : f('db') ? icon('download', { size: 13 }) : ''}</i><span${f('db') ? ' class="is-db"' : ''}${color ? ` style="color:${color}"` : ''}>${esc(t)}</span>${hint ? `<small${f('warn') ? ` style="color:${COLOR.warning}"` : ''}>${esc(hint)}</small>` : ''}</div>`;
+  }).join('') + (status ? `<div class="mk-bi-entry" style="top:${G.menuPad - 1 + entries.length * (B.menuLine + 6)}px;height:${B.menuLine + 6}px;padding-left:${lead}px"><small style="margin:0">${esc(status)}</small></div>` : '');
+  return `<div class="mk-bi-popup" data-uix-style="bettermods.popup" style="${at(right - w, y, w, h)}">${rows}</div>`;
 }
 
 /** GuiElementRenamePanel. mode: rename | blank | confirm. */
-function renamePanel(x, y, value, { mode = 'rename', after = true, itemW = BMI.sidebar } = {}) {
+function renamePanel(x, y, value, { mode = 'rename', itemW = BMI.sidebar } = {}) {
   const B = BMI;
   const status = { rename: 'Enter saves, Esc cancels', blank: 'Name cannot be empty', confirm: 'Click again to delete' }[mode];
   const bw = Math.ceil(Math.max(buttonInk('Delete', 14), buttonInk('Confirm', 14))) + 20;
   const w = clamp(Math.ceil(12 + bw + 12 + ink('Enter saves, Esc cancels', 14)), Math.max(B.renameMin, itemW), B.renameMax);
-  const h = 2 * B.renamePad + B.renameInput + B.renameGap + B.renameRow;
-  const rowY = B.renamePad + B.renameInput + B.renameGap;
-  const inner = field(B.renamePad, B.renamePad, w - 12, B.renameInput, mode === 'blank' ? '' : value, { invalid: mode === 'blank', focus: mode !== 'confirm' })
-    + (after ? button(B.renamePad, rowY, bw, B.renameRow, mode === 'confirm' ? 'Confirm' : 'Delete', { variant: mode === 'confirm' ? 'danger' : 'outline', size: 14 })
-      : `<span class="mk-bi-vbtn mk-abs${mode === 'confirm' ? ' is-red' : ''}" style="${at(B.renamePad, rowY, bw, B.renameRow)}">${mode === 'confirm' ? 'Confirm' : 'Delete'}</span>`)
-    + text(B.renamePad + bw + 8, rowY, w - 12 - bw - 8, status, { size: 14, h: B.renameRow, align: 'right', color: mode === 'rename' ? COLOR.muted : COLOR.danger, cls: mode === 'rename' ? 'mods.note' : 'bettermods.status' });
-  return `<div class="${after ? 'mk-bi-popup' : 'mk-bi-vpopup'}" ${after ? 'data-uix-style="bettermods.popup"' : ''} style="${at(x, y, w, h)}"><div class="mk-abs" style="left:-1px;top:-1px">${inner}</div></div>`;
+  const h = 2 * G.renamePad + B.renameInput + B.renameGap + B.renameRow;
+  const rowY = G.renamePad + B.renameInput + B.renameGap;
+  const inner = field(G.renamePad, G.renamePad, w - 12, B.renameInput, mode === 'blank' ? '' : value, { invalid: mode === 'blank', focus: mode !== 'confirm' })
+    + (button(G.renamePad, rowY, bw, B.renameRow, mode === 'confirm' ? 'Confirm' : 'Delete', { variant: mode === 'confirm' ? 'danger' : 'outline', size: 14 }))
+    + text(G.renamePad + bw + 8, rowY, w - 12 - bw - 8, status, { size: 14, h: B.renameRow, align: 'right', color: mode === 'rename' ? COLOR.muted : COLOR.danger, cls: mode === 'rename' ? 'mods.note' : 'bettermods.status' });
+  return `<div class="mk-bi-popup" data-uix-style="bettermods.popup" style="${at(x, y, w, h)}"><div class="mk-abs" style="left:-1px;top:-1px">${inner}</div></div>`;
 }
 
 // ---------- Mod Profiles, native layout ----------
@@ -324,13 +308,12 @@ function renamePanel(x, y, value, { mode = 'rename', after = true, itemW = BMI.s
 const CHIP_MATCH = [() => true, (m) => m.on, (m) => !m.on, (m) => m.update || m.older, (m) => m.type === 'Code', (m) => m.type === 'Content'];
 
 /**
- * o: lang, W, H, scale (game window), after (look), profiles, viewed, mods, chip, sort, filter, empty, notice [text, tone], scroll,
- * hover { mod id: part }, hoverProfile, bar (variant: accent bar on the viewed profile), menu (mod id with the open version menu), rename (profile index), configs (Other configs), extra (additions).
+ * o: lang, W, H, scale (game window), profiles, viewed, mods, chip, sort, filter, empty, notice [text, tone], scroll,
+ * hover { mod id: part }, hoverProfile, menu (mod id with the open version menu), rename (profile index), configs (Other configs).
  */
 function native(o = {}) {
   const B = BMI;
   const L = D.TEXT[o.lang ?? 'en'];
-  const after = o.after ?? true;
   const scale = o.scale ?? 1;
   const uw = (o.W ?? 1280) / scale;
   const uh = (o.H ?? 720) / scale;
@@ -354,13 +337,13 @@ function native(o = {}) {
     headRight -= B.buttonGap + cw;
     parts.push(button(headRight, T, cw, B.header, L.configs));
   }
-  parts.push(text(0, T, headRight - B.gap, L.heading, { size: 20, h: 28, heading: true, weight: after ? 'var(--uix-weight-heading)' : 400, cls: 'label' }));
+  parts.push(text(0, T, headRight - B.gap, L.heading, { size: 20, h: 28, heading: true, weight: 'var(--uix-weight-heading)', cls: 'label' }));
 
   // chrome
   const bodyTop = T + B.header + B.gap;
   const barY = T + h - B.statusBar;
   const bodyBottom = barY - B.gap;
-  const rule = after ? 'mk-bi-rule' : 'mk-bi-vrule';
+  const rule = 'mk-bi-rule';
   parts.push(`<i class="${rule} mk-abs" data-uix-style="separator" style="${at(B.sidebar + B.sidebarGap / 2, bodyTop, 1, bodyBottom - bodyTop)}"></i><i class="${rule} mk-abs" data-uix-style="statusbar" style="${at(0, barY, w, 1)}"></i>`);
 
   // sidebar
@@ -370,21 +353,22 @@ function native(o = {}) {
   const hintY = applyY - B.sideGap - hint.length * LINE[14];
   parts.push(text(0, bodyTop, B.sidebar, L.profiles, { size: 14, h: B.groupLabel, color: COLOR.muted, cls: 'mods.note' }));
   const listY = bodyTop + B.groupLabel + B.sideGap;
-  const pitch = B.profileItem + B.profileGap;
+  const pitch = G.profileItem + G.profileGap;
   const listRoom = hintY - B.sideGap - B.header - B.sideGap - listY;
-  const listH = Math.min(profiles.length * pitch - B.profileGap, listRoom);
+  const listH = Math.min(profiles.length * pitch - G.profileGap, listRoom);
   const items = profiles.map((p, i) => {
     const on = i === viewed;
-    const room = B.sidebar - 14 - (p.applied ? 24 : 10);
-    const label = text(14, 0, room, p.name, { size: 16, h: B.profileItem, weight: on ? 700 : 400 });
-    const dot = !p.applied ? '' : after ? '<span class="uix-mods-tab__applied mk-bi-dot" data-uix-style="mods.profiletab.applied"></span>' : '<span class="mk-bi-vdot"></span>';
-    const cls = `${on ? ` is-on${o.bar ? ' has-bar' : ''}` : ''}${i === o.hoverProfile ? ' is-hover' : ''}`;
-    return `<div class="${after ? 'mk-bi-nav' : 'mk-bi-vnav'}${cls} mk-abs" data-uix-style="${on ? 'nav.item.selected' : 'nav.item'}" style="${at(0, i * pitch, B.sidebar, B.profileItem)}">${label}${dot}</div>`;
+    const room = profileTextRight(B.sidebar, p.applied, 1) - G.profileLabelX;
+    const bar = on ? `<i class="mk-bi-accent mk-abs" data-uix-style="mods.profile.accent" style="${K.px(profileAccent(K.rect(0, 0, B.sidebar, G.profileItem), 1))};border-radius:${BM_ACCENT.radius}px"></i>` : '';
+    const label = text(G.profileLabelX, 0, room, p.name, { size: 16, h: G.profileItem, weight: on ? 700 : 400 });
+    const dot = !p.applied ? '' : '<span class="uix-mods-tab__applied mk-bi-dot" data-uix-style="mods.profiletab.applied"></span>';
+    const cls = `${on ? ' is-on' : ''}${i === o.hoverProfile ? ' is-hover' : ''}`;
+    return `<div class="${'mk-bi-nav'}${cls} mk-abs" data-uix-style="${on ? 'nav.item.selected' : 'nav.item'}" style="${at(0, i * pitch, B.sidebar, G.profileItem)}">${bar}${label}${dot}</div>`;
   }).join('');
   parts.push(`<div class="mk-abs mk-bi-clip" style="${at(0, listY, B.sidebar, listH)}">${items}</div>`);
   parts.push(button(0, listY + listH + B.sideGap, B.sidebar, B.header, L.add));
   parts.push(hint.map((t, i) => text(0, hintY + i * LINE[14], B.sidebar, t, { size: 14, color: COLOR.muted, cls: 'mods.note' })).join(''));
-  parts.push(button(0, applyY, B.sidebar, B.header, L.apply, { variant: after ? 'primary' : 'outline' }));
+  parts.push(button(0, applyY, B.sidebar, B.header, L.apply, { variant: 'primary'}));
   parts.push(button(0, exportY, B.sidebar, B.header, L.export));
 
   // toolbar
@@ -401,8 +385,7 @@ function native(o = {}) {
   const bulkX = w - B.bulk;
   const countX = mx + filterW + B.gap + sortW + B.gap;
   parts.push(text(countX, bodyTop, bulkX - B.gap - countX, o.filter || o.chip ? `${fill(L.shown, shownMods.length)} · ${count}` : count, { size: 14, h: 28, align: 'right', color: COLOR.muted, cls: 'label.muted' }));
-  parts.push(after ? `<input type="checkbox" class="uix-checkbox mk-bi-bulk" data-uix-style="checkbox${o.empty ? '' : '.checked'}"${o.empty ? '' : ' data-bi-mixed'} aria-label="All shown mods" style="${at(bulkX + 3.5, bodyTop + 5, 18, 18)}">`
-    : `<span class="mk-bi-vwell mk-abs" style="${at(bulkX, bodyTop + 1.5, 25, 25)}"><i class="mk-bi-vwater" style="inset:10px 5px"></i></span>`);
+  parts.push(`<input type="checkbox" class="uix-checkbox mk-bi-bulk" data-uix-style="${o.empty ? 'checkbox' : 'mods.bulk.mixed'}"${o.empty ? '' : ' data-bi-mixed'} aria-label="All shown mods" style="${at(bulkX + 3.5, bodyTop + 5, 18, 18)}">`);
 
   // chips: only those that fit are drawn (ChipsThatFit)
   const chipY = bodyTop + B.header + B.gap;
@@ -411,7 +394,7 @@ function native(o = {}) {
     const cw = Math.ceil(ink(`${label}  00`, 14)) + 2 * B.chipPadX;
     if (cx + cw <= mw) {
       const sel = i === (o.chip ?? 0);
-      parts.push(`<button type="button" class="${after ? 'uix-chip' : `mk-bi-vchip${sel ? ' is-on' : ''}`} mk-bi-chip${i === o.hoverChip ? ' is-hover' : ''}" aria-pressed="${sel}" data-uix-style="${sel ? 'chip.selected' : 'chip'}" style="${at(mx + cx, chipY, cw, B.chipRow)}">${esc(label)}<span>${all.filter(CHIP_MATCH[i]).length}</span></button>`);
+      parts.push(`<button type="button" class="${'uix-chip'} mk-bi-chip${i === o.hoverChip ? ' is-hover' : ''}" aria-pressed="${sel}" data-uix-style="${sel ? 'chip.selected' : 'chip'}" style="${at(mx + cx, chipY, cw, B.chipRow)}">${esc(label)}<span>${all.filter(CHIP_MATCH[i]).length}</span></button>`);
     }
     cx += cw + B.gap;
   });
@@ -425,8 +408,8 @@ function native(o = {}) {
   const cellW = insetW - 2 * B.insetPad - 2 * B.listPad;
   const rowPitch = B.row + B.rowGap;
   const contentH = shownMods.length * rowPitch - B.rowGap + 2 * B.listPad;
-  const rows = shownMods.map((m, i) => modRow(m, cellW, B.listPad + i * rowPitch, { L, after, hover: m.id === o.menu ? 'version' : o.hover?.[m.id] })).join('');
-  const emptyHtml = o.empty && o.extra ? `<div class="uix-mods-empty mk-abs" data-uix-style="mods.empty" style="left:0;top:0;width:100%;height:100%">${icon('search', { size: 30 })}<p>No mods match "${esc(o.filter)}"</p><small>The filter looks at mod names and mod ids.</small></div>` : '';
+  const rows = shownMods.map((m, i) => modRow(m, cellW, B.listPad + i * rowPitch, { L, hover: m.id === o.menu ? 'version' : o.hover?.[m.id] })).join('');
+  const emptyHtml = o.empty ? `<div class="uix-mods-empty mk-abs" data-uix-style="mods.empty" style="left:0;top:0;width:100%;height:100%">${icon('search', { size: 30 })}<p>No mods match "${esc(o.filter)}"</p><small>The filter looks at mod names and mod ids.</small></div>` : '';
   parts.push(well(mx, top, insetW, bodyBottom - top, `<div class="mk-abs" style="left:${B.listPad}px;top:0">${rows}</div>${emptyHtml}`, { contentH: Math.max(bodyBottom - top - 6, contentH), scroll: o.scroll ?? 0 }));
 
   // status bar
@@ -438,19 +421,18 @@ function native(o = {}) {
   if (o.menu) {
     const i = shownMods.findIndex((m) => m.id === o.menu);
     const verRight = mx + B.insetPad + B.listPad + cellW - 2 * B.cellPadX - B.switchColumn - B.columnGap;
-    over.push(versionMenu(verRight, top + B.insetPad + B.listPad + i * rowPitch + B.row / 2 + B.versionH / 2 + B.menuAnchorGap, { after }));
+    over.push(versionMenu(verRight, top + B.insetPad + B.listPad + i * rowPitch + B.row / 2 + B.versionH / 2 + B.menuAnchorGap));
   }
-  if (o.rename !== undefined) over.push(renamePanel(0, listY + o.rename * pitch + B.profileItem + 3, profiles[o.rename].name, { after, mode: o.renameMode }));
+  if (o.rename !== undefined) over.push(renamePanel(0, listY + o.rename * pitch + G.profileItem + 3, profiles[o.rename].name, { mode: o.renameMode }));
   return dialog(L.title, w, T + h, parts.join(''), over.join(''), L.movable);
 }
 
 // ---------- Mod Profiles, classic layout ----------
 
-/** o: W, H, scale, after, profiles, viewed, mods, tabScroll 0..1, scroll. */
+/** o: W, H, scale, profiles, viewed, mods, tabScroll 0..1, scroll. */
 function classic(o = {}) {
   const B = BMI;
   const L = D.TEXT.en;
-  const after = o.after ?? true;
   const uw = (o.W ?? 1280) / (o.scale ?? 1);
   const uh = (o.H ?? 720) / (o.scale ?? 1);
   const w = clamp(uw - 2 * B.padding - B.reserve, B.classicMin, B.classicWidth);
@@ -462,15 +444,15 @@ function classic(o = {}) {
   // tabs
   let x = 0;
   const tabs = [...profiles.map((p) => p.name), '+'].map((name, i) => {
-    const tw = Math.ceil(ink(name, 16)) + 2 * B.tabPad + 1;
+    const tw = Math.ceil(ink(name, 16)) + 2 * G.tabPadX + 1;
     const on = i === viewed;
-    const cls = after ? 'uix-mods-tab mk-bi-tab' : 'mk-bi-vtab';
+    const cls = 'uix-mods-tab mk-bi-tab';
     const html = `<span class="${cls}${on ? ' is-on' : ''}${i === o.hoverTab ? ' is-hover' : ''}" aria-selected="${on}" data-uix-style="${on ? 'mods.profiletab.viewed' : 'mods.profiletab'}" style="${at(x, 0, tw, B.tabRow)}">${esc(name)}</span>`;
     x += tw + B.tabGap;
     return html;
   }).join('');
   const tabShift = Math.round(Math.max(0, x - B.tabGap - w) * (o.tabScroll ?? 0));
-  parts.push(`<div class="mk-abs mk-bi-clip${after ? ' mk-bi-tabs' : ''}" style="${at(0, B.top, w, B.tabRow)}"><div class="mk-abs" style="left:${-tabShift}px;top:0">${tabs}</div></div>`);
+  parts.push(`<div class="mk-abs mk-bi-clip${' mk-bi-tabs'}" style="${at(0, B.top, w, B.tabRow)}"><div class="mk-abs" style="left:${-tabShift}px;top:0">${tabs}</div></div>`);
   // toolbar
   const barY = B.top + B.tabRow + 4 + B.toolbarGap;
   const cellW = w - 2 * B.insetPad - 2 * B.listPad;
@@ -481,13 +463,12 @@ function classic(o = {}) {
   parts.push(field(0, barY, filterW, B.header, L.filter, { placeholder: true }), button(filterW + B.toolbarGap, barY, sortW, B.header, L.sorts[0]));
   const cx = filterW + sortW + 2 * B.toolbarGap;
   parts.push(text(cx, barY, boxX - B.toolbarGap - cx, fill(L.count, mods.filter((m) => m.on).length, mods.length), { size: 14, h: 28, align: 'right', color: COLOR.muted, cls: 'label.muted' }));
-  parts.push(after ? `<input type="checkbox" class="uix-checkbox mk-bi-bulk" data-uix-style="checkbox.checked" data-bi-mixed aria-label="All shown mods" style="${at(boxX + 3.5, barY + 5, 18, 18)}">`
-    : `<span class="mk-bi-vwell mk-abs" style="${at(boxX, barY + 1.5, 25, 25)}"><i class="mk-bi-vwater" style="inset:10px 5px"></i></span>`);
+  parts.push(`<input type="checkbox" class="uix-checkbox mk-bi-bulk" data-uix-style="mods.bulk.mixed" data-bi-mixed aria-label="All shown mods" style="${at(boxX + 3.5, barY + 5, 18, 18)}">`);
   // list
   const top = B.top + B.tabRow + 4 + B.rowShift;
   const pitch = card.height + 5;
   const contentH = mods.length * pitch - 5 + 2 * B.listPad;
-  parts.push(well(0, top, w, listH, `<div class="mk-abs" style="left:${B.listPad}px;top:0">${mods.map((m, i) => modCard(m, cellW, B.listPad + i * pitch, { L, after, hover: o.hover === m.id })).join('')}</div>`, { contentH, scroll: o.scroll ?? 0 }));
+  parts.push(well(0, top, w, listH, `<div class="mk-abs" style="left:${B.listPad}px;top:0">${mods.map((m, i) => modCard(m, cellW, B.listPad + i * pitch, { L, hover: o.hover === m.id })).join('')}</div>`, { contentH, scroll: o.scroll ?? 0 }));
   // notice, buttons
   const [note, tone] = noticeOf(mods, L);
   parts.push(text(0, top + listH + 8, w, wrap(note, w, 14)[0], { size: 14, h: 22, color: COLOR[tone] ?? COLOR.muted, cls: 'mods.note' }));
@@ -496,7 +477,7 @@ function classic(o = {}) {
   const bwOf = (label) => Math.max(80, smallWidth(label));
   const browse = 'Browse mods online';
   const centre = Math.round((full - bwOf(browse)) / 2);
-  parts.push(button(0, by, bwOf(L.apply), 34, L.apply, { variant: after ? 'primary' : 'outline' }), button(centre, by, bwOf(browse), 34, browse), button(full - bwOf(L.close), by, bwOf(L.close), 34, L.close));
+  parts.push(button(0, by, bwOf(L.apply), 34, L.apply, { variant: 'primary'}), button(centre, by, bwOf(browse), 34, browse), button(full - bwOf(L.close), by, bwOf(L.close), 34, L.close));
   const ex = bwOf(L.apply) + 6;
   if (ex + bwOf(L.export) < centre - 6) parts.push(button(ex, by, bwOf(L.export), 34, L.export));
   const cfg = full - bwOf(L.close) - 6 - bwOf(L.configs);
@@ -505,7 +486,7 @@ function classic(o = {}) {
 }
 
 /** One card of the classic list: the approved main-menu card (mods.card, UixModCardLayout). */
-function modCard(m, w, y, { L, after, hover }) {
+function modCard(m, w, y, { L, hover }) {
   const C = modCardLayout(w);
   const state = m.error ? 'error' : m.on ? 'on' : 'off';
   const cls = { error: 'mods.card.error', on: 'mods.card', off: 'mods.card.off' }[state];
@@ -515,10 +496,10 @@ function modCard(m, w, y, { L, after, hover }) {
   const vx = C.textRight - vw;
   const t = C.topLine;
   const right = vx - (m.update || m.older ? 24 : 0) - 10;
-  const name = m.type && !after ? `${m.name} (${L[m.type]})` : m.name;
-  const type = m.type && after ? [['secondary', L[m.type]], ...(m.core ? [['info', L.core]] : [])].map(([tone, label]) => [tone, label, Math.ceil(ink(label, 11, { weight: 700 })) + 12]) : [];
-  const shown = elide(name, right - t.x - type.reduce((n, b) => n + b[2] + 6, 0), 18, { heading: after, weight: after ? 600 : 400 });
-  let bx = t.x + ink(shown, 18, { heading: after, weight: after ? 600 : 400 }) + 6;
+  const name = m.name;
+  const type = m.type ? [['secondary', L[m.type]], ...(m.core ? [['info', L.core]] : [])].map(([tone, label]) => [tone, label, Math.ceil(ink(label, 11, { weight: 700 })) + 12]) : [];
+  const shown = elide(name, right - t.x - type.reduce((n, b) => n + b[2] + 6, 0), 18, { heading: true, weight: 600});
+  let bx = t.x + ink(shown, 18, { heading: true, weight: 600}) + 6;
   const badges = type.map(([tone, label, bw]) => { const s = `<span class="mk-abs" style="${at(bx, t.y + 3, bw, 16)}">${badge(tone, label, bw)}</span>`; bx += bw + 6; return s; }).join('');
   const offer = m.update ?? m.older;
   let btnX = C.textRight;
@@ -534,23 +515,22 @@ function modCard(m, w, y, { L, after, hover }) {
     const box = at(btnX, C.buttonRow.y, bw, 22);
     let html;
     if (offer && i === 0) html = text(btnX, C.buttonRow.y, bw, label, { size: 14, h: 22, align: 'center', color: m.update ? COLOR.success : COLOR.warning, cls: 'mods.updatestatus' });
-    else if (after) html = `<button type="button" class="uix-mods-cardbtn mk-abs" data-uix-style="mods.cardbutton${off ? '.disabled' : ''}"${off ? ' data-style="disabled" aria-disabled="true"' : ''} style="${box}">${label}</button>`;
-    else html = `<span class="mk-bi-vbtn mk-abs${off ? ' mk-bi-off' : ''}" style="${box}">${label}</span>`;
+    else html = `<button type="button" class="uix-mods-cardbtn mk-abs" data-uix-style="mods.cardbutton${off ? '.disabled' : ''}"${off ? ' data-style="disabled" aria-disabled="true"' : ''} style="${box}">${label}</button>`;
     btnX -= 6;
     return html;
   }).join('');
   // the card shows a load error only; author and description are in BetterMods' tooltip
   const sub = m.error ? fill(L.error, m.error) : '';
-  const mark = offer ? (after ? `<span class="uix-mods-umark mk-abs" data-uix-style="mods.updatestatus" style="left:${vx - 22}px;top:${t.y + 3}px">${icon('alert-triangle', { size: 16 })}</span>` : `<i class="mk-bi-vmark mk-abs" style="left:${vx - 22}px;top:${t.y + 4}px"></i>`) : '';
-  const version = !v ? '' : picker ? (after ? `<span class="uix-mods-version is-picker mk-abs mk-bi-ver" data-uix-style="mods.card.version" style="${at(vx, t.y, vw, 22)}">${esc(v)}${icon('chevron-down', { size: 12 })}</span>` : `<span class="mk-bi-vver mk-abs" style="${at(vx, t.y, vw, 22)}">${esc(v)}<i></i></span>`)
+  const mark = offer ? (`<span class="uix-mods-umark mk-abs" data-uix-style="mods.updatestatus" style="left:${vx - 22}px;top:${t.y + 3}px">${icon('alert-triangle', { size: 16 })}</span>`) : '';
+  const version = !v ? '' : picker ? (`<span class="uix-mods-version is-picker mk-abs mk-bi-ver" data-uix-style="mods.card.version" style="${at(vx, t.y, vw, 22)}">${esc(v)}${icon('chevron-down', { size: 12 })}</span>`)
     : text(vx - 4, t.y, vw + 4, v, { size: 14, h: 22, align: 'right', color: COLOR.muted, cls: 'label.muted' });
   return `<div class="mk-abs" style="${at(0, y, w, C.height)}">`
-    + (after ? `<div class="uix-mods-card mk-bi-card${hover ? ' is-hover' : ''}" data-uix-style="${cls}" data-state="${state}"></div>` : `<div class="mk-bi-vcard${hover ? ' is-hover' : ''}"></div>`)
-    + `<span class="mk-abs" style="${at(C.icon.x, C.icon.y, C.icon.w, C.icon.h)}">${modIcon(m, 88, 44, after)}</span>`
-    + text(t.x, t.y, Math.max(20, right - t.x), shown, { size: 18, h: 22, heading: after, weight: after ? 600 : 400 }) + badges + mark + version
+    + (`<div class="uix-mods-card mk-bi-card${hover ? ' is-hover' : ''}" data-uix-style="${cls}" data-state="${state}"></div>`)
+    + `<span class="mk-abs" style="${at(C.icon.x, C.icon.y, C.icon.w, C.icon.h)}">${modIcon(m, 88, 44)}</span>`
+    + text(t.x, t.y, Math.max(20, right - t.x), shown, { size: 18, h: 22, heading: true, weight: 600}) + badges + mark + version
     + text(C.middle.x, C.middle.y, C.middle.w, sub, { size: 14, h: 20, color: m.error ? COLOR.danger : COLOR.muted, cls: 'mods.note' }) + actions
-    + (state === 'off' ? (after ? `<span class="uix-mods-card__dim mk-bi-dim" data-uix-style="mods.card.dim" style="${at(2, 2, C.clickSplit - 2, C.height - 4)}"></span>` : '<span class="mk-bi-vdim"></span>') : '')
-    + modSwitch(boxCentre(w), C.topLineCentre, m.on, after) + '</div>';
+    + (state === 'off' ? (`<span class="uix-mods-card__dim mk-bi-dim" data-uix-style="mods.card.dim" style="${at(2, 2, C.clickSplit - 2, C.height - 4)}"></span>`) : '')
+    + modSwitch(boxCentre(w), C.topLineCentre, m.on) + '</div>';
 }
 const boxCentre = (w) => w - BMI.cellPadX - 16.5;
 
@@ -564,7 +544,7 @@ const browserSize = ({ W = 1280, H = 720, scale = 1 } = {}) => {
 const FACETS = [['Side', 44, 120, 'All sides'], ['Type', 44, 140, 'All types'], ['Tags', 44, 150, ''], ['Show', 48, 150, 'All mods'], ['Game', 48, 160, 'Any game version']];
 
 /** GuiElementModRow: one row of the mod DB list. hover: '' | 'row' | 'author'. */
-function dbRow([name, author, summary, downloads, hue, ic, installed], w, y, { after, hover = '' }) {
+function dbRow([name, author, summary, downloads, hue, ic, installed], w, y, { hover = '' } = {}) {
   const meta = `${downloads} downloads`;
   const mw = Math.ceil(ink(meta, 14)) + 2;
   const tx = 5 + 40 + 8;
@@ -572,21 +552,20 @@ function dbRow([name, author, summary, downloads, hue, ic, installed], w, y, { a
   const by = ink('by ', 14);
   const aw = Math.min(tw - by, ink(author, 14));
   const link = 'color-mix(in srgb, var(--uix-color-primary) 70%, white)';
-  return `<div class="mk-abs" style="${at(0, y, w, BMI.dbRow)}">${after ? `<div class="uix-bmp-row mk-bi-card${hover ? ' is-hover' : ''}" data-uix-style="bettermods.browse.row"></div>` : `<div class="mk-bi-vcard${hover ? ' is-hover' : ''}"></div>`}`
-    + (after ? `<span class="uix-bmp-row__logo mk-abs" data-uix-style="bettermods.browse.logo" style="${at(5, 5, 40, 40)};--_hue:${hue}">${icon(ic, { size: 22 })}</span>` : `<span class="mk-abs" style="${at(5, 5, 40, 40)}">${modIcon({ hue, icon: ic }, 40, 22, false)}</span>`)
-    + text(tx, 3, tw - mw - 10, (installed ? '[installed]  ' : '') + name, { size: 19, weight: 700, heading: after }) + text(w - 5 - mw, 6, mw, meta, { size: 14, align: 'right', color: COLOR.muted, cls: 'label.muted' })
-    + text(tx, 26, by + 4, 'by', { size: 14, color: COLOR.muted }) + text(tx + by, 26, aw + 1, author, { size: 14, color: after ? link : '#c9a26b', cls: 'bettermods.link', html: hover === 'author' ? `<u>${esc(author)}</u>` : '' })
+  return `<div class="mk-abs" style="${at(0, y, w, BMI.dbRow)}">${`<div class="uix-bmp-row mk-bi-card${hover ? ' is-hover' : ''}" data-uix-style="bettermods.browse.row"></div>`}`
+    + (`<span class="uix-bmp-row__logo mk-abs" data-uix-style="bettermods.browse.logo" style="${at(5, 5, 40, 40)};--_hue:${hue}">${icon(ic, { size: 22 })}</span>`)
+    + text(tx, 3, tw - mw - 10, (installed ? '[installed]  ' : '') + name, { size: 19, weight: 700, heading: true }) + text(w - 5 - mw, 6, mw, meta, { size: 14, align: 'right', color: COLOR.muted, cls: 'label.muted' })
+    + text(tx, 26, by + 4, 'by', { size: 14, color: COLOR.muted }) + text(tx + by, 26, aw + 1, author, { size: 14, color: link, cls: 'bettermods.link', html: hover === 'author' ? `<u>${esc(author)}</u>` : '' })
     + text(tx + by + aw, 26, tw - by - aw, ` - ${summary}`, { size: 14, color: COLOR.muted, html: `&nbsp;${esc(elide(`- ${summary}`, tw - by - aw - 6, 14))}` }) + '</div>';
 }
 
-/** The list view. o: size, after, state: '' | loading | error, open: 'sort' | 'side' | 'tags' | 'show', hover (row index), filtering. */
+/** The list view. o: size, state: '' | loading | error, open: 'sort' | 'side' | 'tags' | 'show', hover (row index), filtering. */
 function browserList(o = {}) {
   const B = BMI;
-  const after = o.after ?? true;
   const { w, h } = browserSize(o);
   const parts = [];
   const over = [];
-  parts.push(text(0, 30, w, 'Browse mods online', { size: 20, h: 30, weight: after ? 'var(--uix-weight-heading)' : 700, heading: true, cls: 'label' }));
+  parts.push(text(0, 30, w, 'Browse mods online', { size: 20, h: 30, weight: 'var(--uix-weight-heading)', heading: true, cls: 'label' }));
   const y = 66;
   const searchW = Math.min(0.42 * w, 300);
   const sortX = searchW + 12 + 46;
@@ -617,7 +596,7 @@ function browserList(o = {}) {
   else if (o.state === 'error') parts.push(text(0, listY, w, 'Could not reach the mod DB (the connection timed out). Press Refresh to try again.', { size: 14, h: 24, color: COLOR.danger, cls: 'bettermods.status' }));
   else {
     const n = Math.floor((listBottom - listY) / (B.dbRow + B.dbGap));
-    D.DB.slice(0, n).forEach((d, i) => parts.push(dbRow(d, w, listY + i * (B.dbRow + B.dbGap), { after, hover: o.hover === i ? o.hoverPart ?? 'row' : '' })));
+    D.DB.slice(0, n).forEach((d, i) => parts.push(dbRow(d, w, listY + i * (B.dbRow + B.dbGap), { hover: o.hover === i ? o.hoverPart ?? 'row' : '' })));
   }
   parts.push(button(0, footY, 76, B.bar, 'Close'), button(92, footY, 86, B.bar, 'Refresh'));
   if (!o.state) parts.push(text((w - 180) / 2, footY + 6, 180, o.filtering ? 'Page 1 of 8' : 'Page 1 of 443', { size: 14, h: 20, align: 'center', color: COLOR.muted, cls: 'label.muted' }));
@@ -628,10 +607,9 @@ function browserList(o = {}) {
   return dialog('Browse mods online', w, 30 + h, parts.join(''), over.join(''));
 }
 
-/** The detail view. o: open 'version', state: '' | empty, status (queued), clash. */
+/** The detail view. o: open 'version', state: '' | empty, status (queued). */
 function browserDetail(o = {}) {
   const B = BMI;
-  const after = o.after ?? true;
   const { w, h } = browserSize(o);
   const link = (s) => `<span class="uix-bmp-link" data-uix-style="bettermods.link">${esc(s)}</span>`;
   const footY = 30 + h - B.bar;
@@ -639,7 +617,7 @@ function browserDetail(o = {}) {
   const bodyY = 88;
   const bodyH = installY - 10 - bodyY;
   const toc = o.state === 'empty' ? 0 : Math.min(170, Math.max(120, 0.22 * w));
-  const parts = [text(0, 30, w, 'Hearth & Kiln', { size: 20, h: 30, weight: after ? 'var(--uix-weight-heading)' : 700, heading: true, cls: 'label' }),
+  const parts = [text(0, 30, w, 'Hearth & Kiln', { size: 20, h: 30, weight: 'var(--uix-weight-heading)', heading: true, cls: 'label' }),
     text(0, 66, w, '', { size: 16, h: 20, html: `by ${link('Marla Stone')} &nbsp; 412.6k downloads &nbsp; 9.8k follows &nbsp; &nbsp; &nbsp; ${link('Engage In Mod Drama')}` })];
   if (toc) {
     parts.push(text(0, bodyY, toc, 'Contents', { size: 15, h: 20, weight: 700, cls: 'label' }));
@@ -650,7 +628,7 @@ function browserDetail(o = {}) {
   let ty = 6;
   const body = o.state === 'empty' ? text(10, 8, dw - 26, 'This mod has no description.', { color: COLOR.muted })
     : D.DESC.map(([t, ps], i) => {
-      let s = text(10, ty, dw - 26, t, { size: 19, h: 28, weight: 700, heading: after });
+      let s = text(10, ty, dw - 26, t, { size: 19, h: 28, weight: 700, heading: true });
       ty += 30;
       if (i === 0) { s += `<span class="mk-bi-shot mk-abs" style="${at(10, ty, Math.min(420, dw - 26), 110)}">${icon('flame', { size: 40 })}</span>`; ty += 118; }
       for (const p of ps) for (const row of wrap(p, dw - 26, 16)) { s += text(10, ty, dw - 26, row, { size: 16, h: 25 }); ty += 25; }
@@ -661,9 +639,8 @@ function browserDetail(o = {}) {
   // right-aligned: label, version list, button; the note is on the left below them
   const ddX = w - 136 - 8 - 200;
   parts.push(text(ddX - 56, installY + 5, 52, 'Version'), field(ddX, installY, 200, 28, D.RELEASES[0], { dropdown: true, open: o.open === 'version' }),
-    after ? button(w - 136, installY, 136, 28, 'Queue install', { variant: 'primary' }) : button(w - 136, installY, 136, 28, 'Queue install').replace('<span>', '<span class="mk-bi-strong">'));
-  // BetterMods draws the outcome 4 px below the note, so both lines run into each other (o.clash); without it the note gives way
-  if (!o.status || o.clash) parts.push(text(0, installY + 32, w, 'Installing happens on the main menu; queued here while a world is open.', { size: 14, h: 18, color: COLOR.muted, cls: 'label.muted' }));
+    button(w - 136, installY, 136, 28, 'Queue install', { variant: 'primary' }));
+  if (!o.status) parts.push(text(0, installY + 32, w, 'Installing happens on the main menu; queued here while a world is open.', { size: 14, h: 18, color: COLOR.muted, cls: 'label.muted' }));
   if (o.status) parts.push(text(0, installY + 36, w, 'Queued Hearth & Kiln 1.5.0 (1 in the queue). It installs from the main-menu mods list.', { size: 14, h: 18, color: COLOR.warning, cls: 'bettermods.status' }));
   parts.push(button(0, footY, 86, B.bar, '< Back'), button(w - 156, footY, 156, B.bar, 'Open mod page'));
   const over = o.open === 'version' ? dropMenu(ddX, installY + 28, 200, D.RELEASES, { sel: 0, hover: 2 }) : '';
@@ -672,34 +649,25 @@ function browserDetail(o = {}) {
 
 // ---------- config editor ----------
 
-function editorControl(it, x, y, w, after, off) {
+function editorControl(it, x, y, w, off) {
   const h = 26;
   const dim = off ? ' mk-bi-off' : '';
-  if (after) {
-    if (it.c === 'switch') {
-      const g = I.legacySwitchGeometry(x, y, 26, 0);
-      return `<button type="button" role="switch" class="uix-iface-switch mk-abs${dim}" data-uix-style="${it.v ? 'switch.checked' : 'switch'}" aria-checked="${it.v}" aria-label="${esc(it.t)}" style="${K.px(g.track)};--_u:${g.unit}"></button>`;
-    }
-    if (it.c === 'slider') {
-      const V = I.VANILLA_CONTROLS;
-      const g = I.sliderControlGeometry({ x: 0, y: 0, w, h }, V.sliderPadding, V.sliderHandleWidth, it.v, it.min, it.max, 18, 22);
-      return `<div class="uix-iface-vslider mk-bi-slider${off ? ' is-disabled' : ''}" style="${at(x, y, w, h)}"><span class="uix-iface-vslider__track" data-uix-style="slider.track" style="${K.px(g.track)}"></span><span class="uix-iface-vslider__fill" data-uix-style="slider.fill" style="${K.px(g.fill)}"></span><span class="uix-iface-vslider__thumb" data-uix-style="slider" style="${K.px(g.thumb)}"></span><b>${it.v}${it.unit}</b></div>`;
-    }
-    const end = it.c === 'number' ? `<i class="mk-bi-field__step" data-uix-style="input.stepper">${icon('chevron-up', { size: 10 })}${icon('chevron-down', { size: 10 })}</i>` : '';
-    return field(x, y, w, h, it.v, { dropdown: it.c === 'dropdown', invalid: !!it.error, off, open: it.open }).replace(/<\/span>$/, `${end}</span>`);
+  if (it.c === 'switch') {
+    const g = I.legacySwitchGeometry(x, y, 26, 0);
+    return `<button type="button" role="switch" class="uix-iface-switch mk-abs${dim}" data-uix-style="${it.v ? 'switch.checked' : 'switch'}" aria-checked="${it.v}" aria-label="${esc(it.t)}" style="${K.px(g.track)};--_u:${g.unit}"></button>`;
   }
-  if (it.c === 'switch') return `<span class="mk-bi-vwell mk-abs${dim}" style="${at(x, y, 26, 26)}">${it.v ? '<i class="mk-bi-vwater" style="inset:4px"></i>' : ''}</span>`;
   if (it.c === 'slider') {
-    const pos = Math.round((w - 8 - 7.5) * ((it.v - it.min) / (it.max - it.min)));
-    return `<span class="mk-bi-vwell mk-abs${dim}" style="${at(x, y, w, h)}"><i class="mk-bi-vwater" style="left:4px;top:4px;width:${pos + 5}px;height:18px"></i><i class="mk-bi-vhandle" style="left:${pos}px;top:-4px"></i><b class="mk-bi-vvalue">${it.v}${it.unit}</b></span>`;
+    const V = I.VANILLA_CONTROLS;
+    const g = I.sliderControlGeometry({ x: 0, y: 0, w, h }, V.sliderPadding, V.sliderHandleWidth, it.v, it.min, it.max, 18, 22);
+    return `<div class="uix-iface-vslider mk-bi-slider${off ? ' is-disabled' : ''}" style="${at(x, y, w, h)}"><span class="uix-iface-vslider__track" data-uix-style="slider.track" style="${K.px(g.track)}"></span><span class="uix-iface-vslider__fill" data-uix-style="slider.fill" style="${K.px(g.fill)}"></span><span class="uix-iface-vslider__thumb" data-uix-style="slider" style="${K.px(g.thumb)}"></span><b>${it.v}${it.unit}</b></div>`;
   }
-  return `<span class="mk-bi-vwell mk-abs${dim}" style="${at(x, y, w, h)}"><b>${esc(it.v)}</b>${it.c === 'number' ? '<i class="mk-bi-vspin"></i>' : it.c === 'dropdown' ? '<i class="mk-bi-varrow"></i>' : ''}</span>`;
+  const end = it.c === 'number' ? `<i class="mk-bi-field__step" data-uix-style="input.stepper">${icon('chevron-up', { size: 10 })}${icon('chevron-down', { size: 10 })}</i>` : '';
+  return field(x, y, w, h, it.v, { dropdown: it.c === 'dropdown', invalid: !!it.error, off, open: it.open }).replace(/<\/span>$/, `${end}</span>`);
 }
 
-/** o: size, after, items, files (several files = drop-down), readOnly, page [name, from, to, of, page, pages], status [text, tone], open 'file' | 'section', scroll. */
+/** o: size, items, files (several files = drop-down), readOnly, page [name, from, to, of, page, pages], status [text, tone], open 'file' | 'section', scroll. */
 function editor(o = {}) {
   const B = BMI;
-  const after = o.after ?? true;
   const uw = (o.W ?? 1280) / (o.scale ?? 1);
   const uh = (o.H ?? 720) / (o.scale ?? 1);
   const w = clamp(uw - 2 * B.padding - B.reserve, B.editorMin, B.editorWidth);
@@ -738,17 +706,17 @@ function editor(o = {}) {
     if (it.heading || it.sub) {
       if (ry) ry += it.heading ? 10 : 4;
       const hh = it.heading ? 28 : 24;
-      rows += it.heading ? `<span class="mk-bi-line${after ? ' mk-bi-head' : ''}" data-uix-style="bettermods.header" style="left:0;top:${ry}px;width:${inner}px;height:${hh}px;line-height:${hh}px;font-size:${after ? 18 : 20}px">${esc(it.heading)}</span>`
-        : text(0, ry, inner, it.sub, { h: hh, weight: 700, color: after ? COLOR.muted : '', heading: after, cls: 'label.muted' });
+      rows += it.heading ? `<span class="mk-bi-line${' mk-bi-head'}" data-uix-style="bettermods.header" style="left:0;top:${ry}px;width:${inner}px;height:${hh}px;line-height:${hh}px;font-size:${18}px">${esc(it.heading)}</span>`
+        : text(0, ry, inner, it.sub, { h: hh, weight: 700, color: COLOR.muted, heading: true, cls: 'label.muted' });
       ry += hh + 2 + 6;
       continue;
     }
     const label = wrap(it.t, cols.labelWidth, 16).slice(0, 2);
     label.forEach((t, i) => { rows += text(0, ry + 3 + i * 20, cols.labelWidth, t); });
-    rows += editorControl(it, cols.controlX, ry, cols.controlWidth, after, o.readOnly);
+    rows += editorControl(it, cols.controlX, ry, cols.controlWidth, o.readOnly);
     if (hasReset && it.d !== undefined) {
       const changed = String(it.d) !== String(it.v);
-      rows += after ? button(inner - rw, ry + 1, rw, 24, 'Reset', { state: changed ? '' : 'disabled', size: 14 }) : `<span class="mk-bi-vbtn mk-abs${changed ? '' : ' mk-bi-off'}" style="${at(inner - rw, ry + 1, rw, 24)}">Reset</span>`;
+      rows += button(inner - rw, ry + 1, rw, 24, 'Reset', { state: changed ? '' : 'disabled', size: 14 });
     }
     let rh = Math.max(26, 4 + label.length * 20);
     if (it.note) { rows += text(0, ry + 3 + label.length * 20, cols.labelWidth, it.note, { size: 13, color: COLOR.muted, cls: 'label.muted' }); rh = 4 + label.length * 20 + 16; }
@@ -763,7 +731,7 @@ function editor(o = {}) {
   y += 28;
   const cw = Math.max(80, smallWidth('Cancel'));
   parts.push(button(0, y, cw, 34, 'Cancel'));
-  if (!o.readOnly) parts.push(button(w - cw, y, cw, 34, 'Save', { variant: after ? 'primary' : 'outline' }));
+  if (!o.readOnly) parts.push(button(w - cw, y, cw, 34, 'Save', { variant: 'primary'}));
   return dialog('Settings: Hearth & Kiln', w, y + 34, parts.join(''), over.join(''));
 }
 
@@ -772,25 +740,18 @@ function editor(o = {}) {
 const ROW_W = 701;
 const M = Object.fromEntries(D.MODS.map((m) => [m.id, m]));
 const rowStrip = (m, opts) => strip(ROW_W + 16, 68, modRow(m, ROW_W, 8, opts).replace('left:0px', 'left:8px'));
-const THEMED_TODAY = 'Today themed: window, title bar, Movable, text buttons, filter box, inset, scrollbar. BetterMods\' own drawing, not themed: profile list, chips, check box, rules, rows';
 
 const S = {
   'bi-profiles': () => sheet('Mod Profiles in a world', [cell('Normal', stage(native({ hover: { carry: 'row' } })), 'the viewed profile is the applied one; the mouse is over Carry Baskets')], { note: 'Game window 1280 x 720 at GUI scale 1. BetterMods\' own layout (native), only painted.' }),
-  'bi-profiles-before': () => {
-    const o = { W: 800, H: 720, hover: { carry: 'row' } };
-    return sheet('Mod Profiles: today and after', [cell('Before (today)', stage(native({ ...o, after: false }), { ...o, crop: 10 }), 'BetterMods\' own parts are a stand-in'), cell('After', stage(native(o), { ...o, crop: 10 }), 'same places, sizes and texts')], { cols: 2, note: `Game window 800 x 720, so that both fit side by side. ${THEMED_TODAY}, version menu, rename panel.` });
-  },
   'bi-rows': () => sheet('Mod Profiles: every state of a mod row', [
     cell('On', rowStrip(M.carry)), cell('Off', rowStrip(M.wool), 'the name side is dimmed, the switch is not'),
     cell('Mouse over the row', rowStrip(M.carry, { hover: 'row' }), 'lighter border'), cell('Mouse over the version', rowStrip(M.carry, { hover: 'version' }), 'accent border'),
     cell('Update for this game version', rowStrip(M.hearth)), cell('Update only for an older game version', rowStrip(M.orchard)),
     cell('Release was retracted', rowStrip(M.river)), cell('Mod could not be loaded', rowStrip(M.prospect)),
     cell('Mod of the game itself', rowStrip(M.survival)), cell('Mouse over the "more" button', rowStrip(M.hearth, { hover: 'menu' })),
-    cell('Before: on', rowStrip(M.hearth, { after: false }), 'stand-in'), cell('Before: off', rowStrip(M.wool, { after: false }), 'stand-in'),
   ], { cols: 2, note: 'BetterMods has no selected mod row; what can be selected is a profile on the left and a filter above the list.' }),
   'bi-applied': () => sheet('Mod Profiles: other profile, notice after Apply', [
     cell('Another profile is viewed, filter "Enabled" chosen', stage(native({ viewed: 2, chip: 1, hoverProfile: 1, hoverChip: 3 }), { crop: 10 }), 'mouse over the second profile and over "Updates"'),
-    cell('Variant: accent bar on the viewed profile', stage(native({ viewed: 2, hoverProfile: 1, bar: true }), { crop: K.rect(0, 80, 1000, 190) }), 'BetterMods draws a bar and a frame there today; the profile list on the main menu has neither'),
     cell('Right after Apply Profile', stage(native({ notice: 'done' }), { crop: K.rect(200, 76, 800, 140) }), 'the line keeps the colour it had: the update hint is in the success tone'),
     cell('No updates', stage(native({ notice: [D.TEXT.en.notice, ''] }), { crop: K.rect(200, 76, 800, 140) }), 'the usual hint'),
     cell('Restart needed', stage(native({ notice: ['Restart the game to use the new version of Hearth & Kiln.', 'warning'] }), { crop: K.rect(200, 76, 800, 140) }), 'the same line in the warning tone'),
@@ -801,30 +762,23 @@ const S = {
     cell('Menu open on Hearth & Kiln', stage(native({ menu: 'hearth' }), { crop: K.rect(180, 170, 810, 480) }), 'faint = on the mod DB, not installed yet; mouse over 1.5.0'),
     cell('All parts', strip(236, 252, versionMenu(204, 16, { hover: 3 }))),
     cell('While the mod DB is asked', strip(236, 252, versionMenu(204, 16, { entries: D.VERSIONS.slice(2, 5), hover: -1, status: 'Loading versions...' }))),
-    cell('Before', strip(236, 252, versionMenu(204, 16, { after: false, hover: 3 })), 'stand-in'),
   ].reduce((a, c, i) => (i === 0 ? [c.replace('mk-bi-cell', 'mk-bi-cell is-wide')] : [...a, c]), []), { cols: 3 }),
   'bi-rename': () => sheet('Mod Profiles: rename panel', [
     cell('Right-click on a profile', stage(native({ rename: 1 }), { crop: K.rect(0, 0, 980, 330) })).replace('mk-bi-cell', 'mk-bi-cell is-wide'),
     cell('Name is empty', strip(262, 90, renamePanel(12, 12, '', { mode: 'blank' }))), cell('Delete pressed once', strip(262, 90, renamePanel(12, 12, 'Hollow Oak server', { mode: 'confirm' }))),
-    cell('Before', strip(262, 90, renamePanel(12, 12, 'Hollow Oak server', { after: false })), 'stand-in'),
   ], { cols: 3 }),
   'bi-empty': () => sheet('Mod Profiles: the filter finds nothing', [
-    cell('As BetterMods has it: an empty list', stage(native({ filter: 'windmill', empty: true }), { crop: K.rect(195, 76, 790, 584) })),
-    cell('Optional addition: say so in the list', stage(native({ filter: 'windmill', empty: true, extra: true }), { crop: K.rect(195, 76, 790, 584) }), 'BetterMods has no such text; same look as on the main menu'),
-  ], { cols: 2 }),
+    cell('Filter without a match', stage(native({ filter: 'windmill', empty: true }), { crop: K.rect(195, 76, 790, 584) }), 'the text of the main menu\'s Mods screen'),
+  ]),
   'bi-classic': () => sheet('Mod Profiles, classic layout', [cell('Normal', stage(classic({ hover: 'carry' })), 'BetterMods uses it when the window is too small for the other layout, or when that one is switched off')], { note: 'Game window 1280 x 720 at GUI scale 1.' }),
   'bi-classic-tabs': () => {
     const o = { W: 1280, H: 720, scale: 2 };
-    return sheet('Classic layout: many profiles, smallest case, before', [
+    return sheet('Classic layout: many profiles, smallest case', [
       cell('Tabs scrolled to the end', stage(classic({ profiles: D.LONG_PROFILES, viewed: 9, tabScroll: 1, hoverTab: 10 }), { crop: K.rect(0, 0, 768, 330) }), 'mouse over a tab; the strip scrolls with the mouse wheel'),
-      cell('Before', stage(classic({ profiles: D.LONG_PROFILES, viewed: 9, tabScroll: 1, hoverTab: 10, after: false }), { crop: K.rect(0, 0, 768, 330) }), 'stand-in'),
       cell('GUI scale 2 in a 1280 x 720 window', stage(classic(o), o), 'the native layout does not fit; BetterMods\' classic dialog is 14 units taller than this window, so its edges are cut').replace('mk-bi-cell', 'mk-bi-cell is-wide'),
     ], { cols: 2 });
   },
   'bi-browser': () => sheet('Mod browser in a world: list', [cell('Mod list', stage(browserList({ hover: 1 })), 'mouse over the second row')], { note: 'Game window 1280 x 720 at GUI scale 1.' }),
-  'bi-browser-before': () => sheet('Mod browser: today and after', [
-    cell('Before (today)', stage(browserList({ after: false, W: 1000, hover: 1 }), { W: 1000, crop: 10 }), 'the rows are BetterMods\' own drawing (stand-in)'), cell('After', stage(browserList({ W: 1000, hover: 1, hoverPart: 'author' }), { W: 1000, crop: 10 }), 'mouse over an author'),
-  ], { cols: 2, note: 'Game window 1000 x 720. Today themed: window, title bar, Movable, search box, drop-downs, buttons. Not themed: the rows with logo, link and texts.' }),
   'bi-browser-states': () => sheet('Mod browser: loading, error, open drop-downs', [
     cell('Loading', stage(browserList({ state: 'loading' }), { crop: K.rect(0, 0, 936, 260) })), cell('Mod DB not reachable', stage(browserList({ state: 'error' }), { crop: K.rect(0, 0, 936, 260) })),
     cell('Sort open', stage(browserList({ open: 'sort' }), { crop: K.rect(0, 0, 936, 360) })), cell('Tags open, filters set', stage(browserList({ open: 'tags', filtering: true }), { crop: K.rect(0, 0, 936, 360) }), 'several tags can be chosen'),
@@ -834,15 +788,10 @@ const S = {
     const low = { crop: K.rect(0, 380, 936, 208) };
     return sheet('Mod browser: one mod, more states', [
       cell('Version list open', stage(browserDetail({ open: 'version' }), { crop: K.rect(0, 380, 936, 270) }), 'opens over the footer'), cell('Mod without a description', stage(browserDetail({ state: 'empty' }), { crop: K.rect(0, 0, 936, 260) })),
-      cell('After Queue install', stage(browserDetail({ status: true, clash: true }), low), 'as BetterMods places it: the new line overlaps the note (a fault of its own)'), cell('Variant: the note gives way', stage(browserDetail({ status: true }), low), 'the note is left out while the new line is there; nothing moves'),
-      cell('Before', stage(browserDetail({ after: false }), low), 'this view is themed today; only Queue install gets the accent colour'),
+      cell('After Queue install', stage(browserDetail({ status: true }), low), 'BetterMods up to 1.2.18 draws this line over the note; drawn here without the note'),
     ], { cols: 2 });
   },
   'bi-editor': () => sheet('Config editor in a world', [cell('Every kind of control', stage(editor({ status: null })), 'switch, slider, number, drop-down, text, list, raw JSON')], { note: 'Game window 1280 x 720 at GUI scale 1. Switch, slider and the red of errors as decided in the last round.' }),
-  'bi-editor-before': () => {
-    const o = { W: 800, H: 720, files: ['hearthandkiln.json', 'hearthandkiln-recipes.json'] };
-    return sheet('Config editor: today and after', [cell('Before (today)', stage(editor({ ...o, after: false }), { ...o, crop: 10 }), 'the row controls keep the game\'s brown look (stand-in)'), cell('After', stage(editor(o), { ...o, crop: 10 }), 'same places and sizes')], { cols: 2, note: 'Today themed: window, title bar, Movable, file and section lists, Cancel and Save, inset, scrollbar. Not themed: every control inside the list, and Reset.' });
-  },
   'bi-editor-states': () => {
     const bad = D.SETTINGS.map((i) => (i.c === 'number' ? { ...i, v: '40', error: 'must be between 0.1 and 10' } : i));
     const files = ['hearthandkiln.json', 'hearthandkiln-recipes.json', 'hearthandkiln-client.json'];
@@ -863,44 +812,27 @@ const S = {
   },
 };
 
-function mount(id) {
-  return (el) => {
-    const draw = () => {
-      if (!el.isConnected) return;
-      el.querySelector('.mk-card__stage').innerHTML = S[id]();
-      K.layoutTitleBars(el);
-      el.querySelectorAll('[data-bi-mixed]').forEach((c) => { c.indeterminate = true; });
-      el.dataset.biReady = '';
-    };
-    // Widths are measured with the theme fonts: draw again once they are loaded.
-    Promise.all([400, 600, 700].flatMap((w) => [document.fonts.load(`${w} 16px ${family(false)}`, 'aЖ'), document.fonts.load(`${w} 16px ${family(true)}`, 'aЖ')])).then(() => document.fonts.ready).then(draw);
-  };
-}
-
-const PROFILE_CLASSES = ['UixThemedDialogTitleBar (31 px)', 'button.outline / button.primary', 'nav.item / nav.item.selected', 'mods.profiletab.applied', 'mods.note', 'chip / chip.selected', 'input', 'label.muted', 'checkbox.checked (mixed)', 'mods.card / .off / .dim / .error', 'mods.card.icon', 'badge.secondary / info / success / warning', 'mods.card.version', 'mods.cardbutton.icon / .off / .slash', 'switch / switch.checked', 'bettermods.body', 'scrollbar.track / thumb', 'separator', 'statusbar'];
+const PROFILE_CLASSES = ['UixThemedDialogTitleBar (31 px)', 'button.outline / button.primary', 'nav.item / nav.item.selected', 'mods.profile.accent', 'mods.profiletab.applied', 'mods.note', 'chip / chip.selected', 'input', 'label.muted', 'mods.bulk.mixed', 'mods.card / .off / .dim / .error', 'mods.card.icon', 'badge.secondary / info / success / warning', 'mods.card.version', 'mods.cardbutton.icon / .off / .slash', 'switch / switch.checked', 'bettermods.body', 'scrollbar.track / thumb', 'separator', 'statusbar'];
 const BROWSER_CLASSES = ['UixThemedDialogTitleBar (31 px)', 'input', 'dropdown', 'dropdown.menu / dropdown.option', 'checkbox', 'button.outline / button.primary', 'bettermods.browse.row', 'bettermods.browse.logo', 'bettermods.link', 'bettermods.body', 'bettermods.status', 'label / label.muted'];
 const EDITOR_CLASSES = ['UixThemedDialogTitleBar (31 px)', 'dropdown', 'dropdown.menu / dropdown.option', 'switch / switch.checked', 'slider / slider.track / slider.fill', 'input / input.invalid / input.stepper', 'button.outline / button.primary', 'bettermods.header', 'bettermods.body', 'bettermods.status', 'label.muted'];
 
-const spec = (id, title, vanilla, controls, note = '') => ({ id, title, vanilla, assembly: 'BetterMods', priority: 'P2', difficulty: 'M', controls, note, render: () => S[id](), mount: mount(id) });
+const spec = (id, title, vanilla, controls) => ({ id, title, vanilla, controls });
 
-export default [
+const specs = [
   spec('bi-profiles', 'Mod Profiles', 'GuiDialogModProfiles (native)', PROFILE_CLASSES),
-  spec('bi-profiles-before', 'Mod Profiles: before / after', 'GuiDialogModProfiles (native)', PROFILE_CLASSES),
   spec('bi-rows', 'Mod Profiles: row states', 'GuiElementModCell (BetterMods row)', PROFILE_CLASSES),
   spec('bi-applied', 'Mod Profiles: other profile, notices', 'GuiDialogModProfiles (native)', PROFILE_CLASSES),
   spec('bi-long', 'Mod Profiles: long names', 'GuiDialogModProfiles (native)', PROFILE_CLASSES),
-  spec('bi-version', 'Mod Profiles: version menu', 'GuiElementVersionMenu', ['bettermods.popup', 'dropdown.option', 'mods.version.remote']),
+  spec('bi-version', 'Mod Profiles: version menu', 'GuiElementVersionMenu', ['bettermods.popup', 'bettermods.menu.entry', 'bettermods.highlight', 'mods.version.remote']),
   spec('bi-rename', 'Mod Profiles: rename panel', 'GuiElementRenamePanel', ['bettermods.popup', 'input / input.invalid', 'button.outline / button.danger', 'mods.note', 'bettermods.status']),
-  spec('bi-empty', 'Mod Profiles: empty result', 'GuiDialogModProfiles (native)', ['mods.empty (optional addition)']),
+  spec('bi-empty', 'Mod Profiles: empty result', 'GuiDialogModProfiles (native)', ['mods.empty']),
   spec('bi-classic', 'Mod Profiles, classic', 'GuiDialogModProfiles (classic)', ['mods.profiletab / .viewed', 'mods.card / .off / .dim / .error', 'mods.cardbutton', 'mods.updatestatus']),
   spec('bi-classic-tabs', 'Mod Profiles, classic: tabs scrolled, small window', 'GuiDialogModProfiles (classic)', ['mods.profiletab / .viewed']),
   spec('bi-browser', 'Mod browser', 'GuiDialogModDbBrowser', BROWSER_CLASSES),
-  spec('bi-browser-before', 'Mod browser: before / after', 'GuiDialogModDbBrowser', BROWSER_CLASSES),
   spec('bi-browser-states', 'Mod browser: states', 'GuiDialogModDbBrowser', BROWSER_CLASSES),
   spec('bi-browser-detail', 'Mod browser: one mod', 'GuiDialogModDbBrowser', BROWSER_CLASSES),
   spec('bi-browser-detail-states', 'Mod browser: one mod, states', 'GuiDialogModDbBrowser', BROWSER_CLASSES),
   spec('bi-editor', 'Config editor', 'GuiDialogConfigEditor', EDITOR_CLASSES),
-  spec('bi-editor-before', 'Config editor: before / after', 'GuiDialogConfigEditor', EDITOR_CLASSES),
   spec('bi-editor-states', 'Config editor: states', 'GuiDialogConfigEditor', EDITOR_CLASSES),
   spec('bi-german', 'Mod Profiles in German', 'GuiDialogModProfiles (native)', PROFILE_CLASSES),
   spec('bi-russian', 'Mod Profiles in Russian', 'GuiDialogModProfiles (native)', PROFILE_CLASSES),
@@ -909,9 +841,57 @@ export default [
   spec('bi-smallest', 'Mod Profiles: smallest window', 'GuiDialogModProfiles (native)', PROFILE_CLASSES),
 ];
 
-// ---------- styles (layout + "before" stand-ins; every look comes from the classes above) ----------
+let current = specs[0].id;
+let lastTheme = null;
 
-export const css = `
+const sheetHtml = () => {
+  const s = specs.find((x) => x.id === current);
+  return `<figcaption>${esc(s.title)} <code>${esc(s.vanilla)}</code> · ${esc(s.controls.join(', '))}</figcaption>${S[s.id]()}`;
+};
+
+/** One sheet at a time (each holds whole game windows); the pills choose it. */
+export function ingameBetterModsSection(theme) {
+  lastTheme = theme;
+  K.setup(theme);
+  return section('BetterMods dialogs in a world (UixBetterModsIngameLayout / UixProfileAccent)',
+    'BetterMods\' Mod Profiles (native and classic layout), mod browser and config editor inside a world. Paint only: BetterMods\' places, sizes, texts, order and behaviour stay. One key per dialog in ModConfig/betteruix-vanilla.json: RestyleBetterModsProfilesDialog, RestyleBetterModsBrowserDialog, RestyleBetterModsConfigDialog.',
+    `<style>${css}</style><div class="uix-tabs uix-tabs--pill uix-bmp-pills"><div class="uix-tabs__list" role="tablist">${specs.map((s) => `<button type="button" class="uix-tab" role="tab" aria-selected="${s.id === current}" data-bmi-sheet="${s.id}">${esc(s.title)}</button>`).join('')}</div></div>`
+    + `<div class="uix-iface-row"><figure class="uix-iface-item" data-bmi-root style="overflow:auto;max-width:100%">${sheetHtml()}</figure></div>`);
+}
+
+export function wireIngameBetterMods(root, report) {
+  const host = () => root.querySelector('[data-bmi-root]');
+  const finish = () => {
+    if (!host()) return;
+    K.layoutTitleBars(host());
+    host().querySelectorAll('[data-bi-mixed]').forEach((c) => { c.indeterminate = true; });
+    host().dataset.bmiReady = current;
+  };
+  const redraw = () => {
+    if (!host()) return;
+    K.setup(lastTheme);
+    host().innerHTML = sheetHtml();
+    finish();
+  };
+  finish();
+  // Text is measured, so the sheet is drawn again once the theme fonts are there.
+  Promise.all([400, 600, 700].flatMap((w) => [false, true].map((h) => document.fonts.load(`${w} 16px ${family(h)}`, 'a\u0416')))).then(() => { if (root.isConnected) redraw(); });
+  root.addEventListener('click', (e) => {
+    const tab = e.target.closest('[data-bmi-sheet]');
+    if (tab) {
+      current = tab.dataset.bmiSheet;
+      root.querySelectorAll('[data-bmi-sheet]').forEach((b) => b.setAttribute('aria-selected', String(b === tab)));
+      redraw();
+      return;
+    }
+    const button = e.target.closest('[data-bmi-root] button');
+    if (button) report(`BetterMods dialog: ${button.getAttribute('aria-label') || button.textContent.trim()} (preview only)`);
+  });
+}
+
+// ---------- styles (layout; every look comes from the classes above) ----------
+
+const css = `
 .mk-bi-sheet { width: max-content; box-sizing: border-box; padding: 20px; background: var(--uix-color-background); color: var(--uix-color-text); font-family: var(--uix-font-body); }
 .mk-bi-sheet > h5 { margin: 0 0 4px; font-family: var(--uix-font-heading); font-weight: var(--uix-weight-heading); font-size: 20px; line-height: 26px; }
 .mk-bi-sheet > p { margin: 0 0 4px; font-size: 15px; line-height: 20px; color: var(--uix-color-text-muted); }
@@ -943,8 +923,8 @@ export const css = `
 .mk-bi-nav.is-hover { color: var(--uix-color-text); background: color-mix(in srgb, var(--uix-color-surface-raised) 60%, transparent); }
 .mk-bi-nav.is-on { color: var(--uix-color-text); background: var(--uix-color-surface-raised); }
 .mk-bi-strong { font-weight: 700; color: color-mix(in srgb, var(--uix-color-primary) 70%, white); }
-.mk-bi-nav.has-bar::before { content: ""; position: absolute; left: 3px; top: 6px; bottom: 6px; width: 3px; border-radius: 2px; background: var(--uix-color-primary); }
-.uix-mods-tab__applied.mk-bi-dot { top: 11.5px; right: 10px; }
+.mk-bi-accent { background: var(--uix-color-primary); }
+.uix-mods-tab__applied.mk-bi-dot { top: 11.5px; right: ${BM_INGAME.dotRight}px; }
 .mk-bi-chip { position: absolute; display: flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; padding: 0; margin: 0; font-family: var(--uix-font-body); font-size: 14px; }
 .mk-bi-chip > span { color: var(--uix-color-text-muted); }
 .uix-chip.mk-bi-chip.is-hover { border-color: color-mix(in srgb, var(--uix-color-border) 70%, white); }
@@ -955,7 +935,7 @@ export const css = `
 .mk-bi-field.is-open { border-color: var(--uix-color-primary); }
 .mk-bi-field.is-focus { box-shadow: 0 0 0 1px var(--uix-color-focus-ring); border-color: var(--uix-color-focus-ring); }
 .mk-bi-field.is-invalid { border-color: var(--uix-color-danger); box-shadow: none; }
-.mk-bi-field > b, .mk-bi-vwell > b { flex: 1; min-width: 0; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mk-bi-field > b { flex: 1; min-width: 0; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mk-bi-caret { display: inline-block; width: 1px; height: 16px; margin-left: 1px; vertical-align: -3px; background: var(--uix-color-text); }
 .mk-bi-field__chev { flex: none; width: 20px; display: grid; place-items: center; }
 .mk-bi-field__step { flex: none; align-self: stretch; width: 17px; display: grid; grid-template-rows: 1fr 1fr; place-items: center; border-left: 1px solid var(--uix-color-border); color: var(--uix-color-text-muted); }
@@ -969,50 +949,10 @@ export const css = `
 .mk-bi-entry > .is-db { opacity: var(--mods-remote); }
 .mk-bi-entry.is-sel { background: color-mix(in srgb, var(--uix-color-primary) 16%, transparent); }
 .mk-bi-entry.is-sel > i { color: color-mix(in srgb, var(--uix-color-primary) 70%, white); }
-.mk-bi-entry.is-hover { background: color-mix(in srgb, var(--uix-color-surface-raised) 85%, white); }
+.mk-bi-entry.is-hover { background: color-mix(in srgb, var(--uix-color-surface-raised) ${(1 - BM_STYLE.menuHoverLighten) * 100}%, white); }
 .mk-bi-entry.is-hover > .is-db { opacity: 1; }
 .mk-bi-shot { display: grid; place-items: center; border-radius: var(--uix-radius-md); color: hsl(14 55% 72%); background: radial-gradient(120% 120% at 50% 30%, hsl(14 35% 30%), hsl(14 30% 14%)); }
 .mk-bi-head { font-family: var(--uix-font-heading); font-weight: var(--uix-weight-heading); box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--uix-color-border) 50%, transparent); }
 .mk-bi-slider > .uix-iface-vslider__track, .mk-bi-slider > .uix-iface-vslider__fill { border-radius: var(--uix-radius-sm); }
 .mk-bi-slider > b { position: absolute; left: 9px; top: 0; line-height: 26px; font-size: 15px; font-weight: 400; color: var(--uix-color-on-primary); }
-/* "Before": stand-ins for BetterMods' own drawing (its black / white fills) and the game's brown controls. */
-.mk-bi-vcard { position: absolute; inset: 0; border-radius: 3px; background: rgb(0 0 0 / .16); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .06); }
-.mk-bi-vcard.is-hover { background: linear-gradient(rgb(255 255 255 / .13) 0 100%), rgb(0 0 0 / .16); }
-.mk-bi-vdim { position: absolute; inset: 0; border-radius: 3px; background: rgb(0 0 0 / .45); }
-.mk-bi-vicon { display: grid; place-items: center; box-sizing: border-box; border-radius: 3px; background: rgb(0 0 0 / .25); color: hsl(var(--_hue) 55% 72%); }
-.mk-bi-vbadge { display: grid; place-items: center; border-radius: 8px; font-size: 11px; font-weight: 700; background: rgb(255 255 255 / .1); color: rgb(233 221 206 / .8); white-space: nowrap; }
-.mk-bi-vbadge[data-tone="success"] { background: rgb(128 255 128 / .18); color: #80ff80; }
-.mk-bi-vbadge[data-tone="warning"] { background: rgb(242 201 131 / .18); color: #f2c983; }
-.mk-bi-vbadge[data-tone="info"] { background: rgb(158 199 255 / .18); color: #9ec7ff; }
-.mk-bi-vver { display: flex; align-items: center; padding-left: 6px; border-radius: 3px; font-size: 14px; background: rgb(255 255 255 / .06); box-shadow: inset 1px 1px 0 rgb(255 255 255 / .16), inset -1px -1px 0 rgb(0 0 0 / .4); white-space: nowrap; }
-.mk-bi-vver > i { margin: 4px 6px 0 auto; border: 4px solid transparent; border-top: 5px solid currentColor; }
-.mk-bi-vsq { display: grid; place-items: center; border-radius: 3px; background: rgb(255 255 255 / .06); box-shadow: inset 1px 1px 0 rgb(255 255 255 / .16), inset -1px -1px 0 rgb(0 0 0 / .4); }
-.mk-bi-vrule { background: rgb(255 255 255 / .12); }
-.mk-bi-vnav { border-radius: 3px; background: rgb(64 53 41 / .6); }
-.mk-bi-vnav.is-on { background: #403529; box-shadow: inset 0 0 0 1.5px #a88b6c; }
-.mk-bi-vnav.is-on::before { content: ""; position: absolute; left: 3px; top: 6px; bottom: 6px; width: 3px; background: #a88b6c; }
-.mk-bi-vnav.is-hover { background: rgb(82 72 61 / .7); }
-.mk-bi-vdot { position: absolute; right: 10px; top: 11.5px; width: 7px; height: 7px; border-radius: 50%; background: #80ff80; }
-.mk-bi-vchip { border: 0; border-radius: 13px; color: inherit; background: rgb(0 0 0 / .25); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .15); }
-.mk-bi-vchip.is-on { background: #a88b6cd9; }
-.mk-bi-vchip.is-on > span { color: inherit; }
-.mk-bi-vtab { position: absolute; display: grid; place-items: center; box-sizing: border-box; border-radius: 3px 3px 0 0; font-size: 16px; color: rgb(233 221 206 / .5); background: rgb(64 53 41 / .75); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .4); white-space: nowrap; }
-.mk-bi-vtab.is-on { color: #e9ddce; background: #403529; box-shadow: inset 0 0 0 2px #a88b6c; }
-.mk-bi-vtab.is-hover { color: #e9ddce; }
-.mk-bi-vmark { border: 8px solid transparent; border-top: 0; border-bottom: 14px solid #f2c983; }
-.mk-bi-vwell { display: flex; align-items: center; padding-left: 6px; border-radius: 1px; font-size: 15px; color: #e9ddce; background: rgb(0 0 0 / .2); box-shadow: inset 1px 1px 0 rgb(0 0 0 / .55), inset -1px -1px 0 rgb(255 255 255 / .14); }
-.mk-bi-vwater { position: absolute; border-radius: 1px; background: repeating-linear-gradient(115deg, rgb(255 255 255 / .09) 0 3px, transparent 3px 9px), linear-gradient(180deg, #4b6f86, #35566c); }
-.mk-bi-vhandle { position: absolute; width: 17px; height: 34px; box-sizing: border-box; border-radius: 1px; border: 2px solid #2b2118; background: repeating-linear-gradient(90deg, #6d5136 0 3px, #5d442c 3px 6px); }
-.mk-bi-vwell > b.mk-bi-vvalue { position: absolute; left: 7px; color: #000; }
-.mk-bi-vspin, .mk-bi-varrow { position: absolute; right: 0; top: 0; bottom: 0; width: 18px; background: linear-gradient(180deg, transparent calc(50% - 1px), #2b2118 calc(50% - 1px) 50%, transparent 50%), #6b563f; box-shadow: inset 1px 1px 0 rgb(255 255 255 / .2), inset -1px -1px 0 rgb(0 0 0 / .4); }
-.mk-bi-varrow { background: #6b563f; }
-.mk-bi-vspin::before, .mk-bi-vspin::after, .mk-bi-varrow::after { content: ""; position: absolute; left: 4px; border: 5px solid transparent; }
-.mk-bi-vspin::before { top: -1px; border-bottom-color: #e9ddce; }
-.mk-bi-vspin::after { bottom: -1px; border-top-color: #e9ddce; }
-.mk-bi-varrow::after { top: 9px; border-top: 9px solid #e9ddce; }
-.mk-bi-vbtn { display: grid; place-items: center; font-size: 13px; font-weight: 700; color: #e9ddce; border-radius: 1px; background: rgb(69 52 36 / .8); box-shadow: inset 1px 1px 0 rgb(255 255 255 / .22), inset -1px -1px 0 rgb(0 0 0 / .5); }
-.mk-bi-vbtn.is-red { background: #8c2f28; }
-.mk-bi-vpopup { position: absolute; box-sizing: border-box; border: 1px solid #1b140d; border-radius: 3px; background: #403529; box-shadow: 0 4px 10px rgb(0 0 0 / .5); color: #e9ddce; }
-.mk-bi-vpopup .mk-bi-entry.is-sel { background: rgb(0 0 0 / .3); }
-.mk-bi-vpopup .mk-bi-entry.is-hover { background: #a88b6c; color: #241c14; }
 `;

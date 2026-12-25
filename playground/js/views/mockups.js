@@ -14,7 +14,6 @@ import * as minor from './mockups/minor.js';
 import * as proposals from './mockups/proposals.js';
 import * as modmanager from './mockups/modmanager.js';
 import * as hudlayout from './mockups/hud-layout.js';
-import * as bettermodsIngame from './mockups/bettermods-ingame.js';
 import { sectionFromHash } from '../section-nav.js';
 
 const BATCHES = [
@@ -32,8 +31,6 @@ const BATCHES = [
     note: 'Interactive layout proposal: vanilla top-centre block info + tool-mode icon vs. the icon beside the crosshair and the info panel above the temporal gear (fixed name line, height cap, held-item name lane). Pick the layout, panel content, screen and GUI scale; drag the sliders. Deep links: #/mockups/hudlayout, #/mockups/pr-blockinfo-crosshair.' },
   { id: 'modmanager', label: 'Mod manager', title: 'Installed mods: alternative layouts', mod: modmanager,
     note: 'Three alternative arrangements of the main-menu Mods window (vanilla GuiScreenMods as extended by BetterMods; the approved paint-only restyle is in Interfaces > Main menu Mods window). Every variant keeps all of its functions: update status + Update all, Find New Mods, profile tabs (applied dot, + copies, right-click rename), filter, Sort, count + bulk switch, per-mod version / switch / actions, Export / Import / Apply Profile, Open Mods Folder, Reload Mods. Design only: existing controls and registered style classes; highlighted labels are gaps. Window 920 x 640 (same footprint as the restyle), GUI scale 1, sample data; nothing is saved. Deep links: #/mockups/modmanager, #/mockups/mm-a, mm-b, mm-c.' },
-  { id: 'bettermods-ingame', label: 'BetterMods in game', title: 'BetterMods dialogs in a world (concept, not approved yet)', mod: bettermodsIngame,
-    note: 'Mod Profiles (both layouts), mod browser and config editor of a loaded world. Paint only: places, sizes, texts and order are BetterMods\'; an optional addition is labelled.' },
 ];
 
 /** Each batch module: default export = array of window specs; optional `export const css` = batch-only styles. */

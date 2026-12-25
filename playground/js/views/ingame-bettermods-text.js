@@ -1,4 +1,4 @@
-// Sample data and texts of the in-game BetterMods mock-ups (bettermods-ingame.js). The interface texts are BetterMods' own, copied from
+// Sample data and texts of the in-game BetterMods dialogs (ingame-bettermods.js). The interface texts are BetterMods' own, copied from
 // its sources and language files ("Installed mods", "All", "Close", "Movable" are the game's keys); mods and profiles are samples.
 
 /** Sample mods. versions: 2+ = picker; actions = has the "more" menu; on = in the viewed profile; older = release for an older game. */
