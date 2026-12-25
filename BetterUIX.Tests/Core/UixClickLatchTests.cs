@@ -54,7 +54,18 @@ public class UixClickLatchTests
         Assert.True(latch.Up(left: true, inside: true));
     }
 
-    /// <summary>A release that never arrived (outside the game window) is made up for by the next press.</summary>
+    /// <summary>A press whose release got lost ends when the mouse leaves: the next press may be one the element is not told about.</summary>
+    [Fact]
+    public void Cancel_ForgetsThePress()
+    {
+        var latch = new UixClickLatch();
+        latch.Down(left: true, inside: true);
+        latch.Cancel();
+        Assert.False(latch.Pressed);
+        Assert.False(latch.Up(left: true, inside: true));
+    }
+
+    /// <summary>A release that never arrived is made up for by the next press beside the element that it is told about.</summary>
     [Fact]
     public void NewPressBeside_ForgetsAnOldOne()
     {
