@@ -1,0 +1,419 @@
+using System;
+using System.Collections.Generic;
+using BetterUIX.Controls.Core;
+using BetterUIX.Controls.Rendering;
+using BetterUIX.Controls.Theme;
+
+namespace BetterUIX.Controls.Vanilla;
+
+/// <summary>The accent bar of the viewed profile (class <c>mods.profile.accent</c>), in game and in the main menu's profile list. Pure.</summary>
+public static class UixProfileAccent
+{
+    /// <summary>Distance from the item's left edge (unscaled).</summary>
+    public const float X = 3f;
+
+    /// <summary>Distance from the item's top and bottom (unscaled).</summary>
+    public const float InsetY = 6f;
+
+    public const float Width = 3f;
+
+    public const float Radius = 1.5f;
+
+    /// <summary>The bar in <paramref name="item"/> (render px); empty for an item without room for it.</summary>
+    public static UixRect Rect(UixRect item, float scale)
+    {
+        float s = UixPixel.SafeScale(scale);
+        float height = item.Height - 2f * InsetY * s;
+        return height <= 0f || item.Width < (X + Width) * s
+            ? new UixRect(item.X, item.Y, 0f, 0f)
+            : new UixRect(item.X + X * s, item.Y + InsetY * s, Width * s, height);
+    }
+}
+
+/// <summary>
+/// Lengths (unscaled) of BetterMods' in-game Mod Profiles window that BetterUIX paints to, as BetterMods lays them out
+/// (<c>GuiElementProfileList</c>, <c>GuiElementProfileTabs</c>, <c>GuiElementModChips</c>, <c>GuiElementVersionMenu</c>,
+/// <c>GuiElementRenamePanel</c>; playground: <c>BMI</c> in <c>js/mainmenu-bettermods-ingame-consts.js</c>).
+/// </summary>
+public static class UixBetterModsIngameLayout
+{
+    /// <summary>Profile list: an item, the gap below it, where its name starts.</summary>
+    public const double ProfileItem = 30;
+
+    public const double ProfileGap = 2;
+    public const double ProfileLabelX = 14;
+
+    /// <summary>Dot of the applied profile: diameter, distance from the right edge, gap to the name.</summary>
+    public const double Dot = 7;
+
+    public const double DotRight = 10;
+    public const double DotGap = 6;
+
+    /// <summary>Tab strip (classic layout): text padding, thickness of the viewed tab's underline.</summary>
+    public const double TabPadX = 9;
+
+    public const double TabUnderline = 2;
+
+    /// <summary>Badge text size of a mod row and card.</summary>
+    public const float BadgeSize = 11;
+
+    /// <summary>Name on a classic card.</summary>
+    public const float CardTitleSize = 18;
+
+    /// <summary>"Update available" triangle on a classic card, its distance from the version, and the name's from both.</summary>
+    public const double UpdateMarker = 16;
+
+    public const double UpdateMarkerGap = 6;
+    public const double CardTitleGap = 10;
+
+    /// <summary>Gap between two chips.</summary>
+    public const double ChipGap = 8;
+
+    /// <summary>Space between a chip's label and its count.</summary>
+    public const double ChipCountGap = 5;
+
+    /// <summary>Version menu: frame padding, entry padding, marker column and the gap after it.</summary>
+    public const double MenuPad = 5;
+
+    public const double MenuEntryX = 10;
+    public const double MenuMarker = 14;
+    public const double MenuMarkerGap = 7;
+
+    /// <summary>Rename panel: frame padding, gap between the Delete button and the status line.</summary>
+    public const double RenamePad = 6;
+
+    public const double RenameStatusGap = 12;
+
+    /// <summary>Icon over the "nothing found" text, and the distance of its two lines from the list's middle.</summary>
+    public const double EmptyIcon = 30;
+
+    public const double EmptyIconY = -31;
+    public const double EmptyLineY = 5;
+    public const double EmptyHintY = 32;
+
+    /// <summary>Size of the "nothing found" line.</summary>
+    public const double EmptyLineSize = 16;
+
+    public const double EmptyHintSize = 13;
+
+    /// <summary>Where a version menu entry's text starts.</summary>
+    public const double MenuTextX = MenuPad + MenuEntryX + MenuMarker + MenuMarkerGap;
+
+    /// <summary>
+    /// Right end of a profile's name in an item <paramref name="width"/> px wide; <paramref name="applied"/>: the item carries the dot.
+    /// </summary>
+    public static double ProfileTextRight(double width, bool applied, double scale)
+        => width - (DotRight + (applied ? Dot + DotGap : 0)) * scale;
+
+    /// <summary>The first item of the list that shows at <paramref name="scrollPx"/>.</summary>
+    public static int FirstVisible(double scrollPx, double pitchPx)
+        => pitchPx <= 0 || !double.IsFinite(scrollPx) ? 0 : Math.Max(0, (int)Math.Floor(scrollPx / pitchPx));
+
+    /// <summary>Left edge of chip <paramref name="index"/> (unscaled).</summary>
+    public static double ChipX(IReadOnlyList<double> widths, int index)
+    {
+        ArgumentNullException.ThrowIfNull(widths);
+        double x = 0;
+        for (int i = 0; i < index && i < widths.Count; i++)
+        {
+            x += widths[i] + ChipGap;
+        }
+        return x;
+    }
+
+    /// <summary>A square of <paramref name="size"/> in the middle of a box, on whole px (the toggle-all box in BetterMods' 25 px square).</summary>
+    public static UixRect Centred(double x, double y, double width, double height, double size)
+        => new(UixPixel.RoundHalfUp((float)(x + (width - size) / 2)), UixPixel.RoundHalfUp((float)(y + (height - size) / 2)), (float)size, (float)size);
+
+    /// <summary>
+    /// Splits BetterMods' chip text into label and count: the count is <paramref name="label"/>'s remainder. Anything else: the whole
+    /// text as label.
+    /// </summary>
+    public static (string Label, string Count) ChipText(string? text, string? label)
+        => string.IsNullOrEmpty(text) ? ("", "")
+            : !string.IsNullOrEmpty(label) && text.Length > label.Length && text.StartsWith(label, StringComparison.Ordinal)
+                && text[label.Length..].Trim() is { Length: > 0 } count
+                ? (label, count)
+                : (text, "");
+}
+
+/// <summary>What a text of BetterMods' in-game windows says, from its font (never from its words).</summary>
+public enum UixBetterModsTextRole
+{
+    /// <summary>A colour of its own: stays as it is.</summary>
+    Plain,
+
+    /// <summary>Text in the game's text colour.</summary>
+    Body,
+
+    /// <summary>A heading (the game's "smallish" size).</summary>
+    Heading,
+
+    /// <summary>Dimmed text: notes, counts, group labels.</summary>
+    Muted,
+
+    Success,
+    Warning,
+    Error,
+}
+
+/// <summary>Telling BetterMods' texts apart and their colours. Pure.</summary>
+public static class UixBetterModsTexts
+{
+    /// <summary>Text below this alpha is one BetterMods dimmed.</summary>
+    public const double MutedBelow = 0.95;
+
+    private const double SameColor = 0.01;
+
+    /// <summary>
+    /// The role of a text of size <paramref name="fontSize"/> in <paramref name="color"/> (RGBA, 0 to 1), given the game's heading size, its
+    /// text colour and its message colours of that moment.
+    /// </summary>
+    public static UixBetterModsTextRole RoleOf(double fontSize, double[]? color, double headingSize, double[]? text, double[]? success, double[]? warning,
+        double[]? error)
+    {
+        if (color is not { Length: >= 3 })
+        {
+            return UixBetterModsTextRole.Plain;
+        }
+        if (Same(color, error))
+        {
+            return UixBetterModsTextRole.Error;
+        }
+        if (Same(color, warning))
+        {
+            return UixBetterModsTextRole.Warning;
+        }
+        if (Same(color, success))
+        {
+            return UixBetterModsTextRole.Success;
+        }
+        if (color.Length >= 4 && color[3] < MutedBelow)
+        {
+            return UixBetterModsTextRole.Muted;
+        }
+        return Math.Abs(fontSize - headingSize) < 0.01 ? UixBetterModsTextRole.Heading
+            : Same(color, text) ? UixBetterModsTextRole.Body : UixBetterModsTextRole.Plain;
+    }
+
+    /// <summary>The colour of a role; null for <see cref="UixBetterModsTextRole.Plain"/> (stays as it is).</summary>
+    public static UixColor? Color(UixTheme theme, UixBetterModsTextRole role)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return role switch
+        {
+            UixBetterModsTextRole.Body or UixBetterModsTextRole.Heading => theme.Colors.Text,
+            UixBetterModsTextRole.Muted => UixStyleRegistry.Resolve(UixModsScreenStyles.NoteClass, theme).Normal.TextColor,
+            UixBetterModsTextRole.Success => UixModsScreenStyles.ToneText(theme, UixModsTone.Success),
+            UixBetterModsTextRole.Warning => UixBetterModsStyles.ToneColor(theme, UixBetterModsTone.Warning),
+            UixBetterModsTextRole.Error => UixBetterModsStyles.ErrorText(theme),
+            _ => null,
+        };
+    }
+
+    private static bool Same(double[] a, double[]? b)
+        => b is { Length: >= 3 } && Math.Abs(a[0] - b[0]) < SameColor && Math.Abs(a[1] - b[1]) < SameColor && Math.Abs(a[2] - b[2]) < SameColor;
+}
+
+/// <summary>How BetterMods arranged its Mod Profiles window.</summary>
+public enum UixBetterModsProfilesLayout
+{
+    /// <summary>Not as expected: the window keeps BetterMods' look.</summary>
+    Unknown,
+
+    /// <summary>Profiles in a list on the left, chips above the mods (<c>TryComposeNative</c>).</summary>
+    Native,
+
+    /// <summary>Profiles in a tab strip, no chips.</summary>
+    Classic,
+}
+
+/// <summary>Reading the arrangement of BetterMods' Mod Profiles window from its elements. Pure.</summary>
+public static class UixBetterModsProfiles
+{
+    /// <summary>
+    /// The arrangement: <paramref name="hasList"/> = the profile element is BetterMods' list (not its tab strip), <paramref name="hasTabs"/>
+    /// = it is the tab strip; both need the mod list.
+    /// </summary>
+    public static UixBetterModsProfilesLayout LayoutOf(bool hasList, bool hasTabs, bool hasCells)
+        => !hasCells || hasList == hasTabs ? UixBetterModsProfilesLayout.Unknown
+            : hasList ? UixBetterModsProfilesLayout.Native : UixBetterModsProfilesLayout.Classic;
+
+    /// <summary>
+    /// The unkeyed "Apply Profile" of the classic layout: the one button at the left edge of its row (Export stands right of it with an
+    /// offset, Browse in the middle, the rest at the right). Null when there is not exactly one.
+    /// </summary>
+    public static string? ClassicApply(IReadOnlyList<UixBetterModsPlacedButton> buttons)
+    {
+        ArgumentNullException.ThrowIfNull(buttons);
+        string? found = null;
+        foreach (UixBetterModsPlacedButton b in buttons)
+        {
+            if (b.Side != UixBetterModsButtonSide.Left || Math.Abs(b.Offset) > 0.5)
+            {
+                continue;
+            }
+            if (found is not null)
+            {
+                return null;
+            }
+            found = b.Key;
+        }
+        return found;
+    }
+
+    /// <summary>
+    /// Whether the list says that nothing was found: no rows although a text or a chip narrows them (an empty profile without either says
+    /// nothing).
+    /// </summary>
+    public static bool ShowsEmpty(int rows, string? filter, bool chipOn) => rows == 0 && (chipOn || !string.IsNullOrWhiteSpace(filter));
+}
+
+/// <summary>Which edge of the window BetterMods aligned a button to.</summary>
+public enum UixBetterModsButtonSide
+{
+    None,
+    Left,
+    Middle,
+    Right,
+}
+
+/// <summary>A text button by its element key, side and offset from that side (unscaled).</summary>
+public readonly record struct UixBetterModsPlacedButton(string Key, UixBetterModsButtonSide Side, double Offset);
+
+/// <summary>
+/// What BetterUIX reads from BetterMods for its three big in-game windows (1.2.9 and later). A missing window type or member: that window
+/// is not touched, without a message. The key constants are read from BetterMods itself.
+/// </summary>
+public static class UixBetterModsIngameContract
+{
+    public const string ProfilesDialog = "BetterMods.Gui.GuiDialogModProfiles";
+    public const string BrowserDialog = "BetterMods.Gui.GuiDialogModDbBrowser";
+    public const string ConfigDialog = "BetterMods.Gui.GuiDialogConfigEditor";
+    public const string ProfileTabs = "BetterMods.Gui.GuiElementProfileTabs";
+    public const string ProfileList = "BetterMods.Gui.GuiElementProfileList";
+    public const string ModChips = "BetterMods.Gui.GuiElementModChips";
+    public const string ChipRules = "BetterMods.Profiles.ModListChips";
+    public const string BulkToggle = "BetterMods.Gui.GuiElementBulkToggle";
+    public const string Chrome = "BetterMods.Gui.GuiElementModManagerChrome";
+    public const string CellLayout = "BetterMods.Gui.ModCellLayout";
+    public const string Card = "BetterMods.Gui.ModCard";
+    public const string ProfileUi = "BetterMods.Gui.ModsScreenProfileUi";
+    public const string Toolbar = "BetterMods.Gui.ModListToolbar";
+
+    /// <summary>The Mod Profiles window: its elements, what they bake and the fields that say what to paint.</summary>
+    public static readonly IReadOnlyList<(string Type, string Member)> ProfilesMembers = new (string, string)[]
+    {
+        (ProfilesDialog, "ComposerName"),
+        (ProfilesDialog, "Compose"),
+        (ProfilesDialog, "TabsKey"),
+        (ProfilesDialog, "ListKey"),
+        (ProfilesDialog, "CreateModCell"),
+        (ProfilesDialog, "filterText"),
+        (ProfilesDialog, "chipFilter"),
+        (ProfileTabs, "ComposeStrip"),
+        (ProfileTabs, "ComposeHighlight"),
+        (ProfileTabs, "stripTexture"),
+        (ProfileTabs, "tabNames"),
+        (ProfileTabs, "tabWidths"),
+        (ProfileTabs, "tabOffsets"),
+        (ProfileTabs, "scrollOffset"),
+        (ProfileList, "ComposeList"),
+        (ProfileList, "ComposeHover"),
+        (ProfileList, "names"),
+        (ProfileList, "appliedIndex"),
+        (ProfileList, "listTexture"),
+        (ProfileList, "hoverTexture"),
+        (ProfileList, "scrollOffset"),
+        (ModChips, "ComposeRow"),
+        (ModChips, "ComposeHover"),
+        (ModChips, "chips"),
+        (ModChips, "unscaledWidths"),
+        (ModChips, "selected"),
+        (ModChips, "counts"),
+        (ModChips, "texture"),
+        (ModChips, "hoverTexture"),
+        (BulkToggle, "ComposeElements"),
+        (BulkToggle, "RenderInteractiveElements"),
+        (BulkToggle, "State"),
+        (Chrome, "ComposeElements"),
+        (Chrome, "rules"),
+        (CellLayout, "IsCompact"),
+        (CellLayout, "Badges"),
+        (Card, "MenuButtons"),
+        (ProfileUi, "ApplyButtonKey"),
+        (Toolbar, "ToggleKey"),
+    };
+
+    /// <summary>The version menu and the rename panel (also used on the main menu, where <c>BetterModsBrowser</c> paints them).</summary>
+    public static readonly IReadOnlyList<(string Type, string Member)> PopupMembers = new (string, string)[]
+    {
+        (UixBetterModsPopupContract.PopupChrome, "ComposeFrame"),
+        (UixBetterModsPopupContract.VersionMenu, "ComposeBody"),
+        (UixBetterModsPopupContract.VersionMenu, "ComposeHover"),
+        (UixBetterModsPopupContract.VersionMenu, "popupWidth"),
+        (UixBetterModsPopupContract.VersionMenu, "popupHeight"),
+        (UixBetterModsPopupContract.VersionMenu, "contentTop"),
+        (UixBetterModsPopupContract.VersionMenu, "lineHeight"),
+        (UixBetterModsPopupContract.VersionMenu, "firstVisible"),
+        (UixBetterModsPopupContract.VersionMenu, "visibleCount"),
+        (UixBetterModsPopupContract.VersionMenu, "entries"),
+        (UixBetterModsPopupContract.VersionMenu, "selectionShown"),
+        (UixBetterModsPopupContract.VersionMenu, "hoverBars"),
+        (UixBetterModsPopupContract.RenamePanel, "ComposeBody"),
+        (UixBetterModsPopupContract.RenamePanel, "ComposeButtonState"),
+        (UixBetterModsPopupContract.RenamePanel, "bodyTexture"),
+        (UixBetterModsPopupContract.RenamePanel, "panelX"),
+        (UixBetterModsPopupContract.RenamePanel, "panelY"),
+        (UixBetterModsPopupContract.RenamePanel, "panelWidth"),
+        (UixBetterModsPopupContract.RenamePanel, "panelHeight"),
+        (UixBetterModsPopupContract.RenamePanel, "inputX"),
+        (UixBetterModsPopupContract.RenamePanel, "inputY"),
+        (UixBetterModsPopupContract.RenamePanel, "inputWidth"),
+        (UixBetterModsPopupContract.RenamePanel, "inputHeight"),
+        (UixBetterModsPopupContract.RenamePanel, "buttonX"),
+        (UixBetterModsPopupContract.RenamePanel, "buttonY"),
+        (UixBetterModsPopupContract.RenamePanel, "buttonWidth"),
+        (UixBetterModsPopupContract.RenamePanel, "buttonHeight"),
+        (UixBetterModsPopupContract.RenamePanel, "showDelete"),
+        (UixBetterModsPopupContract.RenamePanel, "deleteArmed"),
+        (UixBetterModsPopupContract.RenamePanel, "blankName"),
+        (UixBetterModsPopupContract.RenamePanel, "HintText"),
+        (UixBetterModsPopupContract.RenamePanel, "BlankNameText"),
+        (UixBetterModsPopupContract.RenamePanel, "ArmedText"),
+        (UixBetterModsPopupContract.RenamePanel, "DeleteLabel"),
+        (UixBetterModsPopupContract.RenamePanel, "ConfirmLabel"),
+    };
+
+    /// <summary>The mod browser: its element keys and what its rows draw.</summary>
+    public static readonly IReadOnlyList<(string Type, string Member)> BrowserMembers = new (string, string)[]
+    {
+        (BrowserDialog, "Compose"),
+        (UixBetterModsPopupContract.ModDbBrowserUi, "TitleKey"),
+        (UixBetterModsPopupContract.ModDbBrowserUi, "InstallKey"),
+        (UixBetterModsPopupContract.ModRow, "ComposeElements"),
+        (UixBetterModsPopupContract.ModRow, "RenderInteractiveElements"),
+        (UixBetterModsPopupContract.ModRow, "titleFont"),
+        (UixBetterModsPopupContract.ModRow, "metaFont"),
+        (UixBetterModsPopupContract.ModRow, "sublineFont"),
+        (UixBetterModsPopupContract.ModRow, "authorFont"),
+        (UixBetterModsPopupContract.ModRow, "authorLinkArgb"),
+        (UixBetterModsPopupContract.ModRow, "hovering"),
+        (UixBetterModsPopupContract.ModRow, "suppressHover"),
+    };
+
+    /// <summary>The config editor: its element keys.</summary>
+    public static readonly IReadOnlyList<(string Type, string Member)> ConfigMembers = new (string, string)[]
+    {
+        (ConfigDialog, "Compose"),
+        (UixBetterModsPopupContract.ConfigEditor, "ContainerKey"),
+        (UixBetterModsPopupContract.ConfigEditor, "CancelButtonKey"),
+        (UixBetterModsPopupContract.ConfigEditor, "SaveButtonKey"),
+    };
+
+    /// <summary>
+    /// The vanilla controls BetterMods wraps to clip their drawing (<see cref="UixBetterModsPopupContract.ClippedPrefix"/> + this). Missing
+    /// before BetterMods 1.2.10, which uses the game's own.
+    /// </summary>
+    public static readonly IReadOnlyList<string> ClippedControls = new[] { "TextInput", "NumberInput", "Switch", "Slider", "DropDown", "TextButton" };
+}

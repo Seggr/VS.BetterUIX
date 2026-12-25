@@ -116,6 +116,7 @@ internal sealed class ModsProfileList : GuiElement
             UixStateStyles item = UixStyleRegistry.Resolve(UixNavigationStyles.ItemClass, theme);
             UixStateStyles chosen = UixStyleRegistry.Resolve(UixNavigationStyles.ItemSelectedClass, theme);
             UixVisual dot = UixStyleRegistry.Resolve(UixModsScreenStyles.ProfileTabAppliedClass, theme).Normal;
+            UixVisual accent = UixStyleRegistry.Resolve(UixModsScreenStyles.ProfileAccentClass, theme).Normal;
             tips.Clear();
             api.Render.PushScissor(Bounds, true);
             try
@@ -132,6 +133,10 @@ internal sealed class ModsProfileList : GuiElement
                     UixVisual v = UixVisual.Lerp(styles.Normal, styles.Hover, Math.Clamp(hover[i].Value, 0f, 1f));
                     UixRect rect = ModsPaint.Rect(x, y, w, h);
                     rt.Shapes.Draw(v.ToShapeStyle(rect, theme, s), UixZ.Base);
+                    if (i == viewed)
+                    {
+                        rt.Shapes.Draw(accent.ToShapeStyle(UixProfileAccent.Rect(rect, s), theme, s), UixZ.Base);
+                    }
                     UixColor color = v.TextColor.MultiplyAlpha(Math.Clamp(v.Opacity, 0f, 1f));
                     float cy = rect.CenterY;
                     float ix = rect.X + (float)(PadX * s);
