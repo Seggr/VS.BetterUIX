@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using BetterUIX.Controls.Controls;
+using BetterUIX.Controls.Vanilla;
 using Xunit;
 
 namespace BetterUIX.Tests.Theme;
@@ -117,6 +118,7 @@ public class StatesPlaygroundJsSyncTests
         ("--uix-row-pressed", "pressed", "C.darken(hover, ITEM_STATES.pressDarken)"),
         ("--uix-row-selected", "selected", "C.multiplyAlpha(primary, LIST_ROW.optionSelectedTint)"),
         ("--uix-row-selected-hover", "selectedHover", "C.mix(hover, primary, LIST_ROW.optionSelectedHoverTint)"),
+        ("--uix-row-wash", "wash", "C.withAlpha(C.WHITE, LIST_ROW.itemHoverLighten)"),
     };
 
     [Fact]
@@ -173,6 +175,8 @@ public class StatesPlaygroundJsSyncTests
             option + ":active:not([aria-disabled=\"true\"]) = --uix-row-selected",
             selected + " = --uix-row-selected",
             selected + hovered + " = --uix-row-selected-hover",
+            ".uix-iface-sidebar__header:is(:hover, .is-hover) = --uix-row-wash",
+            ".uix-iface-sidebar__row:is(:hover, .is-hover) = --uix-row-wash",
         };
         List<(string Selector, string Body)> rules = ControlsCssRules();
         string[] actual = rules
@@ -185,6 +189,37 @@ public class StatesPlaygroundJsSyncTests
         // Same specificity: the Active look (what the style exporter reads) has to come after the hover look.
         Assert.True(Array.IndexOf(actual, expected[5]) > Array.IndexOf(actual, expected[4]), "controls.css: the option's :active rule must follow its hover rule.");
         Assert.All(rules.Where(r => r.Selector.StartsWith(option, StringComparison.Ordinal)), r => Assert.DoesNotContain("filter", r.Body));
+    }
+
+    /// <summary>
+    /// <c>map.sidebar.row</c> (<see cref="UixMapSidebarStyles"/>): muted text at rest, the text colour on hover and for a layer that
+    /// is on, and only the panel surface is see-through (<see cref="UixMapSidebarLayout.PanelOpacity"/>), not the rows and texts on it.
+    /// </summary>
+    [Fact]
+    public void ControlsCss_MapSidebar_ComposesLikeTheGame()
+    {
+        List<(string Selector, string Body)> rules = ControlsCssRules();
+        (string Selector, string Body)[] hover = rules.Where(r => r.Selector.StartsWith(".uix-iface-sidebar__", StringComparison.Ordinal)
+            && r.Body.Contains("var(--uix-row-wash)", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(2, hover.Length);
+        Assert.All(hover, r => Assert.Contains("color: var(--uix-color-text);", r.Body));
+
+        string[] TextColors(string selector) => rules.Where(r => r.Selector == selector)
+            .SelectMany(r => Regex.Matches(r.Body, @"(?<![\w-])color:\s*(?<value>[^;]+);")).Select(m => m.Groups["value"].Value).ToArray();
+        Assert.Equal(new[] { "var(--uix-color-text-muted)" }, TextColors(".uix-iface-sidebar__header"));
+        Assert.Equal(new[] { "var(--uix-color-text-muted)" }, TextColors(".uix-iface-sidebar__row"));
+        Assert.Equal(new[] { "var(--uix-color-text)" }, TextColors(".uix-iface-sidebar__row[aria-checked=\"true\"]"));
+
+        (string Selector, string Body)[] faded = rules.Where(r => r.Selector.StartsWith(".uix-iface-sidebar", StringComparison.Ordinal)
+            && Regex.IsMatch(r.Body, @"(?<![\w-])opacity\s*:")).ToArray();
+        (string selector, string body) = Assert.Single(faded);
+        Assert.Equal(".uix-iface-sidebar::before", selector);
+        Assert.Contains($"opacity: {UixMapSidebarLayout.PanelOpacity.ToString(CultureInfo.InvariantCulture)};", body);
+
+        string js = File.ReadAllText(Path.Combine(FindRepoRoot(), "playground", "js", "views", "interfaces.js"));
+        Assert.Contains($"class=\"uix-iface-sidebar__header\" data-uix-style=\"{UixMapSidebarStyles.RowClass}\"", js);
+        // Not on a layer that is on: the exporter would write its text colour as the class's rest colour.
+        Assert.Contains($"class=\"uix-iface-sidebar__row\"${{on ? '' : ' data-uix-style=\"{UixMapSidebarStyles.RowClass}\"'}} role=", js);
     }
 
     /// <summary>Every state that gives a menu row the neutral hover fill gives a danger row its danger fill.</summary>

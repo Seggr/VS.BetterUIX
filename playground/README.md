@@ -119,7 +119,7 @@ embedded into `BetterUIX.Controls.dll` unchanged (see `UixThemePresets`): edit t
   in vanilla's layout and footprint (teleporter manager, WorldEdit controls / move tool options / settings / tool bar; `jsonDialogLayout`,
   `jsonLabelWidth`, `jsonDialogAllowed`, `splitDynamicSelect` in `JSON_DIALOG`) and the two-column spawner config (`spawnerLayout` /
   `spawnerCells` in `SPAWNER`), the waypoint dialogs, the world
-  map frame with the layer sidebar and ore filter, the hotbar, and the restyled vanilla elements of the global restyle
+  map frame with the layer sidebar (`.uix-iface-sidebar__header` / `__row` = `map.sidebar.row`, marked on the header and the layers that are off) and ore filter, the hotbar, and the restyled vanilla elements of the global restyle
   (tier B: dialog backgrounds, insets, full and compact scrollbars, switches, hex-tinted slots; `.uix-iface-legacy-*`),
   and the batch-2 HUD restyle (stat bars incl. the nutrition strip under the satiety bar (`nutrition.*` classes), game overlay panels, key chips and interaction help pills, the item tooltip,
   the in-game error toast and discovery banner; `.uix-iface-hud-*`).

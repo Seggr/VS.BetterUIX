@@ -875,18 +875,18 @@ internal sealed class ShowcaseMapWindow : ShowcaseWindowPreview
         int mx = api.Input.MouseX;
         int my = api.Input.MouseY;
         int hit = IsPointerOver(mx, my) ? HitAt(mx, my) : UixMapSidebarLayout.NoHit;
-        // The sidebar keeps its own wash; the popup rows' highlight (UixSelectionStyles.ItemHighlight) is lighter.
-        UixColor wash = c.SurfaceRaised;
-        float radius = theme.Radii.Sm * scale;
+        UixStateStyles rowStyles = UixStyleRegistry.Resolve(UixMapSidebarStyles.RowClass, theme);
 
         float headerTop = y0 + pad;
         float headerHeight = (float)UixMapSidebarLayout.HeaderHeight * scale;
         headerHover.AnimateTo(hit == UixMapSidebarLayout.HeaderHit ? 1f : 0f, fast, easing);
         headerHover.Update(deltaTime);
-        DrawWash(runtime, new UixRect(x0 + pad * 0.5f, headerTop, width - pad, headerHeight), wash, headerHover.Value, radius, z);
-        headerText.Render(x0 + pad, headerTop + (headerHeight - headerText.Height) * 0.5f, c.TextMuted, z);
+        UixVisual headerLook = UixMapSidebarStyles.Blend(rowStyles, c.Text, on: false, headerHover.Value, pressed: 0f);
+        UixColor headerColor = headerLook.TextColor.MultiplyAlpha(headerLook.Opacity);
+        runtime.Shapes.Draw(headerLook.ToShapeStyle(new UixRect(x0 + pad * 0.5f, headerTop, width - pad, headerHeight), theme, scale), z);
+        headerText.Render(x0 + pad, headerTop + (headerHeight - headerText.Height) * 0.5f, headerColor, z);
         (collapsed ? chevronDown : chevronUp).RenderCentered(x0 + width - pad - (float)UixMapSidebarLayout.ChevronSize * scale * 0.5f,
-            headerTop + headerHeight * 0.5f, UixColor.Lerp(c.TextMuted, c.Text, headerHover.Value), z);
+            headerTop + headerHeight * 0.5f, headerColor, z);
 
         if (!collapsed)
         {
@@ -897,8 +897,9 @@ internal sealed class ShowcaseMapWindow : ShowcaseWindowPreview
                 float top = y0 + (float)UixMapSidebarLayout.RowTop(i) * scale;
                 rowHover[i].AnimateTo(hit == i ? 1f : 0f, fast, easing);
                 rowHover[i].Update(deltaTime);
-                DrawWash(runtime, new UixRect(x0 + pad * 0.5f, top, width - pad, rowHeight), wash, rowHover[i].Value, radius, z);
                 bool active = rows[i].Active;
+                UixVisual look = UixMapSidebarStyles.Blend(rowStyles, c.Text, active, rowHover[i].Value, pressed: 0f);
+                runtime.Shapes.Draw(look.ToShapeStyle(new UixRect(x0 + pad * 0.5f, top, width - pad, rowHeight), theme, scale), z);
                 float cy = top + rowHeight * 0.5f;
                 var boxRect = new UixRect(x0 + pad, cy - box * 0.5f, box, box);
                 UixVisual boxVisual = new UixVisual
@@ -913,7 +914,8 @@ internal sealed class ShowcaseMapWindow : ShowcaseWindowPreview
                     checkIcon.RenderCentered(boxRect.CenterX, boxRect.CenterY, c.OnPrimary, z);
                 }
                 UixTextTexture label = rowTexts[i];
-                label.Render(boxRect.Right + (float)UixMapSidebarLayout.LabelGap * scale, cy - label.Height * 0.5f, active ? c.Text : c.TextMuted, z);
+                label.Render(boxRect.Right + (float)UixMapSidebarLayout.LabelGap * scale, cy - label.Height * 0.5f,
+                    look.TextColor.MultiplyAlpha(look.Opacity), z);
             }
         }
 
@@ -923,14 +925,6 @@ internal sealed class ShowcaseMapWindow : ShowcaseWindowPreview
             float line = UixPixel.Line(1f, scale);
             runtime.Shapes.Draw(UixShapeStyle.Solid(new UixRect(x0 + pad, top, width - 2f * pad, line), UixFeedbackStyles.DividerColor(theme), 0f), z);
             extrasTitleText.Render(x0 + pad, top + (float)UixMapSidebarLayout.SectionGap * scale, c.TextMuted, z);
-        }
-    }
-
-    private static void DrawWash(UixRuntime runtime, UixRect rect, UixColor color, float strength, float radius, float z)
-    {
-        if (strength > 0.001f)
-        {
-            runtime.Shapes.Draw(UixShapeStyle.Solid(rect, color, radius) with { Opacity = strength }, z);
         }
     }
 

@@ -29,10 +29,10 @@ const { esc, icon, rect, px } = K;
 const CHECK_SIZE = 17;
 
 /** Presets the mod ships (UixThemePresets.All), then the playground-only ones. */
-const SHIPPED = ['default', 'ember-ash', 'ash-blood'];
+export const SHIPPED = ['default', 'ember-ash', 'ash-blood'];
 const THEME_ORDER = [...SHIPPED, 'rustbound', 'grave-moss'];
 
-const THEMES = {};
+export const THEMES = {};
 await Promise.all(THEME_ORDER.map(async (id) => {
   try {
     THEMES[id] = await loadPreset(id, BUILTIN_DEFAULT);
@@ -65,7 +65,7 @@ const MULTI = [
 // ---------- parts ----------
 
 const themeVars = (id) => esc(Object.entries(themeToCssVars(THEMES[id])).map(([k, v]) => `${k}:${v}`).join(';'));
-const themed = (id, cls, body) => (THEMES[id] ? `<div class="dh-theme ${cls}" style="${themeVars(id)}">${body()}</div>` : `<p>Theme ${esc(id)} did not load.</p>`);
+export const themed = (id, cls, body) => (THEMES[id] ? `<div class="dh-theme ${cls}" style="${themeVars(id)}">${body()}</div>` : `<p>Theme ${esc(id)} did not load.</p>`);
 
 /** dropdown.menu with dropdown.option rows, placed like UixVanillaControlLayout.ListRowRect (the box border is 1 px). */
 function list(v, rows, { multi = false, w = 170 } = {}) {
@@ -78,7 +78,7 @@ function list(v, rows, { multi = false, w = 170 } = {}) {
   return `<div class="dh-host"${multi ? ' data-multi' : ''}><div class="uix-iface-vdrop__menu dh-list" data-uix-style="dropdown.menu" role="listbox" data-v="${v}"${multi ? ' data-multi' : ''} style="width:${w}px;height:${rows.length * V.listLineHeight}px">${body}</div></div>`;
 }
 
-const legend = (labels, pitch = V.listLineHeight) => `<ul class="dh-legend" style="--dh-pitch:${pitch}px">${labels.map((label) => `<li>${esc(label)}</li>`).join('')}</ul>`;
+export const legend = (labels, pitch = V.listLineHeight) => `<ul class="dh-legend" style="--dh-pitch:${pitch}px">${labels.map((label) => `<li>${esc(label)}</li>`).join('')}</ul>`;
 const labelled = (v, rows, multi) => `<div class="dh-pair">${list(v, rows, { multi })}${legend(rows.map((r) => r[2]))}</div>`;
 
 /** The fills of a variant on the list background of a theme (flat, opaque). */
@@ -95,7 +95,7 @@ function fills(theme, v) {
   };
 }
 
-const ratio = (n) => `${n.toFixed(2)} : 1`;
+export const ratio = (n) => `${n.toFixed(2)} : 1`;
 
 function figures(id, v) {
   const f = fills(THEMES[id], v);
@@ -113,7 +113,7 @@ const column = (id, { v, title, text }) => `<section class="dh-col"><h5>${title}
   <h6>One choice</h6>${labelled(v, SINGLE, false)}
   <h6>Several choices (check boxes)</h6>${labelled(v, MULTI, true)}${figures(id, v)}</section>`;
 
-const presetLabel = (id) => PRESETS.find((p) => p.id === id)?.label ?? id;
+export const presetLabel = (id) => PRESETS.find((p) => p.id === id)?.label ?? id;
 const themeSheet = (id) => themed(id, 'dh-sheet', () => `<h4>${esc(presetLabel(id))} <small>${SHIPPED.includes(id) ? 'in the mod' : 'playground only, not in the mod'}</small></h4><div class="dh-cols">${VARIANTS.map((x) => column(id, x)).join('')}</div>`);
 
 // ---------- popup menu (menu.item) ----------

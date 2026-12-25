@@ -364,6 +364,7 @@ internal static class WorldMapProspectingPatch
 /// </para>
 /// No runtime at compose or any rendering failure → vanilla's tab drawing and hit-testing inside the same bounds.
 /// <para>
+/// Rows (the header and the layers): the registered <c>map.sidebar.row</c> class (<see cref="UixMapSidebarStyles"/>).
 /// Check boxes (audit ST-04): the registered <c>checkbox</c> / <c>checkbox.checked</c> classes with their hover and pressed states.
 /// Keyboard (ST-04 / ST-02, STYLE-GUIDE 10.2): a Tab stop; while it has keyboard focus, Tab / Shift+Tab step through the header and the
 /// rows (<see cref="UixMapSidebarLayout.NextFocus"/>; past either end the composer's Tab moves on) and Enter toggles the focused row
@@ -837,19 +838,19 @@ internal sealed class UixMapLayerSidebar : GuiElementVerticalTabs, IUixFocusRing
         runtime.Shapes.Draw(panel.ToShapeStyle(new UixRect(x0, y0, width, height), theme, scale), PanelZ);
 
         int hit = HitTest(api.Input.MouseX, api.Input.MouseY);
-        // The sidebar keeps its own wash; the popup rows' highlight (UixSelectionStyles.ItemHighlight) is lighter.
-        UixColor wash = c.SurfaceRaised;
-        float radius = theme.Radii.Sm * scale;
+        UixStateStyles rowStyles = UixStyleRegistry.Resolve(UixMapSidebarStyles.RowClass, theme);
 
         // Header: title and collapse chevron.
         float headerTop = y0 + pad;
         float headerHeight = (float)UixMapSidebarLayout.HeaderHeight * scale;
         headerHover.AnimateTo(hit == UixMapSidebarLayout.HeaderHit ? 1f : 0f, fast, easing);
         headerHover.Update(deltaTime);
-        DrawWash(runtime, new UixRect(x0 + pad * 0.5f, headerTop, width - pad, headerHeight), wash, headerHover.Value, radius);
-        headerText.Render(x0 + pad, headerTop + (headerHeight - headerText.Height) * 0.5f, c.TextMuted, PanelZ);
+        UixVisual headerLook = UixMapSidebarStyles.Blend(rowStyles, c.Text, on: false, headerHover.Value, pressed: 0f);
+        UixColor headerColor = headerLook.TextColor.MultiplyAlpha(headerLook.Opacity);
+        runtime.Shapes.Draw(headerLook.ToShapeStyle(new UixRect(x0 + pad * 0.5f, headerTop, width - pad, headerHeight), theme, scale), PanelZ);
+        headerText.Render(x0 + pad, headerTop + (headerHeight - headerText.Height) * 0.5f, headerColor, PanelZ);
         (collapsed ? chevronDown : chevronUp).RenderCentered(x0 + width - pad - (float)UixMapSidebarLayout.ChevronSize * scale * 0.5f,
-            headerTop + headerHeight * 0.5f, UixColor.Lerp(c.TextMuted, c.Text, headerHover.Value), PanelZ);
+            headerTop + headerHeight * 0.5f, headerColor, PanelZ);
 
         bool keyboardFocus = HasFocus && focusVisible;
         if (keyboardFocus && focusStop == UixMapSidebarLayout.HeaderHit)
@@ -875,14 +876,15 @@ internal sealed class UixMapLayerSidebar : GuiElementVerticalTabs, IUixFocusRing
                 rowPress[i].AnimateTo(UixItemStates.PressTarget(i, pressedHit, hit), fast, easing);
                 rowPress[i].Update(deltaTime);
                 var rowRect = new UixRect(x0 + pad * 0.5f, top, width - pad, rowHeight);
-                DrawWash(runtime, rowRect, wash, rowHover[i].Value, radius);
+                bool active = tabs[i].Active;
+                UixVisual look = UixMapSidebarStyles.Blend(rowStyles, c.Text, active, rowHover[i].Value, rowPress[i].Value);
+                runtime.Shapes.Draw(look.ToShapeStyle(rowRect, theme, scale), PanelZ);
                 if (keyboardFocus && focusStop == i)
                 {
                     DrawFocusRing(runtime, rowRect, theme, scale);
                 }
 
                 // ST-04: the registered checkbox classes (well + control border unchecked, primary checked), hover and pressed states.
-                bool active = tabs[i].Active;
                 float cy = top + rowHeight * 0.5f;
                 var boxRect = new UixRect(x0 + pad, cy - box * 0.5f, box, box);
                 UixVisual boxVisual = UixItemStates.Blend(active ? checkedStyles : unchecked_, rowHover[i].Value, rowPress[i].Value);
@@ -894,7 +896,7 @@ internal sealed class UixMapLayerSidebar : GuiElementVerticalTabs, IUixFocusRing
                 }
                 UixTextTexture label = rowTexts[i];
                 label.Render(boxRect.Right + (float)UixMapSidebarLayout.LabelGap * scale, cy - label.Height * 0.5f,
-                    active ? c.Text : c.TextMuted, PanelZ);
+                    look.TextColor.MultiplyAlpha(look.Opacity), PanelZ);
             }
         }
 
@@ -910,14 +912,6 @@ internal sealed class UixMapLayerSidebar : GuiElementVerticalTabs, IUixFocusRing
     /// <summary>The inset keyboard focus ring (D23) inside a header / row wash rect.</summary>
     private static void DrawFocusRing(UixRuntime runtime, UixRect rect, UixTheme theme, float scale)
         => runtime.Shapes.Draw(UixFocusRing.Inset(rect, theme.Radii.Sm, theme.Colors.FocusRing, scale, 1f), PanelZ);
-
-    private static void DrawWash(UixRuntime runtime, UixRect rect, UixColor color, float strength, float radius)
-    {
-        if (strength > 0.001f)
-        {
-            runtime.Shapes.Draw(UixShapeStyle.Solid(rect, color, radius) with { Opacity = strength }, PanelZ);
-        }
-    }
 
     /// <summary>Keeps the extras composer under the rows (dialog drag, first-frame clamp) and hides it while collapsed.</summary>
     private void SyncExtras(float scale)
