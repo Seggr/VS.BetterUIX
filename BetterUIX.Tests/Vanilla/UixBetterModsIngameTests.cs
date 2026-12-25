@@ -242,6 +242,28 @@ public class UixBetterModsIngameTests
         Assert.Equal(new byte[] { 128, 64, 0, 128, 10, 20, 30, 255, 0, 0, 0, 0, 255, 0, 0, 100, 7 }, pixels);
     }
 
+    // ---------- a text over the same text ----------
+
+    [Fact]
+    public void ShowThrough_IsTakenOut_WhereTheTextBelowIs()
+    {
+        var ground = new UixColor(0f, 0f, 0f);
+        // Soft edge, full px, beside the text, a colour above its alpha (cut off by straight alpha), a rest of less than a pixel.
+        byte[] top = { 100, 100, 100, 128, 200, 200, 200, 255, 10, 20, 30, 40, 100, 100, 100, 0, 9 };
+        byte[] below = { 60, 40, 0, 100, 99, 99, 99, 255, 0, 0, 0, 0, 80, 20, 20, 50, 9 };
+        UixShowThrough.Remove(top, below, ground);
+        Assert.Equal(new byte[] { 70, 80, 100, 128, 200, 200, 200, 255, 10, 20, 30, 40, 50, 80, 80, 0, 9 }, top);
+    }
+
+    /// <summary>On a light ground a darker text below darkens it: then the top gets lighter. Channels are blue, green, red.</summary>
+    [Fact]
+    public void ShowThrough_IsRelativeToTheGround()
+    {
+        byte[] top = { 0, 0, 0, 0, 250, 250, 250, 0 };
+        UixShowThrough.Remove(top, new byte[] { 0, 0, 0, 100, 0, 0, 0, 100 }, new UixColor(1f, 0.5f, 0f));
+        Assert.Equal(new byte[] { 0, 50, 100, 0, 250, 255, 255, 0 }, top);
+    }
+
     // ---------- texts ----------
 
     [Fact]

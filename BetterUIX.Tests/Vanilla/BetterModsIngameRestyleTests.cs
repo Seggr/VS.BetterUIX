@@ -13,6 +13,7 @@ using BetterUIX.Tests.Vanilla.CrashRepro;
 using Cairo;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
+using Vintagestory.API.Config;
 using Xunit;
 using Fake = BetterUIX.Tests.Vanilla.BetterModsRestyleGameTests.Fake;
 using Path = System.IO.Path;
@@ -22,7 +23,8 @@ namespace BetterUIX.Tests.Vanilla;
 /// <summary>
 /// The mod side of the restyle of BetterMods' three big windows in a world, against the installed game and without BetterMods: redrawing
 /// a texture with and without Komet, taking a failed look back and composing the open window again, another theme while a window is open,
-/// the first frame of a new mod cell, and which control subclasses count as vanilla.
+/// the first frame of a new mod cell, a tab under the mouse, who draws the text of an empty list, and which control subclasses count as
+/// vanilla.
 /// </summary>
 [Collection(GlobalStateCollection.Name)]
 public sealed class BetterModsIngameRestyleTests
@@ -135,7 +137,8 @@ public sealed class BetterModsIngameRestyleTests
 
     /// <summary>
     /// Without Komet a texture of the same size is updated in place, as the game does it. With Komet, which does not show such an update, it
-    /// gets a new id: made before the old one is deleted (else the driver hands out the same id), in the same object.
+    /// gets a new id: made before the old one is deleted (else the driver hands out the same id), in the same object. That counts as a use
+    /// of the workaround only for the same size: another size gets a new texture from the game itself.
     /// </summary>
     [GameInstalledTheory]
     [InlineData(false)]
@@ -168,13 +171,16 @@ public sealed class BetterModsIngameRestyleTests
             Assert.Empty(log.Entries); // nothing was worked around yet
             textures.Calls.Clear();
 
-            Upload(20, 10);
-            Assert.Equal(komet ? new[] { "new 2", "delete 1" } : new[] { "update 1" }, textures.Calls);
-            Assert.Equal(komet ? 2 : 1, texture.TextureId);
+            Upload(30, 10);
+            Assert.Equal(komet ? new[] { "new 2", "delete 1" } : new[] { "delete 1", "new 1" }, textures.Calls);
+            Assert.Empty(log.Entries); // another size: the game does the same
+            int id = texture.TextureId;
             textures.Calls.Clear();
 
             Upload(30, 10);
-            Assert.Equal(komet ? new[] { "new 1", "delete 2" } : new[] { "delete 1", "new 1" }, textures.Calls);
+            Assert.Equal(komet ? new[] { "new 1", "delete 2" } : new[] { "update 1" }, textures.Calls);
+            Assert.Equal(komet, texture.TextureId != id);
+            Upload(30, 10);
 
             // One message pair for all uses in ten minutes.
             Assert.Equal(komet ? new[] { EnumLogType.Notification, EnumLogType.Error } : Array.Empty<EnumLogType>(), log.Entries.Select(e => e.Type));
@@ -441,6 +447,101 @@ public sealed class BetterModsIngameRestyleTests
         Assert.Equal((-1, -1), (tabs.composedActiveIndex, tabs.composedHoverIndex));
     }
 
+    /// <summary>
+    /// The hovered tab's texture goes over the strip, which has the same name in the resting colour: together they look like the name drawn
+    /// once, and beside it there is only the hover fill (no plate, which would show on the game's own background).
+    /// </summary>
+    [GameInstalledTheory]
+    [InlineData(1f)]
+    [InlineData(1.25f)]
+    public void HoveredTab_LooksDrawnOnce_WithoutAPlate(float scale)
+    {
+        CrashReproHost.EnsureNativeCairo();
+        const int width = 160, height = 30;
+        const string name = "Hollow Oak server";
+        float savedScale = RuntimeEnv.GUIScale;
+        try
+        {
+            RuntimeEnv.GUIScale = scale;
+            object theme = ThemeOf(UixThemePresets.Ids.First());
+            object styles = Call(Mod("BetterUIX.Controls.Vanilla.UixModsScreenStyles"), "ProfileTab", theme)!;
+            object resting = styles.GetType().GetProperty("Normal")!.GetValue(styles)!, hover = styles.GetType().GetProperty("Hover")!.GetValue(styles)!;
+            object colors = theme.GetType().GetProperty("Colors")!.GetValue(theme)!;
+            double[] Rgba(object owner, string color)
+            {
+                object value = owner.GetType().GetProperty(color)!.GetValue(owner)!;
+                return "RGBA".Select(c => Convert.ToDouble(value.GetType().GetProperty(c.ToString())!.GetValue(value))).ToArray();
+            }
+            double[] ground = Rgba(colors, "Surface"), fill = Rgba(hover, "FillFrom");
+
+            // One texture: a fill (or none) and the name (or none).
+            byte[] Drawn(double[]? under, object? look)
+            {
+                using var surface = new ImageSurface(Format.Argb32, width, height);
+                using (var ctx = new Context(surface))
+                {
+                    if (under is not null)
+                    {
+                        ctx.SetSourceRGBA(under[0], under[1], under[2], under[3]);
+                        ctx.Paint();
+                    }
+                    if (look is not null)
+                    {
+                        Call(Ingame, "TabText", ctx, theme, look, name, 0.0, (double)width, (double)height, false);
+                    }
+                }
+                return (byte[])Call(Ingame, "Pixels", surface)!;
+            }
+            byte[] strip = Drawn(null, resting), plain = Drawn(fill, hover);
+            byte[] hovered = (byte[])plain.Clone();
+            Call(Ingame, "TakeOutStrip", hovered, theme, name, width, height);
+
+            // The strip is drawn without premultiplied alpha, so a colour above its alpha is cut off (UixStraightAlpha).
+            double Over(byte[] top, int px, int channel, double below)
+                => Math.Min(top[px + channel], top[px + 3]) / 255.0 + below * (1 - top[px + 3] / 255.0);
+            double Difference(byte[] top)
+            {
+                double most = 0;
+                for (int px = 0; px < top.Length; px += 4)
+                {
+                    for (int c = 0; c < 3; c++)
+                    {
+                        double behind = ground[2 - c];
+                        double shown = top[px + c] / 255.0 + Over(strip, px, c, behind) * (1 - top[px + 3] / 255.0);
+                        double once = plain[px + c] / 255.0 + behind * (1 - plain[px + 3] / 255.0);
+                        most = Math.Max(most, Math.Abs(shown - once));
+                    }
+                }
+                return most * 255;
+            }
+            Assert.True(strip.Any(b => b != 0), "nothing was drawn");
+            Assert.Equal(Drawn(fill, null).Take(4), hovered.Take(4));
+            Assert.True(hovered[3] < 255, "an opaque plate");
+            Assert.True(Difference(plain) > 10, $"drawn twice differs by {Difference(plain):0.0} only: this proves nothing");
+            Assert.True(Difference(hovered) < 2, $"differs by {Difference(hovered):0.0}");
+            for (int px = 0; px < strip.Length; px += 4)
+            {
+                if (strip[px + 3] == 0)
+                {
+                    Assert.Equal(plain.AsSpan(px, 4).ToArray(), hovered.AsSpan(px, 4).ToArray());
+                }
+            }
+        }
+        finally
+        {
+            RuntimeEnv.GUIScale = savedScale;
+        }
+    }
+
+    /// <summary>Only the hovered tab leaves out what the strip shows; the viewed tab's name is not in the strip.</summary>
+    [Fact]
+    public void HoveredTab_TakesTheStripOut()
+    {
+        string code = File.ReadAllText(Path.Combine(MainMenuPlaygroundJsSyncTests.FindRepoRoot(), "BetterUIX", "Vanilla", "BetterModsIngame",
+            "BetterModsIngame.Profiles.cs"));
+        Assert.Contains("viewed ? null : pixels => TakeOutStrip(pixels, theme, name, width, height)", code);
+    }
+
     /// <summary>Both when the window is decorated (another theme) and when that is taken back (a failed restyle).</summary>
     [Fact]
     public void Tabs_AreBakedAgain_WhenDecoratedAndWhenTakenBack()
@@ -493,6 +594,175 @@ public sealed class BetterModsIngameRestyleTests
         Call(Restyle, "Fail", PopupsName, new InvalidOperationException("a bake"));
         Call(Ingame, "PopupsComposedPostfix", composer);
         Assert.Equal(2, panel.Bakes);
+    }
+
+    private sealed class Menu : GuiElementListMenu
+    {
+        public Menu(ICoreClientAPI capi)
+            : base(capi, Array.Empty<string>(), Array.Empty<string>(), 0, null, Bounds(0), CairoFont.WhiteSmallText(), false)
+        {
+        }
+
+        public List<string> Bakes { get; } = new();
+
+        public bool Broken { get; set; }
+
+        public void Expand() => expanded = true;
+
+        public void Bars() => Bakes.Add("bars");
+
+        public void Body()
+        {
+            Bakes.Add("body");
+            if (Broken)
+            {
+                throw new InvalidOperationException("a bake");
+            }
+        }
+
+        public void Frame() => Bakes.Add("frame");
+    }
+
+    /// <summary>The same for the version menu: all its bakes, in the order in which BetterMods opens it; a failing one is logged.</summary>
+    [GameInstalledFact]
+    public void OpenMenu_IsBakedAgain_WithItsWindow()
+    {
+        CrashReproHost.EnsureNativeCairo();
+        var game = new FakeGame(realComposerManager: true);
+        using var session = new ModSession(game, 1f);
+        using var statics = new Statics();
+        statics.Set(Ingame, "interactiveElements", FieldRef(typeof(GuiComposer), typeof(GuiComposer), "interactiveElements"));
+        statics.Set(Ingame, "profilesComposer", "test-profiles");
+        statics.Set(Ingame, "panelType", typeof(Panel));
+        statics.Set(Ingame, "menuType", typeof(Menu));
+        statics.Set(Ingame, "menuBakes", new[] { nameof(Menu.Bars), nameof(Menu.Body), nameof(Menu.Frame) }.Select(n => typeof(Menu).GetMethod(n)!).ToArray());
+        var menu = new Menu(game.Api);
+        using GuiComposer composer = game.Api.Gui.CreateCompo("test-profiles", ElementBounds.Fixed(0, 0, 300, 100)).AddInteractiveElement(menu, "menu");
+
+        Call(Ingame, "PopupsComposedPostfix", composer);
+        Assert.Empty(menu.Bakes);
+        menu.Expand();
+        Call(Ingame, "PopupsComposedPostfix", composer);
+        Assert.Equal(new[] { "bars", "body", "frame" }, menu.Bakes);
+        Assert.Empty(game.Ledger.Errors);
+
+        menu.Broken = true;
+        Call(Ingame, "PopupsComposedPostfix", composer);
+        Assert.Contains(PopupsName, Assert.Single(game.Ledger.Errors));
+    }
+
+    // ---------- "nothing found" ----------
+
+    private sealed class ProfileNames : GuiElement
+    {
+        public ProfileNames(ICoreClientAPI capi) : base(capi, Bounds(0))
+        {
+        }
+    }
+
+    private sealed class ToggleAll : GuiElement
+    {
+        public int State = (int)UixTriState.None;
+
+        public ToggleAll(ICoreClientAPI capi) : base(capi, Bounds(20))
+        {
+        }
+    }
+
+    private sealed class Chips : GuiElement
+    {
+        public Chips(ICoreClientAPI capi) : base(capi, Bounds(40))
+        {
+        }
+    }
+
+    /// <summary>Stands in for the fields that say why the list is empty; counts the draws of the text, which ask for the filter first.</summary>
+    private sealed class EmptyReason
+    {
+        private string filter = "";
+        private int chip;
+
+        public int Draws { get; private set; }
+
+        public ref string Filter(object dialog)
+        {
+            Draws++;
+            return ref filter;
+        }
+
+        public ref int Chip(object dialog) => ref chip;
+    }
+
+    /// <summary>
+    /// The text of an empty list is drawn by one element: the toggle-all box, the chips when BetterMods' toolbar is missing, none when there
+    /// is neither (then nothing filters).
+    /// </summary>
+    [GameInstalledTheory]
+    [InlineData(true, true, 1, 0)]
+    [InlineData(true, false, 1, 0)]
+    [InlineData(false, true, 0, 1)]
+    [InlineData(false, false, 0, 0)]
+    public void EmptyText_IsDrawnOnce(bool toolbar, bool chips, int byToolbar, int byChips)
+    {
+        CrashReproHost.EnsureNativeCairo();
+        var game = new FakeGame(realComposerManager: true);
+        using var session = new ModSession(game, 1f);
+        using var statics = new Statics();
+        var reason = new EmptyReason();
+        object Accessor(string field, string method)
+            => Delegate.CreateDelegate(Ingame.GetField(field, Static)!.FieldType, reason, typeof(EmptyReason).GetMethod(method)!);
+        foreach (string field in new[] { "staticElements", "interactiveElements" })
+        {
+            statics.Set(Ingame, field, FieldRef(typeof(GuiComposer), typeof(GuiComposer), field));
+        }
+        statics.Set(Ingame, "elementApi", FieldRef(typeof(GuiElement), typeof(GuiElement), "api"));
+        statics.Set(Ingame, "bulkState", FieldRef(typeof(ToggleAll), typeof(object), nameof(ToggleAll.State)));
+        statics.Set(Ingame, "filterText", Accessor("filterText", nameof(EmptyReason.Filter)));
+        statics.Set(Ingame, "chipFilter", Accessor("chipFilter", nameof(EmptyReason.Chip)));
+        statics.Set(Ingame, "profilesComposer", "test-profiles");
+        statics.Set(Ingame, "profilesKey", "profiles");
+        statics.Set(Ingame, "listKey", "list");
+        statics.Set(Ingame, "applyKey", "apply");
+        statics.Set(Ingame, "profileListType", typeof(ProfileNames));
+        statics.Set(Ingame, "profileTabsType", typeof(Tabs));
+        statics.Set(Ingame, "bulkType", typeof(ToggleAll));
+        statics.Set(Ingame, "chipsType", typeof(Chips));
+        statics.Set(Ingame, "skippedReported", true); // which other mods patch BetterMods is not asked here
+        statics.Set(Ingame, "profilesDialog", new object());
+        statics.Set(Ingame, "popupOpen", null);
+        foreach (string made in new[] { "modList", "emptyDrawer" })
+        {
+            statics.Set(Ingame, made, null);
+        }
+        statics.Set(Ingame, "chipsNarrow", false);
+
+        Type list = typeof(GuiElementCellList<>).MakeGenericType(CrashReproHost.GameType("VintagestoryLib", "Vintagestory.Client.NoObf.ModCellEntry"));
+        using GuiComposer composer = game.Api.Gui.CreateCompo("test-profiles", ElementBounds.Fixed(0, 0, 300, 300))
+            .AddInteractiveElement(new ProfileNames(game.Api), "profiles")
+            .AddInteractiveElement((GuiElement)Activator.CreateInstance(list, game.Api, Bounds(60), null, null)!, "list");
+        ToggleAll? box = toolbar ? new ToggleAll(game.Api) : null;
+        Chips? row = chips ? new Chips(game.Api) : null;
+        if (row is not null)
+        {
+            composer.AddInteractiveElement(row, "chips");
+        }
+        if (box is not null)
+        {
+            composer.AddInteractiveElement(box, "box");
+        }
+
+        Call(Ingame, "ProfilesComposePrefix", composer);
+        if (box is not null)
+        {
+            Assert.False((bool)Call(Ingame, "BulkRenderPrefix", box)!);
+        }
+        Assert.Equal(byToolbar, reason.Draws);
+        if (row is not null)
+        {
+            Call(Ingame, "ChipsRenderPostfix", row);
+        }
+        Assert.Equal(byToolbar + byChips, reason.Draws);
+        Assert.Empty(game.Ledger.Errors);
     }
 
     // ---------- first frame of a new mod cell ----------
@@ -555,6 +825,41 @@ public sealed class BetterModsIngameRestyleTests
         Assert.False(First());
         Assert.Equal(0, again.Calls);
         texture.TextureId = 0;
+    }
+
+    /// <summary>The render prefixes ask for that compose: a cell nothing was painted for yet is composed in its first frame's prefix.</summary>
+    [GameInstalledTheory]
+    [InlineData("BetterUIX.Vanilla.BetterModsIngame", "CellLook", "Cells", "CellRenderPrefix")]
+    [InlineData("BetterUIX.Vanilla.MainMenu.ModsScreen.ModsCardPatch", "CellPaint", "paints", "RenderPrefix")]
+    public void FirstFrame_ComposesANewCell(string patch, string state, string table, string prefix)
+    {
+        Type type = Mod(patch), cellType = CrashReproHost.GameType("VintagestoryLib", "Vintagestory.Client.NoObf.GuiElementModCell");
+        var game = new FakeGame(realComposerManager: true);
+        using var session = new ModSession(game, 1f);
+        using var statics = new Statics();
+        PropertyInfo bridge = Mod("BetterUIX.Vanilla.MainMenu.ModsScreen.ModsScreenState").GetProperty("Bridge", Static)!;
+        object? savedBridge = bridge.GetValue(null);
+        object cell = RuntimeHelpers.GetUninitializedObject(cellType);
+        CrashReproHost.SetField(cell, "modcellTexture", new LoadedTexture(null) { IgnoreUndisposed = true });
+        object look = Activator.CreateInstance(type.GetNestedType(state, BindingFlags.NonPublic)!, nonPublic: true)!;
+        object cells = type.GetField(table, Static)!.GetValue(null)!;
+        cells.GetType().GetMethod("Add")!.Invoke(cells, new[] { cell, look });
+        try
+        {
+            bridge.SetValue(null, RuntimeHelpers.GetUninitializedObject(bridge.PropertyType)); // the main menu's Mods screen is restyled
+            statics.Set(type, "cellTexture", FieldRef(cellType, cellType, "modcellTexture"));
+            var composer = new CellComposer(() => { }); // leaves the cell unpainted, so the prefix has nothing to draw
+            statics.Set(type, "composeCell", Delegate.CreateDelegate(typeof(Action<>).MakeGenericType(cellType), composer, nameof(CellComposer.Compose)));
+
+            Call(type, prefix, cell, game.Api, 0.016f);
+            Assert.Equal(1, composer.Calls);
+            Assert.Empty(game.Ledger.Errors);
+        }
+        finally
+        {
+            bridge.SetValue(null, savedBridge);
+            cells.GetType().GetMethod("Remove", new[] { cellType })!.Invoke(cells, new[] { cell });
+        }
     }
 
     /// <summary>The method the first frame composes with.</summary>
