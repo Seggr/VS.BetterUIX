@@ -137,10 +137,69 @@ public class UixVanillaControlStylesTests
         Assert.Equal(hover, s.Hover.FillFrom);
         Assert.Equal(hover, s.Hover.FillTo);
         Assert.Equal(C.Text, s.Hover.TextColor);
-        Assert.Equal(C.Primary, s.Hover.BorderColor);
-        Assert.Equal(0f, s.Hover.BorderWidth);
+        Assert.Equal(option.Hover.WithFill(hover), s.Hover);
         Assert.Equal(UixItemStates.Pressed(s.Hover), s.Active);
         Assert.Equal(option.Active with { Opacity = UixFormStyles.DisabledOpacity }, s.Disabled);
+    }
+
+    [Fact]
+    public void DropDownOptionSelected_KeepsTheHoverBorderOfTheOption()
+    {
+        UixStateStyles option = UixVanillaControlStyles.DropDownOption(Theme);
+        option = option with { Hover = option.Hover with { BorderColor = C.Danger, BorderWidth = 2f } };
+        UixStateStyles s = UixVanillaControlStyles.DropDownOptionSelected(Theme, option);
+        Assert.Equal(C.Danger, s.Hover.BorderColor);
+        Assert.Equal(2f, s.Hover.BorderWidth);
+        Assert.Equal(option.Active.BorderColor, s.Normal.BorderColor);
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(0.2f)]
+    public void DropDownOptionSelected_TintsATranslucentHover(float alpha)
+    {
+        UixStateStyles option = UixVanillaControlStyles.DropDownOption(Theme);
+        UixColor from = UixColor.White.WithAlpha(alpha);
+        UixColor to = C.Danger.WithAlpha(alpha);
+        option = option with { Hover = option.Hover.WithGradient(from, to, 90f) };
+        UixVisual hover = UixVanillaControlStyles.DropDownOptionSelected(Theme, option).Hover;
+        Assert.Equal(UixColor.Lerp(from, C.Primary, 0.3f), hover.FillFrom);
+        Assert.Equal(UixColor.Lerp(to, C.Primary, 0.3f), hover.FillTo);
+        Assert.Equal(90f, hover.GradientAngle);
+        Assert.Equal(alpha + (C.Primary.A - alpha) * 0.3f, hover.FillFrom.A, 4);
+        Assert.True(hover.FillFrom.A > alpha);
+    }
+
+    [Theory]
+    [InlineData(false, false, false, "option.normal")]
+    [InlineData(false, false, true, "option.hover")]
+    [InlineData(false, true, false, "option.normal")]
+    [InlineData(false, true, true, "option.hover")]
+    [InlineData(true, false, false, "selected.normal")]
+    [InlineData(true, false, true, "selected.hover")]
+    [InlineData(true, true, false, "option.normal")]
+    [InlineData(true, true, true, "option.hover")]
+    public void ListRow_PicksTheLook(bool selected, bool multiSelect, bool hovered, string expected)
+    {
+        static UixVisual Look(float radius) => new() { Radius = radius };
+        var option = new UixStateStyles(Look(1f), Look(2f), Look(3f), Look(4f));
+        var selectedOption = new UixStateStyles(Look(5f), Look(6f), Look(7f), Look(8f));
+        UixVisual look = expected switch
+        {
+            "option.normal" => option.Normal,
+            "option.hover" => option.Hover,
+            "selected.normal" => selectedOption.Normal,
+            _ => selectedOption.Hover,
+        };
+        Assert.Equal(look, UixVanillaControlStyles.ListRow(option, selectedOption, selected, multiSelect, hovered));
+    }
+
+    [Fact]
+    public void ListRow_NullStyles_Throw()
+    {
+        UixStateStyles option = UixVanillaControlStyles.DropDownOption(Theme);
+        Assert.Throws<ArgumentNullException>(() => UixVanillaControlStyles.ListRow(null!, option, false, false, false));
+        Assert.Throws<ArgumentNullException>(() => UixVanillaControlStyles.ListRow(option, null!, false, false, false));
     }
 
     public static IEnumerable<object[]> PresetIds() => UixThemePresets.Ids.Select(id => new object[] { id });
@@ -282,56 +341,132 @@ public sealed class UixVanillaControlStyleRegistryTests : IDisposable
         "toggle", "toggle.on", "dropdown", "dropdown.menu", "dropdown.option", "dropdown.option.selected", "slider.track", "slider.fill", "slider.value", "slider.alarm",
     };
 
-    private const string RedActiveOption = """
-        { "name": "dropdown.option", "base": "dropdown.option", "states": { "active": { "fill": "#ff0000" } } }
+    private static readonly UixColor Red = UixColor.FromHex("#ff0000");
+    private static readonly UixColor Green = UixColor.FromHex("#00ff00");
+    private static readonly UixColor Blue = UixColor.FromHex("#0000ff");
+
+    private const string OptionDocument = """
+        { "name": "dropdown.option", "base": "dropdown.option", "states": { "hover": { "fill": "#00ff00" }, "active": { "fill": "#ff0000" } } }
         """;
 
-    /// <summary>A style document written before <c>dropdown.option.selected</c> existed still restyles the resting selected row.</summary>
-    [Fact]
-    public void OptionDocument_StillRestylesTheSelectedRow()
+    private const string SelectedDocument = """
+        { "name": "dropdown.option.selected", "base": "dropdown.option.selected", "states": { "hover": { "fill": "#0000ff" } } }
+        """;
+
+    private static void Load(string json) => UixStyleRegistry.Register(UixVisualJson.Parse(json));
+
+    private static UixStateStyles Option() => UixStyleRegistry.Resolve("dropdown.option", UixDefaultTheme.Dark);
+
+    private static UixStateStyles Selected() => UixStyleRegistry.Resolve("dropdown.option.selected", UixDefaultTheme.Dark);
+
+    /// <summary>A style document written before <c>dropdown.option.selected</c> existed still restyles the selected row.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OptionDocument_RestylesTheSelectedRow(bool resolvedBefore)
     {
         UixTheme theme = UixDefaultTheme.Dark;
-        UixColor red = UixColor.FromHex("#ff0000");
-        // Resolved before the document arrives: the derived class must not keep its cached look.
-        Assert.NotEqual(red, UixStyleRegistry.Resolve("dropdown.option.selected", theme).Normal.FillFrom);
+        if (resolvedBefore)
+        {
+            Assert.Equal(Factory("dropdown.option.selected", theme), Selected());
+        }
 
-        UixStyleRegistry.Register(UixVisualJson.Parse(RedActiveOption));
+        Load(OptionDocument);
 
-        UixStateStyles selected = UixStyleRegistry.Resolve("dropdown.option.selected", theme);
-        Assert.Equal(red, selected.Normal.FillFrom);
-        Assert.Equal(red, selected.Normal.FillTo);
-        Assert.Equal(UixStyleRegistry.Resolve("dropdown.option", theme).Active, selected.Normal);
+        UixStateStyles selected = Selected();
+        Assert.Equal(Red, selected.Normal.FillFrom);
+        Assert.Equal(Red, selected.Normal.FillTo);
+        UixColor hover = UixColor.Lerp(Green, theme.Colors.Primary, 0.3f);
+        Assert.Equal(hover, selected.Hover.FillFrom);
+        Assert.Equal(hover, selected.Hover.FillTo);
+        Assert.Equal(UixVanillaControlStyles.DropDownOptionSelected(theme, Option()), selected);
 
         UixStyleRegistry.ResetToBuiltIns();
-        Assert.Equal(Factory("dropdown.option.selected", theme), UixStyleRegistry.Resolve("dropdown.option.selected", theme));
+        Assert.Equal(Factory("dropdown.option", theme), Option());
+        Assert.Equal(Factory("dropdown.option.selected", theme), Selected());
     }
 
+    /// <summary>The second document replaces the first one's option look, and the selected row follows again.</summary>
     [Fact]
-    public void SelectedDocument_OnTopOfItself_KeepsFollowingTheOption()
+    public void OptionRegisteredTwice_SelectedRowFollowsTheLastOne()
     {
-        UixTheme theme = UixDefaultTheme.Dark;
-        UixStyleRegistry.Register(UixVisualJson.Parse("""
-            { "name": "dropdown.option.selected", "base": "dropdown.option.selected", "states": { "hover": { "fill": "#00ff00" } } }
-            """));
-        Assert.Equal(UixColor.FromHex("#00ff00"), UixStyleRegistry.Resolve("dropdown.option.selected", theme).Hover.FillFrom);
-
-        UixStyleRegistry.Register(UixVisualJson.Parse(RedActiveOption));
-
-        UixStateStyles selected = UixStyleRegistry.Resolve("dropdown.option.selected", theme);
-        Assert.Equal(UixColor.FromHex("#ff0000"), selected.Normal.FillFrom);
-        Assert.Equal(UixColor.FromHex("#00ff00"), selected.Hover.FillFrom);
+        Load(OptionDocument);
+        Assert.Equal(Red, Selected().Normal.FillFrom);
+        Load("""{ "name": "DropDown.Option", "base": "dropdown.option", "states": { "active": { "fill": "#0000ff" } } }""");
+        Assert.Equal(Blue, Selected().Normal.FillFrom);
+        Assert.Equal(UixVanillaControlStyles.DropDownOptionSelected(UixDefaultTheme.Dark, Option()), Selected());
     }
 
-    /// <summary>A document may base the option on the class derived from it; that must resolve instead of recursing.</summary>
+    /// <summary>The order in which <c>dropdown.option.json</c> and <c>dropdown.option.selected.json</c> load.</summary>
     [Fact]
-    public void OptionBasedOnSelected_DoesNotRecurse()
+    public void SelectedDocument_AfterTheOptionDocument_KeepsTheOptionLook_AndWins()
+    {
+        Load(OptionDocument);
+        Load(SelectedDocument);
+        Assert.Equal(Red, Selected().Normal.FillFrom);
+        Assert.Equal(Blue, Selected().Hover.FillFrom);
+        Assert.Equal(Green, Option().Hover.FillFrom);
+    }
+
+    /// <summary>The other order: the base is captured when a document loads, so the option document comes too late for the selected row.</summary>
+    [Fact]
+    public void SelectedDocument_BeforeTheOptionDocument_Wins_AndDoesNotFollowIt()
+    {
+        UixStateStyles defaults = Factory("dropdown.option.selected", UixDefaultTheme.Dark);
+        Load(SelectedDocument);
+        Load(OptionDocument);
+        Assert.Equal(defaults.Normal, Selected().Normal);
+        Assert.Equal(Blue, Selected().Hover.FillFrom);
+        Assert.Equal(Red, Option().Active.FillFrom);
+
+        UixStyleRegistry.ResetToBuiltIns();
+        Assert.Equal(defaults, Selected());
+        Load(OptionDocument);
+        Assert.Equal(Red, Selected().Normal.FillFrom);
+    }
+
+    /// <summary>A document may base the option on the class derived from it; whichever class is resolved first, the result is the same.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void OptionBasedOnSelected_IsDefined_InBothResolveOrders(bool optionFirst)
     {
         UixTheme theme = UixDefaultTheme.Dark;
-        UixStyleRegistry.Register(UixVisualJson.Parse("""
-            { "name": "dropdown.option", "base": "dropdown.option.selected", "states": {} }
-            """));
-        Assert.NotNull(UixStyleRegistry.Resolve("dropdown.option", theme));
-        Assert.NotNull(UixStyleRegistry.Resolve("dropdown.option.selected", theme));
+        UixStateStyles builtIn = Factory("dropdown.option.selected", theme);
+        Load("""{ "name": "dropdown.option", "base": "dropdown.option.selected", "states": { "active": { "fill": "#ff0000" } } }""");
+
+        UixStateStyles first = optionFirst ? Option() : Selected();
+        UixStateStyles second = optionFirst ? Selected() : Option();
+        (UixStateStyles option, UixStateStyles selected) = optionFirst ? (first, second) : (second, first);
+
+        Assert.Equal(builtIn.Normal, option.Normal);
+        Assert.Equal(builtIn.Hover, option.Hover);
+        Assert.Equal(builtIn.Active.WithFill(Red), option.Active);
+        Assert.Equal(builtIn.Active.WithFill(Red), selected.Normal);
+        Assert.Equal(UixColor.Lerp(builtIn.Hover.FillFrom, theme.Colors.Primary, 0.3f), selected.Hover.FillFrom);
+        Assert.Equal(UixVanillaControlStyles.DropDownOptionSelected(theme, option), selected);
+    }
+
+    /// <summary>Retained (modder API) registrations go through the same path, now and after a reset.</summary>
+    [Fact]
+    public void RetainedOption_SelectedRowFollows_AlsoAfterReset()
+    {
+        const string owner = "uixoptiontest";
+        UixTheme theme = UixDefaultTheme.Dark;
+        try
+        {
+            UixStyleRegistry.RegisterRetained(owner, "dropdown.option",
+                t => UixVanillaControlStyles.DropDownOption(t) with { Active = new UixVisual().WithFill(Red) });
+            Assert.Equal(Red, Selected().Normal.FillFrom);
+            UixStyleRegistry.ResetToBuiltIns();
+            Assert.Equal(Red, Selected().Normal.FillFrom);
+        }
+        finally
+        {
+            UixStyleRegistry.RemoveRetained(owner);
+        }
+        UixStyleRegistry.ResetToBuiltIns();
+        Assert.Equal(Factory("dropdown.option.selected", theme), Selected());
     }
 
     public static IEnumerable<object[]> NamesByPreset()

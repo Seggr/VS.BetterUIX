@@ -110,18 +110,97 @@ public class StatesPlaygroundJsSyncTests
         Assert.Equal(UixVanillaControlStyles.OptionSelectedHoverTint, js["optionSelectedHoverTint"]);
     }
 
+    /// <summary>Row fill variable to the <c>rowFills</c> field it is written from and that field's formula (the C# class states).</summary>
+    private static readonly (string Variable, string Field, string Formula)[] RowFills =
+    {
+        ("--uix-row-hover", "hover", "C.lighten(C.parseHex(theme.colors['surface-raised']), LIST_ROW.itemHoverLighten)"),
+        ("--uix-row-pressed", "pressed", "C.darken(hover, ITEM_STATES.pressDarken)"),
+        ("--uix-row-selected", "selected", "C.multiplyAlpha(primary, LIST_ROW.optionSelectedTint)"),
+        ("--uix-row-selected-hover", "selectedHover", "C.mix(hover, primary, LIST_ROW.optionSelectedHoverTint)"),
+    };
+
+    [Fact]
+    public void RowFillVariables_AreAssignedFromTheirFill()
+    {
+        string js = ReadThemeJs();
+        Dictionary<string, string> assigned = Regex.Matches(js, @"v\['(?<name>--uix-row-[\w-]+)'\]\s*=\s*(?<value>[^;]+);")
+            .ToDictionary(m => m.Groups["name"].Value, m => m.Groups["value"].Value.Trim(), StringComparer.Ordinal);
+        Assert.Equal(
+            RowFills.ToDictionary(f => f.Variable, f => $"C.toHex(row.{f.Field})").OrderBy(p => p.Key, StringComparer.Ordinal),
+            assigned.OrderBy(p => p.Key, StringComparer.Ordinal));
+
+        Match fills = Regex.Match(js, @"export function rowFills\(theme\) \{(?<body>.*?)\n\}", RegexOptions.Singleline);
+        Assert.True(fills.Success, $"{ThemeJsRelativePath}: no rowFills(theme).");
+        string body = fills.Groups["body"].Value;
+        Assert.Contains("const primary = C.parseHex(theme.colors.primary);", body);
+        foreach ((string _, string field, string formula) in RowFills)
+        {
+            Assert.Contains(field == "hover" ? $"const hover = {formula};" : $"\n    {field}: {formula},", body);
+        }
+    }
+
+    /// <summary>controls.css rules (comments stripped): one entry per selector of the selector list, white space collapsed, with its body.</summary>
+    private static List<(string Selector, string Body)> ControlsCssRules()
+    {
+        string css = File.ReadAllText(Path.Combine(FindRepoRoot(), "playground", "css", "controls.css"));
+        css = Regex.Replace(css, @"/\*.*?\*/", "", RegexOptions.Singleline);
+        var rules = new List<(string, string)>();
+        foreach (Match m in Regex.Matches(css, @"(?<selectors>[^{};]+)\{(?<body>[^{}]*)\}"))
+        {
+            // Commas inside :is(...) / :not(...) do not separate selectors.
+            foreach (string selector in Regex.Split(m.Groups["selectors"].Value, @",(?![^(]*\))"))
+            {
+                rules.Add((Regex.Replace(selector, @"\s+", " ").Trim(), m.Groups["body"].Value));
+            }
+        }
+        return rules;
+    }
+
+    /// <summary>Which rule uses which row fill, both ways: a swapped, missing or additional rule fails.</summary>
     [Fact]
     public void ControlsCss_RowsUseTheMirroredFills()
     {
-        string css = File.ReadAllText(Path.Combine(FindRepoRoot(), "playground", "css", "controls.css")).Replace("\r\n", "\n");
-        foreach (string name in new[] { "hover", "pressed", "selected", "selected-hover" })
+        const string option = ".uix-iface-vdrop__option";
+        const string selected = ":not([data-multi]) > .uix-iface-vdrop__menu > .uix-iface-vdrop__option[aria-selected=\"true\"]";
+        const string hovered = ":is(:hover, .is-active):not([aria-disabled=\"true\"])";
+        string[] expected =
         {
-            Assert.Contains($"v['--uix-row-{name}']", ReadThemeJs());
-            Assert.Contains($"background: var(--uix-row-{name});", css);
-        }
-        Match rule = Regex.Match(css, @"(?m)^\.uix-iface-vdrop__option:is\(:hover[^{]*\{(?<body>[^}]*)\}");
-        Assert.True(rule.Success, "controls.css: no hover rule for .uix-iface-vdrop__option.");
-        Assert.DoesNotContain("filter", rule.Groups["body"].Value);
+            ".uix-menu__item:hover:not([aria-disabled=\"true\"]) = --uix-row-hover",
+            ".uix-menu__item.is-active = --uix-row-hover",
+            ".uix-menu__item:focus-visible = --uix-row-hover",
+            ".uix-menu__item:active:not([aria-disabled=\"true\"]) = --uix-row-pressed",
+            option + hovered + " = --uix-row-hover",
+            option + ":active:not([aria-disabled=\"true\"]) = --uix-row-selected",
+            selected + " = --uix-row-selected",
+            selected + hovered + " = --uix-row-selected-hover",
+        };
+        List<(string Selector, string Body)> rules = ControlsCssRules();
+        string[] actual = rules
+            .Select(r => (r.Selector, Fill: Regex.Match(r.Body, @"background:\s*var\((?<name>--uix-row-[\w-]+)\)")))
+            .Where(r => r.Fill.Success)
+            .Select(r => $"{r.Selector} = {r.Fill.Groups["name"].Value}")
+            .ToArray();
+        Assert.Equal(expected.OrderBy(s => s, StringComparer.Ordinal), actual.OrderBy(s => s, StringComparer.Ordinal));
+
+        // Same specificity: the Active look (what the style exporter reads) has to come after the hover look.
+        Assert.True(Array.IndexOf(actual, expected[5]) > Array.IndexOf(actual, expected[4]), "controls.css: the option's :active rule must follow its hover rule.");
+        Assert.All(rules.Where(r => r.Selector.StartsWith(option, StringComparison.Ordinal)), r => Assert.DoesNotContain("filter", r.Body));
+    }
+
+    /// <summary>Every state that gives a menu row the neutral hover fill gives a danger row its danger fill.</summary>
+    [Fact]
+    public void ControlsCss_DangerRows_OverrideEveryHighlightState()
+    {
+        string[] danger = ControlsCssRules()
+            .Where(r => r.Selector.StartsWith(".uix-menu__item--danger", StringComparison.Ordinal)
+                && r.Body.Contains("background: color-mix(in srgb, var(--uix-color-danger) 18%, transparent)", StringComparison.Ordinal))
+            .Select(r => r.Selector).OrderBy(s => s, StringComparer.Ordinal).ToArray();
+        Assert.Equal(new[]
+        {
+            ".uix-menu__item--danger.is-active",
+            ".uix-menu__item--danger:focus-visible",
+            ".uix-menu__item--danger:hover:not([aria-disabled=\"true\"])",
+        }, danger);
     }
 
     [Fact]

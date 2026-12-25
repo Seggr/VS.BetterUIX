@@ -16,7 +16,8 @@ namespace BetterUIX.Controls.Controls;
 /// <item><c>dropdown.option</c> (<see cref="DropDownOptionClass"/>): one list row: normal, hover (pointer / keyboard row), active (a selected
 /// row; its border colour is the check mark colour), disabled.</item>
 /// <item><c>dropdown.option.selected</c> (<see cref="DropDownOptionSelectedClass"/>): the selected row of a single-select list: normal and
-/// hover. Follows <c>dropdown.option</c> until it is overridden itself (<see cref="DropDownOptionSelected"/>).</item>
+/// hover. Made from <c>dropdown.option</c>, again whenever that class is registered, until it has a registration of its own
+/// (<see cref="DropDownOptionSelected"/>).</item>
 /// <item><c>slider.track</c> / <c>slider.fill</c> (<see cref="SliderTrackClass"/> / <see cref="SliderFillClass"/>): the slider track and its
 /// filled part up to the thumb (the thumb keeps the existing <c>slider</c> class); <c>slider.value</c> (<see cref="SliderValueClass"/>): the
 /// value bubble shown above the thumb while hovering or dragging (also the resting text colour); <c>slider.alarm</c>
@@ -112,8 +113,8 @@ public static class UixVanillaControlStyles
 
     /// <summary>
     /// The selected row of a single-select list, derived from <paramref name="option"/> (<c>dropdown.option</c>) so that a style document
-    /// written for that class alone keeps restyling the selected row: normal = its active look; hover = its hover fill mixed
-    /// <see cref="OptionSelectedHoverTint"/> toward primary; active = that hover pressed (the list does not draw it: a press picks the row);
+    /// written for that class alone keeps restyling the selected row: normal = its active look; hover = its hover look with the fill mixed
+    /// <see cref="OptionSelectedHoverTint"/> toward primary (alpha included, so a translucent or absent hover fill is tinted too); active = that hover pressed (the list does not draw it: a press picks the row);
     /// disabled = the normal look at the option's disabled opacity.
     /// </summary>
     public static UixStateStyles DropDownOptionSelected(UixTheme theme, UixStateStyles option)
@@ -122,34 +123,21 @@ public static class UixVanillaControlStyles
         ArgumentNullException.ThrowIfNull(option);
         UixColor primary = theme.Colors.Primary;
         UixVisual normal = option.Active;
-        UixVisual hover = option.Hover.WithGradient(option.Hover.FillFrom.Mix(primary, OptionSelectedHoverTint),
-            option.Hover.FillTo.Mix(primary, OptionSelectedHoverTint), option.Hover.GradientAngle) with { BorderColor = normal.BorderColor };
+        UixVisual hover = option.Hover.WithGradient(UixColor.Lerp(option.Hover.FillFrom, primary, OptionSelectedHoverTint),
+            UixColor.Lerp(option.Hover.FillTo, primary, OptionSelectedHoverTint), option.Hover.GradientAngle);
         return new UixStateStyles(normal, hover, UixItemStates.Pressed(hover), normal with { Opacity = option.Disabled.Opacity });
     }
 
-    [ThreadStatic]
-    private static bool resolvingOption;
-
     /// <summary>
-    /// The registered default of <c>dropdown.option.selected</c>: <see cref="DropDownOptionSelected(UixTheme, UixStateStyles)"/> of the
-    /// <c>dropdown.option</c> class as registered now. When that class is itself based on this one (a style document may name any base),
-    /// the inner call uses the built-in option look instead of recursing.
+    /// The look of one row of the open list, from the resolved <c>dropdown.option</c> and <c>dropdown.option.selected</c> classes. Only a
+    /// single-select list has a selected look: multi-select rows stay neutral, their check box shows the selection.
     /// </summary>
-    internal static UixStateStyles DropDownOptionSelectedFromRegistry(UixTheme theme)
+    public static UixVisual ListRow(UixStateStyles option, UixStateStyles selectedOption, bool selected, bool multiSelect, bool hovered)
     {
-        if (resolvingOption)
-        {
-            return DropDownOptionSelected(theme, DropDownOption(theme));
-        }
-        resolvingOption = true;
-        try
-        {
-            return DropDownOptionSelected(theme, UixStyleRegistry.Resolve(DropDownOptionClass, theme));
-        }
-        finally
-        {
-            resolvingOption = false;
-        }
+        ArgumentNullException.ThrowIfNull(option);
+        ArgumentNullException.ThrowIfNull(selectedOption);
+        UixStateStyles styles = selected && !multiSelect ? selectedOption : option;
+        return hovered ? styles.Hover : styles.Normal;
     }
 
     /// <summary>Slider track: the <see cref="UixFormStyles.SliderTrack"/> gradient, full radius; disabled fades.</summary>

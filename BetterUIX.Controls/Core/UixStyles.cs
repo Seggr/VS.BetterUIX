@@ -24,15 +24,13 @@ public sealed record UixStateStyles(UixVisual Normal, UixVisual Hover, UixVisual
 
 /// <summary>
 /// A named style class, like a CSS class: a function of the theme that yields per-state visuals.
-/// Results are cached per theme instance (themes are immutable records); a class derived from another registered class
-/// (<see cref="FollowsRegistry"/>) is also rebuilt after every change of <see cref="UixStyleRegistry"/>.
+/// Results are cached per theme instance (themes are immutable records).
 /// </summary>
 public sealed class UixVariant
 {
     private readonly Func<UixTheme, UixStateStyles> build;
     private UixTheme? cachedTheme;
     private UixStateStyles? cachedStyles;
-    private int cachedGeneration;
 
     public UixVariant(string name, Func<UixTheme, UixStateStyles> build)
     {
@@ -44,24 +42,15 @@ public sealed class UixVariant
         this.build = build ?? throw new ArgumentNullException(nameof(build));
     }
 
-    internal UixVariant(string name, Func<UixTheme, UixStateStyles> build, bool followsRegistry)
-        : this(name, build)
-        => FollowsRegistry = followsRegistry;
-
-    /// <summary>Whether the build reads other classes of the registry, so its result goes stale when one of them is replaced.</summary>
-    internal bool FollowsRegistry { get; }
-
     public string Name { get; }
 
     public UixStateStyles Resolve(UixTheme theme)
     {
         ArgumentNullException.ThrowIfNull(theme);
-        int generation = FollowsRegistry ? UixStyleRegistry.Generation : 0;
-        if (!ReferenceEquals(theme, cachedTheme) || cachedStyles is null || generation != cachedGeneration)
+        if (!ReferenceEquals(theme, cachedTheme) || cachedStyles is null)
         {
             cachedStyles = build(theme);
             cachedTheme = theme;
-            cachedGeneration = generation;
         }
         return cachedStyles;
     }
@@ -116,6 +105,9 @@ public static class UixStyleRegistry
     private static readonly object Gate = new();
     private static int generation;
 
+    /// <summary>The <c>dropdown.option.selected</c> variant made by <see cref="Store"/>; any other one in the registry is an override.</summary>
+    private static UixVariant? derivedOptionSelected;
+
     /// <summary>
     /// Bumped on every change of the registry (register, reset, style-document reload); caches of resolved class styles
     /// (<see cref="UixElement.ResolveStyles"/>, <see cref="UixVariant"/> results captured elsewhere) compare it to stay current.
@@ -127,17 +119,32 @@ public static class UixStyleRegistry
         RegisterBuiltIns();
     }
 
-    public static void Register(string name, Func<UixTheme, UixStateStyles> build) => Register(name, build, followsRegistry: false);
-
-    /// <summary><paramref name="followsRegistry"/>: the build reads other registered classes (<see cref="UixVariant.FollowsRegistry"/>).</summary>
-    private static void Register(string name, Func<UixTheme, UixStateStyles> build, bool followsRegistry)
+    public static void Register(string name, Func<UixTheme, UixStateStyles> build)
     {
-        var variant = new UixVariant(name, build, followsRegistry);
+        var variant = new UixVariant(name, build);
         lock (Gate)
         {
-            Variants[name] = variant;
-            generation++;
+            Store(variant);
         }
+    }
+
+    /// <summary>
+    /// Puts a variant into the registry; the caller holds <see cref="Gate"/>. A new <c>dropdown.option</c> also gets a new
+    /// <c>dropdown.option.selected</c> derived from it (<see cref="UixVanillaControlStyles.DropDownOptionSelected"/>), unless that class
+    /// was registered on its own. This is also how the built-in <c>dropdown.option.selected</c> is made.
+    /// </summary>
+    private static void Store(UixVariant variant)
+    {
+        Variants[variant.Name] = variant;
+        if (string.Equals(variant.Name, UixVanillaControlStyles.DropDownOptionClass, StringComparison.OrdinalIgnoreCase)
+            && (!Variants.TryGetValue(UixVanillaControlStyles.DropDownOptionSelectedClass, out UixVariant? selected)
+                || ReferenceEquals(selected, derivedOptionSelected)))
+        {
+            derivedOptionSelected = new UixVariant(UixVanillaControlStyles.DropDownOptionSelectedClass,
+                theme => UixVanillaControlStyles.DropDownOptionSelected(theme, variant.Resolve(theme)));
+            Variants[derivedOptionSelected.Name] = derivedOptionSelected;
+        }
+        generation++;
     }
 
     /// <summary>
@@ -145,7 +152,10 @@ public static class UixStyleRegistry
     /// usable by name like the built-in classes and re-resolved per theme (token colours follow the preset).
     /// The base class, when the document names one, is captured now: it must already be registered
     /// (<see cref="KeyNotFoundException"/> otherwise), and a document may name itself as base to restyle a class on top
-    /// of its current definition. Later re-registrations of the base do not affect this class.
+    /// of its current definition. Later re-registrations of the base do not affect this class. That includes a document for
+    /// <c>dropdown.option.selected</c> based on itself: it keeps the <c>dropdown.option</c> look of the time it was loaded, so the
+    /// document for <c>dropdown.option</c> has to load first (files load in name order: <c>dropdown.option.json</c> comes before
+    /// <c>dropdown.option.selected.json</c>).
     /// </summary>
     public static void Register(UixStyleDocument document)
     {
@@ -155,7 +165,7 @@ public static class UixStyleRegistry
         {
             throw new KeyNotFoundException($"Style '{document.Name}': unknown base style class '{baseName}'.");
         }
-        Register(document.Name, theme => document.Resolve(theme, baseVariant?.Resolve(theme)), baseVariant?.FollowsRegistry ?? false);
+        Register(document.Name, theme => document.Resolve(theme, baseVariant?.Resolve(theme)));
     }
 
     public static bool TryGet(string name, out UixVariant variant)
@@ -193,7 +203,7 @@ public static class UixStyleRegistry
         {
             foreach (KeyValuePair<string, (string Owner, Func<UixTheme, UixStateStyles> Build)> pair in Retained)
             {
-                Variants[pair.Key] = new UixVariant(pair.Key, pair.Value.Build);
+                Store(new UixVariant(pair.Key, pair.Value.Build));
             }
             generation++;
         }
@@ -211,8 +221,7 @@ public static class UixStyleRegistry
         lock (Gate)
         {
             Retained[name] = (owner, build);
-            Variants[name] = new UixVariant(name, build);
-            generation++;
+            Store(new UixVariant(name, build));
         }
     }
 
@@ -355,8 +364,7 @@ public static class UixStyleRegistry
         Register(UixVanillaControlStyles.ToggleOnClass, theme => UixVanillaControlStyles.Toggle(theme, on: true));
         Register(UixVanillaControlStyles.DropDownClass, UixVanillaControlStyles.DropDown);
         Register(UixVanillaControlStyles.DropDownMenuClass, UixVanillaControlStyles.DropDownMenu);
-        Register(UixVanillaControlStyles.DropDownOptionClass, UixVanillaControlStyles.DropDownOption);
-        Register(UixVanillaControlStyles.DropDownOptionSelectedClass, UixVanillaControlStyles.DropDownOptionSelectedFromRegistry, followsRegistry: true);
+        Register(UixVanillaControlStyles.DropDownOptionClass, UixVanillaControlStyles.DropDownOption); // also makes dropdown.option.selected (Store)
         Register(UixVanillaControlStyles.SliderTrackClass, UixVanillaControlStyles.SliderTrack);
         Register(UixVanillaControlStyles.SliderFillClass, UixVanillaControlStyles.SliderFill);
         Register(UixVanillaControlStyles.SliderValueClass, UixVanillaControlStyles.SliderValue);

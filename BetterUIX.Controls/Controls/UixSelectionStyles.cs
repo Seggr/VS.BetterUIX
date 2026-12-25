@@ -110,7 +110,7 @@ public static class UixSelectionStyles
 
     /// <summary>
     /// How far the hover fill of a popup / drop-down row is mixed from the raised surface toward white (<see cref="ItemHighlight"/>). The
-    /// lists lie on <see cref="RaisedSurface"/>, so the plain token would be invisible on them. Playground <c>LIST_ROW.hoverLighten</c>.
+    /// lists lie on <see cref="RaisedSurface"/>, so the plain token would be invisible on them. Playground <c>LIST_ROW.itemHoverLighten</c>.
     /// </summary>
     public const float ItemHoverLighten = 0.15f;
 

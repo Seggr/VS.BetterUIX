@@ -123,7 +123,7 @@ internal static class LegacyFormRestyle
 /// Global restyle (tier B) of vanilla dropdowns (<see cref="GuiElementDropDown"/>, single and multi select): the <see cref="UixDropDown"/> look.
 /// A constructor POSTFIX only remembers that the dropdown may get the themed list; the plain vanilla list is swapped for a
 /// <see cref="UixListMenu"/> wired to vanilla's own selection callback (<see cref="UixListMenu.TryInstall"/>: rows <c>dropdown.menu</c> /
-/// <c>dropdown.option</c>, check boxes for multi select; selection, hover row, keyboard, type-ahead, scrolling and hit tests stay vanilla's)
+/// <c>dropdown.option</c> / <c>dropdown.option.selected</c>, check boxes for multi select; selection, hover row, keyboard, type-ahead, scrolling and hit tests stay vanilla's)
 /// at its first themed render, when BetterMods' mark is known (BetterMods marks its elements after its own first compose), carrying over the
 /// list's current values, names, selection, hover row, scale and height. The <c>ComposeElements</c> PREFIX sends vanilla's embossed well to a
 /// scratch target (vanilla still builds its value text and textures); the <c>RenderInteractiveElements</c> PREFIX draws the <c>dropdown</c>

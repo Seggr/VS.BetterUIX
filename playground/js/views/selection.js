@@ -72,7 +72,7 @@ export default {
     return header('Selection', 'Select, multi-select with chips, list menus, dropdown and context menus. Floating layers use elevation 3, the raised-card gradient, radius-md and open with easing-emphasized (motion-normal).')
       + section('Select / dropdown', '', selects)
       + section('Multi-select & chips', '', multi)
-      + section('Menus', 'Items: hover/keyboard highlight is surface-raised; danger items tint red; checkbox / radio items show a primary check.', menus);
+      + section('Menus', 'Items: hover/keyboard highlight is surface-raised lightened 15 % (the menu itself is surface-raised); danger items tint red; checkbox / radio items show a primary check.', menus);
   },
   mount(root) {
     const menu = root.querySelector('[data-static-menu]');
