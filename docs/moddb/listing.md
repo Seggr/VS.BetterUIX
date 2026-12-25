@@ -23,7 +23,7 @@ Recommendation: **2** - it says what the player gets and answers the first quest
 |---|---|
 | Name | BetterUIX |
 | Mod id | `betteruix` (must match `BetterUIX/modinfo.json`) |
-| Version | 1.0.14 |
+| Version | 1.0.15 |
 | Side | Client |
 | Dependencies | BetterMods 1.2.9 or newer (`"bettermods": "1.2.9"` in `modinfo.json`; 1.2.9 is the first that reads the early-load declaration from `custom.betterMods`, the only place the DB's modinfo validator accepts it). Mention it in the first line of any changelog too: the game does not load BetterUIX without it. |
 | Tags | see below |
@@ -149,8 +149,8 @@ Notes for later edits:
 - The editor strips `<script>`, `<style>` blocks, `<link>`, forms, `on*` attributes and most embeds.
   Keep styling inline, as the file does, and use only the markup it already uses.
 - **Do not add HTML comments** - the site turns them into visible text.
-- **Size:** the file is **54,154 bytes with LF** and **54,485 bytes with CRLF** line endings (the
-  working tree is CRLF per `.gitattributes`). The hard limit is 65,535 bytes, so about 11 KB is left;
+- **Size:** the file is **54,936 bytes with LF** and **55,268 bytes with CRLF** line endings (the
+  working tree is CRLF per `.gitattributes`). The hard limit is 65,535 bytes, so about 10 KB is left;
   stay under 62 KB. Measure the byte count (not characters) after every edit, in both line endings.
 - Inline `<code>` of 20 characters or fewer leaves out `overflow-wrap: anywhere;`; keep it on longer
   ones. Write styles as `name: value;` with the spaces - the editor re-serialises them that way.
