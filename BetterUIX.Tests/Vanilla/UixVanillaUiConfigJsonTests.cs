@@ -591,7 +591,10 @@ public class UixVanillaUiConfigJsonTests
               "restylebettermodstoasts": false,
               "restyleBETTERmodsLICENSEdialog": false,
               "RestyleBetterModsOPENpageDIALOG": false,
-              "restylebettermodsPERFORMANCEdialog": false
+              "restylebettermodsPERFORMANCEdialog": false,
+              "RestyleBetterModsPROFILESdialog": false,
+              "restylebettermodsbrowserdialog": false,
+              "RESTYLEBETTERMODSCONFIGDIALOG": false
             }
             """;
         UixVanillaUiConfigResult r = UixVanillaUiConfigJson.Parse(json);
