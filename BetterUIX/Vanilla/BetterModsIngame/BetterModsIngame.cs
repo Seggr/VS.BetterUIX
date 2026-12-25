@@ -160,7 +160,7 @@ internal static partial class BetterModsIngame
     }
 
     /// <summary>
-    /// Once per session: names the mods whose patches on what <see cref="Patcher.Replace"/> skips do not run (transpilers of the methods
+    /// Once per session, never throws: names the mods whose patches on what <see cref="Patcher.Replace"/> skips do not run (transpilers of the methods
     /// themselves, and any patch on BetterMods' own methods they call).
     /// </summary>
     private static void ReportSkippedHooks()
@@ -170,8 +170,16 @@ internal static partial class BetterModsIngame
             return;
         }
         skippedReported = true;
-        VanillaBypassedHooks.Report(VanillaUiHost.Current?.Logger, SkippedHooks, "BetterUIX's look of BetterMods' Mod Profiles window",
-            $"Set \"{UixVanillaUiConfigJson.RestyleBetterModsProfilesDialogKey}\": false in {VanillaUiConfig.FileName} for BetterMods' own look", Skipped());
+        try
+        {
+            VanillaBypassedHooks.Report(VanillaUiHost.Current?.Logger, SkippedHooks, "BetterUIX's look of BetterMods' Mod Profiles window",
+                $"Set \"{UixVanillaUiConfigJson.RestyleBetterModsProfilesDialogKey}\": false in {VanillaUiConfig.FileName} for BetterMods' own look", Skipped());
+        }
+        catch (Exception ex)
+        {
+            // Only a message is lost (another mod's patch may leave a body that cannot be read); the window's look does not depend on it.
+            VanillaUiHost.Current?.Logger.VerboseDebug("[BetterUIX] {0}: the patches it bypasses could not be listed: {1}", ProfilesName, ex);
+        }
     }
 
     private static IEnumerable<VanillaSkippedMethod> Skipped()
@@ -351,7 +359,7 @@ internal static partial class BetterModsIngame
             Marshal.Copy(pixels, 0, surface.DataPtr, pixels.Length);
             surface.MarkDirty();
         }
-        api.Gui.LoadOrUpdateCairoTexture(surface, true, ref texture);
+        TextureUpload.Upload(api, surface, ref texture);
     }
 
     private static UixVisual Look(string className, UixTheme theme) => UixStyleRegistry.Resolve(className, theme).Normal;

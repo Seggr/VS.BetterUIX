@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using BetterUIX.Compat;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Theme;
@@ -142,7 +143,7 @@ internal static partial class BetterModsIngame
                     double box = GuiElement.scaled(UixBetterModsBrowserLayout.LogoBox);
                     ModsPaint.Fill(ctx, Look(UixBetterModsStyles.BrowseLogoClass, theme), pad - 1, pad - 1, box + 2, box + 2);
                 }
-                elementApi!(__instance).Gui.LoadOrUpdateCairoTexture(surface, true, ref content);
+                TextureUpload.Upload(elementApi!(__instance), surface, ref content);
             }
             if (look.Content is null)
             {

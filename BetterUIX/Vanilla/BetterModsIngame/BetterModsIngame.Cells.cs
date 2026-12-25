@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using BetterUIX.Compat;
 using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Rendering;
@@ -171,7 +172,7 @@ internal static partial class BetterModsIngame
                         PaintCard(ctx, surface, cell, look, bridge, theme);
                     }
                 }
-                api.Gui.LoadOrUpdateCairoTexture(surface, true, ref cellTexture!(cell));
+                TextureUpload.Upload(api, surface, ref cellTexture!(cell));
             }
             ModsPaint.UploadBlank(api, ref cellLeftHover!(cell));
             ModsPaint.UploadBlank(api, ref cellRightHover!(cell));
