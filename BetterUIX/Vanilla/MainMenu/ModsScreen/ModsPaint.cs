@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using BetterUIX.Controls.Controls;
 using BetterUIX.Controls.Core;
 using BetterUIX.Controls.Rendering;
@@ -106,6 +107,83 @@ internal static class ModsPaint
             ctx.ClosePath();
             ctx.SetSourceRGBA(color.R, color.G, color.B, color.A);
             ctx.Fill();
+        }
+        finally
+        {
+            ctx.Restore();
+        }
+    }
+
+    /// <summary>
+    /// A stroked icon of <paramref name="size"/> device px with its top left corner at (<paramref name="x"/>, <paramref name="y"/>);
+    /// <paramref name="stroke"/> is in the icon's own 24-unit box (R3).
+    /// </summary>
+    public static void Icon(Context ctx, UixIcon icon, double x, double y, double size, UixColor color, double stroke = 2.0)
+    {
+        IReadOnlyList<UixPathCommand>? commands = UixIconPaths.Commands(icon);
+        if (commands is null)
+        {
+            return;
+        }
+        ctx.Save();
+        try
+        {
+            ctx.Translate(x, y);
+            ctx.Scale(size / 24.0, size / 24.0);
+            ctx.LineCap = LineCap.Round;
+            ctx.LineJoin = LineJoin.Round;
+            ctx.LineWidth = UixIconScale.ViewBoxStroke(stroke, (float)size); // R3 stroke (TY-09)
+            ctx.NewPath();
+            foreach (UixPathCommand c in commands)
+            {
+                switch (c.Op)
+                {
+                    case UixPathOp.MoveTo:
+                        ctx.MoveTo(c.X, c.Y);
+                        break;
+                    case UixPathOp.LineTo:
+                        ctx.LineTo(c.X, c.Y);
+                        break;
+                    case UixPathOp.CubicTo:
+                        ctx.CurveTo(c.X1, c.Y1, c.X2, c.Y2, c.X, c.Y);
+                        break;
+                    case UixPathOp.Close:
+                        ctx.ClosePath();
+                        break;
+                    case UixPathOp.Circle:
+                        ctx.NewSubPath();
+                        ctx.Arc(c.X, c.Y, c.X1, 0, 2 * Math.PI);
+                        ctx.ClosePath();
+                        break;
+                }
+            }
+            ctx.SetSourceRGBA(color.R, color.G, color.B, color.A);
+            ctx.Stroke();
+        }
+        finally
+        {
+            ctx.Restore();
+        }
+    }
+
+    /// <summary>The X of a close button: two strokes in a square of <paramref name="size"/> device px.</summary>
+    public static void CloseMark(Context ctx, double x, double y, double size, UixColor color)
+    {
+        double arm = size * 0.22;
+        double cx = x + size / 2;
+        double cy = y + size / 2;
+        ctx.Save();
+        try
+        {
+            ctx.NewPath();
+            ctx.MoveTo(cx - arm, cy - arm);
+            ctx.LineTo(cx + arm, cy + arm);
+            ctx.MoveTo(cx + arm, cy - arm);
+            ctx.LineTo(cx - arm, cy + arm);
+            ctx.LineCap = LineCap.Round;
+            ctx.LineWidth = UixPixel.Line((float)(size / 12), 1f); // size is device px already
+            ctx.SetSourceRGBA(color.R, color.G, color.B, color.A);
+            ctx.Stroke();
         }
         finally
         {

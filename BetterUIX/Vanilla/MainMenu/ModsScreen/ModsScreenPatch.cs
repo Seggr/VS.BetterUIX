@@ -29,7 +29,8 @@ namespace BetterUIX.Vanilla.MainMenu.ModsScreen;
 /// 2026-12-05: the list keeps its full width and BetterMods' card tooltip is untouched).</item>
 /// <item>Marked <c>GuiElementDialogBackground</c> / <c>GuiElementInset</c> compose PREFIXES: the window shell (the converted dialogs'
 /// card look) and the list well; marked <c>GuiElementTextButton.ComposeElements</c> POSTFIX: the button textures re-baked as
-/// <c>button.outline</c> (Apply Profile and Update all <c>button.primary</c>); input, text and bounds stay vanilla's.</item>
+/// <c>button.outline</c> (Apply Profile and Update all <c>button.primary</c>); input, text and bounds stay vanilla's. A render PREFIX
+/// draws the disabled look of buttons that ask for it (<see cref="ElementLookOptions.DisabledLook"/>).</item>
 /// <item>Marked <c>GuiElementScrollbar</c> (vanilla's <c>"scrollbar"</c> key, still a vanilla <see cref="GuiElementScrollbar"/>) PREFIXES
 /// on ComposeElements / RecomposeHandle (bounds only, nothing baked) and RenderInteractiveElements: the BetterUIX scrollbar look
 /// (<see cref="UixScrollbar.DrawThemed"/>: the <see cref="UixScrollbar"/> / global restyle geometry and <see cref="UixLegacyStyles"/>
@@ -52,6 +53,7 @@ internal static class ModsScreenPatch
     private static AccessTools.FieldRef<GuiElementTextButton, LoadedTexture>? buttonNormal;
     private static AccessTools.FieldRef<GuiElementTextButton, LoadedTexture>? buttonHover;
     private static AccessTools.FieldRef<GuiElementTextButton, LoadedTexture>? buttonActive;
+    private static AccessTools.FieldRef<GuiElementTextButton, LoadedTexture>? buttonDisabled;
     private static AccessTools.FieldRef<GuiElement, ICoreClientAPI>? elementApi;
     private static ConditionalWeakTable<GuiElementTextButton, object> primary = new();
     private static ConditionalWeakTable<GuiElementScrollbar, AnimatedValue<float>> scrollbarHovers = new();
@@ -76,6 +78,9 @@ internal static class ModsScreenPatch
         SharedPatches.Add((dialogBackground, AccessTools.DeclaredMethod(typeof(ModsScreenPatch), nameof(DialogBackgroundPrefix)), true));
         SharedPatches.Add((inset, AccessTools.DeclaredMethod(typeof(ModsScreenPatch), nameof(InsetPrefix)), true));
         SharedPatches.Add((textButton, AccessTools.DeclaredMethod(typeof(ModsScreenPatch), nameof(TextButtonPostfix)), false));
+        MethodInfo textButtonRender = AccessTools.DeclaredMethod(typeof(GuiElementTextButton), nameof(GuiElementTextButton.RenderInteractiveElements),
+            new[] { typeof(float) }) ?? throw new MissingMethodException(nameof(GuiElementTextButton), nameof(GuiElementTextButton.RenderInteractiveElements));
+        SharedPatches.Add((textButtonRender, AccessTools.DeclaredMethod(typeof(ModsScreenPatch), nameof(TextButtonRenderPrefix)), true));
         SharedPatches.Add((scrollbarCompose, AccessTools.DeclaredMethod(typeof(ModsScreenPatch), nameof(ScrollbarComposePrefix)), true));
         SharedPatches.Add((scrollbarRecompose, AccessTools.DeclaredMethod(typeof(ModsScreenPatch), nameof(ScrollbarRecomposePrefix)), true));
         SharedPatches.Add((scrollbarRender, AccessTools.DeclaredMethod(typeof(ModsScreenPatch), nameof(ScrollbarRenderPrefix)), true));
@@ -172,6 +177,7 @@ internal static class ModsScreenPatch
             buttonNormal = AccessTools.FieldRefAccess<GuiElementTextButton, LoadedTexture>("normalTexture");
             buttonHover = AccessTools.FieldRefAccess<GuiElementTextButton, LoadedTexture>("hoverTexture");
             buttonActive = AccessTools.FieldRefAccess<GuiElementTextButton, LoadedTexture>("activeTexture");
+            buttonDisabled = AccessTools.FieldRefAccess<GuiElementTextButton, LoadedTexture>("disabledTexture");
             elementApi = AccessTools.FieldRefAccess<GuiElement, ICoreClientAPI>("api");
             return true;
         }
@@ -478,10 +484,38 @@ internal static class ModsScreenPatch
             Bake(api, theme, styles.Normal, text, w, h, size, ref buttonNormal(__instance));
             Bake(api, theme, styles.Hover, text, w, h, size, ref buttonHover!(__instance));
             Bake(api, theme, styles.Active, text, w, h, size, ref buttonActive!(__instance));
+            if (look?.Has(ElementLookOptions.DisabledLook) == true)
+            {
+                Bake(api, theme, styles.Disabled, text, w, h, size, ref buttonDisabled!(__instance));
+            }
         }
         catch (Exception ex)
         {
             ModsScreenState.Fail(ButtonPart, ex);
+        }
+    }
+
+    /// <summary>
+    /// A disabled button with <see cref="ElementLookOptions.DisabledLook"/> draws only its own disabled texture (vanilla draws the normal
+    /// one and stretches a dark 2 x 2 square over it, which shows past the rounded corners). Vanilla's body calls nothing but the texture
+    /// draw, so no other mod's hook is bypassed.
+    /// </summary>
+    public static bool TextButtonRenderPrefix(GuiElementTextButton __instance)
+    {
+        if (__instance.Enabled || !__instance.Visible || buttonDisabled is null || !ModsScreenState.Active(ButtonPart)
+            || ModsScreenState.LookOf(__instance)?.Has(ElementLookOptions.DisabledLook) != true)
+        {
+            return true;
+        }
+        try
+        {
+            elementApi!(__instance).Render.Render2DTexturePremultipliedAlpha(buttonDisabled(__instance).TextureId, __instance.Bounds);
+            return false;
+        }
+        catch (Exception ex)
+        {
+            ModsScreenState.Fail(ButtonPart, ex);
+            return true;
         }
     }
 

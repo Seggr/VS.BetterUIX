@@ -471,6 +471,10 @@ internal sealed class VanillaUiHost : IDisposable
         {
             host.TryPatch(HydrateOrDiedrateDeficitStrip.Name, HydrateOrDiedrateDeficitStrip.Apply);
         }
+
+        // BetterMods' license, open mod page and performance windows: the primary button and two text tones on top of the global restyles
+        // (a key each, only with RestyleTextButtons; postfixes on their private Compose()).
+        BetterModsDialogs.Register(host, config);
         return host;
     }
 
@@ -644,6 +648,7 @@ internal sealed class VanillaUiHost : IDisposable
         HudPlacementProbe.Reset();
         HudExtraStatbars.Reset();
         HydrateOrDiedrateDeficitStrip.Reset();
+        BetterModsDialogs.Reset();
         LegacyTextButtonPatch.Reset();
         LegacySliderPatch.Reset();
         LegacyDropDownPatch.Reset();
