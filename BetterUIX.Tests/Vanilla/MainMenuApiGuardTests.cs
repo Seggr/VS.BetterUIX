@@ -91,7 +91,7 @@ public sealed class MainMenuApiGuardTests
     {
         ["BetterUIX.Vanilla.UixSettingsPages::Interface -> Vintagestory.API.Client.ICoreClientAPI.get_World"] =
             "read only when handler.IsIngame (short-circuit guard)",
-        ["BetterUIX.Controls.Rendering.SdfShapeRenderer::DrawCore -> Vintagestory.API.Client.IRenderAPI.get_CurrentModelviewMatrix"] =
+        ["BetterUIX.Controls.Rendering.SdfShapeRenderer::DrawCore -> Vintagestory.API.Client.IRenderAPI.get_MvMatrix"] =
             "uses runtime.Api: MainMenuUixRuntime.MenuRenderProxy answers it on the menu",
         ["BetterUIX.Controls.Rendering.SdfShapeRenderer::DrawCore -> Vintagestory.API.Client.IRenderAPI.get_CurrentProjectionMatrix"] =
             "uses runtime.Api: MainMenuUixRuntime.MenuRenderProxy answers it on the menu",

@@ -7,6 +7,7 @@ using BetterUIX.Controls.Rendering;
 using BetterUIX.Controls.Theme;
 using BetterUIX.Fonts;
 using Vintagestory.API.Client;
+using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 using Vintagestory.Client.Gui;
 using Vintagestory.Client.NoObf;
@@ -20,7 +21,7 @@ namespace BetterUIX.Vanilla.MainMenu;
 /// main-menu gate is open (<see cref="MainMenuHost.IsActive"/>).
 /// <para>
 /// Why an adapter: vanilla's <c>MainMenuAPI</c> throws on <c>Shader</c>, on <c>Render.CurrentProjectionMatrix</c> /
-/// <c>CurrentModelviewMatrix</c> (not overridden by <c>MainMenuRenderAPI</c>), on <c>World</c> and on <c>Event.RegisterCallback</c> /
+/// <c>CurrentModelviewMatrix</c> / <c>MvMatrix</c> (not overridden by <c>MainMenuRenderAPI</c>), on <c>World</c> and on <c>Event.RegisterCallback</c> /
 /// <c>RegisterGameTickListener</c> / <c>RegisterRenderer</c>; everything else the controls use (2D textures, rectangles, meshes, blend,
 /// scissor, Cairo textures, text, icons, <c>PlaySound(string)</c>, input, the <c>ReloadShader</c> event, <c>EnqueueMainThreadTask</c>)
 /// works there, except <c>Input.MouseButton</c> (throws; controls read it through <c>UixSafeApi</c>) and tinted textures (drawn black by
@@ -347,11 +348,13 @@ internal static class MainMenuUixRuntime
         }
     }
 
-    /// <summary>The menu's render API with the two matrix getters vanilla leaves unimplemented on the menu.</summary>
+    /// <summary>The menu's render API with the three matrix getters vanilla leaves unimplemented on the menu.</summary>
     internal class MenuRenderProxy : DispatchProxy
     {
         // Same z shift as MainMenuRenderAPI.Render2DTexture (z - 20000 + 151), so GUI z 50 maps into the 0..20001 ortho range.
         private static readonly float[] ModelView = Mat4f.Translate(Mat4f.Create(), Mat4f.Create(), 0f, 0f, -20000f + 151f);
+        // The same matrix as the double-precision stack SdfShapeRenderer reads.
+        private static readonly StackMatrix4 ModelViewStack = CreateModelViewStack();
         private MainMenuRenderAPI target = null!;
 
         public static IRenderAPI Create(MainMenuRenderAPI menuRender)
@@ -369,8 +372,18 @@ internal static class MainMenuUixRuntime
                     return target.pMatrix;
                 case "get_CurrentModelviewMatrix":
                     return ModelView;
+                case "get_MvMatrix":
+                    return ModelViewStack;
             }
             return Forward(targetMethod!, target, args);
+        }
+
+        private static StackMatrix4 CreateModelViewStack()
+        {
+            // Size 2 for one matrix: StackMatrix4 throws when a push fills its last entry.
+            var stack = new StackMatrix4(2);
+            stack.Push(Array.ConvertAll(ModelView, v => (double)v));
+            return stack;
         }
     }
 
