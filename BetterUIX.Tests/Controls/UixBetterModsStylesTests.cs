@@ -19,6 +19,7 @@ public class UixBetterModsStylesTests
         "bettermods.scrim", "bettermods.body", "bettermods.link", "bettermods.header", "bettermods.status", "bettermods.popup",
         "bettermods.browse.row", "bettermods.browse.logo", "bettermods.dropdown.highlight", "bettermods.input.focus", "bettermods.highlight",
         "bettermods.toast", "bettermods.toast.error", "bettermods.toast.accent", "bettermods.toast.error.accent",
+        "bettermods.menu.entry",
     };
 
     internal static UixStateStyles Factory(string name, UixTheme theme) => name switch
@@ -38,14 +39,15 @@ public class UixBetterModsStylesTests
         UixBetterModsStyles.ToastErrorClass => UixBetterModsStyles.ToastError(theme),
         UixBetterModsStyles.ToastAccentClass => UixBetterModsStyles.ToastAccent(theme),
         UixBetterModsStyles.ToastErrorAccentClass => UixBetterModsStyles.ToastErrorAccent(theme),
+        UixBetterModsStyles.MenuEntryClass => UixBetterModsStyles.MenuEntry(theme),
         _ => throw new ArgumentOutOfRangeException(nameof(name)),
     };
 
     [Fact]
-    public void AllClasses_FifteenDistinct_InRegistrationOrder()
+    public void AllClasses_SixteenDistinct_InRegistrationOrder()
     {
         Assert.Equal(Names, UixBetterModsStyles.AllClasses);
-        Assert.Equal(15, UixBetterModsStyles.AllClasses.Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(16, UixBetterModsStyles.AllClasses.Distinct(StringComparer.Ordinal).Count());
         Assert.All(UixBetterModsStyles.AllClasses, n => Assert.StartsWith("bettermods.", n, StringComparison.Ordinal));
     }
 
